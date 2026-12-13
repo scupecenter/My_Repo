@@ -198,10 +198,10 @@ CREATE OR REPLACE FUNCTION portfolio_rollup_run(p_ref date DEFAULT NULL, p_scope
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE scope_ integer[];
 BEGIN
-  -- The region scope comes from the caller's own rights (module portfolio, view), never from the argument; p_scope is kept for the signature only and ignored (NULL = every region would otherwise be one call away for pmis_app).
+  -- The region scope comes from the caller's own rights (module dashboard, view), never from the argument; p_scope is kept for the signature only and ignored (NULL = every region would otherwise be one call away for pmis_app).
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'portfolio: sign in first' USING ERRCODE = 'insufficient_privilege'; END IF;
-  scope_ := public.wf_actor_regions('portfolio', 'view');
-  IF scope_ IS NOT NULL AND cardinality(scope_) = 0 THEN RAISE EXCEPTION 'portfolio: you cannot view the portfolios' USING ERRCODE = 'insufficient_privilege'; END IF;
+  scope_ := public.wf_actor_regions('dashboard', 'view');
+  IF scope_ IS NOT NULL AND cardinality(scope_) = 0 THEN RAISE EXCEPTION 'portfolio: you cannot view the dashboard' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.dash_build_cal();
   PERFORM public.dash_build_facts(coalesce(p_ref, current_date), scope_, NULL, NULL, NULL);
   RETURN public.portfolio_rollup(p_ref);

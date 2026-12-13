@@ -91,6 +91,10 @@ beforeAll(async () => {
   before = { value: prev.rows[0]?.value ?? null, had: prev.rowCount === 1 };
 });
 afterAll(async () => {
+  await db.query(
+    `DELETE FROM document_task_snapshots WHERE task_id IN (SELECT id FROM task_instances WHERE site_id = ANY($1::uuid[]))`,
+    [[siteA, siteB, siteNone]],
+  );
   await db.query(`DELETE FROM task_instances WHERE site_id = ANY($1::uuid[])`, [
     [siteA, siteB, siteNone],
   ]);
@@ -123,7 +127,7 @@ const seen = async (
   await db.query("BEGIN");
   try {
     await beginAs(db, userId, over);
-    await db.query("SET LOCAL ROLE pmis_app");
+    await db.query("SET LOCAL ROLE sham_app");
     const r = await db.query(
       `SELECT site_code FROM sites WHERE site_code LIKE $1 ORDER BY site_code`,
       [`ZZ-ISO-${TAG}-%`],
@@ -134,7 +138,7 @@ const seen = async (
   }
 };
 type Tried = { ok: boolean; code?: string; message?: string; rows?: number };
-/** Runs one statement as pmis_app for a person in a transaction that is always rolled back; reports the error code or the row count. */
+/** Runs one statement as sham_app for a person in a transaction that is always rolled back; reports the error code or the row count. */
 const tryAs = async (
   userId: string | null,
   sql: string,
@@ -144,7 +148,7 @@ const tryAs = async (
   await db.query("BEGIN");
   try {
     await beginAs(db, userId, over);
-    await db.query("SET LOCAL ROLE pmis_app");
+    await db.query("SET LOCAL ROLE sham_app");
     const r = await db.query(sql, params);
     return { ok: true, rows: r.rowCount ?? 0 };
   } catch (e) {
@@ -154,11 +158,6 @@ const tryAs = async (
     await db.query("ROLLBACK");
   }
 };
-const insertSite = (project: string): [string, unknown[]] => [
-  `INSERT INTO sites (site_code, name, region_id, workflow_version_id, project_id, updated_at)
-   SELECT $1, $1, 1, id, $2, now() FROM workflow_definitions WHERE version = 1`,
-  [`ZZ-ISO-${TAG}-W`, project],
-];
 
 describe("project isolation", () => {
   it("is off by default: everyone sees every site", async () => {
@@ -204,7 +203,7 @@ describe("project isolation", () => {
     await withConfig(ON, async () => {
       await db.query("BEGIN");
       try {
-        await db.query("SET LOCAL ROLE pmis_migrator");
+        await db.query("SET LOCAL ROLE sham_migrator");
         const r = await db.query(
           `SELECT site_code FROM sites WHERE site_code LIKE $1 ORDER BY site_code`,
           [`ZZ-ISO-${TAG}-%`],
@@ -232,32 +231,21 @@ describe("project isolation", () => {
     });
   });
 
-  it("when on, a member can write into their project (positive control) but not into another one (RLS refusal, not another error)", async () => {
+  it("when on, a member can write a site of their project (positive control) but not a site of another one", async () => {
     await withConfig(ON, async () => {
-      const ok = await tryAs(member, ...insertSite(projectA));
-      expect(ok, JSON.stringify(ok)).toMatchObject({ ok: true, rows: 1 });
-      const no = await tryAs(member, ...insertSite(projectB));
-      expect(no.ok).toBe(false);
-      expect(no.code).toBe("42501");
-      expect(no.message).toMatch(/row-level security policy/);
-    });
-  });
-
-  it("when on, an outsider updates and deletes nothing in a project they do not belong to", async () => {
-    await withConfig(ON, async () => {
+      // updated_at is a column the application role may write; site creation itself is a definer door.
       expect(
-        await tryAs(outsider, `UPDATE sites SET name = name WHERE id = $1`, [
-          siteA,
-        ]),
-      ).toMatchObject({ ok: true, rows: 0 });
-      expect(
-        await tryAs(outsider, `DELETE FROM sites WHERE id = $1`, [siteA]),
-      ).toMatchObject({ ok: true, rows: 0 });
-      expect(
-        await tryAs(member, `UPDATE sites SET name = name WHERE id = $1`, [
-          siteA,
-        ]),
+        await tryAs(member, `UPDATE sites SET updated_at = updated_at WHERE id = $1`, [siteA]),
       ).toMatchObject({ ok: true, rows: 1 });
+      expect(
+        await tryAs(member, `UPDATE sites SET updated_at = updated_at WHERE id = $1`, [siteB]),
+      ).toMatchObject({ ok: true, rows: 0 });
+      expect(
+        await tryAs(outsider, `UPDATE sites SET updated_at = updated_at WHERE id = $1`, [siteA]),
+      ).toMatchObject({ ok: true, rows: 0 });
+      const del = await tryAs(outsider, `DELETE FROM sites WHERE id = $1`, [siteA]);
+      expect(del.ok).toBe(false);
+      expect(del.code).toBe("42501");
     });
   });
 
@@ -307,13 +295,13 @@ describe("project isolation", () => {
     ).toEqual([]);
   });
 
-  it("the helpers are owned by pmis_definer and the policy, not the helper, tests the seed path", async () => {
+  it("the helpers are owned by sham_definer and the policy, not the helper, tests the seed path", async () => {
     const o = await db.query(
       `SELECT proname, pg_get_userbyid(proowner) AS owner, prosrc FROM pg_proc WHERE proname IN ('app_project_isolation_on', 'app_project_visible', 'app_site_project_visible', 'app_project_job_context')`,
     );
     expect(o.rowCount).toBe(4);
     for (const r of o.rows) {
-      expect(r.owner).toBe("pmis_definer");
+      expect(r.owner).toBe("sham_definer");
       expect(r.prosrc).not.toMatch(/app_is_seeding/);
     }
   });
