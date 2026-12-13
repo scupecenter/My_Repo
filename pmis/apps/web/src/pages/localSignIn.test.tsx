@@ -416,7 +416,8 @@ describe('hybrid mode list', () => {
       'PUT /workflow/versions/:version/tasks/:task/predecessors', 'PUT /workflow/versions/:version/milestones/:code/task-order', 'PATCH /workflow/versions/:version/milestones/:code', 'PATCH /workflow/versions/:version/gates/:code', 'POST /workflow/versions/:version/migration-preview',
       'GET /workflow/site-migrations', 'GET /settings/task-definitions', 'GET /boards/sites', 'GET /boards/tasks', 'GET /settings/kanban-wip',
       'PUT /settings/kanban-wip', 'GET /settings/dashboard', 'PUT /settings/dashboard', 'GET /settings/dashboard/snapshot-schedule', 'PUT /settings/dashboard/snapshot-schedule',
-      'GET /settings/dashboard/tab-activities', 'PUT /settings/dashboard/tab-activities', 'GET /settings/dashboard/progress-rag', 'PUT /settings/dashboard/progress-rag', 'GET /settings/rag-thresholds',
+      'GET /settings/dashboard/tab-activities', 'PUT /settings/dashboard/tab-activities', 'GET /settings/dashboard/progress-rag', 'PUT /settings/dashboard/progress-rag', 'GET /settings/dashboard/portfolio-exceptions', 'PUT /settings/dashboard/portfolio-exceptions', 'GET /settings/dashboard/portfolio-insight', 'PUT /settings/dashboard/portfolio-insight', 'GET /portfolio/insight', 'GET /portfolio/insight/stakeholder-engagement', 'GET /portfolio/insight/benchmark', 'GET /portfolio/insight/capability-map', 'GET /portfolio/insight/contractor-360', 'GET /portfolio/insight/coverage-layer', 'GET /portfolio/insight/lessons', 'POST /portfolio/insight/:kind',
+      'GET /project-portfolios/rollup', 'GET /project-portfolios', 'GET /settings/pmo-type', 'PUT /settings/pmo-type', 'GET /settings/rag-thresholds',
       'PUT /settings/rag-thresholds', 'GET /settings/dashboard/site-complexity-weighting', 'PUT /settings/dashboard/site-complexity-weighting', 'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled',
       'POST /settings/integrations/outbound/destinations', 'PUT /settings/integrations/outbound/destinations/:id', 'POST /settings/integrations/outbound/destinations/:id/archive', 'GET /settings/integrations/outbound/deliveries', 'GET /settings/integrations/github/repos',
       'POST /settings/integrations/github/repos', 'DELETE /settings/integrations/github/repos/:id', 'GET /integrations/github/links', 'POST /integrations/github/webhook', 'GET /settings/integrations/inbound',
@@ -481,7 +482,7 @@ describe('hybrid mode list', () => {
       'GET /companies/:id/documents', 'POST /companies/:id/documents', 'PATCH /companies/:id/documents/:doc_id', 'GET /companies/:id/documents/:doc_id/file', 'GET /settings/company-onboarding-items',
       'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import', 'GET /companies/:id/onboarding',
       'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets/:x', 'GET /bi/odata/:x', 'GET /bi/odata/:x/$count', 'GET /settings/due-date-escalation',
-      'PUT /settings/due-date-escalation', 'GET /settings/pmo-type', 'PUT /settings/pmo-type',
+      'PUT /settings/due-date-escalation',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
