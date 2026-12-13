@@ -86,7 +86,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY['benefit_owner_after_closure_rules()', 'benefits_post_closure_json(uuid)'] LOOP
+  FOREACH f IN ARRAY ARRAY['benefit_owner_after_closure_rules()', 'benefits_post_closure_json(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
