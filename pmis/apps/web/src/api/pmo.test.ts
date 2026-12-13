@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizePmoExceptionSettings, pmoDashboardModel, pmoP95, pmoReconciliationSummary, pmoTabAllowed, pmoTotals, pmoTrend, type PortfolioProject, type ProjectStatusSnapshot } from './pmo';
+import { normalizePmoExceptionSettings, pmoDashboardModel, pmoHierarchyReconcile, pmoP95, pmoReconciliationSummary, pmoTabAllowed, pmoTotals, pmoTrend, type PortfolioProject, type ProjectStatusSnapshot } from './pmo';
 
 /** PMO-01: the pure helpers of the PMO entry — the role gate, the executive totals of one rollup dataset, the programme trend. */
 const project = (over: Partial<PortfolioProject>): PortfolioProject => ({
@@ -167,5 +167,33 @@ describe('pmoReconciliationSummary (P0-9)', () => {
       { section: 'benefits', basis: 'unavailable_until_3864', live: false, checks: 0, worst_deviation: 0, within_bound: true },
     ]);
     expect(pmoReconciliationSummary(undefined)).toEqual([]);
+  });
+});
+
+describe('pmoHierarchyReconcile (portfolio -> project -> region, same scoped rows)', () => {
+  const region = (id: number, sites: number) => ({ region_id: id, code: `R${id}`, name_en: `Region ${id}`, name_ar: null, sites, progress_pct: 50, planned_pct: 60, spi: 0.83 });
+  it('reconciles when region detail and the portfolio layer sum back to the totals', () => {
+    const rows = [
+      project({ sites: 12, rag: 'amber', regions: [region(1, 7), region(2, 5)] }),
+      project({ project: { id: 'b', code: 'north', name_en: 'North', name_ar: null }, sites: 4, rag: 'red', regions: [region(1, 4)] }),
+      project({ project: null, sites: 2, rag: null, regions: [region(2, 2)] }),
+    ];
+    const entry = { portfolio: { id: 'pf1', code: 'pf', name_en: 'PF', name_ar: null }, sites: 16, progress_pct: 50, planned_pct: 60, spi: 0.83, rag: 'amber' as const, projects: rows.slice(0, 2), best_project: null, worst_project: null };
+    const r = pmoHierarchyReconcile(rows, { ref_date: '2026-11-19', portfolios: [entry], unassigned: { sites: 2, progress_pct: null, planned_pct: null, spi: null, projects: [rows[2]!] } });
+    expect(r.reconciled).toBe(true);
+    expect(r.checks.every((c) => c.diff === 0)).toBe(true);
+    const m = pmoDashboardModel(rows, '2026-11-19', undefined, '2026-11-19');
+    expect(m.totals).toMatchObject({ projects: 3, real_projects: 2, unassigned_sites: 2, sites: 18 });
+    expect(m.reconcile).toMatchObject({ region_sites: 18, region_sites_diff: 0, rag_total: 3, rag_diff: 0 });
+  });
+  it('reports (never hides) a drill-down that does not add up and duplicate projects', () => {
+    const rows = [
+      project({ sites: 12, regions: [region(1, 7)] }),
+      project({ sites: 4, regions: [region(1, 4)] }),
+    ];
+    const r = pmoHierarchyReconcile(rows, null);
+    expect(r.reconciled).toBe(false);
+    expect(r.checks.find((c) => c.code === 'region_sites')).toMatchObject({ expected: 16, actual: 11, diff: -5, ok: false });
+    expect(r.checks.find((c) => c.code === 'duplicate_projects')).toMatchObject({ diff: -1, ok: false });
   });
 });

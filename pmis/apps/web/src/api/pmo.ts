@@ -117,7 +117,7 @@ interface PortfolioUnassigned {
 }
 
 /** 0.15.9343 (P-03): the same figures rolled one layer up, per portfolio of the caller's dashboard regions. */
-interface PortfoliosRollup {
+export interface PortfoliosRollup {
   ref_date: string;
   weight_set_id?: string | null;
   portfolios: PortfolioEntry[];
@@ -169,7 +169,12 @@ export const PMO_TOTAL_METRIC_KEYS = {
 } as const;
 
 interface PmoTotals {
+  /** Rollup rows, including the unassigned-sites row when present. */
   projects: number;
+  /** Rows that are a real project (project not null). */
+  real_projects: number;
+  /** Sites on the unassigned row. */
+  unassigned_sites: number;
   sites: number;
   /** Site-weighted progress (percent), null when no project has a figure. */
   progress: number | null;
@@ -217,6 +222,8 @@ export function pmoTotals(projects: PortfolioProject[]): PmoTotals {
   const planned = counted > 0 ? plannedSum / counted : null;
   return {
     projects: projects.length,
+    real_projects: projects.filter((x) => x.project !== null).length,
+    unassigned_sites: projects.filter((x) => x.project === null).reduce((n, x) => n + x.sites, 0),
     sites,
     progress,
     planned,
@@ -424,6 +431,12 @@ export interface PmoReconcile {
   projects_diff: number;
   sites_diff: number;
   progress_diff: number;
+  region_sites: number;
+  region_sites_diff: number;
+  rag_total: number;
+  rag_diff: number;
+  real_projects: number;
+  unassigned_sites: number;
 }
 
 export interface PmoDashboardModel {
@@ -514,6 +527,8 @@ export function pmoDashboardModel(
   const planned = counted > 0 ? plannedSum / counted : null;
   const totals: PmoTotals = {
     projects: projects.length,
+    real_projects: projects.filter((x) => x.project !== null).length,
+    unassigned_sites: projects.filter((x) => x.project === null).reduce((n, x) => n + x.sites, 0),
     sites,
     progress,
     planned,
@@ -550,10 +565,61 @@ export function pmoDashboardModel(
       projects_diff: totals.projects - projects.length,
       sites_diff: totals.sites - sites,
       progress_diff: 0,
+      region_sites: projects.reduce((n, x) => n + x.regions.reduce((m, r) => m + r.sites, 0), 0),
+      region_sites_diff: sites - projects.reduce((n, x) => n + x.regions.reduce((m, r) => m + r.sites, 0), 0),
+      rag_total: green + amber + red + uncoloured,
+      rag_diff: green + amber + red + uncoloured - projects.length,
+      real_projects: totals.real_projects,
+      unassigned_sites: totals.unassigned_sites,
     },
     freshness_days: age,
     settings,
   };
+}
+
+export interface PmoHierarchyCheck {
+  code: 'region_sites' | 'rag_total' | 'duplicate_projects' | 'portfolio_sites' | 'portfolio_projects' | 'unassigned_sites';
+  expected: number;
+  actual: number;
+  diff: number;
+  ok: boolean;
+}
+
+/**
+ * Portfolio -> project -> region reconciliation over the SAME permission-scoped
+ * rollup rows the page already received (no extra fetch, so role/region/RLS
+ * scope cannot widen here): region detail must sum to project sites, RAG
+ * buckets must sum to the row count, no project may appear twice, and when the
+ * portfolio layer is present its entries plus the unassigned bucket must sum
+ * back to the project rollup totals. A non-zero diff is reported, never hidden.
+ */
+export function pmoHierarchyReconcile(
+  projects: PortfolioProject[],
+  portfolios?: PortfoliosRollup | null,
+): { checks: PmoHierarchyCheck[]; reconciled: boolean } {
+  const sites = projects.reduce((n, x) => n + x.sites, 0);
+  const regionSites = projects.reduce((n, x) => n + x.regions.reduce((m, r) => m + r.sites, 0), 0);
+  const codes = projects.map((x) => x.project?.code).filter((c): c is string => !!c);
+  const checks: PmoHierarchyCheck[] = [];
+  const add = (code: PmoHierarchyCheck['code'], expected: number, actual: number) =>
+    checks.push({ code, expected, actual, diff: actual - expected, ok: actual === expected });
+  if (projects.some((x) => x.regions.length > 0)) add('region_sites', sites, regionSites);
+  add('rag_total', projects.length,
+    projects.filter((x) => x.rag === 'green' || x.rag === 'amber' || x.rag === 'red' || x.rag === null).length);
+  add('duplicate_projects', codes.length, new Set(codes).size);
+  if (portfolios) {
+    const entrySites = portfolios.portfolios.reduce((n, e) => n + e.sites, 0)
+      + (portfolios.unassigned?.sites ?? 0);
+    const entryProjects = portfolios.portfolios.reduce((n, e) => n + e.projects.length, 0)
+      + (portfolios.unassigned?.projects.length ?? 0);
+    const detailSites = portfolios.portfolios.reduce(
+      (n, e) => n + e.projects.reduce((m, x) => m + x.sites, 0), 0)
+      + (portfolios.unassigned?.projects.reduce((m, x) => m + x.sites, 0) ?? 0);
+    add('portfolio_sites', sites, entrySites);
+    add('portfolio_projects', projects.length, entryProjects);
+    add('unassigned_sites', entrySites, detailSites);
+  }
+  return { checks, reconciled: checks.every((c) => c.ok) };
 }
 
 /** p95 of measured dashboard-open / drill-down samples (ms); null when there are no samples. */

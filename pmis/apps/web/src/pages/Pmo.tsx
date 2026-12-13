@@ -7,6 +7,7 @@ import { useMe } from '@/api/hooks';
 import {
   PMO_TOTAL_METRIC_KEYS,
   pmoDashboardModel,
+  pmoHierarchyReconcile,
   pmoTabAllowed,
   pmoTrend,
   usePmoExceptionSettings,
@@ -181,7 +182,8 @@ export function Pmo() {
       ? (portfolios.data?.portfolios ?? []).find((e) => e.portfolio.code === portfolioCode)
       : undefined;
     const visibleProjects = portfolioEntry
-      ? projects.filter((p) => portfolioEntry.projects.some((fp) => fp.project?.code === p.project?.code))
+      ? projects.filter((p) => p.project !== null
+          && portfolioEntry.projects.some((fp) => fp.project?.code === p.project?.code))
       : projects;
     const selected = projectCode ? visibleProjects.find((p) => p.project?.code === projectCode) : undefined;
     const portfolioName = portfolioEntry ? ((lang === 'ar' && portfolioEntry.portfolio.name_ar) || portfolioEntry.portfolio.name_en) : '';
@@ -392,7 +394,11 @@ function Executive({ compact, enabled, model, projects, portfolios, snapshots, l
     <div className={compact ? 'space-y-2.5' : 'space-y-3.5'} data-testid="pmo-executive">
       {model && model.settings.enabled && <ExceptionsFirst compact={compact} model={model} />}
       <ReconciliationSections compact={compact} enabled={enabled} />
-      <section className={`card ${compact ? 'p-2.5' : 'p-3.5'}`} data-testid="pmo-totals">
+      <section className={`card ${compact ? 'p-2.5' : 'p-3.5'}`} data-testid="pmo-totals"
+        data-hierarchy-reconciled={pmoHierarchyReconcile(projects, portfolios.data ?? null).reconciled}
+        data-region-sites-diff={model?.reconcile.region_sites_diff ?? 0}
+        data-real-projects={totals.real_projects}
+        data-unassigned-sites={totals.unassigned_sites}>
         <h2 className="mb-2 text-base font-semibold">{t('pmo.totals_title')}</h2>
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line text-center sm:grid-cols-3 xl:grid-cols-6">
           <div className="bg-card px-2 py-2">
