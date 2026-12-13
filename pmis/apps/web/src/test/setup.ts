@@ -4,6 +4,7 @@ import { cleanup, configure } from '@testing-library/react';
 import { File as NodeFile } from 'node:buffer';
 import { server } from '@/mocks/server';
 import { resetDb } from '@/mocks/db';
+import { resetAttendanceMock } from '@/mocks/handlers.attendance';
 
 // A heavy page needs ~1.5s for its first data on a quiet VM and ~4s under load (vite.config.ts); the 1000ms testing-library
 // default starves its first findBy/waitFor, so the dashboard-settings tests fail with "element not found" while the server
@@ -42,5 +43,5 @@ beforeAll(async () => {
     return send(input, { ...init, body: native });
   };
 });
-afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); localStorage.clear(); sessionStorage.clear(); });
+afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); localStorage.clear(); sessionStorage.clear(); });
 afterAll(() => server.close());
