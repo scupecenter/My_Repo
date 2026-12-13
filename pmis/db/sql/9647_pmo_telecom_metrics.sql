@@ -20,7 +20,7 @@
 
 ALTER TABLE public.pmo_metric_definitions DROP CONSTRAINT IF EXISTS pmo_metric_definitions_unit_check;
 ALTER TABLE public.pmo_metric_definitions
-  ADD CONSTRAINT pmo_metric_definitions_unit_check CHECK (unit IN ('count', 'percent', 'ratio', 'days', 'currency'));
+  ADD CONSTRAINT pmo_metric_definitions_unit_check CHECK (unit IN ('count', 'percent', 'ratio', 'days', 'sites', 'currency', 'score'));
 
 INSERT INTO public.pmo_metric_definitions (key, name_en, name_ar, formula, unit, scope, recomputable, dependency) VALUES
   ('on_air_planned', 'On-Air planned', 'المخطط للربط On-Air', 'Sites whose planned On-Air date is on or before the reference date, in scope.', 'count', 'all', true, NULL),
