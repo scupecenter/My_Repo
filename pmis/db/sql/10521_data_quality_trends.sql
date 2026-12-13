@@ -39,7 +39,7 @@ CREATE OR REPLACE FUNCTION data_quality_trends_normalize(p jsonb, p_strict boole
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   d jsonb := '{"freshness_enabled": false, "freshness_default_days": 30, "freshness_days": {}, "thresholds": {}, "threshold_warn_pct": 80, "summary_frequency": "weekly", "threshold_notify": false, "snapshot_retention_days": 365, "pmo_register_keys": [], "maintenance_mute_until": null}'::jsonb;
-  chk text[] := ARRAY['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_stale'];
+  chk text[] := ARRAY['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness', 'register_stale'];
   bad text; out jsonb := '{}'::jsonb; arr jsonb; el jsonb; k text; v text; n numeric; mute timestamptz;
 BEGIN
   IF p IS NULL OR jsonb_typeof(p) <> 'object' THEN
@@ -205,9 +205,9 @@ ALTER TABLE data_quality_alerts ENABLE ROW LEVEL SECURITY;
 CREATE TRIGGER data_quality_snapshots_no_truncate BEFORE TRUNCATE ON data_quality_snapshots FOR EACH STATEMENT EXECUTE FUNCTION log_block_mutation();
 CREATE TRIGGER data_quality_alerts_no_truncate BEFORE TRUNCATE ON data_quality_alerts FOR EACH STATEMENT EXECUTE FUNCTION log_block_mutation();
 CREATE TRIGGER data_quality_snapshots_guard BEFORE INSERT OR UPDATE OR DELETE ON data_quality_snapshots FOR EACH ROW
-  WHEN (current_user <> 'pmis_definer') EXECUTE FUNCTION log_block_mutation();
+  WHEN (current_user NOT IN ('pmis_definer', 'sham_definer')) EXECUTE FUNCTION log_block_mutation();
 CREATE TRIGGER data_quality_alerts_guard BEFORE INSERT OR UPDATE OR DELETE ON data_quality_alerts FOR EACH ROW
-  WHEN (current_user <> 'pmis_definer') EXECUTE FUNCTION log_block_mutation();
+  WHEN (current_user NOT IN ('pmis_definer', 'sham_definer')) EXECUTE FUNCTION log_block_mutation();
 
 -- The doors below are SECURITY DEFINER owned by pmis_definer, so the tables belong to it too (RLS is bypassed for the owner, and the guard
 -- trigger lets only its own doors write). Nobody else touches the tables directly.
@@ -226,7 +226,7 @@ END $$;
 CREATE OR REPLACE FUNCTION data_quality_snapshot_write(p_check text, p_count int, p_scope text DEFAULT 'general', p_register text DEFAULT '', p_date date DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_stale')
+  IF p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness', 'register_stale')
     THEN PERFORM public.wfe_err1('/check', 'invalid', 'check is one of the data quality checks.'); END IF;
   IF p_scope NOT IN ('general', 'pmo') THEN PERFORM public.wfe_err1('/scope', 'invalid', 'scope is general or pmo.'); END IF;
   IF p_count IS NULL OR p_count < 0 THEN PERFORM public.wfe_err1('/count', 'invalid', 'count is 0 or more.'); END IF;
@@ -241,7 +241,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE f date := coalesce(p_from, CURRENT_DATE - 90); t date := coalesce(p_to, CURRENT_DATE);
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_stale')
+  IF p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness', 'register_stale')
     THEN PERFORM public.wfe_err1('/check', 'invalid', 'check is one of the data quality checks.'); END IF;
   IF p_scope NOT IN ('general', 'pmo') THEN PERFORM public.wfe_err1('/scope', 'invalid', 'scope is general or pmo.'); END IF;
   IF t < f OR (t - f) > 400 THEN PERFORM public.wfe_err1('/to', 'invalid', 'The series covers at most 400 days.'); END IF;
@@ -277,7 +277,7 @@ CREATE OR REPLACE FUNCTION data_quality_threshold_check(p_check text, p_count in
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb; thr numeric; warn_at numeric; sev text; muted boolean; aid uuid; notified boolean := false;
 BEGIN
-  IF p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_stale')
+  IF p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness', 'register_stale')
     THEN PERFORM public.wfe_err1('/check', 'invalid', 'check is one of the data quality checks.'); END IF;
   IF p_scope NOT IN ('general', 'pmo') THEN PERFORM public.wfe_err1('/scope', 'invalid', 'scope is general or pmo.'); END IF;
   IF p_count IS NULL OR p_count < 0 THEN PERFORM public.wfe_err1('/count', 'invalid', 'count is 0 or more.'); END IF;
@@ -308,7 +308,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE lim int := least(greatest(coalesce(p_limit, 50), 1), 200);
 BEGIN
   PERFORM public.calc_require_admin('settings', false);
-  IF p_check IS NOT NULL AND p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_stale')
+  IF p_check IS NOT NULL AND p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness', 'register_stale')
     THEN PERFORM public.wfe_err1('/check', 'invalid', 'check is one of the data quality checks.'); END IF;
   RETURN jsonb_build_object(
     'items', coalesce((SELECT jsonb_agg(jsonb_build_object('id', a.id, 'check_key', a.check_key, 'counted_at', a.counted_at, 'count', a.count,
@@ -367,3 +367,17 @@ VALUES ('data_quality_trends_applied', 'workflow', NULL,
           'doors', jsonb_build_array('data_quality_snapshot_write', 'data_quality_trend_series', 'data_quality_threshold_check', 'data_quality_notify_reviewers', 'data_quality_snapshot_prune', 'data_quality_alerts_json'),
           'audit', jsonb_build_array('data_quality_trends_update')),
         'C5-8: freshness check + threshold alerts + daily trend snapshots (general + PMO) for the Data quality board (migration 10521).');
+
+-- Data reset coverage (0152): KEEP (append-only derived history of the board counts and its threshold alerts; a reset never deletes them,
+-- like security_alerts). data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''data_quality_snapshots''' IN def) = 0 THEN
+    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
+    def := replace(def, '''register_links''', '''register_links'', ''data_quality_snapshots'', ''data_quality_alerts''');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.data_quality_snapshots, public.data_quality_alerts TO pmis_reset_owner;

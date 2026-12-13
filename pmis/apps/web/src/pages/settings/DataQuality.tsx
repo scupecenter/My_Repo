@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { downloadFile } from '@/api/client';
-import { DQ_ALL_CHECKS, DQ_CHECKS, DQ_FIELDS, useAcknowledgeDataQualityAnomaly, useDataQualityAlerts, useDataQualityAnomalies, useDataQualityAnomalySettings, useDataQualityReport, useDataQualitySettings, useDataQualityTrend, useDataQualityTrendsSettings, usePruneDataQualitySnapshots, useSetDataQualityAnomalySettings, useSetDataQualitySettings, useSetDataQualityTrendsSettings, type DataQualityAnomaly, type DataQualityAnomalyInput, type DataQualityTrendsInput } from '@/api/dataQuality';
+import { DQ_ALL_CHECKS, DQ_CHECKS, DQ_FIELDS, useAcknowledgeDataQualityAnomaly, useDataQualityAlerts, useDataQualityAnomalies, useDataQualityAnomalySettings, useDataQualityReport, useDataQualitySettings, useDataQualityTrend, useDataQualityTrendsSettings, usePruneDataQualitySnapshots, useSetDataQualityAnomalySettings, useSetDataQualitySettings, useSetDataQualityTrendsSettings, type DataQualityAnomaly, type DataQualityAnomalyInput, type DataQualityInput, type DataQualityTrendsInput } from '@/api/dataQuality';
 import { useRegions } from '@/api/sites';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -198,8 +198,8 @@ function TrendBlock({ check, scope, registerKey, enabled }: { check: string; sco
   const max = Math.max(1, ...pts.map((p) => p.count));
   const w = 200, h = 40;
   const xy = pts.map((p, i) => `${pts.length === 1 ? w / 2 : (i * w) / (pts.length - 1)},${h - (p.count / max) * (h - 4) - 2}`).join(' ');
-  const delta = q.data.delta;
-  const onCsv = () => { void downloadFile('/reports/data-quality/trend.csv', { query: { check, scope, ...(registerKey ? { register_key: registerKey } : {}) } }); };
+  const delta = q.data.delta ?? null;
+  const onCsv = () => { void downloadFile('/reports/data-quality/trend.csv', { check, scope, ...(registerKey ? { register_key: registerKey } : {}) }); };
   return (
     <div data-testid={testid}>
       <h4 className="text-sm font-semibold">{t(`dq.check_${check}`)}{registerKey ? ` · ${registerKey}` : ''} <span className="chip bg-accentSoft text-accentText">{last}</span></h4>
@@ -325,7 +325,7 @@ function AnomalyBadge({ check, anomalies }: { check: string; anomalies: DataQual
     <p className="text-sm" data-testid={`dq-anomaly-${check}`}>
       <span className="chip bg-accentSoft text-accentText">{t('dq.anomaly_badge', { kind })} · {a.severity === 'critical' ? t('dq.anomaly_critical') : t('dq.anomaly_warning')}</span>{' '}
       {a.expected_low !== null && a.expected_high !== null ? `${t('dq.anomaly_expected', { low: a.expected_low, high: a.expected_high })} · ` : ''}
-      {a.z !== null ? t('dq.anomaly_deviation', { z: Math.round(a.z * 10) / 10 }) : ''}
+      {a.z != null ? t('dq.anomaly_deviation', { z: Math.round(a.z * 10) / 10 }) : ''}
     </p>
   );
 }
@@ -360,7 +360,7 @@ function AnomalyList({ enabled }: { enabled: boolean }) {
               <p className="text-sm font-semibold">{t(`dq.check_${a.check_key}`)} · {t('dq.anomaly_badge', { kind })} · {a.severity === 'critical' ? t('dq.anomaly_critical') : t('dq.anomaly_warning')} · {st}</p>
               <p className="text-xs text-mute">{t('dq.anomaly_count')} {a.count}
                 {a.expected_low !== null && a.expected_high !== null ? ` · ${t('dq.anomaly_expected', { low: a.expected_low, high: a.expected_high })}` : ''}
-                {a.z !== null ? ` · ${t('dq.anomaly_deviation', { z: Math.round(a.z * 10) / 10 })}` : ''} · {t('dq.anomaly_at')} {a.detected_at}</p>
+                {a.z != null ? ` · ${t('dq.anomaly_deviation', { z: Math.round(a.z * 10) / 10 })}` : ''} · {t('dq.anomaly_at')} {a.detected_at}</p>
               {a.status === 'open' && <button className="btn mt-1" data-testid={`dq-anomaly-ack-${a.id}`} disabled={ack.isPending} onClick={() => ack.mutate(a.id, { onSuccess: () => toast(t('dq.anomaly_acknowledged')) })}>{t('dq.anomaly_acknowledge')}</button>}
             </div>);
         })}

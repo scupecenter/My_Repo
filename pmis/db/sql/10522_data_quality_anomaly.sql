@@ -37,7 +37,7 @@ CREATE OR REPLACE FUNCTION data_quality_anomaly_normalize(p jsonb, p_strict bool
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   d jsonb := '{"enabled": false, "sensitivity": {}, "default_sensitivity": 2.5, "notify": false, "maintenance_until": null, "min_history_days": 14, "baseline_days": 30}'::jsonb;
-  chk text[] := ARRAY['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_stale'];
+  chk text[] := ARRAY['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness', 'register_stale'];
   bad text; out jsonb := '{}'::jsonb; arr jsonb; k text; v text; n numeric; mute timestamptz;
 BEGIN
   IF p IS NULL OR jsonb_typeof(p) <> 'object' THEN
@@ -172,7 +172,7 @@ CREATE INDEX data_quality_anomalies_check_idx ON data_quality_anomalies (check_k
 ALTER TABLE data_quality_anomalies ENABLE ROW LEVEL SECURITY;
 CREATE TRIGGER data_quality_anomalies_no_truncate BEFORE TRUNCATE ON data_quality_anomalies FOR EACH STATEMENT EXECUTE FUNCTION log_block_mutation();
 CREATE TRIGGER data_quality_anomalies_guard BEFORE INSERT OR UPDATE OR DELETE ON data_quality_anomalies FOR EACH ROW
-  WHEN (current_user <> 'pmis_definer') EXECUTE FUNCTION log_block_mutation();
+  WHEN (current_user NOT IN ('pmis_definer', 'sham_definer')) EXECUTE FUNCTION log_block_mutation();
 
 -- The doors below are SECURITY DEFINER owned by pmis_definer, so the table belongs to it too (RLS is bypassed for the owner, and the guard
 -- trigger lets only its own doors write). Nobody else touches the table directly.
@@ -214,7 +214,7 @@ DECLARE
   latest_count int; latest_date date; n_hist bigint; mean_v numeric; sd_v numeric; z_v numeric;
   kind_v text; sev text; exp_low numeric; exp_high numeric; aid uuid; is_new boolean := false; row public.data_quality_anomalies%ROWTYPE;
 BEGIN
-  IF p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_stale')
+  IF p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness', 'register_stale')
     THEN PERFORM public.wfe_err1('/check', 'invalid', 'check is one of the data quality checks.'); END IF;
   IF p_scope NOT IN ('general', 'pmo') THEN PERFORM public.wfe_err1('/scope', 'invalid', 'scope is general or pmo.'); END IF;
   -- Before C5-8 lands there is no snapshots table: nothing to scan, no error.
@@ -287,7 +287,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE lim int := least(greatest(coalesce(p_limit, 50), 1), 200);
 BEGIN
   PERFORM public.calc_require_admin('settings', false);
-  IF p_check IS NOT NULL AND p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_stale')
+  IF p_check IS NOT NULL AND p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness', 'register_stale')
     THEN PERFORM public.wfe_err1('/check', 'invalid', 'check is one of the data quality checks.'); END IF;
   IF p_status IS NOT NULL AND p_status NOT IN ('open', 'acknowledged', 'muted')
     THEN PERFORM public.wfe_err1('/status', 'invalid', 'status is open, acknowledged or muted.'); END IF;
@@ -349,3 +349,17 @@ VALUES ('data_quality_anomaly_applied', 'workflow', NULL,
           'doors', jsonb_build_array('data_quality_anomaly_scan', 'data_quality_anomaly_notify', 'data_quality_anomalies_json', 'data_quality_anomaly_acknowledge'),
           'audit', jsonb_build_array('data_quality_anomaly_update', 'data_quality_anomaly_acknowledged')),
         'C5-9: automatic anomaly detection in quality checks (rolling baseline over the daily snapshots) for the Data quality board (migration 10522).');
+
+-- Data reset coverage (0152): KEEP (append-only anomaly history of the board counts; a reset never deletes it, like security_alerts).
+-- data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''data_quality_anomalies''' IN def) = 0 THEN
+    IF position('''register_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor register_links was not found'; END IF;
+    def := replace(def, '''register_links''', '''register_links'', ''data_quality_anomalies''');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.data_quality_anomalies TO pmis_reset_owner;

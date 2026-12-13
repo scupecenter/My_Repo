@@ -24,12 +24,12 @@ const body = (over: Record<string, unknown> = {}) => ({
   enabled: true, sensitivity: {}, default_sensitivity: 2.5, notify: false,
   maintenance_until: null, min_history_days: 14, baseline_days: 30, ...over,
 });
-const snap = (check: string, count: number, date: string) =>
-  db.query(`SELECT data_quality_snapshot_write($1, $2, 'general', '', $3::date)`, [check, count, date]);
+const snap = (check: string, count: number, daysAgo: number) =>
+  db.query(`SELECT data_quality_snapshot_write($1, $2, 'general', '', CURRENT_DATE - $3::int)`, [check, count, daysAgo]);
 const scan = (check: string) => db.query('SELECT data_quality_anomaly_scan($1, \'general\', \'\') AS j', [check]);
 /** Fourteen flat days of 10, then one latest day: the baseline every scan below shares. latestOffset is how many days ago the latest day is. */
 const seedFlat = async (check: string, latest: number, latestOffset = 1) => {
-  for (let d = latestOffset + 14; d >= latestOffset + 1; d--) await snap(check, 10, `CURRENT_DATE - ${d}`);
+  for (let d = latestOffset + 14; d >= latestOffset + 1; d--) await snap(check, 10, d);
   await db.query(`SELECT data_quality_snapshot_write($1, $2, 'general', '', CURRENT_DATE - ${latestOffset})`, [check, latest]);
 };
 
@@ -102,8 +102,8 @@ describe('data quality anomaly scan (10522)', () => {
     expect(stalled).toMatchObject({ kind: 'stalled', severity: 'warning', count: 7, notified: true });
     expect(stalled.z).toBeNull();
     // Too little history: two days only.
-    await snap('site_required_empty', 5, 'CURRENT_DATE - 1');
-    await snap('site_required_empty', 5, 'CURRENT_DATE');
+    await snap('site_required_empty', 5, 1);
+    await snap('site_required_empty', 5, 0);
     expect((await scan('site_required_empty')).rows[0].j).toBeNull();
     // Muted: a spike inside the maintenance window is recorded muted, not notified.
     await set(body({ notify: true, maintenance_until: '2999-01-01T00:00:00Z' }), 'mute the window', null);
