@@ -1,6 +1,6 @@
--- 9936_pmo_project_save_guard_settings_registry (contract 0.15.9936): the PMO repair
+-- 9939_pmo_project_save_guard_settings_registry (contract 0.15.9939): the PMO repair
 -- that main still owes after 9643/9647 landed frozen.
--- Mirror: db/sql/9936_pmo_project_save_guard_settings_registry.sql (kept byte-identical).
+-- Mirror: db/sql/9939_pmo_project_save_guard_settings_registry.sql (kept byte-identical).
 --
 -- WHAT THIS FIXES.
 --   1. pmo_project_save (9643) programme consistency: the static EXISTS referenced
@@ -16,7 +16,7 @@
 --      defaults, validation, global scope, Arabic/English editor labels, audit
 --      policy and where-used consumers, so the completeness check stays empty and
 --      an admin sees them in one place. Guarded on the registry table existing.
--- The number 9936 is free on main and in the lane carriers and keeps lexical
+-- The number 9939 is free on main and in the lane carriers and keeps lexical
 -- migration order after 9639 creates settings_registry and after 9643/9647 seed
 -- the keys. No default value changes and an admin-set value is never touched.
 -- No new table, permission, role or grant change; RLS on settings_registry is
@@ -115,13 +115,13 @@ BEGIN
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
       ('pmo.settings', 'pmo', 'object', '{"version":0,"export":{"default_format":"xlsx","notify_on_done":false,"include_audit":false},"allocation":{"default_weekly_hours":40,"allow_overload":false},"reports":{"default_scope":"all","include_unverified":false},"rounding":{"deviation_bound":0.01},"reconciliation":{"enabled":true},"strategy":{"fit_weight":30},"contracts":{"contractor_freshness_days":365},"metrics":{"scope_default":"all"},"portfolio":{"operator_enabled":false,"operator_can_manage_members":false,"operator_can_assign_projects":false,"operator_can_assign_sites":false}}'::jsonb,
        'admin_save_pmo_settings', '/settings/pmo/overview', 'PMO settings document (migration 9643): export, allocation, reports, rounding, reconciliation, strategy, contracts, metrics, portfolio operator. Notify, audit inclusion, overload and unverified inclusion off by default.',
-       'pmo settings registry (9936): PMO keys seeded by 9643/9647 declared in the settings registry', now(), ARRAY['global'], '{"required_keys":["version","export","allocation","reports"]}'::jsonb,
+       'pmo settings registry (9939): PMO keys seeded by 9643/9647 declared in the settings registry', now(), ARRAY['global'], '{"required_keys":["version","export","allocation","reports"]}'::jsonb,
        '{"control":"json","section":"pmo/overview","label_en":"PMO settings","label_ar":"إعدادات مكتب إدارة المشاريع","order":100}'::jsonb,
        '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
        '[{"surface":"web","route":"/admin/settings/pmo/overview","en":"PMO settings screen","ar":"شاشة إعدادات مكتب إدارة المشاريع"}]'::jsonb),
       ('pmo.telecom_metrics', 'pmo', 'object', '{"enabled":false,"forecast_horizon_weeks":4,"trailing_rate_weeks":4,"show_not_recomputable":true}'::jsonb,
        'admin_save_setting', '/settings/pmo/advanced', 'Telecom metrics dictionary surface (migration 9647): forecast horizon and trailing-rate window. Off by default.',
-       'pmo settings registry (9936): PMO keys seeded by 9643/9647 declared in the settings registry', now(), ARRAY['global'], '{"required_keys":["enabled","forecast_horizon_weeks","trailing_rate_weeks"]}'::jsonb,
+       'pmo settings registry (9939): PMO keys seeded by 9643/9647 declared in the settings registry', now(), ARRAY['global'], '{"required_keys":["enabled","forecast_horizon_weeks","trailing_rate_weeks"]}'::jsonb,
        '{"control":"json","section":"pmo/advanced","label_en":"Telecom metrics settings","label_ar":"إعدادات مقاييس الاتصالات","order":110}'::jsonb,
        '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
        '[{"surface":"web","route":"/admin/settings/pmo/advanced","en":"PMO advanced settings screen","ar":"شاشة إعدادات مكتب إدارة المشاريع المتقدمة"}]'::jsonb)
@@ -131,5 +131,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_registry_pmo_keys_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 9936, 'registered', 2),
-        'The PMO settings keys registered in the central registry and the pmo_project_save programme guard made dynamic (migration 9936, contract 0.15.9936).');
+        jsonb_build_object('migration', 9939, 'registered', 2),
+        'The PMO settings keys registered in the central registry and the pmo_project_save programme guard made dynamic (migration 9939, contract 0.15.9939).');
