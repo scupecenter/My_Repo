@@ -11,6 +11,10 @@ import { customModuleDefs } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import {
   analyzeWorkflowRuns,
+  safeReplayPlan,
+  workflowInstanceTrace,
+  type SafeReplayPlan,
+  type WorkflowInstanceTrace,
   type WorkflowObservabilityReport,
   type WorkflowObservabilitySettings,
   type WorkflowRunRecord,
@@ -303,6 +307,22 @@ export class AutomationFlowsService {
     runs: WorkflowRunRecord[],
   ): WorkflowObservabilityReport {
     return analyzeWorkflowRuns(settings, runs);
+  }
+
+  /** One workflow/automation instance trace (trigger, steps, waits, errors); read-only. */
+  workflowTrace(
+    settings: Partial<WorkflowObservabilitySettings> | null | undefined,
+    run: WorkflowRunRecord,
+  ): WorkflowInstanceTrace {
+    return workflowInstanceTrace(settings, run);
+  }
+
+  /** Safe replay decision for a failed run (idempotent, attempts-capped; off by default). */
+  workflowSafeReplay(
+    settings: Partial<WorkflowObservabilitySettings> | null | undefined,
+    run: WorkflowRunRecord,
+  ): SafeReplayPlan {
+    return safeReplayPlan(settings, run);
   }
 
   /** Knowledge governance queue (off by default, read-only): one prioritized queue over wiki and

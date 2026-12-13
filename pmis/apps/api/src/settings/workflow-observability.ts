@@ -29,6 +29,10 @@ export interface WorkflowObservabilitySettings {
   slaRiskPercent: number;
   /** Cap on findings returned, worst first. */
   maxFindings: number;
+  /** Allow safe replay planning for failed runs. Off: replay is never planned. */
+  replayEnabled: boolean;
+  /** Attempts after which a failed run is held for a human. */
+  maxReplayAttempts: number;
 }
 
 export const WORKFLOW_OBSERVABILITY_DEFAULTS: WorkflowObservabilitySettings = {
@@ -39,6 +43,8 @@ export const WORKFLOW_OBSERVABILITY_DEFAULTS: WorkflowObservabilitySettings = {
   bottleneckSharePercent: 40,
   slaRiskPercent: 80,
   maxFindings: 100,
+  replayEnabled: false,
+  maxReplayAttempts: 3,
 };
 
 const clamp = (v: unknown, min: number, max: number, fallback: number): number => {
@@ -59,6 +65,8 @@ export function resolveWorkflowObservabilitySettings(
     bottleneckSharePercent: clamp(s.bottleneckSharePercent, 1, 100, d.bottleneckSharePercent),
     slaRiskPercent: clamp(s.slaRiskPercent, 1, 100, d.slaRiskPercent),
     maxFindings: Math.round(clamp(s.maxFindings, 1, 1000, d.maxFindings)),
+    replayEnabled: s.replayEnabled === true,
+    maxReplayAttempts: Math.round(clamp(s.maxReplayAttempts, 0, 100, d.maxReplayAttempts)),
   };
 }
 
@@ -75,6 +83,16 @@ export interface WorkflowRunRecord {
   slaMinutes?: number;
   /** Minutes elapsed against the SLA budget. */
   slaElapsedMinutes?: number;
+  /** Trigger that started the instance, for the trace. */
+  trigger?: string;
+  /** Ordered step trace: waits and errors as recorded by the engines. */
+  trace?: { step: string; state: 'done' | 'waiting' | 'failed'; minutes?: number; error?: string }[];
+  /** Replay attempts already made. */
+  attempts?: number;
+  /** A side effect already committed that is not idempotent: replay is unsafe. */
+  sideEffectCommitted?: boolean;
+  /** Stable idempotency key of the instance, reused by every replay. */
+  idempotencyKey?: string;
 }
 
 export type WorkflowFindingKind = 'stuck_run' | 'step_failure_rate' | 'bottleneck_step' | 'sla_risk';
@@ -199,5 +217,74 @@ export function analyzeWorkflowRuns(
     p95DurationMinutes: p95Duration,
     bottleneckStep,
     findings: findings.slice(0, settings.maxFindings),
+  };
+}
+
+export interface WorkflowInstanceTrace {
+  runId: string;
+  trigger: string | null;
+  currentStep: string;
+  state: WorkflowRunRecord['state'];
+  steps: { step: string; state: string; minutes: number | null; error: string | null }[];
+  stuck: boolean;
+  slaConsumedPercent: number | null;
+}
+
+/** One instance trace (trigger, steps, waits, errors) from the recorded run; read-only. */
+export function workflowInstanceTrace(
+  stored: Partial<WorkflowObservabilitySettings> | null | undefined,
+  run: WorkflowRunRecord,
+): WorkflowInstanceTrace {
+  const settings = resolveWorkflowObservabilitySettings(stored);
+  return {
+    runId: run.id,
+    trigger: run.trigger ?? null,
+    currentStep: run.step,
+    state: run.state,
+    steps: (run.trace ?? [{ step: run.step, state: run.state === 'failed' ? 'failed' : run.state === 'done' ? 'done' : 'waiting', minutes: run.minutesInStep }]).map((s) => ({
+      step: s.step,
+      state: s.state,
+      minutes: typeof s.minutes === 'number' && Number.isFinite(s.minutes) ? s.minutes : null,
+      error: s.error ?? null,
+    })),
+    stuck:
+      settings.enabled &&
+      (run.state === 'running' || run.state === 'waiting') &&
+      run.minutesInStep >= settings.stuckAfterMinutes,
+    slaConsumedPercent:
+      typeof run.slaMinutes === 'number' && run.slaMinutes > 0 && typeof run.slaElapsedMinutes === 'number'
+        ? Math.round((run.slaElapsedMinutes / run.slaMinutes) * 1000) / 10
+        : null,
+  };
+}
+
+export interface SafeReplayPlan {
+  allowed: boolean;
+  reason: string;
+  /** Stable key every replay of this instance carries; null when not allowed. */
+  idempotencyKey: string | null;
+  attemptsRemaining: number;
+}
+
+/** Safe replay decision: only a failed run, only while observability and replay are on, only
+ *  with attempts left, and never over a committed non-idempotent side effect. Execution stays
+ *  with the workflow/orchestration engines; this only decides. */
+export function safeReplayPlan(
+  stored: Partial<WorkflowObservabilitySettings> | null | undefined,
+  run: WorkflowRunRecord,
+): SafeReplayPlan {
+  const settings = resolveWorkflowObservabilitySettings(stored);
+  const attempts = Math.max(0, Math.floor(clamp(run.attempts, 0, Number.MAX_SAFE_INTEGER, 0)));
+  const remaining = Math.max(0, settings.maxReplayAttempts - attempts);
+  const deny = (reason: string): SafeReplayPlan => ({ allowed: false, reason, idempotencyKey: null, attemptsRemaining: remaining });
+  if (!settings.enabled || !settings.replayEnabled) return deny('Safe replay is off.');
+  if (run.state !== 'failed') return deny('Only a failed run can be replayed.');
+  if (run.sideEffectCommitted) return deny('A non-idempotent side effect already committed: held for a human.');
+  if (remaining <= 0) return deny('Replay attempts exhausted: held for a human.');
+  return {
+    allowed: true,
+    reason: 'Failed run with attempts left and no committed side effect.',
+    idempotencyKey: run.idempotencyKey ?? `workflow-replay:${run.id}`,
+    attemptsRemaining: remaining,
   };
 }

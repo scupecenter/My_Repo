@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeWorkflowRuns, p95 } from '../src/settings/workflow-observability';
+import { analyzeWorkflowRuns, p95, safeReplayPlan, workflowInstanceTrace } from '../src/settings/workflow-observability';
 import { knowledgeGovernanceQueue } from '../src/settings/knowledge-governance';
 
 /**
@@ -77,5 +77,24 @@ describe('knowledge governance', () => {
       items,
     );
     expect(queue.map((q) => q.action)).toEqual(['reverify']);
+  });
+});
+
+describe('horizontal completion: instance trace and safe replay', () => {
+  const failed = { id: 'r9', step: 'notify', state: 'failed' as const, minutesInStep: 5, trigger: 'record_created',
+    trace: [{ step: 'entry', state: 'done' as const, minutes: 2 }, { step: 'notify', state: 'failed' as const, error: 'smtp down' }] };
+  it('traces trigger, steps, waits and errors', () => {
+    const trace = workflowInstanceTrace({ enabled: true }, failed);
+    expect(trace.trigger).toBe('record_created');
+    expect(trace.steps.map((s) => s.step)).toEqual(['entry', 'notify']);
+    expect(trace.steps[1]?.error).toBe('smtp down');
+  });
+  it('replays only failed, idempotent, attempts-left runs while on', () => {
+    const on = { enabled: true, replayEnabled: true, maxReplayAttempts: 3 };
+    expect(safeReplayPlan(on, failed)).toMatchObject({ allowed: true, idempotencyKey: 'workflow-replay:r9', attemptsRemaining: 3 });
+    expect(safeReplayPlan(null, failed).allowed).toBe(false);
+    expect(safeReplayPlan(on, { ...failed, state: 'done' as const }).allowed).toBe(false);
+    expect(safeReplayPlan(on, { ...failed, sideEffectCommitted: true }).allowed).toBe(false);
+    expect(safeReplayPlan(on, { ...failed, attempts: 3 }).allowed).toBe(false);
   });
 });
