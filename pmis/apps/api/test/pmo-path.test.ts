@@ -7,7 +7,7 @@ import { team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * PMO path and automation (contract 0.15.9670, migrations 9670-9677): acceptance case A (exactly one
+ * PMO path and automation (contract 0.15.9670, migrations 9670-9678): acceptance case A (exactly one
  * project per demand, with the queue-then-drain path while the projects table is not merged yet),
  * acceptance case B (a gate decision reaches its owner through notify_emit with dedup, a kill is
  * recorded and escalated and only completed by hand), the minimum-score threshold, dedup and intake
@@ -397,7 +397,8 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect(recRuns.status).toBe(200);
     expect((recRuns.body.runs as unknown[]).length).toBeGreaterThanOrEqual(1);
 
-    // the risk and benefit ticks journal their missing sources instead of failing
+    // the risk tick journals its missing source instead of failing; the benefit tick runs
+    // through the 9678 seam over the benefits register (no due benefit here, so due = 0)
     await admin.api.call("post", "/pmo/ticks/risk_snapshot/enable", { reason: REASON, enabled: true });
     const riskRun = await admin.api.call("post", "/pmo/ticks/risk_snapshot/run");
     expect(riskRun.status).toBe(200);
@@ -406,8 +407,8 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     await admin.api.call("post", "/pmo/ticks/benefit_review_due/enable", { reason: REASON, enabled: true });
     const benefitRun = await admin.api.call("post", "/pmo/ticks/benefit_review_due/run");
     expect(benefitRun.status).toBe(200);
-    expect(benefitRun.body).toMatchObject({ tick: "benefit_review_due", status: "skipped" });
-    expect((benefitRun.body.result as { reason: string }).reason).toBe("benefit_source_not_merged");
+    expect(benefitRun.body).toMatchObject({ tick: "benefit_review_due", status: "done" });
+    expect((benefitRun.body.result as { due: number }).due).toBe(0);
   });
 
   it("routes by PMO type, seats a named board, and measures maturity from observed state", async () => {
