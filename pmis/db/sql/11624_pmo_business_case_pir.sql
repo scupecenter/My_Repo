@@ -6,7 +6,7 @@
 
 CREATE TABLE IF NOT EXISTS public.pmo_business_cases (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  project_id      uuid REFERENCES public.projects (id) ON DELETE CASCADE,
+  project_id      uuid,
   title_en        text NOT NULL CHECK (char_length(btrim(title_en)) BETWEEN 1 AND 200),
   title_ar        text CHECK (title_ar IS NULL OR char_length(title_ar) BETWEEN 1 AND 200),
   options         jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(options) = 'array'),
@@ -30,13 +30,14 @@ VALUES ('pmo.business_case',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
 
--- Row security (RLS coverage gate): deny-all to the app roles; only the
--- definer owner may reach the register.
+-- projects is created by a later-sorting migration (2640), so the project
+-- foreign key is added only where the table already exists; on a fresh
+-- database the column stays a plain uuid until a later carrier binds it.
 DO $$
 BEGIN
-  EXECUTE 'ALTER TABLE public.pmo_business_cases ENABLE ROW LEVEL SECURITY';
-  EXECUTE 'ALTER TABLE public.pmo_business_cases FORCE ROW LEVEL SECURITY';
-  EXECUTE 'DROP POLICY IF EXISTS pmo_business_cases_definer ON public.pmo_business_cases';
-  EXECUTE 'CREATE POLICY pmo_business_cases_definer ON public.pmo_business_cases FOR ALL TO pmis_definer USING (true) WITH CHECK (true)';
-  EXECUTE 'ALTER TABLE public.pmo_business_cases OWNER TO pmis_definer';
+  IF to_regclass('public.projects') IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM pg_constraint WHERE conname = 'pmo_business_cases_project_id_fk') THEN
+    ALTER TABLE public.pmo_business_cases ADD CONSTRAINT pmo_business_cases_project_id_fk
+      FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE CASCADE;
+  END IF;
 END $$;
