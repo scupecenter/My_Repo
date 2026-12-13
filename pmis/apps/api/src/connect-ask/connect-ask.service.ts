@@ -71,16 +71,16 @@ export class ConnectAskService {
   private async answerViaBridge(auth: AuthContext, threadId: string, question: string): Promise<AskBridgeResult> {
     const run = () => callAskBridge(() => this.bridgeFn(), auth, threadId, question);
     if (!this.db.inRequestTx) return run();
-    await this.db.tx.$executeRawUnsafe('SAVEPOINT ask_bridge');
+    await this.db.tx.$executeRaw`SAVEPOINT ask_bridge`;
     const answer = await run();
     if (!answer.written) {
       try {
         await this.db.tx.$queryRaw`SELECT 1 AS ok`;
       } catch {
-        await this.db.tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT ask_bridge').catch(() => undefined);
+        await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT ask_bridge`.catch(() => undefined);
       }
     }
-    await this.db.tx.$executeRawUnsafe('RELEASE SAVEPOINT ask_bridge').catch(() => undefined);
+    await this.db.tx.$executeRaw`RELEASE SAVEPOINT ask_bridge`.catch(() => undefined);
     return answer;
   }
 
