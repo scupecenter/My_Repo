@@ -1,6 +1,7 @@
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { z } from 'zod';
+import { redactSensitive } from './ai-interface';
 
 /**
  * N-140 "Ask" stage B (migration 3220, contract 0.15.3220): the local-model gateway. A free-form question goes to the
@@ -123,7 +124,7 @@ export function modelPayload(question: string, fields: { key: string; type: stri
       'Answer with JSON only. Either {"none": true, "note": "why"} when the question has no reliable answer over these fields, ' +
       'or {"screen": "sites", "filter": {"op": "and", "items": [conditions]}, "note": "one short line"}: a filter tree of the listed ' +
       'fields only (condition: {"field", "operator", "value"}). Never invent fields, values or SQL.',
-    question,
+    question: redactSensitive(question),
     screens: [{ key: 'sites', fields }],
   };
 }

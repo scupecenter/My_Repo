@@ -48,6 +48,25 @@ BEGIN
     END IF;
     clean := jsonb_set(clean, '{model_endpoint}', to_jsonb(p_value ->> 'model_endpoint'));
   END IF;
+  IF p_value ? 'max_question_chars' THEN
+    IF coalesce((p_value ->> 'max_question_chars')::integer, 0) NOT BETWEEN 50 AND 2000 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'max_question_chars is 50 to 2000 (the one Ask question cap).'));
+    END IF;
+    clean := jsonb_set(clean, '{max_question_chars}', to_jsonb((p_value ->> 'max_question_chars')::integer));
+  END IF;
+  IF p_value ? 'daily_questions_per_user' THEN
+    IF coalesce((p_value ->> 'daily_questions_per_user')::integer, -1) NOT BETWEEN 0 AND 1000 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'daily_questions_per_user is 0 (unlimited) to 1000.'));
+    END IF;
+    clean := jsonb_set(clean, '{daily_questions_per_user}', to_jsonb((p_value ->> 'daily_questions_per_user')::integer));
+  END IF;
+  IF p_value ? 'require_citations' THEN clean := jsonb_set(clean, '{require_citations}', to_jsonb(coalesce((p_value ->> 'require_citations')::boolean, true))); END IF;
+  IF p_value ? 'answer_language' THEN
+    IF coalesce(p_value ->> 'answer_language', '') NOT IN ('auto', 'ar', 'en') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'answer_language is auto, ar or en.'));
+    END IF;
+    clean := jsonb_set(clean, '{answer_language}', to_jsonb(p_value ->> 'answer_language'));
+  END IF;
   -- 3220: the local model tier cannot run without its endpoint
   IF clean ->> 'tier' = 'local_model' AND coalesce(clean ->> 'model_endpoint', '') !~ '^https://' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'tier local_model needs an https model_endpoint.'));

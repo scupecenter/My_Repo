@@ -61,6 +61,13 @@ describe('Ask (N-140 stage A)', () => {
     expect(audit.rows[0]!.n).toBeGreaterThan(0);
     const bad = await aApi.call('put', '/settings/ask-features', { tier: 'cloud', reason: 'bad tier' }, { 'If-Match': `"${ok.body.version}"` });
     expect(bad.status).toBe(422);
+    const caps = await aApi.call('put', '/settings/ask-features', { max_question_chars: 500, daily_questions_per_user: 7, require_citations: false, answer_language: 'ar', reason: 'caps' }, { 'If-Match': `"${ok.body.version}"` });
+    expect(caps.status).toBe(200);
+    expect(caps.body.max_question_chars).toBe(500);
+    expect(caps.body.daily_questions_per_user).toBe(7);
+    expect(caps.body.require_citations).toBe(false);
+    expect(caps.body.answer_language).toBe('ar');
+    await askOff();
   });
 
   it('answers a KPI question from the catalogue as the caller, and writes the system-log audit line', async () => {

@@ -32,3 +32,18 @@ export const inboundModeSchema = z
   .strict();
 export const inboundDecideSchema = z.object({ reason, apply: z.boolean() }).strict();
 export const inboundPreviewSchema = z.object({ body: z.record(z.string(), z.unknown()) }).strict();
+
+/** POST /settings/integrations/inbound/files/:id/attach (migration 4086): the slot of the file's record that takes it. */
+export const inboundFileAttachSchema = z.object({ reason, slot_id: z.string().uuid() }).strict();
+export const inboundFileDiscardSchema = z.object({ reason }).strict();
+
+/** PUT of a source's pull (migration 9433): the https URL the job timer asks on an interval, and an optional bearer token (null keeps it, clear_token drops it). */
+export const inboundPullSchema = z
+  .object({
+    reason,
+    pull_url: z.string().trim().max(500).nullable(),
+    pull_interval_min: z.number().int().min(5).max(10080).default(60),
+    pull_token: z.string().min(8).max(200).nullable().default(null),
+    clear_token: z.boolean().default(false),
+  })
+  .strict();

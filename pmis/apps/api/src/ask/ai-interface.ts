@@ -106,19 +106,20 @@ export function citationsOf(sources: AskSource[]): { href: string; label: string
 export function verifyCitations(
   text: string,
   sources: { entity: string; id: string }[],
-): { text: string; removed: string[] } {
+): { text: string; removed: string[]; cited: string[] } {
   const allowed = new Set(sources.map((s) => `${s.entity}:${s.id}`));
   const removed: string[] = [];
+  const cited: string[] = [];
   const cleaned = text
     .replace(/\[([a-z][a-z0-9_-]*):([^\]\s]+)\]/gi, (whole, kind: string, id: string) => {
-      if (allowed.has(`${kind}:${id}`)) return whole;
+      if (allowed.has(`${kind}:${id}`)) { if (!cited.includes(`${kind}:${id}`)) cited.push(`${kind}:${id}`); return whole; }
       removed.push(whole);
       return '';
     })
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-  return { text: cleaned, removed };
+  return { text: cleaned, removed, cited };
 }
 
 /**
@@ -128,6 +129,8 @@ export function verifyCitations(
  */
 export function redactSensitive(text: string): string {
   return text
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [token]')
+    .replace(/\b(?:sk|pk|api[_-]?key|secret|password|passwd|token)\s*[:=]\s*\S+/gi, '[secret]')
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
     .replace(/\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,3})?\b/g, '[iban]')
     .replace(/\b(?:\d[ -]?){13,19}\b/g, '[number]')

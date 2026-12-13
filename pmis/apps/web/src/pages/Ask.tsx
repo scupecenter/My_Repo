@@ -74,6 +74,14 @@ export function Ask() {
               </button>
             </div>
           )}
+          {answer.text && <p className="whitespace-pre-wrap text-sm" data-testid="ask-text">{answer.text}</p>}
+          {answer.citations && answer.citations.length > 0 && (
+            <ul className="space-y-1" data-testid="ask-citations">
+              {answer.citations.map((c, i) => (
+                <li key={i} className="text-sm"><Link className="text-accent hover:underline" to={c.href}>{c.label}</Link></li>
+              ))}
+            </ul>
+          )}
           {answer.digest && (
             <div className="space-y-1" data-testid="ask-digest">
               <p className="text-sm font-semibold" data-testid="ask-digest-title">

@@ -183,12 +183,14 @@ export class AskService {
         throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The local model endpoint did not answer. Try again, or ask a simpler question.' });
       }
       if (reply.kind === 'none') {
+        await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: 'none', question } : { engine: 'none' }, auth.user.id);
         return { engine: 'none', resolved: { engine: 'model' }, confirm_query: f.confirm_query !== false, hints: ['no_reliable_answer'] };
       }
       gen = reply.query;
       if (f.confirm_query !== false) {
         await this.filters.validate(gen.screen, gen.filter); // a query that fails validation is never offered
         await this.syslog.write('info', 'ask_model_query', { phase: 'generated', question, generated: gen as unknown as Json }, auth.user.id);
+        await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: 'model', question } : { engine: 'model' }, auth.user.id);
         return {
           engine: 'model',
           resolved: { engine: 'model', screen: gen.screen, note: gen.note ?? null },
@@ -201,6 +203,7 @@ export class AskService {
     await this.filters.validate(gen.screen, gen.filter);
     const out = await this.countSites(auth, gen.screen, JSON.stringify(gen.filter));
     await this.syslog.write('info', 'ask_model_query', { phase: 'executed', question, generated: gen as unknown as Json, total: (out.count as { total: number }).total }, auth.user.id);
+    if (!confirmed) await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: 'model', question } : { engine: 'model' }, auth.user.id);
     return { engine: 'model', resolved: { engine: 'model', screen: gen.screen, note: gen.note ?? null }, confirm_query: f.confirm_query !== false, ...out };
   }
 
@@ -270,7 +273,12 @@ export class AskService {
       const groups: GroupLine[] = r.groups.map((g) => ({ type: String(g.type), total: g.total, items: g.items.slice(0, 3).map((h) => ({ title: h.title, subtitle: h.subtitle, href: h.href })) }));
       return { groups };
     }
-    if (intent.engine === 'report') {
+    if (engine === 'search') {
+      const groups = (out.groups as { type: string; total: number; items: { title: string; href: string }[] }[] | undefined) ?? [];
+      const lines = groups.flatMap((g) => g.items.map((i) => `- ${i.title}: ${i.href}`));
+      return lines.length ? lines.join('\n') : (ar ? 'لا نتائج مطابقة ضمن صلاحياتك.' : 'No matching results within your permissions.');
+    }
+    if (engine === 'report') {
       if (intent.term) {
         const r = await this.search.search(auth, { q: intent.term } as Query);
         const site = r.groups.find((g) => String(g.type) === 'site')?.items[0];
@@ -306,7 +314,7 @@ export class AskService {
       await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine, question, sources } : { engine }, auth.user.id);
     };
     const intent = resolveAsk(question);
-    if (!input.records?.length && intent.engine !== 'none' && intent.engine !== 'search') {
+    if (!input.records?.length && intent.engine !== 'none') {
       const out = await this.execute(auth, intent);
       const links = ((out.links as { href: string }[] | undefined) ?? []).map((l) => ({ entity: 'screen', id: l.href, display: l.href, href: l.href }));
       const sample = ((out.count as { sample?: { title: string; href: string }[] } | undefined)?.sample ?? []).map((s) => ({ entity: 'site', id: s.href, display: s.title, href: s.href }));
@@ -351,9 +359,13 @@ export class AskService {
     }
     lines.push(`Question: ${redactSensitive(question)}`);
     const reply = await ai.runFeature('ask', lines.join('\n'));
-    const verified = requireCitations ? verifyCitations(reply.text, sources).text : reply.text;
-    await audit('ai', sources.length);
-    return { id: reply.id, text: verified.slice(0, cfg.max_answer_chars), sources, citations: citationsOf(sources), engine: 'ai', caps };
+    // Server citation verification is unconditional (8308): a citation naming a record that was
+    // not read is stripped whatever require_citations says, and only cited records are returned
+    // as sources/citations. require_citations only decides whether the prompt demands citations.
+    const v = verifyCitations(reply.text, sources);
+    const citedSources = sources.filter((s) => v.cited.includes(`${s.entity}:${s.id}`));
+    await audit('ai', citedSources.length);
+    return { id: reply.id, text: v.text.slice(0, cfg.max_answer_chars), sources: citedSources, citations: citationsOf(citedSources), engine: 'ai', caps };
   }
 
   private renderDeterministic(engine: string, out: Json, lang: 'ar' | 'en'): string {
@@ -380,6 +392,11 @@ export class AskService {
     if (engine === 'view') {
       const views = (out.views as { name: string }[] | undefined) ?? [];
       return views.length ? views.map((v) => `- ${v.name}`).join('\n') : (ar ? 'لا عروض محفوظة مطابقة.' : 'No matching saved views.');
+    }
+    if (engine === 'search') {
+      const groups = (out.groups as { type: string; total: number; items: { title: string; href: string }[] }[] | undefined) ?? [];
+      const lines = groups.flatMap((g) => g.items.map((i) => `- ${i.title}: ${i.href}`));
+      return lines.length ? lines.join('\n') : (ar ? 'لا نتائج مطابقة ضمن صلاحياتك.' : 'No matching results within your permissions.');
     }
     if (engine === 'report') {
       const r = out.report as { matched?: string | null; href?: string } | undefined;
