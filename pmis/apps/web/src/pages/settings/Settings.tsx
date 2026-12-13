@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Calendar } from './Calendar';
@@ -15,6 +16,19 @@ import { LegalHoldsSettings } from './LegalHoldsSettings';
 import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
+import { MessagingSettings } from './MessagingSettings';
+import { ChannelsSettings } from './ChannelsSettings';
+import { ReactionsSettings } from './ReactionsSettings';
+import { ConnectSearchSettings } from './ConnectSearchSettings';
+import { ConnectPinsSettings } from './ConnectPinsSettings';
+import { ConnectAdvancedSettings } from './ConnectAdvancedSettings';
+import { ConnectChannelThreadsSettings } from './ConnectChannelThreadsSettings';
+import { ConnectPresenceSettings } from './ConnectPresenceSettings';
+import { ConnectDraftsSettings } from './ConnectDraftsSettings';
+import { ConnectAskSettings } from './ConnectAskSettings';
+import { ConnectExternalSettings } from './ConnectExternalSettings';
+import { ConnectLinkPreviewsSettings } from './ConnectLinkPreviewsSettings';
+import { MeetingsSettings } from './MeetingsSettings';
 import { Retention } from './Retention';
 import { Dlp, Freeze, Idle } from './Rules';
 import { SlaRules } from './SlaRules';
@@ -154,6 +168,15 @@ import { MaskedFields } from './MaskedFields';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsBundle } from './SettingsBundle';
+import { SettingsSidebar } from './SettingsSidebar';
+import { SettingsHome } from './SettingsHome';
+import { SettingsGroupPage } from './SettingsGroupPage';
+import { SettingsSaveBar } from './SettingsSaveBar';
+import { SettingsUnsavedBanner } from './SettingsSaveBar';
+import { createRecorder } from '@/lib/controlChanges';
+import { useDirtyKey } from '@/lib/unsavedGuard';
+import { useSettingsStars } from '@/lib/settingsStars';
+import { useProductNameText } from '@/lib/useProductName';
 import { MasterOrderStatusCard, NotifyAdminsCooldownCard, RequireMfaCard } from './RegistryKeyCards';
 import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
@@ -184,7 +207,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }, { key: 'explain' }, { key: 'review', adminOnly: true }, { key: 'viewlog', adminOnly: true }, { key: 'emailin', adminOnly: true }, { key: 'signinblock', adminOnly: true }] },
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
   // Connect Mobile (9732): the one settings screen of the Connect Mobile module (full contract). The other Connect sections (messaging, channels, meetings, calls) join with their modules.
-  { key: 'connect', sections: [{ key: 'mobile' }] },
+  { key: 'connect', sections: [{ key: 'messaging' }, { key: 'channels' }, { key: 'reactions' }, { key: 'search' }, { key: 'pins' }, { key: 'channel-threads' }, { key: 'presence' }, { key: 'link-previews' }, { key: 'drafts' }, { key: 'ask' }, { key: 'external' }, { key: 'advanced' }, { key: 'meetings' }, { key: 'mobile' }] },
   { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'attendance' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }, { key: 'rag' }, { key: 'projects' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
   { key: 'pmo', sections: [{ key: 'overview' }, { key: 'export' }, { key: 'allocation' }, { key: 'reports' }, { key: 'advanced' }] },
@@ -260,24 +283,75 @@ export function useSettingsMode() {
 
 function Layout() {
   const { t } = useTranslation();
+  // Client identity (Settings > Identity, ui.product_name) captions the shell; the value itself is never changed here.
+  const productName = useProductNameText();
   const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
+  const me = useMe(true);
+  const { pathname } = useLocation();
   const { tabs: changedTabs } = useChangedSections();
   const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
+  const body = useRef<HTMLDivElement>(null);
+  const rec = useRef<ReturnType<typeof createRecorder> | null>(null);
+  const dirtyKey = useDirtyKey();
+  const [epoch, setEpoch] = useState(0);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return undefined;
+    const r = createRecorder(el, [t('settings.val_on'), t('settings.val_off')], () => setTick((n) => n + 1));
+    rec.current = r;
+    return () => { r.stop(); rec.current = null; };
+  }, [t]);
+  // nothing dirty any more (saved, discarded or left): the old values start again from the next change
+  useEffect(() => { if (!dirtyKey) rec.current?.clear(); }, [dirtyKey]);
+  const onSecurity = /^\/admin\/settings\/security(\/|$)/.test(pathname);
+  const onHome = /^\/admin\/settings\/?$/.test(pathname);
+  const countOf = (tab: SettingsTab) => tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin).length;
+  // "/" jumps to the search, unless the person is typing somewhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+      const box = document.getElementById('settings-search-input');
+      if (box) { e.preventDefault(); box.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
+      <p className="text-sm text-mute" data-testid="settings-identity">{productName}</p>
       <ChangePreviewSwitch />
-      <SettingsSearch />
-      <nav className="my-3 flex flex-wrap items-center gap-1" aria-label={t('nav.admin.settings')}>
-        <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}{changedTabs.size > 0 && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid="settings-tab-all-changed" className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}</NavLink>
-        {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}{changedTabs.has(tab.key) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-tab-changed-${tab.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}</NavLink>)}
-        <button type="button" className="btn ms-auto px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
-          {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
-        </button>
-      </nav>
-      <Outlet />
+      <div className="mt-3 flex flex-col gap-4 md:flex-row">
+        <aside className="primer-settings-aside w-full shrink-0 space-y-3 self-start p-3 md:sticky md:top-4 md:w-60" data-testid="settings-aside">
+          {!onHome && <SettingsSearch />}
+          <SettingsSidebar tabs={tabs} countOf={countOf} changedTabs={changedTabs} />
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
+            {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
+          </button>
+        </aside>
+        <div className="primer-settings-panel min-w-0 flex-1 space-y-3 p-4" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
+          {!onSecurity && <SettingsUnsavedBanner />}
+          <Fragment key={epoch}><Outlet /></Fragment>
+          {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
+        </div>
+      </div>
     </div>
+  );
+}
+
+/** Star or unstar the open section: starred sections are listed on the start page. Personal, kept on the server. */
+function StarSection({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const [stars, toggle] = useSettingsStars();
+  const on = stars.includes(id);
+  return (
+    <button type="button" className="btn mb-3 px-2 py-1 text-xs" aria-pressed={on} data-testid="settings-star" onClick={() => toggle(id)}>
+      <Star size={12} aria-hidden className={`me-1 inline ${on ? 'fill-current' : ''}`} />{t(on ? 'settings.unstar' : 'settings.star')}
+    </button>
   );
 }
 
@@ -292,10 +366,12 @@ function TabFrame({ tab }: { tab: string }) {
   const section = useLocation().pathname.split('/')[4] ?? '';
   if (tab === 'security' && !secVisible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
   return (
-    <div>
-      <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
-        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{changedSections.has(`${tab}/${s.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-section-changed-${tab}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
+    // The Security tab keeps its own controls exactly as they are: the redesign (switch look, banners, countdown) does not touch security settings.
+    <div data-sui-skip={tab === 'security' ? '' : undefined} data-testid={`settings-frame-${tab}`}>
+      <nav className="mb-3 flex gap-1 overflow-x-auto border-b border-line" aria-label={t(`settings.tab_${tab}`)} data-testid={`settings-tabs-${tab}`}>
+        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className="sui-tab-link">{t(`settings.section_${tab}_${s.key}`)}{changedSections.has(`${tab}/${s.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-section-changed-${tab}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
+      {section && <StarSection id={`${tab}/${section}`} />}
       <WhereUsed id={`${tab}/${section}`} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
       {tab === 'security' ? <Outlet /> : <DraftRegion id={`settings.${tab}.${section}`} scope="settings"><Outlet /></DraftRegion>}
@@ -365,14 +441,31 @@ export function SettingsRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Navigate to="sla" replace />} />
+        <Route index element={<SettingsHome />} />
         <Route path="all" element={<SettingsIndex />} />
+        <Route path="group/:g" element={<SettingsGroupPage />} />
         <Route path="ai" element={<TabFrame tab="ai" />}>
           <Route index element={<Navigate to="config" replace />} />
           <Route path="config" element={<AiSettings />} />
         </Route>
         <Route path="access" element={<AccessHub />} />
-        <Route path="connect/mobile" element={<ConnectMobileSettings />} />
+        <Route path="connect" element={<TabFrame tab="connect" />}>
+          <Route index element={<Navigate to="messaging" replace />} />
+          <Route path="messaging" element={<MessagingSettings />} />
+          <Route path="channels" element={<ChannelsSettings />} />
+          <Route path="reactions" element={<ReactionsSettings />} />
+          <Route path="search" element={<ConnectSearchSettings />} />
+          <Route path="pins" element={<ConnectPinsSettings />} />
+          <Route path="channel-threads" element={<ConnectChannelThreadsSettings />} />
+          <Route path="presence" element={<ConnectPresenceSettings />} />
+          <Route path="link-previews" element={<ConnectLinkPreviewsSettings />} />
+          <Route path="drafts" element={<ConnectDraftsSettings />} />
+          <Route path="ask" element={<ConnectAskSettings />} />
+          <Route path="external" element={<ConnectExternalSettings />} />
+          <Route path="advanced" element={<ConnectAdvancedSettings />} />
+          <Route path="meetings" element={<MeetingsSettings />} />
+          <Route path="mobile" element={<ConnectMobileSettings />} />
+        </Route>
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />

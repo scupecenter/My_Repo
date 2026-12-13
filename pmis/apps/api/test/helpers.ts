@@ -50,6 +50,13 @@ export async function startApp(over: Partial<AppConfig> = {}): Promise<NestExpre
 }
 
 /** Superuser connection to the test database, for fixtures and for reading what sham_app cannot read. */
+/** Superuser connection to a named suite database (TEST_SUPER_URL_<suffix>; see global-setup). */
+export async function superDbFor(suffix: string): Promise<PgClient> {
+  const c = new PgClient({ connectionString: process.env[`TEST_SUPER_URL_${suffix}`] });
+  await c.connect();
+  return c;
+}
+
 export async function superDb(solo = false): Promise<PgClient> {
   const c = new PgClient({ connectionString: solo ? process.env.TEST_SUPER_URL_SOLO : process.env.TEST_SUPER_URL });
   await c.connect();
