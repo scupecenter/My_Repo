@@ -26,11 +26,29 @@ describe('register link catalogue (0713)', () => {
     expect(screen.getByTestId('link-row-issues-risk_entity_id')).toBeInTheDocument();
   });
 
+  it('shows what the existing records would do under Enforce, before the switch', async () => {
+    await signIn('pm');
+    page();
+    await userEvent.click(await screen.findByTestId('link-check-warehouse-procurement_order_id'));
+    const res = await screen.findByTestId('link-check-result-warehouse-procurement_order_id');
+    expect(res).toHaveTextContent('12');
+    expect(res).toHaveTextContent('2');
+  });
+
+  it('checks every link in one pass (admin only)', async () => {
+    await signIn('pm');
+    page();
+    await userEvent.click(await screen.findByTestId('links-check-all'));
+    const res = await screen.findByTestId('link-check-result-warehouse-procurement_order_id');
+    expect(res).toHaveTextContent('12');
+  });
+
   it('is read only for a user who is not an admin', async () => {
     await signIn('engineer');
     page();
     expect(await screen.findByTestId('link-enabled-warehouse-procurement_order_id')).toBeDisabled();
     expect(screen.queryByTestId('links-add')).toBeNull();
+    expect(screen.queryByTestId('links-check-all')).toBeNull();
   });
 
   it('shows the shared error with a retry when the read fails', async () => {
