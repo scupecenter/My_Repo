@@ -10774,13 +10774,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The dated allocations of one region, or of every region (0.15.9647)
+         * The dated allocations of one region, or of every region (0.15.9669)
          * @description Dated allocation by hours or by percentages, with the skill of each row. Requested, committed, released and cancelled rows; expired requests are flagged. Reads need `sites` view on the region. The list also returns the allocation settings and whether the caller may write.
          */
         get: operations["listPmoAllocations"];
         put?: never;
         /**
-         * Request capacity (0.15.9647)
+         * Request capacity (0.15.9669)
          * @description A request starts in `requested`. The skill must be in the capacity plan. The response carries the weeks the request would push over capacity. Needs `sites` edit on the region.
          */
         post: operations["requestPmoAllocation"];
@@ -10798,7 +10798,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The allocations as a CSV download (0.15.9647)
+         * The allocations as a CSV download (0.15.9669)
          * @description The same region scope and filters as the list, as CSV. Reads need `sites` view on the region.
          */
         get: operations["exportPmoAllocations"];
@@ -10818,7 +10818,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The over-allocated weeks of the committed allocations (0.15.9647)
+         * The over-allocated weeks of the committed allocations (0.15.9669)
          * @description One row per person and week over the configured threshold. Reads need `sites` view on the region.
          */
         get: operations["getPmoAllocationConflicts"];
@@ -10840,7 +10840,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Simulate proposals against the committed allocations (0.15.9647)
+         * Simulate proposals against the committed allocations (0.15.9669)
          * @description A simulation never writes anything and is never applied before approval. Reads need `sites` view on the region. At most 20 proposals per run.
          */
         post: operations["simulatePmoAllocations"];
@@ -10860,7 +10860,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Preview capacity reallocation ranking (0.15.9647)
+         * Preview capacity reallocation ranking (0.15.9669)
          * @description Ranks candidate site allocations by go-live urgency and the simulated actual team capacity (settings weights, minimum score and horizon). Recommendation only: applied is always false and an authorized human decides through commit or resolve. Off by default (enabled false, no recommendations). Reads need `sites` view on the region. At most 20 candidates.
          */
         post: operations["previewPmoAllocationReallocation"];
@@ -10878,13 +10878,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The saved allocation simulations (0.15.9647)
+         * The saved allocation simulations (0.15.9669)
          * @description Saved scenarios only; a simulation itself never writes. Reads need `sites` view on the region.
          */
         get: operations["listPmoAllocationSimulations"];
         put?: never;
         /**
-         * Save an allocation simulation (0.15.9647)
+         * Save an allocation simulation (0.15.9669)
          * @description Needs `overrides.reassign` administer on the region. The saved copy keeps the proposals and the summary of the run.
          */
         post: operations["savePmoAllocationSimulation"];
@@ -10902,18 +10902,18 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One saved allocation simulation (0.15.9647)
+         * One saved allocation simulation (0.15.9669)
          * @description Reads need `sites` view on the region.
          */
         get: operations["getPmoAllocationSimulation"];
         /**
-         * Update a saved allocation simulation (0.15.9647)
+         * Update a saved allocation simulation (0.15.9669)
          * @description Needs `overrides.reassign` administer on the region. The body carries the version last read (412 `precondition_failed` when it moved).
          */
         put: operations["updatePmoAllocationSimulation"];
         post?: never;
         /**
-         * Hide a saved allocation simulation (0.15.9647)
+         * Hide a saved allocation simulation (0.15.9669)
          * @description Hiding never deletes: the row stays in the database with `removed_at` set. Needs `overrides.reassign` administer on the region.
          */
         delete: operations["hidePmoAllocationSimulation"];
@@ -10930,7 +10930,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The skill match of one person (0.15.9647)
+         * The skill match of one person (0.15.9669)
          * @description Whether the skill is in the capacity plan, the competencies the person holds for it, and the best level held. Reads need `sites` view on the region.
          */
         get: operations["getPmoAllocationSkills"];
@@ -10950,7 +10950,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One dated allocation (0.15.9647)
+         * One dated allocation (0.15.9669)
          * @description Reads need `sites` view on the region.
          */
         get: operations["getPmoAllocation"];
@@ -10972,7 +10972,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Commit a requested allocation (0.15.9647)
+         * Commit a requested allocation (0.15.9669)
          * @description Needs `overrides.reassign` administer on the region; the requester cannot commit an own request. Refused with 422 `conflict_over_allocated` while any week of the span is over capacity. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
          */
         post: operations["commitPmoAllocation"];
@@ -10992,7 +10992,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Release a committed allocation (0.15.9647)
+         * Release a committed allocation (0.15.9669)
          * @description Needs `overrides.reassign` administer on the region. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
          */
         post: operations["releasePmoAllocation"];
@@ -11012,7 +11012,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cancel a requested allocation (0.15.9647)
+         * Cancel a requested allocation (0.15.9669)
          * @description Needs `overrides.reassign` administer on the region. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
          */
         post: operations["cancelPmoAllocation"];
@@ -11032,7 +11032,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Resolve a requested or committed allocation (0.15.9647)
+         * Resolve a requested or committed allocation (0.15.9669)
          * @description Move it to other dates, reduce its hours or percentage, or reassign it to another person. Needs `overrides.reassign` administer on the region. A committed allocation must come out with no over-allocated week left (422 `conflict_over_allocated` otherwise). The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
          */
         post: operations["resolvePmoAllocation"];
@@ -11074,12 +11074,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The PMO allocation settings (0.15.9647)
+         * The PMO allocation settings (0.15.9669)
          * @description The PMO type is a setting (supportive, controlling, directive or strategic); it gates no feature. Every signed-in user may read it. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
          */
         get: operations["getPmoAllocationSettings"];
         /**
-         * Set the PMO allocation settings (reason, step-up, If-Match, audited) (0.15.9647)
+         * Set the PMO allocation settings (reason, step-up, If-Match, audited) (0.15.9669)
          * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `pmo_allocation_update`.
          */
         put: operations["setPmoAllocationSettings"];
@@ -33649,7 +33649,7 @@ export interface components {
                 }[];
             }[];
         };
-        /** @description 0.15.9647. Setting `pmo.allocation` (migration 9647). The PMO type is a setting; it gates no feature. */
+        /** @description 0.15.9669. Setting `pmo.allocation` (migration 9669). The PMO type is a setting; it gates no feature. */
         PmoAllocationSettings: {
             /** @description Read-only PMO type from #3865 (null until it merges); never written here. */
             pmo_type?: string | null;
@@ -33689,7 +33689,7 @@ export interface components {
             reallocation_min_score: number;
             reallocation_horizon_weeks: number;
         };
-        /** @description 0.15.9647. A dated allocation (migration 9647). */
+        /** @description 0.15.9669. A dated allocation (migration 9669). */
         PmoAllocation: {
             /** Format: uuid */
             id: string;

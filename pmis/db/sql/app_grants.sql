@@ -216,4 +216,4 @@ DO $$ BEGIN
   EXECUTE 'REVOKE ALL ON public.pmo_portfolio_sites FROM sham_app, pmis_app';
   EXECUTE 'REVOKE ALL ON public.pmo_project_membership FROM sham_app, pmis_app';
 END $$;
-REVOKE ALL ON pmo_allocations, pmo_allocation_simulations, pmo_allocation_simulation_items, pmo_workforce_plan FROM sham_app, pmis_app;  -- 9647: PMO allocation only through the pmo_alloc_* definer doors (owner pmis_definer)
+REVOKE ALL ON pmo_allocations, pmo_allocation_simulations, pmo_allocation_simulation_items, pmo_workforce_plan FROM sham_app, pmis_app;  -- 9669: PMO allocation only through the pmo_alloc_* definer doors (owner pmis_definer)

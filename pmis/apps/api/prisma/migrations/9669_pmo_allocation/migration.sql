@@ -1,5 +1,5 @@
--- 9647_pmo_allocation: PMO-04, resource allocation + skills + levelling + request-and-commit + simulation.
--- Mirror: apps/api/prisma/migrations/9647_pmo_allocation/migration.sql (kept byte-identical).
+-- 9669_pmo_allocation: PMO-04, resource allocation + skills + levelling + request-and-commit + simulation.
+-- Mirror: apps/api/prisma/migrations/9669_pmo_allocation/migration.sql (kept byte-identical).
 --
 -- WHAT. Dated allocations of people to sites, by hours or by percentages, with skills matching, a request-and-commit workflow, conflict
 --   resolution and a simulation that never writes. A request names a site, a person (an account, or a name for contractor staff without one),
@@ -45,7 +45,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('pmo.allocation',
         '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false, "reallocation_enabled": false, "reallocation_go_live_weight": 60, "reallocation_capacity_weight": 40, "reallocation_min_score": 50, "reallocation_horizon_weeks": 8}'::jsonb,
-        'PMO allocation (9647): {default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, reallocation_enabled, reallocation_go_live_weight, reallocation_capacity_weight, reallocation_min_score, reallocation_horizon_weeks}. Changed only through admin_set_pmo_allocation.', now())
+        'PMO allocation (9669): {default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, reallocation_enabled, reallocation_go_live_weight, reallocation_capacity_weight, reallocation_min_score, reallocation_horizon_weeks}. Changed only through admin_set_pmo_allocation.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_pmo_allocation ON settings;
@@ -153,7 +153,7 @@ BEGIN
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('pmo.allocation',
           '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false, "reallocation_enabled": false, "reallocation_go_live_weight": 60, "reallocation_capacity_weight": 40, "reallocation_min_score": 50, "reallocation_horizon_weeks": 8}'::jsonb,
-          'PMO allocation (9647). Changed only through admin_set_pmo_allocation.', now())
+          'PMO allocation (9669). Changed only through admin_set_pmo_allocation.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'pmo.allocation' FOR UPDATE;
   cur := public.pmo_allocation_cfg();
@@ -870,13 +870,13 @@ BEGIN
 END $$;
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES
-  ('pmo_allocation', 'work', 268, '9647')
+  ('pmo_allocation', 'work', 268, '9669')
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_allocation_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'pmo.allocation', 'read', 'pmo_allocation_state', 'write', 'admin_set_pmo_allocation', 'audit', jsonb_build_array('pmo_allocation_update')),
-        'PMO allocation: dated allocations by hours or percentages, skills matching, request-and-commit, conflict resolution and simulation (migration 9647).');
+        'PMO allocation: dated allocations by hours or percentages, skills matching, request-and-commit, conflict resolution and simulation (migration 9669).');
 
 -- Engine F (10920): one decision record. Guarded so this carrier also applies before 10920 merges;
 -- merge order is 10920 first, then this carrier attaches its area trigger.

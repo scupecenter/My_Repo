@@ -1,4 +1,4 @@
-# 0.15.9647 (2026-12-11): dated resource allocation, request-and-commit and simulation
+# 0.15.9669 (2026-12-11): dated resource allocation, request-and-commit and simulation
 
 Dated allocation of people to sites by hours or by percentages, with the skill
 of each row, a request-and-commit workflow, conflict resolution for
@@ -29,8 +29,8 @@ anything and is never applied before approval.
   levelling of N-096 (#795) stays the suggestion side; this is the write side.
 - Web page `pmo/allocation` (nav `pmo_allocation`, work group).
 
-Migration 9647 (`db/sql/9647_pmo_allocation.sql`, mirror
-`apps/api/prisma/migrations/9647_pmo_allocation/migration.sql`). Spec
+Migration 9669 (`db/sql/9669_pmo_allocation.sql`, mirror
+`apps/api/prisma/migrations/9669_pmo_allocation/migration.sql`). Spec
 `docs/specs/pmo-04-allocation.md`.
 
 - Capacity reallocation preview (`POST /pmo/allocations/reallocation-preview`,

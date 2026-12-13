@@ -81,7 +81,7 @@ export class PmoAllocationController {
   }
 }
 
-/** Contract 0.15.9647 (migration 9647): GET and PUT /settings/pmo-allocation (the PMO type and the allocation defaults). */
+/** Contract 0.15.9669 (migration 9669): GET and PUT /settings/pmo-allocation (the PMO type and the allocation defaults). */
 /** The saved simulations live under their own path: a leading slash on a method path does not make it absolute in NestJS, so the simulations must not hang under @Controller('pmo/allocations') (that served /pmo/allocations/pmo/allocation-simulations). */
 @Controller('pmo/allocation-simulations')
 export class PmoAllocationSimulationsController {

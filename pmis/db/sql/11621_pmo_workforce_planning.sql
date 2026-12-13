@@ -1,6 +1,6 @@
 -- 11621_pmo_workforce_planning: workforce planning demand/supply register and
 -- settings (P1 point 21; rules in pmo-allocation/workforce-planning.rules.ts over
--- the allocation/capacity objects of 9647).
+-- the allocation/capacity objects of 9669).
 -- Mirror: prisma/migrations/11621_pmo_workforce_planning/migration.sql (byte-identical).
 -- One row per skill and period: demand, internal supply and contractor FTE.
 -- Scenarios stay previews; committing goes through request-and-commit.
