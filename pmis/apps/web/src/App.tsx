@@ -22,7 +22,8 @@ import { Workload } from '@/pages/Workload';
 import { Capacity } from '@/pages/Capacity';
 import { PmoAllocation } from '@/pages/PmoAllocation';
 import { Dashboard } from '@/pages/Dashboard';
-import { PmoDashboard as Pmo } from '@/pages/PmoDashboard';
+import { Pmo } from '@/pages/Pmo';
+import { PmoDashboard } from '@/pages/PmoDashboard';
 import { PmoProjectSites } from '@/pages/PmoProjectSites';
 import { PmoRegionSites } from '@/pages/PmoRegionSites';
 import { Portfolio } from '@/pages/Portfolio';
@@ -190,6 +191,7 @@ function staffRoutes() {
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="pmo" element={<Pmo />} />
+        <Route path="pmo/foundation" element={<PmoDashboard />} />
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
         <Route path="portfolio" element={<Portfolio />} />
