@@ -2868,7 +2868,7 @@ export const settingsHandlers = [
   }),
   http.put(`${B}/settings/pmo-type`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { reason?: string; type?: string };
+    const b = (await request.json()) as { reason?: string; type?: string; governance_limits?: Record<string, unknown> };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (!PMO_TYPE_VALUES.includes(b.type ?? '')) errs.push({ path: '/type', code: 'invalid' });
