@@ -14034,5 +14034,15 @@
     "note": "Benefits realization options in one clear place: review cadence and whether a benefit plan is required.",
     "off_by_default": "Switches are off by default. An admin only chooses, activates and adds data; no coding is needed.",
     "empty": "No benefit settings are available yet."
+  },
+  "pmoBenefits": {
+    "title": "Benefits by portfolio",
+    "note": "The portfolio reading of the benefits register: totals, at-risk benefits and reviews due, per portfolio.",
+    "filter": "Portfolio code",
+    "empty": "No benefits to show.",
+    "unassigned": "No portfolio",
+    "summary": "{{count}} benefits · target {{target}} · realized {{realized}} · at risk {{atRisk}} · reviews due {{due}}",
+    "next_review": "next review {{date}}",
+    "more": "Load more"
   }
 }
