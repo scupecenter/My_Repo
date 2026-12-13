@@ -56,7 +56,7 @@ export function PmoExportSettings() {
         title={t("pmo.export_title")}
         testid="pmo-export-save-dialog"
         busy={save.isPending}
-        error={save.error ? errText(save.error) : null}
+        error={save.error ? errText(save.error, t) : null}
         onSubmit={(reason) =>
           save.mutate(
             { version: s.version, body: { reason, export: row } },

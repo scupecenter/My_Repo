@@ -278,7 +278,7 @@ BEGIN
   END IF;
 END $$;
 
--- Data reset (0361 pattern): the dictionary is configuration (KEEP); the computed values are snapshots (DELETE, part 'sites').
+-- Data reset (0361 pattern): the dictionary and its inputs are configuration (KEEP); the computed values are snapshots (DELETE, part 'sites').
 DO $$
 DECLARE def text;
 BEGIN
@@ -286,6 +286,11 @@ BEGIN
   IF position('''pmo_metric_definitions''' IN def) = 0 THEN
     IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
     EXECUTE replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ''pmo_metric_definitions''');
+  END IF;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_metric_inputs''' IN def) = 0 THEN
+    IF position('''pmo_metric_definitions''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
+    EXECUTE replace(def, '''pmo_metric_definitions''', '''pmo_metric_definitions'', ''pmo_metric_inputs''');
   END IF;
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''pmo_metric_values''' IN def) = 0 THEN

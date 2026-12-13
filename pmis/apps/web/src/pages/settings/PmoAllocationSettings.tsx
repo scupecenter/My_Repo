@@ -53,7 +53,7 @@ export function PmoAllocationSettings() {
         title={t("pmo.allocation_title")}
         testid="pmo-allocation-save-dialog"
         busy={save.isPending}
-        error={save.error ? errText(save.error) : null}
+        error={save.error ? errText(save.error, t) : null}
         onSubmit={(reason) =>
           save.mutate(
             { version: s.version, body: { reason, allocation: row } },

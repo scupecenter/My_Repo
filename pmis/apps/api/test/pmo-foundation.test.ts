@@ -2,8 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
-import { team, type Team } from "./reg-helpers";
-import { plainAdmin } from "./wf-helpers";
+import { actor, makeSite, plainAdmin, type Actor, type Site } from "./wf-helpers";
 
 /**
  * PMO foundation (contract 0.15.9643, migrations 9643-9646): one portfolio model with enforced membership levels,
@@ -31,10 +30,23 @@ const REASON = "pmo foundation test";
 describe("pmo foundation (contract 0.15.9643)", () => {
   it("enforces membership, rolls up several projects, computes shared metrics, reconciles, fits strategy, links benefits and checks contractors", async () => {
     const admin = await plainAdmin(app, db);
-    const a: Team = await team(app, db, "pmo-j1-a", "gecol", 7);
-    const b: Team = await team(app, db, "pmo-j1-b", "gecol", 8);
-    const c: Team = await team(app, db, "pmo-j1-c", "gecol", 9);
-    const outsider: Team = await team(app, db, "pmo-j1-out", "gecol", 7);
+    // PMO membership is portfolio-based, not register-matrix based: plain entry
+    // actors with a site each (the register team() helper needs a seeded register key).
+    const member = async (region: number): Promise<{ entry: Actor; site: Site }> => {
+      const entry = await actor(app, db, {
+        level: "entry",
+        grants: [["gecol", "view"], ["gecol", "create"], ["gecol", "edit"], ["dashboard", "view"]],
+        regions: [region],
+        modules: null,
+      });
+      const site = await makeSite(db, region, { prefix: "PMO" });
+      await db.query("UPDATE sites SET scope_gecol_power = 'yes', scope_hlc_fiber = 'yes' WHERE id = $1", [site.id]);
+      return { entry, site };
+    };
+    const a = await member(7);
+    const b = await member(8);
+    const c = await member(9);
+    const outsider = await member(7);
 
     // the settings document starts at version 0 with the seeded defaults
     const settings = await admin.api.call("get", "/settings/pmo");

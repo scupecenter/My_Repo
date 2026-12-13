@@ -51,7 +51,7 @@ export function PmoReportsSettings() {
         title={t("pmo.reports_title")}
         testid="pmo-reports-save-dialog"
         busy={save.isPending}
-        error={save.error ? errText(save.error) : null}
+        error={save.error ? errText(save.error, t) : null}
         onSubmit={(reason) =>
           save.mutate(
             { version: s.version, body: { reason, reports: row } },

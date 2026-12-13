@@ -125,7 +125,7 @@ export function PmoAdvancedSettings() {
         title={t("pmo.advanced_title")}
         testid="pmo-advanced-save-dialog"
         busy={save.isPending}
-        error={save.error ? errText(save.error) : null}
+        error={save.error ? errText(save.error, t) : null}
         onSubmit={(reason) =>
           save.mutate(
             {

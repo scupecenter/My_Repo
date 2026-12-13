@@ -41,7 +41,7 @@ export function PmoExportDialog({ open, onClose }: { open: boolean; onClose: () 
       testid="pmo-export-dialog"
       submitLabel={t("common.save")}
       busy={save.isPending}
-      error={save.error ? errText(save.error) : null}
+      error={save.error ? errText(save.error, t) : null}
       onSubmit={submit}
     >
       <div className="space-y-3">
