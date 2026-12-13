@@ -48,7 +48,7 @@ ON CONFLICT (key) DO NOTHING;
 -- belongs to exactly that demand. project_id has NO foreign key: the projects table is J-1's (migration
 -- 9643) and does not exist on main yet; the key is checked by the creation helper, never assumed.
 CREATE TABLE IF NOT EXISTS public.pmo_demand_projects (
-  demand_id  uuid PRIMARY KEY REFERENCES public.pmo_demands (id) ON DELETE CASCADE,
+  demand_id  uuid PRIMARY KEY,
   project_id uuid NOT NULL UNIQUE,
   created_by uuid REFERENCES public.users (id),
   created_at timestamptz NOT NULL DEFAULT now()
@@ -58,7 +58,7 @@ CREATE INDEX IF NOT EXISTS pmo_demand_projects_project ON public.pmo_demand_proj
 -- Demands whose project could not be created yet (the projects table is not merged, or auto-create is
 -- switched off): drained by pmo_demand_project_drain() once the project object lands.
 CREATE TABLE IF NOT EXISTS public.pmo_demand_project_queue (
-  demand_id    uuid PRIMARY KEY REFERENCES public.pmo_demands (id) ON DELETE CASCADE,
+  demand_id    uuid PRIMARY KEY,
   status       text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done', 'failed')),
   attempts     integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   last_error   text,
@@ -69,8 +69,22 @@ CREATE INDEX IF NOT EXISTS pmo_demand_project_queue_status ON public.pmo_demand_
 
 -- Demand dedup, enforced: one open demand per site, requester and normalized title. A duplicate submit
 -- is refused by the database itself, whatever path submits it.
-CREATE UNIQUE INDEX IF NOT EXISTS pmo_demands_open_dedupe
-  ON public.pmo_demands (site_id, requested_by, lower(btrim(title))) WHERE status IN ('submitted', 'scored');
+DO $$
+BEGIN
+  IF to_regclass('public.pmo_demands') IS NOT NULL THEN
+    EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS pmo_demands_open_dedupe '
+         || 'ON public.pmo_demands (site_id, requested_by, lower(btrim(title))) '
+         || 'WHERE status IN (''submitted'', ''scored'')';
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_demand_projects_demand_id_fk') THEN
+      ALTER TABLE public.pmo_demand_projects ADD CONSTRAINT pmo_demand_projects_demand_id_fk
+        FOREIGN KEY (demand_id) REFERENCES public.pmo_demands (id) ON DELETE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_demand_project_queue_demand_id_fk') THEN
+      ALTER TABLE public.pmo_demand_project_queue ADD CONSTRAINT pmo_demand_project_queue_demand_id_fk
+        FOREIGN KEY (demand_id) REFERENCES public.pmo_demands (id) ON DELETE CASCADE;
+    END IF;
+  END IF;
+END $$;
 
 DO $$
 DECLARE t text;
@@ -92,8 +106,12 @@ BEGIN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
     END LOOP;
   END IF;
-  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_demands TO pmis_reset_owner';
-  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_demand_scores TO pmis_reset_owner';
+  IF to_regclass('public.pmo_demands') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_demands TO pmis_reset_owner';
+  END IF;
+  IF to_regclass('public.pmo_demand_scores') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_demand_scores TO pmis_reset_owner';
+  END IF;
   EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_funding_scenarios TO pmis_reset_owner';
   EXECUTE 'GRANT SELECT, DELETE ON public.pmo_demand_projects TO pmis_reset_owner';
   EXECUTE 'GRANT SELECT, DELETE ON public.pmo_demand_project_queue TO pmis_reset_owner';

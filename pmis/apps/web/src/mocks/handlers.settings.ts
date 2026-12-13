@@ -4403,7 +4403,8 @@ export const settingsHandlers = [
       }
       return out;
     };
-    const { reason: _reason, ...patch } = b;
+    const { reason, ...patch } = b;
+    void reason;
     const next = merge(s as unknown as Record<string, unknown>, patch) as unknown as typeof s;
     next.version = s.version + 1;
     (PP() as { settings: typeof s }).settings = next;
