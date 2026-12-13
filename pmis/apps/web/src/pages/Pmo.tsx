@@ -25,6 +25,8 @@ import {
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
 import { RAG_CLASS } from '@/lib/progressRag';
+import { useDashPrefs } from '@/lib/dashPrefs';
+import { DashboardDensityToggle } from './dashboardDensity';
 
 const pct = (v: number | null) => (v == null ? '–' : `${v.toFixed(1)}%`);
 const idx = (v: number | null) => (v == null ? '–' : v.toFixed(3));
@@ -98,6 +100,8 @@ export function Pmo() {
   const level: PmoLevel = isLevel(sp.get('level')) ? (sp.get('level') as PmoLevel) : 'executive';
   const projectCode = sp.get('project') ?? '';
   const portfolioCode = sp.get('portfolio') ?? '';
+  const { prefs } = useDashPrefs();
+  const compact = prefs.density === 'compact';
   const me = useMe(true);
   const typeQ = usePmoTypeSetting();
   const settings = usePmoPortfolioSettings();
@@ -185,27 +189,36 @@ export function Pmo() {
 
     return (
       <>
-        <nav aria-label={t('pmo.crumb_label')} data-testid="pmo-crumb" className="mb-3 text-sm text-mute">
+        <nav aria-label={t('pmo.crumb_label')} data-testid="pmo-crumb" className="mb-2 text-sm text-mute">
           <Link className="hover:text-ink" to="/pmo">{t('pmo.crumb_pmo')}</Link>
           {portfolioName && (<> / <Link className="hover:text-ink" to={`/pmo?level=pmo&portfolio=${portfolioCode}`}>{portfolioName}</Link></>)}
           {projectName && (<> / <span className="text-ink">{projectName}</span></>)}
         </nav>
-        <div aria-label={t('pmo.levels')} className="mb-3 flex flex-wrap gap-2">
+        <div aria-label={t('pmo.levels')} className="mb-3 flex flex-wrap items-end gap-1 border-b border-line">
           {LEVELS.map((l) => (
             <button
               key={l}
               type="button"
               aria-pressed={level === l}
               data-testid={`pmo-level-${l}`}
-              className={level === l ? 'btn btn-accent' : 'btn'}
+              className={
+                level === l
+                  ? '-mb-px border-b-2 border-accent px-3 py-1.5 text-sm font-semibold text-ink'
+                  : '-mb-px border-b-2 border-transparent px-3 py-1.5 text-sm font-semibold text-mute hover:border-line hover:text-ink'
+              }
               onClick={() => setParams({ level: l })}
             >
               {t(`pmo.level_${l}`)}
             </button>
           ))}
+          <span className="ms-auto pb-1">
+            <DashboardDensityToggle testid="pmo-density" />
+          </span>
         </div>
         {level === 'executive' && (
           <Executive
+            compact={compact}
+            enabled={on}
             model={model}
             projects={projects}
             portfolios={portfolios}
@@ -216,6 +229,7 @@ export function Pmo() {
         )}
         {level === 'pmo' && (
           <PmoLevelView
+            compact={compact}
             projects={visibleProjects}
             selected={selected}
             projectCode={projectCode}
@@ -229,6 +243,7 @@ export function Pmo() {
         )}
         {level === 'delivery' && (
           <DeliveryLevel
+            compact={compact}
             project={selected ?? visibleProjects[0]}
             lang={lang}
             siteByCode={siteByCode}
@@ -241,7 +256,7 @@ export function Pmo() {
 
   const type = typeQ.data?.type as PmoType | undefined;
   return (
-    <div className="mx-auto max-w-6xl p-3">
+    <div className="mx-auto max-w-7xl p-3" data-testid="page-pmo" data-density={prefs.density}>
       <PageHeader
         title={t('pmo.title')}
         subtitle={t('pmo.subtitle')}
@@ -285,32 +300,32 @@ function ProjectName({ p, lang }: { p: PortfolioProject; lang: string }) {
   return <>{p.project ? ((lang === 'ar' && p.project.name_ar) || p.project.name_en) : t('pmo.unassigned')}</>;
 }
 
-function ProjectCard({ p, lang, siteByCode, testid, onSelect }: { p: PortfolioProject; lang: string; siteByCode: Map<string, string>; testid: string; onSelect?: () => void }) {
+function ProjectCard({ p, lang, siteByCode, testid, onSelect, compact }: { p: PortfolioProject; lang: string; siteByCode: Map<string, string>; testid: string; onSelect?: () => void; compact: boolean }) {
   const { t } = useTranslation();
   const code = p.project?.code;
   return (
-    <section className="card p-4" data-testid={testid}>
-      <header className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-bold"><ProjectName p={p} lang={lang} /></h2>
+    <section className={`card ${compact ? 'p-2.5' : 'p-3.5'}`} data-testid={testid}>
+      <header className="mb-2 flex flex-wrap items-center gap-2">
+        <h2 className="text-base font-semibold"><ProjectName p={p} lang={lang} /></h2>
         <RagChip rag={p.rag} testid={`${testid}-rag`} />
         <span className="ms-auto text-xs text-mute">{t('pmo.project_sites', { n: p.sites })}</span>
       </header>
-      <div className="mb-3 grid grid-cols-3 gap-2 text-center">
-        <div>
-          <div className="text-2xl font-bold tnum" data-testid={`${testid}-progress`}>{pct(p.progress_pct)}</div>
+      <div className="mb-2 grid grid-cols-3 gap-px overflow-hidden rounded-md border border-line bg-line text-center">
+        <div className="bg-card px-2 py-2">
+          <div className={`${compact ? 'text-lg' : 'text-xl'} font-semibold tnum`} data-testid={`${testid}-progress`}>{pct(p.progress_pct)}</div>
           <div className="text-xs text-mute">{t('pmo.project_progress')}</div>
         </div>
-        <div>
-          <div className="text-2xl font-bold tnum text-mute" data-testid={`${testid}-planned`}>{pct(p.planned_pct)}</div>
+        <div className="bg-card px-2 py-2">
+          <div className={`${compact ? 'text-lg' : 'text-xl'} font-semibold tnum text-mute`} data-testid={`${testid}-planned`}>{pct(p.planned_pct)}</div>
           <div className="text-xs text-mute">{t('pmo.project_planned')}</div>
         </div>
-        <div>
-          <div className="text-2xl font-bold tnum" data-testid={`${testid}-spi`}>{idx(p.spi)}</div>
+        <div className="bg-card px-2 py-2">
+          <div className={`${compact ? 'text-lg' : 'text-xl'} font-semibold tnum`} data-testid={`${testid}-spi`}>{idx(p.spi)}</div>
           <div className="text-xs text-mute">{t('pmo.project_spi')}</div>
         </div>
       </div>
       {(p.best_site || p.worst_site) && (
-        <p className="mb-3 flex flex-wrap gap-2 text-xs" data-testid={`${testid}-standouts`}>
+        <p className="mb-2 flex flex-wrap gap-2 text-xs" data-testid={`${testid}-standouts`}>
           {p.best_site && (
             <SiteLink code={p.best_site.site_code} progress={p.best_site.progress_pct} siteByCode={siteByCode} testid={`${testid}-best`} />
           )}
@@ -328,29 +343,29 @@ function ProjectCard({ p, lang, siteByCode, testid, onSelect }: { p: PortfolioPr
   );
 }
 
-function RegionsTable({ p, lang, testid }: { p: PortfolioProject; lang: string; testid: string }) {
+function RegionsTable({ p, lang, testid, compact }: { p: PortfolioProject; lang: string; testid: string; compact: boolean }) {
   const { t } = useTranslation();
   if (!p.regions.length) return null;
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-md border border-line">
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-xs text-mute">
-            <th scope="col" className="p-1 text-start">{t('pmo.project_region')}</th>
-            <th scope="col" className="p-1 text-center">{t('pmo.project_sites_short')}</th>
-            <th scope="col" className="p-1 text-center">{t('pmo.project_progress')}</th>
-            <th scope="col" className="p-1 text-center">{t('pmo.project_planned')}</th>
-            <th scope="col" className="p-1 text-center">{t('pmo.project_spi')}</th>
+          <tr className="border-b border-line bg-hover text-xs text-mute">
+            <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.project_region')}</th>
+            <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.project_sites_short')}</th>
+            <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.project_progress')}</th>
+            <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.project_planned')}</th>
+            <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.project_spi')}</th>
           </tr>
         </thead>
         <tbody>
           {p.regions.map((r) => (
-            <tr key={r.region_id} data-testid={`${testid}-region-${r.region_id}`}>
-              <th scope="row" className="p-1 text-start font-semibold">{(lang === 'ar' && r.name_ar) || r.name_en}</th>
-              <td className="p-1 text-center tnum">{r.sites}</td>
-              <td className="p-1 text-center tnum">{pct(r.progress_pct)}</td>
-              <td className="p-1 text-center tnum text-mute">{pct(r.planned_pct)}</td>
-              <td className="p-1 text-center tnum">{idx(r.spi)}</td>
+            <tr key={r.region_id} data-testid={`${testid}-region-${r.region_id}`} className="border-b border-line last:border-0 hover:bg-hover">
+              <th scope="row" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-start font-semibold`}>{(lang === 'ar' && r.name_ar) || r.name_en}</th>
+              <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{r.sites}</td>
+              <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{pct(r.progress_pct)}</td>
+              <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum text-mute`}>{pct(r.planned_pct)}</td>
+              <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{idx(r.spi)}</td>
             </tr>
           ))}
         </tbody>
@@ -359,7 +374,9 @@ function RegionsTable({ p, lang, testid }: { p: PortfolioProject; lang: string; 
   );
 }
 
-function Executive({ model, projects, portfolios, snapshots, lang, onOpenPortfolio }: {
+function Executive({ compact, enabled, model, projects, portfolios, snapshots, lang, onOpenPortfolio }: {
+  compact: boolean;
+  enabled: boolean;
   model: (PmoDashboardModel & { compute_ms: number }) | null;
   projects: PortfolioProject[];
   portfolios: ReturnType<typeof usePmoPortfoliosRollup>;
@@ -372,34 +389,34 @@ function Executive({ model, projects, portfolios, snapshots, lang, onOpenPortfol
   const totals = model?.totals ?? pmoDashboardModel(projects, today, undefined, today).totals;
   const trend = pmoTrend(snapshots.data?.items);
   return (
-    <div className="space-y-4" data-testid="pmo-executive">
-      {model && model.settings.enabled && <ExceptionsFirst model={model} />}
-      <ReconciliationSections enabled={on} />
-      <section className="card p-4" data-testid="pmo-totals">
-        <h2 className="mb-3 text-lg font-bold">{t('pmo.totals_title')}</h2>
-        <div className="grid grid-cols-2 gap-2 text-center md:grid-cols-3">
-          <div>
-            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-projects" data-metric-key={PMO_TOTAL_METRIC_KEYS.projects}>{totals.projects}</div>
+    <div className={compact ? 'space-y-2.5' : 'space-y-3.5'} data-testid="pmo-executive">
+      {model && model.settings.enabled && <ExceptionsFirst compact={compact} model={model} />}
+      <ReconciliationSections compact={compact} enabled={enabled} />
+      <section className={`card ${compact ? 'p-2.5' : 'p-3.5'}`} data-testid="pmo-totals">
+        <h2 className="mb-2 text-base font-semibold">{t('pmo.totals_title')}</h2>
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line text-center sm:grid-cols-3 xl:grid-cols-6">
+          <div className="bg-card px-2 py-2">
+            <div className={`${compact ? 'text-lg' : 'text-xl'} font-semibold tnum`} data-testid="pmo-totals-projects" data-metric-key={PMO_TOTAL_METRIC_KEYS.projects}>{totals.projects}</div>
             <div className="text-xs text-mute">{t('pmo.totals_projects')}</div>
           </div>
-          <div>
-            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-sites" data-metric-key={PMO_TOTAL_METRIC_KEYS.sites}>{totals.sites}</div>
+          <div className="bg-card px-2 py-2">
+            <div className={`${compact ? 'text-lg' : 'text-xl'} font-semibold tnum`} data-testid="pmo-totals-sites" data-metric-key={PMO_TOTAL_METRIC_KEYS.sites}>{totals.sites}</div>
             <div className="text-xs text-mute">{t('pmo.totals_sites')}</div>
           </div>
-          <div>
-            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-progress" data-metric-key={PMO_TOTAL_METRIC_KEYS.progress}>{pct(totals.progress)}</div>
+          <div className="bg-card px-2 py-2">
+            <div className={`${compact ? 'text-lg' : 'text-xl'} font-semibold tnum`} data-testid="pmo-totals-progress" data-metric-key={PMO_TOTAL_METRIC_KEYS.progress}>{pct(totals.progress)}</div>
             <div className="text-xs text-mute">{t('pmo.totals_progress')}</div>
           </div>
-          <div>
-            <div className="text-2xl font-bold tnum text-mute" data-testid="pmo-totals-planned" data-metric-key={PMO_TOTAL_METRIC_KEYS.planned}>{pct(totals.planned)}</div>
+          <div className="bg-card px-2 py-2">
+            <div className={`${compact ? 'text-lg' : 'text-xl'} font-semibold tnum text-mute`} data-testid="pmo-totals-planned" data-metric-key={PMO_TOTAL_METRIC_KEYS.planned}>{pct(totals.planned)}</div>
             <div className="text-xs text-mute">{t('pmo.totals_planned')}</div>
           </div>
-          <div>
-            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-spi" data-metric-key={PMO_TOTAL_METRIC_KEYS.spi}>{idx(totals.spi)}</div>
+          <div className="bg-card px-2 py-2">
+            <div className={`${compact ? 'text-lg' : 'text-xl'} font-semibold tnum`} data-testid="pmo-totals-spi" data-metric-key={PMO_TOTAL_METRIC_KEYS.spi}>{idx(totals.spi)}</div>
             <div className="text-xs text-mute">{t('pmo.totals_spi')}</div>
           </div>
-          <div>
-            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-rag" data-metric-key={PMO_TOTAL_METRIC_KEYS.green}>
+          <div className="bg-card px-2 py-2">
+            <div className={`${compact ? 'text-lg' : 'text-xl'} font-semibold tnum`} data-testid="pmo-totals-rag" data-metric-key={PMO_TOTAL_METRIC_KEYS.green}>
               {t('pmo.totals_rag', { green: totals.green, amber: totals.amber, red: totals.red })}
             </div>
             <div className="text-xs text-mute">{t('pmo.totals_health')}</div>
@@ -412,30 +429,30 @@ function Executive({ model, projects, portfolios, snapshots, lang, onOpenPortfol
           </p>
         )}
       </section>
-      <section className="card p-4" data-testid="pmo-trend">
-        <h2 className="mb-3 text-lg font-bold">{t('pmo.trend_title')}</h2>
+      <section className={`card ${compact ? 'p-2.5' : 'p-3.5'}`} data-testid="pmo-trend">
+        <h2 className="mb-2 text-base font-semibold">{t('pmo.trend_title')}</h2>
         {snapshots.isLoading ? (
           <LoadingSkeleton rows={3} testid="pmo-trend-loading" />
         ) : trend.length === 0 ? (
           <p className="text-sm text-mute">{t('pmo.trend_empty')}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-md border border-line">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-xs text-mute">
-                  <th scope="col" className="p-1 text-start">{t('pmo.trend_date')}</th>
-                  <th scope="col" className="p-1 text-center">{t('pmo.trend_progress')}</th>
-                  <th scope="col" className="p-1 text-center">{t('pmo.trend_planned')}</th>
-                  <th scope="col" className="p-1 text-center">{t('pmo.trend_spi')}</th>
+                <tr className="border-b border-line bg-hover text-xs text-mute">
+                  <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.trend_date')}</th>
+                  <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.trend_progress')}</th>
+                  <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.trend_planned')}</th>
+                  <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.trend_spi')}</th>
                 </tr>
               </thead>
               <tbody>
                 {trend.map((point) => (
-                  <tr key={point.date} data-testid={`pmo-trend-${point.date}`}>
-                    <th scope="row" className="p-1 text-start font-semibold tnum">{point.date}</th>
-                    <td className="p-1 text-center tnum">{pct(point.progress)}</td>
-                    <td className="p-1 text-center tnum text-mute">{pct(point.planned)}</td>
-                    <td className="p-1 text-center tnum">{idx(point.spi)}</td>
+                  <tr key={point.date} data-testid={`pmo-trend-${point.date}`} className="border-b border-line last:border-0 hover:bg-hover">
+                    <th scope="row" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-start font-semibold tnum`}>{point.date}</th>
+                    <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{pct(point.progress)}</td>
+                    <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum text-mute`}>{pct(point.planned)}</td>
+                    <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{idx(point.spi)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -444,7 +461,7 @@ function Executive({ model, projects, portfolios, snapshots, lang, onOpenPortfol
         )}
       </section>
       <section data-testid="pmo-portfolios">
-        <h2 className="mb-3 text-lg font-bold">{t('pmo.portfolio_title')}</h2>
+        <h2 className="mb-2 text-base font-semibold">{t('pmo.portfolio_title')}</h2>
         {portfolios.isLoading ? (
           <LoadingSkeleton rows={2} testid="pmo-portfolios-loading" />
         ) : portfolios.isError ? (
@@ -452,14 +469,14 @@ function Executive({ model, projects, portfolios, snapshots, lang, onOpenPortfol
         ) : (portfolios.data?.portfolios ?? []).length === 0 && !portfolios.data?.unassigned ? (
           <p className="text-sm text-mute">{t('pmo.portfolio_empty')}</p>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className={`grid ${compact ? 'gap-2.5' : 'gap-3.5'} lg:grid-cols-2`}>
             {(portfolios.data?.portfolios ?? []).map((e) => (
-              <PortfolioCard key={e.portfolio.id} entry={e} lang={lang} onOpen={() => onOpenPortfolio(e.portfolio.code)} />
+              <PortfolioCard key={e.portfolio.id} compact={compact} entry={e} lang={lang} onOpen={() => onOpenPortfolio(e.portfolio.code)} />
             ))}
             {portfolios.data?.unassigned && portfolios.data.unassigned.projects.length > 0 && (
-              <section className="card p-4" data-testid="pmo-portfolio-unassigned">
-                <header className="mb-3 flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-bold">{t('pmo.portfolio_unassigned')}</h2>
+              <section className={`card ${compact ? 'p-2.5' : 'p-3.5'}`} data-testid="pmo-portfolio-unassigned">
+                <header className="mb-2 flex flex-wrap items-center gap-2">
+                  <h2 className="text-base font-semibold">{t('pmo.portfolio_unassigned')}</h2>
                   <span className="ms-auto text-xs text-mute">{t('pmo.project_sites', { n: portfolios.data.unassigned.sites })}</span>
                 </header>
                 <p className="text-sm text-mute">
@@ -480,7 +497,7 @@ function Executive({ model, projects, portfolios, snapshots, lang, onOpenPortfol
 
 
 /** Decision exceptions first: reason, accountable owner and next (decision) date, from the same rollup rows as the totals. */
-function ExceptionsFirst({ model }: { model: PmoDashboardModel & { compute_ms: number } }) {
+function ExceptionsFirst({ compact, model }: { compact: boolean; model: PmoDashboardModel & { compute_ms: number } }) {
   const { t } = useTranslation();
   const m = model.exception_metrics;
   const reason = (e: PmoException): string => {
@@ -490,9 +507,9 @@ function ExceptionsFirst({ model }: { model: PmoDashboardModel & { compute_ms: n
     return t('pmo.exception_behind_plan', { spi: idx(e.spi), lag: pct(e.lag_pp) });
   };
   return (
-    <section className="card p-4" data-testid="pmo-exceptions">
-      <header className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-bold">{t('pmo.exceptions_title')}</h2>
+    <section className={`card ${compact ? 'p-2.5' : 'p-3.5'}`} data-testid="pmo-exceptions">
+      <header className="mb-2 flex flex-wrap items-center gap-2">
+        <h2 className="text-base font-semibold">{t('pmo.exceptions_title')}</h2>
         <span className="chip" data-testid="pmo-exceptions-metrics">
           {t('pmo.exceptions_metrics', { total: m.total, overduePct: m.overdue_pct.toFixed(1), days: m.decision_window_days })}
         </span>
@@ -513,34 +530,47 @@ function ExceptionsFirst({ model }: { model: PmoDashboardModel & { compute_ms: n
       {model.exceptions.length === 0 ? (
         <p className="text-sm text-mute" data-testid="pmo-exceptions-empty">{t('pmo.exceptions_empty')}</p>
       ) : (
-        <ul className="space-y-2">
-          {model.exceptions.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`pmo-exception-${e.id}`}>
-              <span className="font-semibold">{e.project_code ?? t('pmo.unassigned')}</span>
-              <span>{reason(e)}</span>
-              <span className="text-mute">{t('pmo.exception_owner', { owner: e.owner_code })}</span>
-              <span className="tnum">{t('pmo.exception_next', { date: e.next_date })}</span>
-              {e.overdue && <span className="chip" data-testid={`pmo-exception-${e.id}-overdue`}>{t('pmo.exception_overdue')}</span>}
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-x-auto rounded-md border border-line">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-line bg-hover text-xs text-mute">
+                <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_project')}</th>
+                <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_reason')}</th>
+                <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_owner')}</th>
+                <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_next')}</th>
+                <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_status')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {model.exceptions.map((e) => (
+                <tr key={e.id} className="border-b border-line last:border-0 hover:bg-hover" data-testid={`pmo-exception-${e.id}`}>
+                  <th scope="row" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-start font-semibold`}>{e.project_code ?? t('pmo.unassigned')}</th>
+                  <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'}`}>{reason(e)}</td>
+                  <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-mute`}>{t('pmo.exception_owner', { owner: e.owner_code })}</td>
+                  <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} tnum`}>{t('pmo.exception_next', { date: e.next_date })}</td>
+                  <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'}`}>{e.overdue && <span className="chip" data-testid={`pmo-exception-${e.id}-overdue`}>{t('pmo.exception_overdue')}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
 }
 
 /** Finance/risk/benefits reconciliation sections (P0-9); absent door or section renders nothing. */
-function ReconciliationSections({ enabled }: { enabled: boolean }) {
+function ReconciliationSections({ compact, enabled }: { compact: boolean; enabled: boolean }) {
   const { t } = useTranslation();
   const rec = usePmoReconciliation(enabled);
   const rows = pmoReconciliationSummary(rec.data);
   if (!rows.length) return null;
   return (
-    <section className="card p-4" data-testid="pmo-reconciliation-sections">
-      <h2 className="mb-2 text-lg font-bold">{t('pmo.reconciliation_title')}</h2>
-      <ul className="space-y-1 text-sm">
+    <section className={`card ${compact ? 'p-2.5' : 'p-3.5'}`} data-testid="pmo-reconciliation-sections">
+      <h2 className="mb-2 text-base font-semibold">{t('pmo.reconciliation_title')}</h2>
+      <ul className="divide-y divide-line overflow-hidden rounded-md border border-line text-sm">
         {rows.map((r) => (
-          <li key={r.section} data-testid={`pmo-reconciliation-${r.section}`} className="flex flex-wrap gap-2">
+          <li key={r.section} data-testid={`pmo-reconciliation-${r.section}`} className={`flex flex-wrap items-center gap-2 px-2 ${compact ? 'py-1' : 'py-1.5'} hover:bg-hover`}>
             <span className="font-semibold">{t(`pmo.reconciliation_${r.section}`)}</span>
             {r.live ? (
               <span>{t('pmo.reconciliation_live', { checks: r.checks, deviation: r.worst_deviation })}</span>
@@ -555,33 +585,33 @@ function ReconciliationSections({ enabled }: { enabled: boolean }) {
   );
 }
 
-function PortfolioCard({ entry, lang, onOpen }: { entry: PortfolioEntry; lang: string; onOpen: () => void }) {
+function PortfolioCard({ compact, entry, lang, onOpen }: { compact: boolean; entry: PortfolioEntry; lang: string; onOpen: () => void }) {
   const { t } = useTranslation();
   const name = (lang === 'ar' && entry.portfolio.name_ar) || entry.portfolio.name_en;
   return (
-    <section className="card p-4" data-testid={`pmo-portfolio-${entry.portfolio.code}`}>
-      <header className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-bold">{name}</h2>
+    <section className={`card ${compact ? 'p-2.5' : 'p-3.5'}`} data-testid={`pmo-portfolio-${entry.portfolio.code}`}>
+      <header className="mb-2 flex flex-wrap items-center gap-2">
+        <h2 className="text-base font-semibold">{name}</h2>
         <RagChip rag={entry.rag} testid={`pmo-portfolio-${entry.portfolio.code}-rag`} />
         <span className="ms-auto text-xs text-mute">{t('pmo.project_sites', { n: entry.sites })}</span>
       </header>
-      <div className="mb-3 grid grid-cols-3 gap-2 text-center">
-        <div>
-          <div className="text-2xl font-bold tnum" data-testid={`pmo-portfolio-${entry.portfolio.code}-progress`}>{pct(entry.progress_pct)}</div>
+      <div className="mb-2 grid grid-cols-3 gap-px overflow-hidden rounded-md border border-line bg-line text-center">
+        <div className="bg-card px-2 py-2">
+          <div className={`${compact ? 'text-lg' : 'text-xl'} font-semibold tnum`} data-testid={`pmo-portfolio-${entry.portfolio.code}-progress`}>{pct(entry.progress_pct)}</div>
           <div className="text-xs text-mute">{t('pmo.project_progress')}</div>
         </div>
-        <div>
-          <div className="text-2xl font-bold tnum text-mute" data-testid={`pmo-portfolio-${entry.portfolio.code}-planned`}>{pct(entry.planned_pct)}</div>
+        <div className="bg-card px-2 py-2">
+          <div className={`${compact ? 'text-lg' : 'text-xl'} font-semibold tnum text-mute`} data-testid={`pmo-portfolio-${entry.portfolio.code}-planned`}>{pct(entry.planned_pct)}</div>
           <div className="text-xs text-mute">{t('pmo.project_planned')}</div>
         </div>
-        <div>
-          <div className="text-2xl font-bold tnum" data-testid={`pmo-portfolio-${entry.portfolio.code}-spi`}>{idx(entry.spi)}</div>
+        <div className="bg-card px-2 py-2">
+          <div className={`${compact ? 'text-lg' : 'text-xl'} font-semibold tnum`} data-testid={`pmo-portfolio-${entry.portfolio.code}-spi`}>{idx(entry.spi)}</div>
           <div className="text-xs text-mute">{t('pmo.project_spi')}</div>
         </div>
       </div>
-      <p className="mb-3 text-sm text-mute">{t('pmo.portfolio_projects', { n: entry.projects.length })}</p>
+      <p className="mb-2 text-sm text-mute">{t('pmo.portfolio_projects', { n: entry.projects.length })}</p>
       {(entry.best_project || entry.worst_project) && (
-        <p className="mb-3 flex flex-wrap gap-2 text-xs">
+        <p className="mb-2 flex flex-wrap gap-2 text-xs">
           {entry.best_project?.code && <span className="chip" data-testid={`pmo-portfolio-${entry.portfolio.code}-best`}>{t('pmo.portfolio_best', { project: entry.best_project.code, progress: pct(entry.best_project.progress_pct) })}</span>}
           {entry.worst_project?.code && <span className="chip" data-testid={`pmo-portfolio-${entry.portfolio.code}-worst`}>{t('pmo.portfolio_worst', { project: entry.worst_project.code, progress: pct(entry.worst_project.progress_pct) })}</span>}
         </p>
@@ -593,7 +623,8 @@ function PortfolioCard({ entry, lang, onOpen }: { entry: PortfolioEntry; lang: s
   );
 }
 
-function PmoLevelView({ projects, selected, projectCode, portfolioName, lang, siteByCode, onPick, onOpenDelivery, onClearProject }: {
+function PmoLevelView({ compact, projects, selected, projectCode, portfolioName, lang, siteByCode, onPick, onOpenDelivery, onClearProject }: {
+  compact: boolean;
   projects: PortfolioProject[];
   selected: PortfolioProject | undefined;
   projectCode: string;
@@ -606,12 +637,12 @@ function PmoLevelView({ projects, selected, projectCode, portfolioName, lang, si
 }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-4" data-testid="pmo-level-pmo">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={compact ? 'space-y-2.5' : 'space-y-3.5'} data-testid="pmo-level-pmo">
+      <div className="card flex flex-wrap items-center gap-2 px-3 py-2" data-testid="pmo-filter-bar">
         <label className="text-sm font-semibold" htmlFor="pmo-picker">{t('pmo.picker_label')}</label>
         <select
           id="pmo-picker"
-          className="input mt-1 w-auto"
+          className="input w-auto min-w-56 py-1.5"
           data-testid="pmo-picker"
           value={projectCode}
           onChange={(e) => onPick(e.target.value)}
@@ -626,9 +657,9 @@ function PmoLevelView({ projects, selected, projectCode, portfolioName, lang, si
         {portfolioName && <span className="chip" data-testid="pmo-portfolio-filter">{portfolioName}</span>}
       </div>
       {selected ? (
-        <section className="card space-y-3 p-4" data-testid="pmo-project-detail">
+        <section className={`card space-y-2.5 ${compact ? 'p-2.5' : 'p-3.5'}`} data-testid="pmo-project-detail">
           <header className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-bold"><ProjectName p={selected} lang={lang} /></h2>
+            <h2 className="text-base font-semibold"><ProjectName p={selected} lang={lang} /></h2>
             <RagChip rag={selected.rag} testid="pmo-project-detail-rag" />
             <span className="ms-auto flex gap-2">
               <button type="button" className="btn" data-testid="pmo-project-delivery" onClick={() => selected.project && onOpenDelivery(selected.project.code)}>
@@ -639,7 +670,7 @@ function PmoLevelView({ projects, selected, projectCode, portfolioName, lang, si
               </button>
             </span>
           </header>
-          <RegionsTable p={selected} lang={lang} testid="pmo-project-detail" />
+          <RegionsTable compact={compact} p={selected} lang={lang} testid="pmo-project-detail" />
           {(selected.best_site || selected.worst_site) && (
             <p className="flex flex-wrap gap-2 text-xs" data-testid="pmo-project-detail-standouts">
               {selected.best_site && (
@@ -652,9 +683,10 @@ function PmoLevelView({ projects, selected, projectCode, portfolioName, lang, si
           )}
         </section>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2" data-testid="pmo-project-grid">
+        <div className={`grid ${compact ? 'gap-2.5' : 'gap-3.5'} lg:grid-cols-2 xl:grid-cols-3`} data-testid="pmo-project-grid">
           {projects.map((p, i) => (
             <ProjectCard
+              compact={compact}
               key={p.project?.id ?? 'unassigned'}
               p={p}
               lang={lang}
@@ -669,7 +701,8 @@ function PmoLevelView({ projects, selected, projectCode, portfolioName, lang, si
   );
 }
 
-function DeliveryLevel({ project, lang, siteByCode, onBack }: {
+function DeliveryLevel({ compact, project, lang, siteByCode, onBack }: {
+  compact: boolean;
   project: PortfolioProject | undefined;
   lang: string;
   siteByCode: Map<string, string>;
@@ -679,15 +712,15 @@ function DeliveryLevel({ project, lang, siteByCode, onBack }: {
   if (!project)
     return <EmptyState title={t('pmo.empty')} hint={t('pmo.empty_hint')} testid="pmo-empty" />;
   return (
-    <div className="space-y-4" data-testid="pmo-level-delivery">
-      <section className="card space-y-3 p-4" data-testid="pmo-delivery">
+    <div className={compact ? 'space-y-2.5' : 'space-y-3.5'} data-testid="pmo-level-delivery">
+      <section className={`card space-y-2.5 ${compact ? 'p-2.5' : 'p-3.5'}`} data-testid="pmo-delivery">
         <header className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-bold"><ProjectName p={project} lang={lang} /></h2>
+          <h2 className="text-base font-semibold"><ProjectName p={project} lang={lang} /></h2>
           <RagChip rag={project.rag} testid="pmo-delivery-rag" />
           <span className="ms-auto text-xs text-mute">{t('pmo.project_sites', { n: project.sites })}</span>
         </header>
         <p className="text-sm text-mute">{t('pmo.delivery_hint')}</p>
-        <RegionsTable p={project} lang={lang} testid="pmo-delivery" />
+        <RegionsTable compact={compact} p={project} lang={lang} testid="pmo-delivery" />
         {(project.best_site || project.worst_site) && (
           <p className="flex flex-wrap gap-2 text-xs" data-testid="pmo-delivery-standouts">
             {project.best_site && (

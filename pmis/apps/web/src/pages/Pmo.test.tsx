@@ -107,3 +107,23 @@ test('the foundation sections mount guarded inside the entry page: absent carrie
   open();
   expect(await screen.findByTestId('pmo-totals-projects')).toHaveTextContent('2');
 });
+
+test('density is comfortable by default and compact only tightens spacing (Primer presentation)', async () => {
+  const u = userEvent.setup();
+  await signIn('pm');
+  await turnOn();
+  open();
+  expect(await screen.findByTestId('pmo-totals-projects')).toHaveTextContent('2');
+  // comfortable is the default; the exception rows are a table with the same text
+  expect(screen.getByTestId('page-pmo')).toHaveAttribute('data-density', 'comfortable');
+  expect(screen.getByTestId('pmo-density-comfortable')).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByTestId('pmo-exception-behind_plan:north').tagName).toBe('TR');
+  await u.click(screen.getByTestId('pmo-density-compact'));
+  expect(screen.getByTestId('page-pmo')).toHaveAttribute('data-density', 'compact');
+  expect(screen.getByTestId('pmo-density-compact')).toHaveAttribute('aria-pressed', 'true');
+  // same data, same totals: only spacing changed
+  expect(screen.getByTestId('pmo-totals-projects')).toHaveTextContent('2');
+  expect(screen.getByTestId('pmo-totals-sites')).toHaveTextContent('16');
+  await u.click(screen.getByTestId('pmo-density-comfortable'));
+  expect(screen.getByTestId('page-pmo')).toHaveAttribute('data-density', 'comfortable');
+});

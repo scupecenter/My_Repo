@@ -32,3 +32,8 @@ e5d9700768667b7e6ae544b7b8a7b6c058b1154c:pmis/apps/api/test/helpers.ts:generic-a
 e5eba12e756920c19011fcf9d6ecd84f16e76e3b:pmis/apps/api/test/documents-unit.test.ts:generic-api-key:184
 e5eba12e756920c19011fcf9d6ecd84f16e76e3b:pmis/apps/api/test/session-context.test.ts:generic-api-key:70
 f7cd16d61af842c726abe34aaa5f75cbd8adecf1:pmis/apps/api/test/documents-unit.test.ts:generic-api-key:184
+# False positive: PMO bundle J-4 mock ref key identifier in web mock data
+# (generic-api-key on a feature key name), commit bea2004 on
+# agent/pmo-bundle-j4-features (PR #3915). Not a credential.
+bea2004136545ebc6788241a35f49c90ae3cb596:pmis/apps/web/src/mocks/handlers.settings.ts:generic-api-key:823
+pmis/apps/web/src/mocks/handlers.settings.ts:generic-api-key:823
