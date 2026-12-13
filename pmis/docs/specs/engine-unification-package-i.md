@@ -1,6 +1,9 @@
 # Engine unification — package I (register/grid/formula, relations, workflow dependencies, documents/e-sign)
 
-Status: build carrier, 2026-12-12. Contract 0.15.10460, no migration.
+Status: build carrier, 2026-12-12. Contracts 0.15.10460 and 0.15.9936
+(migration 9936, mirror `db/sql/9936_pmo_project_save_guard_settings_registry.sql`:
+the PMO settings keys declared in the central registry and the project-save
+programme guard made dynamic).
 Architecture rule: one engine per concern, upper layers read/write through
 the engine beneath them; whatever can be unified is unified.
 
@@ -38,6 +41,15 @@ the engine beneath them; whatever can be unified is unified.
 - `src/engines/graph.ts` + `POST /engines/graph/validate`: FS/SS/FF/SF +
   lag, cycle as closed path, topological order, critical path, bounded
   impact (depth ≤ 50), limits 500 nodes / 2000 edges, shape errors named.
+  The critical path is the binding chain of the typed-edge CPM schedule
+  (`scheduleGraph`: FS `ES(to)≥EF(from)+lag`, SS `ES(to)≥ES(from)+lag`,
+  FF `EF(to)≥EF(from)+lag`, SF `EF(to)≥ES(from)+lag`; forward/backward
+  pass, total/free float, deadline and not-before floors).
+- Web consumer: `apps/web/src/lib/cpm.ts` is an adapter over this engine
+  (Gantt stage float, `stageFloats` in `lib/gantt.ts`); it maps tasks to
+  nodes/FS edges and schedule rows back, and holds no second CPM/topology
+  algorithm. The Gantt slip-driver chain (`criticalPath(rows)`) is display
+  attribution over dated stages, not a schedule computation.
 - Consumers/handoffs: workflow register steps #3758 (placement links),
   WBS scheduling #3873 (CPM/levelling stay its domain layer over this
   graph), cross-project dependencies #3915 (package D owns it; adopt this

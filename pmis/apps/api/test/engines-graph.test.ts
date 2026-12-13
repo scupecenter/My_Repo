@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyseGraph, graphImpact } from '../src/engines/graph';
+import { analyseGraph, graphImpact, scheduleGraph } from '../src/engines/graph';
 import { canTransitionEsign, formatDocumentRef, parseDocumentRef, slotIsGlobal, slotOwnerError } from '../src/engines/document-esign';
 import { ENGINE_REGISTRY, EXPECTED_ENGINE_COUNT, engineHealth, orchestrationView, registryErrors } from '../src/engines/orchestration';
 
@@ -19,6 +19,35 @@ describe('graph engine', () => {
     expect(r.order.indexOf('b')).toBeLessThan(r.order.indexOf('d'));
     expect(r.criticalPath).toEqual(['a', 'b', 'd']);
     expect(r.criticalLength).toBe(2 + 1 + 3 + 4);
+  });
+  it('typed edges set the earliest finish by their own constraint, not as FS', () => {
+    const pair = (type: 'FS' | 'SS' | 'FF' | 'SF', lag = 0, bDuration = 1) =>
+      analyseGraph([{ id: 'a', duration: 10 }, { id: 'b', duration: bDuration }], [{ from: 'a', to: 'b', type, lag }]);
+    // SS: b starts with a, so a (10) still sets the finish — not 10 + 1.
+    expect(pair('SS')).toMatchObject({ criticalLength: 10, criticalPath: ['a'] });
+    // SS with lag can bind: a(2) -SS+3-> b(10) starts at 3, finishes at 13.
+    const ss = analyseGraph([{ id: 'a', duration: 2 }, { id: 'b', duration: 10 }], [{ from: 'a', to: 'b', type: 'SS', lag: 3 }]);
+    expect(ss).toMatchObject({ criticalLength: 13, criticalPath: ['a', 'b'] });
+    // FF: b finishes with a (starts at 9); FF+2 pushes its finish to 12.
+    expect(pair('FF')).toMatchObject({ criticalLength: 10, criticalPath: ['a', 'b'] });
+    expect(pair('FF', 2)).toMatchObject({ criticalLength: 12, criticalPath: ['a', 'b'] });
+    // SF: b finishes after a starts; SF+0 does not extend past a, SF+12 does.
+    expect(pair('SF')).toMatchObject({ criticalLength: 10, criticalPath: ['a'] });
+    expect(pair('SF', 12)).toMatchObject({ criticalLength: 12, criticalPath: ['a', 'b'] });
+    // FS keeps its meaning, including a negative lag (overlap).
+    expect(pair('FS')).toMatchObject({ criticalLength: 11, criticalPath: ['a', 'b'] });
+    expect(pair('FS', -3, 5)).toMatchObject({ criticalLength: 12, criticalPath: ['a', 'b'] });
+  });
+  it('schedule rows carry typed-edge earliest/latest dates and float', () => {
+    const ss = scheduleGraph([{ id: 'a', duration: 10 }, { id: 'b', duration: 1 }], [{ from: 'a', to: 'b', type: 'SS' }])!;
+    expect(ss.rows.a).toMatchObject({ es: 0, ef: 10, ls: 0, lf: 10, totalFloat: 0, critical: true });
+    expect(ss.rows.b).toMatchObject({ es: 0, ef: 1, ls: 9, lf: 10, totalFloat: 9, critical: false });
+    const ff = scheduleGraph([{ id: 'a', duration: 10 }, { id: 'b', duration: 1 }], [{ from: 'a', to: 'b', type: 'FF', lag: 2 }])!;
+    expect(ff.rows.b).toMatchObject({ es: 11, ef: 12, totalFloat: 0, critical: true });
+    expect(ff.finish).toBe(12);
+    const sf = scheduleGraph([{ id: 'a', duration: 10 }, { id: 'b', duration: 1 }], [{ from: 'a', to: 'b', type: 'SF', lag: 12 }])!;
+    expect(sf.rows.b).toMatchObject({ es: 11, ef: 12, totalFloat: 0, critical: true });
+    expect(scheduleGraph(nodes, [...edges, { from: 'd', to: 'a' }])).toBeNull();
   });
   it('returns the cycle as a closed path', () => {
     const r = analyseGraph(nodes, [...edges, { from: 'd', to: 'a' }]);
