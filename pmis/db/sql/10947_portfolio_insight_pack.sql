@@ -313,7 +313,9 @@ DO $$ DECLARE f text; BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f); END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.portfolio_insight_settings_state(), public.admin_set_portfolio_insight_settings(jsonb,text,integer), public.portfolio_insight_json(), public.portfolio_insight_save(text,jsonb,text), public.stakeholder_engagement_json(), public.benchmark_json(text,text), public.capability_map_json(), public.contractor_360_json(), public.coverage_layer_json(), public.lessons_for_new_project_json(text,text) TO pmis_app;
-    REVOKE ALL ON public.stakeholder_engagements, public.benchmark_metrics, public.telecom_capabilities, public.site_coverage_profiles, public.lesson_project_links FROM pmis_app; END IF; END $$;
+    EXECUTE 'REVOKE ALL ON public.stakeholder_engagements, public.benchmark_metrics, public.telecom_capabilities, public.site_coverage_profiles, public.lesson_project_links FROM '
+      || CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, pmis_app' ELSE 'pmis_app' END;
+  END IF; END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('portfolio_insight_applied','workflow',NULL,jsonb_build_object('migration',10947,'note','Stakeholder engagement, internal benchmarking, telecom capability map, contractor 360, coverage layer, lessons for new projects. Off by default.'),
