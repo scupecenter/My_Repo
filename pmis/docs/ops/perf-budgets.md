@@ -89,3 +89,14 @@ adding an index now would be guesswork. Instead, the measurement path is:
 5. Never-used indexes from section 3 of the report (`idx_scan = 0` over a
    representative window) are removal candidates under the same evidence
    rule, in reverse.
+
+## Connect Mobile (inside the Capacitor app)
+
+The mobile rules and their evidence live in
+`docs/spec/connect-mobile-performance.md`: debounced search/filter with
+stale-request abort, duplicate-request prevention (react-query for API
+reads, the mobile coordinator for registration/sync), fixed-dimension
+skeletons, smaller/lazy images, and slow-network classification with a
+warn-first p75 request budget of 2500 ms. This job runs the
+connectmobile contract tests (including Slow 3G/4G simulation) beside
+the bundle/vitals measurement.

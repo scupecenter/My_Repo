@@ -381,6 +381,14 @@ jobs:
         working-directory: pmis/apps/web
         run: npm ci
 
+      # Connect Mobile contract tests (safe performance incl. Slow 3G/4G
+      # simulation), compiled with the web toolchain's TypeScript.
+      - name: Connect Mobile contract tests
+        working-directory: pmis/apps/connectmobile
+        run: |
+          ../web/node_modules/.bin/tsc -p tsconfig.test.json
+          node --test 'dist-test/*.test.js'
+
       - name: Build (production bundle, measured below)
         working-directory: pmis/apps/web
         run: npx vite build
