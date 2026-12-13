@@ -271,7 +271,10 @@ export class UsersRepo {
     // Soft-deleted users (B14) are listed only by listDeleted.
     // Permanently deleted users (0089) are tombstones kept for history: they are listed nowhere.
     const where: Prisma.Sql[] = [filter.deleted ? Prisma.sql`u.deleted_at IS NOT NULL AND u.purged_at IS NULL` : Prisma.sql`u.deleted_at IS NULL`];
-    if (like) where.push(Prisma.sql`(u.display_name ILIKE ${like} OR u.email ILIKE ${like} OR u.employee_id ILIKE ${like} OR u.phone ILIKE ${like})`);
+    // The pattern arrives normalised (search_norm, by the caller, as global search does): match the indexed search text so the
+    // users_search_trgm GIN index (0098) serves the filter, and the phone with the same normalisation (users_phone_search_trgm, 8614).
+    // LIKE, not ILIKE: both sides are already normalised to lower case.
+    if (like) where.push(Prisma.sql`(search_user_text(u.display_name, u.email, u.employee_id) LIKE ${like} OR search_norm(u.phone) LIKE ${like})`);
     if (filter.status) where.push(Prisma.sql`u.status = ${filter.status}::"UserStatus"`);
     if (filter.groupId) where.push(Prisma.sql`EXISTS (SELECT 1 FROM group_members gm WHERE gm.user_id = u.id AND gm.group_id = ${filter.groupId}::uuid)`);
     if (filter.roleId) {

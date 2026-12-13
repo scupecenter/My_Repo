@@ -1,0 +1,497 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { Prisma } from '../generated/prisma/client';
+import { z } from 'zod';
+import { RateLimiter } from '../auth/rate-limiter';
+import { decryptSecret, encryptSecret, parseEncKey } from '../auth/totp';
+import { mapDbError } from '../common/db-errors';
+import { ProblemException, problems } from '../common/problem';
+import { parse } from '../common/zod';
+import { APP_CONFIG, AppConfig } from '../config/config';
+import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
+import { checkWebhookUrl } from './outbound.service';
+
+type Json = Record<string, unknown>;
+export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release'] as const;
+export type ExtKind = (typeof EXT_KINDS)[number];
+
+const reason = z.string().trim().min(3).max(1000);
+const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
+const configSchema = z.object({
+  base_url: httpsUrl.optional(),
+  provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
+  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
+  system_name: z.string().trim().min(1).max(120).optional(),
+  company_code: z.string().trim().min(1).max(60).optional(),
+  issuer: z.string().trim().min(1).max(200).optional(),
+  direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
+  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
+  push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+}).strict();
+const settingBody = z.object({
+  enabled: z.boolean(),
+  config: configSchema.default({}),
+  secret: z.string().min(16).max(500).optional(),
+  clear_secret: z.boolean().default(false),
+  reason,
+}).strict();
+const scimBody = z.object({
+  externalId: z.string().trim().min(1).max(512).optional(),
+  userName: z.string().trim().min(1).max(320),
+  displayName: z.string().trim().max(200).optional(),
+  active: z.boolean().default(true),
+  emails: z.array(z.object({ value: z.string().trim().max(320), primary: z.boolean().optional() }).passthrough()).max(10).optional(),
+}).passthrough();
+const scimPatchBody = z.object({
+  Operations: z.array(z.object({
+    op: z.string().trim().max(20),
+    path: z.string().trim().max(120).optional(),
+    value: z.unknown().optional(),
+  }).passthrough()).min(1).max(50),
+}).passthrough();
+const envelopeBody = z.object({
+  subject: z.string().trim().min(1).max(300),
+  document_ref: z.string().trim().min(1).max(1000),
+  record_register: z.string().trim().regex(/^[a-z][a-z_]{1,30}$/).optional(),
+  record_id: z.string().uuid().optional(),
+  signers: z.array(z.object({
+    name: z.string().trim().min(1).max(200),
+    email: z.string().trim().email().max(320),
+    role: z.string().trim().max(60).optional(),
+  }).strict()).min(1).max(20),
+  reason,
+}).strict();
+const linkBody = z.object({
+  entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']),
+  local_id: z.string().trim().min(1).max(200),
+  external_id: z.string().trim().min(1).max(512),
+  external_key: z.string().trim().max(200).optional(),
+  direction: z.enum(['two_way', 'inbound', 'outbound']).default('two_way'),
+  local_version: z.string().max(200).optional(),
+  external_version: z.string().max(200).optional(),
+  payload: z.record(z.string(), z.unknown()).default({}),
+  reason,
+}).strict();
+const pushBody = z.object({ payload: z.record(z.string(), z.unknown()).default({}), reason }).strict();
+const releaseBody = z.object({
+  name: z.string().trim().min(1).max(200),
+  version_label: z.string().trim().min(1).max(80),
+  status: z.enum(['planned', 'in_progress', 'released', 'archived']).default('planned'),
+  target_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  notes: z.string().max(2000).default(''),
+  reason,
+}).strict();
+const releaseItemBody = z.object({
+  item_type: z.enum(['task', 'record', 'site', 'manual']),
+  item_ref: z.string().trim().min(1).max(300),
+  title: z.string().max(300).default(''),
+  status: z.enum(['included', 'done', 'deferred', 'removed']).default('included'),
+  reason,
+}).strict();
+
+const PUBLIC_LIMIT = 120;
+
+/**
+ * FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): SCIM provisioning, e-signature through a configured
+ * provider, two-way ERP and tracker sync, and release management. External integrations are OFF by default:
+ * a System Admin enables each one in Settings with its config and secret (stored encrypted, never returned).
+ * SCIM and the webhooks authenticate with that secret; outbound calls only go to the admin-configured https
+ * base URL after the same public-address check the outbound webhooks use.
+ */
+@Injectable()
+export class ExternalIntegrationsService {
+  constructor(
+    private readonly db: DbService,
+    private readonly limiter: RateLimiter,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  private encKey(): Buffer {
+    const k = parseEncKey(this.config.totpEncKey);
+    if (!k) throw new ProblemException(500, 'internal_error', { detail: 'The integration secret key is not configured.' });
+    return k;
+  }
+
+  private async door(sql: Prisma.Sql): Promise<Json> {
+    // Public endpoints (SCIM, webhooks) run without a request transaction
+    // (TxInterceptor only wraps authenticated requests), so a SAVEPOINT
+    // there is "SAVEPOINT can only be used in transaction blocks" (P2010).
+    // Run the statement in its own transaction instead; inside a request
+    // transaction keep the savepoint so a database error does not abort it.
+    if (!this.db.inRequestTx) {
+      try {
+        return await this.db.client.$transaction(async (tx) => {
+          const rows = await tx.$queryRaw<{ r: Json | null }[]>(sql);
+          return rows[0]?.r ?? {};
+        });
+      } catch (e) {
+        if (e instanceof ProblemException) throw e;
+        const p = mapDbError(e);
+        if (!p) throw e;
+        throw p;
+      }
+    }
+    await this.db.tx.$executeRaw`SAVEPOINT ext_int`;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT ext_int`;
+      return rows[0]?.r ?? {};
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT ext_int`;
+      throw p;
+    }
+  }
+
+  /**
+   * A public door the database opens only for its signed job (door rule: no person on these
+   * endpoints, so the signed job name is the proof). The bearer token / webhook signature
+   * check runs first in requireScim / requireWebhook.
+   */
+  private async doorJob(sql: Prisma.Sql, job: string): Promise<Json> {
+    if (this.db.inRequestTx) {
+      // These doors sit on public endpoints; a request transaction never reaches them.
+      throw new ProblemException(500, 'internal_error', { detail: 'A public integration door was called inside a request transaction.' });
+    }
+    try {
+      return await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext(job));
+        const rows = await tx.$queryRaw<{ r: Json | null }[]>(sql);
+        return rows[0]?.r ?? {};
+      });
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      throw p;
+    }
+  }
+
+  private kind(raw: string): ExtKind {
+    if (!(EXT_KINDS as readonly string[]).includes(raw)) throw problems.notFound();
+    return raw as ExtKind;
+  }
+
+  /**
+   * The stored setting with the secret decrypted. `verify` is for the public SCIM and webhook checks (no person, no request transaction): they read it in a
+   * transaction of their own with the signed job context ext_verify, which is the only proof ext_setting_for accepts without a signed-in person.
+   * Signed-in callers use their request transaction and need the integration write right (checked in the database).
+   */
+  private async setting(kind: ExtKind, verify = false): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+    const q = (tx: Prisma.TransactionClient) =>
+      tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT ext_setting_for(${kind}::text) AS r`);
+    let rows: { r: Json }[];
+    try {
+      rows = verify
+        ? await this.db.client.$transaction(async (tx) => {
+            await applyContext(tx, jobContext('ext_verify'));
+            return q(tx);
+          })
+        : await q(this.db.tx);
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      throw p;
+    }
+    const r = rows[0]?.r ?? {};
+    let secret: string | null = null;
+    if (typeof r.secret_enc === 'string' && r.secret_enc) {
+      try {
+        secret = decryptSecret(this.encKey(), `ext:${kind}`, r.secret_enc).toString('utf8');
+      } catch {
+        throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
+      }
+    }
+    return { enabled: r.enabled === true, config: (r.config as Json) ?? {}, secret };
+  }
+
+  // ---- Settings (System Admin) ----
+  async listSettings(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
+  }
+
+  async saveSetting(rawKind: string, raw: unknown): Promise<Json> {
+    const kind = this.kind(rawKind);
+    const b = parse(settingBody, raw);
+    if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'jira') && !b.config.base_url) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this integration.' }]);
+    }
+    if (b.enabled && kind === 'jira' && !b.config.project_key) {
+      throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
+    }
+    const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
+    return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
+      ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+  }
+
+  // ---- SCIM (FT-27): bearer token is the configured secret ----
+  private async requireScim(authHeader: string | undefined, ip: string | null): Promise<void> {
+    const wait = await this.limiter.hit(`scim:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const s = await this.setting('scim', true);
+    const given = /^Bearer (\S+)$/.exec(authHeader ?? '')?.[1] ?? '';
+    const ok = s.enabled && s.secret !== null && given.length === s.secret.length
+      && timingSafeEqual(Buffer.from(given), Buffer.from(s.secret));
+    if (!ok) throw problems.unauthenticated('SCIM is off or the bearer token does not match.');
+  }
+
+  private scimResource(r: Json): Json {
+    return {
+      schemas: ['urn:ietf:params:scim:schemas:core:2.0:User'],
+      id: r.id, externalId: r.external_id, userName: r.user_name, displayName: r.display_name,
+      active: r.active, emails: [{ value: r.email, primary: true }],
+      meta: { resourceType: 'User', created: r.created_at, lastModified: r.updated_at },
+    };
+  }
+
+  async scimUpsert(auth: string | undefined, ip: string | null, raw: unknown): Promise<Json> {
+    await this.requireScim(auth, ip);
+    const b = parse(scimBody, raw);
+    const email = (b.emails?.find((e) => e.primary)?.value ?? b.emails?.[0]?.value ?? b.userName).trim().toLowerCase();
+    const payload = {
+      external_id: b.externalId ?? b.userName, user_name: b.userName, email,
+      display_name: b.displayName ?? '', active: b.active, attrs: {},
+    };
+    const r = await this.doorJob(Prisma.sql`SELECT scim_upsert(${JSON.stringify(payload)}::jsonb) AS r`, 'scim_inbound');
+    return this.scimResource(r);
+  }
+
+  async scimGet(auth: string | undefined, ip: string | null, id: string): Promise<Json> {
+    await this.requireScim(auth, ip);
+    return this.scimResource(await this.doorJob(Prisma.sql`SELECT scim_get(${id}::text) AS r`, 'scim_inbound'));
+  }
+
+  async scimList(auth: string | undefined, ip: string | null, filter: string | undefined): Promise<Json> {
+    await this.requireScim(auth, ip);
+    const email = /userName eq "([^"]+)"/.exec(filter ?? '')?.[1] ?? null;
+    const r = await this.doorJob(Prisma.sql`SELECT scim_list(${email}::text) AS r`, 'scim_inbound');
+    const items = ((r.items as Json[]) ?? []).map((i) => this.scimResource(i));
+    return {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
+      totalResults: items.length, startIndex: 1, itemsPerPage: items.length, Resources: items,
+    };
+  }
+
+  /** SCIM PATCH (the deprovision/reactivate form Entra ID sends): replace/add of active, displayName, userName, emails. */
+  async scimPatch(auth: string | undefined, ip: string | null, id: string, raw: unknown): Promise<Json> {
+    await this.requireScim(auth, ip);
+    const b = parse(scimPatchBody, raw);
+    const cur = await this.doorJob(Prisma.sql`SELECT scim_get(${id}::text) AS r`, 'scim_inbound');
+    const next: Json = {
+      external_id: cur.external_id, user_name: cur.user_name, email: cur.email,
+      display_name: cur.display_name, active: cur.active, attrs: {},
+    };
+    const apply = (path: string, value: unknown): void => {
+      const p = path.toLowerCase();
+      if (p === 'active') next.active = value === true || value === 'true';
+      else if (p === 'displayname' && typeof value === 'string') next.display_name = value;
+      else if (p === 'username' && typeof value === 'string' && value.trim()) next.user_name = value.trim();
+      else if (p.startsWith('emails') && Array.isArray(value)) {
+        const first = value.find((e) => e && typeof e === 'object' && typeof (e as Json).value === 'string') as Json | undefined;
+        if (first) next.email = String(first.value).trim().toLowerCase();
+      }
+    };
+    for (const operation of b.Operations) {
+      if (!['replace', 'add'].includes(operation.op.toLowerCase())) continue;
+      if (operation.path) apply(operation.path, operation.value);
+      else if (operation.value && typeof operation.value === 'object') {
+        for (const [k, v] of Object.entries(operation.value as Json)) apply(k, v);
+      }
+    }
+    const r = await this.doorJob(Prisma.sql`SELECT scim_upsert(${JSON.stringify(next)}::jsonb) AS r`, 'scim_inbound');
+    return this.scimResource(r);
+  }
+
+  async scimDeactivate(auth: string | undefined, ip: string | null, id: string): Promise<Json> {
+    await this.requireScim(auth, ip);
+    return this.scimResource(await this.doorJob(Prisma.sql`SELECT scim_deactivate(${id}::text) AS r`, 'scim_inbound'));
+  }
+
+  async scimGroups(auth: string | undefined, ip: string | null): Promise<Json> {
+    await this.requireScim(auth, ip);
+    const r = await this.doorJob(Prisma.sql`SELECT scim_groups_json() AS r`, 'scim_inbound');
+    const items = ((r.items as Json[]) ?? []).map((g) => ({
+      schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
+      id: g.id, displayName: g.display_name,
+      members: ((g.members as string[]) ?? []).map((m) => ({ value: m })),
+    }));
+    return {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
+      totalResults: items.length, startIndex: 1, itemsPerPage: items.length, Resources: items,
+    };
+  }
+
+  // ---- E-signature (FT-39) ----
+  async createEnvelope(raw: unknown): Promise<Json> {
+    const b = parse(envelopeBody, raw);
+    const s = await this.setting('esign');
+    const payload = { ...b, provider: (s.config.provider as string) ?? 'generic' };
+    return this.door(Prisma.sql`SELECT esign_create(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  async listEnvelopes(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT esign_list() AS r`);
+  }
+
+  async getEnvelope(id: string): Promise<Json> {
+    parse(z.string().uuid(), id);
+    return this.door(Prisma.sql`SELECT esign_get(${id}::uuid) AS r`);
+  }
+
+  /** Sends a draft envelope through the configured provider; a provider failure keeps it a draft with the error. */
+  async sendEnvelope(id: string): Promise<Json> {
+    parse(z.string().uuid(), id);
+    const env = await this.getEnvelope(id);
+    const s = await this.setting('esign');
+    if (!s.enabled || !s.secret || typeof s.config.base_url !== 'string') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'E-signature is off. A System Admin enables it in Settings first.' });
+    }
+    const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/envelopes'}`;
+    const bad = await checkWebhookUrl(url);
+    let externalId: string | null = null;
+    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
+    if (!error) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
+          body: JSON.stringify({
+            subject: env.subject, document_ref: env.document_ref, signers: env.signers,
+            record_register: env.record_register, record_id: env.record_id,
+          }),
+          signal: AbortSignal.timeout(10_000),
+          redirect: 'error',
+        });
+        const body = (await res.json().catch(() => ({}))) as Json;
+        if (!res.ok) error = `provider answered ${res.status}`;
+        else externalId = typeof body.id === 'string' ? body.id : typeof body.envelope_id === 'string' ? body.envelope_id : null;
+        if (!error && !externalId) error = 'provider returned no envelope id';
+      } catch {
+        error = 'provider request failed';
+      }
+    }
+    return this.door(Prisma.sql`SELECT esign_mark_sent(${id}::uuid, ${externalId}::text, ${error}::text) AS r`);
+  }
+
+  async esignCallback(rawBody: Buffer | undefined, signature: string | undefined, body: Json, ip: string | null): Promise<Json> {
+    await this.requireWebhook('esign', rawBody, signature, ip);
+    return this.doorJob(Prisma.sql`SELECT esign_callback(${JSON.stringify(body)}::jsonb) AS r`, 'esign_callback');
+  }
+
+  // ---- Two-way sync (FT-34 ERP, FT-42 tracker) ----
+  private syncKind(raw: string): 'erp' | 'jira' {
+    if (raw !== 'erp' && raw !== 'jira') throw problems.notFound();
+    return raw;
+  }
+
+  async saveLink(rawKind: string, raw: unknown): Promise<Json> {
+    const system = this.syncKind(rawKind);
+    const b = parse(linkBody, raw);
+    const payload = { ...b, system };
+    return this.door(Prisma.sql`SELECT sync_link_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  async listLinks(rawKind: string): Promise<Json> {
+    const system = this.syncKind(rawKind);
+    return this.door(Prisma.sql`SELECT sync_links_json(${system}::text) AS r`);
+  }
+
+  /** Pushes one link to the provider and records the result; the event log is the audit trail. */
+  async pushLink(rawKind: string, linkId: string, raw: unknown): Promise<Json> {
+    const system = this.syncKind(rawKind);
+    parse(z.string().uuid(), linkId);
+    const b = parse(pushBody, raw);
+    const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
+      ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
+    const s = await this.setting(system);
+    let error: string | null = null;
+    if (!s.secret || typeof s.config.base_url !== 'string') {
+      error = 'integration is not fully configured';
+    } else {
+      const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
+      const bad = await checkWebhookUrl(url);
+      if (bad) error = `provider URL refused: ${bad}`;
+      else {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.secret}` },
+            body: JSON.stringify({
+              system, entity_type: ev.entity_type, local_id: ev.local_id,
+              external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
+              ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
+            }),
+            signal: AbortSignal.timeout(10_000),
+            redirect: 'error',
+          });
+          if (!res.ok) error = `provider answered ${res.status}`;
+        } catch {
+          error = 'provider request failed';
+        }
+      }
+    }
+    const marked = await this.door(Prisma.sql`SELECT sync_event_mark(${ev.event_id as string}::uuid,
+      ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`);
+    return { ...ev, ...marked };
+  }
+
+  private async requireWebhook(kind: ExtKind, rawBody: Buffer | undefined, signature: string | undefined, ip: string | null): Promise<void> {
+    const wait = await this.limiter.hit(`ext-webhook:${kind}:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const s = await this.setting(kind, true);
+    if (!s.enabled || !s.secret) throw problems.unauthenticated('This integration is off.');
+    const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
+    const expected = createHmac('sha256', s.secret).update(rawBody ?? Buffer.alloc(0)).digest('hex');
+    const ok = /^[0-9a-f]{64}$/.test(given) && timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
+    if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
+  }
+
+  async syncWebhook(rawKind: string, rawBody: Buffer | undefined, signature: string | undefined,
+    delivery: string | undefined, body: Json, ip: string | null): Promise<Json> {
+    const system = this.syncKind(rawKind);
+    await this.requireWebhook(system, rawBody, signature, ip);
+    const payload = {
+      system,
+      event_type: typeof body.event_type === 'string' ? body.event_type : 'update',
+      external_id: body.external_id, external_key: body.external_key,
+      entity_type: body.entity_type, local_id: body.local_id,
+      external_version: body.external_version, base_version: body.base_version,
+      // Replay closure: the dedup key is bound to the signed bytes, never to the unsigned delivery header.
+      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      payload: (body.payload as Json) ?? {},
+    };
+    return this.doorJob(Prisma.sql`SELECT sync_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'sync_inbound');
+  }
+
+  // ---- Release management (FT-43) ----
+  async listReleases(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT releases_json() AS r`);
+  }
+
+  async releaseHub(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT release_hub_json() AS r`);
+  }
+
+  async createRelease(raw: unknown): Promise<Json> {
+    const b = parse(releaseBody, raw);
+    return this.door(Prisma.sql`SELECT release_save(${JSON.stringify(b)}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  async updateRelease(id: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), id);
+    const b = parse(releaseBody, raw);
+    return this.door(Prisma.sql`SELECT release_save(${JSON.stringify({ ...b, id })}::jsonb, ${b.reason}::text) AS r`);
+  }
+
+  async saveReleaseItem(id: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), id);
+    const b = parse(releaseItemBody, raw);
+    const payload = { ...b, release_id: id };
+    return this.door(Prisma.sql`SELECT release_item_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+  }
+}

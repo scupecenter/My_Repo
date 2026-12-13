@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
+import { SlaE2eBounds } from "./SlaE2eBounds";
 import { SlaTasksPanel } from "./SlaTasksPanel";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,6 +30,7 @@ import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Switch } from '@/components/ui';
+import { LoadingSkeleton } from '@/components/States';
 
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
@@ -81,7 +83,7 @@ function PreviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
       </label>
       <FieldErr errs={errs} path="/effective_date" />
       {prev.isPending && (
-        <p className="text-sm text-mute">{t("common.loading")}</p>
+        <LoadingSkeleton rows={3} />
       )}
       {p && (
         <div data-testid="sla-preview-result" className="space-y-2 text-sm">
@@ -673,6 +675,7 @@ export function SlaRules() {
   return (
     <div className="space-y-4" data-testid="page-sla">
       <SlaTasksPanel />
+      <SlaE2eBounds />
       <SlaBulkAdmin />
       <section className="card space-y-2 p-4">
         <div className="flex flex-wrap items-center gap-2">
