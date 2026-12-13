@@ -138,6 +138,32 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   WHERE r.register_key = 'benefit_reviews' AND r.is_current AND r.state <> 'voided'
     AND r.data ->> 'benefit_id' = p_benefit_id::text $$;
 
+-- The contractor validation control (item 1h): the record must exist in the contractors register, be the current
+-- version, and be approved; freshness is its age against the PMO settings document (default 365 days). A contract
+-- writer calls this before it writes a contractor link; #3867 adopts it on rebase.
+CREATE OR REPLACE FUNCTION public.pmo_contractor_check(p_contractor_record_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.register_records%ROWTYPE;
+DECLARE fresh int := coalesce((public.pmo_setting('contracts.contractor_freshness_days'))::text::int, 365);
+DECLARE age int;
+BEGIN
+  SELECT * INTO r FROM public.register_records
+  WHERE register_key = 'contractors' AND entity_id = p_contractor_record_id AND is_current
+  ORDER BY version_no DESC LIMIT 1;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('record_id', p_contractor_record_id, 'exists', false, 'current', false, 'state', NULL,
+      'version_no', NULL, 'updated_at', NULL, 'age_days', NULL, 'freshness_days', fresh, 'stale', NULL,
+      'valid', false, 'detail', 'No current record in the contractors register.');
+  END IF;
+  age := (public.cal_today() - r.updated_at::date);
+  RETURN jsonb_build_object('record_id', p_contractor_record_id, 'exists', true, 'current', true, 'state', r.state,
+    'version_no', r.version_no, 'updated_at', r.updated_at, 'age_days', age, 'freshness_days', fresh,
+    'stale', age > fresh, 'valid', r.state = 'approved' AND age <= fresh,
+    'detail', CASE WHEN r.state <> 'approved' THEN 'The contractor record is not approved.'
+      WHEN age > fresh THEN 'The contractor record is older than the freshness limit.'
+      ELSE 'The contractor record exists, is current and approved.' END);
+END $$;
+
 -- The PMO alerts of one portfolio (item 1l): on-hold projects, stalled projects (active with no site in progress or
 -- complete), and unassigned sites in the viewable regions. The budget line is 'unavailable', never a zero: there is no
 -- finance data on main until #3872.
