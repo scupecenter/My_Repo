@@ -881,7 +881,7 @@ export const useRevokeApiToken = () => {
 };
 /** External integrations (migrations 4296, 9619-9622): settings list + save, off by default. The secret is never returned, only whether one is stored. */
 export type ExtIntegrationSetting = { kind: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; version: number; updated_at: string | null };
-export type ExtIntegrationMessage = { id: string; direction: string; channel: string; entity_type: string | null; local_id: string | null; external_id: string | null; event_type: string; title: string; text: string; status: string; note: string | null; created_at: string; processed_at: string | null };
+type ExtIntegrationMessage = { id: string; direction: string; channel: string; entity_type: string | null; local_id: string | null; external_id: string | null; event_type: string; title: string; text: string; status: string; note: string | null; created_at: string; processed_at: string | null };
 export const useExternalIntegrations = () => useQuery({ queryKey: ['external-integrations'], retry: false, queryFn: () => api.get<{ items: ExtIntegrationSetting[] }>('/settings/integrations/external') });
 export const useSaveExternalIntegration = () => {
   const qc = useQueryClient();
