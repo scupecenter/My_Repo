@@ -54,7 +54,7 @@ async function script(enabled: boolean): Promise<unknown[]> {
   out.push(shape(await post(author, tp, { body: 'bad parent', parent_id: '00000000-0000-0000-0000-000000000000' })));
   out.push((await author.api.call('get', tp)).body.items.length);
   // thread actions (3123): react twice (idempotent), a second reactor, a stranger, a bad emoji, unreact, resolve, unresolve, resolve again
-  const act = (who: Actor, method: string, path: string, body?: unknown) => who.api.call(method, path, body);
+  const act = (who: Actor, method: 'delete' | 'patch' | 'get' | 'put' | 'post', path: string, body?: unknown) => who.api.call(method, path, body);
   out.push((await act(peer, 'put', `/comments/${top.body.id}/reactions`, { emoji: '👍' })).status);
   out.push((await act(peer, 'put', `/comments/${top.body.id}/reactions`, { emoji: '👍' })).status);
   out.push((await act(author, 'put', `/comments/${top.body.id}/reactions`, { emoji: '👍' })).status);

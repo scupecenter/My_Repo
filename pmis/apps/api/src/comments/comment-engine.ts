@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { decodeTypedCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { TS_TEXT, oneParam } from '../common/query';
@@ -86,6 +86,6 @@ export function commentThreadsStateSql(): Prisma.Sql {
   return Prisma.sql`SELECT comment_threads_state() AS r`;
 }
 
-export function adminSetCommentThreadsSql(enabled: boolean, notifyParentAuthor: boolean, reason: string, version: number): Prisma.Sql {
+export function adminSetCommentThreadsSql(enabled: boolean, notifyParentAuthor: boolean, reason: string, version: number | null): Prisma.Sql {
   return Prisma.sql`SELECT admin_set_comment_threads(${enabled}::boolean, ${notifyParentAuthor}::boolean, ${reason}::text, ${version}::int) AS r`;
 }
