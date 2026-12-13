@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
@@ -219,7 +219,7 @@ export class AiReaderService {
              r.source, r.updated_at, r.data
       FROM register_records r
       LEFT JOIN sites s ON s.id = r.site_id
-      LEFT JOIN "Region" rg ON rg.id = r.region_id
+      LEFT JOIN regions rg ON rg.id = r.region_id
       WHERE r.id = ${id}::uuid`);
     const r = rows[0];
     if (!r) return null;
@@ -248,7 +248,7 @@ export class AiReaderService {
       FROM task_instances t
       JOIN task_definitions d ON d.id = t.task_def_id
       JOIN sites s ON s.id = t.site_id
-      LEFT JOIN "Region" rg ON rg.id = t.region_id
+      LEFT JOIN regions rg ON rg.id = t.region_id
       LEFT JOIN external_parties ep ON ep.id = t.external_party_id
       WHERE t.id = ${id}::uuid`);
     const r = rows[0];

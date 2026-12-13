@@ -35,14 +35,14 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
   const ask = (sid: string | null) => {
     run.mutate({ question: question.trim(), records: [{ kind, id }], ...(sid ? { session_id: sid } : {}) }, {
       onSuccess: (a) => { setAnswer(a); if (sid) setTurns((n) => n + 1); setQuestion(''); },
-      onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+      onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
     });
   };
 
   const startSession = () => {
     createSession.mutate(undefined, {
       onSuccess: (s) => setSessionId(s.id),
-      onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+      onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
     });
   };
 
@@ -50,7 +50,7 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
     if (!sessionId) return;
     deleteSession.mutate(sessionId, {
       onSuccess: () => { setSessionId(null); setTurns(0); },
-      onError: (e) => toast(e.problem.detail ?? e.problem.title, 'error'),
+      onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
     });
   };
 

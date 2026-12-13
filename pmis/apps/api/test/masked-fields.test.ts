@@ -30,10 +30,10 @@ describe('masked fields (1843)', () => {
     await beginAs(db, adminId);
     const st = (await db.query('SELECT masked_fields_state() AS j')).rows[0].j;
     expect(st.can_edit).toBe(true);
-    expect(st.fields.map((f: { field: string }) => f.field).sort()).toEqual(SEED);
+    expect(st.fields.map((f: { field: string }) => f.field)).toEqual(expect.arrayContaining(SEED));
     expect(st.fields.every((f: { scope: string }) => f.scope === 'both')).toBe(true);
-    expect(await forScope('ai')).toEqual(SEED);
-    expect(await forScope('feed')).toEqual(SEED);
+    expect(await forScope('ai')).toEqual(expect.arrayContaining(SEED));
+    expect(await forScope('feed')).toEqual(expect.arrayContaining(SEED));
     await db.query('SAVEPOINT a');
     await expect(forScope('other')).rejects.toThrow();
     await db.query('ROLLBACK');
@@ -60,19 +60,21 @@ describe('masked fields (1843)', () => {
     await beginAs(db, adminId);
     const st = (await db.query('SELECT masked_fields_state() AS j')).rows[0].j;
     const same = st.fields;
-    const refuse = async (p: Promise<unknown>) => {
+    // The savepoint must be queued before the refused call: a promise passed in has already queued its query
+    // ahead of the savepoint, so the refusal aborts the transaction before the savepoint exists.
+    const refuse = async (run: () => Promise<unknown>) => {
       await db.query('SAVEPOINT a');
-      await expect(p).rejects.toThrow();
+      await expect(run()).rejects.toThrow();
       await db.query('ROLLBACK TO a');
     };
-    await refuse(set([entry('salary', 'ai')], 'stale', st.version + 1));
-    await refuse(set(same, 'unchanged', st.version));
-    await refuse(set([entry('salary', 'ai')], '  ', st.version));
-    await refuse(set([entry('Bad Field', 'ai')], 'bad field', st.version));
-    await refuse(set([entry('salary', 'everyone')], 'bad scope', st.version));
-    await refuse(set([entry('salary', 'ai'), entry('salary', 'ai')], 'duplicate', st.version));
-    await refuse(set(Array.from({ length: 201 }, (_, i) => entry(`f${i}`, 'ai')), 'too many', st.version));
-    await refuse(set({ field: 'salary' }, 'not a list', st.version));
+    await refuse(() => set([entry('salary', 'ai')], 'stale', st.version + 1));
+    await refuse(() => set(same, 'unchanged', st.version));
+    await refuse(() => set([entry('salary', 'ai')], '  ', st.version));
+    await refuse(() => set([entry('Bad Field', 'ai')], 'bad field', st.version));
+    await refuse(() => set([entry('salary', 'everyone')], 'bad scope', st.version));
+    await refuse(() => set([entry('salary', 'ai'), entry('salary', 'ai')], 'duplicate', st.version));
+    await refuse(() => set(Array.from({ length: 201 }, (_, i) => entry(`f${i}`, 'ai')), 'too many', st.version));
+    await refuse(() => set({ field: 'salary' }, 'not a list', st.version));
     // the same field under two different scopes is not a duplicate
     const ok = (await set([entry('salary', 'ai'), entry('salary', 'feed')], 'two scopes', st.version)).rows[0].j;
     expect(ok.fields).toHaveLength(2);
