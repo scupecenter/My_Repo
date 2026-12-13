@@ -190,6 +190,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmi
 REVOKE ALL ON attendance_entries, attendance_adjustments FROM sham_app, pmis_app;  -- 9417: the attendance tables are reached only through their definer doors
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
 REVOKE ALL ON report_folders, report_tags, report_folder_assignments, report_tag_links FROM sham_app, pmis_app;  -- 10260: report library folders and tags only through the report_* definer doors
+REVOKE ALL ON report_templates, report_template_versions, report_template_uses, report_template_defaults FROM sham_app, pmis_app;  -- 10261: report definition templates only through the report_template_* definer doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON bi_tombstones FROM sham_app, pmis_app;  -- 1842: the BI feed tombstones are written only through bi_tombstone_record (job bi_feed, owner pmis_definer); the app role only reads them
 REVOKE ALL ON ai_provider, ai_calls FROM sham_app, pmis_app;  -- 1661: the AI foundation tables are reached only through its SECURITY DEFINER functions (admin_set_ai_config / admin_set_ai_key / ai_call_begin / ai_call_finish, owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_annotations, annotation_rounds FROM sham_app, pmis_app;  -- 4266: pins and approval rounds are written only through media_annotation_add / _decide / _resolve / _link_task (owner pmis_definer); reads stay row-scoped
