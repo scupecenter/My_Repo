@@ -188,6 +188,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_r
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
 REVOKE ALL ON attendance_entries, attendance_adjustments FROM sham_app, pmis_app;  -- 9417: the attendance tables are reached only through their definer doors
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
+REVOKE ALL ON report_folders, report_tags, report_folder_assignments, report_tag_links FROM sham_app, pmis_app;  -- 10260: report library folders and tags only through the report_* definer doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_annotations, annotation_rounds FROM sham_app, pmis_app;  -- 4266: pins and approval rounds are written only through media_annotation_add / _decide / _resolve / _link_task (owner pmis_definer); reads stay row-scoped
 REVOKE ALL ON legal_holds FROM sham_app, pmis_app;  -- 1370: legal holds only through legal_hold_place, legal_hold_release and legal_holds_list (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON audit_log_archive FROM sham_app, pmis_app;  -- 1844: append-only archive, written only by log_purge_audit_log (signed log_purge job); reads through audit_archive_read (System Admin, audited)
