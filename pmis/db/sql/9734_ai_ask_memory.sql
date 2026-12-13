@@ -242,15 +242,15 @@ BEGIN
   RETURN res;
 END $$;
 
--- Data reset coverage (0152): a session is personal working memory, wiped on every reset like the inbox; KEEP does not apply.
+-- Data reset coverage (0152): a session is personal working memory, wiped with the notifications part like the inbox; KEEP does not apply.
 -- data_reset_plan() is patched in place (0361 pattern), never redefined.
 DO $$
-DECLARE def text;
+DECLARE def text; anchor text := '(''notifications'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''ai_ask_sessions''' IN def) = 0 THEN
-    IF position('''ps_manual_plans''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the delete-list anchor was not found'; END IF;
-    def := replace(def, '''ps_manual_plans''', '''ps_manual_plans'', ''ai_ask_sessions'', ''ai_ask_turns''');
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the notifications delete anchor was not found'; END IF;
+    def := replace(def, anchor, anchor || chr(10) || '    (''ai_ask_turns'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''), (''ai_ask_sessions'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),');
     EXECUTE def;
   END IF;
 END $$;
@@ -258,16 +258,14 @@ END $$;
 -- data_reset_core has two overloads; only the one with the table list carries the delete order (9120 pattern). The turns go
 -- first, then the sessions (children first, though the cascade would take them), next to the other transient working data.
 DO $$
-DECLARE r record; def text; found boolean := false;
+DECLARE r record; def text; marker text := '''baseline_entries'', ''baseline_versions'','; found boolean := false;
 BEGIN
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
     def := pg_get_functiondef(r.oid);
-    IF position('ai_ask_sessions' IN def) > 0 THEN
+    IF position('''ai_ask_sessions''' IN def) > 0 THEN
       found := true;
-    ELSIF position('DELETE FROM public.watches;' IN def) > 0 THEN
-      def := replace(def, 'DELETE FROM public.watches;',
-        'DELETE FROM public.watches;' || chr(10) || '  DELETE FROM public.ai_ask_turns;' || chr(10) || '  DELETE FROM public.ai_ask_sessions;');
-      EXECUTE def;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''ai_ask_turns'', ''ai_ask_sessions'', ' || marker);
       found := true;
     END IF;
   END LOOP;

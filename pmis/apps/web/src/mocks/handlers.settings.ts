@@ -2272,7 +2272,7 @@ export const settingsHandlers = [
     if (live.length >= 20) { const oldest = live[0]; if (oldest) oldest.expires_at = now; }
     const s: AiAskSessionRec = { id: `a2000000-0000-4000-8000-${String(aiAskSessions().length + 1).padStart(12, '0')}`, title: '', created_at: now, updated_at: now, expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(), turns: [] };
     aiAskSessions().push(s); save();
-    const { turns: _t, ...pub } = s;
+    const pub = { ...s, turns: undefined };
     return HttpResponse.json(pub);
   }),
   http.get(`${B}/ai/ask/sessions`, () => {
@@ -2280,7 +2280,7 @@ export const settingsHandlers = [
     const c = aiConfig();
     if (!(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
     const now = new Date().toISOString();
-    return HttpResponse.json(aiAskSessions().filter((s) => s.expires_at > now).sort((a, b2) => b2.updated_at.localeCompare(a.updated_at)).slice(0, 20).map(({ turns: _t, ...pub }) => pub));
+    return HttpResponse.json(aiAskSessions().filter((s) => s.expires_at > now).sort((a, b2) => b2.updated_at.localeCompare(a.updated_at)).slice(0, 20).map((s) => ({ ...s, turns: undefined })));
   }),
   http.get(`${B}/ai/ask/sessions/:session_id`, ({ params }) => {
     const g = guard(); if (g) return g;
