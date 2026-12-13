@@ -30734,6 +30734,14 @@ export interface components {
             types: components["schemas"]["PmoGovernance"][];
             can_edit: boolean;
             governance_limits: components["schemas"]["PmoGovernanceLimits"];
+            behavior?: {
+                type: components["schemas"]["PmoType"];
+                governance: components["schemas"]["PmoGovernance"];
+                /** @enum {string} */
+                approver_role: "project_manager" | "programme_manager" | "pmo" | "portfolio_board";
+                delegation_matrix: Record<string, unknown>;
+                compliance: Record<string, unknown>;
+            };
         };
         PmoGovernanceLimits: {
             version: number;
@@ -30755,6 +30763,7 @@ export interface components {
                 max_single_exposure: number; reserve_pct: number;
                 /** @enum {string} */ reserve_release_requires: "programme_manager" | "pmo" | "portfolio_board";
             };
+            compliance?: { enabled: boolean; required_checks: string[] };
         };
         PmoTypeSaveInput: {
             reason: string;

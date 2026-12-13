@@ -169,6 +169,60 @@ describe('PMO type setting (PMO-13)', () => {
     expect((await db.query(`SELECT pmo_delegation_check('project_manager', 999999, 'LYD') AS j`)).rows[0].j.enforced).toBe(false);
   });
 
+  it('behavioral type (P0-7): can_approve routing, mandatory compliance, delegation matrix, atomic save', async () => {
+    const check = async (sql: string) => (await db.query(sql)).rows[0].j;
+    // Routing for the four types, through the one door.
+    const route: Record<string, [string, string]> = {
+      supportive: ['programme_manager', 'project_manager'],
+      controlling: ['pmo', 'programme_manager'],
+      directive: ['pmo', 'programme_manager'],
+      strategic: ['portfolio_board', 'pmo'],
+    };
+    for (const t of TYPES) {
+      const put = await admin.api.call('put', '/settings/pmo-type', { reason: `P0-7 test: route ${t}`, type: t });
+      expect(put.status, JSON.stringify(put.body)).toBe(200);
+      const [yes, no] = route[t]!;
+      expect(await check(`SELECT pmo_can_approve('${yes}') AS j`)).toMatchObject({ type: t, can_approve: true });
+      expect(await check(`SELECT pmo_can_approve('${no}') AS j`))
+        .toMatchObject({ type: t, can_approve: t === 'supportive', ...(t === 'supportive' ? {} : { reason_code: 'routing' }) });
+      // Mandatory compliance blocks except in supportive (advisory).
+      const comp = await check(`SELECT pmo_compliance_check('[{"code":"risk_review","passed":false}]'::jsonb) AS j`);
+      expect(comp.mandatory).toBe(t !== 'supportive');
+      expect(comp.ok).toBe(t === 'supportive');
+    }
+    await expect(db.query(`SELECT pmo_compliance_require('[{"code":"risk_review","passed":false}]'::jsonb) AS j`))
+      .rejects.toThrow();
+    // The matrix is bilingual and names the types each role approves for.
+    const matrix = await check(`SELECT pmo_delegation_matrix() AS j`);
+    expect(matrix.rows).toHaveLength(4);
+    expect(matrix.rows[2]).toMatchObject({ role: 'pmo', approves_for_types: ['controlling', 'directive'] });
+    expect(matrix.rows.every((r: { name_ar: string }) => r.name_ar.length > 0)).toBe(true);
+    // Atomic save: a refused limits document leaves the type untouched.
+    const before = await admin.api.call('get', '/settings/pmo-type');
+    expect(before.body.behavior.approver_role).toBe('portfolio_board');
+    const bad = await admin.api.call('put', '/settings/pmo-type', {
+      reason: 'P0-7 test: atomic refusal', type: 'supportive',
+      governance_limits: { ...before.body.governance_limits, compliance: { enabled: true, required_checks: ['Bad Code'] } },
+    });
+    expect(bad.status).toBe(422);
+    const after = await admin.api.call('get', '/settings/pmo-type');
+    expect(after.body.type).toBe(before.body.type);
+    expect(after.body.governance_limits.version).toBe(before.body.governance_limits.version);
+    // Compliance settings round-trip, OFF by default, then restored OFF.
+    const on = await admin.api.call('put', '/settings/pmo-type', {
+      reason: 'P0-7 test: compliance checklist on', type: 'controlling',
+      governance_limits: { ...after.body.governance_limits, compliance: { enabled: true, required_checks: ['gate_evidence'] } },
+    });
+    expect(on.status, JSON.stringify(on.body)).toBe(200);
+    expect(await check(`SELECT pmo_compliance_check('[]'::jsonb) AS j`))
+      .toMatchObject({ mandatory: true, ok: false, failed: ['gate_evidence'] });
+    const off = await admin.api.call('put', '/settings/pmo-type', {
+      reason: 'P0-7 test: compliance checklist off', type: 'controlling',
+      governance_limits: { ...on.body.governance_limits, compliance: { enabled: false, required_checks: [] } },
+    });
+    expect(off.status).toBe(200);
+  });
+
   it('refuses a caller without admin.settings on both routes', async () => {
     expect((await plain.api.call('get', '/settings/pmo-type')).status).toBe(403);
     expect((await plain.api.call('put', '/settings/pmo-type', { reason: 'PMO-13 test: no rights', type: 'supportive' })).status).toBe(403);

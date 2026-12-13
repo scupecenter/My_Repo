@@ -107,13 +107,13 @@ ON CONFLICT (key) DO NOTHING;
 -- a currency different from the configured one is refused as currency_mismatch for a human decision.
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('pmo.governance_limits',
-  '{"version":0,"enabled":false,"financial_delegation":{"enabled":false,"currency":"LYD","bands":{"project_manager":0,"programme_manager":0,"pmo":0,"portfolio_board":0},"require_second_approver_above":null},"tolerances":{"enabled":false,"cost_pct":10,"schedule_days":30,"scope_pct":5,"benefit_pct":10,"escalate_to":"pmo"},"risk":{"enabled":false,"appetite":"low","max_single_exposure":0,"reserve_pct":0,"reserve_release_requires":"pmo"}}'::jsonb,
+  '{"version":0,"enabled":false,"financial_delegation":{"enabled":false,"currency":"LYD","bands":{"project_manager":0,"programme_manager":0,"pmo":0,"portfolio_board":0},"require_second_approver_above":null},"tolerances":{"enabled":false,"cost_pct":10,"schedule_days":30,"scope_pct":5,"benefit_pct":10,"escalate_to":"pmo"},"risk":{"enabled":false,"appetite":"low","max_single_exposure":0,"reserve_pct":0,"reserve_release_requires":"pmo"},"compliance":{"enabled":false,"required_checks":[]}}'::jsonb,
   'PMO governance limits (P5): financial delegation, exception tolerances, risk appetite/reserve. All enforcement OFF by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION pmo_governance_limits_defaults() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT '{"version":0,"enabled":false,"financial_delegation":{"enabled":false,"currency":"LYD","bands":{"project_manager":0,"programme_manager":0,"pmo":0,"portfolio_board":0},"require_second_approver_above":null},"tolerances":{"enabled":false,"cost_pct":10,"schedule_days":30,"scope_pct":5,"benefit_pct":10,"escalate_to":"pmo"},"risk":{"enabled":false,"appetite":"low","max_single_exposure":0,"reserve_pct":0,"reserve_release_requires":"pmo"}}'::jsonb
+  SELECT '{"version":0,"enabled":false,"financial_delegation":{"enabled":false,"currency":"LYD","bands":{"project_manager":0,"programme_manager":0,"pmo":0,"portfolio_board":0},"require_second_approver_above":null},"tolerances":{"enabled":false,"cost_pct":10,"schedule_days":30,"scope_pct":5,"benefit_pct":10,"escalate_to":"pmo"},"risk":{"enabled":false,"appetite":"low","max_single_exposure":0,"reserve_pct":0,"reserve_release_requires":"pmo"},"compliance":{"enabled":false,"required_checks":[]}}'::jsonb
 $$;
 
 CREATE OR REPLACE FUNCTION pmo_governance_limits_json() RETURNS jsonb
@@ -129,7 +129,8 @@ BEGIN
     'enabled', coalesce((v ->> 'enabled')::boolean, false),
     'financial_delegation', (d -> 'financial_delegation') || coalesce(v -> 'financial_delegation', '{}'::jsonb),
     'tolerances', (d -> 'tolerances') || coalesce(v -> 'tolerances', '{}'::jsonb),
-    'risk', (d -> 'risk') || coalesce(v -> 'risk', '{}'::jsonb));
+    'risk', (d -> 'risk') || coalesce(v -> 'risk', '{}'::jsonb),
+    'compliance', (d -> 'compliance') || coalesce(v -> 'compliance', '{}'::jsonb));
 END
 $$;
 
@@ -141,7 +142,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'enabled', coalesce((v ->> 'enabled')::boolean, false),
     'financial_delegation', (d -> 'financial_delegation') || coalesce(v -> 'financial_delegation', '{}'::jsonb),
     'tolerances', (d -> 'tolerances') || coalesce(v -> 'tolerances', '{}'::jsonb),
-    'risk', (d -> 'risk') || coalesce(v -> 'risk', '{}'::jsonb))
+    'risk', (d -> 'risk') || coalesce(v -> 'risk', '{}'::jsonb),
+    'compliance', (d -> 'compliance') || coalesce(v -> 'compliance', '{}'::jsonb))
   FROM (SELECT public.pmo_governance_limits_defaults() AS d) dd
   LEFT JOIN public.settings s ON s.key = 'pmo.governance_limits'
   CROSS JOIN LATERAL (SELECT s.value AS v) vv
@@ -156,7 +158,7 @@ BEGIN
   IF p_cfg IS NULL OR jsonb_typeof(p_cfg) <> 'object' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/', 'required', 'A governance limits document is required.'))));
   END IF;
-  IF p_cfg - 'enabled' - 'financial_delegation' - 'tolerances' - 'risk' - 'version' <> '{}'::jsonb THEN
+  IF p_cfg - 'enabled' - 'financial_delegation' - 'tolerances' - 'risk' - 'compliance' - 'version' <> '{}'::jsonb THEN
     errs := errs || public.reg_err_item('/', 'unknown_key', 'Unknown governance limit.');
   END IF;
   FOREACH k IN ARRAY ARRAY['project_manager','programme_manager','pmo','portfolio_board'] LOOP
@@ -187,6 +189,14 @@ BEGIN
   IF coalesce(p_cfg -> 'risk' ->> 'reserve_release_requires', 'pmo') NOT IN ('programme_manager','pmo','portfolio_board') THEN
     errs := errs || public.reg_err_item('/risk/reserve_release_requires', 'invalid', 'programme_manager, pmo or portfolio_board.');
   END IF;
+  IF p_cfg ? 'compliance' THEN
+    IF jsonb_typeof(p_cfg -> 'compliance' -> 'required_checks') IS DISTINCT FROM 'array'
+       OR jsonb_array_length(coalesce(p_cfg -> 'compliance' -> 'required_checks', '[]'::jsonb)) > 50
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(p_cfg -> 'compliance' -> 'required_checks', '[]'::jsonb)) c
+                   WHERE c !~ '^[a-z][a-z0-9_]{1,60}$') THEN
+      errs := errs || public.reg_err_item('/compliance/required_checks', 'invalid', 'Up to 50 check codes.');
+    END IF;
+  END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('pmo.governance_limits', '{"version":0}'::jsonb, 'PMO governance limits (P5).', now()) ON CONFLICT (key) DO NOTHING;
@@ -199,7 +209,8 @@ BEGIN
     'enabled', coalesce((p_cfg ->> 'enabled')::boolean, false),
     'financial_delegation', (cur -> 'financial_delegation') || coalesce(p_cfg -> 'financial_delegation', '{}'::jsonb),
     'tolerances', (cur -> 'tolerances') || coalesce(p_cfg -> 'tolerances', '{}'::jsonb),
-    'risk', (cur -> 'risk') || coalesce(p_cfg -> 'risk', '{}'::jsonb));
+    'risk', (cur -> 'risk') || coalesce(p_cfg -> 'risk', '{}'::jsonb),
+    'compliance', (cur -> 'compliance') || coalesce(p_cfg -> 'compliance', '{}'::jsonb));
   UPDATE public.settings SET value = after, updated_by = public.app_actor(), updated_at = now()
    WHERE key = 'pmo.governance_limits';
   PERFORM public.log_audit_write('pmo_governance_limits_update', 'setting', 'pmo.governance_limits', before, after, btrim(p_reason));
@@ -275,16 +286,176 @@ END
 $$;
 
 
+
+-- BEHAVIORAL PMO TYPE (P0 point 7): the type actually decides. pmo_can_approve is the one door a
+-- decision surface asks (routing by type + the financial delegation matrix); pmo_compliance_check /
+-- pmo_compliance_require enforce the mandatory compliance of controlling/directive/strategic (supportive
+-- is advisory); pmo_delegation_matrix is the bilingual role x band matrix; pmo_type_save_all saves the
+-- type and the governance limits in ONE call/transaction (limits validated first, so a bad limits
+-- document leaves the type untouched, and any later failure rolls both back). Compliance settings live
+-- in pmo.governance_limits.compliance (enabled + required_checks), OFF by default.
+CREATE OR REPLACE FUNCTION pmo_type_current() RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT CASE WHEN v IS NOT NULL AND jsonb_typeof(v) = 'string' AND (v #>> '{}') IN ('supportive','controlling','directive','strategic')
+              THEN v #>> '{}' ELSE 'controlling' END
+  FROM (SELECT (SELECT value FROM public.settings WHERE key = 'pmo.type') AS v) s
+$$;
+
+CREATE OR REPLACE FUNCTION pmo_approver_role(p_type text) RETURNS text
+LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT CASE p_type WHEN 'supportive' THEN 'programme_manager'
+                     WHEN 'controlling' THEN 'pmo'
+                     WHEN 'directive' THEN 'pmo'
+                     WHEN 'strategic' THEN 'portfolio_board' END
+$$;
+
+CREATE OR REPLACE FUNCTION pmo_can_approve(p_actor_role text, p_amount numeric DEFAULT NULL, p_currency text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE
+  t text := public.pmo_type_current();
+  gov jsonb := public.pmo_governance(t);
+  roles text[] := ARRAY['project_manager','programme_manager','pmo','portfolio_board'];
+  route_role text := public.pmo_approver_role(t);
+  actor_rank int; route_rank int; routing_ok boolean; deleg jsonb; required text; can boolean; reason text;
+BEGIN
+  IF p_actor_role IS NULL OR NOT (p_actor_role = ANY (roles) OR p_actor_role = 'system_admin') THEN
+    RETURN jsonb_build_object('type', t, 'approval_routing', gov ->> 'approval_routing', 'actor_role', p_actor_role,
+      'can_approve', false, 'required_role', route_role, 'compliance_mandatory', (gov ->> 'compliance_mandatory')::boolean,
+      'direct_management', (gov ->> 'direct_management')::boolean, 'reason_code', 'unknown_role');
+  END IF;
+  actor_rank := CASE WHEN p_actor_role = 'system_admin' THEN 99 ELSE array_position(roles, p_actor_role) END;
+  route_rank := array_position(roles, route_role);
+  -- Supportive: the project approves (project or programme manager). Every other type: the routed
+  -- body or a higher one. A System Admin is always admitted and reported as the fallback.
+  routing_ok := actor_rank >= route_rank;
+  deleg := CASE WHEN p_amount IS NULL THEN jsonb_build_object('enforced', false, 'allowed', true, 'reason_code', 'no_amount')
+                ELSE public.pmo_delegation_check(CASE WHEN p_actor_role = 'system_admin' THEN 'portfolio_board' ELSE p_actor_role END,
+                                                   p_amount, p_currency) END;
+  required := route_role;
+  IF (deleg ->> 'required_role') IS NOT NULL
+     AND array_position(roles, deleg ->> 'required_role') > route_rank THEN
+    required := deleg ->> 'required_role';
+  END IF;
+  can := routing_ok AND coalesce((deleg ->> 'allowed')::boolean, false);
+  reason := CASE WHEN NOT routing_ok THEN 'routing' WHEN NOT coalesce((deleg ->> 'allowed')::boolean, false)
+                 THEN coalesce(deleg ->> 'reason_code', 'delegation') ELSE 'ok' END;
+  RETURN jsonb_build_object('type', t, 'approval_routing', gov ->> 'approval_routing', 'actor_role', p_actor_role,
+    'can_approve', can, 'required_role', required,
+    'compliance_mandatory', (gov ->> 'compliance_mandatory')::boolean,
+    'direct_management', (gov ->> 'direct_management')::boolean,
+    'fallback_used', p_actor_role = 'system_admin',
+    'second_approver_required', coalesce((deleg ->> 'second_approver_required')::boolean, false),
+    'delegation', deleg, 'reason_code', reason);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION pmo_compliance_check(p_checks jsonb DEFAULT '[]'::jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE
+  t text := public.pmo_type_current();
+  gov jsonb := public.pmo_governance(t);
+  mandatory boolean := (gov ->> 'compliance_mandatory')::boolean;
+  cfg jsonb := public.pmo_governance_limits_cfg();
+  comp jsonb := coalesce(cfg -> 'compliance', '{"enabled":false,"required_checks":[]}'::jsonb);
+  checks jsonb := CASE WHEN jsonb_typeof(p_checks) = 'array' THEN p_checks ELSE '[]'::jsonb END;
+  failed text[] := '{}'; code text;
+BEGIN
+  -- Configured required checks (only while the compliance settings are enabled) must be present and passed.
+  IF coalesce((comp ->> 'enabled')::boolean, false) THEN
+    FOR code IN SELECT jsonb_array_elements_text(coalesce(comp -> 'required_checks', '[]'::jsonb)) LOOP
+      IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(checks) c
+                      WHERE c ->> 'code' = code AND coalesce((c ->> 'passed')::boolean, false)) THEN
+        failed := failed || code;
+      END IF;
+    END LOOP;
+  END IF;
+  -- Any supplied check that failed is reported; it blocks only when compliance is mandatory.
+  SELECT failed || coalesce(array_agg(DISTINCT c ->> 'code'), '{}') INTO failed
+    FROM jsonb_array_elements(checks) c
+   WHERE NOT coalesce((c ->> 'passed')::boolean, false) AND coalesce(c ->> 'code', '') <> ''
+     AND NOT (c ->> 'code' = ANY (failed));
+  RETURN jsonb_build_object('type', t, 'mandatory', mandatory,
+    'settings_enabled', coalesce((comp ->> 'enabled')::boolean, false),
+    'required_checks', coalesce(comp -> 'required_checks', '[]'::jsonb),
+    'failed', to_jsonb(failed),
+    'ok', CASE WHEN mandatory THEN coalesce(array_length(failed, 1), 0) = 0 ELSE true END,
+    'advisory_failed', CASE WHEN mandatory THEN '[]'::jsonb ELSE to_jsonb(failed) END);
+END
+$$;
+
+-- The enforcement door: decision surfaces call this before recording a decision; supportive never blocks.
+CREATE OR REPLACE FUNCTION pmo_compliance_require(p_checks jsonb DEFAULT '[]'::jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r jsonb := public.pmo_compliance_check(p_checks);
+BEGIN
+  IF NOT (r ->> 'ok')::boolean THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+      public.reg_err_item('/compliance', 'compliance_failed',
+        'Mandatory compliance checks failed: ' || coalesce((SELECT string_agg(x, ', ') FROM jsonb_array_elements_text(r -> 'failed') x), '')))));
+  END IF;
+  RETURN r;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION pmo_delegation_matrix() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cfg jsonb := public.pmo_governance_limits_cfg(); fd jsonb;
+BEGIN
+  fd := cfg -> 'financial_delegation';
+  RETURN jsonb_build_object(
+    'enabled', coalesce((cfg ->> 'enabled')::boolean, false) AND coalesce((fd ->> 'enabled')::boolean, false),
+    'currency', fd ->> 'currency',
+    'require_second_approver_above', fd -> 'require_second_approver_above',
+    'rows', jsonb_build_array(
+      jsonb_build_object('role', 'project_manager', 'name_en', 'Project manager', 'name_ar', 'مدير المشروع',
+        'limit', coalesce((fd -> 'bands' ->> 'project_manager')::numeric, 0), 'approves_for_types', jsonb_build_array('supportive')),
+      jsonb_build_object('role', 'programme_manager', 'name_en', 'Programme manager', 'name_ar', 'مدير البرنامج',
+        'limit', coalesce((fd -> 'bands' ->> 'programme_manager')::numeric, 0), 'approves_for_types', jsonb_build_array('supportive')),
+      jsonb_build_object('role', 'pmo', 'name_en', 'PMO office', 'name_ar', 'مكتب إدارة المشاريع',
+        'limit', coalesce((fd -> 'bands' ->> 'pmo')::numeric, 0), 'approves_for_types', jsonb_build_array('controlling', 'directive')),
+      jsonb_build_object('role', 'portfolio_board', 'name_en', 'Portfolio board', 'name_ar', 'مجلس المحفظة',
+        'limit', coalesce((fd -> 'bands' ->> 'portfolio_board')::numeric, 0), 'approves_for_types', jsonb_build_array('strategic'))));
+END
+$$;
+
+CREATE OR REPLACE FUNCTION pmo_type_behavior_json() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT jsonb_build_object('type', public.pmo_type_current(),
+    'governance', public.pmo_governance(public.pmo_type_current()),
+    'approver_role', public.pmo_approver_role(public.pmo_type_current()),
+    'delegation_matrix', public.pmo_delegation_matrix(),
+    'compliance', public.pmo_compliance_check('[]'::jsonb))
+$$;
+
+-- Atomic save: type + governance limits in one call. The limits document is validated and saved first
+-- inside this same transaction; if it is refused the type is untouched, and if the type save then
+-- fails the limits write (and both audit rows) roll back with it. One reason, audited by both doors.
+CREATE OR REPLACE FUNCTION pmo_type_save_all(p_type text, p_limits jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE saved_limits jsonb; saved_type jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  PERFORM public.pmo_governance(btrim(coalesce(p_type, '')));
+  IF p_limits IS NOT NULL THEN
+    saved_limits := public.admin_save_pmo_governance_limits(p_limits, p_reason, p_version);
+  END IF;
+  saved_type := public.pmo_type_set(p_type, p_reason);
+  RETURN saved_type || CASE WHEN saved_limits IS NULL THEN '{}'::jsonb
+                            ELSE jsonb_build_object('governance_limits', saved_limits) END;
+END
+$$;
+
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['pmo_governance(text)', 'pmo_types_all()', 'pmo_type_get()', 'pmo_type_set(text,text)', 'pmo_governance_limits_defaults()', 'pmo_governance_limits_json()', 'pmo_governance_limits_cfg()', 'admin_save_pmo_governance_limits(jsonb,text,integer)', 'pmo_delegation_check(text,numeric,text)', 'pmo_tolerance_check(text,numeric)', 'pmo_risk_check(numeric,numeric)'] LOOP
+  FOREACH f IN ARRAY ARRAY['pmo_governance(text)', 'pmo_types_all()', 'pmo_type_get()', 'pmo_type_set(text,text)', 'pmo_governance_limits_defaults()', 'pmo_governance_limits_json()', 'pmo_governance_limits_cfg()', 'admin_save_pmo_governance_limits(jsonb,text,integer)', 'pmo_delegation_check(text,numeric,text)', 'pmo_tolerance_check(text,numeric)', 'pmo_risk_check(numeric,numeric)', 'pmo_type_current()', 'pmo_approver_role(text)', 'pmo_can_approve(text,numeric,text)', 'pmo_compliance_check(jsonb)', 'pmo_compliance_require(jsonb)', 'pmo_delegation_matrix()', 'pmo_type_behavior_json()', 'pmo_type_save_all(text,jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH f IN ARRAY ARRAY['pmo_governance(text)', 'pmo_types_all()', 'pmo_type_get()', 'pmo_type_set(text,text)', 'pmo_governance_limits_json()', 'admin_save_pmo_governance_limits(jsonb,text,integer)', 'pmo_delegation_check(text,numeric,text)', 'pmo_tolerance_check(text,numeric)', 'pmo_risk_check(numeric,numeric)'] LOOP
+    FOREACH f IN ARRAY ARRAY['pmo_governance(text)', 'pmo_types_all()', 'pmo_type_get()', 'pmo_type_set(text,text)', 'pmo_governance_limits_json()', 'admin_save_pmo_governance_limits(jsonb,text,integer)', 'pmo_delegation_check(text,numeric,text)', 'pmo_tolerance_check(text,numeric)', 'pmo_risk_check(numeric,numeric)', 'pmo_type_current()', 'pmo_approver_role(text)', 'pmo_can_approve(text,numeric,text)', 'pmo_compliance_check(jsonb)', 'pmo_compliance_require(jsonb)', 'pmo_delegation_matrix()', 'pmo_type_behavior_json()', 'pmo_type_save_all(text,jsonb,text,integer)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;

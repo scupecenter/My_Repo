@@ -32,24 +32,22 @@ export class PmoTypeService {
     const limits = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
       Prisma.sql`SELECT pmo_governance_limits_json() AS j`,
     );
-    return { ...r[0]!.j, governance_limits: limits[0]!.j, can_edit: await this.access.isAdmin("admin.settings", "edit") };
+    const behavior = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT pmo_type_behavior_json() AS j`,
+    );
+    return { ...r[0]!.j, governance_limits: limits[0]!.j, behavior: behavior[0]!.j, can_edit: await this.access.isAdmin("admin.settings", "edit") };
   }
 
   /** PUT /settings/pmo-type: switch the type. Returns the new type, its governance and the previous type. */
   async save(_auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(pmoTypeSaveSchema, raw);
-    const r = await this.db.tx.$queryRaw<{ j: { type: PmoType; governance: PmoGovernance; previous_type: PmoType; source: "global" } }[]>(
-      Prisma.sql`SELECT pmo_type_set(${b.type}::text, ${b.reason}::text) AS j`,
+    // Atomic: one database call saves the type and the governance limits together
+    // (pmo_type_save_all validates the limits first; any failure leaves both untouched).
+    const { version, ...cfg } = b.governance_limits ?? { version: undefined };
+    const r = await this.db.tx.$queryRaw<{ j: { type: PmoType; governance: PmoGovernance; previous_type: PmoType; source: "global"; governance_limits?: Record<string, unknown> } }[]>(
+      Prisma.sql`SELECT pmo_type_save_all(${b.type}::text, ${b.governance_limits ? JSON.stringify(cfg) : null}::jsonb, ${b.reason}::text, ${version ?? null}::integer) AS j`,
     );
-    let governance_limits: Record<string, unknown> | undefined;
-    if (b.governance_limits) {
-      const { version, ...cfg } = b.governance_limits;
-      const saved = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
-        Prisma.sql`SELECT admin_save_pmo_governance_limits(${JSON.stringify(cfg)}::jsonb, ${b.reason}::text, ${version ?? null}::integer) AS j`,
-      );
-      governance_limits = saved[0]!.j;
-    }
-    return { ...r[0]!.j, ...(governance_limits ? { governance_limits } : {}) };
+    return r[0]!.j;
   }
 }

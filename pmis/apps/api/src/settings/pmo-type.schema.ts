@@ -25,6 +25,10 @@ export const pmoGovernanceLimitsSchema = z
       benefit_pct: z.number().min(0).max(1000),
       escalate_to: approver,
     }).strict(),
+    compliance: z.object({
+      enabled: z.boolean(),
+      required_checks: z.array(z.string().regex(/^[a-z][a-z0-9_]{1,60}$/)).max(50),
+    }).strict().optional(),
     risk: z.object({
       enabled: z.boolean(),
       appetite: z.enum(["low", "moderate", "high"]),

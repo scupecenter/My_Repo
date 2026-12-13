@@ -41010,6 +41010,16 @@ components:
           items: {$ref: '#/components/schemas/PmoGovernance'}
         can_edit: {type: boolean}
         governance_limits: {$ref: '#/components/schemas/PmoGovernanceLimits'}
+        behavior:
+          description: 'Behavioral PMO type (P0 point 7): the approver role this type routes to, the bilingual financial delegation matrix (role, limit, types it approves for), and the mandatory-compliance state. Doors: pmo_can_approve, pmo_compliance_check/require, pmo_delegation_matrix; the type and the governance limits save atomically through pmo_type_save_all.'
+          type: object
+          required: [type, governance, approver_role, delegation_matrix, compliance]
+          properties:
+            type: {$ref: '#/components/schemas/PmoType'}
+            governance: {$ref: '#/components/schemas/PmoGovernance'}
+            approver_role: {type: string, enum: [project_manager, programme_manager, pmo, portfolio_board]}
+            delegation_matrix: {type: object}
+            compliance: {type: object}
     PmoGovernanceLimits:
       description: 'Architecture P5. Financial delegation bands, management-by-exception tolerances and risk appetite/reserve. Every enforcement switch is OFF by default; while OFF the check doors (pmo_delegation_check, pmo_tolerance_check, pmo_risk_check) answer enforced=false.'
       type: object
@@ -41051,6 +41061,16 @@ components:
             max_single_exposure: {type: number, minimum: 0}
             reserve_pct: {type: number, minimum: 0, maximum: 100}
             reserve_release_requires: {type: string, enum: [programme_manager, pmo, portfolio_board]}
+        compliance:
+          description: 'Mandatory compliance checklist (P0 point 7). OFF by default; while enabled, every required check must be present and passed in controlling/directive/strategic (supportive is advisory).'
+          type: object
+          required: [enabled, required_checks]
+          properties:
+            enabled: {type: boolean}
+            required_checks:
+              type: array
+              maxItems: 50
+              items: {type: string, pattern: '^[a-z][a-z0-9_]{1,60}$'}
     PmoTypeSaveInput:
       type: object
       required: [reason, type]
