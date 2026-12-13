@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Put, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -43,6 +43,39 @@ export class AiController {
   @HttpCode(200)
   async evalRun(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.evalRun(auth, body);
+  }
+
+  @Get("settings/ai/eval/reviews")
+  async evalReviews() {
+    return this.svc.evalReviews();
+  }
+
+  @Post("settings/ai/eval/reviews/:id/decision")
+  @HttpCode(200)
+  async evalReviewDecide(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.evalReviewDecide(auth, id, body);
+  }
+
+  @Get("settings/ai/knowledge")
+  async knowledge() {
+    return this.svc.knowledgeStatus();
+  }
+
+  @Get("settings/ai/feedback/candidates")
+  async feedbackCandidates() {
+    return this.svc.feedbackCandidates();
+  }
+
+  @Post("settings/ai/routing/simulate")
+  @HttpCode(200)
+  async routingSimulate(@Body() body: unknown) {
+    return this.svc.routingSimulate(body);
+  }
+
+  @Post("settings/ai/prompt-diff")
+  @HttpCode(200)
+  async promptDiff(@Body() body: unknown) {
+    return this.svc.promptVersionDiff(body);
   }
 
   @Post("ai/feedback")

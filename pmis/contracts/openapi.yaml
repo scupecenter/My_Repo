@@ -4,7 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.9937 (2026-12-12): AI Ask settings (migration 9937, mirror `db/sql/9937_ai_ask_settings.sql`): ai.config gains the ask object (max_records, question/answer lengths, require_citations, answer_language, allow_unanchored, scope_kinds, per_user_daily, temperature, system_prompt_extra), validated in admin_set_ai_config and enforced per call. Additive; ask stays off by default. The Connect Ask surface is a consumer of this one engine through `POST /ai/ask/connect-thread` (`postAiAskConnectThread`): it answers a queued Connect Ask thread through the ask engine and writes the answer through the surface's answer door with labelled citations; while that surface has not merged, or no record was read, it answers 200 `written: false` with a reason instead of failing.
+    - 0.15.9937 (2026-12-12): AI Ask settings (migration 9937, mirror `db/sql/9937_ai_ask_settings.sql`): ai.config gains the ask object (max_records, question/answer lengths, require_citations, answer_language, allow_unanchored, scope_kinds, per_user_daily, temperature, system_prompt_extra), validated in admin_set_ai_config and enforced per call. Additive; ask stays off by default. The Connect Ask surface is a consumer of this one engine through `POST /ai/ask/connect-thread` (`postAiAskConnectThread`): it answers a queued Connect Ask thread through the ask engine and writes the answer through the surface's answer door with labelled citations; while that surface has not merged, or no record was read, it answers 200 `written: false` with a reason instead of failing. Governance (Master 8403-8407, every switch off by default): evaluation gate over versioned golden sets with recorded runs linked to ai_calls, borderline human-review queue and activation block on model/prompt/provider change; model registry entries and system-prompt versioning with diff/approve/rollback stamped on every call; usage/cost/latency analytics with alert thresholds and correction feedback feeding golden-set candidates; knowledge-source governance (owner, approval, review/expiry, stale/conflict, de-index, citation freshness); policy routing by feature/language/sensitivity/cost/latency with sensitive local-first, audited fallback reason and simulation.
     - 0.15.9588 (2026-12-09): the free-form ask (BUILD-AI-01 lane D; migration 9588, mirror `db/sql/9588_ai_ask_feature.sql`; specs `docs/spec/ai-record-reader.md` and `docs/spec/ai-answer-citations.md`). New `POST /ai/ask`: one free-form question over the records of the AI record reader - with anchor records (the Ask about this record button on every record page sends them) or with the question's significant words as a text filter across the five kinds. Every record is read as the caller through the reader (row security, masked fields omitted, hidden records never revealed), at most the record cap (`ai.reader.max_records`). The answer cites the records read (`AiAnswer.sources`); every call is an `ai_calls` row behind the new `ask` feature switch (`ai.config`, default off like every feature). The migration only widens the feature lists of 1661 (ai_cfg default, admin_set_ai_config, ai_call_begin, the ai_calls check) to include `ask`; no table, grant or permission change.
     - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change.
     - 0.15.9586 (2026-12-09): the AI record reader (BUILD-AI-01 lane B, no migration, no DB object; spec `docs/spec/ai-record-reader.md`). New `GET /ai/records/{kind}/{id}`: one read path for a register record, task, document, company or warehouse item by id, read as the caller (row security is the gate, no definer bypass); a record the caller may not see answers 404, the same shape as one that does not exist. Field codes in `privacy.masked_fields` (scope ai or both, 1843) are omitted from the answer. Needs the ai view right and a mode that is not off. Additive; no table, grant or permission change.
@@ -1059,25 +1059,25 @@ paths:
     get:
       operationId: getAiAnalytics
       summary: AI usage analytics over the ai_calls audit (admin, governance.analytics)
-      description: Off by default; 403 while governance.analytics is off. Aggregates the day's audit rows by the configured group_by (feature/provider/model/status) with success rates and byte totals.
+      description: Off by default; 403 while governance.analytics is off. Aggregates the day's audit rows by the configured group_by (feature/provider/model/status/user) with success rates, byte and estimated-token totals, estimated cost from registry entries, average/p95 latency and threshold alerts (error rate, daily cost, latency p95; 0 = off).
       tags: [Settings]
       parameters:
         - name: day
           in: query
           schema: { type: string, format: date }
       responses:
-        '200': { description: The analytics., content: { application/json: { schema: { type: object, required: [group_by, total, buckets], properties: { group_by: { type: string }, total: { type: integer }, buckets: { type: array, items: { type: object, properties: { key: { type: string }, calls: { type: integer }, ok: { type: integer }, errors: { type: integer }, success_rate: { type: number }, request_bytes: { type: integer }, response_bytes: { type: integer } } } } } } } } }
+        '200': { description: The analytics., content: { application/json: { schema: { type: object, required: [group_by, total, buckets], properties: { group_by: { type: string }, total: { type: integer }, buckets: { type: array, items: { type: object, properties: { key: { type: string }, calls: { type: integer }, ok: { type: integer }, errors: { type: integer }, success_rate: { type: number }, request_bytes: { type: integer }, response_bytes: { type: integer }, est_input_tokens: { type: integer }, est_output_tokens: { type: integer }, est_cost: { type: number }, avg_latency_ms: { type: [number, 'null'] }, p95_latency_ms: { type: [number, 'null'] } } } }, est_cost: { type: number }, alerts: { type: array, items: { type: object, properties: { kind: { type: string, enum: [error_rate, daily_cost, latency_p95] }, threshold: { type: number }, value: { type: number } } } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /settings/ai/eval:
     post:
       operationId: runAiEval
       summary: Run AI evaluation golden cases through the configured model (admin, governance.evaluation)
-      description: Off by default; 403 while governance.evaluation is off. Cases run through the normal door (feature switches, caps, audit, registry/routing governance); the pass-rate gate is returned, and block_on_fail turns a failed gate into 422.
+      description: Off by default; 403 while governance.evaluation is off. Runs a versioned golden set (set_id; Arabic telecom Q&A, citations, refusal, RLS-leak, masking categories) or ad-hoc cases through the normal door, optionally against a candidate provider/model before activation. The run is recorded (ai_eval_runs) with each case linked to its ai_calls row; borderline failures queue for human review; block_on_fail turns a non-borderline failed gate into 422, and gate_on_change blocks activating a model/prompt/provider change without a passing run for that candidate fingerprint.
       tags: [Settings]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [cases], properties: { cases: { type: array, minItems: 1, maxItems: 100, items: { type: object, required: [id, feature, prompt, expect], properties: { id: { type: string }, feature: { type: string }, prompt: { type: string }, expect: { type: object, properties: { contains: { type: array, items: { type: string } }, not_contains: { type: array, items: { type: string } }, min_chars: { type: integer }, max_chars: { type: integer } } } } } } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { set_id: { type: string }, candidate: { type: object, required: [provider, model], properties: { provider: { type: string, enum: [local, external] }, model: { type: string } } }, cases: { type: array, minItems: 1, maxItems: 100, items: { type: object, required: [id, feature, prompt, expect], properties: { id: { type: string }, feature: { type: string }, prompt: { type: string }, expect: { type: object, properties: { contains: { type: array, items: { type: string } }, not_contains: { type: array, items: { type: string } }, min_chars: { type: integer }, max_chars: { type: integer } } } } } } } } } } }
       responses:
-        '200': { description: The gate and per-case results., content: { application/json: { schema: { type: object, required: [total, passed, pass_rate, min_pass_rate, gate, results], properties: { total: { type: integer }, passed: { type: integer }, pass_rate: { type: number }, min_pass_rate: { type: number }, gate: { type: string, enum: [pass, fail, disabled] }, results: { type: array, items: { type: object, properties: { id: { type: string }, pass: { type: boolean }, failures: { type: array, items: { type: string } } } } } } } } } }
+        '200': { description: The gate and per-case results., content: { application/json: { schema: { type: object, required: [total, passed, pass_rate, min_pass_rate, gate, results], properties: { total: { type: integer }, passed: { type: integer }, pass_rate: { type: number }, min_pass_rate: { type: number }, gate: { type: string, enum: [pass, fail, disabled] }, borderline: { type: boolean }, run_id: { type: string, format: uuid }, fingerprint: { type: string }, set_id: { type: [string, 'null'] }, set_version: { type: [string, 'null'] }, review_queued: { type: integer }, by_category: { type: array, items: { type: object, properties: { category: { type: string }, total: { type: integer }, passed: { type: integer }, pass_rate: { type: number } } } }, results: { type: array, items: { type: object, properties: { id: { type: string }, category: { type: string }, pass: { type: boolean }, failures: { type: array, items: { type: string } }, call_id: { type: [string, 'null'], format: uuid } } } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -1085,11 +1085,80 @@ paths:
     post:
       operationId: postAiFeedback
       summary: Rate one of the caller's own AI calls (governance.feedback)
-      description: Off by default; 403 while governance.feedback is off. One up/down rating per user per call; a negative rating needs a reason while require_reason_for_negative is on.
+      description: Off by default; 403 while governance.feedback is off. One up/down rating per user per call, with an optional correction; a negative rating needs a reason while require_reason_for_negative is on. Corrections feed golden-set candidates (GET /settings/ai/feedback/candidates) inside the retention window.
       tags: [AI]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [call_id, rating], properties: { call_id: { type: string, format: uuid }, rating: { type: string, enum: [up, down] }, reason: { type: string, maxLength: 1000 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [call_id, rating], properties: { call_id: { type: string, format: uuid }, rating: { type: string, enum: [up, down] }, reason: { type: string, maxLength: 1000 }, correction: { type: string, maxLength: 2000 } } } } } }
       responses:
         '200': { description: Saved, with the feedback summary., content: { application/json: { schema: { type: object, required: [ok, summary], properties: { ok: { type: boolean }, summary: { type: object, properties: { total: { type: integer }, up: { type: integer }, down: { type: integer }, positive_rate: { type: [number, 'null'] }, enough: { type: boolean } } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/eval/reviews:
+    get:
+      operationId: getAiEvalReviews
+      summary: Borderline AI evaluation human-review queue (admin)
+      description: Recorded borderline evaluation failures awaiting a human decision, newest first, each linked to its run and ai_calls row.
+      tags: [Settings]
+      responses:
+        '200': { description: The queue., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/eval/reviews/{id}/decision:
+    post:
+      operationId: decideAiEvalReview
+      summary: Decide one borderline AI evaluation case (admin, step-up, audited)
+      tags: [Settings]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [decision, reason], properties: { decision: { type: string, enum: [approved, rejected] }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Decided., content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid }, status: { type: string }, case_id: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/knowledge:
+    get:
+      operationId: getAiKnowledgeStatus
+      summary: AI knowledge-source governance status (admin, governance.knowledge)
+      description: Off by default; 403 while governance.knowledge is off. Each source with its lifecycle state (approved, draft, stale, expired, revoked, conflict), stale/conflict detection and the de-indexed kinds.
+      tags: [Settings]
+      responses:
+        '200': { description: The status., content: { application/json: { schema: { type: object, required: [sources, conflicts, deindexed_kinds], properties: { sources: { type: array, items: { type: object } }, conflicts: { type: array, items: { type: object } }, deindexed_kinds: { type: array, items: { type: string } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/feedback/candidates:
+    get:
+      operationId: getAiFeedbackCandidates
+      summary: Correction feedback as draft golden cases (admin, governance.feedback)
+      description: Down-rated answers with a correction inside the retention window, shaped as draft evaluation cases for the golden sets.
+      tags: [Settings]
+      responses:
+        '200': { description: The draft cases., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/routing/simulate:
+    post:
+      operationId: simulateAiRouting
+      summary: Simulate the AI policy-routing decision without calling a model (admin)
+      description: First matching rule by feature, language and sensitivity; cost/latency budget demotion from registry entries; sensitive work stays local while sensitive_local_only is on. Returns the provider order and the reason that would be stamped on ai_calls.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [feature], properties: { feature: { type: string }, language: { type: string, enum: [ar, en] }, sensitivity: { type: string, enum: [public, internal, sensitive] }, prompt: { type: string, maxLength: 4000 } } } } } }
+      responses:
+        '200': { description: The decision., content: { application/json: { schema: { type: object, required: [order, reason], properties: { order: { type: array, items: { type: string, enum: [local, external] } }, reason: { type: string }, rule_id: { type: [string, 'null'] }, language: { type: string }, sensitivity: { type: string }, external_allowed: { type: boolean } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/prompt-diff:
+    post:
+      operationId: diffAiPromptVersions
+      summary: Diff two system-prompt versions for approve/rollback review (admin)
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [from, to], properties: { from: { type: string }, to: { type: string } } } } } }
+      responses:
+        '200': { description: The line diff., content: { application/json: { schema: { type: object, required: [from, to, added, removed, unchanged], properties: { from: { type: string }, to: { type: string }, added: { type: array, items: { type: string } }, removed: { type: array, items: { type: string } }, unchanged: { type: integer } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -30047,6 +30116,11 @@ components:
         prompt_version: { type: [string, 'null'] }
         agent_version: { type: [string, 'null'] }
         prompt_hash: { type: [string, 'null'] }
+        duration_ms: { type: [integer, 'null'] }
+        user_id: { type: string, format: uuid }
+        routing_reason: { type: [string, 'null'], description: 'Policy-routing decision and fallback reason stamped on the call (governance.routing).' }
+        language: { type: [string, 'null'], enum: [ar, en, null] }
+        sensitivity: { type: [string, 'null'], enum: [public, internal, sensitive, null] }
     AiConfig:
       type: object
       required: [access, provider, providers, external_allowed, fallback, features, per_user_daily, global_daily, keep_text, redact, retention_days]
@@ -30087,16 +30161,16 @@ components:
             system_prompt_extra: { type: string, maxLength: 2000 }
         governance:
           type: object
-          description: 'AI governance (9937): evaluation, registry, versioning, analytics, feedback, observability, knowledge, routing. Every switch off by default.'
+          description: 'AI governance (9937, Master 8403-8407): evaluation gate over versioned golden sets, model registry entries, system-prompt versioning, usage/cost/latency analytics with alerts, correction feedback, observability, knowledge-source governance and policy routing. Every switch off by default.'
           properties:
-            evaluation: { type: object, properties: { enabled: { type: boolean }, min_pass_rate: { type: number, minimum: 0, maximum: 1 }, max_cases: { type: integer, minimum: 1, maximum: 100 }, block_on_fail: { type: boolean } } }
-            registry: { type: object, properties: { enabled: { type: boolean }, require_approved: { type: boolean }, approved_models: { type: array, items: { type: string } }, blocked_models: { type: array, items: { type: string } } } }
-            versioning: { type: object, properties: { enabled: { type: boolean }, prompt_version: { type: string }, agent_version: { type: string } } }
-            analytics: { type: object, properties: { enabled: { type: boolean }, group_by: { type: string, enum: [feature, provider, model, status] } } }
-            feedback: { type: object, properties: { enabled: { type: boolean }, require_reason_for_negative: { type: boolean }, min_rating_count: { type: integer } } }
+            evaluation: { type: object, properties: { enabled: { type: boolean }, min_pass_rate: { type: number, minimum: 0, maximum: 1 }, max_cases: { type: integer, minimum: 1, maximum: 100 }, block_on_fail: { type: boolean }, gate_on_change: { type: boolean }, borderline_margin: { type: number, minimum: 0, maximum: 0.5 }, require_human_review: { type: boolean }, golden_sets: { type: array, maxItems: 10, items: { type: object, properties: { id: { type: string }, version: { type: string }, category: { type: string, enum: [arabic_telecom, citations, refusal, rls_leak, masking, custom] }, cases: { type: array, maxItems: 50, items: { type: object, properties: { id: { type: string }, feature: { type: string }, prompt: { type: string }, category: { type: string }, expect: { type: object } } } } } } } } }
+            registry: { type: object, properties: { enabled: { type: boolean }, require_approved: { type: boolean }, approved_models: { type: array, items: { type: string } }, blocked_models: { type: array, items: { type: string } }, entries: { type: array, maxItems: 100, items: { type: object, properties: { provider: { type: string, enum: [local, external] }, model: { type: string }, capabilities: { type: array, items: { type: string } }, context_tokens: { type: integer }, input_cost_per_1k: { type: number }, output_cost_per_1k: { type: number }, currency: { type: string }, data_residency: { type: string }, expected_latency_ms: { type: integer }, status: { type: string, enum: [approved, blocked, deprecated, pending] } } } } } }
+            versioning: { type: object, properties: { enabled: { type: boolean }, prompt_version: { type: string }, agent_version: { type: string }, prompt_versions: { type: array, maxItems: 50, items: { type: object, properties: { version: { type: string }, text: { type: string }, status: { type: string, enum: [draft, approved, active, retired] }, note: { type: string } } } } } }
+            analytics: { type: object, properties: { enabled: { type: boolean }, group_by: { type: string, enum: [feature, provider, model, status, user] }, alert_error_rate: { type: number, minimum: 0, maximum: 1 }, alert_daily_cost: { type: number, minimum: 0 }, alert_latency_p95_ms: { type: integer, minimum: 0 }, alert_min_calls: { type: integer, minimum: 1 } } }
+            feedback: { type: object, properties: { enabled: { type: boolean }, require_reason_for_negative: { type: boolean }, min_rating_count: { type: integer }, allow_correction: { type: boolean }, feed_eval: { type: boolean }, retention_days: { type: integer, minimum: 7, maximum: 3650 } } }
             observability: { type: object, properties: { enabled: { type: boolean }, sample_rate: { type: number, minimum: 0, maximum: 1 }, include_prompt_hash: { type: boolean } } }
-            knowledge: { type: object, properties: { enabled: { type: boolean }, allowed_source_kinds: { type: array, items: { type: string } }, blocked_source_kinds: { type: array, items: { type: string } }, require_sources: { type: boolean } } }
-            routing: { type: object, properties: { enabled: { type: boolean }, strategy: { type: string, enum: [configured, local_first, external_first] }, fallback_chain: { type: array, items: { type: string, enum: [local, external] } }, max_attempts: { type: integer, minimum: 1, maximum: 2 } } }
+            knowledge: { type: object, properties: { enabled: { type: boolean }, allowed_source_kinds: { type: array, items: { type: string } }, blocked_source_kinds: { type: array, items: { type: string } }, require_sources: { type: boolean }, require_approved_source: { type: boolean }, block_stale: { type: boolean }, deindex_on_expiry: { type: boolean }, citation_freshness: { type: boolean }, stale_after_days: { type: integer, minimum: 1 }, sources: { type: array, maxItems: 100, items: { type: object, properties: { kind: { type: string }, owner: { type: string }, status: { type: string, enum: [draft, approved, expired, revoked] }, version: { type: string }, review_due: { type: string }, expires_at: { type: string }, approved_by: { type: string } } } } } }
+            routing: { type: object, properties: { enabled: { type: boolean }, strategy: { type: string, enum: [configured, local_first, external_first] }, fallback_chain: { type: array, items: { type: string, enum: [local, external] } }, max_attempts: { type: integer, minimum: 1, maximum: 2 }, sensitive_local_only: { type: boolean }, rules: { type: array, maxItems: 50, items: { type: object, properties: { id: { type: string }, feature: { type: string }, language: { type: string, enum: [any, ar, en] }, sensitivity: { type: string, enum: [any, public, internal, sensitive] }, prefer: { type: string, enum: [configured, local, external] }, fallback_chain: { type: array, items: { type: string, enum: [local, external] } }, max_cost_per_1k: { type: number }, max_latency_ms: { type: integer } } } } } }
     AiProviderCfg:
       type: object
       required: [endpoint_url, models, default_model, timeout_ms]
@@ -30154,11 +30228,15 @@ components:
     AiSource:
       type: object
       required: [entity, id, display]
-      description: 'One record an AI answer used (the citations spec); entity site links to /sites/:id.'
+      description: 'One record an AI answer used (the citations spec); entity site links to /sites/:id. While knowledge governance is on, the citation carries the source version, owner, review date and freshness.'
       properties:
         entity: { type: string }
         id: { type: string }
         display: { type: string }
+        source_version: { type: [string, 'null'] }
+        owner: { type: [string, 'null'] }
+        review_due: { type: [string, 'null'] }
+        fresh: { type: boolean }
     AiState:
       allOf:
         - $ref: '#/components/schemas/AiConfig'

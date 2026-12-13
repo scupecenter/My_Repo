@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AI_GOVERNANCE_DEFAULTS, evalGate, feedbackSummary, knowledgeRefusal, modelMatches,
-  normalizeGovernance, registryRefusal, routingOrder, traceFor, usageAnalytics,
+  AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
+  evalByCategory, evalGate, feedbackEvalCandidates, feedbackSummary, knowledgeRefusal, knowledgeStatus,
+  modelMatches, normalizeGovernance, promptDiff, registryRefusal, routingDecision, routingOrder,
+  traceFor, usageAnalytics, validateGovernance,
 } from '../src/ai/ai-governance';
 
 describe('AI governance (9937, off by default)', () => {
@@ -51,5 +53,85 @@ describe('AI governance (9937, off by default)', () => {
     expect(a.total).toBe(3); expect(a.buckets[0]).toMatchObject({ key: 'm1', calls: 2, ok: 1, errors: 1, success_rate: 0.5 });
     expect(feedbackSummary(normalizeGovernance({ feedback: { enabled: true, require_reason_for_negative: true, min_rating_count: 3 } }), [{ rating: 'up' }]))
       .toMatchObject({ total: 1, positive_rate: null, enough: false });
+  });
+  it('8403 evaluation: golden sets, borderline margin, categories, candidate fingerprint', () => {
+    const g = normalizeGovernance({ evaluation: { enabled: true, min_pass_rate: 0.9, max_cases: 20, block_on_fail: true, gate_on_change: true, borderline_margin: 0.1, require_human_review: true, golden_sets: [{ id: 'ar-telecom', version: 'v2', category: 'arabic_telecom', cases: [{ id: 'c1', feature: 'ask', prompt: '؟', category: 'arabic_telecom', expect: { contains: ['موقع'] } }] }] } });
+    expect(validateGovernance(g)).toEqual([]);
+    expect(evalGate(g, [...Array(8).fill({ pass: true }), { pass: false }, { pass: false }]))
+      .toMatchObject({ gate: 'fail', borderline: true, pass_rate: 0.8 });
+    expect(evalGate(g, [{ pass: true }, { pass: false }])).toMatchObject({ gate: 'fail', borderline: false });
+    expect(evalByCategory([{ pass: true, category: 'masking' }, { pass: false, category: 'masking' }, { pass: true, category: 'refusal' }]))
+      .toEqual([{ category: 'masking', total: 2, passed: 1, pass_rate: 0.5 }, { category: 'refusal', total: 1, passed: 1, pass_rate: 1 }]);
+    const fp = candidateFingerprint({ provider: 'local', local_model: 'm1', external_model: '', prompt_version: 'v1', agent_version: 'v1' });
+    expect(fp).toHaveLength(64);
+    expect(candidateFingerprint({ provider: 'local', local_model: 'm2', external_model: '', prompt_version: 'v1', agent_version: 'v1' })).not.toBe(fp);
+  });
+  it('8404 registry entries + prompt versioning: status gates, active prompt, diff, validation', () => {
+    const entry = { provider: 'external', model: 'gpt-x', capabilities: ['chat'], context_tokens: 128000, input_cost_per_1k: 0.01, output_cost_per_1k: 0.03, currency: 'USD', data_residency: 'EU', expected_latency_ms: 900, status: 'approved' };
+    const g = normalizeGovernance({
+      registry: { enabled: true, require_approved: true, approved_models: [], blocked_models: [], entries: [entry, { ...entry, model: 'old-m', status: 'deprecated' }] },
+      versioning: { enabled: true, prompt_version: 'v2', agent_version: 'a1', prompt_versions: [
+        { version: 'v1', text: 'line one\nline two', status: 'retired', note: '' },
+        { version: 'v2', text: 'line one\nline 2 changed', status: 'active', note: 'approved' }] },
+    });
+    expect(registryRefusal(g, 'gpt-x', 'external')).toBeNull();
+    expect(registryRefusal(g, 'old-m', 'external')).toContain('deprecated');
+    expect(registryRefusal(g, 'gpt-x', 'local')).toContain('not approved');
+    expect(activePrompt(g)?.version).toBe('v2');
+    expect(promptDiff('line one\nline two', 'line one\nline 2 changed'))
+      .toEqual({ added: ['line 2 changed'], removed: ['line two'], unchanged: 1 });
+    const bad = normalizeGovernance({ versioning: { enabled: true, prompt_version: 'v1', agent_version: 'a1', prompt_versions: [{ version: 'v2', text: '', status: 'active', note: '' }] } });
+    expect(validateGovernance(bad).join(' ')).toContain('active prompt version');
+  });
+  it('8405 analytics: user grouping, tokens, cost, latency p95, alerts; correction candidates', () => {
+    const g = normalizeGovernance({
+      analytics: { enabled: true, group_by: 'user', alert_error_rate: 0.4, alert_daily_cost: 0.001, alert_latency_p95_ms: 100, alert_min_calls: 2 },
+      registry: { enabled: true, require_approved: false, approved_models: [], blocked_models: [], entries: [{ provider: 'external', model: 'm1', capabilities: [], context_tokens: 0, input_cost_per_1k: 1, output_cost_per_1k: 2, currency: 'USD', data_residency: '', expected_latency_ms: 500, status: 'approved' }] },
+    });
+    const a = usageAnalytics(g, [
+      { user_id: 'u1', provider: 'external', model: 'm1', status: 'ok', request_bytes: 4000, response_bytes: 2000, duration_ms: 200 },
+      { user_id: 'u1', provider: 'external', model: 'm1', status: 'error', request_bytes: 400, response_bytes: 0, duration_ms: 300 },
+    ]);
+    expect(a.buckets[0]).toMatchObject({ key: 'u1', calls: 2, est_input_tokens: 1100, est_output_tokens: 500, p95_latency_ms: 300 });
+    expect(a.est_cost).toBeCloseTo(2.1, 5);
+    expect(a.alerts.map((x) => x.kind)).toEqual(['error_rate', 'daily_cost', 'latency_p95']);
+    expect(feedbackEvalCandidates([{ call_id: '12345678-1234-1234-1234-123456789012', feature: 'ask', prompt_text: 'q', correction: 'the right answer' }]))
+      .toEqual([{ id: 'feedback-12345678', feature: 'ask', prompt: 'q', category: 'custom', expect: { contains: ['the right answer'] } }]);
+  });
+  it('8406 knowledge: owner approval, expiry de-index, stale, conflict, citation freshness', () => {
+    const now = new Date('2026-12-13T00:00:00Z');
+    const src = (over: object) => ({ kind: 'site', owner: 'ops', status: 'approved', version: 'v1', review_due: '2027-01-01', expires_at: '', approved_by: 'admin', ...over });
+    const g = normalizeGovernance({ knowledge: { enabled: true, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false, require_approved_source: true, block_stale: true, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [src({})] } });
+    expect(knowledgeRefusal(g, ['site'], now)).toBeNull();
+    expect(knowledgeRefusal(g, ['company'], now)).toContain('no approved knowledge source');
+    expect(citationFreshness(g, 'site', now)).toMatchObject({ source_version: 'v1', owner: 'ops', fresh: true });
+    const expired = normalizeGovernance({ knowledge: { ...g.knowledge, sources: [src({ expires_at: '2026-01-01' })] } });
+    expect(knowledgeStatus(expired, now).deindexed_kinds).toEqual(['site']);
+    expect(knowledgeRefusal(expired, ['site'], now)).toContain('de-indexed');
+    const stale = normalizeGovernance({ knowledge: { ...g.knowledge, sources: [src({ review_due: '2026-01-01' })] } });
+    expect(knowledgeStatus(stale, now).sources[0]?.state).toBe('stale');
+    expect(knowledgeRefusal(stale, ['site'], now)).toContain('stale');
+    const conflict = normalizeGovernance({ knowledge: { ...g.knowledge, sources: [src({}), src({ version: 'v2', owner: 'noc' })] } });
+    expect(knowledgeStatus(conflict, now).conflicts).toEqual([{ kind: 'site', versions: ['v1', 'v2'], owners: ['ops', 'noc'] }]);
+  });
+  it('8407 routing policy: rules by feature/language/sensitivity, budget demotion, sensitive local-only', () => {
+    expect(detectLanguage('ما حالة الموقع؟')).toBe('ar');
+    expect(detectLanguage('site status?')).toBe('en');
+    const g = normalizeGovernance({
+      routing: { enabled: true, strategy: 'configured', fallback_chain: [], max_attempts: 2, sensitive_local_only: true, rules: [
+        { id: 'ar-ask', feature: 'ask', language: 'ar', sensitivity: 'any', prefer: 'external', fallback_chain: ['local'], max_cost_per_1k: 0, max_latency_ms: 0 },
+        { id: 'cheap', feature: '*', language: 'any', sensitivity: 'any', prefer: 'external', fallback_chain: ['local'], max_cost_per_1k: 0.01, max_latency_ms: 0 }] },
+      registry: { enabled: true, require_approved: false, approved_models: [], blocked_models: [], entries: [{ provider: 'external', model: 'm1', capabilities: [], context_tokens: 0, input_cost_per_1k: 0.05, output_cost_per_1k: 0.05, currency: 'USD', data_residency: '', expected_latency_ms: 500, status: 'approved' }] },
+    });
+    const ar = routingDecision(g, { configured: 'local', legacyFallback: false, feature: 'ask', language: 'ar', sensitivity: 'internal' });
+    expect(ar).toMatchObject({ order: ['external', 'local'], rule_id: 'ar-ask' });
+    const sensitive = routingDecision(g, { configured: 'external', legacyFallback: true, feature: 'ask', language: 'ar', sensitivity: 'sensitive' });
+    expect(sensitive.order).toEqual(['local']);
+    expect(sensitive.reason).toContain('sensitive: local only');
+    const budget = routingDecision(g, { configured: 'external', legacyFallback: false, feature: 'summarize', language: 'en', sensitivity: 'internal', models: { external: 'm1' } });
+    expect(budget.order).toEqual(['local', 'external']);
+    expect(budget.reason).toContain('over budget');
+    const off = routingDecision(normalizeGovernance(undefined), { configured: 'external', legacyFallback: true, feature: 'ask', language: 'ar', sensitivity: 'sensitive' });
+    expect(off.order).toEqual(['external', 'local']);
   });
 });

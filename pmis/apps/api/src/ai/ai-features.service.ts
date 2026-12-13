@@ -12,6 +12,19 @@ export interface AiSource {
   id: string;
   display: string;
   href?: string;
+  /** Knowledge-governance citation freshness (8406), present while that switch is on. */
+  source_version?: string | null;
+  owner?: string | null;
+  review_due?: string | null;
+  fresh?: boolean;
+}
+
+/** Stamp citation freshness (source version/owner/review date) onto sources by entity kind. */
+export function enrichSources(sources: AiSource[], knowledge: ({ kind: string; source_version: string | null; owner: string | null; review_due: string | null; fresh: boolean } | null)[]): AiSource[] {
+  return sources.map((src) => {
+    const k = knowledge.find((x) => x && x.kind === src.entity);
+    return k ? { ...src, source_version: k.source_version, owner: k.owner, review_due: k.review_due, fresh: k.fresh } : src;
+  });
 }
 
 const draftBody = z
@@ -106,7 +119,7 @@ export class AiFeaturesService {
       b.instruction ? `Instruction: ${b.instruction}` : "Write a brief status paragraph.",
     ].join("\n");
     const r = await this.ai.runFeature("draft_text", prompt, [], ["site"]);
-    return { id: r.id, text: r.text, sources: [{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` }] };
+    return { id: r.id, text: r.text, sources: enrichSources([{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` }], r.knowledge) };
   }
 
   /**
@@ -142,7 +155,7 @@ export class AiFeaturesService {
     ].filter(Boolean);
     const total = totalRow[0]?.n ?? 0;
     const text = `Filter: ${parts.length ? parts.join(", ") : "all sites"}. ${total} site${total === 1 ? "" : "s"} match.`;
-    return { id: r.id, text, filter, total, sources: sample.map((x) => ({ entity: "site", id: x.id, display: `${x.site_code} ${x.name}` })) };
+    return { id: r.id, text, filter, total, sources: enrichSources(sample.map((x) => ({ entity: "site", id: x.id, display: `${x.site_code} ${x.name}` })), r.knowledge) };
   }
 
   /** The model's strict JSON, or the plain-text fallback: the question itself as the search text. */
@@ -185,7 +198,7 @@ export class AiFeaturesService {
     const r = await this.ai.runFeature("summarize", prompt, [], ["site", "task"]);
     const sources: AiSource[] = [{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` },
       ...recent.map((t) => ({ entity: "task", id: t.id, display: t.name }))];
-    return { id: r.id, text: r.text, sources };
+    return { id: r.id, text: r.text, sources: enrichSources(sources, r.knowledge) };
   }
 
   /**
@@ -215,14 +228,14 @@ export class AiFeaturesService {
     }
     if (!lines.length) {
       const r0 = await this.ai.runFeature("data_quality", "No candidate data issues were found among the visible sites. Say so in one sentence.", [], ["site"]);
-      return { id: r0.id, text: r0.text, sources };
+      return { id: r0.id, text: r0.text, sources: enrichSources(sources, r0.knowledge) };
     }
     const prompt = [
       "You review data quality of a telecoms site register. For each finding below write one short suggestion (check, confirm or fill). Use only the findings; do not invent facts.",
       ...lines,
     ].join("\n");
     const r = await this.ai.runFeature("data_quality", prompt, [], ["site"]);
-    return { id: r.id, text: r.text, sources };
+    return { id: r.id, text: r.text, sources: enrichSources(sources, r.knowledge) };
   }
 
   /**
@@ -240,7 +253,7 @@ export class AiFeaturesService {
       b.instruction ? `Instruction: ${b.instruction}` : "",
     ].filter(Boolean).join("\n");
     const r = await this.ai.runFeature("doc_reading", prompt, [{ mime: b.mime, data_base64: b.content_base64 }], ["upload"]);
-    return { id: r.id, text: r.text, sources: [{ entity: "upload", id: b.filename, display: b.filename }] };
+    return { id: r.id, text: r.text, sources: enrichSources([{ entity: "upload", id: b.filename, display: b.filename }], r.knowledge) };
   }
 
   /** The field codes the AI side omits (privacy.masked_fields, scope ai or both; migration 1843). Masked means the field never enters a prompt. */

@@ -5,28 +5,77 @@ import { createHash, randomUUID } from "node:crypto";
  * existing foundation (local/paid providers, sealed keys, egress lock, DLP redaction and the ai_calls
  * audit already exist and are not duplicated here). Every switch is OFF by default; while a switch is
  * off the behaviour is exactly today's. Pure helpers: the service supplies configuration and rows.
+ *
+ * The five additions (Master 8403-8407): (1) evaluation gate over versioned golden sets with a
+ * borderline human-review queue and an activation block on model/prompt/provider change;
+ * (2) model registry entries + system-prompt versioning (diff/approve/rollback, stamped per call);
+ * (3) usage/cost/latency observability with alert thresholds + a correction feedback loop feeding
+ * golden-set candidates; (4) knowledge-source governance (owner, approval, review/expiry,
+ * stale/conflict detection, de-index on expiry/revoke, citation freshness);
+ * (5) policy routing by feature/language/sensitivity/cost/latency with sensitive local-first,
+ * an audited fallback chain and a simulation surface.
  */
 
+export type AiProviderKindName = "local" | "external";
+export type AiSensitivity = "public" | "internal" | "sensitive";
+export type AiEvalCategory = "arabic_telecom" | "citations" | "refusal" | "rls_leak" | "masking" | "custom";
+
+export interface AiGoldenCase {
+  id: string; feature: string; prompt: string; category: AiEvalCategory;
+  expect: { contains?: string[]; not_contains?: string[]; min_chars?: number; max_chars?: number };
+}
+export interface AiGoldenSet { id: string; version: string; category: AiEvalCategory; cases: AiGoldenCase[] }
+export interface AiRegistryEntry {
+  provider: AiProviderKindName; model: string; capabilities: string[]; context_tokens: number;
+  input_cost_per_1k: number; output_cost_per_1k: number; currency: string; data_residency: string;
+  expected_latency_ms: number; status: "approved" | "blocked" | "deprecated" | "pending";
+}
+export interface AiPromptVersion { version: string; text: string; status: "draft" | "approved" | "active" | "retired"; note: string }
+export interface AiKnowledgeSource {
+  kind: string; owner: string; status: "draft" | "approved" | "expired" | "revoked";
+  version: string; review_due: string; expires_at: string; approved_by: string;
+}
+export interface AiRoutingRule {
+  id: string; feature: string; language: "any" | "ar" | "en"; sensitivity: "any" | AiSensitivity;
+  prefer: "configured" | "local" | "external"; fallback_chain: AiProviderKindName[];
+  max_cost_per_1k: number; max_latency_ms: number;
+}
+
 export interface AiGovernance {
-  evaluation: { enabled: boolean; min_pass_rate: number; max_cases: number; block_on_fail: boolean };
-  registry: { enabled: boolean; require_approved: boolean; approved_models: string[]; blocked_models: string[] };
-  versioning: { enabled: boolean; prompt_version: string; agent_version: string };
-  analytics: { enabled: boolean; group_by: "feature" | "provider" | "model" | "status" };
-  feedback: { enabled: boolean; require_reason_for_negative: boolean; min_rating_count: number };
+  evaluation: {
+    enabled: boolean; min_pass_rate: number; max_cases: number; block_on_fail: boolean;
+    gate_on_change: boolean; borderline_margin: number; require_human_review: boolean;
+    golden_sets: AiGoldenSet[];
+  };
+  registry: { enabled: boolean; require_approved: boolean; approved_models: string[]; blocked_models: string[]; entries: AiRegistryEntry[] };
+  versioning: { enabled: boolean; prompt_version: string; agent_version: string; prompt_versions: AiPromptVersion[] };
+  analytics: {
+    enabled: boolean; group_by: "feature" | "provider" | "model" | "status" | "user";
+    alert_error_rate: number; alert_daily_cost: number; alert_latency_p95_ms: number; alert_min_calls: number;
+  };
+  feedback: { enabled: boolean; require_reason_for_negative: boolean; min_rating_count: number; allow_correction: boolean; feed_eval: boolean; retention_days: number };
   observability: { enabled: boolean; sample_rate: number; include_prompt_hash: boolean };
-  knowledge: { enabled: boolean; allowed_source_kinds: string[]; blocked_source_kinds: string[]; require_sources: boolean };
-  routing: { enabled: boolean; strategy: "configured" | "local_first" | "external_first"; fallback_chain: ("local" | "external")[]; max_attempts: number };
+  knowledge: {
+    enabled: boolean; allowed_source_kinds: string[]; blocked_source_kinds: string[]; require_sources: boolean;
+    require_approved_source: boolean; block_stale: boolean; deindex_on_expiry: boolean;
+    citation_freshness: boolean; stale_after_days: number; sources: AiKnowledgeSource[];
+  };
+  routing: {
+    enabled: boolean; strategy: "configured" | "local_first" | "external_first";
+    fallback_chain: AiProviderKindName[]; max_attempts: number;
+    sensitive_local_only: boolean; rules: AiRoutingRule[];
+  };
 }
 
 export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
-  evaluation: { enabled: false, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false },
-  registry: { enabled: false, require_approved: false, approved_models: [], blocked_models: [] },
-  versioning: { enabled: false, prompt_version: "v1", agent_version: "v1" },
-  analytics: { enabled: false, group_by: "feature" },
-  feedback: { enabled: false, require_reason_for_negative: true, min_rating_count: 1 },
+  evaluation: { enabled: false, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: false, borderline_margin: 0.1, require_human_review: false, golden_sets: [] },
+  registry: { enabled: false, require_approved: false, approved_models: [], blocked_models: [], entries: [] },
+  versioning: { enabled: false, prompt_version: "v1", agent_version: "v1", prompt_versions: [] },
+  analytics: { enabled: false, group_by: "feature", alert_error_rate: 0, alert_daily_cost: 0, alert_latency_p95_ms: 0, alert_min_calls: 1 },
+  feedback: { enabled: false, require_reason_for_negative: true, min_rating_count: 1, allow_correction: true, feed_eval: true, retention_days: 365 },
   observability: { enabled: false, sample_rate: 1, include_prompt_hash: false },
-  knowledge: { enabled: false, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false },
-  routing: { enabled: false, strategy: "configured", fallback_chain: [], max_attempts: 2 },
+  knowledge: { enabled: false, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false, require_approved_source: false, block_stale: false, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
+  routing: { enabled: false, strategy: "configured", fallback_chain: [], max_attempts: 2, sensitive_local_only: true, rules: [] },
 };
 
 /** Deep-merge a stored (possibly partial / absent) governance object over the off-by-default defaults. */
@@ -40,6 +89,24 @@ export function normalizeGovernance(raw: unknown): AiGovernance {
   };
 }
 
+/** Structural validation of a governance object an admin is about to save. Empty = valid. */
+export function validateGovernance(gov: AiGovernance): string[] {
+  const errs: string[] = [];
+  const dup = (label: string, ids: string[]) => { if (new Set(ids).size !== ids.length) errs.push(`${label} ids must be unique`); };
+  dup("golden set", gov.evaluation.golden_sets.map((s) => s.id));
+  for (const s of gov.evaluation.golden_sets) dup(`golden set ${s.id} case`, s.cases.map((c) => c.id));
+  dup("prompt version", gov.versioning.prompt_versions.map((p) => p.version));
+  dup("routing rule", gov.routing.rules.map((r) => r.id));
+  const active = gov.versioning.prompt_versions.filter((p) => p.status === "active");
+  if (active.length > 1) errs.push("at most one prompt version may be active");
+  if (gov.versioning.enabled && gov.versioning.prompt_versions.length && active.length === 1
+      && active[0]!.version !== gov.versioning.prompt_version)
+    errs.push("prompt_version must name the active prompt version (rollback = activate an approved version)");
+  if (gov.evaluation.borderline_margin < 0 || gov.evaluation.borderline_margin > 0.5)
+    errs.push("borderline_margin must be between 0 and 0.5");
+  return errs;
+}
+
 /** Model pattern: exact, or a trailing `*` prefix wildcard (e.g. `llama*`). Case-insensitive. */
 export function modelMatches(pattern: string, model: string): boolean {
   const p = pattern.trim().toLowerCase(); const m = model.trim().toLowerCase();
@@ -47,13 +114,53 @@ export function modelMatches(pattern: string, model: string): boolean {
   return p.endsWith("*") ? m.startsWith(p.slice(0, -1)) : p === m;
 }
 
+/** The registry entry governing one provider/model, if any (exact model wins over a wildcard). */
+export function registryEntryFor(gov: AiGovernance, provider: string | undefined, model: string): AiRegistryEntry | null {
+  const hits = gov.registry.entries.filter((e) => (!provider || e.provider === provider) && modelMatches(e.model, model));
+  return hits.find((e) => e.model.toLowerCase() === model.toLowerCase()) ?? hits[0] ?? null;
+}
+
 /** Registry gate. Null = allowed; a string names why the model may not run. Inert while disabled. */
-export function registryRefusal(gov: AiGovernance, model: string): string | null {
+export function registryRefusal(gov: AiGovernance, model: string, provider?: string): string | null {
   if (!gov.registry.enabled) return null;
   if (gov.registry.blocked_models.some((p) => modelMatches(p, model))) return `model ${model} is blocked by the AI model registry`;
-  if (gov.registry.require_approved && !gov.registry.approved_models.some((p) => modelMatches(p, model)))
+  const entry = registryEntryFor(gov, provider, model);
+  if (entry && (entry.status === "blocked" || entry.status === "deprecated"))
+    return `model ${model} is ${entry.status} in the AI model registry`;
+  if (gov.registry.require_approved
+      && !gov.registry.approved_models.some((p) => modelMatches(p, model))
+      && entry?.status !== "approved")
     return `model ${model} is not approved in the AI model registry`;
   return null;
+}
+
+/** The active system-prompt version entry, if versioning carries one. */
+export function activePrompt(gov: AiGovernance): AiPromptVersion | null {
+  return gov.versioning.prompt_versions.find((p) => p.status === "active")
+    ?? gov.versioning.prompt_versions.find((p) => p.version === gov.versioning.prompt_version)
+    ?? null;
+}
+
+/** Line diff between two prompt-version texts (approve/rollback review surface). */
+export function promptDiff(a: string, b: string): { added: string[]; removed: string[]; unchanged: number } {
+  const la = a.split("\n"); const lb = b.split("\n");
+  const inB = new Map<string, number>(); for (const l of lb) inB.set(l, (inB.get(l) ?? 0) + 1);
+  const removed: string[] = []; let unchanged = 0;
+  for (const l of la) { const n = inB.get(l) ?? 0; if (n > 0) { inB.set(l, n - 1); unchanged += 1; } else removed.push(l); }
+  const added: string[] = []; for (const [l, n] of inB) for (let i = 0; i < n; i += 1) added.push(l);
+  return { added, removed, unchanged };
+}
+
+/** Fingerprint of the activation candidate an evaluation run proves (provider + default models + prompt/agent versions). */
+export function candidateFingerprint(c: { provider: string; local_model: string; external_model: string; prompt_version: string; agent_version: string }): string {
+  return createHash("sha256").update([c.provider, c.local_model, c.external_model, c.prompt_version, c.agent_version].join("|")).digest("hex");
+}
+
+/** Arabic-script share decides the prompt language for routing rules. */
+export function detectLanguage(text: string): "ar" | "en" {
+  const arabic = (text.match(/[؀-ۿ]/g) ?? []).length;
+  const latin = (text.match(/[A-Za-z]/g) ?? []).length;
+  return arabic > 0 && arabic >= latin / 4 ? "ar" : "en";
 }
 
 /**
@@ -63,13 +170,60 @@ export function registryRefusal(gov: AiGovernance, model: string): string | null
  * follows; the external lock is still enforced by the caller per attempt.
  */
 export function routingOrder(
-  gov: AiGovernance, configured: "local" | "external", legacyFallback: boolean,
-): ("local" | "external")[] {
+  gov: AiGovernance, configured: AiProviderKindName, legacyFallback: boolean,
+): AiProviderKindName[] {
   if (!gov.routing.enabled) return legacyFallback ? [configured, configured === "local" ? "external" : "local"] : [configured];
   const first = gov.routing.strategy === "local_first" ? "local" : gov.routing.strategy === "external_first" ? "external" : configured;
-  const order: ("local" | "external")[] = [];
+  const order: AiProviderKindName[] = [];
   for (const k of [first, ...gov.routing.fallback_chain]) if (!order.includes(k)) order.push(k);
   return order.slice(0, Math.max(1, Math.min(2, gov.routing.max_attempts)));
+}
+
+export interface AiRoutingDecision { order: AiProviderKindName[]; reason: string; rule_id: string | null }
+
+/**
+ * Policy routing (8407): the first matching rule (feature/language/sensitivity) picks the preferred
+ * provider and chain; a cost/latency budget the preferred provider's registry entry exceeds demotes
+ * it behind the other provider; sensitive work stays local while sensitive_local_only is on (the
+ * external egress lock is still enforced by the caller per attempt). The reason is stamped on
+ * ai_calls so every fallback is audited. Inert (legacy order) while routing is off.
+ */
+export function routingDecision(
+  gov: AiGovernance,
+  input: { configured: AiProviderKindName; legacyFallback: boolean; feature: string; language: "ar" | "en"; sensitivity: AiSensitivity; models?: Partial<Record<AiProviderKindName, string>> },
+): AiRoutingDecision {
+  if (!gov.routing.enabled)
+    return { order: routingOrder(gov, input.configured, input.legacyFallback), reason: "routing off: configured provider" + (input.legacyFallback ? " with legacy fallback" : ""), rule_id: null };
+  const rule = gov.routing.rules.find((r) =>
+    (r.feature === "*" || r.feature === input.feature)
+    && (r.language === "any" || r.language === input.language)
+    && (r.sensitivity === "any" || r.sensitivity === input.sensitivity)) ?? null;
+  let first: AiProviderKindName = rule
+    ? (rule.prefer === "configured" ? input.configured : rule.prefer)
+    : (gov.routing.strategy === "local_first" ? "local" : gov.routing.strategy === "external_first" ? "external" : input.configured);
+  const reasons: string[] = [rule ? `rule ${rule.id}` : `strategy ${gov.routing.strategy}`];
+  let demoted: AiProviderKindName | null = null;
+  if (rule && (rule.max_cost_per_1k > 0 || rule.max_latency_ms > 0)) {
+    const entry = registryEntryFor(gov, first, input.models?.[first] ?? "");
+    const cost = entry ? entry.input_cost_per_1k + entry.output_cost_per_1k : 0;
+    if (entry && ((rule.max_cost_per_1k > 0 && cost > rule.max_cost_per_1k)
+        || (rule.max_latency_ms > 0 && entry.expected_latency_ms > rule.max_latency_ms))) {
+      reasons.push(`${first} over budget (cost ${cost}/1k, latency ${entry.expected_latency_ms}ms)`);
+      demoted = first;
+      first = first === "local" ? "external" : "local";
+    }
+  }
+  const chain = rule?.fallback_chain?.length ? rule.fallback_chain : gov.routing.fallback_chain;
+  let order: AiProviderKindName[] = [];
+  for (const k of [first, ...chain, ...(demoted ? [demoted] : [])]) if (!order.includes(k)) order.push(k);
+  if (input.sensitivity === "sensitive" && gov.routing.sensitive_local_only) {
+    order = order.filter((k) => k === "local");
+    if (!order.length) order = ["local"];
+    reasons.push("sensitive: local only");
+  }
+  order = order.slice(0, Math.max(1, Math.min(2, gov.routing.max_attempts)));
+  reasons.push(`order ${order.join(">")}`);
+  return { order, reason: reasons.join("; "), rule_id: rule?.id ?? null };
 }
 
 export interface AiTrace { trace_id: string; prompt_version: string | null; agent_version: string | null; prompt_hash: string | null }
@@ -90,47 +244,154 @@ export function traceFor(gov: AiGovernance, prompt: string, sampleKey: string): 
   };
 }
 
+export type AiKnowledgeState = "approved" | "draft" | "stale" | "expired" | "revoked" | "conflict";
+export interface AiKnowledgeStatus {
+  sources: (AiKnowledgeSource & { state: AiKnowledgeState })[];
+  conflicts: { kind: string; versions: string[]; owners: string[] }[];
+  deindexed_kinds: string[];
+}
+
+/** Knowledge lifecycle state per source (8406): expiry/revoke de-indexes, a passed review date is stale, two approved versions of one kind conflict. */
+export function knowledgeStatus(gov: AiGovernance, now: Date = new Date()): AiKnowledgeStatus {
+  const approvedByKind = new Map<string, AiKnowledgeSource[]>();
+  for (const s of gov.knowledge.sources) if (s.status === "approved") {
+    const list = approvedByKind.get(s.kind) ?? []; list.push(s); approvedByKind.set(s.kind, list);
+  }
+  const conflicts = [...approvedByKind.entries()]
+    .filter(([, list]) => new Set(list.map((s) => s.version)).size > 1)
+    .map(([kind, list]) => ({ kind, versions: [...new Set(list.map((s) => s.version))], owners: [...new Set(list.map((s) => s.owner))] }));
+  const conflictKinds = new Set(conflicts.map((c) => c.kind));
+  const staleMs = Math.max(1, gov.knowledge.stale_after_days) * 86_400_000;
+  const sources = gov.knowledge.sources.map((s) => {
+    let state: AiKnowledgeState = s.status === "approved" ? "approved" : s.status;
+    if (s.status === "approved") {
+      if (s.expires_at && new Date(s.expires_at).getTime() <= now.getTime()) state = "expired";
+      else if (conflictKinds.has(s.kind)) state = "conflict";
+      else if (s.review_due && new Date(s.review_due).getTime() + staleMs <= now.getTime()) state = "stale";
+      else if (s.review_due && new Date(s.review_due).getTime() <= now.getTime()) state = "stale";
+    }
+    return { ...s, state };
+  });
+  const deindexed = gov.knowledge.deindex_on_expiry
+    ? [...new Set(sources.filter((s) => s.state === "expired" || s.state === "revoked").map((s) => s.kind))]
+      .filter((kind) => !sources.some((s) => s.kind === kind && (s.state === "approved" || s.state === "stale" || s.state === "conflict")))
+    : [];
+  return { sources, conflicts, deindexed_kinds: deindexed };
+}
+
+/** Citation freshness stamp for one source kind (8406): source version, owner and review date ride the citation. */
+export function citationFreshness(gov: AiGovernance, kind: string, now: Date = new Date()):
+  { kind: string; source_version: string | null; owner: string | null; review_due: string | null; fresh: boolean } | null {
+  if (!gov.knowledge.enabled || !gov.knowledge.citation_freshness) return null;
+  const st = knowledgeStatus(gov, now).sources.filter((s) => s.kind === kind);
+  const best = st.find((s) => s.state === "approved") ?? st[0];
+  if (!best) return { kind, source_version: null, owner: null, review_due: null, fresh: false };
+  return { kind, source_version: best.version || null, owner: best.owner || null, review_due: best.review_due || null, fresh: best.state === "approved" };
+}
+
 /** Knowledge governance over the source kinds a feature read. Null = allowed. Inert while disabled. */
-export function knowledgeRefusal(gov: AiGovernance, sourceKinds: string[]): string | null {
+export function knowledgeRefusal(gov: AiGovernance, sourceKinds: string[], now: Date = new Date()): string | null {
   if (!gov.knowledge.enabled) return null;
   if (gov.knowledge.require_sources && sourceKinds.length === 0) return "knowledge governance requires at least one source record";
+  const status = knowledgeStatus(gov, now);
   for (const kind of sourceKinds) {
     if (gov.knowledge.blocked_source_kinds.includes(kind)) return `source kind ${kind} is blocked by knowledge governance`;
     if (gov.knowledge.allowed_source_kinds.length && !gov.knowledge.allowed_source_kinds.includes(kind))
       return `source kind ${kind} is not in the knowledge governance allowlist`;
+    if (status.deindexed_kinds.includes(kind)) return `source kind ${kind} is de-indexed (expired or revoked) by knowledge governance`;
+    const rows = status.sources.filter((s) => s.kind === kind);
+    if (gov.knowledge.require_approved_source && !rows.some((s) => s.state === "approved" || s.state === "stale" || s.state === "conflict"))
+      return `source kind ${kind} has no approved knowledge source (owner approval required before indexing)`;
+    if (gov.knowledge.block_stale && rows.length && rows.every((s) => s.state === "stale"))
+      return `source kind ${kind} is stale (review overdue) under knowledge governance`;
   }
   return null;
 }
 
-export interface AiEvalGate { total: number; passed: number; pass_rate: number; min_pass_rate: number; gate: "pass" | "fail" | "disabled" }
+export interface AiEvalGate {
+  total: number; passed: number; pass_rate: number; min_pass_rate: number;
+  gate: "pass" | "fail" | "disabled"; borderline: boolean;
+}
 
-/** Evaluation governance gate over runEvalCases results. */
+/** Evaluation governance gate over runEvalCases results; borderline = failed within the review margin. */
 export function evalGate(gov: AiGovernance, results: { pass: boolean }[]): AiEvalGate {
   const total = results.length; const passed = results.filter((r) => r.pass).length;
   const pass_rate = total ? passed / total : 0;
+  const gate = !gov.evaluation.enabled ? "disabled" : pass_rate >= gov.evaluation.min_pass_rate ? "pass" : "fail";
   return {
-    total, passed, pass_rate, min_pass_rate: gov.evaluation.min_pass_rate,
-    gate: !gov.evaluation.enabled ? "disabled" : pass_rate >= gov.evaluation.min_pass_rate ? "pass" : "fail",
+    total, passed, pass_rate, min_pass_rate: gov.evaluation.min_pass_rate, gate,
+    borderline: gate === "fail" && pass_rate >= gov.evaluation.min_pass_rate - gov.evaluation.borderline_margin,
   };
 }
 
-export interface AiUsageRow { feature?: string; provider?: string; model?: string; status?: string; request_bytes?: number; response_bytes?: number }
-export interface AiUsageBucket { key: string; calls: number; ok: number; errors: number; success_rate: number; request_bytes: number; response_bytes: number }
+/** Per-category pass rates of one evaluation run (Arabic Q&A, citations, refusal, RLS-leak, masking). */
+export function evalByCategory(results: { pass: boolean; category?: string }[]):
+  { category: string; total: number; passed: number; pass_rate: number }[] {
+  const map = new Map<string, { category: string; total: number; passed: number; pass_rate: number }>();
+  for (const r of results) {
+    const category = r.category ?? "custom";
+    const b = map.get(category) ?? { category, total: 0, passed: 0, pass_rate: 0 };
+    b.total += 1; if (r.pass) b.passed += 1; b.pass_rate = b.passed / b.total;
+    map.set(category, b);
+  }
+  return [...map.values()].sort((a, b) => a.category.localeCompare(b.category));
+}
 
-/** Usage analytics over ai_calls rows of a day (the audit already exists; this only aggregates it). */
-export function usageAnalytics(gov: AiGovernance, rows: AiUsageRow[]): { group_by: string; total: number; buckets: AiUsageBucket[] } {
+export interface AiUsageRow {
+  feature?: string; provider?: string; model?: string; status?: string; user?: unknown; user_id?: string;
+  request_bytes?: number; response_bytes?: number; duration_ms?: number | null;
+}
+export interface AiUsageBucket {
+  key: string; calls: number; ok: number; errors: number; success_rate: number;
+  request_bytes: number; response_bytes: number; est_input_tokens: number; est_output_tokens: number;
+  est_cost: number; avg_latency_ms: number | null; p95_latency_ms: number | null;
+}
+export interface AiUsageAlert { kind: "error_rate" | "daily_cost" | "latency_p95"; threshold: number; value: number }
+
+/**
+ * Usage/cost/latency observability over ai_calls rows of a day (8405; the audit already exists,
+ * this only aggregates it). Tokens are estimated from bytes (about 4 bytes per token); cost uses
+ * the registry entry of the row's provider/model. Alert thresholds of 0 are off.
+ */
+export function usageAnalytics(gov: AiGovernance, rows: AiUsageRow[]):
+  { group_by: string; total: number; buckets: AiUsageBucket[]; est_cost: number; alerts: AiUsageAlert[] } {
   const by = gov.analytics.group_by;
-  const map = new Map<string, AiUsageBucket>();
+  const map = new Map<string, AiUsageBucket & { latencies: number[] }>();
+  let totalCost = 0; let totalErrors = 0; const allLat: number[] = [];
   for (const r of rows) {
-    const key = String(r[by] ?? "unknown") || "unknown";
-    const b = map.get(key) ?? { key, calls: 0, ok: 0, errors: 0, success_rate: 0, request_bytes: 0, response_bytes: 0 };
-    b.calls += 1; if (r.status === "ok") b.ok += 1; if (r.status === "error") b.errors += 1;
+    const userKey = r.user_id ?? (r.user && typeof r.user === "object" ? String((r.user as { id?: string }).id ?? "unknown") : undefined);
+    const key = String((by === "user" ? userKey : r[by]) ?? "unknown") || "unknown";
+    const b = map.get(key) ?? {
+      key, calls: 0, ok: 0, errors: 0, success_rate: 0, request_bytes: 0, response_bytes: 0,
+      est_input_tokens: 0, est_output_tokens: 0, est_cost: 0, avg_latency_ms: null, p95_latency_ms: null, latencies: [],
+    };
+    b.calls += 1; if (r.status === "ok") b.ok += 1; if (r.status === "error") { b.errors += 1; totalErrors += 1; }
+    const inTok = Math.ceil(Number(r.request_bytes ?? 0) / 4); const outTok = Math.ceil(Number(r.response_bytes ?? 0) / 4);
     b.request_bytes += Number(r.request_bytes ?? 0); b.response_bytes += Number(r.response_bytes ?? 0);
+    b.est_input_tokens += inTok; b.est_output_tokens += outTok;
+    const entry = registryEntryFor(gov, r.provider, r.model ?? "");
+    const cost = entry ? (inTok / 1000) * entry.input_cost_per_1k + (outTok / 1000) * entry.output_cost_per_1k : 0;
+    b.est_cost += cost; totalCost += cost;
+    if (typeof r.duration_ms === "number" && r.duration_ms >= 0) { b.latencies.push(r.duration_ms); allLat.push(r.duration_ms); }
     map.set(key, b);
   }
-  const buckets = [...map.values()].sort((a, b) => b.calls - a.calls || a.key.localeCompare(b.key));
-  for (const b of buckets) b.success_rate = b.calls ? b.ok / b.calls : 0;
-  return { group_by: by, total: rows.length, buckets };
+  const p95 = (xs: number[]): number | null => xs.length ? [...xs].sort((a, b2) => a - b2)[Math.min(xs.length - 1, Math.ceil(0.95 * xs.length) - 1)]! : null;
+  const buckets: AiUsageBucket[] = [...map.values()].sort((a, b) => b.calls - a.calls || a.key.localeCompare(b.key))
+    .map(({ latencies, ...b }) => ({
+      ...b, success_rate: b.calls ? b.ok / b.calls : 0,
+      avg_latency_ms: latencies.length ? latencies.reduce((n, x) => n + x, 0) / latencies.length : null,
+      p95_latency_ms: p95(latencies),
+    }));
+  const alerts: AiUsageAlert[] = [];
+  const a = gov.analytics;
+  if (rows.length >= Math.max(1, a.alert_min_calls)) {
+    const errorRate = rows.length ? totalErrors / rows.length : 0;
+    if (a.alert_error_rate > 0 && errorRate > a.alert_error_rate) alerts.push({ kind: "error_rate", threshold: a.alert_error_rate, value: errorRate });
+    if (a.alert_daily_cost > 0 && totalCost > a.alert_daily_cost) alerts.push({ kind: "daily_cost", threshold: a.alert_daily_cost, value: totalCost });
+    const lat = p95(allLat);
+    if (a.alert_latency_p95_ms > 0 && lat !== null && lat > a.alert_latency_p95_ms) alerts.push({ kind: "latency_p95", threshold: a.alert_latency_p95_ms, value: lat });
+  }
+  return { group_by: by, total: rows.length, buckets, est_cost: totalCost, alerts };
 }
 
 export interface AiFeedbackSummary { total: number; up: number; down: number; positive_rate: number | null; enough: boolean }
@@ -141,4 +402,16 @@ export function feedbackSummary(gov: AiGovernance, rows: { rating: string }[]): 
   const down = rows.filter((r) => r.rating === "down").length;
   const total = up + down; const enough = total >= Math.max(1, gov.feedback.min_rating_count);
   return { total, up, down, positive_rate: enough && total ? up / total : null, enough };
+}
+
+/** Down-rated answers with a correction become draft golden cases for the evaluation sets (8405). */
+export function feedbackEvalCandidates(rows: { call_id: string; feature?: string; prompt_text?: string | null; correction?: string | null; reason?: string | null }[]):
+  AiGoldenCase[] {
+  return rows.filter((r) => r.correction && r.correction.trim().length >= 3).map((r) => ({
+    id: `feedback-${r.call_id.slice(0, 8)}`,
+    feature: r.feature ?? "ask",
+    prompt: (r.prompt_text ?? "").slice(0, 4000),
+    category: "custom" as const,
+    expect: { contains: [r.correction!.trim().slice(0, 200)] },
+  }));
 }

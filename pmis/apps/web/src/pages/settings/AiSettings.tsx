@@ -34,15 +34,30 @@ const trimCfg = (c: AiConfig): AiConfig => ({
 });
 const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days, ask: { ...AI_ASK_DEFAULTS, ...(s.ask ?? {}), scope_kinds: [...(s.ask?.scope_kinds ?? [])] },
   governance: {
-    evaluation: { ...AI_GOVERNANCE_DEFAULTS.evaluation, ...(s.governance?.evaluation ?? {}) },
-    registry: { ...AI_GOVERNANCE_DEFAULTS.registry, ...(s.governance?.registry ?? {}), approved_models: [...(s.governance?.registry?.approved_models ?? [])], blocked_models: [...(s.governance?.registry?.blocked_models ?? [])] },
-    versioning: { ...AI_GOVERNANCE_DEFAULTS.versioning, ...(s.governance?.versioning ?? {}) },
+    evaluation: { ...AI_GOVERNANCE_DEFAULTS.evaluation, ...(s.governance?.evaluation ?? {}), golden_sets: [...(s.governance?.evaluation?.golden_sets ?? [])] },
+    registry: { ...AI_GOVERNANCE_DEFAULTS.registry, ...(s.governance?.registry ?? {}), approved_models: [...(s.governance?.registry?.approved_models ?? [])], blocked_models: [...(s.governance?.registry?.blocked_models ?? [])], entries: [...(s.governance?.registry?.entries ?? [])] },
+    versioning: { ...AI_GOVERNANCE_DEFAULTS.versioning, ...(s.governance?.versioning ?? {}), prompt_versions: [...(s.governance?.versioning?.prompt_versions ?? [])] },
     analytics: { ...AI_GOVERNANCE_DEFAULTS.analytics, ...(s.governance?.analytics ?? {}) },
     feedback: { ...AI_GOVERNANCE_DEFAULTS.feedback, ...(s.governance?.feedback ?? {}) },
     observability: { ...AI_GOVERNANCE_DEFAULTS.observability, ...(s.governance?.observability ?? {}) },
-    knowledge: { ...AI_GOVERNANCE_DEFAULTS.knowledge, ...(s.governance?.knowledge ?? {}), allowed_source_kinds: [...(s.governance?.knowledge?.allowed_source_kinds ?? [])], blocked_source_kinds: [...(s.governance?.knowledge?.blocked_source_kinds ?? [])] },
-    routing: { ...AI_GOVERNANCE_DEFAULTS.routing, ...(s.governance?.routing ?? {}), fallback_chain: [...(s.governance?.routing?.fallback_chain ?? [])] },
+    knowledge: { ...AI_GOVERNANCE_DEFAULTS.knowledge, ...(s.governance?.knowledge ?? {}), allowed_source_kinds: [...(s.governance?.knowledge?.allowed_source_kinds ?? [])], blocked_source_kinds: [...(s.governance?.knowledge?.blocked_source_kinds ?? [])], sources: [...(s.governance?.knowledge?.sources ?? [])] },
+    routing: { ...AI_GOVERNANCE_DEFAULTS.routing, ...(s.governance?.routing ?? {}), fallback_chain: [...(s.governance?.routing?.fallback_chain ?? [])], rules: [...(s.governance?.routing?.rules ?? [])] },
   } });
+
+/** JSON list editor for the governance registries (golden sets, model entries, prompt versions,
+ * knowledge sources, routing rules): the admin adds data, never code; invalid JSON is not saved. */
+function GovJson({ label, testid, value, onChange }: { label: string; testid: string; value: unknown; onChange: (v: never) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
+  return (
+    <label className="block space-y-1 text-sm"><span>{label}</span>
+      <textarea className="input" dir="ltr" rows={3} data-testid={testid} value={text ?? JSON.stringify(value, null, 1)}
+        onChange={(e) => { setText(e.target.value); try { const v = JSON.parse(e.target.value); if (Array.isArray(v)) { setBad(false); onChange(v as never); } else setBad(true); } catch { setBad(true); } }}
+        onBlur={() => setText(null)} />
+      {bad && <span className="text-xs text-danger">JSON</span>}
+    </label>
+  );
+}
 
 /**
  * Settings > AI (migration 1661, contract 0.15.1661): the one place that connects the workspace to a model. The admin
@@ -232,6 +247,48 @@ export function AiSettings() {
             <input className="input" dir="ltr" type="number" min={0} max={1} step={0.05} data-testid="aiset-gov-min-pass" value={cfg.governance.evaluation.min_pass_rate} onChange={(e) => setGov('evaluation', { min_pass_rate: Number(e.target.value) })} />
           </label>
         </div>
+        <div className="flex flex-wrap gap-4 text-sm">
+          {([
+            ['evaluation', 'block_on_fail', 'aiset-gov-block-on-fail'],
+            ['evaluation', 'gate_on_change', 'aiset-gov-gate-on-change'],
+            ['evaluation', 'require_human_review', 'aiset-gov-human-review'],
+            ['registry', 'require_approved', 'aiset-gov-require-approved'],
+            ['knowledge', 'require_approved_source', 'aiset-gov-require-source'],
+            ['knowledge', 'block_stale', 'aiset-gov-block-stale'],
+            ['knowledge', 'deindex_on_expiry', 'aiset-gov-deindex'],
+            ['knowledge', 'citation_freshness', 'aiset-gov-citation-freshness'],
+            ['routing', 'sensitive_local_only', 'aiset-gov-sensitive-local'],
+            ['feedback', 'allow_correction', 'aiset-gov-allow-correction'],
+            ['feedback', 'feed_eval', 'aiset-gov-feed-eval'],
+          ] as const).map(([section, field, testid]) => (
+            <label key={testid} className="flex items-center gap-2">
+              <input type="checkbox" data-testid={testid}
+                checked={Boolean((cfg.governance[section] as Record<string, unknown>)[field])}
+                onChange={(e) => setGov(section, { [field]: e.target.checked } as never)} />{t(`aiset.gov_${field}`)}
+            </label>
+          ))}
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="space-y-1 text-sm"><span>{t('aiset.gov_group_by')}</span>
+            <select className="input" data-testid="aiset-gov-group-by" value={cfg.governance.analytics.group_by} onChange={(e) => setGov('analytics', { group_by: e.target.value as AiGovernance['analytics']['group_by'] })}>
+              {(['feature', 'provider', 'model', 'status', 'user'] as const).map((g) => <option key={g} value={g}>{g}</option>)}
+            </select>
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.gov_alert_error_rate')}</span>
+            <input className="input" dir="ltr" type="number" min={0} max={1} step={0.05} data-testid="aiset-gov-alert-error" value={cfg.governance.analytics.alert_error_rate} onChange={(e) => setGov('analytics', { alert_error_rate: Number(e.target.value) })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.gov_alert_daily_cost')}</span>
+            <input className="input" dir="ltr" type="number" min={0} step={0.01} data-testid="aiset-gov-alert-cost" value={cfg.governance.analytics.alert_daily_cost} onChange={(e) => setGov('analytics', { alert_daily_cost: Number(e.target.value) })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.gov_alert_latency')}</span>
+            <input className="input" dir="ltr" type="number" min={0} step={100} data-testid="aiset-gov-alert-latency" value={cfg.governance.analytics.alert_latency_p95_ms} onChange={(e) => setGov('analytics', { alert_latency_p95_ms: Number(e.target.value) })} />
+          </label>
+        </div>
+        <GovJson label={t('aiset.gov_golden_sets')} testid="aiset-gov-golden-sets" value={cfg.governance.evaluation.golden_sets} onChange={(v) => setGov('evaluation', { golden_sets: v })} />
+        <GovJson label={t('aiset.gov_registry_entries')} testid="aiset-gov-registry-entries" value={cfg.governance.registry.entries} onChange={(v) => setGov('registry', { entries: v })} />
+        <GovJson label={t('aiset.gov_prompt_versions')} testid="aiset-gov-prompt-versions" value={cfg.governance.versioning.prompt_versions} onChange={(v) => setGov('versioning', { prompt_versions: v })} />
+        <GovJson label={t('aiset.gov_knowledge_sources')} testid="aiset-gov-knowledge-sources" value={cfg.governance.knowledge.sources} onChange={(v) => setGov('knowledge', { sources: v })} />
+        <GovJson label={t('aiset.gov_routing_rules')} testid="aiset-gov-routing-rules" value={cfg.governance.routing.rules} onChange={(v) => setGov('routing', { rules: v })} />
       </fieldset>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-accent ms-auto" data-testid="aiset-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>

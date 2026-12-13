@@ -17,19 +17,48 @@ edited in Settings > AI. The ask feature itself stays off by default.
 
 ## Governance (`ai.config.governance`, every switch off by default)
 
-- `evaluation` — admin golden-case runs (`POST /settings/ai/eval`) through the configured model,
-  pass-rate gate (`min_pass_rate`, `max_cases`, `block_on_fail`).
-- `registry` — approved/blocked model patterns (trailing `*` wildcard), `require_approved`.
-- `versioning` — active `prompt_version` / `agent_version`, stamped on traced calls.
-- `analytics` — usage aggregation over `ai_calls` (`GET /settings/ai/analytics`, group by
-  feature/provider/model/status).
-- `feedback` — one up/down rating per user per own call (`POST /ai/feedback`, `ai_feedback`),
-  negative-reason rule and summary threshold.
+The five additions of Master 8403-8407, all inside this carrier and Settings > AI:
+
+- `evaluation` (8403) — versioned golden sets (Arabic telecom Q&A, citations, refusal, RLS-leak,
+  masking, custom) plus ad-hoc cases, run by `POST /settings/ai/eval` through the normal door or
+  against a candidate provider/model before activation. Every run is recorded in `ai_eval_runs`
+  with each case linked to its `ai_calls` row and per-category pass rates; a borderline failure
+  (within `borderline_margin`, or any failure while `require_human_review` is on) queues in
+  `ai_eval_reviews` for a human decision (`GET /settings/ai/eval/reviews`,
+  `POST /settings/ai/eval/reviews/{id}/decision`, admin + step-up, audited). While
+  `gate_on_change` + `block_on_fail` are on, activating a provider/default-model/prompt-version
+  change without a passing recorded run for that exact candidate fingerprint is refused (422).
+- `registry` (8404) — approved/blocked model patterns plus registry entries per provider/model
+  (capabilities, context tokens, input/output cost per 1k, currency, data residency, expected
+  latency, status approved/blocked/deprecated/pending). Blocked/deprecated entries never run;
+  `require_approved` needs an approved entry or pattern.
+- `versioning` (8404) — system-prompt versions (draft/approved/active/retired, one active) with
+  `POST /settings/ai/prompt-diff` for approve/rollback review; rollback is activating an approved
+  earlier version (audited with the configuration). The active prompt text prefixes governed
+  calls, and every call is stamped with model + prompt/agent version while versioning is on.
+- `analytics` (8405) — usage/cost/latency observability over `ai_calls`
+  (`GET /settings/ai/analytics`, group by feature/provider/model/status/user): estimated tokens,
+  estimated cost from registry entries, average/p95 latency, and alert thresholds (error rate,
+  daily cost, latency p95; 0 = off).
+- `feedback` (8405) — one up/down rating per user per own call (`POST /ai/feedback`,
+  `ai_feedback`) with an optional correction; negative-reason rule, summary threshold, retention
+  window, and corrections feeding draft golden cases
+  (`GET /settings/ai/feedback/candidates`) while `feed_eval` is on.
 - `observability` — sampled trace stamp (`trace_id`, versions, optional prompt hash) on `ai_calls`.
-- `knowledge` — allowed/blocked source kinds and `require_sources`, enforced before a model call.
-- `routing` — strategy (configured/local-first/external-first), explicit fallback chain and
-  `max_attempts`; the external lock still applies per attempt. While off, the legacy
-  configured-provider + fallback behaviour is unchanged.
+- `knowledge` (8406) — allowed/blocked source kinds, `require_sources`, and governed sources
+  (kind, owner, status draft/approved/expired/revoked, version, review/expiry dates, approver):
+  approval before indexing (`require_approved_source`), stale detection (`block_stale`),
+  de-index on expiry/revoke, conflict detection (two approved versions of one kind) at
+  `GET /settings/ai/knowledge`, and citation freshness (source version/owner/review date) on
+  answer sources.
+- `routing` (8407) — strategy (configured/local-first/external-first), explicit fallback chain,
+  `max_attempts`, and policy rules by feature/language/sensitivity with cost/latency budgets
+  (registry-entry based demotion); sensitive work stays local while `sensitive_local_only` is
+  on, the external egress lock still applies per attempt, the decision/fallback reason is stamped
+  on `ai_calls.routing_reason`, and `POST /settings/ai/routing/simulate` previews a decision
+  without calling a model. While off, the legacy configured-provider + fallback behaviour is
+  unchanged.
 
 The database validates the whole object in `admin_set_ai_config`; a stored configuration without
-ask/governance objects reads the defaults.
+ask/governance objects reads the defaults. New tables `ai_eval_runs`/`ai_eval_reviews` carry
+forced row-level security with definer-door policies only, like `ai_feedback`.

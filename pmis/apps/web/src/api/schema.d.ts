@@ -19813,6 +19813,15 @@ export interface components {
             user?: components["schemas"]["UserRef"];
             prompt_text?: string | null;
             response_text?: string | null;
+            trace_id?: string | null;
+            prompt_version?: string | null;
+            agent_version?: string | null;
+            prompt_hash?: string | null;
+            duration_ms?: number | null;
+            user_id?: string;
+            routing_reason?: string | null;
+            language?: string | null;
+            sensitivity?: string | null;
         };
         AiConfig: {
             /**
@@ -19915,6 +19924,10 @@ export interface components {
             entity: string;
             id: string;
             display: string;
+            source_version?: string | null;
+            owner?: string | null;
+            review_due?: string | null;
+            fresh?: boolean;
         };
         /** @description 0.15.5060. Setting `ai.config` (migration 1661). */
         AiState: components["schemas"]["AiConfig"] & {

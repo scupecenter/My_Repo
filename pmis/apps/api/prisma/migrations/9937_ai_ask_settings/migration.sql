@@ -10,7 +10,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 CREATE OR REPLACE FUNCTION ai_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365, "ask": {"max_records": 0, "max_answer_chars": 8000, "allow_unanchored": true, "scope_kinds": [], "temperature": 0.2, "system_prompt_extra": ""}, "governance": {"evaluation": {"enabled": false, "min_pass_rate": 0.9, "max_cases": 20, "block_on_fail": false}, "registry": {"enabled": false, "require_approved": false, "approved_models": [], "blocked_models": []}, "versioning": {"enabled": false, "prompt_version": "v1", "agent_version": "v1"}, "analytics": {"enabled": false, "group_by": "feature"}, "feedback": {"enabled": false, "require_reason_for_negative": true, "min_rating_count": 1}, "observability": {"enabled": false, "sample_rate": 1, "include_prompt_hash": false}, "knowledge": {"enabled": false, "allowed_source_kinds": [], "blocked_source_kinds": [], "require_sources": false}, "routing": {"enabled": false, "strategy": "configured", "fallback_chain": [], "max_attempts": 2}}}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365, "ask": {"max_records": 0, "max_answer_chars": 8000, "allow_unanchored": true, "scope_kinds": [], "temperature": 0.2, "system_prompt_extra": ""}, "governance": {"evaluation": {"enabled": false, "min_pass_rate": 0.9, "max_cases": 20, "block_on_fail": false, "gate_on_change": false, "borderline_margin": 0.1, "require_human_review": false, "golden_sets": []}, "registry": {"enabled": false, "require_approved": false, "approved_models": [], "blocked_models": [], "entries": []}, "versioning": {"enabled": false, "prompt_version": "v1", "agent_version": "v1", "prompt_versions": []}, "analytics": {"enabled": false, "group_by": "feature", "alert_error_rate": 0, "alert_daily_cost": 0, "alert_latency_p95_ms": 0, "alert_min_calls": 1}, "feedback": {"enabled": false, "require_reason_for_negative": true, "min_rating_count": 1, "allow_correction": true, "feed_eval": true, "retention_days": 365}, "observability": {"enabled": false, "sample_rate": 1, "include_prompt_hash": false}, "knowledge": {"enabled": false, "allowed_source_kinds": [], "blocked_source_kinds": [], "require_sources": false, "require_approved_source": false, "block_stale": false, "deindex_on_expiry": true, "citation_freshness": true, "stale_after_days": 90, "sources": []}, "routing": {"enabled": false, "strategy": "configured", "fallback_chain": [], "max_attempts": 2, "sensitive_local_only": true, "rules": []}}}'::jsonb;
 BEGIN
   -- reader gate (tighten-only): a signed-in user (actor) or any signed job context; no anonymous caller reads the AI configuration.
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'ai config requires a session or a job' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -202,3 +202,234 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('ai_ask_settings_applied', 'workflow', NULL, jsonb_build_object('migration', 9937, 'note', 'AI Ask model tuning + AI governance in ai.config (evaluation, registry, versioning, analytics, feedback, trace, knowledge, routing; all off by default), ask off by default.'),
         'Global-comparison gaps (migration 9937): Complete AI Ask settings in ai.config (records, lengths, citations, language, scope, daily cap, temperature, system prompt), ask off by default.');
 
+
+-- AI five additions (Master 8403-8407), still migration 9937 (unmerged carrier, amended in place):
+-- evaluation runs + borderline human-review queue, registry/prompt-version/knowledge/routing
+-- settings above, usage/cost/latency fields on the audit read, correction feedback feeding
+-- golden-set candidates, and the routing/language/sensitivity stamp on every governed call.
+ALTER TABLE public.ai_calls ADD COLUMN IF NOT EXISTS routing_reason text CHECK (routing_reason IS NULL OR char_length(routing_reason) <= 500);
+ALTER TABLE public.ai_calls ADD COLUMN IF NOT EXISTS language text CHECK (language IS NULL OR language IN ('ar', 'en'));
+ALTER TABLE public.ai_calls ADD COLUMN IF NOT EXISTS sensitivity text CHECK (sensitivity IS NULL OR sensitivity IN ('public', 'internal', 'sensitive'));
+ALTER TABLE public.ai_feedback ADD COLUMN IF NOT EXISTS correction text CHECK (correction IS NULL OR char_length(correction) <= 2000);
+
+CREATE TABLE IF NOT EXISTS public.ai_eval_runs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  set_id text CHECK (set_id IS NULL OR char_length(set_id) <= 80),
+  set_version text CHECK (set_version IS NULL OR char_length(set_version) <= 60),
+  fingerprint text NOT NULL CHECK (char_length(fingerprint) = 64),
+  provider text NOT NULL CHECK (provider IN ('local', 'external')),
+  model text NOT NULL DEFAULT '' CHECK (char_length(model) <= 120),
+  prompt_version text CHECK (prompt_version IS NULL OR char_length(prompt_version) <= 60),
+  agent_version text CHECK (agent_version IS NULL OR char_length(agent_version) <= 60),
+  total integer NOT NULL CHECK (total >= 0),
+  passed integer NOT NULL CHECK (passed >= 0),
+  pass_rate numeric NOT NULL CHECK (pass_rate >= 0 AND pass_rate <= 1),
+  gate text NOT NULL CHECK (gate IN ('pass', 'fail', 'disabled')),
+  borderline boolean NOT NULL DEFAULT false,
+  results jsonb NOT NULL DEFAULT '[]'::jsonb,
+  created_by uuid NOT NULL,
+  created_at timestamptz(6) NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE public.ai_eval_runs IS 'AI governance (9937): one recorded evaluation run over a golden set or ad-hoc cases; results link each case to its ai_calls row; the latest passing run for a candidate fingerprint gates activation.';
+CREATE INDEX IF NOT EXISTS ai_eval_runs_fingerprint_idx ON public.ai_eval_runs (fingerprint, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.ai_eval_reviews (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  run_id uuid NOT NULL REFERENCES public.ai_eval_runs(id),
+  case_id text NOT NULL CHECK (char_length(case_id) <= 80),
+  category text NOT NULL DEFAULT 'custom' CHECK (char_length(category) <= 40),
+  call_id uuid REFERENCES public.ai_calls(id),
+  failures jsonb NOT NULL DEFAULT '[]'::jsonb,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  decided_by uuid,
+  decision_reason text CHECK (decision_reason IS NULL OR char_length(decision_reason) <= 1000),
+  decided_at timestamptz(6),
+  created_at timestamptz(6) NOT NULL DEFAULT now(),
+  UNIQUE (run_id, case_id)
+);
+COMMENT ON TABLE public.ai_eval_reviews IS 'AI governance (9937): borderline evaluation failures queued for human review; one decision per case, audited.';
+CREATE INDEX IF NOT EXISTS ai_eval_reviews_status_idx ON public.ai_eval_reviews (status, created_at DESC);
+
+ALTER TABLE public.ai_eval_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ai_eval_runs FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.ai_eval_reviews ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ai_eval_reviews FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'ai_eval_runs' AND policyname = 'ai_eval_runs_door') THEN
+    CREATE POLICY ai_eval_runs_door ON public.ai_eval_runs FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'ai_eval_reviews' AND policyname = 'ai_eval_reviews_door') THEN
+    CREATE POLICY ai_eval_reviews_door ON public.ai_eval_reviews FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
+ALTER TABLE public.ai_eval_runs OWNER TO pmis_definer;
+ALTER TABLE public.ai_eval_reviews OWNER TO pmis_definer;
+REVOKE ALL ON public.ai_eval_runs FROM PUBLIC;
+REVOKE ALL ON public.ai_eval_reviews FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE ON public.ai_eval_runs, public.ai_eval_reviews TO pmis_definer;
+
+-- The stamp door now also carries the routing reason, language and sensitivity; a null trace id
+-- keeps any trace already stamped (version/routing stamps run unsampled).
+CREATE OR REPLACE FUNCTION ai_call_trace(p_id uuid, p_trace jsonb) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor();
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  UPDATE public.ai_calls SET trace_id = coalesce(nullif(p_trace ->> 'trace_id', '')::uuid, trace_id),
+    prompt_version = coalesce(left(p_trace ->> 'prompt_version', 60), prompt_version),
+    agent_version = coalesce(left(p_trace ->> 'agent_version', 60), agent_version),
+    prompt_hash = coalesce(left(p_trace ->> 'prompt_hash', 64), prompt_hash),
+    routing_reason = coalesce(left(p_trace ->> 'routing_reason', 500), routing_reason),
+    language = coalesce(nullif(p_trace ->> 'language', ''), language),
+    sensitivity = coalesce(nullif(p_trace ->> 'sensitivity', ''), sensitivity)
+  WHERE id = p_id AND user_id = a AND status = 'running';
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+END $$;
+
+DROP FUNCTION IF EXISTS ai_feedback_add(uuid, text, text);
+CREATE OR REPLACE FUNCTION ai_feedback_add(p_call_id uuid, p_rating text, p_reason text, p_correction text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); v uuid;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_rating NOT IN ('up', 'down') THEN PERFORM public.wfe_err1('/rating', 'invalid', 'The rating is up or down.'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.ai_calls WHERE id = p_call_id AND user_id = a) THEN PERFORM public.wf_err('not_found'); END IF;
+  INSERT INTO public.ai_feedback (call_id, user_id, rating, reason, correction)
+  VALUES (p_call_id, a, p_rating, nullif(btrim(coalesce(p_reason, '')), ''), nullif(btrim(coalesce(p_correction, '')), ''))
+  ON CONFLICT (call_id, user_id) DO UPDATE SET rating = EXCLUDED.rating, reason = EXCLUDED.reason,
+    correction = EXCLUDED.correction, created_at = clock_timestamp()
+  RETURNING id INTO v;
+  RETURN jsonb_build_object('id', v, 'call_id', p_call_id, 'rating', p_rating);
+END $$;
+
+-- Correction feedback inside its retention window, as golden-set candidates (admin of `ai`).
+CREATE OR REPLACE FUNCTION ai_feedback_candidates(p_retention_days integer DEFAULT 365) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('ai', true);
+  RETURN coalesce((SELECT jsonb_agg(j ORDER BY ts DESC) FROM (
+    SELECT f.created_at AS ts, jsonb_build_object('call_id', f.call_id, 'feature', c.feature,
+             'prompt_text', c.prompt_text, 'correction', f.correction, 'reason', f.reason) AS j
+      FROM public.ai_feedback f JOIN public.ai_calls c ON c.id = f.call_id
+     WHERE f.rating = 'down' AND f.correction IS NOT NULL
+       AND f.created_at >= now() - make_interval(days => greatest(coalesce(p_retention_days, 365), 1))
+     ORDER BY f.created_at DESC LIMIT 200) z), '[]'::jsonb);
+END $$;
+
+-- Record one evaluation run; borderline/required-review failures queue for a human (admin of `ai`).
+CREATE OR REPLACE FUNCTION ai_eval_run_add(p_run jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); v uuid; n integer := 0;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('ai', true);
+  INSERT INTO public.ai_eval_runs (set_id, set_version, fingerprint, provider, model, prompt_version,
+      agent_version, total, passed, pass_rate, gate, borderline, results, created_by)
+  VALUES (nullif(p_run ->> 'set_id', ''), nullif(p_run ->> 'set_version', ''), p_run ->> 'fingerprint',
+      p_run ->> 'provider', coalesce(left(p_run ->> 'model', 120), ''),
+      nullif(p_run ->> 'prompt_version', ''), nullif(p_run ->> 'agent_version', ''),
+      (p_run ->> 'total')::int, (p_run ->> 'passed')::int, (p_run ->> 'pass_rate')::numeric,
+      p_run ->> 'gate', coalesce((p_run ->> 'borderline')::boolean, false),
+      coalesce(p_run -> 'results', '[]'::jsonb), a)
+  RETURNING id INTO v;
+  IF coalesce((p_run ->> 'review')::boolean, false) THEN
+    INSERT INTO public.ai_eval_reviews (run_id, case_id, category, call_id, failures)
+    SELECT v, r ->> 'id', coalesce(nullif(r ->> 'category', ''), 'custom'),
+           nullif(r ->> 'call_id', '')::uuid, coalesce(r -> 'failures', '[]'::jsonb)
+      FROM jsonb_array_elements(coalesce(p_run -> 'results', '[]'::jsonb)) r
+     WHERE coalesce((r ->> 'pass')::boolean, false) = false
+    ON CONFLICT (run_id, case_id) DO NOTHING;
+    GET DIAGNOSTICS n = ROW_COUNT;
+  END IF;
+  RETURN jsonb_build_object('id', v, 'reviews', n);
+END $$;
+
+-- The latest recorded run for one activation-candidate fingerprint (the activation gate reads it).
+CREATE OR REPLACE FUNCTION ai_eval_latest(p_fingerprint text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.ai_eval_runs%ROWTYPE;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('ai', true);
+  SELECT * INTO r FROM public.ai_eval_runs WHERE fingerprint = p_fingerprint ORDER BY created_at DESC LIMIT 1;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  RETURN jsonb_build_object('id', r.id, 'gate', r.gate, 'pass_rate', r.pass_rate,
+    'borderline', r.borderline, 'created_at', r.created_at);
+END $$;
+
+CREATE OR REPLACE FUNCTION ai_eval_reviews() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('ai', true);
+  RETURN coalesce((SELECT jsonb_agg(j ORDER BY ts DESC) FROM (
+    SELECT v.created_at AS ts, jsonb_build_object('id', v.id, 'run_id', v.run_id, 'case_id', v.case_id,
+             'category', v.category, 'call_id', v.call_id, 'failures', v.failures, 'status', v.status,
+             'decided_by', public.wfe_user_ref(v.decided_by), 'decision_reason', v.decision_reason,
+             'decided_at', v.decided_at, 'created_at', v.created_at,
+             'set_id', r.set_id, 'gate', r.gate, 'pass_rate', r.pass_rate) AS j
+      FROM public.ai_eval_reviews v JOIN public.ai_eval_runs r ON r.id = v.run_id
+     ORDER BY v.created_at DESC LIMIT 200) z), '[]'::jsonb);
+END $$;
+
+CREATE OR REPLACE FUNCTION ai_eval_review_decide(p_id uuid, p_decision text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); v public.ai_eval_reviews%ROWTYPE;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('ai', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_decision NOT IN ('approved', 'rejected') THEN PERFORM public.wfe_err1('/decision', 'invalid', 'The decision is approved or rejected.'); END IF;
+  UPDATE public.ai_eval_reviews SET status = p_decision, decided_by = a,
+    decision_reason = btrim(p_reason), decided_at = clock_timestamp()
+  WHERE id = p_id AND status = 'pending' RETURNING * INTO v;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  PERFORM public.log_audit_write('ai_eval_review_decide', 'ai_eval_review', v.id::text, NULL,
+    jsonb_build_object('status', v.status, 'case_id', v.case_id), btrim(p_reason));
+  RETURN jsonb_build_object('id', v.id, 'status', v.status, 'case_id', v.case_id);
+END $$;
+
+-- The audit page of one day gains the observability fields (duration, trace/version/routing stamps).
+CREATE OR REPLACE FUNCTION ai_calls_of_day(p_day date DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE d date := coalesce(p_day, now()::date);
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('ai', true);
+  RETURN coalesce((SELECT jsonb_agg(j ORDER BY ts DESC) FROM (
+    SELECT c.created_at AS ts, jsonb_build_object('id', c.id, 'feature', c.feature, 'provider', c.provider, 'model', c.model, 'status', c.status, 'error_code', c.error_code,
+             'request_bytes', c.request_bytes, 'response_bytes', c.response_bytes, 'created_at', c.created_at, 'finished_at', c.finished_at,
+             'duration_ms', CASE WHEN c.finished_at IS NULL THEN NULL ELSE (extract(epoch FROM (c.finished_at - c.created_at)) * 1000)::bigint END,
+             'user_id', c.user_id, 'user', public.wfe_user_ref(c.user_id), 'prompt_text', c.prompt_text, 'response_text', c.response_text,
+             'trace_id', c.trace_id, 'prompt_version', c.prompt_version, 'agent_version', c.agent_version, 'prompt_hash', c.prompt_hash,
+             'routing_reason', c.routing_reason, 'language', c.language, 'sensitivity', c.sensitivity) AS j
+      FROM public.ai_calls c WHERE c.created_at >= d::timestamptz AND c.created_at < (d + 1)::timestamptz
+      ORDER BY c.created_at DESC LIMIT 200) z), '[]'::jsonb);
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['ai_feedback_add(uuid,text,text,text)', 'ai_feedback_candidates(integer)',
+      'ai_eval_run_add(jsonb)', 'ai_eval_latest(text)', 'ai_eval_reviews()',
+      'ai_eval_review_decide(uuid,text,text)', 'ai_calls_of_day(date)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
+
+-- data reset: governance audit tables are KEEP, patched in place (0361/1661 pattern)
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''ai_eval_runs''' IN def) = 0 THEN
+    IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
+    EXECUTE replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ''ai_feedback'', ''ai_eval_runs'', ''ai_eval_reviews''');
+  END IF;
+END $$;
