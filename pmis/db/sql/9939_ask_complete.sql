@@ -117,11 +117,20 @@ END $$;
 -- The model tier's configuration after unification: via the AI system, no Ask-side endpoint.
 CREATE OR REPLACE FUNCTION public.ask_model_config() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb;
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  v := public.ask_features();
+  IF NOT coalesce((v ->> 'enabled')::boolean, false) OR v ->> 'tier' <> 'local_model' THEN
+    RETURN jsonb_build_object('via', NULL, 'endpoint', NULL);
+  END IF;
+  RETURN jsonb_build_object('via', 'ai', 'endpoint', NULL);
+END $$;
 
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['ask_features()', 'admin_set_ask_features(jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['ask_features()', 'admin_set_ask_features(jsonb,text,integer)', 'ask_model_config()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM sham_app', f);
