@@ -725,7 +725,7 @@ const pmoTypeView = () => ({ type: pmoTypeState.type, governance: PMO_GOVERNANCE
 let portfolioState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as null };
 const portfolioSettingsView = () => ({ ...portfolioState });
 /** Exception-first settings (dashboard.portfolio_exceptions): same audited pattern as dashboard.portfolio — admin PUT, reason, If-Match version, updated_at/updated_by. Defaults match PMO_EXCEPTION_DEFAULTS in api/pmo.ts. */
-let exceptionState = { enabled: true, spi_threshold: 0.9, lag_pp_threshold: 10, site_lag_pp_threshold: 25, decision_window_days: 7, max_items: 10, ordering: 'severity' as 'severity' | 'next_date' | 'lag', include_regions: true, include_unassigned: true, freshness_warn_days: 7, perf_p95_budget_ms: 300, version: 0, updated_at: null as string | null, updated_by: null as null };
+let exceptionState = { enabled: false, spi_threshold: 0.9, lag_pp_threshold: 10, site_lag_pp_threshold: 25, decision_window_days: 7, max_items: 10, ordering: 'severity' as 'severity' | 'next_date' | 'lag', include_regions: true, include_unassigned: true, freshness_warn_days: 7, perf_p95_budget_ms: 300, version: 0, updated_at: null as string | null, updated_by: null as null };
 const exceptionSettingsView = () => ({ ...exceptionState });
 const PMO_ROLLUP = {
   ref_date: '2026-11-19',
@@ -736,7 +736,7 @@ const PMO_ROLLUP = {
     ], best_site: { site_code: 'TR101', progress_pct: 88.5 }, worst_site: { site_code: 'BG105', progress_pct: 21.0 } },
     { project: { id: '00000000-0000-0000-0000-0000000000ab', code: 'north', name_en: 'North', name_ar: 'الشمال' }, sites: 4, progress_pct: 41.0, planned_pct: 55.0, spi: 0.745, rag: 'red' as const, regions: [
       { region_id: 1, code: 'TR', name_en: 'Tripoli', name_ar: 'طرابلس', sites: 4, progress_pct: 41.0, planned_pct: 55.0, spi: 0.745 },
-    ], best_site: { site_code: 'TR108', progress_pct: 63.0 }, worst_site: { site_code: 'TR115', progress_pct: 18.0 } },
+    ], best_site: { site_code: 'TR108', progress_pct: 63.0 }, worst_site: { site_code: 'TR115', progress_pct: 18.0 }, owner: { id: '00000000-0000-4000-8000-0000000000a1', display_name: 'Demo Admin' }, team_code: 'CW-NORTH', go_live_date: '2026-12-20' },
   ],
 };
 const PMO_PORTFOLIOS_ROLLUP = {

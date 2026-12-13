@@ -88,10 +88,10 @@ describe('pmoDashboardModel (exception-first, same source)', () => {
   it('derives exceptions with reason, owner and next date from the same rollup rows as the totals', () => {
     const rows = [
       project({ sites: 12, progress_pct: 55.2, planned_pct: 60.1, spi: 0.918, rag: 'amber', worst_site: { site_code: 'BG105', progress_pct: 21.0 } }),
-      project({ project: { id: 'b', code: 'north', name_en: 'North', name_ar: null }, sites: 4, progress_pct: 41.0, planned_pct: 55.0, spi: 0.745, rag: 'red', worst_site: { site_code: 'TR115', progress_pct: 18.0 } }),
+      project({ project: { id: 'b', code: 'north', name_en: 'North', name_ar: null }, owner: { id: 'u1', display_name: 'Owner One' }, team_code: 'CW-NORTH', go_live_date: '2026-12-20', sites: 4, progress_pct: 41.0, planned_pct: 55.0, spi: 0.745, rag: 'red', worst_site: { site_code: 'TR115', progress_pct: 18.0 } }),
       project({ project: null, sites: 2, progress_pct: null, planned_pct: null, spi: null, rag: null }),
     ];
-    const m = pmoDashboardModel(rows, '2026-11-19', undefined, '2026-11-30');
+    const m = pmoDashboardModel(rows, '2026-11-19', { enabled: true }, '2026-11-30');
     // totals identical to the pre-existing totals function on the same rows
     expect(m.totals).toEqual(pmoTotals(rows));
     expect(m.reconcile).toMatchObject({ projects_diff: 0, sites_diff: 0, progress_diff: 0, detail_sites: 18 });
@@ -101,12 +101,17 @@ describe('pmoDashboardModel (exception-first, same source)', () => {
     expect(m.exceptions.every((e) => e.owner_code && e.next_date === '2026-11-26' && e.detected_on === '2026-11-19')).toBe(true);
     expect(m.exception_metrics).toMatchObject({ overdue: 4, overdue_pct: 100, decision_window_days: 7 });
     expect(m.freshness_days).toBe(11);
+    // owner person / team / go-live ride the same rollup row (11614); unset stays null
+    expect(m.exceptions.find((e) => e.project_code === 'north')).toMatchObject({ owner_name: 'Owner One', team_code: 'CW-NORTH', go_live_date: '2026-12-20' });
+    expect(m.exceptions.find((e) => e.kind === 'unassigned_sites')).toMatchObject({ owner_name: null, team_code: null, go_live_date: null });
+    // off by default (11614): no settings document read yet means no exceptions
+    expect(pmoDashboardModel(rows, '2026-11-19', undefined, '2026-11-19').exception_metrics.total).toBe(0);
   });
 
   it('honours settings: disabled hides exceptions, thresholds/windows/ordering/max_items apply, values clamp', () => {
     const rows = telecomFixture();
     expect(pmoDashboardModel(rows, '2026-11-19', { enabled: false }, '2026-11-19').exception_metrics.total).toBe(0);
-    const m = pmoDashboardModel(rows, '2026-11-19', { max_items: 3, decision_window_days: 2, ordering: 'lag' }, '2026-11-19');
+    const m = pmoDashboardModel(rows, '2026-11-19', { enabled: true, max_items: 3, decision_window_days: 2, ordering: 'lag' }, '2026-11-19');
     expect(m.exceptions).toHaveLength(3);
     expect(m.exceptions[0].next_date).toBe('2026-11-21');
     expect((m.exceptions[0].lag_pp ?? 0)).toBeGreaterThanOrEqual(m.exceptions[1].lag_pp ?? 0);
@@ -124,7 +129,7 @@ describe('pmoDashboardModel (exception-first, same source)', () => {
     const baselineVisits = 3 * rows.length + regions;
     const modelVisits = rows.length + regions;
     expect({ baselineVisits, modelVisits }).toEqual({ baselineVisits: 240, modelVisits: 160 });
-    const m = pmoDashboardModel(rows, '2026-11-19', { max_items: 50 }, '2026-11-19');
+    const m = pmoDashboardModel(rows, '2026-11-19', { enabled: true, max_items: 50 }, '2026-11-19');
     expect(m.totals).toEqual(pmoTotals(rows));
     expect(m.exception_metrics).toMatchObject({ total: 125, overdue: 0, overdue_pct: 0 });
     expect(m.reconcile.projects_diff).toBe(0);

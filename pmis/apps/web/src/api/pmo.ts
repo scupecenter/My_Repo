@@ -78,6 +78,10 @@ export interface PortfolioProject {
   regions: PortfolioRegion[];
   best_site: PortfolioSiteRef | null;
   worst_site: PortfolioSiteRef | null;
+  /** Accountable owner person, delivery team and go-live date (migration 11614); null until an admin sets them, never invented. */
+  owner?: { id: string; display_name: string } | null;
+  team_code?: string | null;
+  go_live_date?: string | null;
 }
 
 /** 0.15.2003 (N-133): the portfolio rollup — one entry per project of the caller's dashboard regions. */
@@ -252,20 +256,17 @@ export function pmoTrend(items: ProjectStatusSnapshot[] | undefined): PmoTrendPo
  * (GET /portfolio/rollup: project/region/site progress, plan, SPI, RAG, worst site),
  * so permission scope (dashboard regions / membership / RLS on the server) and
  * accuracy are unchanged: nothing new is fetched and no figure is recomputed from
- * raw records. The rollup carries no team-assignment, owner-person or go-live-date
- * field, so team double-booking cannot be derived here and is NOT invented; the
- * accountable owner shown is the project code (or unassigned), the late-site signal
+ * raw records. The rollup row carries the owner person, team and go-live date when an
+ * admin has set them (11614); unset stays null and is NOT invented. The accountable
+ * owner code shown is the project code (or unassigned), the late-site signal
  * is the worst site lagging the project plan, and the next (decision) date is the
  * rollup ref_date plus the configured decision window. When the rollup layer
  * exposes owner/team/go-live fields, they slot into PmoException without a new source.
  *
- * Settings: dashboard.portfolio_exceptions, following the existing settings pattern
- * of this carrier (GET/PUT /settings/dashboard/portfolio-exceptions; admin-only PUT
- * with reason + If-Match version, version/updated_at/updated_by audit fields).
- * Default-safe: the whole page is already gated by dashboard.portfolio (off by
- * default); until the settings route lands it answers 404 and the defaults below
- * apply, so the page never crashes and an admin can turn exceptions off, retune
- * thresholds/windows and reorder once the route is live.
+ * Settings: dashboard.portfolio_exceptions, persisted on the server (migration 11614,
+ * GET/PUT /settings/dashboard/portfolio-exceptions; admin-only PUT with reason +
+ * If-Match version, version/updated_at/updated_by audit fields). Off by default;
+ * the defaults below mirror the seeded document and apply until it is read.
  */
 export type PmoExceptionOrdering = 'severity' | 'next_date' | 'lag';
 export type PmoExceptionKind = 'behind_plan' | 'late_site' | 'region_behind' | 'unassigned_sites';
@@ -288,7 +289,7 @@ export interface PmoExceptionSettings {
 }
 
 export const PMO_EXCEPTION_DEFAULTS: PmoExceptionSettings = {
-  enabled: true,
+  enabled: false,
   spi_threshold: 0.9,
   lag_pp_threshold: 10,
   site_lag_pp_threshold: 25,
@@ -342,6 +343,10 @@ export interface PmoException {
   region_code: string | null;
   /** Accountable owner as carried by the rollup: the project code, or 'unassigned'. No person is invented. */
   owner_code: string;
+  /** Owner person name, delivery team and go-live date from the rollup row (11614); null when unset. */
+  owner_name: string | null;
+  team_code: string | null;
+  go_live_date: string | null;
   spi: number | null;
   lag_pp: number | null;
   severity: number;
@@ -421,8 +426,8 @@ export function pmoDashboardModel(
   let best: PortfolioProject | null = null;
   let worst: PortfolioProject | null = null;
   const all: PmoException[] = [];
-  const push = (e: Omit<PmoException, 'detected_on' | 'next_date' | 'age_days' | 'overdue'>) =>
-    all.push({ ...e, detected_on: refDate, next_date: nextDate, age_days: age, overdue });
+  const push = (e: Omit<PmoException, 'detected_on' | 'next_date' | 'age_days' | 'overdue' | 'owner_name' | 'team_code' | 'go_live_date'>, p?: PortfolioProject) =>
+    all.push({ ...e, owner_name: p?.owner?.display_name ?? null, team_code: p?.team_code ?? null, go_live_date: p?.go_live_date ?? null, detected_on: refDate, next_date: nextDate, age_days: age, overdue });
   for (const p of projects) {
     sites += p.sites;
     if (p.progress_pct !== null && p.planned_pct !== null) {
@@ -443,21 +448,21 @@ export function pmoDashboardModel(
     const owner = code ?? 'unassigned';
     const lag = p.progress_pct !== null && p.planned_pct !== null ? p.planned_pct - p.progress_pct : null;
     if (!p.project && p.sites > 0 && settings.include_unassigned) {
-      push({ id: 'unassigned_sites:unassigned', kind: 'unassigned_sites', project_code: null, site_code: null, region_code: null, owner_code: owner, spi: p.spi, lag_pp: lag, severity: 50 + p.sites });
+      push({ id: 'unassigned_sites:unassigned', kind: 'unassigned_sites', project_code: null, site_code: null, region_code: null, owner_code: owner, spi: p.spi, lag_pp: lag, severity: 50 + p.sites }, p);
     } else if (p.rag === 'red' || (p.spi !== null && p.spi < settings.spi_threshold && lag !== null && lag >= settings.lag_pp_threshold)) {
-      push({ id: `behind_plan:${owner}`, kind: 'behind_plan', project_code: code, site_code: null, region_code: null, owner_code: owner, spi: p.spi, lag_pp: lag, severity: (lag ?? 0) + (p.spi !== null ? Math.max(0, settings.spi_threshold - p.spi) * 100 : 0) });
+      push({ id: `behind_plan:${owner}`, kind: 'behind_plan', project_code: code, site_code: null, region_code: null, owner_code: owner, spi: p.spi, lag_pp: lag, severity: (lag ?? 0) + (p.spi !== null ? Math.max(0, settings.spi_threshold - p.spi) * 100 : 0) }, p);
     }
     if (p.worst_site && p.worst_site.progress_pct !== null && p.planned_pct !== null) {
       const siteLag = p.planned_pct - p.worst_site.progress_pct;
       if (siteLag >= settings.site_lag_pp_threshold) {
-        push({ id: `late_site:${p.worst_site.site_code}`, kind: 'late_site', project_code: code, site_code: p.worst_site.site_code, region_code: null, owner_code: owner, spi: p.spi, lag_pp: siteLag, severity: siteLag });
+        push({ id: `late_site:${p.worst_site.site_code}`, kind: 'late_site', project_code: code, site_code: p.worst_site.site_code, region_code: null, owner_code: owner, spi: p.spi, lag_pp: siteLag, severity: siteLag }, p);
       }
     }
     if (settings.include_regions) {
       for (const r of p.regions) {
         const rLag = r.progress_pct !== null && r.planned_pct !== null ? r.planned_pct - r.progress_pct : null;
         if (r.spi !== null && r.spi < settings.spi_threshold && rLag !== null && rLag >= settings.lag_pp_threshold) {
-          push({ id: `region_behind:${owner}:${r.code}`, kind: 'region_behind', project_code: code, site_code: null, region_code: r.code, owner_code: owner, spi: r.spi, lag_pp: rLag, severity: rLag + Math.max(0, settings.spi_threshold - r.spi) * 100 });
+          push({ id: `region_behind:${owner}:${r.code}`, kind: 'region_behind', project_code: code, site_code: null, region_code: r.code, owner_code: owner, spi: r.spi, lag_pp: rLag, severity: rLag + Math.max(0, settings.spi_threshold - r.spi) * 100 }, p);
         }
       }
     }

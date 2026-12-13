@@ -17,6 +17,9 @@ function open({ route = '/pmo' }: { route?: string } = {}) {
 async function turnOn() {
   const s = await api.get<{ version: number }>('/settings/dashboard/portfolio');
   await api.put('/settings/dashboard/portfolio', { version: s.version, body: { enabled: true, reason: 'test' } });
+  // exceptions are off by default (11614); the admin turns them on with the full document
+  const e = await api.get<Record<string, unknown> & { version: number }>('/settings/dashboard/portfolio-exceptions');
+  await api.put('/settings/dashboard/portfolio-exceptions', { version: e.version, body: { ...e, enabled: true, reason: 'test' } });
 }
 
 test('says the rollup is off until an admin turns it on, and the PMO type starts in Controlling', async () => {
