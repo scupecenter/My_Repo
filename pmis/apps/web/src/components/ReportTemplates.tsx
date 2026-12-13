@@ -73,8 +73,8 @@ export function ReportTemplates({ definition, reportId, onInstantiated }: {
                   {t('reports.templates.archive')}
                 </button>
               )}
-              {tpl.status === 'published' && (tpl.scope_type === 'team' || tpl.scope_type === 'project') && (
-                <button type="button" className="btn px-2" disabled={setDefault.isPending} onClick={() => setDefault.mutate({ scope_type: tpl.scope_type, scope_key: tpl.scope_key, template_id: tpl.id, reason: why() }, { onSuccess: () => ok(t('reports.templates.saved')), onError: fail })} data-testid={`reports-templates-default-${tpl.id}`}>
+              {tpl.status === 'published' && tpl.scope_type !== 'organisation' && (
+                <button type="button" className="btn px-2" disabled={setDefault.isPending} onClick={() => setDefault.mutate({ scope_type: tpl.scope_type as 'team' | 'project', scope_key: tpl.scope_key, template_id: tpl.id, reason: why() }, { onSuccess: () => ok(t('reports.templates.saved')), onError: fail })} data-testid={`reports-templates-default-${tpl.id}`}>
                   {t('reports.templates.set_default')}
                 </button>
               )}

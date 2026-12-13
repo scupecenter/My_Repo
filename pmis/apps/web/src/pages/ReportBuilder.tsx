@@ -11,6 +11,7 @@ import { exportError } from '@/components/ExportDialog';
 import { FilterTreeEditor } from '@/components/FilterBuilder';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
+import { ReportLibrary } from '@/components/ReportLibrary';
 import { ReportTemplates } from '@/components/ReportTemplates';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -101,6 +102,7 @@ export function ReportBuilderPage() {
             </ul>
           ) : <p className="text-sm text-mute" data-testid="reports-empty">{t('reports.no_saved')}</p>}
           <p className="text-xs text-mute">{t('reports.sharing_note')}</p>
+          <ReportLibrary reportId={open?.id} onSelectReport={(id) => { const v = saved.data?.items.find((x) => x.id === id); if (v) load(v); }} />
           <ReportTemplates
             definition={screen ? { screen_key: screen, filters: { advanced: tree }, columns: { order: cols, hidden: [] as string[] }, sort: [] } : null}
             reportId={open?.id}

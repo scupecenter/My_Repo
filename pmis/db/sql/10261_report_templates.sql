@@ -124,8 +124,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   SELECT CASE WHEN t.id IS NULL THEN NULL
               WHEN t.status <> 'published' AND NOT public.report_can_manage_templates() THEN NULL
               ELSE jsonb_build_object('id', t.id, 'name', t.name, 'scope_type', t.scope_type, 'scope_key', t.scope_key,
-                'status', t.status, 'version', t.version, 'owner_id', t.owner_id, 'row_version', t.row_version,
-                'definition', t.definition) END
+                'status', t.status, 'version', t.version, 'owner_id', t.owner_id,
+                'is_default', EXISTS (SELECT 1 FROM public.report_template_defaults d WHERE d.template_id = t.id),
+                'row_version', t.row_version, 'definition', t.definition) END
     FROM public.report_templates t WHERE t.id = p_template_id
 $$;
 
@@ -153,7 +154,8 @@ $$;
 CREATE OR REPLACE FUNCTION public.report_template_default_json(p_scope_type text, p_scope_key text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_object('id', t.id, 'name', t.name, 'scope_type', t.scope_type, 'scope_key', t.scope_key,
-           'status', t.status, 'version', t.version, 'definition', t.definition)
+           'status', t.status, 'version', t.version, 'owner_id', t.owner_id, 'is_default', true,
+           'row_version', t.row_version, 'definition', t.definition)
     FROM public.report_template_defaults d JOIN public.report_templates t ON t.id = d.template_id
    WHERE d.scope_type = p_scope_type AND d.scope_key = p_scope_key AND t.status = 'published'
 $$;
@@ -191,7 +193,9 @@ BEGIN
       jsonb_build_object('name', btrim(p_name), 'scope_type', p_scope_type, 'scope_key', btrim(p_scope_key), 'version', t.version), btrim(p_reason));
   END IF;
   RETURN jsonb_build_object('id', t.id, 'name', t.name, 'scope_type', t.scope_type, 'scope_key', t.scope_key,
-    'status', t.status, 'version', t.version, 'row_version', t.row_version, 'definition', t.definition);
+    'status', t.status, 'version', t.version, 'owner_id', t.owner_id,
+    'is_default', EXISTS (SELECT 1 FROM public.report_template_defaults d WHERE d.template_id = t.id),
+    'row_version', t.row_version, 'definition', t.definition);
 EXCEPTION WHEN unique_violation THEN
   PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/name', 'code', 'duplicate', 'message', 'A template with this name already exists in this scope.'))));
 END $$;
@@ -209,7 +213,10 @@ BEGIN
   UPDATE public.report_templates SET status = 'published', updated_at = now(), updated_by = public.app_actor(), row_version = row_version + 1 WHERE id = p_id RETURNING * INTO t;
   PERFORM public.log_audit_write('report_template_published', 'report_template', p_id::text,
     jsonb_build_object('status', 'draft'), jsonb_build_object('status', 'published'), btrim(p_reason));
-  RETURN jsonb_build_object('id', t.id, 'status', t.status, 'version', t.version, 'row_version', t.row_version);
+  RETURN jsonb_build_object('id', t.id, 'name', t.name, 'scope_type', t.scope_type, 'scope_key', t.scope_key,
+    'status', t.status, 'version', t.version, 'owner_id', t.owner_id,
+    'is_default', EXISTS (SELECT 1 FROM public.report_template_defaults d WHERE d.template_id = t.id),
+    'row_version', t.row_version, 'definition', t.definition);
 END $$;
 
 -- Archives a template (manage gate, reason, audited). A template is never deleted: reports created from it
@@ -226,7 +233,10 @@ BEGIN
   DELETE FROM public.report_template_defaults WHERE template_id = p_id;
   PERFORM public.log_audit_write('report_template_archived', 'report_template', p_id::text,
     jsonb_build_object('status', t.status), jsonb_build_object('status', 'archived'), btrim(p_reason));
-  RETURN jsonb_build_object('id', t.id, 'status', t.status, 'version', t.version, 'row_version', t.row_version);
+  RETURN jsonb_build_object('id', t.id, 'name', t.name, 'scope_type', t.scope_type, 'scope_key', t.scope_key,
+    'status', t.status, 'version', t.version, 'owner_id', t.owner_id,
+    'is_default', EXISTS (SELECT 1 FROM public.report_template_defaults d WHERE d.template_id = t.id),
+    'row_version', t.row_version, 'definition', t.definition);
 END $$;
 
 -- Creates a report from a published template (reason, audited). The report is the caller's own saved view,
@@ -286,7 +296,9 @@ BEGIN
     ON CONFLICT (template_id, report_id) DO UPDATE SET template_version = EXCLUDED.template_version, used_by = a, used_at = now();
   PERFORM public.log_audit_write('report_template_reapplied', 'report_template', t.id::text,
     jsonb_build_object('report_id', p_report_id, 'version', p_version), jsonb_build_object('report_id', p_report_id, 'version', p_version), btrim(p_reason));
-  RETURN jsonb_build_object('report', dto, 'template_id', t.id, 'template_version', p_version);
+  RETURN jsonb_build_object('report', dto, 'template_id', t.id, 'template_version', p_version,
+    'schedule', v.definition -> 'schedule', 'default_recipients', v.definition -> 'default_recipients',
+    'default_format', v.definition ->> 'default_format');
 END $$;
 
 -- Sets (or clears, with p_template_id NULL) the default template of a team or project scope (manage gate,
@@ -337,15 +349,15 @@ BEGIN
 END $$;
 
 -- Data reset coverage (0152): templates are configuration tied to reports (which are never deleted by
--- a reset except through their own rules), so KEEP, next to marketplace_releases.
+-- a reset except through their own rules), so KEEP, next to access_requests.
 -- data_reset_plan() is patched in place (0361 pattern), never redefined.
 DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''report_templates''' IN def) = 0 THEN
-    IF position('''marketplace_releases''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: marketplace_releases anchor was not found'; END IF;
-    def := replace(def, '''marketplace_releases''', '''marketplace_releases'', ''report_templates'', ''report_template_versions'', ''report_template_uses'', ''report_template_defaults''');
+    IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: access_requests anchor was not found'; END IF;
+    def := replace(def, '''access_requests''', '''access_requests'', ''report_templates'', ''report_template_versions'', ''report_template_uses'', ''report_template_defaults''');
   END IF;
   EXECUTE def;
 END $$;
