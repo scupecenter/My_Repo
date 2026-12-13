@@ -41,6 +41,14 @@ describe('portfolios unify projects (P-03)', () => {
     const ins = await db.query(`INSERT INTO projects (code, name_en, name_ar) VALUES ('SECOND', 'Second', 'الثاني') RETURNING id`);
     secondId = ins.rows[0].id as string;
     await db.query(`UPDATE sites SET project_id = $1 WHERE site_code IN ('B1', 'B2')`, [secondId]);
+    // ALL takes every project (9890 backfill + trigger); the seed path may
+    // insert projects with triggers disabled, so the fixture states it.
+    await db.query(`DELETE FROM pmo_portfolio_projects WHERE project_id IN (SELECT id FROM projects WHERE code IN ('PMIS', 'SECOND'))`);
+    await db.query(`INSERT INTO pmo_portfolio_projects (portfolio_id, project_id)
+      SELECT pf.id, p.id FROM projects p JOIN pmo_portfolios pf ON pf.code = 'ALL'
+      WHERE p.code IN ('PMIS', 'SECOND') ON CONFLICT (project_id) DO NOTHING`);
+    await db.query(`DELETE FROM pmo_portfolio_projects WHERE portfolio_id = (SELECT id FROM pmo_portfolios WHERE code = 'ALL')
+      AND project_id IN (SELECT id FROM projects WHERE code NOT IN ('PMIS', 'SECOND'))`);
     // The hub setting is opened, so the screen and the rollup are on.
     const settings = await admin.api.call('get', '/settings/dashboard/portfolio');
     expect(settings.status).toBe(200);
