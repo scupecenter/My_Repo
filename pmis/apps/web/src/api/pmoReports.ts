@@ -19,8 +19,6 @@ interface PmoMetricValue {
   value_source?: 'live_compute' | 'stored'; status?: 'available' | 'unavailable'; unavailable_reason?: string | null; ref_date?: string | null;
 }
 interface PmoDictionary { items: PmoMetric[]; stored_items?: PmoMetric[]; source?: 'dictionary_tables' | 'setting'; value_door?: string; version: number; can_edit?: boolean }
-interface PmoDrillRow { site_id?: string; site_code?: string; site_name?: string; site_name_ar?: string | null; region_id?: number; project_phase?: string | null; progress_pct?: number | null; planned_pct?: number | null; measured?: boolean }
-interface PmoDrill { key: string; count: number; rows: PmoDrillRow[] }
 interface PmoPortfolioSite { site_id: string; site_code: string; site_name: string; site_name_ar: string | null; region_id: number; project_phase: string | null; progress_pct: number | null; planned_pct: number | null; measured: boolean }
 interface PmoPortfolio {
   as_of: string; region_id: number | null; site_count: number; measured_count: number; coverage_ratio: number | null;
@@ -32,12 +30,6 @@ interface PmoReportSchedule {
   id: string; name: string; cadence: 'daily' | 'weekly' | 'monthly'; weekday?: number; day_of_month?: number;
   spec: { report_key?: 'portfolio'; metrics?: string[]; regions?: number[]; from?: string; to?: string; recipients?: string[] };
   enabled: boolean; unattended: boolean; created_at: string; due: boolean; next_due_at: string; last_run_id: string | null; last_error: string | null;
-}
-type PmoReportScheduleInput = Omit<PmoReportSchedule, 'id' | 'created_at' | 'due' | 'next_due_at' | 'last_run_id' | 'last_error'> & { id?: string };
-interface PmoReportRun {
-  id: string; schedule_id: string | null; owner_id: string; report_key: string; scope: Record<string, unknown>;
-  status: 'running' | 'succeeded' | 'failed'; result: { portfolio: PmoPortfolio; metrics: PmoMetricValue[] } | null;
-  error: string | null; idempotency_key: string; started_at: string; finished_at: string | null;
 }
 
 export const usePmoMetrics = () =>

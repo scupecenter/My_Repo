@@ -72,7 +72,8 @@ export function PmoMetricsSettings() {
       const [name, source] = l.split(':').map((x) => x.trim());
       return { name: name ?? '', source: (SOURCES.includes(source as never) ? source : 'dictionary') as PmoMetric['source'] };
     });
-    const { key, inputsText: _ignored, ...rest } = draft;
+    const { key, inputsText, ...rest } = draft;
+    void inputsText;
     saveMetric.mutate({ key, version: dict.data.version, body: { ...rest, inputs, reason } }, {
       onSuccess: () => { toast(t('pmoMetrics.saved')); setConfirmMetric(false); setDraft(null); },
     });
@@ -173,6 +174,7 @@ export function PmoMetricsSettings() {
         busy={saveSettings.isPending} error={saveSettings.error ? errText(saveSettings.error, t) : null}
         onSubmit={(reason) => {
           const { version, ...body } = cfg;
+          void version;
           saveSettings.mutate({ version: settings.data.version, body: { ...body, reason } }, {
             onSuccess: () => { toast(t('pmoMetrics.saved')); setConfirmCfg(false); setCfgDraft(null); },
           });
