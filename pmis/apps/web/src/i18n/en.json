@@ -4181,6 +4181,14 @@
     "unlock_column": "Unlock column",
     "none": "No column is locked."
   },
+  "optimistic_locking": {
+    "conflict_title": "This record changed since you read it",
+    "conflict_note": "Someone else saved a newer copy. Your draft is kept — reload the current copy or merge by hand. Nothing is overwritten silently.",
+    "show_current": "Current copy",
+    "show_draft": "Your draft",
+    "reload": "Reload the current copy",
+    "keep_draft": "Keep my draft"
+  },
   "wh": {
     "more_rows": "Showing the first {{shown}}. There are more: narrow the search to see the rest.",
     "rc_open": "Receive stock",
