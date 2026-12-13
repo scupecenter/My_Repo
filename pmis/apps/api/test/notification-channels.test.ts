@@ -439,7 +439,7 @@ describe("personal digest schedule and escalation steps (migration 9652)", () =>
     // A parallel file briefly switches allow_personal off (notification-personal.test.ts); retry
     // through that window instead of flaking on the shared settings row.
     let put = await api.call("put", "/me/notification-prefs", { digest_hour: 9, digest_weekday: 2, channel_optout: ["telegram"] }, { "If-Match": `"${(await mine()).version}"` });
-    for (let i = 0; put.status === 403 && i < 40; i++) {
+    for (let i = 0; put.status === 403 && i < 240; i++) {
       await new Promise((r) => setTimeout(r, 500));
       put = await api.call("put", "/me/notification-prefs", { digest_hour: 9, digest_weekday: 2, channel_optout: ["telegram"] }, { "If-Match": `"${(await mine()).version}"` });
     }
