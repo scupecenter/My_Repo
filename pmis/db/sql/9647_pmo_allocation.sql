@@ -856,26 +856,17 @@ BEGIN
 END $$;
 
 
--- Register the allocation kind in the notification catalogue (one governed type), wrapping the catalogue that exists.
+-- Register the allocation kind in the notification catalogue (one governed
+-- type) by patching notif_catalogue() in place (the 9885 pattern), so later
+-- catalogue patchers still find the end of the type list. Ord 75.
 DO $$
+DECLARE def text; anchor text := E'\n  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)';
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_base_9647' AND pronamespace = 'public'::regnamespace) THEN
-    ALTER FUNCTION public.notif_catalogue() RENAME TO notif_catalogue_base_9647;
+  def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
+  IF position('''pmo_allocation_decided''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_catalogue(): the end of the type list was not found'; END IF;
+    EXECUTE replace(def, anchor, E',\n    (75, ''pmo_allocation_decided'', ''approvals'', ''Allocation decision'', ''قرار التخصيص'', ''pmo_allocation'', ARRAY[''affected_user''], false, false, false, false)' || anchor);
   END IF;
-END $$;
-CREATE OR REPLACE FUNCTION public.notif_catalogue() RETURNS jsonb
-LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT public.notif_catalogue_base_9647() || jsonb_build_array(jsonb_build_object(
-    'code', 'pmo_allocation_decided', 'category', 'approvals', 'label_en', 'Allocation decision',
-    'label_ar', 'قرار التخصيص', 'kind', 'pmo_allocation', 'default_recipients', '["affected_user"]'::jsonb,
-    'eligible_roles', '"all"'::jsonb, 'system_admins_only', false, 'mandatory', false, 'immediate', false,
-    'default_channels', jsonb_build_object('in_app', true, 'email', false)))
-$$;
-DO $$
-BEGIN
-  EXECUTE 'ALTER FUNCTION public.notif_catalogue() OWNER TO pmis_definer';
-  EXECUTE 'REVOKE ALL ON FUNCTION public.notif_catalogue() FROM PUBLIC';
-  EXECUTE 'GRANT EXECUTE ON FUNCTION public.notif_catalogue() TO pmis_definer';
 END $$;
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES
