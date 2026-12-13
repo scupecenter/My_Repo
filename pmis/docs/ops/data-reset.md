@@ -444,6 +444,19 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | master_header_aliases | KEEP | Accepted Master header aliases. |
 | regions | KEEP | Regions (seed). |
 | projects | KEEP | Projects (2640 seed `program`): configuration, row-level security on and forced; the carrier of the project access scope. |
+| pmo_portfolios | KEEP | PMO portfolios (9643): portfolio configuration, kept with the projects. |
+| pmo_portfolio_projects | DELETE | PMO portfolio membership of projects (9643). |
+| pmo_portfolio_members | KEEP | PMO portfolio members and levels (9643). |
+| pmo_strategies | KEEP | PMO strategies (9644): configuration. |
+| pmo_strategy_goals | KEEP | PMO strategy-to-goal links (9644). |
+| pmo_rebalance_runs | DELETE | PMO rebalance runs (9644): operational records. |
+| pmo_rebalance_items | DELETE | PMO rebalance items (9644). |
+| pmo_terminations | DELETE | PMO project terminations (9644): operational records. |
+| pmo_termination_steps | DELETE | PMO termination steps (9644). |
+| pmo_metric_definitions | KEEP | PMO metrics dictionary (9645): the single source of metric definitions, configuration. |
+| pmo_metric_inputs | KEEP | PMO metric inputs (9645): dictionary configuration, kept with pmo_metric_definitions. |
+| pmo_metric_values | DELETE | PMO computed metric values (9645): snapshots, removed with the sites part. |
+| pmo_benefit_goal_links | DELETE | PMO benefit-to-goal links (9646): operational records. |
 | project_members | KEEP | Who belongs to which project and each user's default project (7226): configuration, row-level security on and forced. The reset role holds SELECT and UPDATE on it for the `LOCK ... IN SHARE MODE` of the plan. |
 | region_aliases | KEEP | Region aliases (reference). |
 | register_definitions | KEEP | Registers. |
