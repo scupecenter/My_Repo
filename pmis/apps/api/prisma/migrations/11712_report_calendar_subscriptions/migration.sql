@@ -18,7 +18,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO public.settings (key, value, description, updated_by, updated_at)
 VALUES ('reports.calendar_subscriptions',
-  '{"calendar_enabled":true,"subscriptions_enabled":false,"max_subscriptions_per_user":20,"conflict_threshold":3,"weekend_days":[5,6],"digest_enabled":true,"default_send_time":8,"allowed_formats":["csv","pdf","xlsx"],"allowed_channels":["in_app","mail","both"]}'::jsonb,
+  '{"calendar_enabled":true,"subscriptions_enabled":false,"max_subscriptions_per_user":20,"conflict_threshold":3,"weekend_days":[5,6],"digest_enabled":true,"default_send_time":8,"allowed_formats":["csv","pdf","xlsx"],"allowed_channels":["in_app","mail","both"],"holidays":[],"holiday_policy":"flag","missed_alert_hours":24,"schedule_version_mode":"follow"}'::jsonb,
   'Report scheduling calendar and delivery subscriptions (migration 11712). Subscriptions are off until a System Admin enables them.',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
@@ -36,10 +36,10 @@ CREATE TRIGGER b_settings_reports_calendar_delete BEFORE DELETE ON settings FOR 
 CREATE OR REPLACE FUNCTION reports_calendar_normalize(p jsonb, p_strict boolean) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  d jsonb := '{"calendar_enabled":true,"subscriptions_enabled":false,"max_subscriptions_per_user":20,"conflict_threshold":3,"weekend_days":[5,6],"digest_enabled":true,"default_send_time":8,"allowed_formats":["csv","pdf","xlsx"],"allowed_channels":["in_app","mail","both"]}'::jsonb;
+  d jsonb := '{"calendar_enabled":true,"subscriptions_enabled":false,"max_subscriptions_per_user":20,"conflict_threshold":3,"weekend_days":[5,6],"digest_enabled":true,"default_send_time":8,"allowed_formats":["csv","pdf","xlsx"],"allowed_channels":["in_app","mail","both"],"holidays":[],"holiday_policy":"flag","missed_alert_hours":24,"schedule_version_mode":"follow"}'::jsonb;
   bad text; out jsonb := '{}'::jsonb; k text;
   bools text[] := ARRAY['calendar_enabled','subscriptions_enabled','digest_enabled'];
-  nums jsonb := '{"max_subscriptions_per_user":[1,200],"conflict_threshold":[2,50],"default_send_time":[0,23]}'::jsonb;
+  nums jsonb := '{"max_subscriptions_per_user":[1,200],"conflict_threshold":[2,50],"default_send_time":[0,23],"missed_alert_hours":[1,720]}'::jsonb;
 BEGIN
   IF p IS NULL OR jsonb_typeof(p) <> 'object' THEN
     IF p_strict THEN PERFORM public.wfe_err1('/', 'invalid', 'The calendar settings must be an object.'); END IF;
@@ -69,6 +69,20 @@ BEGIN
     out := out || jsonb_build_object('weekend_days', p -> 'weekend_days');
   ELSIF p_strict THEN PERFORM public.wfe_err1('/weekend_days', 'invalid', 'weekend_days are day numbers 0 to 6.');
   ELSE out := out || jsonb_build_object('weekend_days', d -> 'weekend_days'); END IF;
+  IF jsonb_typeof(p -> 'holidays') = 'array' AND jsonb_array_length(p -> 'holidays') <= 366
+     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(p -> 'holidays') e
+       WHERE e !~ '^\d{4}-\d{2}-\d{2}$') THEN
+    out := out || jsonb_build_object('holidays', p -> 'holidays');
+  ELSIF p_strict THEN PERFORM public.wfe_err1('/holidays', 'invalid', 'holidays are dates (YYYY-MM-DD).');
+  ELSE out := out || jsonb_build_object('holidays', d -> 'holidays'); END IF;
+  IF p ->> 'holiday_policy' IN ('flag', 'skip', 'next_working_day') THEN
+    out := out || jsonb_build_object('holiday_policy', p -> 'holiday_policy');
+  ELSIF p_strict THEN PERFORM public.wfe_err1('/holiday_policy', 'invalid', 'holiday_policy is flag, skip or next_working_day.');
+  ELSE out := out || jsonb_build_object('holiday_policy', d -> 'holiday_policy'); END IF;
+  IF p ->> 'schedule_version_mode' IN ('follow', 'pin') THEN
+    out := out || jsonb_build_object('schedule_version_mode', p -> 'schedule_version_mode');
+  ELSIF p_strict THEN PERFORM public.wfe_err1('/schedule_version_mode', 'invalid', 'schedule_version_mode is follow or pin.');
+  ELSE out := out || jsonb_build_object('schedule_version_mode', d -> 'schedule_version_mode'); END IF;
   FOREACH k IN ARRAY ARRAY['allowed_formats', 'allowed_channels'] LOOP
     IF jsonb_typeof(p -> k) = 'array' AND jsonb_array_length(p -> k) BETWEEN 1 AND 3
        AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(p -> k) e
@@ -135,6 +149,8 @@ CREATE TABLE IF NOT EXISTS report_delivery_subscriptions (
   layout_hash text CHECK (layout_hash IS NULL OR layout_hash ~ '^[a-f0-9]{8}$'),
   layout      jsonb CHECK (layout IS NULL OR (jsonb_typeof(layout) = 'object' AND pg_column_size(layout) <= 8000)),
   paused      boolean NOT NULL DEFAULT false,
+  definition_version integer CHECK (definition_version IS NULL OR definition_version >= 1),
+  version_mode text NOT NULL DEFAULT 'follow' CHECK (version_mode IN ('follow', 'pin')),
   last_sent_at timestamptz,
   created_at  timestamptz NOT NULL DEFAULT now(),
   updated_at  timestamptz NOT NULL DEFAULT now(),
@@ -157,6 +173,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
     'name', d.name, 'cadence', d.cadence, 'weekday', d.weekday, 'day_of_month', d.day_of_month,
     'send_time', d.send_time, 'format', d.format, 'channel', d.channel, 'digest', d.digest,
     'layout_hash', d.layout_hash, 'layout', d.layout, 'paused', d.paused,
+    'definition_version', d.definition_version, 'version_mode', d.version_mode,
     'last_sent_at', d.last_sent_at, 'updated_at', d.updated_at)
 $$;
 
@@ -194,7 +211,10 @@ BEGIN
       format = coalesce(p_item ->> 'format', 'pdf'), channel = coalesce(p_item ->> 'channel', 'in_app'),
       digest = coalesce((p_item ->> 'digest')::boolean, false),
       layout_hash = NULLIF(p_item ->> 'layout_hash', ''), layout = p_item -> 'layout',
-      paused = coalesce((p_item ->> 'paused')::boolean, false), updated_at = now()
+      paused = coalesce((p_item ->> 'paused')::boolean, false),
+      definition_version = NULLIF(p_item ->> 'definition_version', '')::int,
+      version_mode = coalesce(NULLIF(p_item ->> 'version_mode', ''), cfg ->> 'schedule_version_mode', 'follow'),
+      updated_at = now()
     WHERE d.id = (p_item ->> 'id')::uuid AND d.user_id = a AND d.removed_at IS NULL RETURNING * INTO rec;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   ELSE
@@ -203,13 +223,15 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The configured maximum of subscriptions per person is reached.'));
     END IF;
     INSERT INTO public.report_delivery_subscriptions
-      (user_id, target_kind, target_key, name, cadence, weekday, day_of_month, send_time, format, channel, digest, layout_hash, layout, paused)
+      (user_id, target_kind, target_key, name, cadence, weekday, day_of_month, send_time, format, channel, digest, layout_hash, layout, paused, definition_version, version_mode)
     VALUES (a, p_item ->> 'target_kind', btrim(p_item ->> 'target_key'), btrim(p_item ->> 'name'), p_item ->> 'cadence',
       NULLIF(p_item ->> 'weekday', '')::int, NULLIF(p_item ->> 'day_of_month', '')::int,
       coalesce((p_item ->> 'send_time')::int, (cfg ->> 'default_send_time')::int),
       coalesce(p_item ->> 'format', 'pdf'), coalesce(p_item ->> 'channel', 'in_app'),
       coalesce((p_item ->> 'digest')::boolean, false), NULLIF(p_item ->> 'layout_hash', ''), p_item -> 'layout',
-      coalesce((p_item ->> 'paused')::boolean, false))
+      coalesce((p_item ->> 'paused')::boolean, false),
+      NULLIF(p_item ->> 'definition_version', '')::int,
+      coalesce(NULLIF(p_item ->> 'version_mode', ''), cfg ->> 'schedule_version_mode', 'follow'))
     RETURNING * INTO rec;
   END IF;
   PERFORM public.log_audit_write('report_subscription_save', 'report_subscription', rec.id::text, NULL,
@@ -237,6 +259,12 @@ DECLARE cfg jsonb := public.reports_calendar_cfg();
 BEGIN
   IF coalesce((cfg ->> 'subscriptions_enabled')::boolean, false) IS NOT TRUE THEN
     RETURN jsonb_build_object('items', '[]'::jsonb, 'digest_items', '[]'::jsonb);
+  END IF;
+  -- 8424 holiday/working-day rule: skip (or shift, which the calendar shows
+  -- on the next working day; the due door answers that day, not the holiday).
+  IF cfg ->> 'holiday_policy' IN ('skip', 'next_working_day')
+     AND (cfg -> 'holidays') @> to_jsonb(to_char(p_day, 'YYYY-MM-DD')) THEN
+    RETURN jsonb_build_object('items', '[]'::jsonb, 'digest_items', '[]'::jsonb, 'holiday', true);
   END IF;
   RETURN jsonb_build_object(
     'items', coalesce((SELECT jsonb_agg(public.report_subscription_json(d) || jsonb_build_object('user_id', d.user_id) ORDER BY d.send_time, d.name)

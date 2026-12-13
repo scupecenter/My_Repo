@@ -46,18 +46,41 @@ export function ReportCalendarPanel() {
               <li key={d.date} data-testid={`es-calendar-${d.date}`}>
                 <span className="font-semibold">{d.date}</span>
                 {d.weekend ? <span className="ms-1 text-warn">({t('exportSchedules.calendar_weekend')})</span> : null}
+                {d.holiday ? <span className="ms-1 text-warn">({t('exportSchedules.calendar_holiday')})</span> : null}
                 <span className="ms-1 text-mute">{t('exportSchedules.calendar_load', { count: d.load })}</span>
                 <ul className="ms-4">
                   {d.occurrences.map((o, i) => (
                     <li key={`${o.item_id}-${i}`}>
                       {String(o.send_time).padStart(2, '0')}:00 — {o.name}
                       {o.conflict ? <span className="ms-1 text-bad">({t('exportSchedules.calendar_conflict')})</span> : null}
+                      {o.holiday ? <span className="ms-1 text-warn">({t('exportSchedules.calendar_holiday')})</span> : null}
+                      {o.missed ? <span className="ms-1 text-bad">({t('exportSchedules.calendar_missed')})</span> : null}
+                      {o.definition_version ? <span className="ms-1 text-mute">v{o.definition_version} ({o.version_mode})</span> : null}
+                      {o.kind.startsWith('subscription:') && (() => {
+                        const sub = (subs.data ?? []).find((s) => s.id === o.item_id);
+                        return sub ? (
+                          <button type="button" className="btn ms-2" data-testid={`es-cal-pause-${sub.id}`}
+                            onClick={() => saveSub.mutate({ id: sub.id, target_kind: sub.target_kind, target_key: sub.target_key, name: sub.name, cadence: sub.cadence, weekday: sub.weekday ?? undefined, day_of_month: sub.day_of_month ?? undefined, send_time: sub.send_time, format: sub.format, channel: sub.channel, digest: sub.digest, paused: !sub.paused, definition_version: sub.definition_version ?? undefined, version_mode: sub.version_mode })}>
+                            {sub.paused ? t('exportSchedules.resume') : t('exportSchedules.pause')}
+                          </button>
+                        ) : null;
+                      })()}
                     </li>
                   ))}
                 </ul>
               </li>
             ))}
           </ul>
+        )}
+        {(calendar.data?.missed ?? []).length > 0 && (
+          <p className="text-bad" data-testid="es-calendar-missed">
+            {t('exportSchedules.calendar_missed_list', { count: calendar.data!.missed.length, names: calendar.data!.missed.map((m) => m.name).join(', ') })}
+          </p>
+        )}
+        {(calendar.data?.recipient_conflicts ?? []).length > 0 && (
+          <p className="text-warn" data-testid="es-calendar-recipient-conflicts">
+            {t('exportSchedules.calendar_recipient_conflicts', { count: calendar.data!.recipient_conflicts.length })}
+          </p>
         )}
       </section>
 

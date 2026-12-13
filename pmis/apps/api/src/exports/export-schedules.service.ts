@@ -380,6 +380,11 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       weekday: (i.weekday as number | undefined), day_of_month: (i.day_of_month as number | undefined),
       send_time: (i.send_time as number | undefined) ?? cfg.default_send_time,
       enabled: i.enabled !== false, deleted: i.deleted === true,
+      recipients: Array.isArray(i.recipients) ? (i.recipients as string[]) : [],
+      next_due_at: (i.next_due_at as string | null) ?? null,
+      last_error: (i.last_error as string | null) ?? null,
+      definition_version: (i.definition_version as number | null) ?? null,
+      version_mode: (i.version_mode as 'follow' | 'pin' | undefined) ?? cfg.schedule_version_mode,
     }));
     let subs: CalendarItem[] = [];
     try {
@@ -390,6 +395,8 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
         day_of_month: (i.day_of_month as number | null) ?? undefined,
         send_time: (i.send_time as number | undefined) ?? cfg.default_send_time,
         paused: i.paused === true,
+        definition_version: (i.definition_version as number | null) ?? null,
+        version_mode: (i.version_mode as 'follow' | 'pin' | undefined) ?? cfg.schedule_version_mode,
       }));
     } catch { subs = []; }
     return { settings: cfg, ...buildCalendar([...schedules, ...subs], from, to, cfg) };

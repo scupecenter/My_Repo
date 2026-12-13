@@ -46,13 +46,18 @@ export const useSetExportUnattended = () => {
 export interface CalendarSettings {
   calendar_enabled: boolean; subscriptions_enabled: boolean; max_subscriptions_per_user: number;
   conflict_threshold: number; weekend_days: number[]; digest_enabled: boolean; default_send_time: number;
-  allowed_formats: string[]; allowed_channels: string[]; version: number; can_edit: boolean;
+  allowed_formats: string[]; allowed_channels: string[];
+  holidays: string[]; holiday_policy: 'flag' | 'skip' | 'next_working_day';
+  missed_alert_hours: number; schedule_version_mode: 'follow' | 'pin';
+  version: number; can_edit: boolean;
 }
-export interface CalendarOccurrence { item_id: string; name: string; kind: string; date: string; send_time: number; weekend: boolean; conflict: boolean }
+export interface CalendarOccurrence { item_id: string; name: string; kind: string; date: string; send_time: number; weekend: boolean; conflict: boolean; holiday: boolean; missed: boolean; recipients: number; definition_version: number | null; version_mode: string }
 export interface ScheduleCalendar {
   from: string; to: string; total: number;
-  days: { date: string; weekend: boolean; load: number; occurrences: CalendarOccurrence[] }[];
+  days: { date: string; weekend: boolean; holiday: boolean; load: number; occurrences: CalendarOccurrence[] }[];
   conflicts: { date: string; send_time: number; count: number; names: string[] }[];
+  recipient_conflicts: { date: string; send_time: number; recipient: string; count: number; names: string[] }[];
+  missed: { item_id: string; name: string; date: string; send_time: number }[];
 }
 export const useScheduleCalendar = () => useQuery({
   queryKey: ['scheduleCalendar'], retry: false,
@@ -74,11 +79,13 @@ export interface DeliverySubscription {
   cadence: 'daily' | 'weekly' | 'monthly'; weekday: number | null; day_of_month: number | null;
   send_time: number; format: 'csv' | 'pdf' | 'xlsx'; channel: 'in_app' | 'mail' | 'both';
   digest: boolean; layout_hash: string | null; paused: boolean; next_due: string | null;
+  definition_version: number | null; version_mode: 'follow' | 'pin';
 }
 export interface DeliverySubscriptionInput {
   id?: string; target_kind: 'report' | 'design' | 'pack'; target_key: string; name: string;
   cadence: 'daily' | 'weekly' | 'monthly'; weekday?: number; day_of_month?: number; send_time?: number;
   format?: 'csv' | 'pdf' | 'xlsx'; channel?: 'in_app' | 'mail' | 'both'; digest?: boolean; paused?: boolean;
+  definition_version?: number; version_mode?: 'follow' | 'pin';
 }
 export const useDeliverySubscriptions = () => useQuery({
   queryKey: ['deliverySubscriptions'], retry: false,
