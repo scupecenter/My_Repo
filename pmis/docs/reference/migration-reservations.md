@@ -86,6 +86,7 @@ registry/tree mismatches all fail).
 | 9676 | pmo_approval_areas | #3916 |
 | 9677 | pmo_path_settings | #3916 (canonical PMO settings doors) |
 | 9678 | pmo_benefit_reviews_due | #3916 |
+| 9679 | portfolio_registry_keys_primer_brand | #3870 |
 | 9680 | baseline_writer_cutoff | #3914 |
 | 9681 | baseline_cost_match_evm | #3914 |
 | 9682 | financial_periods | #3914 |
