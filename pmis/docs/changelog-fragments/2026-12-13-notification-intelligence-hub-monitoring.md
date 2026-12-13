@@ -1,0 +1,6 @@
+# Notification intelligence and integration hub monitoring
+
+- Notification intelligence (`notifications.intelligence`, off by default): one priority/fatigue decision above the central notifications unit — mandatory kinds and high scores go now, low scores join the digest, exact duplicates inside the window are suppressed, and a spent per-recipient fatigue budget defers the rest. Grouping by source record, quiet hours, digest timing and escalation stay with their existing owners; nothing is re-implemented.
+- Integration hub monitoring (`integrations.hub_monitoring`, off by default): one read-only health rollup over every connector and outbound channel — healthy, degraded, down or idle from success rate, consecutive failures, queue lag, dead letters and stale success, with one alert per cooldown. Delivery, retry and requeue stay with the outbound engine.
+- Complete settings for both: an admin only chooses, activates and adds data; every stored value is clamped to its safe range. While off, behaviour is exactly as before.
+- Completion: why-explain and smart send time on every intelligence decision, identical notices collapse into one counted notice, per-connector monitoring switch, and a dead-letter replay plan with stable idempotency keys (held items named, never dropped).

@@ -7,6 +7,15 @@ import { isIP, type LookupFunction } from "node:net";
 import type { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { AccessService } from "../access/access.service";
+import {
+  deadLetterReplayPlan,
+  integrationHubHealth,
+  type ConnectorCounters,
+  type DeadLetterItem,
+  type DeadLetterReplayPlan,
+  type IntegrationHubHealth,
+  type IntegrationHubMonitoringSettings,
+} from "./integration-hub-monitoring";
 import type { AuthContext } from "../auth/auth.types";
 import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
 import { parseIfMatch } from "../common/etag";
@@ -360,6 +369,23 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
     if (this.busy) await this.busy.catch(() => undefined);
+  }
+
+  /** The one integration-hub monitoring rollup (off by default, read-only): delivery, retry
+   *  and requeue stay with this engine; while off every connector is idle. */
+  hubHealth(
+    settings: Partial<IntegrationHubMonitoringSettings> | null | undefined,
+    counters: ConnectorCounters[],
+  ): IntegrationHubHealth {
+    return integrationHubHealth(settings, counters);
+  }
+
+  /** Dead-letter replay decision (stable idempotency keys; held items named, never dropped). */
+  hubReplayPlan(
+    settings: Partial<IntegrationHubMonitoringSettings> | null | undefined,
+    items: DeadLetterItem[],
+  ): DeadLetterReplayPlan {
+    return deadLetterReplayPlan(settings, items);
   }
 
   useAdapters(a: AdapterRegistry): void {
