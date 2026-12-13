@@ -46,8 +46,9 @@ export class PmoStageGatesController {
   @Get('pmo/stage-gates/decision-rights')
   decisionRights(@Auth() auth: AuthContext, @Query('gate_key') gate: string,
     @Query('subject_kind') kind: string, @Query('subject_id') id: string,
-    @Query('goal_id') goal?: string) {
-    return this.svc.decisionRights(auth, gate, kind, id, goal);
+    @Query('goal_id') goal?: string, @Query('amount') amount?: string,
+    @Query('currency') currency?: string) {
+    return this.svc.decisionRights(auth, gate, kind, id, goal, amount, currency);
   }
 
   @Get('pmo/stage-gates/maturity')

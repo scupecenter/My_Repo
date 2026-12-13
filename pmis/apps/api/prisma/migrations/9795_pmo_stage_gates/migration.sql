@@ -529,6 +529,99 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   FROM (SELECT 1) one LEFT JOIN public.users u ON u.id = p_dec.decided_by;
 $$;
 
+-- The approver role the caller actually holds for a gate, derived server-side
+-- (never taken from the request): System Admin, the linked goal owner under
+-- Supportive (project_manager), a settings admin for all regions (pmo), or —
+-- in quorum mode — the collective required role of the live type, because the
+-- quorum, not one voter, is the approver. Anyone else is 'viewer' (no rights).
+CREATE OR REPLACE FUNCTION public.pmo_gate_actor_role(p_gate_key text, p_goal_id uuid DEFAULT NULL)
+RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE actor uuid := public.app_actor(); def public.pmo_stage_gate_definitions%ROWTYPE;
+  pol public.approval_quorum_policies%ROWTYPE; t text := public.pmo_type();
+BEGIN
+  IF actor IS NULL THEN RETURN 'viewer'; END IF;
+  IF public.app_actor_is_system_admin() THEN RETURN 'system_admin'; END IF;
+  SELECT * INTO def FROM public.pmo_stage_gate_definitions WHERE gate_key = p_gate_key AND is_active;
+  IF t = 'supportive' AND p_goal_id IS NOT NULL
+     AND EXISTS (SELECT 1 FROM public.goals WHERE id = p_goal_id AND owner_user_id = actor) THEN
+    RETURN 'project_manager';
+  END IF;
+  IF public.app_actor_is_admin('settings', 'edit')
+     AND public.app_actor_region_filter('settings', 'edit') IS NULL THEN
+    RETURN 'pmo';
+  END IF;
+  IF def.quorum_policy_id IS NOT NULL AND public.advanced_ops_enabled('approval_quorum') THEN
+    SELECT * INTO pol FROM public.approval_quorum_policies WHERE id = def.quorum_policy_id AND is_active;
+    IF FOUND AND actor = ANY (pol.eligible_user_ids) THEN
+      RETURN CASE t WHEN 'supportive' THEN 'project_manager'
+                    WHEN 'strategic' THEN 'portfolio_board' ELSE 'pmo' END;
+    END IF;
+  END IF;
+  RETURN 'viewer';
+END $$;
+
+-- can_approve for one gate decision, through the ONE door of #3865
+-- (pmo_can_approve: routing by live type + financial delegation band).
+-- Routing is judged on the derived actor role; the delegation band is judged
+-- on the claimed delegation_role when one is named, and a claim above the
+-- role the caller actually holds is refused outright (no spoofing a higher
+-- band). While #3865 is unmerged the door is absent and this reports
+-- basis='unavailable_until_3865' with can_approve NULL — never invented.
+CREATE OR REPLACE FUNCTION public.pmo_gate_can_approve(
+  p_gate_key text, p_goal_id uuid DEFAULT NULL, p_amount numeric DEFAULT NULL,
+  p_currency text DEFAULT NULL, p_claimed_role text DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE derived text := public.pmo_gate_actor_role(p_gate_key, p_goal_id);
+  rank_of jsonb := '{"viewer":0,"project_manager":1,"programme_manager":2,"pmo":3,"portfolio_board":4,"system_admin":99}'::jsonb;
+  claimed text := nullif(btrim(coalesce(p_claimed_role, '')), '');
+  band_role text; routing jsonb; deleg jsonb; can boolean; reason text;
+  def public.pmo_stage_gate_definitions%ROWTYPE; mode text := 'role';
+BEGIN
+  IF claimed IS NOT NULL AND NOT (rank_of ? claimed) THEN
+    RETURN jsonb_build_object('basis', 'live', 'actor_role', derived, 'claimed_role', claimed,
+      'can_approve', false, 'reason_code', 'unknown_role', 'type', public.pmo_type());
+  END IF;
+  IF claimed IS NOT NULL AND (rank_of ->> claimed)::int > (rank_of ->> derived)::int THEN
+    RETURN jsonb_build_object('basis', 'live', 'actor_role', derived, 'claimed_role', claimed,
+      'can_approve', false, 'reason_code', 'delegation_role_above_actor',
+      'required_role', derived, 'type', public.pmo_type());
+  END IF;
+  IF to_regprocedure('public.pmo_can_approve(text,numeric,text)') IS NULL THEN
+    RETURN jsonb_build_object('basis', 'unavailable_until_3865', 'actor_role', derived,
+      'claimed_role', claimed, 'can_approve', NULL, 'type', public.pmo_type());
+  END IF;
+  SELECT * INTO def FROM public.pmo_stage_gate_definitions WHERE gate_key = p_gate_key AND is_active;
+  IF def.quorum_policy_id IS NOT NULL AND public.advanced_ops_enabled('approval_quorum')
+     AND EXISTS (SELECT 1 FROM public.approval_quorum_policies
+                 WHERE id = def.quorum_policy_id AND is_active) THEN
+    mode := 'quorum';
+  END IF;
+  EXECUTE 'SELECT public.pmo_can_approve($1, NULL, NULL)' INTO routing USING derived;
+  band_role := coalesce(claimed, CASE WHEN derived = 'system_admin' THEN 'portfolio_board' ELSE derived END);
+  IF p_amount IS NULL THEN
+    deleg := jsonb_build_object('enforced', false, 'allowed', true, 'reason_code', 'no_amount');
+  ELSE
+    EXECUTE 'SELECT public.pmo_delegation_check($1, $2, $3)' INTO deleg
+      USING band_role, p_amount, p_currency;
+  END IF;
+  -- In quorum mode the collective approval (judged by the quorum evaluation in
+  -- the decide door) satisfies routing; one voter's own role does not block it.
+  can := (mode = 'quorum' OR coalesce((routing ->> 'can_approve')::boolean, false))
+     AND coalesce((deleg ->> 'allowed')::boolean, false);
+  reason := CASE WHEN mode <> 'quorum' AND NOT coalesce((routing ->> 'can_approve')::boolean, false)
+                   THEN coalesce(routing ->> 'reason_code', 'routing')
+                 WHEN NOT coalesce((deleg ->> 'allowed')::boolean, false)
+                   THEN coalesce(deleg ->> 'reason_code', 'delegation')
+                 ELSE 'ok' END;
+  RETURN routing || jsonb_build_object('basis', 'live', 'mode', mode, 'actor_role', derived,
+    'claimed_role', claimed, 'band_role', band_role, 'can_approve', can,
+    'delegation', deleg, 'reason_code', reason,
+    'required_role', CASE WHEN (deleg ->> 'required_role') IS NOT NULL
+                            AND coalesce((rank_of ->> (deleg ->> 'required_role'))::int, 0)
+                              > coalesce((rank_of ->> (routing ->> 'required_role'))::int, 0)
+                          THEN deleg ->> 'required_role' ELSE routing ->> 'required_role' END);
+END $$;
+
 -- Who may decide a gate, under the live PMO type. System Admins always decide. A gate with an
 -- attached quorum policy is decided by its voters while the approval_quorum area is on. Under
 -- Strategic the portfolio gates stay with System Admins. Under Supportive the owner of the linked
@@ -548,7 +641,9 @@ BEGIN
     SELECT * INTO pol FROM public.approval_quorum_policies WHERE id = def.quorum_policy_id AND is_active;
     IF FOUND THEN RETURN actor = ANY (pol.eligible_user_ids); END IF;
   END IF;
-  IF t = 'strategic' AND def.portfolio_gate THEN RETURN false; END IF;
+  -- Strategic routes every gate to the portfolio board: a settings admin (pmo)
+  -- does not decide; only a System Admin fallback or an attached quorum does.
+  IF t = 'strategic' THEN RETURN false; END IF;
   IF t = 'supportive' AND p_goal_id IS NOT NULL THEN
     IF EXISTS (SELECT 1 FROM public.goals WHERE id = p_goal_id AND owner_user_id = actor) THEN RETURN true; END IF;
   END IF;
@@ -558,7 +653,7 @@ END $$;
 
 -- The decision rights for one gate, in words, with the quorum policy and its voters when one is
 -- attached, and whether the caller may decide.
-CREATE OR REPLACE FUNCTION public.pmo_gate_deciders(p_gate_key text, p_subject_kind text, p_subject_id uuid, p_goal_id uuid DEFAULT NULL)
+CREATE OR REPLACE FUNCTION public.pmo_gate_deciders(p_gate_key text, p_subject_kind text, p_subject_id uuid, p_goal_id uuid DEFAULT NULL, p_amount numeric DEFAULT NULL, p_currency text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE def public.pmo_stage_gate_definitions%ROWTYPE;
   pol public.approval_quorum_policies%ROWTYPE;
@@ -579,9 +674,9 @@ BEGIN
     END IF;
   END IF;
   IF mode = 'role' THEN
-    IF t = 'strategic' AND def.portfolio_gate THEN
-      rule_en := 'Only a System Admin decides a portfolio gate under Strategic.';
-      rule_ar := 'لا يقرر بوابة المحفظة في النوع الاستراتيجي إلا مدير النظام.';
+    IF t = 'strategic' THEN
+      rule_en := 'The portfolio board decides under Strategic (a System Admin is the fallback).';
+      rule_ar := 'يقرر مجلس المحفظة في النوع الاستراتيجي، ومدير النظام هو البديل.';
     ELSIF t = 'supportive' AND p_goal_id IS NOT NULL THEN
       rule_en := 'The owner of the linked goal decides, or a settings admin. Exit evidence is guidance under Supportive.';
       rule_ar := 'يقرر مالك الهدف المرتبط، أو مدير الإعدادات. أدلة الخروج إرشادية في النوع الداعم.';
@@ -601,7 +696,8 @@ BEGIN
     'quorum_policy_id', def.quorum_policy_id,
     'quorum_subject_id', public.pmo_gate_quorum_subject(p_gate_key, p_subject_kind, p_subject_id),
     'rule_en', rule_en, 'rule_ar', rule_ar,
-    'can_decide', public.pmo_gate_can_decide(p_gate_key, p_subject_kind, p_subject_id, p_goal_id))
+    'can_decide', public.pmo_gate_can_decide(p_gate_key, p_subject_kind, p_subject_id, p_goal_id),
+    'can_approve', public.pmo_gate_can_approve(p_gate_key, p_goal_id, p_amount, p_currency, NULL))
     || CASE WHEN mode = 'quorum'
       THEN jsonb_build_object('eligible_user_ids', to_jsonb(pol.eligible_user_ids))
       ELSE '{}'::jsonb END;
@@ -631,7 +727,10 @@ DECLARE actor uuid := public.app_actor();
   def public.pmo_stage_gate_definitions%ROWTYPE;
   pol public.approval_quorum_policies%ROWTYPE;
   t text := public.pmo_type();
-  round int; missing text[]; qeval jsonb; branch jsonb; recipients uuid[];
+  round int; missing text[]; qeval jsonb; branch jsonb; recipients uuid[]; canapp jsonb;
+  amt numeric := coalesce(nullif(p_body ->> 'amount', '')::numeric, nullif(ev ->> 'amount', '')::numeric);
+  cur text := coalesce(nullif(p_body ->> 'currency', ''), nullif(ev ->> 'currency', ''));
+  claimed text := coalesce(nullif(p_body ->> 'delegation_role', ''), nullif(ev ->> 'delegation_role', ''));
   r public.pmo_stage_gate_decisions%ROWTYPE;
 BEGIN
   IF actor IS NULL THEN
@@ -691,18 +790,21 @@ BEGIN
     IF array_length(missing, 1) > 0 THEN
       RAISE EXCEPTION 'missing exit evidence: %', array_to_string(missing, ', ') USING ERRCODE = 'check_violation'; END IF;
   END IF;
-  -- P5: governance limits on a 'go' (guarded; OFF by default in #3865, absent door = no check).
+  -- P5 + can_approve: routing by live type and the delegation band, through
+  -- pmo_gate_can_approve (the #3865 door). A claimed delegation_role above the
+  -- caller's derived role is refused even while limits are OFF; the band
+  -- itself is enforced only while the governance limits are ON (OFF default).
+  canapp := public.pmo_gate_can_approve(k, gid, amt, cur, claimed);
+  IF dec = 'go' AND canapp ->> 'basis' = 'live'
+     AND NOT coalesce((canapp ->> 'can_approve')::boolean, false)
+     AND (canapp ->> 'reason_code' IN ('delegation_role_above_actor', 'unknown_role', 'routing')
+          OR coalesce((canapp -> 'delegation' ->> 'enforced')::boolean, false)) THEN
+    RAISE EXCEPTION 'can_approve: % requires %', canapp ->> 'reason_code', canapp ->> 'required_role'
+      USING ERRCODE = 'check_violation';
+  END IF;
   IF dec = 'go' AND to_regprocedure('public.pmo_delegation_check(text,numeric,text)') IS NOT NULL THEN
     DECLARE chk jsonb; m text; dev numeric;
     BEGIN
-      IF (ev ->> 'amount') IS NOT NULL THEN
-        EXECUTE 'SELECT public.pmo_delegation_check($1, $2, $3)' INTO chk
-          USING coalesce(ev ->> 'delegation_role', 'project_manager'), (ev ->> 'amount')::numeric, ev ->> 'currency';
-        IF coalesce((chk ->> 'enforced')::boolean, false) AND NOT coalesce((chk ->> 'allowed')::boolean, false) THEN
-          RAISE EXCEPTION 'delegation limit: % requires %', chk ->> 'reason_code', chk ->> 'required_role'
-            USING ERRCODE = 'check_violation';
-        END IF;
-      END IF;
       FOREACH m IN ARRAY ARRAY['cost_pct','schedule_days','scope_pct','benefit_pct'] LOOP
         dev := (ev ->> (CASE m WHEN 'cost_pct' THEN 'cost_deviation_pct' WHEN 'schedule_days' THEN 'schedule_deviation_days'
                                WHEN 'scope_pct' THEN 'scope_deviation_pct' ELSE 'benefit_deviation_pct' END))::numeric;
@@ -745,7 +847,8 @@ BEGIN
   VALUES (k, sk, sid, round, dec, gid, actor, note, ev, qeval) RETURNING * INTO r;
   PERFORM public.log_audit_write('pmo_stage_gate_decide', 'stage_gate_decision', r.id::text, NULL,
     jsonb_build_object('gate_key', k, 'decision', dec, 'subject_kind', sk, 'subject_id', sid,
-      'round', round, 'goal_id', gid, 'type', t), note);
+      'round', round, 'goal_id', gid, 'type', t, 'amount', amt, 'currency', cur,
+      'can_approve', canapp, 'quorum_state', branch ->> 'state'), note);
   -- The decision reaches the authorized people through the one notification engine (4919), with
   -- title dedupe: the System Admins, the linked goal owner and the attached quorum voters, except
   -- the decider. Personal preferences and mandatory-kind rules stay with the notification gate.
@@ -770,7 +873,8 @@ BEGIN
         'gate-decision:' || r.id::text;
   END IF;
   RETURN jsonb_build_object('decision', public.pmo_stage_gate_decision_json(r),
-    'state', public.pmo_stage_gate_state(sk, sid), 'quorum_evaluation', qeval);
+    'state', public.pmo_stage_gate_state(sk, sid), 'quorum_evaluation', qeval,
+    'can_approve', canapp);
 END $$;
 
 -- The gate state of a project or a site: the live type, the status (in_flight, held, killed or
@@ -915,7 +1019,8 @@ BEGIN
     'pmo_stage_gate_definitions_json()', 'pmo_maturity_levels_json()',
     'pmo_settings_json()', 'admin_save_pmo_settings(jsonb,text,integer)', 'admin_set_pmo_maturity(integer,text,integer)',
     'pmo_stage_gate_definition_save(jsonb)', 'pmo_gate_can_decide(text,text,uuid,uuid)',
-    'pmo_gate_deciders(text,text,uuid,uuid)', 'pmo_stage_gate_decide(jsonb)',
+    'pmo_gate_actor_role(text,uuid)', 'pmo_gate_can_approve(text,uuid,numeric,text,text)',
+    'pmo_gate_deciders(text,text,uuid,uuid,numeric,text)', 'pmo_stage_gate_decide(jsonb)',
     'pmo_stage_gate_state(text,uuid)', 'pmo_stage_gate_decisions_json(text,uuid)',
     'pmo_maturity_json(text,uuid)', 'pmo_maturity_assess(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -928,7 +1033,9 @@ BEGIN
       admin_set_pmo_maturity(integer, text, integer), pmo_stage_gate_definition_save(jsonb),
       pmo_stage_gate_definitions_json(), pmo_maturity_levels_json(),
       pmo_stage_gate_decision_json(pmo_stage_gate_decisions),
-      pmo_gate_can_decide(text, text, uuid, uuid), pmo_gate_deciders(text, text, uuid, uuid),
+      pmo_gate_can_decide(text, text, uuid, uuid), pmo_gate_actor_role(text, uuid),
+      pmo_gate_can_approve(text, uuid, numeric, text, text),
+      pmo_gate_deciders(text, text, uuid, uuid, numeric, text),
       pmo_stage_gate_decide(jsonb), pmo_stage_gate_state(text, uuid),
       pmo_stage_gate_decisions_json(text, uuid), pmo_maturity_json(text, uuid),
       pmo_maturity_assess(jsonb) TO pmis_app;

@@ -42,11 +42,11 @@ ladder of 1–5 has an editable target (default 3).
 | --- | --- |
 | Any gate, any type | A System Admin |
 | Gate with an attached quorum policy, while the `approval_quorum` area is on | The policy's eligible voters (a System Admin may also vote) |
-| Strategic, portfolio gate (idea, business case, closure) | A System Admin only |
+| Strategic (every gate) | The portfolio board (attached quorum), or a System Admin fallback; a settings admin does not decide |
 | Supportive, with a linked goal | The goal owner, or a settings admin |
 | Controlling | A settings admin approves (all regions); compliance evidence is mandatory and a passed gate is locked |
 | Directive | A settings admin decides and manages directly (all regions); a passed gate may be held or recycled to reopen it |
-| Strategic non-portfolio, Supportive without a goal | A settings admin (all regions) |
+| Supportive without a goal | A settings admin (all regions) |
 
 Under Supportive, exit evidence is guidance: a `go` needs the entry evidence and a note, and the
 exit evidence may follow. In every other type a `go` without the full exit evidence is refused.
@@ -55,7 +55,14 @@ exit evidence may follow. In every other type a `go` without the full exit evide
 mode (`quorum` or `role`), the policy and its eligible voters when one is attached, the
 gate-scoped `quorum_subject_id` votes are cast against (so an approval earned at one gate never
 carries to another gate of the same subject), and whether the caller may decide. The gate state
-carries the same `quorum_subject_id` per gate, next to `next_round`.
+carries the same `quorum_subject_id` per gate, next to `next_round`. It also returns
+`can_approve` (optional `amount`/`currency` query): routing by the live type plus the financial
+delegation band, through the one PMO-type door (`pmo_can_approve`, #3865), judged on the caller's
+server-derived role (System Admin, supportive goal owner = `project_manager`, settings admin =
+`pmo`, quorum = the collective required role). A decision may name `amount`, `currency` and a
+claimed `delegation_role`; a claim above the derived role is refused, the band is enforced only
+while the governance limits are on (off by default), and the result is audited with the decision.
+While #3865 is unmerged `can_approve.basis` is `unavailable_until_3865` and the value is null.
 
 A recorded decision is delivered through the unified notification engine (`notify_emit`, migration
 4919, title dedupe, kind `pmo_stage_gate_decided`) to the System Admins, the linked goal owner and

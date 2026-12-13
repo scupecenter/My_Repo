@@ -335,6 +335,13 @@ describe('pmo stage gates (migration 9795)', () => {
       const controllingRights = await api.call('get',
         `/pmo/stage-gates/decision-rights?gate_key=idea&subject_kind=site&subject_id=${tSite.id}`);
       expect(controllingRights.body.type).toBe('controlling');
+      // can_approve rides decision-rights: live through the #3865 door when it
+      // is merged, explicitly unavailable (never invented) before that.
+      expect(['live', 'unavailable_until_3865']).toContain(controllingRights.body.can_approve.basis);
+      if (controllingRights.body.can_approve.basis === 'live') {
+        expect(controllingRights.body.can_approve).toMatchObject(
+          { type: 'controlling', can_approve: true, required_role: 'pmo', actor_role: 'system_admin' });
+      }
       expect((await api.call('post', '/pmo/stage-gates/decisions', {
         gate_key: 'idea', subject_kind: 'site', subject_id: tSite.id, decision: 'hold',
         note: 'locked under controlling', evidence: EVIDENCE('idea', ['problem_statement', 'sponsor_named']),
@@ -370,6 +377,41 @@ describe('pmo stage gates (migration 9795)', () => {
         `SELECT count(*)::int AS n FROM public.notifications WHERE user_id = $1 AND kind = 'pmo_stage_gate_decided'`,
         [viewer.user.id]);
       expect(notices.rows[0].n).toBeGreaterThanOrEqual(1);
+      // Strategic routes to the portfolio board: rights name the board, and a
+      // plain viewer (not board, not quorum, not admin) cannot decide.
+      await setType('strategic');
+      const strategicRights = await api.call('get',
+        `/pmo/stage-gates/decision-rights?gate_key=plan&subject_kind=site&subject_id=${tSite.id}&amount=100&currency=LYD`);
+      expect(strategicRights.body.type).toBe('strategic');
+      expect(strategicRights.body.rule_en).toContain('portfolio board');
+      if (strategicRights.body.can_approve.basis === 'live') {
+        expect(strategicRights.body.can_approve).toMatchObject(
+          { type: 'strategic', required_role: 'portfolio_board', compliance_mandatory: true });
+      }
+      expect((await viewerApi.call('post', '/pmo/stage-gates/decisions', {
+        gate_key: 'plan', subject_kind: 'site', subject_id: tSite.id, decision: 'go',
+        note: 'viewer under strategic',
+        evidence: EVIDENCE('plan', ['plan_draft', 'schedule_baseline', 'budget_baseline', 'plan_approved', 'resources_committed']),
+      })).status).toBe(403);
+      // A claimed delegation_role above the caller's real role is refused:
+      // the supportive goal owner (project_manager) cannot claim the board band.
+      await setType('supportive');
+      const spoofSite = await makeSite(db);
+      const spoof = await viewerApi.call('post', '/pmo/stage-gates/decisions', {
+        gate_key: 'idea', subject_kind: 'site', subject_id: spoofSite.id, decision: 'go',
+        goal_id: viewerGoal.id, note: 'claiming a higher band',
+        amount: 10, currency: 'LYD', delegation_role: 'portfolio_board',
+        evidence: EVIDENCE('idea', ['problem_statement', 'sponsor_named']),
+      });
+      expect(spoof.status).toBe(422);
+      const honest = await viewerApi.call('post', '/pmo/stage-gates/decisions', {
+        gate_key: 'idea', subject_kind: 'site', subject_id: spoofSite.id, decision: 'go',
+        goal_id: viewerGoal.id, note: 'own band, supportive guidance',
+        amount: 10, currency: 'LYD', delegation_role: 'project_manager',
+        evidence: EVIDENCE('idea', ['problem_statement', 'sponsor_named']),
+      });
+      expect(honest.status, JSON.stringify(honest.body)).toBe(200);
+      expect(honest.body.can_approve.actor_role).toBe('project_manager');
       await setType('controlling');
       expect((await api.call('post', '/pmo/stage-gates/decisions', {
         gate_key: 'plan', subject_kind: 'site', subject_id: tSite.id, decision: 'go',

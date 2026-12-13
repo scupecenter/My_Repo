@@ -10483,7 +10483,13 @@
     "decision_saved": "سُجّل القرار.",
     "cannot_decide": "لا يمكنك اتخاذ قرار هذه البوابة.",
     "decision_log": "سجل القرارات",
-    "log_empty": "لا قرارات مسجلة بعد."
+    "log_empty": "لا قرارات مسجلة بعد.",
+    "amount": "المبلغ (فحص التفويض)",
+    "currency": "العملة",
+    "can_approve": "يمكن الاعتماد: {{state}} · الدور المطلوب {{role}} · {{reason}}",
+    "can_approve_yes": "نعم",
+    "can_approve_no": "لا",
+    "can_approve_unavailable": "غير متاح بعد"
   },
     "docReview": {
     "title": "مراجعة المستند",

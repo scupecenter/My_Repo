@@ -39,6 +39,11 @@ const decisionBody = z.object({
   goal_id: uuid.nullable().optional(),
   note: z.string().trim().min(3).max(2000),
   evidence: z.record(z.string(), z.unknown()).optional(),
+  // can_approve inputs (#3865 door): amount/currency judge the delegation band;
+  // delegation_role is a claim the database refuses above the caller's real role.
+  amount: z.number().min(0).max(1_000_000_000_000).nullable().optional(),
+  currency: z.string().trim().regex(/^[A-Z]{3}$/).nullable().optional(),
+  delegation_role: z.enum(['project_manager', 'programme_manager', 'pmo', 'portfolio_board']).nullable().optional(),
 }).strict();
 const assessBody = z.object({
   subject_kind: subjectKind,
@@ -125,14 +130,18 @@ export class PmoStageGatesService {
     return this.call(Prisma.sql`SELECT pmo_stage_gate_decisions_json(${k}::text, ${s}::uuid) AS j`);
   }
 
-  async decisionRights(auth: AuthContext, gate: string, kind: string, id: string, goal?: string) {
+  async decisionRights(auth: AuthContext, gate: string, kind: string, id: string, goal?: string,
+    amount?: string, currency?: string) {
     await this.access.requireModuleView(auth, 'dashboard');
     const g = gate.trim();
     const k = parse(subjectKind, kind);
     const s = parse(uuid, id);
     const gid = goal ? parse(uuid, goal) : null;
+    const amt = amount === undefined || amount === '' ? null
+      : parse(z.coerce.number().min(0).max(1_000_000_000_000), amount);
+    const cur = currency ? parse(z.string().trim().regex(/^[A-Z]{3}$/), currency) : null;
     return this.call(Prisma.sql`SELECT pmo_gate_deciders(
-      ${g}::text, ${k}::text, ${s}::uuid, ${gid}::uuid) AS j`);
+      ${g}::text, ${k}::text, ${s}::uuid, ${gid}::uuid, ${amt}::numeric, ${cur}::text) AS j`);
   }
 
   async getMaturity(auth: AuthContext, kind: string, id: string) {

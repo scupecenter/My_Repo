@@ -35,6 +35,9 @@ export function PmoGates() {
   const [decision, setDecision] = useState<(typeof DECISIONS)[number]>('go');
   const [note, setNote] = useState('');
   const [evidence, setEvidence] = useState<Record<string, boolean>>({});
+  const [amount, setAmount] = useState('');
+  const [currency, setCurrency] = useState('LYD');
+  const amountNum = amount.trim() === '' ? undefined : Number(amount);
 
   const state = useStageGateState(applied?.kind ?? 'project', applied?.id ?? '', !!applied);
   const log = useStageGateDecisions(applied?.kind ?? 'project', applied?.id ?? '', !!applied);
@@ -43,7 +46,9 @@ export function PmoGates() {
     ?? gates.find((g) => g.gate_key === state.data?.current_gate_key) ?? gates[0];
   const rights = useStageGateDecisionRights(
     selectedGate?.gate_key ?? '', applied?.kind ?? 'project', applied?.id ?? '', undefined,
-    !!applied && !!selectedGate);
+    !!applied && !!selectedGate,
+    amountNum !== undefined && Number.isFinite(amountNum) && amountNum >= 0 ? amountNum : undefined,
+    currency);
   const decide = useDecideStageGate();
   const decisions = useMemo(() => sortDecisionLog(log.data ?? state.data?.decisions ?? []),
     [log.data, state.data]);
@@ -57,6 +62,8 @@ export function PmoGates() {
     decide.mutate({
       gate_key: selectedGate.gate_key, subject_kind: applied.kind, subject_id: applied.id,
       decision, note: note.trim(),
+      amount: amountNum !== undefined && Number.isFinite(amountNum) && amountNum >= 0 ? amountNum : null,
+      currency: amountNum !== undefined ? currency : null,
       evidence: Object.fromEntries(Object.entries(evidence).filter(([, v]) => v)),
     }, {
       onSuccess: () => { toast(t('stageGates.decision_saved')); setNote(''); setEvidence({}); },
@@ -123,6 +130,18 @@ export function PmoGates() {
               <p className="text-sm text-mute" data-testid="pmo-gates-rights">
                 {(ar && rights.data.rule_ar) || rights.data.rule_en}
                 {!rights.data.can_decide && <> · {t('stageGates.cannot_decide')}</>}
+                {rights.data.can_approve && (
+                  <span className="block" data-testid="pmo-gates-can-approve">
+                    {t('stageGates.can_approve', {
+                      state: rights.data.can_approve.can_approve === null
+                        ? t('stageGates.can_approve_unavailable')
+                        : rights.data.can_approve.can_approve
+                          ? t('stageGates.can_approve_yes') : t('stageGates.can_approve_no'),
+                      role: rights.data.can_approve.required_role ?? '—',
+                      reason: rights.data.can_approve.reason_code ?? '—',
+                    })}
+                  </span>
+                )}
               </p>
             )}
             <div className="flex flex-wrap gap-2">
@@ -158,6 +177,18 @@ export function PmoGates() {
                 ))}
               </fieldset>
             )}
+            <div className="flex flex-wrap gap-2">
+              <label className="block text-sm">
+                {t('stageGates.amount')}
+                <input type="number" min={0} className="input mt-1 block" data-testid="pmo-gates-amount"
+                  value={amount} onChange={(e) => setAmount(e.target.value)} />
+              </label>
+              <label className="block text-sm">
+                {t('stageGates.currency')}
+                <input className="input mt-1 block" data-testid="pmo-gates-currency" maxLength={3}
+                  value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
+              </label>
+            </div>
             <label className="block text-sm">
               {t('stageGates.reason')}
               <textarea className="input mt-1 w-full" data-testid="pmo-gates-note" value={note}

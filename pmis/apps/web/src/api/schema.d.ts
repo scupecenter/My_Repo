@@ -21562,11 +21562,36 @@ export interface components {
             evidence?: {
                 [key: string]: unknown;
             };
+            amount?: number | null;
+            currency?: string | null;
+            /** @enum {string} */
+            delegation_role?: "project_manager" | "programme_manager" | "pmo" | "portfolio_board" | null;
+        };
+        StageGateCanApprove: {
+            /** @enum {string} */
+            basis?: "live" | "unavailable_until_3865";
+            /** @enum {string} */
+            mode?: "quorum" | "role";
+            type?: string | null;
+            actor_role?: string;
+            claimed_role?: string | null;
+            band_role?: string;
+            can_approve?: boolean | null;
+            required_role?: string | null;
+            compliance_mandatory?: boolean;
+            direct_management?: boolean;
+            fallback_used?: boolean;
+            second_approver_required?: boolean;
+            reason_code?: string;
+            delegation?: {
+                [key: string]: unknown;
+            };
         };
         StageGateDecisionResult: {
             decision: components["schemas"]["StageGateDecision"];
             state: components["schemas"]["StageGateState"];
             quorum_evaluation?: Record<string, never> | null;
+            can_approve?: components["schemas"]["StageGateCanApprove"];
         };
         /** @description 0.15.9906. Who may decide a gate under the live PMO type (migration 9795). */
         StageGateDecisionRights: {
@@ -21592,6 +21617,7 @@ export interface components {
             rule_en: string;
             rule_ar: string;
             can_decide: boolean;
+            can_approve?: components["schemas"]["StageGateCanApprove"];
         };
         /** @description 0.15.9906. The gate state of a project or a site (migration 9795). */
         StageGateState: {
@@ -39314,6 +39340,8 @@ export interface operations {
                 subject_kind: "project" | "site";
                 subject_id: string;
                 goal_id?: string;
+                amount?: number;
+                currency?: string;
             };
             header?: never;
             path?: never;

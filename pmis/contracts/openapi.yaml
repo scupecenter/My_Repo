@@ -5137,6 +5137,8 @@ paths:
       - {name: subject_kind, in: query, required: true, schema: {type: string, enum: [project, site]}}
       - {name: subject_id, in: query, required: true, schema: {type: string, format: uuid}}
       - {name: goal_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: amount, in: query, required: false, schema: {type: number, minimum: 0}, description: 'Amount judged against the financial delegation band by can_approve.'}
+      - {name: currency, in: query, required: false, schema: {type: string, pattern: '^[A-Z]{3}$'}}
       responses:
         '200':
           description: The decision rights.
@@ -32463,6 +32465,27 @@ components:
         goal_id: {type: [string, 'null'], format: uuid}
         note: {type: string}
         evidence: {type: object, additionalProperties: true}
+        amount: {type: [number, 'null'], minimum: 0, description: 'Judged against the delegation band; a claimed delegation_role above the caller derived role is refused.'}
+        currency: {type: [string, 'null'], pattern: '^[A-Z]{3}$'}
+        delegation_role: {type: [string, 'null'], enum: [project_manager, programme_manager, pmo, portfolio_board, null]}
+    StageGateCanApprove:
+      type: object
+      description: can_approve through the PMO type door (routing by live type + delegation band); basis unavailable_until_3865 and can_approve null while that carrier is unmerged.
+      properties:
+        basis: {type: string, enum: [live, unavailable_until_3865]}
+        mode: {type: string, enum: [quorum, role]}
+        type: {type: [string, 'null']}
+        actor_role: {type: string}
+        claimed_role: {type: [string, 'null']}
+        band_role: {type: string}
+        can_approve: {type: [boolean, 'null']}
+        required_role: {type: [string, 'null']}
+        compliance_mandatory: {type: boolean}
+        direct_management: {type: boolean}
+        fallback_used: {type: boolean}
+        second_approver_required: {type: boolean}
+        reason_code: {type: string}
+        delegation: {type: object, additionalProperties: true}
     StageGateDecisionResult:
       type: object
       required: [decision, state]
@@ -32470,6 +32493,7 @@ components:
         decision: {$ref: '#/components/schemas/StageGateDecision'}
         state: {$ref: '#/components/schemas/StageGateState'}
         quorum_evaluation: {type: [object, 'null'], additionalProperties: true}
+        can_approve: {$ref: '#/components/schemas/StageGateCanApprove'}
     StageGateDecisionRights:
       type: object
       description: 0.15.9906. Who may decide a gate under the live PMO type (migration 9795).
@@ -32487,6 +32511,7 @@ components:
         rule_en: {type: string}
         rule_ar: {type: string}
         can_decide: {type: boolean}
+        can_approve: {$ref: '#/components/schemas/StageGateCanApprove'}
     StageGateState:
       type: object
       description: 0.15.9906. The gate state of a project or a site (migration 9795).

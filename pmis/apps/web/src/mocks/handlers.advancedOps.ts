@@ -100,7 +100,8 @@ const stageGatesHandlers = [
       type: 'controlling', mode: 'role', quorum_policy_id: null,
       quorum_subject_id: '00000000-0000-4000-8000-000000000000',
       rule_en: 'A settings admin approves. Compliance evidence is mandatory and a passed gate is locked.',
-      rule_ar: 'يعتمد مدير الإعدادات. أدلة الامتثال إلزامية والبوابة المجتازة مقفلة.', can_decide: true });
+      rule_ar: 'يعتمد مدير الإعدادات. أدلة الامتثال إلزامية والبوابة المجتازة مقفلة.', can_decide: true,
+      can_approve: { basis: 'live', mode: 'role', actor_role: 'system_admin', can_approve: true, required_role: 'pmo', reason_code: 'ok' } });
   }),
   http.get(`${B}/pmo/stage-gates/maturity`, ({ request }) => {
     const u = new URL(request.url);

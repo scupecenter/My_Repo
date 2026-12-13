@@ -10383,7 +10383,13 @@
     "decision_saved": "Decision recorded.",
     "cannot_decide": "You cannot decide this gate.",
     "decision_log": "Decision log",
-    "log_empty": "No decisions recorded yet."
+    "log_empty": "No decisions recorded yet.",
+    "amount": "Amount (delegation check)",
+    "currency": "Currency",
+    "can_approve": "Can approve: {{state}} · required role {{role}} · {{reason}}",
+    "can_approve_yes": "yes",
+    "can_approve_no": "no",
+    "can_approve_unavailable": "not available yet"
   },
     "docReview": {
     "title": "Document review",
