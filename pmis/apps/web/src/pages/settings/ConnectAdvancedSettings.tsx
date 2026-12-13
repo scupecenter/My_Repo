@@ -46,7 +46,8 @@ export function ConnectAdvancedSettings() {
   const [open, setOpen] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="connect-advanced-loading" />;
   const cur = q.data;
-  const { updated_at: _u, updated_by: _b, version: _v, can_edit: _c, ...base } = cur;
+  const { updated_at, updated_by, version, can_edit, ...base } = cur;
+  void updated_at; void updated_by; void version; void can_edit;
   const v: ConnectAdvanced = draft ?? base;
   const dirty = JSON.stringify(v) !== JSON.stringify(base);
   const ro = !cur.can_edit;
