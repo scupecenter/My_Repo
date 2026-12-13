@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** The sealed dormant SMTP/VAPID store (migration 9624): entered in Settings, OFF by default, secret write-only
+/** The sealed dormant SMTP/VAPID store (migration 9636): entered in Settings, OFF by default, secret write-only
  * (has_secret only). Saving never activates SMTP/VAPID/JOBS; effective_enabled stays false while the gate stands. */
 export interface TransportSetting {
   channel: 'smtp' | 'vapid';

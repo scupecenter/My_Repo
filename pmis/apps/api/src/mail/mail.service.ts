@@ -186,7 +186,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     };
   }
 
-  /** The sealed dormant SMTP store (migration 9624): entered in Settings, OFF by default, never activates mail. */
+  /** The sealed dormant SMTP store (migration 9636): entered in Settings, OFF by default, never activates mail. */
   transport() { return getTransport(this.db, 'smtp'); }
   saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'smtp', raw); }
 

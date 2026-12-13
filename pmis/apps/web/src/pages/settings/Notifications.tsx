@@ -12,9 +12,12 @@ import { FieldErr } from './Calendar';
 import { QueryFallback } from '@/components/States';
 import { NotificationEscalationCard } from '@/components/NotificationEscalationCard';
 import { NotificationPersonalCard } from '@/components/NotificationPersonalCard';
+import { DueDatesTab } from './DueDatesTab';
+import { DueDateEscalationPanel } from './DueDateEscalationPanel';
 import { InlinePanel } from '@/components/InlinePanel';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { useMe } from '@/api/hooks';
+import { useOutboundChannels } from '@/api/channels';
 import { isAdmin } from '@/lib/perm';
 
 type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; follow: boolean; work_days: number[]; thresholds: Record<keyof NotificationThresholds, number | ''>; matrix: NotificationPolicyRow[] };
@@ -92,7 +95,10 @@ function NotificationsModuleCard() {
 export function Notifications() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const pol = usePolicy(), cat = useCatalogue(), save = useSetPolicy();
+  const pol = usePolicy(), cat = useCatalogue(), save = useSetPolicy(), chq = useOutboundChannels();
+  const customCols = (chq.data?.channels ?? []).filter((c) => c.channel.startsWith('custom_'));
+  const customLabel = (c: (typeof customCols)[number]) => (arLabel(c) || c.channel);
+  const arLabel = (c: (typeof customCols)[number]) => (i18n.language === 'ar' ? c.definition?.label_ar : c.definition?.label_en);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
   if (!pol.data || !cat.data) return <QueryFallback queries={[pol, cat]} testid="np-loading" />;
@@ -145,11 +151,11 @@ export function Notifications() {
         <h2 className="mb-2 font-bold">{t('np.matrix')}</h2>
         {matrixErrs.length > 0 && <ul role="alert" className="mb-2 text-xs text-lateInk" data-testid="np-matrix-errors">{matrixErrs.map(([k, c]) => <li key={k}>{k}: {t(`fieldError.${c}`, { defaultValue: c })}</li>)}</ul>}
         <table className="w-full text-sm">
-          <thead className="text-mute"><tr><th className="p-2 text-start">{t('np.type')}</th><th className="p-2 text-start">{t('np.record')}</th>{MATRIX_CHANNELS.map((ch) => <th key={ch} className="p-2">{t(`np.ch_${ch}`)}</th>)}{p.columns.map((c) => <th key={c.id} className="p-2 text-start">{c.name}</th>)}</tr></thead>
+          <thead className="text-mute"><tr><th className="p-2 text-start">{t('np.type')}</th><th className="p-2 text-start">{t('np.record')}</th>{MATRIX_CHANNELS.map((ch) => <th key={ch} className="p-2">{t(`np.ch_${ch}`)}</th>)}{customCols.map((c) => <th key={c.channel} className="p-2" data-testid={`np-custom-col-${c.channel}`}>{customLabel(c)}</th>)}{p.columns.map((c) => <th key={c.id} className="p-2 text-start">{c.name}</th>)}</tr></thead>
           <tbody>
             {groups.map((g) => (
               <Fragment key={g}>
-                <tr className="bg-card2"><td colSpan={10 + p.columns.length} className="p-2 text-xs font-bold text-mute">{t(`np.cat_${g}`)}</td></tr>
+                <tr className="bg-card2"><td colSpan={10 + customCols.length + p.columns.length} className="p-2 text-xs font-bold text-mute">{t(`np.cat_${g}`)}</td></tr>
                 {cat.data.filter((c) => c.category === g).map((c) => {
                   const r = rowOf(c.code); if (!r) return null;
                   const lock = isLocked(c);
@@ -159,6 +165,8 @@ export function Notifications() {
                       <td className="p-2 text-xs text-mute" data-testid={`np-record-${c.code}`}>{ar ? recordOf(c.code).ar : recordOf(c.code).en}{recordOf(c.code).link && <span className="mono block" dir="ltr">{recordOf(c.code).link}</span>}</td>
                       {MATRIX_CHANNELS.map((ch) => (
                         <td key={ch} className="p-2 text-center"><input type="checkbox" aria-label={`${c.label_en} ${ch}`} data-testid={`np-ch-${c.code}-${ch}`} disabled={lock && !!c.default_channels[ch]} checked={r.channels[ch] ?? false} onChange={(e) => patchRow(c.code, (x) => ({ ...x, channels: { ...x.channels, [ch]: e.target.checked } }))} /></td>))}
+                      {customCols.map((cc) => (
+                        <td key={cc.channel} className="p-2 text-center"><input type="checkbox" aria-label={`${c.label_en} ${customLabel(cc)}`} data-testid={`np-ch-${c.code}-${cc.channel}`} disabled={lock} checked={(r.channels as Record<string, boolean>)[cc.channel] ?? false} onChange={(e) => patchRow(c.code, (x) => ({ ...x, channels: { ...x.channels, [cc.channel]: e.target.checked } as typeof x.channels }))} /></td>))}
                       {p.columns.map((col) => (
                         <td key={col.id} className="p-2">
                           {c.system_admins_only && col.kind !== 'group' ? <span className="text-mute">—</span>
@@ -175,6 +183,8 @@ export function Notifications() {
       </section>
       <NotificationPersonalCard />
       <NotificationEscalationCard />
+      <DueDatesTab />
+      <DueDateEscalationPanel />
       <div className="flex gap-2">
         <button className="btn btn-accent" data-testid="np-save" disabled={Object.keys(local).length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
         {draft && <button className="btn" onClick={() => setDraft(null)}>{t('common.cancel')}</button>}

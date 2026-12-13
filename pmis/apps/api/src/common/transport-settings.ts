@@ -8,7 +8,7 @@ import { problems } from './problem';
 import { parse } from './zod';
 
 /**
- * The sealed dormant store for the SMTP and VAPID settings (migration 9624). The admin enters the complete
+ * The sealed dormant store for the SMTP and VAPID settings (migration 9636). The admin enters the complete
  * values in Settings; the secret is sealed here (AES-256-GCM, the channel is the authenticated data, the
  * same pattern as outbound_channels.secret_enc) and never returned. Nothing is activated: both rows start
  * OFF, the runtime still reads SMTP/VAPID only from the server environment, and the stored choice takes
