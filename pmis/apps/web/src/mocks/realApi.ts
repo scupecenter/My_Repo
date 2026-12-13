@@ -372,6 +372,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/admin/notification-quiet-summary'],
   ['get', '/admin/notification-channel-failure'],
   ['put', '/admin/notification-channel-failure'],
+  ['get', '/admin/notification-alert-dedupe'],
+  ['put', '/admin/notification-alert-dedupe'],
   ['get', '/admin/notification-escalation'],
   ['put', '/admin/notification-escalation'],
   ['get', '/admin/web-push'],

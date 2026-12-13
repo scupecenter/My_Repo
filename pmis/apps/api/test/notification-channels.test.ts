@@ -495,3 +495,53 @@ describe("channel-failure feed settings (contract 0.15.9652, setting of 4038)", 
     }
   });
 });
+
+describe("alert dedupe/grouping (contract 0.15.9653, central notifications path)", () => {
+  it("is off by default, System Admin only, audited; when on it groups a read repeat but never urgent or escalation", async () => {
+    const user = await loggedIn(app, await makeUser(db));
+    expect((await user.call("get", "/admin/notification-alert-dedupe")).status).toBe(403);
+    const g = (await admin.call("get", "/admin/notification-alert-dedupe")).body;
+    expect(g).toMatchObject({ enabled: false, window_minutes: 60, grouping_keys: ["kind", "title", "link"], urgent_bypass: true });
+    expect(g.metrics.lost_escalation).toBe(0);
+    expect((await admin.call("put", "/admin/notification-alert-dedupe", { enabled: true }, { "If-Match": `"${g.version}"` })).status).toBe(422); // a reason is required
+    expect((await admin.call("put", "/admin/notification-alert-dedupe", { urgent_bypass: false, reason: "test bypass" }, { "If-Match": `"${g.version}"` })).status).toBe(422); // urgent/escalation always bypass
+    const u = await makeUser(db, { status: "active" });
+    const tag = Math.random().toString(36).slice(2);
+    const insert = async (kind: string, title: string, link: string) => {
+      const r = await db.query(`INSERT INTO notifications (user_id, channel, kind, title, link) VALUES ($1, 'in_app', $2, $3, $4) RETURNING id`, [u.id, kind, title, link]);
+      return (r.rows[0]?.id as string | undefined) ?? null;
+    };
+    const read = async (id: string) => { await db.query(`UPDATE notifications SET read_at = now() WHERE id = $1`, [id]); };
+    try {
+      const on = await admin.call("put", "/admin/notification-alert-dedupe",
+        { enabled: true, window_minutes: 60, grouping_keys: ["kind", "title", "link"], urgent_bypass: true, reason: "test grouping" },
+        { "If-Match": `"${g.version}"` });
+      expect(on.status).toBe(200);
+      const first = await insert("task_assigned", `Site down ${tag}`, `/sites/${tag}`);
+      expect(first).not.toBeNull();
+      await read(first!); // read: the 0583 exact-unread dedupe no longer applies, grouping still does
+      expect(await insert("task_assigned", `Site down ${tag}`, `/sites/${tag}`)).toBeNull();
+      expect((await db.query(`SELECT 1 FROM notification_decisions WHERE user_id = $1 AND reason = 'duplicate_grouped'`, [u.id])).rowCount).toBe(1);
+      const changed = await insert("task_assigned", `Site up ${tag}`, `/sites/${tag}`); // a state change is delivered
+      expect(changed).not.toBeNull();
+      await read(changed!);
+      const urgent1 = await insert("security_alert", `Urgent ${tag}`, `/sites/${tag}`);
+      const urgent2 = await insert("security_alert", `Urgent ${tag}`, `/sites/${tag}`);
+      expect([urgent1, urgent2]).not.toContain(null); // mandatory/urgent always bypasses
+      const esc1 = await insert("escalation_notice", `Escalated ${tag}`, `/sites/${tag}`);
+      await read(esc1!);
+      const esc2 = await insert("escalation_notice", `Escalated ${tag}`, `/sites/${tag}`);
+      expect([esc1, esc2]).not.toContain(null); // required escalation is never grouped away
+      const after = (await admin.call("get", "/admin/notification-alert-dedupe")).body;
+      expect(after.metrics.grouped).toBeGreaterThanOrEqual(1);
+      expect(after.metrics.escalation_grouped).toBe(0);
+      expect(after.metrics.lost_escalation).toBe(0);
+      expect((await db.query(`SELECT 1 FROM audit_log WHERE action = 'notification_alert_dedupe_update'`)).rowCount).toBeGreaterThan(0);
+    } finally {
+      const cur = (await admin.call("get", "/admin/notification-alert-dedupe")).body;
+      await admin.call("put", "/admin/notification-alert-dedupe",
+        { enabled: false, window_minutes: 60, grouping_keys: ["kind", "title", "link"], urgent_bypass: true, reason: "restore defaults" },
+        { "If-Match": `"${cur.version}"` });
+    }
+  });
+});

@@ -16,7 +16,7 @@ export interface NotificationPrefs {
   custom_channels?: CustomChannelPref[];
   org: { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number };
 }
-export interface NotificationDecision { id: number; kind: string; channel: string; reason: 'type_off' | 'duplicate' | 'quiet_mail'; title: string | null; link: string | null; created_at: string }
+export interface NotificationDecision { id: number; kind: string; channel: string; reason: 'type_off' | 'duplicate' | 'quiet_mail' | 'duplicate_grouped'; title: string | null; link: string | null; created_at: string }
 export interface NotificationPersonalSettings { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number; decision_retention_days: number; version: number }
 export interface NotificationPrefsInput {
   digest_frequency?: DigestFrequency;
@@ -81,6 +81,17 @@ export const useSetNotificationChannelFailure = () => {
   return useMutation<NotificationChannelFailure, ApiError, { version: number; body: { enabled: boolean; escalate_after_dead: number; notify_system_admins: boolean; automation_event: boolean; reason: string } }>({
     mutationFn: ({ version, body }) => api.put('/admin/notification-channel-failure', { version, body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['notificationChannelFailure'] }); },
+  });
+};
+
+/** Contract 0.15.9653: grouping of repeated same-state alerts (System Admin, audited, off by default; urgent/escalation always bypass). */
+export interface NotificationAlertDedupe { version: number; enabled: boolean; window_minutes: number; grouping_keys: string[]; urgent_bypass: boolean; metrics?: { hours: number; delivered: number; grouped: number; noise_removed_pct: number; escalation_delivered: number; escalation_grouped: number; lost_escalation: number } }
+export const useNotificationAlertDedupe = () => useQuery({ queryKey: ['notificationAlertDedupe'], queryFn: () => api.get<NotificationAlertDedupe>('/admin/notification-alert-dedupe') });
+export const useSetNotificationAlertDedupe = () => {
+  const qc = useQueryClient();
+  return useMutation<NotificationAlertDedupe, ApiError, { version: number; body: { enabled: boolean; window_minutes: number; grouping_keys: string[]; urgent_bypass: true; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/admin/notification-alert-dedupe', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['notificationAlertDedupe'] }); },
   });
 };
 

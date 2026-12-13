@@ -153,6 +153,7 @@ const npBody = () => ({
 });
 let npLastTest = 0;
 let cfState = { version: 0, enabled: false, escalate_after_dead: 1, notify_system_admins: true, automation_event: true };
+let adState = { version: 0, enabled: false, window_minutes: 60, grouping_keys: ['kind', 'title', 'link'] as string[], urgent_bypass: true, metrics: { hours: 24, delivered: 0, grouped: 0, noise_removed_pct: 0, escalation_delivered: 0, escalation_grouped: 0, lost_escalation: 0 } };
 let qsState = { version: 0, quiet_summary: false, channel_digest: false, channel_digest_hour: 8, channel_digest_weekday: 1, channel_digest_channels: ['whatsapp', 'sms'] as string[] };
 type EscStepMock = { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number; channels?: string[]; method?: string; respect_quiet_hours?: boolean; quiet_hours_action?: string };
 let escState: { version: number; steps: EscStepMock[] } = { version: 0, steps: [] };
@@ -219,6 +220,14 @@ const npHandlers = [
     const b = (await request.json()) as Partial<typeof cfState>;
     cfState = { ...cfState, ...b, version: cfState.version + 1 };
     return HttpResponse.json(cfState);
+  }),
+  http.get(`${B}/admin/notification-alert-dedupe`, () => { const g = guard(); if (g) return g; return HttpResponse.json(adState); }),
+  http.put(`${B}/admin/notification-alert-dedupe`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('if-match') !== `"${adState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as Partial<typeof adState>;
+    adState = { ...adState, ...b, urgent_bypass: true, version: adState.version + 1 };
+    return HttpResponse.json(adState);
   }),
   http.get(`${B}/admin/notification-escalation`, () => { const g = guard(); if (g) return g; return HttpResponse.json(escState); }),
   http.put(`${B}/admin/notification-escalation`, async ({ request }) => {

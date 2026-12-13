@@ -74,6 +74,16 @@ export class NotificationPersonalController {
     return this.tag(res, await this.svc.saveChannelFailure(auth, parseIfMatch(ifMatch), body));
   }
 
+  @Get('admin/notification-alert-dedupe')
+  async alertDedupe(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.alertDedupe(auth));
+  }
+
+  @Put('admin/notification-alert-dedupe')
+  async saveAlertDedupe(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.saveAlertDedupe(auth, parseIfMatch(ifMatch), body));
+  }
+
   @Get('admin/notification-escalation')
   async escalation(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.svc.escalation(auth));
