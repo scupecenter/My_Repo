@@ -30,7 +30,7 @@ export function useSetStageGateMaturity() {
 
 export const useStageGateState = (subjectKind: 'project' | 'site', subjectId: string, enabled = true) => useQuery({
   queryKey: ['stage-gate-state', subjectKind, subjectId], retry: false, enabled,
-  queryFn: () => api.get<StageGateState>(`/pmo/stage-gates/state?subject_kind=${subjectKind}&subject_id=${subjectId}`),
+  queryFn: () => api.get<StageGateState>('/pmo/stage-gates/state', { query: { subject_kind: subjectKind, subject_id: subjectId } }),
 });
 
 export function useDecideStageGate() {
@@ -47,12 +47,12 @@ export function useDecideStageGate() {
 
 export const useStageGateDecisions = (subjectKind: 'project' | 'site', subjectId: string, enabled = true) => useQuery({
   queryKey: ['stage-gate-decisions', subjectKind, subjectId], retry: false, enabled,
-  queryFn: () => api.get<StageGateDecision[]>(`/pmo/stage-gates/decisions?subject_kind=${subjectKind}&subject_id=${subjectId}`),
+  queryFn: () => api.get<StageGateDecision[]>('/pmo/stage-gates/decisions', { query: { subject_kind: subjectKind, subject_id: subjectId } }),
 });
 
 export const useStageGateDecisionRights = (gateKey: string, subjectKind: 'project' | 'site', subjectId: string, goalId?: string, enabled = true, amount?: number, currency?: string) => useQuery({
   queryKey: ['stage-gate-decision-rights', gateKey, subjectKind, subjectId, goalId ?? null, amount ?? null, currency ?? null], retry: false, enabled,
-  queryFn: () => api.get<StageGateDecisionRights>(
-    `/pmo/stage-gates/decision-rights?gate_key=${gateKey}&subject_kind=${subjectKind}&subject_id=${subjectId}${goalId ? `&goal_id=${goalId}` : ''}${amount !== undefined ? `&amount=${amount}` : ''}${currency ? `&currency=${currency}` : ''}`),
+  queryFn: () => api.get<StageGateDecisionRights>('/pmo/stage-gates/decision-rights',
+    { query: { gate_key: gateKey, subject_kind: subjectKind, subject_id: subjectId, goal_id: goalId, amount, currency } }),
 });
 
