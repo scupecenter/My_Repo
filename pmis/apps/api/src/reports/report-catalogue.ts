@@ -35,6 +35,7 @@ export const REPORTS: readonly ReportDef[] = [
   { key: 'contractor_ranking', register: 'contractors', source: 'company_score', group: 'projects', title_en: 'Contractor and company ranking', title_ar: 'ترتيب المقاولين والشركات', group_by: 'state', default_view: 'table' },
   { key: 'site_portfolio', register: 'sites', source: 'sites', group: 'projects', title_en: 'Site portfolio (projects and sites)', title_ar: 'محفظة المواقع (المشاريع والمواقع)', group_by: 'state', default_view: 'grouped' },
   { key: 'pmo_metrics', register: 'pmo_metrics', source: 'pmo_metrics', group: 'projects', title_en: 'PMO metrics (metrics dictionary)', title_ar: 'مقاييس PMO (قاموس المقاييس)', group_by: 'state', default_view: 'table' },
+  { key: 'board_pack', register: 'pmo_metrics', source: 'pmo_metrics', group: 'projects', title_en: 'Board pack', title_ar: 'حزمة مجلس الإدارة', group_by: 'state', default_view: 'cards' },
   { key: 'procurement_status', register: 'procurement', group: 'procurement', title_en: 'Procurement status', title_ar: 'حالة المشتريات', group_by: 'state', default_view: 'grouped' },
   { key: 'issues_overview', register: 'issues', group: 'quality', title_en: 'Issues overview', title_ar: 'نظرة عامة على المشاكل', group_by: 'state', default_view: 'chart' },
   { key: 'quality_inspections', register: 'quality', group: 'quality', title_en: 'Quality inspections', title_ar: 'فحوصات الجودة', group_by: 'state', default_view: 'grouped' },
