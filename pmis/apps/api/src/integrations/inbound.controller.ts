@@ -51,6 +51,11 @@ export class InboundAdminController {
     return this.svc.retry(auth, id, body);
   }
 
+  @Put("sources/:id/pull")
+  savePull(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.savePull(auth, id, body);
+  }
+
   @Post("sources/:id/mode")
   @HttpCode(200)
   mode(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {

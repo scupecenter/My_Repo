@@ -21,6 +21,8 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
+import { useRagThresholds } from "@/api/ragThresholds";
+import { ragContext } from "@/lib/rag";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -298,6 +300,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
   const me = useMe(true).data;
   const admin = !!me?.is_system_admin;
+  // ENG-19 (0.15.4918): the band edges of the risk matrix view come from the risk_matrix context of the shared thresholds store.
+  const ragItems = useRagThresholds().data?.items;
+  const ragCtx = ragContext(ragItems, "risk_matrix");
+  const riskTh = ragCtx?.enabled ? { green: ragCtx.green, amber: ragCtx.amber } : undefined;
   const [editing, setEditing] = useState<{ id: string; col: string } | null>(
     null,
   );
@@ -746,12 +752,18 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     const c = fieldCols.find((x) => `f:${x.code}` === id);
     return c ? { v: r.data[c.code] as unknown, shown: showValue(c, r.data[c.code], i18n.language, t) } : { v: undefined, shown: undefined };
   };
+  // ENG-19 (0.15.4918): a 'rag' rule colours through the shared thresholds store (the context the rule names, while it is on)
+  const ragResolve = (code: string) => ragItems?.find((x) => x.code === code);
+  const ragLabel = (code: string | undefined) => {
+    const x = code ? ragItems?.find((y) => y.code === code) : undefined;
+    return x ? (i18n.language === "ar" ? x.label_ar : x.label_en) : undefined;
+  };
   const cellFmt = (id: string, r: (typeof items)[number]) => {
     const x = fmtOf(r, id);
     if (builtIn && isClosedRisk(r.data.status)) return undefined;
-    return cellRule(liveRules, id, x.v, fmtNow, x.shown);
+    return cellRule(liveRules, id, x.v, fmtNow, x.shown, ragResolve);
   };
-  const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
+  const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow, ragResolve);
   const cell = (id: string, r: (typeof items)[number]) => {
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
@@ -1319,7 +1331,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             />
           )}
           {layout === "matrix" && (
-            <RegisterRiskMatrix def={def} records={real} onOpen={setRecord} partial={partial} admin={admin} onMove={rateRisk} onRefused={(why) => toast(why, "err")} />
+            <RegisterRiskMatrix def={def} records={real} onOpen={setRecord} partial={partial} admin={admin} onMove={rateRisk} onRefused={(why) => toast(why, "err")} riskTh={riskTh} />
           )}
           {layout === "feed" && (
             <RegisterFeed
@@ -1405,7 +1417,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       data-picked={g["data-picked"]}
                       onClick={() => !tmp && setRecord(r.id)}
                       data-fmt-row={rowFmt(r)?.tone}
-                      title={rowFmt(r) ? t("fmt.rule_hint", { rule: ruleText(rowFmt(r)!, formatCols, t) }) : undefined}
+                      title={rowFmt(r) ? t("fmt.rule_hint", { rule: ruleText(rowFmt(r)!, formatCols, t, ragLabel) }) : undefined}
                       style={{ gridTemplateColumns: tracks(tbl.cols, true), ...(rowFmt(r) ? TONE_STYLE[rowFmt(r)!.tone] : {}) }}
                       className={`grid w-full cursor-pointer items-center border-b border-line text-start text-sm ${rowPad(tbl.density)} ${g.className}`}
                     >
@@ -1429,7 +1441,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             data-col={c.id}
                             className={`min-w-0 px-2 ${p.className}`}
                             data-fmt={c.id.startsWith("f:") ? cellFmt(c.id, r)?.tone : undefined}
-                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
+                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t, ragLabel) }) : undefined}
                             style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
                           >
                             {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : histOn && c.id.startsWith("f:") ? (
