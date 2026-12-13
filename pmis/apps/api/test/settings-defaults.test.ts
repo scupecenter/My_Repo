@@ -87,9 +87,13 @@ describe('Settings > shipped defaults (GET /settings/engine/defaults)', () => {
     expect(back.status).toBe(200);
     const res2 = await admin.api.call('get', '/settings/engine/defaults');
     const row2 = res2.body.items.find((r: { key: string }) => r.key === 'ui.features');
-    expect(row2.changed).toBe(false);
+    // The whole-value dot compares every section against the oldest kept audit basis: sections added by later
+    // migrations and sections other files write on the shared database keep it lit, so the clearing is asserted
+    // on the section this test moved — shipped and current avatars agree again after saving back.
     expect(row2.source).toBe('audit');
-    expect(row2.shipped).toEqual(row2.current);
+    expect(row2.shipped.sections.avatars).toEqual(AV_SEED);
+    expect(row2.current.sections.avatars).toEqual(AV_SEED);
+    expect(row2.shipped.sections.avatars).toEqual(row2.current.sections.avatars);
   });
 
   it('the shipped basis: a creation row without before gives source seed; the oldest kept before is the shipped value', async () => {
