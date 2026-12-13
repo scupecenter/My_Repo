@@ -332,4 +332,57 @@ describe("pmo foundation (contract 0.15.9643)", () => {
       { custom: { near_airport: true }, reason: REASON }, { "If-Match": siteDetail.headers.etag as string });
     expect(siteEdit.status).toBe(403);
   });
+
+  it("acceptance gate: rollup equals drill-down and a portfolio-only member with no site roles works fully", async () => {
+    const admin = await plainAdmin(app, db);
+    // portfolio-only member: dashboard view only, no sites grant, no site role
+    const member = await actor(app, db, {
+      level: "entry",
+      grants: [["dashboard", "view"]],
+      regions: [7],
+      modules: null,
+    });
+    const pf = await admin.api.call("post", "/pmo/portfolios", { reason: REASON, code: "P-GATE", name_en: "Acceptance gate portfolio" });
+    expect(pf.status).toBe(201);
+    const portfolioId = pf.body.id as string;
+    const projectIds: string[] = [];
+    const siteIds: string[] = [];
+    for (const code of ["PRJ-GATE-1", "PRJ-GATE-2"]) {
+      const r = await admin.api.call("post", "/pmo/projects", { reason: REASON, code, name_en: code, status: "active", portfolio_id: portfolioId });
+      expect(r.status).toBe(201);
+      projectIds.push(r.body.id as string);
+      const site = await makeSite(db, 7, { prefix: "PMOGATE" });
+      siteIds.push(site.id);
+      expect((await admin.api.call("post", `/pmo/projects/${r.body.id}/sites`, { reason: REASON, site_id: site.id })).status).toBe(201);
+    }
+    expect((await admin.api.call("post", `/pmo/portfolios/${portfolioId}/members`, { reason: REASON, user_id: member.user.id, level: "delivery" })).status).toBe(201);
+
+    const listOf = (body: Record<string, unknown>, key: string): unknown[] =>
+      (Array.isArray(body[key]) ? (body[key] as unknown[]) : Array.isArray(body.items) ? (body.items as unknown[]) : []);
+
+    // the portfolio-only member sees exactly this portfolio and its projects
+    const mine = await member.api.call("get", "/pmo/member-projects");
+    expect(mine.status).toBe(200);
+    expect([...(mine.body.project_ids as string[])].sort()).toEqual([...projectIds].sort());
+    const portfolios = await member.api.call("get", "/pmo/portfolios");
+    expect(portfolios.status).toBe(200);
+    expect((portfolios.body.portfolios as { id: string }[]).map((p) => p.id)).toEqual([portfolioId]);
+
+    // rollup totals equal the drill-down lists (portfolio -> projects -> sites)
+    const rollup = await member.api.call("get", `/pmo/portfolios/${portfolioId}/rollup`);
+    expect(rollup.status).toBe(200);
+    const projects = await member.api.call("get", `/pmo/portfolios/${portfolioId}/projects`);
+    expect(projects.status).toBe(200);
+    const sites = await member.api.call("get", `/pmo/portfolios/${portfolioId}/sites`);
+    expect(sites.status).toBe(200);
+    expect(rollup.body.totals.projects).toBe(listOf(projects.body, "projects").length);
+    expect(rollup.body.totals.projects).toBe(2);
+    expect(rollup.body.totals.sites).toBe(listOf(sites.body, "sites").length);
+    expect(rollup.body.totals.sites).toBe(2);
+    for (const projectId of projectIds) {
+      expect((await member.api.call("get", `/pmo/projects/${projectId}`)).status).toBe(200);
+    }
+    // reading the portfolio never grants site-record writes
+    expect((await member.api.call("post", `/pmo/projects/${projectIds[0]}/sites/remove`, { reason: REASON, site_id: siteIds[0] })).status).toBe(403);
+  });
 });
