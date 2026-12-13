@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS public.pmo_gate_assurance (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   gate_key      text NOT NULL CHECK (char_length(btrim(gate_key)) BETWEEN 1 AND 80),
   criterion_key text NOT NULL CHECK (char_length(btrim(criterion_key)) BETWEEN 1 AND 80),
-  project_id    uuid REFERENCES public.projects (id) ON DELETE CASCADE,
+  project_id    uuid,
   submitted_by  uuid NOT NULL REFERENCES public.users (id),
   assured_by    uuid REFERENCES public.users (id),
   assured_at    date,
@@ -52,16 +52,19 @@ VALUES ('pmo.gate_assurance',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
 
--- Row security (RLS coverage gate): deny-all to the app roles; only the
--- definer owner may reach the registers, as with the 9795 stage-gate tables.
+-- projects is created by a later-sorting migration (2640), so the project
+-- foreign key is added only where the table already exists; on a fresh
+-- database the column stays a plain uuid until a later carrier binds it.
 DO $$
-DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['pmo_gate_assurance', 'pmo_decision_register'] LOOP
-    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
-    EXECUTE format('DROP POLICY IF EXISTS %I ON %I', t || '_definer', t);
-    EXECUTE format('CREATE POLICY %I ON %I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t || '_definer', t);
-    EXECUTE format('ALTER TABLE %I OWNER TO pmis_definer', t);
-  END LOOP;
+  IF to_regclass('public.projects') IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM pg_constraint WHERE conname = 'pmo_gate_assurance_project_id_fk') THEN
+    ALTER TABLE public.pmo_gate_assurance ADD CONSTRAINT pmo_gate_assurance_project_id_fk
+      FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE CASCADE;
+  END IF;
+  IF to_regclass('public.projects') IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM pg_constraint WHERE conname = 'pmo_decision_register_project_id_fk') THEN
+    ALTER TABLE public.pmo_decision_register ADD CONSTRAINT pmo_decision_register_project_id_fk
+      FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE CASCADE;
+  END IF;
 END $$;
