@@ -35,31 +35,29 @@ export function PmoType() {
     <section className="card space-y-3 p-4" data-testid="page-pmo-type">
       <h2 className="font-bold">{t('pmoType.title')}</h2>
       <p className="text-sm text-mute">{t('pmoType.note')}</p>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="text-start"><th className="text-start">{t('pmoType.col_type')}</th><th className="text-start">{t('pmoType.col_approval')}</th><th className="text-start">{t('pmoType.col_compliance')}</th><th className="text-start">{t('pmoType.col_direct')}</th><th className="text-start">{t('pmoType.col_decisions')}</th><th className="text-start">{t('pmoType.col_current')}</th></tr></thead>
-          <tbody>
-            {PMO_TYPES.map((type) => {
-              const g = gov(type);
-              return (
-                <tr key={type} data-testid={`pmo-row-${type}`}>
-                  <td>
-                    <label className="flex items-center gap-2">
-                      <input type="radio" name="pmo-type" disabled={!can} data-testid={`pmo-pick-${type}`} checked={chosen === type} onChange={() => setPick(type)} />
-                      <span className="font-semibold">{t(`pmoType.type_${type}`)}</span>
-                    </label>
-                    <span className="block text-xs text-mute">{t(`pmoType.desc_${type}`)}</span>
-                  </td>
-                  <td>{g ? t(`pmoType.approval_${g.approval_routing}`) : '-'}</td>
-                  <td>{g ? (g.compliance_mandatory ? t('pmoType.yes') : t('pmoType.no')) : '-'}</td>
-                  <td>{g ? (g.direct_management ? t('pmoType.yes') : t('pmoType.no')) : '-'}</td>
-                  <td>{g ? t(`pmoType.decision_${g.decision_rights}`) : '-'}</td>
-                  <td>{type === current ? <span data-testid="pmo-current">{t('pmoType.current')}</span> : null}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="space-y-2" role="table" aria-label={t('pmoType.title')}>
+        <div className="grid grid-cols-6 gap-2 text-sm font-semibold" role="row">
+          <span>{t('pmoType.col_type')}</span><span>{t('pmoType.col_approval')}</span><span>{t('pmoType.col_compliance')}</span><span>{t('pmoType.col_direct')}</span><span>{t('pmoType.col_decisions')}</span><span>{t('pmoType.col_current')}</span>
+        </div>
+        {PMO_TYPES.map((type) => {
+          const g = gov(type);
+          return (
+            <div key={type} data-testid={`pmo-row-${type}`} className="grid grid-cols-6 items-start gap-2 text-sm" role="row">
+              <span>
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="pmo-type" disabled={!can} data-testid={`pmo-pick-${type}`} checked={chosen === type} onChange={() => setPick(type)} />
+                  <span className="font-semibold">{t(`pmoType.type_${type}`)}</span>
+                </label>
+                <span className="block text-xs text-mute">{t(`pmoType.desc_${type}`)}</span>
+              </span>
+              <span>{g ? t(`pmoType.approval_${g.approval_routing}`) : '-'}</span>
+              <span>{g ? (g.compliance_mandatory ? t('pmoType.yes') : t('pmoType.no')) : '-'}</span>
+              <span>{g ? (g.direct_management ? t('pmoType.yes') : t('pmoType.no')) : '-'}</span>
+              <span>{g ? t(`pmoType.decision_${g.decision_rights}`) : '-'}</span>
+              <span>{type === current ? <span data-testid="pmo-current">{t('pmoType.current')}</span> : null}</span>
+            </div>
+          );
+        })}
       </div>
       <p className="text-xs text-mute">{t('pmoType.source', { source: q.data.source })}</p>
       <div className="space-y-3 border-t border-line pt-3" data-testid="pmo-limits">
