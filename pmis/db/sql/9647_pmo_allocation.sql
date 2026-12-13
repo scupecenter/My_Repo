@@ -851,7 +851,7 @@ BEGIN
       public.pmo_alloc_weekly_hours(text, numeric, integer, date, date, uuid), public.pmo_alloc_proposal_errors(jsonb),
       public.pmo_alloc_loads(integer, date, date, jsonb, uuid), public.pmo_alloc_row_json(pmo_allocations),
       public.pmo_alloc_notify(pmo_allocations, text) FROM pmis_app;
-    REVOKE ALL ON public.pmo_allocations, public.pmo_allocation_simulations, public.pmo_allocation_simulation_items FROM pmis_app;
+    REVOKE ALL ON public.pmo_allocations, public.pmo_allocation_simulations, public.pmo_allocation_simulation_items FROM sham_app, pmis_app;
   END IF;
 END $$;
 
