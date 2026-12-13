@@ -25,3 +25,14 @@ VALUES ('pmo.workforce_planning',
   'Workforce planning (migration 11621): demand vs supply by skill/period, hiring gap, contractor cap. Off by default.',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
+
+-- Row security (RLS coverage gate): deny-all to the app roles; only the
+-- definer owner may reach the register.
+DO $$
+BEGIN
+  EXECUTE 'ALTER TABLE public.pmo_workforce_plan ENABLE ROW LEVEL SECURITY';
+  EXECUTE 'ALTER TABLE public.pmo_workforce_plan FORCE ROW LEVEL SECURITY';
+  EXECUTE 'DROP POLICY IF EXISTS pmo_workforce_plan_definer ON public.pmo_workforce_plan';
+  EXECUTE 'CREATE POLICY pmo_workforce_plan_definer ON public.pmo_workforce_plan FOR ALL TO pmis_definer USING (true) WITH CHECK (true)';
+  EXECUTE 'ALTER TABLE public.pmo_workforce_plan OWNER TO pmis_definer';
+END $$;
