@@ -4,6 +4,7 @@ import type { Client as Pg } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { API, Api, makeAdmin, makeUser, startApp, superDb } from './helpers';
+import { RESET_MIN_MS } from '../src/auth/password-reset.service';
 
 let app: NestExpressApplication;
 let db: Pg;
@@ -47,6 +48,19 @@ describe('POST /auth/local/password-reset/request', () => {
     expect(strip(known.body)).toEqual(strip(unknown.body));
     expect(strip(unknownId.body)).toEqual(strip(unknown.body));
     expect(await mailCount(u.id)).toBe(1);
+  });
+
+  it('never answers faster than the fixed minimum, for a known account and an unknown one', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const timed = async (p: Promise<unknown>): Promise<number> => {
+      const start = Date.now();
+      await p;
+      return Date.now() - start;
+    };
+    const known = await timed(ask(u.email));
+    const unknown = await timed(ask('nobody.here@example.test'));
+    expect(known).toBeGreaterThanOrEqual(RESET_MIN_MS);
+    expect(unknown).toBeGreaterThanOrEqual(RESET_MIN_MS);
   });
 
   it('stores only the SHA-256 of the token, expiring in 30 minutes, and marks the mail sensitive', async () => {
