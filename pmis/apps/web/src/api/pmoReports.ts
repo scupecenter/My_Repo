@@ -12,25 +12,9 @@ export interface PmoMetric {
   drill: 'sites' | 'values' | 'none'; unit: string; active: boolean;
 }
 type PmoMetricInput = Omit<PmoMetric, 'key'> & { reason: string };
-interface PmoMetricValue {
-  key: string; kind: 'direct' | 'weighted' | 'derived'; value: number | null; numerator: number | null; denominator: number | null;
-  coverage_ratio: number | null; formula: string; inputs: PmoMetricInputRef[]; unit: string; as_of: string; drill_count: number;
-  /** One value door: live-computable metrics compute live, the rest read their stored value; unavailable is null with a reason. */
-  value_source?: 'live_compute' | 'stored'; status?: 'available' | 'unavailable'; unavailable_reason?: string | null; ref_date?: string | null;
-}
 interface PmoDictionary { items: PmoMetric[]; stored_items?: PmoMetric[]; source?: 'dictionary_tables' | 'setting'; value_door?: string; version: number; can_edit?: boolean }
-interface PmoPortfolioSite { site_id: string; site_code: string; site_name: string; site_name_ar: string | null; region_id: number; project_phase: string | null; progress_pct: number | null; planned_pct: number | null; measured: boolean }
-interface PmoPortfolio {
-  as_of: string; region_id: number | null; site_count: number; measured_count: number; coverage_ratio: number | null;
-  progress_pct: number | null; planned_pct: number | null; ahead_pct: number | null; sites: PmoPortfolioSite[];
-}
 export interface PmoReportSettings { enabled: boolean; odata_enabled: boolean; scheduled_enabled: boolean; unattended: boolean; default_window_days: number; max_rows: number; drill_limit: number; max_schedules_per_owner: number; run_retention_days: number; notify_on_run: boolean; notify_on_failure: boolean; version: number }
 type PmoReportSettingsInput = Omit<PmoReportSettings, 'version'> & { reason: string };
-interface PmoReportSchedule {
-  id: string; name: string; cadence: 'daily' | 'weekly' | 'monthly'; weekday?: number; day_of_month?: number;
-  spec: { report_key?: 'portfolio'; metrics?: string[]; regions?: number[]; from?: string; to?: string; recipients?: string[] };
-  enabled: boolean; unattended: boolean; created_at: string; due: boolean; next_due_at: string; last_run_id: string | null; last_error: string | null;
-}
 
 export const usePmoMetrics = () =>
   useQuery({ queryKey: ['pmoMetrics'], queryFn: () => api.get<PmoDictionary>('/pmo-reports/metrics') });
