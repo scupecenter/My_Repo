@@ -657,6 +657,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
 | approval_quorum_votes | Append-only quorum votes (migration 9120), deleted with the sites part; the guard lets only the running reset delete them (`pmis_reset_owner` with the reset marker, like `doc_files_guard`). The policies stay. |
+| benchmark_metrics | Portfolio insight internal benchmarks (migration 10947); project data, deleted with the sites part. |
+| lesson_project_links | Portfolio insight lessons linked to projects (migration 10947); project data, deleted with the sites part. |
+| site_coverage_profiles | Portfolio insight site coverage profiles (migration 10947); project data, deleted with the sites part. |
+| stakeholder_engagements | Portfolio insight stakeholder engagements (migration 10947); project data, deleted with the sites part. |
+| telecom_capabilities | Portfolio insight telecom capability assessments (migration 10947); project data, deleted with the sites part. |
 | vendor_sla_deductions | Vendor SLA penalty/deduction rows (migration 9120), deleted with the kpi part; the rules and the parties stay. |
 | vendor_scorecards | Periodic vendor scorecards (migration 9120), deleted with the kpi part, like the frozen company scores. |
 | document_version_reviews | Document version comparisons/redlines (migration 9120), deleted with the documents part, before the files they point at. |
