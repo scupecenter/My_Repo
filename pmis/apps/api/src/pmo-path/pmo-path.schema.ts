@@ -54,7 +54,7 @@ export const automationEnableSchema = z
 export const automationEmitSchema = z
   .object({
     kind: z.enum(["gate_decided", "demand_accepted"]),
-    subject: z.record(z.unknown()),
+    subject: z.record(z.string(), z.unknown()),
   })
   .strict();
 
@@ -105,7 +105,7 @@ export const maturityAssessSchema = z
     subject_id: uuidSchema,
     level: z.number().int().min(1).max(5),
     note: z.string().trim().min(3).max(2000),
-    evidence: z.record(z.unknown()).optional(),
+    evidence: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 
