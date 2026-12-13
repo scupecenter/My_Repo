@@ -47,6 +47,19 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'RegistryKeyCards.tsx',
   'Retention.tsx',
   'StructurePolicyCard.tsx',
+  'ChannelsSettings.tsx',
+  'ConnectAdvancedSettings.tsx',
+  'ConnectAskSettings.tsx',
+  'ConnectChannelThreadsSettings.tsx',
+  'ConnectDraftsSettings.tsx',
+  'ConnectExternalSettings.tsx',
+  'ConnectLinkPreviewsSettings.tsx',
+  'ConnectPinsSettings.tsx',
+  'ConnectPresenceSettings.tsx',
+  'ConnectSearchSettings.tsx',
+  'MeetingsSettings.tsx',
+  'MessagingSettings.tsx',
+  'ReactionsSettings.tsx',
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   // dirty-only: each saves through its own dialog or button, never through the guard
