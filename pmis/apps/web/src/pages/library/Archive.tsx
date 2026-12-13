@@ -9,10 +9,12 @@ import { useDocuments } from '@/api/documents';
 import { allArchiveRows, archiveZip, useArchive, useArchiveRows, useArchiveSetting, DOC_STATUSES, type ArchiveQuery, type LibraryArchiveRow, type LibraryDocStatus } from '@/api/library';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { LibraryTabs } from './LibraryTabs';
+import { LegalHoldAction } from './LegalHoldAction';
+import { useMe } from '@/api/hooks';
 import { PageHeader } from '@/components/PageHeader';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { SavedViews } from '@/components/SavedViews';
-import { EmptyState, QueryFallback } from '@/components/States';
+import { EmptyState, QueryFallback, LoadingSkeleton } from '@/components/States';
 import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar, toCsv } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
@@ -94,7 +96,7 @@ function FilePreview({ row, onClose }: { row: LibraryArchiveRow; onClose: () => 
           <Dialog.Description className="sr-only">{t('lib.preview_file')}</Dialog.Description>
           {!ok ? <p className="text-sm text-mute">{t('lib.no_preview')}</p> : err ? <p className="text-sm text-lateInk">{err}</p> : url
             ? (row.mime_type === 'application/pdf' ? <iframe title={row.file_name ?? ''} sandbox="" src={url} className="h-[75vh] w-full rounded border border-line" /> : <img src={url} alt={row.file_name ?? ''} className="mx-auto max-h-[75vh]" />)
-            : <p className="text-sm text-mute">{t('common.loading')}</p>}
+            : <LoadingSkeleton rows={3} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -144,6 +146,7 @@ function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: num
   const gate = useDownloadGate();
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const me = useMe(true);
   const ar = i18n.language === 'ar';
   const cell = (id: string): ReactNode => {
     switch (id) {
@@ -167,6 +170,7 @@ function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: num
         <span className="flex items-center gap-1">
           {r.file_id && <Tip text={t('lib.preview_file')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.preview_file')} data-testid={`lib-row-preview-${r.key}`} onClick={() => onPreview(r)}><Eye size={14} /></button></Tip>}
           {r.file_id && <Tip text={t('lib.download')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.download')} disabled={gate.filesLocked} title={gate.note(gate.filesLocked)} onClick={() => void downloadFile(`/files/${r.file_id}/download`).catch((e) => toast((e as ApiError).message, 'err'))}><Download size={14} /></button></Tip>}
+          {me.data?.is_system_admin && <LegalHoldAction r={r} />}
           {r.file_group_id && <Tip text={t('lib.history')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.history')} data-testid={`lib-row-history-${r.key}`} onClick={() => onHistory(r)}><History size={14} /></button></Tip>}
           {r.form_id && (r.status === 'due' || r.status === 'generated' || r.status === 'rejected') && (
             <Tip text={t('lib.generate')}><Link className="btn px-1.5 py-0.5" aria-label={t('lib.generate')} data-testid={`lib-row-generate-${r.key}`} to={`/library/forms?form=${r.form_id}&site=${r.site_id}&site_code=${encodeURIComponent(r.site_code)}`}><FilePlus2 size={14} /></Link></Tip>)}

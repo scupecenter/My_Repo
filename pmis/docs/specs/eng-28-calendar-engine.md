@@ -1,7 +1,7 @@
 # ENG-28: one shared calendar engine (SLA calendars)
 
 Approved by the owner on 2026-12-02.
-Migration 3150 (mirror `db/sql/3150_calendar_engine.sql`), contract 0.15.3150. Its own PR.
+Migration 3150 (mirror `db/sql/3150_calendar_engine.sql`), contract 0.15.3150. The engine, its switch and its consumers are on main; this carrier holds only the residue (this spec line and a test comment), verified 2026-12-13: `calendar.service.ts` reads/writes the switch through `calendar_engine_json()` / `admin_save_calendar_engine(...)`, and no second working-day engine exists beside the `cal_*` functions.
 
 ## Rule
 Every working-day count in the system goes through one engine: the `cal_*` functions of migration 0017 on the work calendar (weekend days plus holidays). The switch `calendar.engine` (Settings > Work calendar > Shared calendar engine) is off by default; off, every behaviour is exactly the one before.
