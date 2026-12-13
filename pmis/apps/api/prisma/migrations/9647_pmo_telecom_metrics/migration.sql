@@ -1,7 +1,7 @@
--- 11613_pmo_telecom_metrics: the telecom metrics dictionary in the one shared dictionary
+-- 9647_pmo_telecom_metrics: the telecom metrics dictionary in the one shared dictionary
 -- (pmo_metric_definitions, 9645) plus the owner/team/go-live project fields the rollup
 -- carries (P1 points 14 and 13; rules in pmo-foundation/telecom-metrics.rules.ts).
--- Mirror: prisma/migrations/11613_pmo_telecom_metrics/migration.sql (byte-identical).
+-- Mirror: prisma/migrations/9647_pmo_telecom_metrics/migration.sql (byte-identical).
 --
 -- WHAT THIS ADDS.
 --   1. Twelve telecom definitions, bilingual (name_en/name_ar), formula in words:
@@ -11,11 +11,12 @@
 --      recomputable with its dependency named until finance cost lands; no number
 --      is invented. The unit check gains 'currency' for it.
 --   2. projects.owner_user_id / team_code / go_live_date (nullable, admin-set; the
---      same guarded columns as 11614 in #3870, whichever carrier lands first wins,
+--      same guarded columns as the matching carrier in #3870, whichever carrier lands first wins,
 --      the other is a no-op). Unset stays null.
 --   3. The settings document pmo.telecom_metrics, off by default, holding the
 --      forecast horizon and trailing-rate window the dictionary surface reads.
 -- RESET. Definitions, columns and the setting are configuration (KEEP).
+-- Numbered 9647 so it runs after 9645 in lexicographic migration order.
 
 ALTER TABLE public.pmo_metric_definitions DROP CONSTRAINT IF EXISTS pmo_metric_definitions_unit_check;
 ALTER TABLE public.pmo_metric_definitions
@@ -44,6 +45,6 @@ CREATE INDEX IF NOT EXISTS projects_owner_user_idx ON public.projects (owner_use
 INSERT INTO public.settings (key, value, description, updated_by, updated_at)
 VALUES ('pmo.telecom_metrics',
   '{"enabled":false,"forecast_horizon_weeks":4,"trailing_rate_weeks":4,"show_not_recomputable":true}'::jsonb,
-  'Telecom metrics dictionary surface (migration 11613): forecast horizon and trailing-rate window. Off by default.',
+  'Telecom metrics dictionary surface (migration 9647): forecast horizon and trailing-rate window. Off by default.',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;

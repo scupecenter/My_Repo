@@ -11,7 +11,7 @@ import {
   scopeReadyPct,
 } from "../src/pmo-foundation/telecom-metrics.rules";
 
-describe("telecom metrics dictionary (11613)", () => {
+describe("telecom metrics dictionary (9647)", () => {
   it("carries the twelve bilingual definitions, off by default", () => {
     expect(TELECOM_METRICS).toHaveLength(12);
     expect(TELECOM_METRICS.every((m) => m.name_en && m.name_ar && m.formula)).toBe(true);

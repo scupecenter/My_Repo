@@ -974,10 +974,10 @@ BEGIN
   EXECUTE 'GRANT SELECT ON public.project_portfolios, public.project_portfolio_projects TO pmis_definer';
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     EXECUTE 'GRANT SELECT ON public.project_portfolios, public.project_portfolio_projects TO pmis_app';
-    EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.project_portfolios, public.project_portfolio_projects FROM pmis_app';
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    EXECUTE 'REVOKE ALL ON public.project_portfolios, public.project_portfolio_projects FROM sham_app';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+    EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.project_portfolios, public.project_portfolio_projects FROM %s',
+      (SELECT string_agg(rolname, ', ' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
   END IF;
 END $$;
 

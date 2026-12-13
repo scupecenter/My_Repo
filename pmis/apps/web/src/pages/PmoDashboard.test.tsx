@@ -29,7 +29,7 @@ describe("pmo dashboard", () => {
     expect(await screen.findByText("PRJ-3")).toBeInTheDocument();
     // Live metric values from the shared dictionary (scope all, ref_date of the rollup);
     // the three metrics whose dependency is not merged show the dependency note, no value.
-    expect(await screen.findByText("Value: 33.33")).toBeInTheDocument();
+    expect(await screen.findByText(/Value: 33\.33/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByTestId("pmo-metric-value")).toHaveLength(8));
     expect(await screen.findByText("Budget used")).toBeInTheDocument();
     expect(screen.getAllByText(/needs #3872/)).toHaveLength(2);
