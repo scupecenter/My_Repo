@@ -12,6 +12,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', group: 'home' },
   { key: 'pmo', to: '/pmo', icon: 'dashboard', group: 'home' },
   { key: 'messages', to: '/messages', icon: 'message', group: 'work' },
+  // 0.15.1661: the AI screen (one tab per feature); opens for anyone with the ai module view right
+  { key: 'ai', to: '/ai', icon: 'message', group: 'work' },
   { key: 'sites', to: '/sites', icon: 'site', group: 'site_register' },
   { key: 'dismantle', to: '/registers/dismantle', icon: 'dismantle', group: 'registers' },
   { key: 'procurement', to: '/registers/procurement', icon: 'procurement', group: 'registers' },
@@ -23,6 +25,9 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'invoices', to: '/registers/invoices', icon: 'handover', group: 'registers' },
   { key: 'deliverables', to: '/registers/deliverables', icon: 'handover', group: 'registers' },
   { key: 'tools_equipment', to: '/registers/tools_equipment', icon: 'handover', group: 'registers' },
+  { key: 'sms_connectors', to: '/registers/sms_connectors', icon: 'handover', group: 'registers' },
+  { key: 'calendar_connectors', to: '/registers/calendar_connectors', icon: 'handover', group: 'registers' },
+  { key: 'site_daily_reports', to: '/registers/site_daily_reports', icon: 'handover', group: 'registers' },
   { key: 'contract_boq', to: '/registers/contract_boq', icon: 'handover', group: 'registers' },
   { key: 'acceptance_tests', to: '/registers/acceptance_tests', icon: 'handover', group: 'registers' },
   { key: 'warranty_dlp', to: '/registers/warranty_dlp', icon: 'handover', group: 'registers' },
@@ -42,10 +47,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'finance_hub', to: '/finance-hub', icon: 'financeHub', group: 'registers' },
   { key: 'financial_advances', to: '/registers/financial_advances', icon: 'procurement', group: 'registers' },
   { key: 'registers.custom', to: '/custom-registers', icon: 'dismantle', group: 'registers' },
+  // decision 4 (2026-11-29): Templates, Master import and comparison and Column mapping are tabs of the Data hub page (their keys stay in the catalogue, hidden)
   { key: 'data_hub', to: '/data-hub', icon: 'dataHub', group: 'data' },
-  { key: 'templates', to: '/templates', icon: 'document', group: 'data' },
-  { key: 'master_import', to: '/templates/master-import', icon: 'compare', group: 'data' },
-  { key: 'column_mapping', to: '/templates/mapping', icon: 'columnMap', group: 'data' },
   { key: 'data_reset', to: '/admin/settings/data/reset', icon: 'dataReset', group: 'data' },
   { key: 'recycle_bin', to: '/admin/settings/registers/recycle', icon: 'recycleBin', group: 'data' },
   // W5 (owner decision 2026-11-23): the main menu Library, between Data entry and Administration
@@ -93,7 +96,10 @@ export const ANY_OF: Record<string, string[]> = { contractors: ['procurement', '
  * Entries opened by `view` on a module that is not a screen of the server's module list (the rule of the API: a System Admin, or view on the module; a full
  * delegation holds view on every module). The System Log (owner request 2026-11-09): GET /system-log answers 403 to anyone else (log_can_read_ops).
  */
-export const BY_MODULE_VIEW: Record<string, string> = { 'pmo': 'dashboard', 'logs.system': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.media': 'sites.documents', 'library.templates': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
+export const BY_MODULE_VIEW: Record<string, string> = { 'pmo': 'dashboard', 'ai': 'ai', 'logs.system': 'admin.system_log', 'library.forms': 'sites.documents', 'library.archive': 'sites.documents', 'library.media': 'sites.documents', 'library.templates': 'sites.documents', 'library.wiki': 'library', 'library.docs': 'library' };
 /** Entries only a System Admin sees (the server answers 403 to anyone else). */
 export const ADMIN_ONLY = new Set(['master_import', 'data_reset', 'recycle_bin', 'logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments', 'logs.integrity', 'logs.mail']);
 export type NavItem = (typeof NAV)[number];
+
+/** The pages that belong to the Data hub but sit outside /data-hub (a template batch opened from its tab): the menu keeps Data hub highlighted. */
+export const isDataHubPath = (pathname: string): boolean => pathname === '/templates/batches' || pathname.startsWith('/templates/batches/');

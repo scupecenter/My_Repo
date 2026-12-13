@@ -150,7 +150,7 @@ export const usePmoPortfoliosRollup = (enabled: boolean) =>
 
 // ------------------------------------------------------------------ the executive totals of one rollup dataset
 
-/** One widget/KPI registry + one metrics dictionary: this page is a layout/consumer only.
+/** One widget/KPI registry (#1942, the survivor: GET /widget-registry, switch dashboard.widget_registry OFF by default) + one metrics dictionary + one set of PMO dashboard templates/defaults/cross-filter (#3977, the survivor): this page is a layout/consumer only and defines no widget, KPI, template, default or filter of its own.
  *  Each executive figure is the dictionary metric named here (values come from the rollup layer,
  *  which reads the dictionary); no KPI is defined or recomputed from raw records in the web app. */
 export const PMO_TOTAL_METRIC_KEYS = {

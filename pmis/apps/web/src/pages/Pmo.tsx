@@ -5,6 +5,7 @@ import { ApiError } from '@/api/client';
 import { useProjectStatusSnapshots, useSiteMap } from '@/api/dashboard';
 import { useMe } from '@/api/hooks';
 import {
+  PMO_TOTAL_METRIC_KEYS,
   pmoTabAllowed,
   pmoTotals,
   pmoTrend,
@@ -233,7 +234,7 @@ export function Pmo() {
         }
       />
       {body()}
-      {me.data && pmoTabAllowed(me.data.effective.dashboard_tabs) && !(settings.error instanceof ApiError && settings.error.status === 403) && (
+      {on && me.data && pmoTabAllowed(me.data.effective.dashboard_tabs) && !(settings.error instanceof ApiError && settings.error.status === 403) && (
         <PmoFoundationSection />
       )}
     </div>
@@ -353,27 +354,27 @@ function Executive({ projects, portfolios, snapshots, lang, onOpenPortfolio }: {
         <h2 className="mb-3 text-lg font-bold">{t('pmo.totals_title')}</h2>
         <div className="grid grid-cols-2 gap-2 text-center md:grid-cols-3">
           <div>
-            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-projects">{totals.projects}</div>
+            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-projects" data-metric-key={PMO_TOTAL_METRIC_KEYS.projects}>{totals.projects}</div>
             <div className="text-xs text-mute">{t('pmo.totals_projects')}</div>
           </div>
           <div>
-            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-sites">{totals.sites}</div>
+            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-sites" data-metric-key={PMO_TOTAL_METRIC_KEYS.sites}>{totals.sites}</div>
             <div className="text-xs text-mute">{t('pmo.totals_sites')}</div>
           </div>
           <div>
-            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-progress">{pct(totals.progress)}</div>
+            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-progress" data-metric-key={PMO_TOTAL_METRIC_KEYS.progress}>{pct(totals.progress)}</div>
             <div className="text-xs text-mute">{t('pmo.totals_progress')}</div>
           </div>
           <div>
-            <div className="text-2xl font-bold tnum text-mute" data-testid="pmo-totals-planned">{pct(totals.planned)}</div>
+            <div className="text-2xl font-bold tnum text-mute" data-testid="pmo-totals-planned" data-metric-key={PMO_TOTAL_METRIC_KEYS.planned}>{pct(totals.planned)}</div>
             <div className="text-xs text-mute">{t('pmo.totals_planned')}</div>
           </div>
           <div>
-            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-spi">{idx(totals.spi)}</div>
+            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-spi" data-metric-key={PMO_TOTAL_METRIC_KEYS.spi}>{idx(totals.spi)}</div>
             <div className="text-xs text-mute">{t('pmo.totals_spi')}</div>
           </div>
           <div>
-            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-rag">
+            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-rag" data-metric-key={PMO_TOTAL_METRIC_KEYS.green}>
               {t('pmo.totals_rag', { green: totals.green, amber: totals.amber, red: totals.red })}
             </div>
             <div className="text-xs text-mute">{t('pmo.totals_health')}</div>

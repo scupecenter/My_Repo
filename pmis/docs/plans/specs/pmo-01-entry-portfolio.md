@@ -35,6 +35,10 @@ The current dashboard stays (site delivery); this page is an addition, not a rep
 | Role-based dashboard display, `dashboard_tabs`, `allowedTabs` | #1325, `pages/dashboardTabs.ts` (0163) |
 | PMO type setting (read-only here: the chip) | PMO-13 #3865, `GET /settings/pmo-type` (default controlling) |
 | RAG chips, `PageHeader`, `States`, `LoadingSkeleton` | `lib/progressRag`, existing components |
+| Widget/KPI registry (one source; switch OFF by default) | #1942 survivor, `GET /widget-registry` — this page only names metrics-dictionary keys (`PMO_TOTAL_METRIC_KEYS`, `data-metric-key` on the totals tiles); it defines no widget or KPI |
+| PMO dashboard templates, defaults per role, cross-filter | #3977 survivor — this page defines no template, default or filter; its three levels are a layout over the one rollup dataset |
+
+Unified order: this PR merges last, after #2488 (the portfolio rollup it consumes). The portfolio switch (`dashboard.portfolio`, owned by #2488) is OFF by default; while off, the page shows the off state and no dashboard section (including the foundation sections) mounts.
 
 ## PMO type
 A setting, owned by PMO-13 #3865. This PR only reads it and shows the effective type as a chip in the header.

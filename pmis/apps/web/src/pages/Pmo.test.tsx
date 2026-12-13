@@ -31,6 +31,9 @@ test('shows the executive totals, trend and portfolio cards once on', async () =
   await turnOn();
   open();
   expect(await screen.findByTestId('pmo-totals-projects')).toHaveTextContent('2');
+  // consumer only: the tiles name metrics-dictionary keys; no widget/KPI is defined here (#1942 registry is the one source)
+  expect(screen.getByTestId('pmo-totals-projects')).toHaveAttribute('data-metric-key', 'portfolio_projects');
+  expect(screen.getByTestId('pmo-totals-spi')).toHaveAttribute('data-metric-key', 'spi');
   expect(await screen.findByTestId('pmo-totals-sites')).toHaveTextContent('16');
   expect(await screen.findByTestId('pmo-totals-progress')).toHaveTextContent('51.7%');
   expect(await screen.findByTestId('pmo-totals-spi')).toHaveTextContent('0.878');
