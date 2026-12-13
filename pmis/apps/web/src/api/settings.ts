@@ -816,7 +816,7 @@ export const useUpdateAlertRule = () => {
 };
 
 // ---------------------------------------------------------------- automation rules (I-1 stage 1, 0.15.4297, migration 4297): trigger + conditions + actions
-export type AutomationFlowsData = import('./schema').components['schemas']['AutomationFlowsResponse'];
+type AutomationFlowsData = import('./schema').components['schemas']['AutomationFlowsResponse'];
 export type AutomationFlowInput = import('./schema').components['schemas']['AutomationFlowInput'];
 export type AutomationFlowPreview = import('./schema').components['schemas']['AutomationFlowPreview'];
 export type AutomationFlowLog = import('./schema').components['schemas']['AutomationFlowLog'];
