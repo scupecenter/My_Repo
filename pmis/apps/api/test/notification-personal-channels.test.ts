@@ -35,7 +35,7 @@ afterAll(async () => {
 describe("personal choice for every channel (9651)", () => {
   it("lists all eight channels per type, default on, with the custom columns named", async () => {
     const body = await mine();
-    const t = (body.types as Record<string, any>[]).find((x) => x.code === "task_assigned")!;
+    const t = (body.types as Record<string, any>[]).find((x) => x.code === "task_rejected")!;
     expect(t.channels).toEqual({
       in_app: true, email: true, sms: true, whatsapp: true,
       telegram: true, web_push: true, webhook: true, chat: true,
@@ -47,39 +47,39 @@ describe("personal choice for every channel (9651)", () => {
 
   it("saves a choice for every channel and reads it back; a mandatory type is never stored", async () => {
     const all = { in_app: true, email: false, sms: false, whatsapp: false, telegram: false, web_push: false, webhook: false, chat: false, custom_demo: false };
-    const r = await put({ task_assigned: all, no_holder: { sms: false, whatsapp: false } });
+    const r = await put({ task_rejected: all, no_holder: { sms: false, whatsapp: false } });
     expect(r.status).toBe(200);
-    const t = (r.body.types as Record<string, any>[]).find((x) => x.code === "task_assigned")!;
+    const t = (r.body.types as Record<string, any>[]).find((x) => x.code === "task_rejected")!;
     expect(t.channels).toMatchObject(all);
     expect(t).toMatchObject({ in_app: true, email: false });
     const stored = (await db.query("SELECT types FROM notification_user_prefs WHERE user_id = $1", [userId])).rows[0].types;
-    expect(stored.task_assigned).toMatchObject(all);
+    expect(stored.task_rejected).toMatchObject(all);
     expect(stored.no_holder).toBeUndefined();
   });
 
   it("the shared test honours the choice per channel and kind, mandatory always passes", async () => {
-    expect(await channelOn(userId, "task_assigned", "whatsapp")).toBe(false);
-    expect(await channelOn(userId, "task_assigned", "sms")).toBe(false);
-    expect(await channelOn(userId, "task_assigned", "web_push")).toBe(false);
-    expect(await channelOn(userId, "task_assigned", "in_app")).toBe(true);
+    expect(await channelOn(userId, "task_rejected", "whatsapp")).toBe(false);
+    expect(await channelOn(userId, "task_rejected", "sms")).toBe(false);
+    expect(await channelOn(userId, "task_rejected", "web_push")).toBe(false);
+    expect(await channelOn(userId, "task_rejected", "in_app")).toBe(true);
     expect(await channelOn(userId, "no_holder", "whatsapp")).toBe(true);
     const other = await makeUser(db, { status: "active" });
-    expect(await channelOn(other.id, "task_assigned", "whatsapp")).toBe(true);
+    expect(await channelOn(other.id, "task_rejected", "whatsapp")).toBe(true);
   });
 
   it("refuses an unknown channel and a non-boolean value", async () => {
-    expect((await put({ task_assigned: { pigeon: false } as Record<string, boolean> })).status).toBe(422);
+    expect((await put({ task_rejected: { pigeon: false } as Record<string, boolean> })).status).toBe(422);
     const v = (await mine()).version;
-    const bad = await api.call("put", "/me/notification-prefs", { types: { task_assigned: { sms: "off" } } }, { "If-Match": `"${v}"` });
+    const bad = await api.call("put", "/me/notification-prefs", { types: { task_rejected: { sms: "off" } } }, { "If-Match": `"${v}"` });
     expect(bad.status).toBe(422);
   });
 
   it("turning every channel back on stores nothing for the type", async () => {
     const on = { in_app: true, email: true, sms: true, whatsapp: true, telegram: true, web_push: true, webhook: true, chat: true };
-    const r = await put({ task_assigned: on });
+    const r = await put({ task_rejected: on });
     expect(r.status).toBe(200);
     const stored = (await db.query("SELECT types FROM notification_user_prefs WHERE user_id = $1", [userId])).rows[0].types;
-    expect(stored.task_assigned).toBeUndefined();
-    expect(await channelOn(userId, "task_assigned", "whatsapp")).toBe(true);
+    expect(stored.task_rejected).toBeUndefined();
+    expect(await channelOn(userId, "task_rejected", "whatsapp")).toBe(true);
   });
 });

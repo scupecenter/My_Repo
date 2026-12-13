@@ -58,7 +58,7 @@ describe('notify-only escalation', () => {
     expect((await put([{ kind: 'task_assigned', after_hours: 5, to_role: 'no-such-role' }])).status).toBe(422);
     const ok = await put([{ kind: 'task_assigned', after_hours: 24, to_manager: true, max_steps: 2 }]);
     expect(ok.status).toBe(200);
-    expect(ok.body.steps).toEqual([{ kind: 'task_assigned', after_hours: 24, to_manager: true, max_steps: 2 }]);
+    expect(ok.body.steps).toEqual([{ kind: 'task_assigned', after_hours: 24, to_manager: true, max_steps: 2, channels: ['in_app'], method: 'in_app_only', respect_quiet_hours: false, quiet_hours_action: 'defer' }]);  // 9652 defaults
     expect((await admin.api.call('put', '/admin/notification-escalation', { steps: [], reason: 'stale' }, { 'If-Match': `"${g.body.version}"` })).status).toBe(412);
     expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'notification_escalation_update'`)).rows[0].n).toBeGreaterThan(0);
   });

@@ -385,16 +385,51 @@ BEGIN
 END $$;
 
 -- The read door returns the personal digest schedule; the global opt-out accepts the four channels.
+-- The read door, redefined whole (9651 body plus the personal digest schedule) so the shape never depends on a text patch.
+CREATE OR REPLACE FUNCTION notif_my_prefs() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); p public.notification_user_prefs%ROWTYPE; cfg jsonb := public.notif_personal_cfg(); cat jsonb; customs jsonb;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO p FROM public.notification_user_prefs x WHERE x.user_id = a;
+  SELECT coalesce(jsonb_agg(jsonb_build_object('key', c.channel,
+           'label_en', coalesce(nullif(c.definition ->> 'label_en', ''), c.channel),
+           'label_ar', coalesce(nullif(c.definition ->> 'label_ar', ''), c.channel),
+           'enabled', c.enabled) ORDER BY c.channel), '[]'::jsonb)
+    INTO customs FROM public.outbound_channels c WHERE c.channel ~ '^custom_[a-z][a-z0-9_]{1,39}$';
+  SELECT coalesce(jsonb_agg(jsonb_build_object('code', t ->> 'code', 'label_en', t ->> 'label_en', 'label_ar', t ->> 'label_ar', 'kind', t ->> 'kind', 'category', t ->> 'category',
+           'mandatory', coalesce((t ->> 'mandatory')::boolean, false), 'in_app', coalesce(p.types -> (t ->> 'code') ->> 'in_app', 'true')::boolean,
+           'email', coalesce(p.types -> (t ->> 'code') ->> 'email', 'true')::boolean,
+           'channels', jsonb_build_object(
+             'in_app', coalesce(p.types -> (t ->> 'code') ->> 'in_app', 'true')::boolean,
+             'email', coalesce(p.types -> (t ->> 'code') ->> 'email', 'true')::boolean,
+             'sms', coalesce(p.types -> (t ->> 'code') ->> 'sms', 'true')::boolean,
+             'whatsapp', coalesce(p.types -> (t ->> 'code') ->> 'whatsapp', 'true')::boolean,
+             'telegram', coalesce(p.types -> (t ->> 'code') ->> 'telegram', 'true')::boolean,
+             'web_push', coalesce(p.types -> (t ->> 'code') ->> 'web_push', 'true')::boolean,
+             'webhook', coalesce(p.types -> (t ->> 'code') ->> 'webhook', 'true')::boolean,
+             'chat', coalesce(p.types -> (t ->> 'code') ->> 'chat', 'true')::boolean)
+             || coalesce((SELECT jsonb_object_agg(ck, coalesce((p.types -> (t ->> 'code') ->> ck)::boolean, true))
+                            FROM (SELECT c.channel AS ck FROM public.outbound_channels c WHERE c.channel ~ '^custom_[a-z][a-z0-9_]{1,39}$'
+                                  UNION SELECT k FROM jsonb_object_keys(coalesce(p.types -> (t ->> 'code'), '{}'::jsonb)) AS k
+                                   WHERE k ~ '^custom_[a-z][a-z0-9_]{1,39}$') s), '{}'::jsonb))), '[]'::jsonb)
+    INTO cat FROM jsonb_array_elements(public.notif_catalogue()) t
+    WHERE NOT coalesce((t ->> 'system_admins_only')::boolean, false) OR public.app_user_is_system_admin(a);
+  RETURN jsonb_build_object(
+    'version', coalesce(p.version, 0), 'types', cat, 'custom_channels', customs,
+    'dnd', jsonb_build_object('enabled', coalesce(p.dnd_enabled, false), 'start', coalesce(p.dnd_start, 1320), 'end', coalesce(p.dnd_end, 420),
+            'days', to_jsonb(coalesce(p.dnd_days, ARRAY[0, 1, 2, 3, 4, 5, 6]::smallint[])), 'timezone', p.dnd_timezone,
+            'effective_timezone', coalesce(p.dnd_timezone, public.notif_policy_view(public.notif_policy_raw()) ->> 'timezone', 'UTC')),
+    'snooze_until', p.snooze_until, 'digest_hour', p.digest_hour, 'digest_weekday', p.digest_weekday, 'digest_frequency', coalesce(p.digest_frequency, 'default'),
+    'channel_optout', to_jsonb(coalesce(p.channel_optout, '{}'::text[])),
+    'recipient_channels', coalesce((SELECT jsonb_agg(c.channel ORDER BY c.channel) FROM public.outbound_channels c WHERE c.enabled AND c.to_recipient), '[]'::jsonb),
+    'quiet_now', public.notif_user_quiet(a),
+    'org', jsonb_build_object('allow_personal', cfg -> 'allow_personal', 'allow_dnd', cfg -> 'allow_dnd', 'dedupe_minutes', cfg -> 'dedupe_minutes'));
+END $$;
+
 DO $$
 DECLARE def text; n text; cnt int;
 BEGIN
-  def := pg_get_functiondef('public.notif_my_prefs()'::regprocedure);
-  IF position('digest_hour' IN def) = 0 THEN
-    n := E'''snooze_until'', p.snooze_until,';
-    cnt := (length(def) - length(replace(def, n, ''))) / length(n);
-    IF cnt <> 1 THEN RAISE EXCEPTION 'notif_my_prefs: the snooze entry is there % times, expected 1', cnt; END IF;
-    EXECUTE replace(def, n, n || E' ''digest_hour'', p.digest_hour, ''digest_weekday'', p.digest_weekday,');
-  END IF;
   def := pg_get_functiondef('public.notif_my_channel_optout_set(text[])'::regprocedure);
   IF position('telegram' IN def) = 0 THEN
     n := 'ARRAY[''whatsapp'', ''sms'']::text[]';

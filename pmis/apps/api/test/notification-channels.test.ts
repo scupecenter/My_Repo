@@ -355,7 +355,7 @@ describe("quiet-time summary and channel digest (contract 0.15.9652, one store 4
       const m = await admin.call("get", B);
       if (m.body.enabled !== true) await admin.call("put", `${B}/enabled`, { reason: "test master", enabled: true }, { "If-Match": `"${m.body.version}"` });
       await db.query(`INSERT INTO notification_user_prefs (user_id, snooze_until) VALUES ($1, now() + interval '1 hour'), ($2, now() + interval '1 hour')`, [u.id, single.id]);
-      await notify(u.id, "one"); await notify(u.id, "two"); await notify(u.id, "three", "mention");
+      await notify(u.id, "one"); await notify(u.id, "two"); await notify(u.id, "three", "task_rejected");
       await notify(single.id, "alone");
       await app.get(OutboundService).processQueue();                                               // quiet: all held
       expect((await dRows(u.id)).length).toBe(3);
@@ -368,7 +368,7 @@ describe("quiet-time summary and channel digest (contract 0.15.9652, one store 4
       expect(s[0]).toMatchObject({ link: "/notifications" });
       expect(s[0]!.title).toBe("While you were away: 3");
       const d = await dRows(u.id);
-      expect(d.filter((x) => x.status === "blocked").map((x) => x.event).sort()).toEqual(["mention", "task_assigned", "task_assigned"]);
+      expect(d.filter((x) => x.status === "blocked").map((x) => x.event).sort()).toEqual(["task_assigned", "task_assigned", "task_rejected"]);
       expect(d.filter((x) => x.event === "quiet_summary" && x.status === "queued")).toHaveLength(1);   // the summary goes out once on the channel
       expect(await mineRows(single.id)).toHaveLength(0);
       expect(await tick()).toBe(0);                                                                  // once
@@ -414,7 +414,7 @@ describe("quiet-time summary and channel digest (contract 0.15.9652, one store 4
       expect((await qs({ quiet_summary: true })).status).toBe(200);
       await db.query(`INSERT INTO notification_user_prefs (user_id, snooze_until) VALUES ($1, now() - interval '1 hour')`, [u.id]);   // the snooze ended an hour ago
       const a = await ago("task_assigned", 3);
-      await ago("mention", 3);
+      await ago("task_rejected", 3);
       await ago("security_alert", 3);                                                                // mandatory: never counted
       await ago("task_assigned", 0.5);                                                               // after quiet time ended: not counted
       expect(await tick()).toBe(1);

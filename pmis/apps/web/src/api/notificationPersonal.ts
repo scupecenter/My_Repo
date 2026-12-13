@@ -3,9 +3,9 @@ import { api, type ApiError } from './client';
 
 /** Contract 0.15.531: personal notification settings. Own row only; the database re-checks everything. */
 export const NOTIFICATION_CHANNELS = ['in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat'] as const;
-export type NotificationChannelKey = (typeof NOTIFICATION_CHANNELS)[number];
+type NotificationChannelKey = (typeof NOTIFICATION_CHANNELS)[number];
 export interface NotificationTypePref { code: string; label_en: string; label_ar: string; kind: string; category: string; mandatory: boolean; in_app: boolean; email: boolean; channels?: Record<string, boolean> }
-export interface CustomChannelPref { key: string; label_en: string; label_ar: string; enabled: boolean }
+interface CustomChannelPref { key: string; label_en: string; label_ar: string; enabled: boolean }
 export interface NotificationDnd { enabled: boolean; start: number; end: number; days: number[]; timezone: string | null; effective_timezone: string }
 export type PersonalChannel = 'whatsapp' | 'sms' | 'telegram' | 'web_push';
 export type DigestFrequency = 'default' | 'daily' | 'weekly' | 'off';

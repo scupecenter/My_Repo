@@ -5,7 +5,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 
 /** The built-in text when a channel has no template (the same as the server: the title, then the link). */
-export const DEFAULT_TEMPLATE = "{title}\n{link}";
+const DEFAULT_TEMPLATE = "{title}\n{link}";
 const LIMIT: Record<string, number> = { whatsapp: 1000, sms: 480, telegram: 1000, mock: 1000 };
 const isCustom = (c: OutboundChannel) => c.channel.startsWith("custom_");
 const defOf = (c: OutboundChannel) => (c.definition ?? {}) as Partial<CustomChannelDefinition>;

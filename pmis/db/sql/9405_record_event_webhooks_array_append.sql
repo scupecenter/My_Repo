@@ -34,7 +34,7 @@ BEGIN
         INSERT INTO public.outbound_deliveries (destination_id, event, notification_id, payload) VALUES (d.id, k, gen_random_uuid(), pl) RETURNING id INTO did;
         IF d.kind = 'email' THEN
           PERFORM public.mail_enqueue_internal('outbound.event', d.target, NULL, left(NEW.register_key || ': ' || k, 200), NEW.register_key || ': ' || k || E'\n' || (pl ->> 'link'),
-            'outbound:' || did::text, false, jsonb_build_object('outbound_delivery', did));
+            'outbound:' || did::text, false, jsonb_build_object('outbound_delivery', did, 'register_key', NEW.register_key, 'record_id', NEW.id));
           UPDATE public.outbound_deliveries SET status = 'sent', attempts = 1, sent_at = now() WHERE id = did;
         END IF;
       END LOOP;
