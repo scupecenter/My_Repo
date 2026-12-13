@@ -50,6 +50,14 @@ const e2e = async (s: Site): Promise<Record<string, unknown>> => {
   return r.body as Record<string, unknown>;
 };
 
+/**
+ * Open age of a start date as the shared calendar engine reports it (rules.md §3: the start day is not counted).
+ * A start n working days ago is n on a working day and n − 1 when today is a Friday or Saturday: the weekend
+ * contributes no working day, so a hardcoded n only holds Sun–Thu and the suite failed every Fri/Sat.
+ */
+const openAge = async (start: string): Promise<number> =>
+  Number((await q<{ e: number }>(db, 'SELECT cal_workdays_between($1::date, cal_today()) AS e', [start]))[0]!.e);
+
 describe('D40: the three fixed bounds', () => {
   it('seeds 11-23, 22-38 and 38-62 and lists them with an ETag; no B-5 bound exists', async () => {
     expect((await plain.api.call('get', '/settings/sla-e2e-bounds')).status).toBe(403);
@@ -107,14 +115,14 @@ describe('D40: the evaluation of a site', () => {
     await allLocked(db, out);
     await approve(db, out, 'B1', await wd(db, -20));
     await approve(db, out, 'B2', await wd(db, -10));
-    expect(await e2e(out)).toMatchObject({ start_source: 'pr_date', start_date: await wd(db, -20), complete: false, end_date: null, elapsed_wd: 20, code: 'E2E-B2' });
+    expect(await e2e(out)).toMatchObject({ start_source: 'pr_date', start_date: await wd(db, -20), complete: false, end_date: null, elapsed_wd: await openAge(await wd(db, -20)), code: 'E2E-B2' });
     await approve(db, out, 'B13', await wd(db, -2));
     expect(await e2e(out)).toMatchObject({ complete: true, end_date: await wd(db, -2), elapsed_wd: 18 });
     const inn = await site(`scope_tower_erection = 'yes', scope_site_adaption = 'na', rt_or_gf = 'GF'`, false);
     await allLocked(db, inn);
     await approve(db, inn, 'B1', await wd(db, -20));
     await approve(db, inn, 'B2', await wd(db, -10));
-    expect(await e2e(inn)).toMatchObject({ start_source: 'po_wo_date', start_date: await wd(db, -10), elapsed_wd: 10, code: 'E2E-B3' });
+    expect(await e2e(inn)).toMatchObject({ start_source: 'po_wo_date', start_date: await wd(db, -10), elapsed_wd: await openAge(await wd(db, -10)), code: 'E2E-B3' });
   });
 
   it('gives a site with an analysis (B5 task) the same bound as one without', async () => {

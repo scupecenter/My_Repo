@@ -1,3 +1,4 @@
+import { fetchSiteHealthInputs, siteHealthOf } from '../common/site-health';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -70,6 +71,8 @@ export interface SiteCardDto {
   at_l1: number;
   at_l2: number;
   late_count: number;
+  /** ENG-19 (0.15.4918): the site health, the worst colour of the enabled site-health contexts of the shared thresholds store (late tasks, open snags, missing documents, SLA breaches); null while every context is off, so nothing changes on deploy. */
+  health: 'green' | 'amber' | 'red' | null;
 }
 
 interface PlacedRow {
@@ -279,30 +282,12 @@ export class KanbanService {
       SELECT x.d::text AS d, cal_workdays_between(x.d, cal_today()) AS n FROM unnest(${days}::date[]) AS x(d)`);
     const ageOf = new Map(age.map((a) => [a.d, Math.max(0, Number(a.n ?? 0))]));
     const open = rows.filter((r) => !r.closed);
-    const timing = open.length ? await this.db.tx.$queryRaw<{ id: string; worst: number | null; at_l1: bigint; at_l2: bigint; late: bigint }[]>(Prisma.sql`
-      WITH cur AS (SELECT * FROM unnest(${open.map((r) => r.id)}::uuid[], ${open.map((r) => r.col)}::text[]) AS c(site_id, col)),
-      ot AS (
-        SELECT c.site_id, ot.state::text AS state, ot.sla_start_date, r.calendar_id, r.min_working_days, r.max_working_days, (r.id IS NOT NULL) AS has_rule
-        FROM cur c
-        JOIN task_instances ot ON ot.site_id = c.site_id AND ot.state IN ('open', 'entry', 'in_review', 'in_approval')
-        JOIN task_definitions otd ON otd.id = ot.task_def_id JOIN stage_definitions ost ON ost.id = otd.stage_id AND ost.code = c.col
-        LEFT JOIN sla_rules r ON r.id = ot.sla_rule_id
-      ), el AS (
-        -- the elapsed working days once per (start day, calendar)
-        SELECT k.sla_start_date, k.calendar_id, cal_workdays_between(k.sla_start_date, cal_today(), k.calendar_id) AS n
-        FROM (SELECT DISTINCT sla_start_date, calendar_id FROM ot WHERE has_rule AND sla_start_date IS NOT NULL) k
-      ), x AS (
-        SELECT ot.site_id, ot.state,
-          CASE WHEN el.n IS NULL THEN NULL ELSE sla_colour(el.n, ot.min_working_days, ot.max_working_days) END AS colour
-        FROM ot LEFT JOIN el ON ot.has_rule AND el.sla_start_date = ot.sla_start_date AND el.calendar_id IS NOT DISTINCT FROM ot.calendar_id
-      )
-      SELECT site_id::text AS id, max(CASE colour WHEN 'red' THEN 3 WHEN 'amber' THEN 2 WHEN 'green' THEN 1 END) AS worst,
-        count(*) FILTER (WHERE state IN ('open', 'entry')) AS at_l1, count(*) FILTER (WHERE state IN ('in_review', 'in_approval')) AS at_l2,
-        count(*) FILTER (WHERE colour = 'red') AS late
-      FROM x GROUP BY site_id`) : [];
-    const tm = new Map(timing.map((x) => [x.id, x]));
+    // ENG-19 (0.15.4918): the site-health inputs come from the one shared file; the dashboard region rollup measures the same way.
+    const sh = await fetchSiteHealthInputs(this.db.tx, open.map((r) => ({ id: r.id, col: r.col })));
+    const tm = sh.tm;
     return rows.map((r) => {
       const x = tm.get(r.id);
+      const health = siteHealthOf(sh, r.id);
       return {
         id: r.id,
         site_code: r.site_code,
@@ -318,6 +303,7 @@ export class KanbanService {
         at_l1: Number(x?.at_l1 ?? 0),
         at_l2: Number(x?.at_l2 ?? 0),
         late_count: Number(x?.late ?? 0),
+        health,
       };
     });
   }

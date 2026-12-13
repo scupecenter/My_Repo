@@ -17,6 +17,8 @@ export const UI_PREF_OPTIONS = {
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings shows every tab (advanced, today) or hides the rarely used ones (basic)
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel
+  show_confirmations: ['on', 'off'], // 9641: confirmation dialogs shown (on) or skipped for bulk actions (off)
+  confirm_countdown: ['0', '3', '5', '8', '10', '15', '30'], // 9641: seconds the submit button of a destructive confirmation waits (0 = no delay)
 } as const;
 
 export type UiPrefKey = keyof typeof UI_PREF_OPTIONS;
@@ -36,6 +38,8 @@ export const uiPrefsSchema = z.object({
   inbox_anchor: z.enum(UI_PREF_OPTIONS.inbox_anchor).optional(),
   more_menu: z.enum(UI_PREF_OPTIONS.more_menu).optional(),
   settings_mode: z.enum(UI_PREF_OPTIONS.settings_mode).optional(),
+  show_confirmations: z.enum(UI_PREF_OPTIONS.show_confirmations).optional(),
+  confirm_countdown: z.enum(UI_PREF_OPTIONS.confirm_countdown).optional(),
 }).strict();
 
 /**
@@ -56,6 +60,10 @@ export const uiNavSchema = z.object({
   pins: navKeyList(20).optional(),
   /** 0527: pinned (the menu stays open, default) or autohide (a rail that opens on hover, focus or the shortcut). */
   mode: z.enum(UI_NAV_MODES).optional(),
+  /** 0995 (N6 part 2): a screen the person shows under another heading (menu key to heading id; at most 200). */
+  moves: z.record(z.string().regex(NAV_KEY), z.string().regex(/^[a-z0-9_.-]{1,60}$/)).refine((m) => Object.keys(m).length <= 200).optional(),
+  /** 0995: the person's order of the main headings (at most 100). */
+  heading_order: z.array(z.string().regex(/^[a-z0-9_.-]{1,60}$/)).max(100).optional(),
 }).strict();
 export type UiNav = z.infer<typeof uiNavSchema>;
 
