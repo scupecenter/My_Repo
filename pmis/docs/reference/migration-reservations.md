@@ -94,6 +94,7 @@ registry/tree mismatches all fail).
 | 9684 | timesheet_actuals | #3914 |
 | 9685 | scenario_identity | #3914 |
 | 9686 | baseline_settings_counters | #3914 |
+| 9687 | pmo_settings_registry_keys | #3825 |
 | 9690 | pmo_programmes | #3915 |
 | 9691 | pmo_project_dependencies | #3915 |
 | 9692 | pmo_change_control | #3915 |
