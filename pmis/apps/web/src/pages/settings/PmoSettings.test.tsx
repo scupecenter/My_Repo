@@ -9,7 +9,7 @@ import { SettingsRoutes } from "./Settings";
 const open = (route: string) => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route });
 
 describe("pmo settings", () => {
-  it("links the seven scattered settings pages and the three PMO sections", async () => {
+  it("links the seven scattered settings pages and the PMO sections", async () => {
     await signIn("pm");
     open("/admin/settings/pmo/overview");
     for (const key of ["screens_goals", "alerts_expiry", "alerts_rules", "screens_dashboard", "data_export", "alerts_automation", "screens_capacity"]) {
@@ -18,6 +18,7 @@ describe("pmo settings", () => {
     expect(await screen.findByTestId("pmo-settings-link-pmo-export")).toHaveAttribute("href", "/admin/settings/pmo/export");
     expect(await screen.findByTestId("pmo-settings-link-pmo-allocation")).toHaveAttribute("href", "/admin/settings/pmo/allocation");
     expect(await screen.findByTestId("pmo-settings-link-pmo-reports")).toHaveAttribute("href", "/admin/settings/pmo/reports");
+    expect(await screen.findByTestId("pmo-settings-link-pmo-advanced")).toHaveAttribute("href", "/admin/settings/pmo/advanced");
   });
 
   it("saves the export section with a reason", async () => {
@@ -29,5 +30,17 @@ describe("pmo settings", () => {
     await user.type(screen.getByTestId("pmo-export-save-dialog-reason"), "pmo export test");
     await user.click(screen.getByTestId("pmo-export-save-dialog-submit"));
     expect(await screen.findByTestId("page-pmo-export-settings")).toBeInTheDocument();
+  });
+
+  it("saves the rounding, reconciliation, strategy, contracts and metrics sections with a reason", async () => {
+    await signIn("pm");
+    open("/admin/settings/pmo/advanced");
+    const user = userEvent.setup();
+    expect(await screen.findByTestId("pmo-metrics-scope")).toHaveValue("all");
+    expect(screen.getByTestId("pmo-reconciliation-enabled")).toBeChecked();
+    await user.click(screen.getByTestId("pmo-advanced-save"));
+    await user.type(screen.getByTestId("pmo-advanced-save-dialog-reason"), "pmo advanced test");
+    await user.click(screen.getByTestId("pmo-advanced-save-dialog-submit"));
+    expect(await screen.findByTestId("page-pmo-advanced-settings")).toBeInTheDocument();
   });
 });

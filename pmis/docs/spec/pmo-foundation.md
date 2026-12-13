@@ -138,16 +138,19 @@ approvals reuse is ج-2 (2ز), not here.
 ### 1ط — Export dialog + settings UIs
 
 `PmoExportDialog` is mounted from the PMO dashboard (`/pmo`) and saves the
-export section of the `pmo.settings` document. Settings UIs for export,
-allocation and reports (today API-only) live under Settings > PMO; each field
-has a toggle, a sensible default, and a reason + If-Match save.
+export section of the `pmo.settings` document. Settings UIs for every section
+of the document (export, allocation, reports, and rounding / reconciliation /
+strategy / contracts / metrics on the advanced page) live under Settings >
+PMO, so no section is API-only; each field has a toggle or input, a sensible
+default (notify, audit, overload and unverified inclusion off), and a reason +
+If-Match save.
 
 ### 1ي — PMO settings landing page
 
 Settings > PMO (`/admin/settings/pmo/overview`) is one page linking the seven
 scattered settings pages (screens/goals, alerts/expiry, alerts/rules,
 screens/dashboard, data/export, alerts/automation, screens/capacity) plus the
-three PMO sections. No code moved.
+PMO sections. No code moved.
 
 ### 1ك — Per-region site lists + return link + rounding bound (9645)
 

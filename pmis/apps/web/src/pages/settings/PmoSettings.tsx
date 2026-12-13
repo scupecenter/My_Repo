@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 /**
  * Settings, PMO, Overview (contract 0.15.9643, item 1y): one landing page that links the seven scattered settings
- * pages the PMO work touches, and the three PMO sections below. No code is moved.
+ * pages the PMO work touches, and the PMO sections below. No code is moved.
  */
 const SCATTERED = [
   { to: "/admin/settings/screens/goals", key: "screens_goals" },
@@ -19,6 +19,7 @@ const SECTIONS = [
   { to: "/admin/settings/pmo/export", key: "export" },
   { to: "/admin/settings/pmo/allocation", key: "allocation" },
   { to: "/admin/settings/pmo/reports", key: "reports" },
+  { to: "/admin/settings/pmo/advanced", key: "advanced" },
 ] as const;
 
 export function PmoSettings() {
