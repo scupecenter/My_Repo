@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS public.pmo_decision_register (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   kind           text NOT NULL CHECK (kind IN ('gate', 'waiver', 'reprioritization', 'investment', 'other')),
   subject_key    text NOT NULL CHECK (char_length(btrim(subject_key)) BETWEEN 1 AND 120),
-  project_id     uuid REFERENCES public.projects (id) ON DELETE CASCADE,
+  project_id     uuid,
   decided_by     uuid NOT NULL REFERENCES public.users (id),
   decided_at     timestamptz NOT NULL DEFAULT now(),
   outcome        text NOT NULL CHECK (outcome IN ('approved', 'approved_with_conditions', 'rejected', 'deferred')),
@@ -51,6 +51,20 @@ VALUES ('pmo.gate_assurance',
   'Gate assurance and unified decision register (migration 11620). Off by default.',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
+
+-- Row security (RLS coverage gate): deny-all to the app roles; only the
+-- definer owner may reach the registers, as with the 9795 stage-gate tables.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['pmo_gate_assurance', 'pmo_decision_register'] LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON %I', t || '_definer', t);
+    EXECUTE format('CREATE POLICY %I ON %I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t || '_definer', t);
+    EXECUTE format('ALTER TABLE %I OWNER TO pmis_definer', t);
+  END LOOP;
+END $$;
 
 -- projects is created by a later-sorting migration (2640), so the project
 -- foreign key is added only where the table already exists; on a fresh
