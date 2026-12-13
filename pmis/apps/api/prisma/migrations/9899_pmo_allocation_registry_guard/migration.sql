@@ -122,7 +122,7 @@ DO $$
 DECLARE def text; missing text[] := '{}'; t text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''pmo_workforce_plan''' IN def) = 0 THEN missing := missing || 'pmo_workforce_plan'; END IF;
+  IF position('''pmo_workforce_plan''' IN def) = 0 THEN missing := array_append(missing, 'pmo_workforce_plan'); END IF;
   IF array_length(missing, 1) IS NOT NULL THEN
     IF position('(''baseline_entries'', ''delete''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the delete list anchor was not found'; END IF;
     FOREACH t IN ARRAY missing LOOP
