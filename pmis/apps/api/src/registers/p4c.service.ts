@@ -107,6 +107,12 @@ export class P4cService {
     return { items: r.items ?? [] };
   }
 
+  /** GET /registers/links/health (L3, 8019): per declared link the rows, the dangling ids and the rows with no value, with example records. System Admin only (the database checks). */
+  async registerLinkHealth(auth: AuthContext): Promise<{ items: unknown[] }> {
+    const r = await this.registers.call<{ items: unknown[] }>(auth, Prisma.sql`SELECT register_link_health(20) AS r`);
+    return { items: r.items ?? [] };
+  }
+
   /** GET /registers/{key}/link-options/{field}?site_id=&q= (D60): the one generic picker of a declared link; needs the view of the target register. */
   async registerLinkOptions(auth: AuthContext, key: string, field: string, q: Record<string, unknown>): Promise<{ items: unknown[] }> {
     if (!/^[a-z][a-z0-9_]{0,40}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'A register key.' }]);
@@ -218,6 +224,20 @@ export class P4cService {
     if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
     const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT proc_order_receipts(${entityId}::uuid) AS r`);
     return { items };
+  }
+
+  /** GET /registers/{key}/link-derive/{field}?entity_id= (L1, 8020): the values to copy from the picked record into empty fields, by the rules of Settings. Same rights as the picker. */
+  async registerLinkDerive(auth: AuthContext, key: string, field: string, q: Record<string, unknown>): Promise<{ fills: { to_field: string; value: string }[] }> {
+    if (!/^[a-z][a-z0-9_]{0,40}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'A register key.' }]);
+    if (!/^[a-z][a-z0-9_]{0,40}$/.test(field)) throw problems.validation([{ path: '/field', code: 'invalid', message: 'A field code.' }]);
+    const entity = oneParam(q, 'entity_id');
+    if (!entity || !uuidSchema.safeParse(entity).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    await this.access.requireRegions(key, 'view');
+    const links = await this.registers.call<{ field: string; target_register: string }[]>(auth, Prisma.sql`SELECT register_links_of(${key}::text) AS r`);
+    const link = links.find((l) => l.field === field);
+    if (!link) throw problems.notFound('link');
+    await this.access.requireRegions(link.target_register, 'view');
+    return this.registers.call<{ fills: { to_field: string; value: string }[] }>(auth, Prisma.sql`SELECT register_link_derive(${key}::text, ${field}::text, ${entity}::uuid) AS r`);
   }
 
   /**

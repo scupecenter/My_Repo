@@ -6,7 +6,9 @@ import type { components } from './schema';
 export type ExpiryRadarSetting = components['schemas']['ExpiryRadarSetting'];
 export type ExpiryRadarRegister = components['schemas']['ExpiryRadarRegister'];
 export type ExpiryRadarCandidate = components['schemas']['ExpiryRadarCandidate'];
-export interface ExpiryRadarInput { enabled: boolean; registers: { register_key: string; field: string; lead_days: number[]; enabled?: boolean; recipients?: 'matrix' | 'responsible' | 'both'; repeat_days?: number; overdue_days?: number }[] }
+export type ExpiryRadarContractPayments = components['schemas']['ExpiryRadarContractPayments'];
+export type ExpiryRadarDelegationEnds = components['schemas']['ExpiryRadarDelegationEnds'];
+export interface ExpiryRadarInput { enabled: boolean; registers: { register_key: string; field: string; lead_days: number[]; enabled?: boolean; recipients?: 'matrix' | 'responsible' | 'both'; repeat_days?: number; overdue_days?: number }[]; contract_payments: ExpiryRadarContractPayments; delegation_ends: ExpiryRadarDelegationEnds }
 
 export const useExpiryRadar = () => useQuery({ queryKey: ['expiry-radar'], queryFn: () => api.get<ExpiryRadarSetting>('/settings/expiry-radar') });
 

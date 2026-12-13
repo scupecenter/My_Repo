@@ -7,7 +7,7 @@ export type DataQualitySettings = S['DataQualitySettings'];
 export type DataQualityReport = S['DataQualityReport'];
 export type DataQualityInput = Omit<S['DataQualitySettingsInput'], 'reason'> & { reason: string };
 
-export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos'] as const;
+export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness'] as const;
 /** Every check the trend series knows, including the freshness check (C5-8, migration 10521). */
 export const DQ_ALL_CHECKS = [...DQ_CHECKS, 'register_stale'] as const;
 export type DataQualityTrendsSettings = S['DataQualityTrendsSettings'];
