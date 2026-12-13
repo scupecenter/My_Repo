@@ -1,0 +1,45 @@
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
+import { useProjectDirectory, useSetDefaultProject } from "@/api/projects";
+import { PageHeader } from "@/components/PageHeader";
+import { EmptyState, ErrorState, LoadingSkeleton } from "@/components/States";
+
+/** Multi Project post-login picker: the projects available to the caller by membership and permission. */
+export function ProjectPicker() {
+  const { t, i18n } = useTranslation();
+  const nav = useNavigate();
+  const q = useProjectDirectory();
+  const setDefault = useSetDefaultProject();
+  const choose = (code: string) => setDefault.mutate(code, { onSuccess: () => nav("/") });
+  return (
+    <div className="mx-auto max-w-4xl p-3">
+      <PageHeader title={t("projects.picker_title")} subtitle={t("projects.picker_subtitle")} testid="project-picker-header" />
+      {q.isLoading ? (
+        <LoadingSkeleton testid="project-picker-loading" />
+      ) : q.isError || !q.data ? (
+        <ErrorState onRetry={() => void q.refetch()} testid="project-picker-error" />
+      ) : !q.data.projects.length ? (
+        <EmptyState title={t("projects.empty")} hint={t("projects.empty_hint")} testid="project-picker-empty" />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2" data-testid="project-picker-grid">
+          {q.data.projects.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className="card p-4 text-start"
+              data-testid={`project-picker-${p.code}`}
+              disabled={setDefault.isPending}
+              onClick={() => choose(p.code)}
+            >
+              <span className="text-lg font-bold">{(i18n.language === "ar" && p.name_ar) || p.name_en}</span>
+              <span className="mt-1 block text-xs text-mute">
+                {p.code} · {t("projects.sites", { n: p.site_count })}
+                {p.is_default ? ` · ${t("projects.default")}` : ""}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
