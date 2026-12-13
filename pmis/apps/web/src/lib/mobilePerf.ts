@@ -32,7 +32,7 @@ export const MOBILE_PERF = {
   requestBudgetP75Ms: 2500,
 } as const;
 
-export type ConnectionClass = 'offline' | 'slow' | 'normal' | 'fast';
+type ConnectionClass = 'offline' | 'slow' | 'normal' | 'fast';
 
 interface ConnectionLike {
   effectiveType?: string;
@@ -158,7 +158,7 @@ const samples: number[] = [];
 const MAX_SAMPLES = 200;
 
 /** Record one mobile request timing (bounded ring; measurement only, never a cache of answers). */
-export function recordMobileRequestSample(ms: number): void {
+function recordMobileRequestSample(ms: number): void {
   if (!Number.isFinite(ms) || ms < 0) return;
   samples.push(Math.round(ms));
   if (samples.length > MAX_SAMPLES) samples.splice(0, samples.length - MAX_SAMPLES);
