@@ -233,7 +233,10 @@ END $$;
 CREATE OR REPLACE FUNCTION public.teams_messages_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  PERFORM public.ext_require_read();
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
+       OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")) THEN
+    PERFORM public.wf_err('action_forbidden');
+  END IF;
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(public.teams_message_json(m) ORDER BY m.created_at DESC)
     FROM (SELECT * FROM public.teams_messages ORDER BY created_at DESC LIMIT 200) m), '[]'::jsonb));
