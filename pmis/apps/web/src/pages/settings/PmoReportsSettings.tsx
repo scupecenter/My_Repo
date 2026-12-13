@@ -4,6 +4,7 @@ import { usePmoSettings, useSavePmoSettings } from "@/api/pmoFoundation";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 
 /** Settings, PMO, Reports (contract 0.15.9643): the reports section of the PMO settings document. */
 export function PmoReportsSettings() {
@@ -45,6 +46,7 @@ export function PmoReportsSettings() {
           {t("common.save")}
         </button>
       </div>
+      <UnsavedGuard scope="settings" dirty={draft !== null} needsReason label={t("ui.guard_settings")} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: s.version, body: { reason, reports: row } }, { onSuccess: () => { toast(t("pmo.reports_saved")); setOpen(false); setDraft(null); res(true); }, onError: () => res(false) }))} />
       <FormDialog
         open={open}
         onClose={() => setOpen(false)}

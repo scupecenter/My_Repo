@@ -1,6 +1,8 @@
 @import './fonts.css';
 @import './tokens.css';
 @import './appearance.css';
+@import './settingsUi.css';
+@import './primerShell.css';
 @import './primer.css';
 @tailwind base;
 @tailwind components;
