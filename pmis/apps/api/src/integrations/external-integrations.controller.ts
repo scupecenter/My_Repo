@@ -162,6 +162,7 @@ export class TeamsSettingsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
 
   @Post('notify')
+  @HttpCode(200)
   notify(@Body() body: unknown) {
     return this.svc.teamsNotify(body);
   }
@@ -195,6 +196,7 @@ export class SlackSettingsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
 
   @Post('notify')
+  @HttpCode(200)
   notify(@Body() body: unknown) {
     return this.svc.slackNotify(body);
   }
@@ -212,6 +214,7 @@ export class CalendarSettingsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
 
   @Post('links')
+  @HttpCode(200)
   saveLink(@Body() body: unknown) {
     return this.svc.saveCalendarLink(body);
   }
@@ -223,11 +226,13 @@ export class CalendarSettingsController {
   }
 
   @Post('links/:id/push')
+  @HttpCode(200)
   pushLink(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.pushCalendarLink(id, body);
   }
 
   @Post('pull')
+  @HttpCode(200)
   pull(@Body() body: unknown) {
     return this.svc.pullCalendar(body);
   }
