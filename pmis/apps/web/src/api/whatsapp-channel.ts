@@ -10,10 +10,10 @@ import { api, type ApiError } from "./client";
  * the channel is shown as the number-based messaging app, never by product name.
  */
 export const WHATSAPP_MAX_TEXT = 1000;
-export const WHATSAPP_CHANNEL_BASE = "/settings/integrations/outbound";
+const WHATSAPP_CHANNEL_BASE = "/settings/integrations/outbound";
 
 /** The provider value stored on the channel row (`default` is the alias the door of #2819 accepts today; the merge patch stores the named value). */
-export type WhatsappProvider = "whatsapp-business-cloud" | "default";
+type WhatsappProvider = "whatsapp-business-cloud" | "default";
 
 /** The notification kinds a per-event template may override (the settings door remains the authority). */
 export const WHATSAPP_TEMPLATE_EVENTS: readonly string[] = [
@@ -71,13 +71,13 @@ export interface WhatsappChannelRow {
   last_error: string | null;
 }
 
-export interface WhatsappChannels {
+interface WhatsappChannels {
   master_enabled: boolean;
   locked: boolean;
   channels: WhatsappChannelRow[];
 }
 
-export interface WhatsappChannelInput {
+interface WhatsappChannelInput {
   reason: string;
   enabled: boolean;
   provider: WhatsappProvider;
@@ -156,7 +156,7 @@ export const useWhatsappDeliveries = () =>
   });
 
 /** The built-in text when a channel has no template (the title, then the link). */
-export const WHATSAPP_DEFAULT_TEMPLATE = "{title}\n{link}";
+const WHATSAPP_DEFAULT_TEMPLATE = "{title}\n{link}";
 
 const SAMPLE = { title: "Task T-102 assigned", event: "task_assigned", link: "https://pmis.example/tasks/T-102", at: "2026-12-04 09:30" };
 

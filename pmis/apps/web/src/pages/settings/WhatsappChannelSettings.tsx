@@ -16,7 +16,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 
 /** The built-in text when a channel has no template (the same as the server: the title, then the link). */
-export const DEFAULT_TEMPLATE = "{title}\n{link}";
+const DEFAULT_TEMPLATE = "{title}\n{link}";
 
 type Dlg = { t: "edit" } | { t: "test" } | { t: "requeue"; row: WhatsappDelivery };
 
