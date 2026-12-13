@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { MAX_RULES, needsValue, OPS_OF, RULE_TONES, TONE_CLASS, type FormatRule, type RuleKind, type RuleOp, type RuleTone } from '@/lib/condFormat';
 import { useRagThresholds } from '@/api/ragThresholds';
 import type { RagContext } from '@/lib/rag';
@@ -9,7 +10,7 @@ import { Tip } from './Tip';
 export type FormatCol = { id: string; label: string; kind: RuleKind; options?: { value: string; label: string }[] };
 
 /** The text of a rule, in the person's language ("Due date: more than 7 days past"). */
-export function ruleText(r: FormatRule, cols: FormatCol[], t: (k: string, o?: Record<string, unknown>) => string, ctxLabel?: (code: string | undefined) => string | undefined): string {
+export function ruleText(r: FormatRule, cols: FormatCol[], t: TFunction<'translation', undefined>, ctxLabel?: (code: string | undefined) => string | undefined): string {
   const c = cols.find((x) => x.id === r.col);
   const val = r.op === 'rag' ? ctxLabel?.(r.ctx) ?? r.ctx ?? '' : c?.options?.find((o) => o.value === String(r.value))?.label ?? r.value;
   return `${c?.label ?? r.col}: ${t(`fmt.op_${r.op}`, { value: val })}`;
