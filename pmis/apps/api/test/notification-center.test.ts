@@ -116,6 +116,7 @@ describe("the notification center", () => {
       if (text.includes("notif_catalogue")) {
         return [{ policy: overrides.policy ?? {}, catalogue: overrides.catalogue ?? [] }];
       }
+      if (text.includes("notifications.policy")) return [{ policy: overrides.policy ?? {} }];
       if (text.includes("to_regclass")) return [{ t: overrides.channelsTable ?? null }];
       if (text.includes("FROM outbound_channels")) return overrides.channelRows ?? [];
       if (text.includes("integrations.outbound_enabled")) return [{ on: overrides.masterOn ?? false }];
