@@ -49,6 +49,7 @@ function:doc_sync_task_slots_core
 function:document_text_put
 function:dp_freeze
 function:dp_tick
+function:email_in_receive
 function:expiry_radar_notify
 function:fleet_sync
 function:gate_passed_scan
@@ -66,13 +67,12 @@ function:idem_release
 function:idem_sweep
 function:idm_bootstrap_admin
 function:idm_data_reset_identity
+function:idm_installer_unlock
 function:idm_register_self
 function:idm_security_notice
 function:idm_set_two_factor_enforced
 function:imp_batch_post
 function:inbound_ingest
-function:inbound_receive
-function:inbound_reject
 function:intake_submission_log
 function:inv_expire_due
 function:job_run_finish
@@ -85,8 +85,6 @@ function:log_integrity_fail
 function:log_integrity_finish
 function:log_integrity_set_anchor
 function:log_integrity_step
-function:log_purge_security_log
-function:log_purge_system_log
 function:log_system_write
 function:mail_claim
 function:mail_mark
@@ -116,7 +114,6 @@ function:qc_link_backfill
 function:qc_refresh_status
 function:rcol_conversion
 function:reconcile_as_built_type_lists
-function:reg_apply
 function:reg_close_task
 function:reg_open_level
 function:reg_step
@@ -256,3 +253,8 @@ revoke_single_role:4245_goals_record_pages:3ce577c1
 revoke_single_role:9152_settings_inheritance:009dac4e
 revoke_single_role:9178_rls_ext_integrations:05d0c22b
 revoke_single_role:9311_github_tables_rls:5a7cf101
+# Same historical pattern, merged to main after #3490 (1370 legal hold, 9732 connect mobile); app_grants.sql covers each table dual (incl. connect_mobile_signing_secret).
+revoke_single_role:1370_legal_hold:d9c43891
+revoke_single_role:9732_connect_mobile:ef1402a5
+revoke_single_role:9732_connect_mobile:a8a1a561
+revoke_single_role:9732_connect_mobile:79b3f502

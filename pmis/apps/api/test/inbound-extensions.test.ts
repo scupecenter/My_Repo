@@ -36,8 +36,15 @@ async function setup() {
   await db.query(`SELECT admin_save_inbound_source($1::uuid, 'erp-upd', 'ERP update', $2, NULL, $3::uuid, $4::jsonb, false, true, 200, 60, '{}'::text[], 'Add the test source', NULL)`, [sid, r.register_key, site?.id ?? null, map]);
   await db.query(`SELECT admin_inbound_add_key($1::uuid, $2::uuid, '${KEY}', 'v1:test', NULL, 'Add a test key')`, [sid, randomUUID()]);
   await save(false);
-  const recv = async (nonce: string, body: unknown) =>
-    (await db.query(`SELECT inbound_receive($1::uuid, $2, '203.0.113.7', $3, 'abc', $4::jsonb) AS j`, [sid, KEY, nonce, JSON.stringify(body)])).rows[0].j as J;
+  // 9421 gate: the receiver door answers only the verified inbound_receive job context; the admin session is restored after each call.
+  const recv = async (nonce: string, body: unknown) => {
+    await beginAs(db, null, { via: 'job', jobName: 'inbound_receive' });
+    try {
+      return (await db.query(`SELECT inbound_receive($1::uuid, $2, '203.0.113.7', $3, 'abc', $4::jsonb) AS j`, [sid, KEY, nonce, JSON.stringify(body)])).rows[0].j as J;
+    } finally {
+      await beginAs(db, adminId);
+    }
+  };
   const recordOf = async (req: string) => (await db.query(`SELECT record_id FROM inbound_requests WHERE id = $1`, [req])).rows[0].record_id as string;
   return { r, key, note, sid, save, recv, recordOf };
 }
