@@ -112,4 +112,48 @@ describe('Client Setup (10860)', () => {
     expect(off.status).toBe(200);
     expect(off.body.trial.status).toBe('disabled');
   });
+
+  it('the public branding read serves nothing while show_on_login is off; the signed-in read still carries it', async () => {
+    const cur = (await read(admin)).body;
+    const body = {
+      ...BRANDING_OFF, enabled: true, client_name: 'Acme Telecom', show_on_login: false,
+      footer_text: 'Acme footer', support_email: 'support@acme.example', website: 'https://acme.example', reason: REASON,
+    };
+    const res = await putBranding(admin, body, `"${cur.branding.version}"`);
+    expect(res.status).toBe(200);
+    const pub = await plain.api.call('get', '/ui/public/client-branding');
+    expect(pub.status).toBe(200);
+    expect(pub.body.enabled).toBe(false);
+    expect(pub.body.client_name).toBeUndefined();
+    expect(pub.body.support_email).toBeUndefined();
+    expect(pub.body.website).toBeUndefined();
+    expect(pub.body.footer_text).toBeUndefined();
+    const signedIn = await read(plain);
+    expect(signedIn.status).toBe(200);
+    expect(signedIn.body.branding).toMatchObject({ enabled: true, show_on_login: false, support_email: 'support@acme.example' });
+    const off = await putBranding(admin, { ...BRANDING_OFF, reason: REASON }, `"${res.body.branding.version}"`);
+    expect(off.status).toBe(200);
+  });
+
+  it('visible_to admins is enforced server-side: a plain user gets the redacted trial, the admin the real one', async () => {
+    const cur = (await read(admin)).body;
+    const res = await putTrial(admin, { ...TRIAL_OFF, enabled: true, duration_days: 14, demo_data: 'sample', banner_text: 'Admins only trial', visible_to: 'admins', reason: REASON }, `"${cur.trial.version}"`);
+    expect(res.status).toBe(200);
+    expect(res.body.trial).toMatchObject({ enabled: true, status: 'active', banner_text: 'Admins only trial', visible_to: 'admins' });
+    const plainStatus = await plain.api.call('get', '/settings/client-setup/trial/status');
+    expect(plainStatus.status).toBe(200);
+    expect(plainStatus.body).toMatchObject({ enabled: false, status: 'disabled', show_banner: false, banner_text: '', demo_data: 'none' });
+    expect(plainStatus.body.started_at).toBeNull();
+    expect(plainStatus.body.ends_at).toBeNull();
+    const plainState = await read(plain);
+    expect(plainState.status).toBe(200);
+    expect(plainState.body.trial).toMatchObject({ enabled: false, status: 'disabled', banner_text: '' });
+    expect(plainState.body.trial.updated_by).toBeNull();
+    expect(plainState.body.can_edit).toBe(false);
+    const adminStatus = await admin.api.call('get', '/settings/client-setup/trial/status');
+    expect(adminStatus.body).toMatchObject({ enabled: true, status: 'active', banner_text: 'Admins only trial' });
+    const off = await putTrial(admin, { ...TRIAL_OFF, reason: REASON }, `"${res.body.trial.version}"`);
+    expect(off.status).toBe(200);
+    expect(off.body.trial.status).toBe('disabled');
+  });
 });

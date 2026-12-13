@@ -58,6 +58,48 @@ const ALERT_RULES: AlertRuleRow[] = [
     link: '/project-status', enabled: true, locked: false, version: 1, created_at: '2026-11-27T00:00:00.000Z', updated_at: '2026-11-27T00:00:00.000Z',
   },
 ];
+
+/** Automation rules (I-1 stage 1, contract 0.15.4297, migration 4297): trigger + conditions + actions, kept in memory like ALERT_RULES. */
+interface AutomationFlowRow {
+  id: string; code: string; name_en: string; name_ar: string; trigger: Record<string, unknown>; conditions: Record<string, unknown> | null;
+  actions: Record<string, unknown>[]; enabled: boolean; version: number; created_at: string; updated_at: string;
+}
+const AUTOMATION_FLOWS: AutomationFlowRow[] = [
+  {
+    id: '00000000-0000-4000-8000-000000000002', code: 'issue-approved-notify', name_en: 'Issue approved', name_ar: 'اعتماد مشكلة',
+    trigger: { kind: 'state_changed', register_key: 'issues', to: ['approved'] }, conditions: null,
+    actions: [{ type: 'notify', audience: { type: 'system_admin' }, title_en: 'Issue approved: {{record}}', title_ar: 'تم اعتماد مشكلة: {{record}}', body_en: '{{record}} was approved.', body_ar: 'تم اعتماد {{record}}.' }],
+    enabled: false, version: 1, created_at: '2026-12-07T00:00:00.000Z', updated_at: '2026-12-07T00:00:00.000Z',
+  },
+];
+let ORCHESTRATION = { enabled: false, assign: false, transition: false, create: false, fill: false, comment: false, escalate: false, email: false, webhook: false, event_intake: false, outbox: false, outbox_max_attempts: 5, outbox_retry_minutes: 15, outbox_batch: 100, version: 0 };
+let GOVERNANCE = {
+  enabled: false, notify_admins: true, max_actions_per_run: 100, version: 0,
+  approval: { enabled: false, escalate_after_days: 3, auto_approve_after_days: 0, allow_final: false, registers: [] as string[], max_level: 9, exclude_returned: true, notify_ball_holder: true, max_per_run: 50 },
+  duplicate: { enabled: false, min_confidence: 100, party_types: [] as string[], max_per_run: 20 },
+  data_quality: { enabled: false, registers: [] as string[], states: ['entry', 'in_review'] as string[], trim: true, collapse_spaces: true, empty_to_null: true, lower_email: true, max_per_run: 100 },
+  quarantine: { enabled: false, min_age_hours: 24, profiles: [] as string[], allow_skipped: false, max_per_run: 100 },
+  permission: { enabled: false, renew_within_days: 7, extend_days: 30, max_renewals: 3, include_assignments: true, include_delegations: true, exclude_system_admins: true, max_per_run: 100 },
+  recent_runs: [] as unknown[], doors: { contractor_merge: false, attachment_status: false, attachments_table: false },
+};
+const AUTOMATION_CATALOGUE = {
+  triggers: [{ kind: 'state_changed', params: ['register_key', 'to'] }, { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'weekly_status_missing', params: [] }, { kind: 'pmo_event', params: ['event'] }, { kind: 'engine_event', params: ['source', 'event'] }, { kind: 'record_event', params: ['register_key', 'event', 'field'] }, { kind: 'scheduled', params: ['every_hours'] }],
+  pmo_events: ['gate_decided', 'demand_accepted'],
+  record_events: ['created', 'updated', 'field_changed'],
+  engine_sources: ['pmo', 'approval', 'task', 'register', 'finance', 'integration', 'notification', 'report', 'document', 'calendar'],
+  states: ['submitted', 'in_review', 'approved', 'returned'],
+  record_states: ['entry', 'in_review', 'in_approval', 'approved'],
+  audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'explicit'],
+  action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft'],
+  registers: [{ register_key: 'issues', name_en: 'Issue Log', name_ar: 'سجل البلاغات', module_key: 'sites' }],
+  date_fields: [{ register_key: 'issues', code: 'target_date', label_en: 'Target Date', label_ar: 'التاريخ المستهدف' }],
+  groups: [{ id: '00000000-0000-4000-8000-000000000003', name: 'Site managers' }],
+  roles: [{ code: 'site_manager', name_en: 'Site Manager' }],
+  schedules: [{ id: '00000000-0000-4000-8000-000000000004', name_en: 'Weekly site check', name_ar: 'الفحص الأسبوعي للموقع', register_key: 'issues', active: true }],
+  fields: [{ register_key: 'issues', code: 'priority', label_en: 'Priority', label_ar: 'الأولوية' }],
+  users: [{ id: '00000000-0000-4000-8000-000000000007', name: 'Site Manager' }],
+  modules: [{ key: 'sites', name_en: 'Sites' }],
+};
 let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
@@ -158,6 +200,17 @@ const svOut = (group: string) => {
 const ver = (req: Request, v: number) => { const h = req.headers.get('If-Match'); return h && Number(h.replace(/"/g, '')) !== v ? problem(412, 'precondition_failed', 'Changed by someone else; reload') : null; };
 const SC_SCOPES = ['system', 'global', 'project', 'user', 'device'];
 const scRows: { key: string; scope: string; owner: string | null; value: unknown; updated_at: string }[] = [];
+
+/** Settings registry mock (9642): the three cards' keys with their declarations, defaults unchanged. */
+interface RegItem { key: string; group: string; kind: string; default: unknown; value: string; current_value: unknown; is_set: boolean; value_version: number; owner_door: string; screen: string; description: string; scopes: string[]; validation: Record<string, unknown>; editor: { control: string; section: string; label_en: string; label_ar: string; order: number }; audit_policy: { reason_required: boolean; step_up: boolean; confirm: boolean }; consumers: { surface: string; route: string; en: string; ar: string }[]; sensitive: boolean; layers: unknown[]; updated_at: string | null; updated_by_name: string | null }
+const regSeed = (): RegItem[] => [
+  { key: 'require_mfa', group: 'security', kind: 'bool', default: false, value: 'false', current_value: false, is_set: false, value_version: 0, owner_door: 'auth_mfa_required', screen: '/settings/passkeys', description: 'MFA is required at sign-in and step-up. Off until IT enables MFA.', scopes: ['global'], validation: {}, editor: { control: 'switch', section: 'security/passkeys', label_en: 'Require MFA at sign-in', label_ar: 'اشتراط التحقق بخطوتين عند تسجيل الدخول', order: 90 }, audit_policy: { reason_required: true, step_up: true, confirm: true }, consumers: [{ surface: 'web', route: '/admin/settings/security/passkeys', en: 'Sign-in MFA requirement', ar: 'اشتراط التحقق بخطوتين عند الدخول' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
+  { key: 'notify_admins.cooldown_minutes', group: 'notifications', kind: 'int', default: 60, value: '60', current_value: 60, is_set: false, value_version: 0, owner_door: 'me_notify_admins', screen: '/settings/notification-policy', description: 'Minutes between two notify-admins requests of one user (1 to 1440).', scopes: ['global'], validation: { min: 1, max: 1440 }, editor: { control: 'number', section: 'alerts/policy', label_en: 'Notify-admins cooldown (minutes)', label_ar: 'فترة انتظار إشعار المسؤولين (دقائق)', order: 90 }, audit_policy: { reason_required: true, step_up: false, confirm: false }, consumers: [{ surface: 'web', route: '/admin/settings/alerts/policy', en: 'Notify-admins cooldown', ar: 'فترة انتظار إشعار المسؤولين' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
+  { key: 'imports.master_order_status_derived', group: 'imports', kind: 'object', default: { open: 'Active', completed: 'Completed', completion_field: null }, value: '{"open":"Active","completed":"Completed","completion_field":null}', current_value: { open: 'Active', completed: 'Completed', completion_field: null }, is_set: false, value_version: 0, owner_door: 'settings_guarded_keys', screen: '/settings/imports', description: 'The derived order status of a master import (open/completed).', scopes: ['global'], validation: { required_keys: ['open', 'completed', 'completion_field'] }, editor: { control: 'json', section: 'data/imports', label_en: 'Master import derived order status', label_ar: 'حالة الطلب المشتقة في استيراد الماستر', order: 90 }, audit_policy: { reason_required: true, step_up: false, confirm: true }, consumers: [{ surface: 'web', route: '/admin/settings/data/imports', en: 'Master import derivation', ar: 'اشتقاق استيراد الماستر' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
+];
+const regItems: RegItem[] = regSeed();
+export const resetRegItems = () => { regItems.splice(0, regItems.length, ...regSeed()); };
+const regBody = () => ({ items: regItems, version: 1, total: regItems.length, no_screen: 0, unverified: 0 });
 const scOwner = (scope: string, project?: string | null, user?: string | null, device?: string | null) => (scope === 'project' ? project || null : scope === 'user' ? user || null : scope === 'device' ? device || null : null);
 const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employee_id: e });
 const me = () => ref(viewer()!.employee_id!);
@@ -676,6 +729,21 @@ const RAG_CAT = [
   { code: 'velocity', label_en: 'Weekly velocity (points per week)', label_ar: 'السرعة الأسبوعية (نقاط في الأسبوع)', unit: 'points_per_week', min: -100, max: 100, default_green: 1.5, default_amber: 0.75 },
 ];
 let ragState: { version: number; saved: Record<string, { enabled: boolean; green: number; amber: number }>; updated_at: string | null } = { version: 0, saved: {}, updated_at: null };
+// Multi Project (0.15.7226): the switch set, the directory and the own default project. Off by default.
+let multiProject = { enabled: false, picker_after_login: false, switcher_visible: false, default_project_code: 'program', allow_cross_project_links: false, portfolio_readonly: false, isolation: false, version: 0, updated_at: null as string | null };
+const mpProjects = [
+  { id: '00000000-0000-0000-0000-0000000000aa', code: 'program', name_en: 'Program', name_ar: 'البرنامج', is_active: true, is_member: true, is_default: true, site_count: 12 },
+  { id: '00000000-0000-0000-0000-0000000000ab', code: 'north', name_en: 'North', name_ar: 'الشمال', is_active: true, is_member: true, is_default: false, site_count: 4 },
+];
+const mpView = () => ({ ...multiProject, updated_by: null });
+const mpDirectory = () => ({
+  settings: { ...multiProject },
+  current_project_code: multiProject.default_project_code,
+  projects: mpProjects.map((p) => ({ ...p, is_default: p.code === multiProject.default_project_code })),
+});
+// N-133 (0.15.2003): the portfolio rollup switch and its figures.
+let portfolioState: { enabled: boolean; version: number; updated_at: string | null } = { enabled: false, version: 0, updated_at: null };
+const portfolioView = () => ({ enabled: portfolioState.enabled, version: portfolioState.version, updated_at: portfolioState.updated_at, updated_by: null });
 const ragView = () => ({
   items: RAG_CAT.map((c) => ({ ...c, enabled: ragState.saved[c.code]?.enabled ?? false, green: ragState.saved[c.code]?.green ?? c.default_green, amber: ragState.saved[c.code]?.amber ?? c.default_amber })),
   version: ragState.version, updated_at: ragState.updated_at, updated_by: null,
@@ -1371,6 +1439,64 @@ export const settingsHandlers = [
     ragState = { version: ragState.version + 1, saved, updated_at: new Date().toISOString() };
     return HttpResponse.json(ragView(), tag(ragState.version));
   }),
+  // ------------------------------------------------------------------ Multi Project (contract 0.15.7226)
+  http.get(`${B}/projects`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mpDirectory()); }),
+  http.put(`${B}/projects/default`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { code?: string };
+    if (!mpProjects.some((p) => p.code === b.code)) return fields({ path: '/code', code: 'invalid' });
+    multiProject = { ...multiProject, default_project_code: b.code as string };
+    return HttpResponse.json(mpDirectory());
+  }),
+  http.get(`${B}/settings/multi-project`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mpView(), tag(multiProject.version)); }),
+  http.put(`${B}/settings/multi-project`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, multiProject.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown>;
+    const errs: { path: string; code: string }[] = [];
+    for (const k of ['enabled', 'picker_after_login', 'switcher_visible', 'allow_cross_project_links', 'portfolio_readonly']) if (typeof b[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'required' });
+    if (typeof b.default_project_code !== 'string' || !mpProjects.some((x) => x.code === b.default_project_code)) errs.push({ path: '/default_project_code', code: 'invalid' });
+    if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    multiProject = {
+      enabled: b.enabled as boolean, picker_after_login: b.picker_after_login as boolean, switcher_visible: b.switcher_visible as boolean,
+      default_project_code: b.default_project_code as string, allow_cross_project_links: b.allow_cross_project_links as boolean,
+      portfolio_readonly: b.portfolio_readonly as boolean, isolation: typeof b.isolation === 'boolean' ? b.isolation : multiProject.isolation, version: multiProject.version + 1, updated_at: new Date().toISOString(),
+    };
+    return HttpResponse.json(mpView(), tag(multiProject.version));
+  }),
+  // ------------------------------------------------------------------ portfolio rollup (N-133, contract 0.15.2003)
+  http.get(`${B}/settings/dashboard/portfolio`, () => { const g = guard(); if (g) return g; return HttpResponse.json(portfolioView(), tag(portfolioState.version)); }),
+  http.put(`${B}/settings/dashboard/portfolio`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, portfolioState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: unknown; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    portfolioState = { enabled: b.enabled as boolean, version: portfolioState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(portfolioView(), tag(portfolioState.version));
+  }),
+  http.get(`${B}/portfolio/rollup`, () => {
+    const g = guard(); if (g) return g;
+    if (!portfolioState.enabled) return problem(404, 'not_found', 'The portfolio rollup is off.');
+    return HttpResponse.json({
+      ref_date: '2026-12-02', weight_set_id: null,
+      projects: [{
+        project: { id: '00000000-0000-0000-0000-0000000000aa', code: 'program', name_en: 'Program', name_ar: 'البرنامج' },
+        sites: 12, progress_pct: 55.2, planned_pct: 60.1, spi: 0.918, rag: null,
+        regions: [
+          { region_id: 1, code: 'Tripoli', name_en: 'Tripoli', name_ar: 'طرابلس', sites: 7, progress_pct: 58.0, planned_pct: 60.0, spi: 0.967 },
+          { region_id: 5, code: 'Benghazi', name_en: 'Benghazi', name_ar: 'بنغازي', sites: 5, progress_pct: 51.3, planned_pct: 60.3, spi: 0.851 },
+        ],
+        best_site: { site_code: 'TR-0042', progress_pct: 88.5 },
+        worst_site: { site_code: 'BN-0017', progress_pct: 21.0 },
+      }],
+    });
+  }),
   // ------------------------------------------------------------------ change log of the dashboard and goals settings (contract 0.15.433, settings review gap 6)
   http.get(`${B}/settings/change-log`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -1792,7 +1918,7 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/settings/client-setup/trial/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...clientTrial, ...trialDerived() }); }),
   http.get(`${B}/ui/public/client-branding`, () => {
-    if (!clientBranding.enabled) return HttpResponse.json({ enabled: false, version: clientBranding.version }, tag(clientBranding.version));
+    if (!clientBranding.enabled || !clientBranding.show_on_login) return HttpResponse.json({ enabled: false, version: clientBranding.version }, tag(clientBranding.version));
     const { version, ...rest } = clientBranding;
     const restRec = rest as Record<string, unknown>; delete restRec.updated_at; delete restRec.updated_by;
     const logoAsset = identity().logo;
@@ -2755,6 +2881,34 @@ export const settingsHandlers = [
     const pick = (scope: string, own: string | null) => scRows.find((r) => r.scope === scope && r.owner === own && r.key === key);
     const hit = (me && pick('user', me)) || pick('device', u.searchParams.get('device')) || pick('project', u.searchParams.get('project')) || pick('system', null);
     return HttpResponse.json(hit ? { key, found: true, value: hit.value, scope: hit.scope } : { key, found: false, value: null, scope: null });
+  }),
+  // ------------------------------------------------------------------ settings registry + engine (contracts 0.15.9639, 0.15.9640, 0.15.9642)
+  http.get(`${B}/settings/registry`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(regBody()); }),
+  http.get(`${B}/settings/registry/completeness`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ complete: true, total_registered: regItems.length, in_settings_missing: [], in_system_values_missing: [], in_scoped_missing: [], rows_missing_owner: [], rows_missing_screen: [], no_screen: [] }); }),
+  http.post(`${B}/settings/registry`, async () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(regBody(), { status: 201 }); }),
+  http.put(`${B}/settings/registry/:key`, async () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(regBody()); }),
+  http.get(`${B}/settings/engine/where-used`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: regItems.map((i) => ({ key: i.key, group: i.group, section: i.editor.section, screen: i.screen, consumers: i.consumers })), total: regItems.length }); }),
+  http.get(`${B}/settings/engine/defaults`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], limits: { retention_note: 'Retention may delete the earliest audit rows; then shipped is the oldest kept before, not the true shipped value.', never_saved_invisible: 'A setting that was never saved and is not declared in the registry does not appear here; a declared key appears with its registry default.', creation_rows_excluded: 'A creation row with no before is excluded from the shipped basis; the declared registry default is the fallback basis.', scoped_and_personal: 'Scoped settings and personal-appearance settings get no Changed dot; the section comes from the registry editor declaration.' } }); }),
+  http.get(`${B}/settings/engine/search`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.get(`${B}/settings/engine/value`, () => problem(404, 'not_found', 'Not found')),
+  http.put(`${B}/settings/engine/value`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { key?: string; scope?: string; value?: unknown; reason?: string };
+    const item = regItems.find((i) => i.key === b.key);
+    if (!item) return fields({ path: '/key', code: 'unregistered' });
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (b.key === 'notify_admins.cooldown_minutes' && !(typeof b.value === 'number' && Number.isInteger(b.value) && b.value >= 1 && b.value <= 1440))
+      return fields({ path: '/value', code: 'invalid' });
+    if (b.scope === 'global') { item.current_value = b.value; item.value = typeof b.value === 'string' ? b.value : JSON.stringify(b.value); item.is_set = true; item.value_version += 1; }
+    return HttpResponse.json({ key: b.key, scope: b.scope, value: b.value, version: item.value_version });
+  }),
+  http.delete(`${B}/settings/engine/value`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { key?: string; scope?: string; reason?: string };
+    const item = regItems.find((i) => i.key === b.key);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (item && b.scope === 'global') { item.current_value = item.default; item.is_set = false; item.value_version = 0; }
+    return HttpResponse.json({ key: b.key, scope: b.scope, deleted: true });
   }),
   // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
   // ------------------------------------------------------------------ Connect Mobile full settings contract (contract 0.15.9732)
@@ -3900,6 +4054,82 @@ export const settingsHandlers = [
       kind: b.kind ?? row.kind, params: b.params ?? row.params, audience: b.audience ?? row.audience,
       title_en: b.title_en ?? row.title_en, title_ar: b.title_ar ?? row.title_ar, body_en: b.body_en ?? row.body_en, body_ar: b.body_ar ?? row.body_ar,
       link: b.link === undefined ? row.link : b.link, enabled: b.enabled ?? row.enabled, locked: b.locked ?? row.locked, version: row.version + 1, updated_at: new Date().toISOString(),
+    });
+    return HttpResponse.json({ id: row.id, version: row.version });
+  }),
+  // ------------------------------------------------------------------ automation rules (I-1 stage 1, contract 0.15.4297, migration 4297): trigger + conditions + actions
+  http.get(`${B}/settings/automation-flows/:id/preview`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const row = AUTOMATION_FLOWS.find((x) => x.id === String(params.id));
+    if (!row) return problem(404, 'not_found', 'The automation rule.');
+    return HttpResponse.json({ rule_id: row.id, dry_run: true, total: 1, targets: [{ period_key: 'state:approved:0', target: '00000000-0000-4000-8000-000000000005', label: 'ISS-1' }], actions: row.actions.map((a) => String(a.type)) });
+  }),
+  http.get(`${B}/settings/automation-flows/:id/log`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const row = AUTOMATION_FLOWS.find((x) => x.id === String(params.id));
+    if (!row) return problem(404, 'not_found', 'The automation rule.');
+    return HttpResponse.json({ rule_id: row.id, fires: [{ rule_id: row.id, period_key: 'state:approved:0', target: '00000000-0000-4000-8000-000000000005', fired_at: '2026-12-07T03:00:00Z' }] });
+  }),
+  http.get(`${B}/settings/automation-flows`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({
+      rules: AUTOMATION_FLOWS,
+      alert_rules: ALERT_RULES.filter((r) => ['weekly_status_missing', 'record_idle'].includes(r.kind)),
+      link_triggers: { links: [], triggers: [{ id: '00000000-0000-4000-8000-000000000006', register_key: 'issues', field_code: 'risk_entity_id', source_field: 'risk_entity_id', target_field: 'risk_entity_id', enabled: true, open_proposals: 0 }] },
+      catalogue: AUTOMATION_CATALOGUE,
+      orchestration: ORCHESTRATION,
+      governance: GOVERNANCE,
+    });
+  }),
+  http.post(`${B}/settings/automation-flows`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    const t = (b.trigger ?? {}) as Record<string, unknown>;
+    if (typeof t.kind !== 'string' || !['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled'].includes(t.kind)) return fields({ path: '/trigger', code: 'invalid' });
+    if (AUTOMATION_FLOWS.some((x) => x.code === b.code)) return fields({ path: '/code', code: 'conflict' });
+    const row: AutomationFlowRow = {
+      id: `00000000-0000-4000-8000-${String(AUTOMATION_FLOWS.length + 2).padStart(12, '0')}`,
+      code: String(b.code), name_en: String(b.name_en ?? ''), name_ar: String(b.name_ar ?? ''),
+      trigger: t, conditions: (b.conditions ?? null) as Record<string, unknown> | null,
+      actions: (b.actions ?? []) as Record<string, unknown>[], enabled: b.enabled === true, version: 1,
+      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    };
+    AUTOMATION_FLOWS.push(row);
+    return HttpResponse.json({ id: row.id, version: 1 }, { status: 201 });
+  }),
+  http.put(`${B}/settings/automation-flows/orchestration-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    const cfg = { ...b }; delete cfg.reason;
+    ORCHESTRATION = { ...ORCHESTRATION, ...(cfg as typeof ORCHESTRATION), version: ORCHESTRATION.version + 1 };
+    return HttpResponse.json(ORCHESTRATION);
+  }),
+  http.put(`${B}/settings/automation-flows/governance-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    const cfg = { ...b }; delete cfg.reason;
+    GOVERNANCE = { ...GOVERNANCE, ...(cfg as typeof GOVERNANCE), version: GOVERNANCE.version + 1 };
+    return HttpResponse.json(GOVERNANCE);
+  }),
+  http.get(`${B}/settings/automation-flows/governance-preview`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ dry_run: true, enabled: GOVERNANCE.enabled, approval: 0, duplicate: 0, data_quality: 0, quarantine: 0, permission: 0, doors: GOVERNANCE.doors });
+  }),
+  http.put(`${B}/settings/automation-flows/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const row = AUTOMATION_FLOWS.find((x) => x.id === params.id);
+    if (!row) return problem(404, 'not_found', 'The automation rule.');
+    const p = ver(request, row.version); if (p) return p;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    Object.assign(row, {
+      name_en: b.name_en ?? row.name_en, name_ar: b.name_ar ?? row.name_ar,
+      trigger: b.trigger ?? row.trigger, conditions: b.conditions === undefined ? row.conditions : b.conditions,
+      actions: b.actions ?? row.actions, enabled: b.enabled ?? row.enabled, version: row.version + 1, updated_at: new Date().toISOString(),
     });
     return HttpResponse.json({ id: row.id, version: row.version });
   }),

@@ -25,7 +25,12 @@ from `GET /settings/client-setup/trial/status` and shown as a banner while the t
 
 ## Doors and guards
 
-`GET /settings/client-setup` (signed-in read), `PUT /settings/client-setup/branding` and `PUT /settings/client-setup/trial`
+`GET /settings/client-setup` (signed-in read; the trial part is redacted to the disabled defaults while its audience is
+admins and the caller lacks the settings read), `GET /settings/client-setup/trial/status` (the same admins-audience
+redaction server-side, so the banner audience is enforced by the database, not only hidden in the UI),
+`GET /ui/public/client-branding` (no session; the fingerprint only while branding is on and may show on login, otherwise
+the minimal `{enabled: false, version}` — signed-in surfaces read the branding from the signed-in state instead),
+`PUT /settings/client-setup/branding` and `PUT /settings/client-setup/trial`
 (System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match on the setting version, validated
 in the API and again in the database, audited `client_branding_update` / `client_trial_update` with before and after).
 Settings keys `client.branding` and `client.trial`, guarded like the other identity settings. No new table, permission

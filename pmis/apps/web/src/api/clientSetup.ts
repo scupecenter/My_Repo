@@ -29,8 +29,8 @@ export interface ClientBrandingPublic {
 export type ClientBrandingInput = Omit<ClientBranding, 'logo' | 'updated_at' | 'updated_by' | 'version'>;
 export type ClientTrialInput = Omit<ClientTrial, 'ends_at' | 'days_remaining' | 'status' | 'updated_at' | 'updated_by' | 'version'>;
 
-export const useClientSetup = () => useQuery({ queryKey: ['client-setup'], queryFn: () => api.get<ClientSetup>('/settings/client-setup') });
-export const useClientBrandingPublic = () => useQuery({ queryKey: ['client-branding-public'], queryFn: () => api.get<ClientBrandingPublic>('/ui/public/client-branding'), staleTime: 30_000, retry: 1 });
+export const useClientSetup = (enabled = true) => useQuery({ queryKey: ['client-setup'], queryFn: () => api.get<ClientSetup>('/settings/client-setup'), enabled });
+export const useClientBrandingPublic = (enabled = true) => useQuery({ queryKey: ['client-branding-public'], queryFn: () => api.get<ClientBrandingPublic>('/ui/public/client-branding'), staleTime: 30_000, retry: 1, enabled });
 export const useClientTrialStatus = () => useQuery({ queryKey: ['client-trial-status'], queryFn: () => api.get<ClientTrial>('/settings/client-setup/trial/status'), staleTime: 60_000, retry: 1 });
 
 export const useSetClientBranding = () => {

@@ -37,6 +37,8 @@ import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
 import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
+import { ProjectSwitcher } from './ProjectSwitcher';
+import { useProjectPickerRedirect } from '@/api/projects';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
 import { QuickTour } from './QuickTour';
@@ -49,7 +51,7 @@ import { BottomTabBar } from './BottomTabBar';
 import { PullToRefresh } from './PullToRefresh';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
 import { useProductNameText } from '@/lib/useProductName';
-import { useClientBrandingPublic, useClientTrialStatus } from '@/api/clientSetup';
+import { useClientSetup, useClientTrialStatus } from '@/api/clientSetup';
 import { applyClientBranding } from '@/lib/clientBranding';
 import { useToast } from './Toast';
 
@@ -83,6 +85,7 @@ function ShellFrame() {
   const session = useSession();
   const nav = useNavigate();
   const loc = useLocation();
+  useProjectPickerRedirect(!!me.data, loc.pathname, nav);
   const qc = useQueryClient();
   const [focus] = useFocusMode();
   const logout = useLogout();
@@ -116,8 +119,10 @@ function ShellFrame() {
   const userBrand = me.data?.user.brand;
   useEffect(() => { if (userBrand) applyBrand(userBrand); }, [userBrand]);
   // 10860: the client fingerprint (Settings > Client Setup) rides on top of the design while branding is on.
-  const clientBranding = useClientBrandingPublic();
-  useEffect(() => { applyClientBranding(clientBranding.data); }, [clientBranding.data]);
+  // Signed-in read: the public door is gated on show_on_login and must not decide the in-app fingerprint.
+  const clientSetup = useClientSetup();
+  const clientBranding = clientSetup.data?.branding;
+  useEffect(() => { applyClientBranding(clientBranding); }, [clientBranding]);
   // 0.15.849 (B-025): the recent-records cap follows the ui.features setting (records.recent_max).
   const recentMax = useUiFeatures().records?.recent_max;
   useEffect(() => { if (recentMax) setRecentRecordsMax(recentMax); }, [recentMax]);
@@ -311,6 +316,7 @@ function ShellFrame() {
           <button className="btn" data-testid="topbar-export" onClick={() => setExp(true)}><Download size={16} />{t('export.centre')}</button>
           <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
+          <ProjectSwitcher />
           <QuickCreate me={me.data} allowed={allowed} />
           <NotificationBell count={pending} />
           <Popover.Root>

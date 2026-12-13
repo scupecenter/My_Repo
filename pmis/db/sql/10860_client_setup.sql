@@ -10,9 +10,13 @@
 -- WHAT THIS ADDS.
 --   1. The guarded settings client.branding and client.trial (settings_guarded_keys, 0072), both off by default.
 --   2. client_branding_public(): the no-session read for the sign-in page (enabled, names, colours, surface flags, footer, support,
---      website, and the logo version when the logo may show on login). An organization label only, nothing about people.
---   3. client_setup_state(): the signed-in read (branding + trial + derived trial status + versions + can_edit).
---   4. client_trial_status(): the light signed-in read for the trial banner.
+--      website, and the logo version when the logo may show on login), served only while branding is on AND may show on login;
+--      otherwise the minimal {enabled: false, version}, so no client field reaches an unauthenticated caller the admin hid it from.
+--      An organization label only, nothing about people. Signed-in surfaces read the branding from client_setup_state() instead.
+--   3. client_setup_state(): the signed-in read (branding + trial + derived trial status + versions + can_edit). While the trial
+--      audience is admins, a caller without the settings read (System Admin, or an all-regions settings delegate) gets the trial
+--      redacted to the disabled defaults; the branding stays readable so the in-app fingerprint keeps working for everyone.
+--   4. client_trial_status(): the light signed-in read for the trial banner, with the same admins-audience redaction server-side.
 --   5. admin_set_client_branding / admin_set_client_trial: System Admin or an all-regions delegate of `settings` edit, a reason of 3+
 --      characters, If-Match on the setting version, validated values (422 wfe_err1), invalid_transition when nothing changes, one audit
 --      row each (client_branding_update / client_trial_update) with before and after. Enabling the trial with no start date starts it now.
@@ -96,12 +100,38 @@ BEGIN
     'visible_to', CASE WHEN v ->> 'visible_to' IN ('all', 'admins') THEN v ->> 'visible_to' ELSE 'all' END);
 END $$;
 
+-- May the signed-in actor read the trial at all? Everyone while the audience is all; while it is admins, only the System Admin
+-- or an all-regions delegate of the settings read/edit (the same settings permission that opens Settings > Client Setup).
+CREATE OR REPLACE FUNCTION client_trial_visible_to_actor(v jsonb) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF coalesce(v ->> 'visible_to', 'all') <> 'admins' THEN RETURN true; END IF;
+  RETURN coalesce(public.app_actor_is_system_admin(), false)
+    OR (coalesce(public.app_actor_is_admin('settings', 'view') OR public.app_actor_is_admin('settings', 'edit'), false)
+        AND public.app_actor_region_filter('settings', 'view') IS NULL)
+    OR (coalesce(public.app_actor_is_admin('settings', 'edit'), false)
+        AND public.app_actor_region_filter('settings', 'edit') IS NULL)
+    OR (coalesce(public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit'), false)
+        AND public.app_actor_region_filter('admin.settings', 'view') IS NULL);
+END $$;
+
+-- The trial as a caller outside its audience sees it: the disabled defaults, no dates, banner text, demo or expiry detail.
+CREATE OR REPLACE FUNCTION client_trial_redacted() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_object(
+    'enabled', false, 'duration_days', 30, 'started_at', 'null'::jsonb, 'demo_data', 'none',
+    'demo_seeded_at', 'null'::jsonb, 'show_banner', false, 'banner_text', '', 'warn_days', 7,
+    'expiry_behaviour', 'notify_only', 'visible_to', 'admins', 'status', 'disabled',
+    'ends_at', 'null'::jsonb, 'days_remaining', 'null'::jsonb);
+$$;
+
 -- The derived trial status: disabled, not_started, active, expiring (inside warn_days) or expired, with the end and the days left.
 CREATE OR REPLACE FUNCTION client_trial_status() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb := public.client_trial_value(); started timestamptz; ends timestamptz; days_left integer; st text;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.client_trial_visible_to_actor(v) THEN RETURN public.client_trial_redacted(); END IF;
   started := (v ->> 'started_at')::timestamptz;
   IF NOT (v ->> 'enabled')::boolean THEN st := 'disabled';
   ELSIF started IS NULL THEN st := 'not_started';
@@ -123,21 +153,22 @@ CREATE OR REPLACE FUNCTION client_branding_public() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb := public.client_branding_value(); a public.ui_assets%ROWTYPE; logo jsonb := 'null'::jsonb;
 BEGIN
-  IF NOT (v ->> 'enabled')::boolean THEN
+  -- The public door serves the fingerprint only while branding is on and may show on login; with show_on_login off the
+  -- unauthenticated caller gets nothing but the version (name, support email, website and footer stay behind sign-in).
+  IF NOT (v ->> 'enabled')::boolean OR NOT (v ->> 'show_on_login')::boolean THEN
     RETURN jsonb_build_object('enabled', false, 'version', public.settings_etag('client.branding'));
   END IF;
-  IF (v ->> 'show_on_login')::boolean THEN
-    SELECT * INTO a FROM public.ui_assets WHERE key = 'logo' AND enabled AND show_on_login;
-    IF a.key IS NOT NULL THEN logo := jsonb_build_object('version', a.version, 'mime', a.mime); END IF;
-  END IF;
+  SELECT * INTO a FROM public.ui_assets WHERE key = 'logo' AND enabled AND show_on_login;
+  IF a.key IS NOT NULL THEN logo := jsonb_build_object('version', a.version, 'mime', a.mime); END IF;
   RETURN v || jsonb_build_object('logo', logo, 'version', public.settings_etag('client.branding'));
 END $$;
 
 CREATE OR REPLACE FUNCTION client_setup_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE b public.settings%ROWTYPE; t public.settings%ROWTYPE;
+DECLARE b public.settings%ROWTYPE; t public.settings%ROWTYPE; trial_visible boolean;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  trial_visible := public.client_trial_visible_to_actor(public.client_trial_value());
   SELECT * INTO b FROM public.settings WHERE key = 'client.branding';
   SELECT * INTO t FROM public.settings WHERE key = 'client.trial';
   RETURN jsonb_build_object(
@@ -147,8 +178,8 @@ BEGIN
       'updated_by', coalesce(public.wfe_user_ref(b.updated_by), 'null'::jsonb),
       'version', public.settings_etag('client.branding')),
     'trial', public.client_trial_status() || jsonb_build_object(
-      'updated_at', CASE WHEN t.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(t.updated_at) END,
-      'updated_by', coalesce(public.wfe_user_ref(t.updated_by), 'null'::jsonb),
+      'updated_at', CASE WHEN NOT trial_visible OR t.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(t.updated_at) END,
+      'updated_by', CASE WHEN trial_visible THEN coalesce(public.wfe_user_ref(t.updated_by), 'null'::jsonb) ELSE 'null'::jsonb END,
       'version', public.settings_etag('client.trial')),
     'can_edit', coalesce(public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL, false));
 END $$;
@@ -257,7 +288,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['client_branding_value()', 'client_trial_value()', 'client_trial_status()', 'client_branding_public()', 'client_setup_state()', 'admin_set_client_branding(jsonb,text,integer)', 'admin_set_client_trial(jsonb,text,integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['client_branding_value()', 'client_trial_value()', 'client_trial_visible_to_actor(jsonb)', 'client_trial_redacted()', 'client_trial_status()', 'client_branding_public()', 'client_setup_state()', 'admin_set_client_branding(jsonb,text,integer)', 'admin_set_client_trial(jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
