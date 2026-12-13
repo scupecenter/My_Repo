@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { downloadHeaders } from '../documents/naming';
 import { DataQualityService, DataQualitySettingsDto, DataQualityTrendsDto } from './data-quality.service';
 
 /** Contract 0.15.538 (migration 0476): the read-only Data quality report and its settings. C5-8 (migration 10521) adds the trends settings, the trend series and CSV, the threshold alerts and the snapshot prune. */
@@ -51,8 +52,7 @@ export class DataQualityController {
   @Get('reports/data-quality/trend.csv')
   async trendCsv(@Query() q: Record<string, unknown>, @Res({ passthrough: true }) res: Response): Promise<string> {
     const csv = await this.svc.trendCsv(q);
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="data-quality-trend.csv"');
+    downloadHeaders(res, { name: 'data-quality-trend.csv', contentType: 'text/csv; charset=utf-8' });
     return csv;
   }
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { downloadFile } from '@/api/client';
-import { DQ_ALL_CHECKS, DQ_CHECKS, DQ_FIELDS, useDataQualityAlerts, useDataQualityReport, useDataQualitySettings, useDataQualityTrend, useDataQualityTrendsSettings, usePruneDataQualitySnapshots, useSetDataQualitySettings, useSetDataQualityTrendsSettings, type DataQualityTrendsInput } from '@/api/dataQuality';
+import { DQ_ALL_CHECKS, DQ_CHECKS, DQ_FIELDS, useDataQualityAlerts, useDataQualityReport, useDataQualitySettings, useDataQualityTrend, useDataQualityTrendsSettings, usePruneDataQualitySnapshots, useSetDataQualitySettings, useSetDataQualityTrendsSettings, type DataQualityInput, type DataQualityTrendsInput } from '@/api/dataQuality';
 import { useRegions } from '@/api/sites';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -195,8 +195,8 @@ function TrendBlock({ check, scope, registerKey, enabled }: { check: string; sco
   const max = Math.max(1, ...pts.map((p) => p.count));
   const w = 200, h = 40;
   const xy = pts.map((p, i) => `${pts.length === 1 ? w / 2 : (i * w) / (pts.length - 1)},${h - (p.count / max) * (h - 4) - 2}`).join(' ');
-  const delta = q.data.delta;
-  const onCsv = () => { void downloadFile('/reports/data-quality/trend.csv', { query: { check, scope, ...(registerKey ? { register_key: registerKey } : {}) } }); };
+  const delta = q.data.delta ?? null;
+  const onCsv = () => { void downloadFile('/reports/data-quality/trend.csv', { check, scope, ...(registerKey ? { register_key: registerKey } : {}) }); };
   return (
     <div data-testid={testid}>
       <h4 className="text-sm font-semibold">{t(`dq.check_${check}`)}{registerKey ? ` · ${registerKey}` : ''} <span className="chip bg-accentSoft text-accentText">{last}</span></h4>
