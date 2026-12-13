@@ -11,7 +11,7 @@ const schedule = z
     record_type: z.string().max(40).nullable().optional(),
     data: z.record(z.string(), z.unknown()),
     every: z.number().int().min(1).max(52),
-    unit: z.enum(["week", "month"]),
+    unit: z.enum(["day", "week", "month", "quarter", "year"]),
     next_due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     active: z.boolean().optional(),
   })
