@@ -1,0 +1,4 @@
+EN: Retire the eleven legacy register projection tables (rf_design_records, acquisition_candidates, procurement_records, gecol_records, hlc_records, permit_records, quality_inspections, readiness_handover, as_built_records, meetings, meeting_actions): every reader now reads the approved register_records rows directly, and the migration stops if any legacy row was never copied to the register. The rule that a Quality record can only name a snag of its own site is kept as a register validation.
+
+AR:
+إيقاف جداول الإسقاط القديمة الأحد عشر للسجلات (rf_design_records وacquisition_candidates وprocurement_records وgecol_records وhlc_records وpermit_records وquality_inspections وreadiness_handover وas_built_records وmeetings وmeeting_actions): كل قارئ يقرأ الآن صفوف register_records المعتمدة مباشرة، ويتوقف الترحيل إذا وُجد أي صف قديم لم يُنسخ إلى السجل. وتبقى قاعدة أن سجل الجودة لا يذكر إلا ملاحظة من موقعه نفسه كتحقق في السجل.
