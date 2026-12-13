@@ -11,6 +11,9 @@ import {
   pmoTabAllowed,
   pmoTrend,
   usePmoExceptionSettings,
+  pmoInsightCounts,
+  usePmoInsight,
+  usePmoInsightSettings,
   usePmoPortfolioRollup,
   usePmoPortfolioSettings,
   usePmoReconciliation,
@@ -110,6 +113,11 @@ export function Pmo() {
   const on = settings.data?.enabled === true;
   const rollup = usePmoPortfolioRollup(on);
   const exceptionSettings = usePmoExceptionSettings(on);
+  // Portfolio insight (10947) is off by default: only its settings read runs while off;
+  // the insight section and its queries mount only when the setting is enabled.
+  const insightSettings = usePmoInsightSettings(on);
+  const insightOn = on && insightSettings.data?.settings.enabled === true;
+  const insight = usePmoInsight(insightOn);
   // Exception-first + same-source: totals, exceptions and reconciliation come from ONE
   // memoised pass over the one rollup dataset; drill-down reads the same rows, no extra
   // fetch, permission scope unchanged. Settings 404 (route not landed yet) -> defaults.
@@ -288,6 +296,9 @@ export function Pmo() {
         }
       />
       {body()}
+      {insightOn && me.data && pmoTabAllowed(me.data.effective.dashboard_tabs) && (
+        <PmoInsightSection insight={insight} compact={compact} />
+      )}
       {on && me.data && pmoTabAllowed(me.data.effective.dashboard_tabs) && !(settings.error instanceof ApiError && settings.error.status === 403) && (
         <PmoFoundationSection />
       )}
@@ -745,5 +756,54 @@ function DeliveryLevel({ compact, project, lang, siteByCode, onBack }: {
         </p>
       </section>
     </div>
+  );
+}
+
+/** Portfolio insight (10947): mounted only while portfolio.insight is enabled; while off nothing here renders or queries. */
+function PmoInsightSection({ insight, compact }: { insight: ReturnType<typeof usePmoInsight>; compact: boolean }) {
+  const { t } = useTranslation();
+  const counts = pmoInsightCounts(insight.overview.data);
+  const areas = counts
+    ? [
+        { key: 'stakeholder', n: counts.stakeholder },
+        { key: 'benchmarking', n: counts.benchmarking },
+        { key: 'capability', n: counts.capability },
+        { key: 'contractor360', n: insight.contractors.data?.contractors.length ?? 0 },
+        { key: 'coverage', n: counts.coverage },
+        { key: 'lessons', n: counts.lessons },
+      ]
+    : [];
+  return (
+    <section className={`card mt-4 ${compact ? 'p-2.5' : 'p-3.5'}`} data-testid="pmo-insight" aria-label={t('pmo.insight_title')}>
+      <h2 className="text-base font-semibold">{t('pmo.insight_title')}</h2>
+      {insight.overview.isLoading ? (
+        <p className="text-sm text-mute">{t('pmo.insight_loading')}</p>
+      ) : insight.overview.isError || !counts ? (
+        <p className="text-sm text-mute" data-testid="pmo-insight-unavailable">{t('pmo.insight_unavailable')}</p>
+      ) : (
+        <>
+          <div className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line text-center sm:grid-cols-3">
+            {areas.map((a) => (
+              <div key={a.key} className="bg-card px-2 py-2" data-testid={`pmo-insight-${a.key}`}>
+                <div className="text-lg font-semibold tnum">{a.n}</div>
+                <div className="text-xs text-mute">{t(`pmo.insight_${a.key}`)}</div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 flex flex-wrap gap-2 text-xs" data-testid="pmo-insight-summary">
+            <span className="chip">{t('pmo.insight_overdue_actions', { n: insight.engagement.data?.overdue_actions ?? 0 })}</span>
+            <span className="chip">{t('pmo.insight_capability_domains', { n: insight.capability.data?.domains.length ?? 0 })}</span>
+            <span className="chip">{t('pmo.insight_coverage_sites', { n: insight.coverage.data?.layer.length ?? 0 })}</span>
+          </p>
+          {(insight.contractors.data?.contractors ?? []).slice(0, 5).map((c) => (
+            <p key={c.party_id} className="mt-1 text-sm" data-testid={`pmo-insight-contractor-${c.party_id}`}>
+              {c.name}: {c.score == null ? t('pmo.insight_score_none') : t('pmo.insight_score', { score: c.score })}
+              {' · '}{t('pmo.insight_contractor_detail', { issues: c.issues_open, snags: c.snags_overdue, contracts: c.contracts_active })}
+            </p>
+          ))}
+          <p className="mt-2 text-xs text-mute">{t('pmo.insight_hint')}</p>
+        </>
+      )}
+    </section>
   );
 }

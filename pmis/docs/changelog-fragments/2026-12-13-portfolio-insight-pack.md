@@ -1,1 +1,3 @@
 - Portfolio insight pack (10947, off by default): stakeholder engagement, internal benchmarking, telecom capability map, contractor 360 aggregation over existing sources, coverage layer for the existing site map, and lessons linked to new projects, on the portfolio carrier.
+
+- Portfolio insight HTTP surface (0.15.10947): settings switch at GET/PUT /settings/dashboard/portfolio-insight and the six insight reads plus POST /portfolio/insight/{kind} over the existing database doors, with the gated PMO page section; off by default exactly as seeded, 404 not_found and no web mount or query while off.

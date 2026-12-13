@@ -793,6 +793,10 @@ const portfolioSettingsView = () => ({ ...portfolioState });
 /** Exception-first settings (dashboard.portfolio_exceptions): same audited pattern as dashboard.portfolio — admin PUT, reason, If-Match version, updated_at/updated_by. Defaults match PMO_EXCEPTION_DEFAULTS in api/pmo.ts. */
 let exceptionState = { enabled: false, spi_threshold: 0.9, lag_pp_threshold: 10, site_lag_pp_threshold: 25, decision_window_days: 7, max_items: 10, ordering: 'severity' as 'severity' | 'next_date' | 'lag', include_regions: true, include_unassigned: true, freshness_warn_days: 7, perf_p95_budget_ms: 300, version: 0, updated_at: null as string | null, updated_by: null as null };
 const exceptionSettingsView = () => ({ ...exceptionState });
+// Portfolio insight (10947): off by default; data doors answer 404 not_found while off, like the database gate.
+let insightState = { settings: { enabled: false, benchmark_min_sample: 3, capability_target_maturity: 3, coverage_default_radius_km: 5, engagement_overdue_days: 7, contractor360_min_sample: 3, notify_admins: true }, version: 0, updated_at: null as string | null };
+const insightView = () => ({ settings: { ...insightState.settings }, version: insightState.version, updated_at: insightState.updated_at });
+const insightGate = () => (insightState.settings.enabled ? null : problem(404, 'not_found', 'Portfolio insight is off.'));
 const PMO_ROLLUP = {
   ref_date: '2026-11-19',
   projects: [
@@ -1499,6 +1503,25 @@ export const settingsHandlers = [
     exceptionState = { ...exceptionState, enabled: b.enabled as boolean, spi_threshold: b.spi_threshold as number, lag_pp_threshold: b.lag_pp_threshold as number, site_lag_pp_threshold: b.site_lag_pp_threshold as number, decision_window_days: b.decision_window_days as number, max_items: b.max_items as number, ordering: b.ordering as typeof exceptionState.ordering, include_regions: b.include_regions as boolean, include_unassigned: b.include_unassigned as boolean, freshness_warn_days: b.freshness_warn_days as number, perf_p95_budget_ms: b.perf_p95_budget_ms as number, version: exceptionState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(exceptionSettingsView(), tag(exceptionState.version));
   }),
+  http.get(`${B}/settings/dashboard/portfolio-insight`, () => { const g = guard(); if (g) return g; return HttpResponse.json(insightView(), tag(insightState.version)); }),
+  http.put(`${B}/settings/dashboard/portfolio-insight`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, insightState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    if (typeof b.enabled !== 'boolean' || (b.reason ?? '').trim().length < 3) return fields({ path: '/enabled', code: 'required' });
+    const settings = { ...b }; delete settings.reason;
+    insightState = { settings: { ...insightState.settings, ...settings } as typeof insightState.settings, version: insightState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(insightView(), tag(insightState.version));
+  }),
+  http.get(`${B}/portfolio/insight`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ settings: insightState.settings, stakeholder_engagements: [{ code: 'STK-1', title_en: 'Ministry', title_ar: 'الوزارة' }], benchmark_metrics: [{ code: 'BM-1', title_en: 'SPI', title_ar: null }], telecom_capabilitys: [{ code: 'CAP-1', title_en: 'Radio access', title_ar: null }], site_coverage_profiles: [{ code: 'COV-1', title_en: 'Tripoli 4G', title_ar: null }], lesson_project_links: [{ code: 'LES-1', title_en: 'Early permits', title_ar: null }] }); }),
+  http.get(`${B}/portfolio/insight/stakeholder-engagement`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ overdue_actions: 1, by_sentiment: { supportive: 1 }, quadrants: { manage_closely: 1, keep_satisfied: 0, keep_informed: 0, monitor: 0 } }); }),
+  http.get(`${B}/portfolio/insight/benchmark`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ metric_code: 'spi', period: '2026-12', median: 0.9, best: 1, higher_is_better: true, rows: [] }); }),
+  http.get(`${B}/portfolio/insight/capability-map`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ target_maturity: 3, domains: [{ domain: 'radio_access', capabilities: 1, avg_maturity: 2, avg_target: 3, below_target: 1 }] }); }),
+  http.get(`${B}/portfolio/insight/contractor-360`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ contractors: [{ party_id: 'party-1', name: 'North Build', score: 86.7, issues_open: 1, snags_overdue: 0, contracts_active: 1 }] }); }),
+  http.get(`${B}/portfolio/insight/coverage-layer`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ layer: [{ site_code: 'BG105', name: 'Tripoli', name_ar: null, technology: '4G', status: 'on_air', radius_km: 5 }] }); }),
+  http.get(`${B}/portfolio/insight/lessons`, () => { const g = guard() ?? insightGate(); if (g) return g; return HttpResponse.json({ project_ref: 'north', lessons: [] }); }),
+  http.post(`${B}/portfolio/insight/:kind`, async ({ request }) => { const g = needAdmin() ?? insightGate(); if (g) return g; const b = (await request.json()) as { code?: string; title_en?: string; reason?: string }; if (!b.code || !b.title_en || (b.reason ?? '').trim().length < 3) return fields({ path: '/code', code: 'required' }); return HttpResponse.json({ id: 'insight-1', version: 1 }); }),
   http.get(`${B}/portfolio/rollup`, () => { const g = guard(); if (g) return g; if (!portfolioState.enabled) return problem(404, 'not_found', 'The portfolio rollup is off.'); return HttpResponse.json(PMO_ROLLUP); }),
   http.get(`${B}/project-portfolios/rollup`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PMO_PORTFOLIOS_ROLLUP); }),
   // ------------------------------------------------------------------ Multi Project (contract 0.15.7226)

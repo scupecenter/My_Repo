@@ -127,3 +127,23 @@ test('density is comfortable by default and compact only tightens spacing (Prime
   await u.click(screen.getByTestId('pmo-density-comfortable'));
   expect(screen.getByTestId('page-pmo')).toHaveAttribute('data-density', 'comfortable');
 });
+
+test('portfolio insight stays unmounted while off and renders its six areas once enabled (10947)', async () => {
+  await signIn('pm');
+  await turnOn();
+  open();
+  expect(await screen.findByTestId('pmo-totals-projects')).toHaveTextContent('2');
+  // off by default: no insight section mounts (and its queries never run)
+  expect(screen.queryByTestId('pmo-insight')).not.toBeInTheDocument();
+  const s = await api.get<{ settings: Record<string, unknown>; version: number }>('/settings/dashboard/portfolio-insight');
+  expect(s.settings.enabled).toBe(false);
+  await api.put('/settings/dashboard/portfolio-insight', { version: s.version, body: { ...s.settings, enabled: true, reason: 'test' } });
+  open();
+  expect(await screen.findByTestId('pmo-insight')).toHaveTextContent('Portfolio insight');
+  expect(screen.getByTestId('pmo-insight-stakeholder')).toHaveTextContent('Stakeholder engagement');
+  expect(screen.getByTestId('pmo-insight-benchmarking')).toHaveTextContent('Internal benchmarking');
+  expect(screen.getByTestId('pmo-insight-capability')).toHaveTextContent('Telecom capability map');
+  expect(screen.getByTestId('pmo-insight-contractor360')).toHaveTextContent('Contractor 360');
+  expect(screen.getByTestId('pmo-insight-coverage')).toHaveTextContent('Coverage layer');
+  expect(screen.getByTestId('pmo-insight-lessons')).toHaveTextContent('Lessons for new projects');
+});

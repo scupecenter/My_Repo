@@ -28,3 +28,11 @@ Titles are bilingual: English (title_en) and Arabic (title_ar) — إشراك أ
   category)` lists approved Lessons Learned from the existing register with the link state for the new
   project (suggested/accepted/applied/not applicable, outcome). Linking only — merging carriers is separate.
   While off, every function answers `not_found`.
+
+HTTP surface (0.15.10947): `GET`/`PUT /settings/dashboard/portfolio-insight` (read dashboard.view;
+write admin.settings edit, reason, If-Match, audited), `GET /portfolio/insight` and the
+stakeholder-engagement, benchmark, capability-map, contractor-360, coverage-layer and lessons
+reads, and `POST /portfolio/insight/{kind}` (admin.settings edit, reason, audited, central
+notifications) — all over the database doors above, no second implementation. The PMO page shows
+the insight section only while `portfolio.insight` is enabled; while off it does not mount or
+query, and the data doors answer 404 `not_found`.

@@ -1036,6 +1036,17 @@ export const REAL_API_AUTH_USERS = [
   // PMO-01: the portfolio dashboard reads the rollup layer of #1938/#1945/#2488/#3488/#3096 and the PMO type of PMO-13 #3865.
   ['get', '/settings/dashboard/portfolio-exceptions'],
   ['put', '/settings/dashboard/portfolio-exceptions'],
+  // Portfolio insight pack (10947): settings switch plus the six reads and the one save door; off by default.
+  ['get', '/settings/dashboard/portfolio-insight'],
+  ['put', '/settings/dashboard/portfolio-insight'],
+  ['get', '/portfolio/insight'],
+  ['get', '/portfolio/insight/stakeholder-engagement'],
+  ['get', '/portfolio/insight/benchmark'],
+  ['get', '/portfolio/insight/capability-map'],
+  ['get', '/portfolio/insight/contractor-360'],
+  ['get', '/portfolio/insight/coverage-layer'],
+  ['get', '/portfolio/insight/lessons'],
+  ['post', '/portfolio/insight/:kind'],
   ['get', '/project-portfolios/rollup'],
   ['get', '/project-portfolios'],
   ['get', '/settings/pmo-type'],

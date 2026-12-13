@@ -628,3 +628,80 @@ export function pmoP95(samplesMs: readonly number[]): number | null {
   const sorted = [...samplesMs].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.ceil(0.95 * sorted.length) - 1)];
 }
+
+// ------------------------------------------------------------------ portfolio insight pack (10947)
+/**
+ * Portfolio insight (migration 10947, setting portfolio.insight, OFF by default): stakeholder
+ * engagement, internal benchmarking, telecom capability map, contractor 360, coverage layer and
+ * lessons for new projects. The settings read is the only query while off; the insight reads are
+ * enabled only when the setting says enabled, so nothing mounts or queries while off (the server
+ * also answers 404 not_found from its gate while off).
+ */
+interface PmoInsightSettings {
+  enabled: boolean;
+  benchmark_min_sample: number;
+  capability_target_maturity: number;
+  coverage_default_radius_km: number;
+  engagement_overdue_days: number;
+  contractor360_min_sample: number;
+  notify_admins: boolean;
+}
+interface PmoInsightSettingsState {
+  settings: PmoInsightSettings;
+  version: number;
+  updated_at: string | null;
+}
+interface PmoInsightRecord { code: string; title_en: string; title_ar: string | null }
+interface PmoInsightOverview {
+  settings: PmoInsightSettings;
+  stakeholder_engagements: PmoInsightRecord[];
+  benchmark_metrics: PmoInsightRecord[];
+  telecom_capabilitys: PmoInsightRecord[];
+  site_coverage_profiles: PmoInsightRecord[];
+  lesson_project_links: PmoInsightRecord[];
+}
+interface PmoInsightEngagement {
+  overdue_actions: number;
+  by_sentiment: Record<string, number>;
+  quadrants: Record<string, number>;
+}
+interface PmoInsightCapability {
+  target_maturity: number;
+  domains: { domain: string; capabilities: number; avg_maturity: number; avg_target: number; below_target: number }[];
+}
+interface PmoInsightContractors {
+  contractors: { party_id: string; name: string; score: number | null; issues_open: number; snags_overdue: number; contracts_active: number }[];
+}
+interface PmoInsightCoverage {
+  layer: { site_code: string; name: string; name_ar: string | null; technology: string; status: string; radius_km: number }[];
+}
+
+export const usePmoInsightSettings = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['pmoInsightSettings'],
+    enabled,
+    retry: false,
+    queryFn: () => api.get<PmoInsightSettingsState>('/settings/dashboard/portfolio-insight'),
+  });
+
+/** The six insight reads in one hook set; `enabled` must already include the settings switch. */
+export function usePmoInsight(enabled: boolean) {
+  const overview = useQuery({ queryKey: ['pmoInsight'], enabled, retry: false, queryFn: () => api.get<PmoInsightOverview>('/portfolio/insight') });
+  const engagement = useQuery({ queryKey: ['pmoInsightEngagement'], enabled, retry: false, queryFn: () => api.get<PmoInsightEngagement>('/portfolio/insight/stakeholder-engagement') });
+  const capability = useQuery({ queryKey: ['pmoInsightCapability'], enabled, retry: false, queryFn: () => api.get<PmoInsightCapability>('/portfolio/insight/capability-map') });
+  const contractors = useQuery({ queryKey: ['pmoInsightContractors'], enabled, retry: false, queryFn: () => api.get<PmoInsightContractors>('/portfolio/insight/contractor-360') });
+  const coverage = useQuery({ queryKey: ['pmoInsightCoverage'], enabled, retry: false, queryFn: () => api.get<PmoInsightCoverage>('/portfolio/insight/coverage-layer') });
+  return { overview, engagement, capability, contractors, coverage };
+}
+
+/** Counts for the six insight areas, from the one overview document; null while not loaded. */
+export function pmoInsightCounts(overview: PmoInsightOverview | undefined) {
+  if (!overview) return null;
+  return {
+    stakeholder: overview.stakeholder_engagements.length,
+    benchmarking: overview.benchmark_metrics.length,
+    capability: overview.telecom_capabilitys.length,
+    coverage: overview.site_coverage_profiles.length,
+    lessons: overview.lesson_project_links.length,
+  };
+}

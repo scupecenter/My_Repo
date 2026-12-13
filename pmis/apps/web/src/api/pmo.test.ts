@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizePmoExceptionSettings, pmoDashboardModel, pmoHierarchyReconcile, pmoP95, pmoReconciliationSummary, pmoTabAllowed, pmoTotals, pmoTrend, type PortfolioProject, type ProjectStatusSnapshot } from './pmo';
+import { normalizePmoExceptionSettings, pmoInsightCounts, pmoDashboardModel, pmoHierarchyReconcile, pmoP95, pmoReconciliationSummary, pmoTabAllowed, pmoTotals, pmoTrend, type PortfolioProject, type ProjectStatusSnapshot } from './pmo';
 
 /** PMO-01: the pure helpers of the PMO entry — the role gate, the executive totals of one rollup dataset, the programme trend. */
 const project = (over: Partial<PortfolioProject>): PortfolioProject => ({
@@ -195,5 +195,16 @@ describe('pmoHierarchyReconcile (portfolio -> project -> region, same scoped row
     expect(r.reconciled).toBe(false);
     expect(r.checks.find((c) => c.code === 'region_sites')).toMatchObject({ expected: 16, actual: 11, diff: -5, ok: false });
     expect(r.checks.find((c) => c.code === 'duplicate_projects')).toMatchObject({ diff: -1, ok: false });
+  });
+});
+
+describe('pmoInsightCounts (10947)', () => {
+  it('counts the six insight areas from the one overview document', () => {
+    expect(pmoInsightCounts(undefined)).toBeNull();
+    const rec = { code: 'X-1', title_en: 'X', title_ar: null };
+    expect(pmoInsightCounts({
+      settings: { enabled: true, benchmark_min_sample: 3, capability_target_maturity: 3, coverage_default_radius_km: 5, engagement_overdue_days: 7, contractor360_min_sample: 3, notify_admins: true },
+      stakeholder_engagements: [rec], benchmark_metrics: [rec, rec], telecom_capabilitys: [], site_coverage_profiles: [rec], lesson_project_links: [],
+    })).toEqual({ stakeholder: 1, benchmarking: 2, capability: 0, coverage: 1, lessons: 0 });
   });
 });

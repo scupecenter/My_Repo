@@ -23,3 +23,56 @@ describe('portfolio insight pack (10947)', () => {
     expect(coverageOverlaps({ lat: 32.9, lon: 13.2, radiusKm: 1 }, { lat: 33.9, lon: 13.2, radiusKm: 1 })).toBe(false);
   });
 });
+
+import { portfolioInsightSaveSchema, portfolioInsightSettingsPutSchema } from '../src/portfolio-insight/portfolio-insight.schema';
+import { PortfolioInsightService } from '../src/portfolio-insight/portfolio-insight.service';
+
+describe('portfolio insight HTTP surface (10947)', () => {
+  it('keeps the seeded settings off by default and refuses unknown keys', () => {
+    const doc = { reason: 'keep off', enabled: false, benchmark_min_sample: 3, capability_target_maturity: 3, coverage_default_radius_km: 5, engagement_overdue_days: 7, contractor360_min_sample: 3, notify_admins: true };
+    expect(portfolioInsightSettingsPutSchema.parse(doc).enabled).toBe(false);
+    expect(() => portfolioInsightSettingsPutSchema.parse({ ...doc, extra: 1 })).toThrow();
+    expect(() => portfolioInsightSettingsPutSchema.parse({ ...doc, capability_target_maturity: 6 })).toThrow();
+  });
+  it('validates a save record at the door', () => {
+    expect(portfolioInsightSaveSchema.parse({ reason: 'add stakeholder', code: 'STK-1', title_en: 'Ministry', title_ar: 'الوزارة', influence: 5, interest: 4 }).code).toBe('STK-1');
+    expect(() => portfolioInsightSaveSchema.parse({ reason: 'x', code: 'bad code!', title_en: 'T' })).toThrow();
+    expect(() => portfolioInsightSaveSchema.parse({ reason: 'add', code: 'STK-1', title_en: 'T', influence: 9 })).toThrow();
+  });
+
+  const auth = { user: { id: '00000000-0000-4000-8000-000000000001' } } as never;
+  const svc = (opts: { view?: boolean; admin?: boolean; rows?: unknown[] }) => {
+    const calls: string[] = [];
+    const access = {
+      requireModuleView: async () => { calls.push('view'); if (opts.view === false) throw Object.assign(new Error('module_forbidden'), { status: 403 }); },
+      requireAdmin: async () => { calls.push('admin'); if (opts.admin === false) throw Object.assign(new Error('action_forbidden'), { status: 403 }); },
+    };
+    const db = { tx: { $queryRaw: async () => opts.rows ?? [{ j: { ok: true } }] } };
+    return { s: new PortfolioInsightService(db as never, access as never), calls };
+  };
+
+  it('reads need dashboard.view and surface the database not_found gate while off', async () => {
+    const off = svc({ rows: [] });
+    // the database gate raises not_found while off; the service must not swallow it
+    const gated = new PortfolioInsightService(
+      { tx: { $queryRaw: async () => { throw Object.assign(new Error('wf:not_found:{}'), { status: 404 }); } } } as never,
+      { requireModuleView: async () => undefined, requireAdmin: async () => undefined } as never,
+    );
+    await expect(gated.overview(auth)).rejects.toThrow('not_found');
+    await expect(svc({ view: false }).s.contractor360(auth)).rejects.toThrow('module_forbidden');
+    expect(off.calls).toEqual([]);
+  });
+  it('on-path reads and writes go through the permission doors', async () => {
+    const { s, calls } = svc({ rows: [{ j: { settings: { enabled: true }, version: 2, updated_at: null } }] });
+    await expect(s.getSettings(auth)).resolves.toMatchObject({ version: 2 });
+    await expect(s.benchmark(auth, 'spi', '2026-12')).resolves.toBeDefined();
+    await expect(s.benchmark(auth, undefined, '2026-12')).rejects.toThrow();
+    await expect(s.lessons(auth, undefined, undefined)).rejects.toThrow();
+    const w = svc({ rows: [{ j: { id: 'x', version: 1 } }] });
+    await expect(w.s.save(auth, 'stakeholder_engagement', { reason: 'add stakeholder', code: 'STK-1', title_en: 'Ministry' })).resolves.toMatchObject({ version: 1 });
+    await expect(w.s.save(auth, 'nope', { reason: 'add stakeholder', code: 'STK-1', title_en: 'Ministry' })).rejects.toThrow();
+    await expect(svc({ admin: false }).s.putSettings(auth, '"1"', { reason: 'enable insight', enabled: true })).rejects.toThrow('action_forbidden');
+    expect(calls).toContain('view');
+    expect(w.calls).toContain('admin');
+  });
+});
