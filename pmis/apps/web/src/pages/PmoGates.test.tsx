@@ -27,7 +27,7 @@ describe('PMO gates operator page', () => {
     await waitFor(() => expect(submit).not.toBeDisabled());
     fireEvent.click(submit);
     expect(await screen.findByText(/evidence complete/)).toBeInTheDocument();
-    expect(screen.getByText(/idea · Go/)).toBeInTheDocument();
+    expect(await screen.findByText(/idea · Go/)).toBeInTheDocument();
   });
 
   it('orders the decision log oldest first', () => {
