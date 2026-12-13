@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
-import { SettingsRoutes } from './settings/Settings';
+import { SettingsRoutes } from './Settings';
 
 /**
  * Migration 9623: the notification policy matrix has all eight channels (in-app, email, sms, whatsapp, telegram,
