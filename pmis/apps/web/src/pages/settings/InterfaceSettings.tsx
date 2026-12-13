@@ -42,7 +42,7 @@ export function InterfaceSettings() {
     <fieldset className="space-y-1" disabled={!can}>
       <legend className="text-sm font-semibold">{t(`ui.av_${name}`)}</legend>
       <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t(`ui.av_${name}`)}>
-        {values.map((x) => <button key={x} type="button" role="radio" aria-checked={cur === x} data-testid={`ui-av-${name}-${x}`} onClick={() => on(x)} className={`btn px-2 py-1 text-xs ${cur === x ? 'bg-accentSoft text-accentText' : ''}`}>{t(`ui.av_${name}_${x}`)}</button>)}
+        {values.map((x) => <button key={x} type="button" role="radio" aria-checked={cur === x} data-testid={`ui-av-${name}-${x}`} onClick={() => on(x)} className={`btn px-2 py-1 text-xs ${cur === x ? 'bg-accentSoft text-accentText' : ''}`}>{t(`ui.av_${name}_${x}`, { defaultValue: `ui.av_${name}_${x}` })}</button>)}
       </div>
       <FieldErr errs={errs} path={`/sections/avatars/${name}`} />
     </fieldset>
@@ -202,6 +202,21 @@ export function InterfaceSettings() {
           <input type="number" min={2} max={500} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-triage-bulk-confirm" value={v.triage?.bulk_confirm ?? 20} onChange={(e) => set('triage', { ...v.triage, bulk_confirm: Math.min(500, Math.max(2, Number(e.target.value) || 20)) })} />
         </label>
         <FieldErr errs={errs} path="/sections/triage" />
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-notify-bundle">
+        <div>
+          <h2 className="font-bold">{t('ui.nb_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.nb_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-nb-enabled" checked={v.notify_bundle?.enabled === true} onChange={(e) => set('notify_bundle', { ...v.notify_bundle, enabled: e.target.checked })} />{t('ui.nb_enabled')}</label>
+        <label className="block text-sm font-semibold">{t('ui.nb_min_count')}
+          <input type="number" min={2} max={20} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-nb-min-count" value={v.notify_bundle?.min_count ?? 3} onChange={(e) => set('notify_bundle', { ...v.notify_bundle, min_count: Math.min(20, Math.max(2, Math.trunc(Number(e.target.value) || 3))) })} />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.nb_window')}
+          <input type="number" min={1} max={168} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-nb-window" value={v.notify_bundle?.window_hours ?? 24} onChange={(e) => set('notify_bundle', { ...v.notify_bundle, window_hours: Math.min(168, Math.max(1, Math.trunc(Number(e.target.value) || 24))) })} />
+        </label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-nb-mark-all" checked={v.notify_bundle?.mark_all_on_open !== false} onChange={(e) => set('notify_bundle', { ...v.notify_bundle, mark_all_on_open: e.target.checked })} />{t('ui.nb_mark_all')}</label>
+        <FieldErr errs={errs} path="/sections/notify_bundle" />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-cpm">
         <div>

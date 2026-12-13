@@ -7,7 +7,7 @@ import { putUiFeatures } from './ui-features-write';
 import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
- * ENG-27 (migrations 3120, 3121): one shared comment door (comment_post). The same script runs with the switch off (the two legacy doors) and on (the shared body) and the
+ * ENG-27 (migrations 3120, 3121, 3123): one shared comment door (comment_post) and one thread-action door (comment_thread_action: react, unreact, resolve, unresolve). The same script runs with the switch off (the legacy doors) and on (the shared bodies) and the
  * observable result must be identical: statuses, the comment shape, the mentions kept, the notification, the audit action. The suite puts the switch back off. Region 7.
  */
 const REGION = 7;
@@ -53,6 +53,20 @@ async function script(enabled: boolean): Promise<unknown[]> {
   out.push(shape(await post(stranger, tp, { body: 'not mine' })));
   out.push(shape(await post(author, tp, { body: 'bad parent', parent_id: '00000000-0000-0000-0000-000000000000' })));
   out.push((await author.api.call('get', tp)).body.items.length);
+  // thread actions (3123): react twice (idempotent), a second reactor, a stranger, a bad emoji, unreact, resolve, unresolve, resolve again
+  const act = (who: Actor, method: string, path: string, body?: unknown) => who.api.call(method, path, body);
+  out.push((await act(peer, 'put', `/comments/${top.body.id}/reactions`, { emoji: '👍' })).status);
+  out.push((await act(peer, 'put', `/comments/${top.body.id}/reactions`, { emoji: '👍' })).status);
+  out.push((await act(author, 'put', `/comments/${top.body.id}/reactions`, { emoji: '👍' })).status);
+  out.push((await act(stranger, 'put', `/comments/${top.body.id}/reactions`, { emoji: '👍' })).status);
+  out.push((await act(peer, 'put', `/comments/${top.body.id}/reactions`, { emoji: '🎉' })).status);
+  out.push((await act(author, 'delete', `/comments/${top.body.id}/reactions`, { emoji: '👍' })).status);
+  out.push((await act(stranger, 'put', `/comments/${top.body.id}/resolved`)).status);
+  out.push((await act(peer, 'put', `/comments/${top.body.id}/resolved`)).status);
+  out.push((await act(peer, 'delete', `/comments/${top.body.id}/resolved`)).status);
+  out.push((await act(peer, 'put', `/comments/${top.body.id}/resolved`)).status);
+  const thread = (await author.api.call('get', tp)).body.items[0];
+  out.push({ reactions: thread.reactions, resolved: thread.resolved !== null, resolved_by_peer: thread.resolved?.by?.id === peer.user.id });
   const notes = await db.query(`SELECT title FROM notifications WHERE user_id = ANY($1::uuid[]) ORDER BY title`, [[peer.user.id, stranger.user.id]]);
   out.push(notes.rows.map((r: { title: string }) => r.title).filter((t) => t === 'You were mentioned' || t === 'Reply to your comment').sort());
   const audit = await db.query(`SELECT action, count(*)::int AS n FROM audit_log WHERE entity_id = $1 AND action = 'task_comment' GROUP BY action`, [task]);
@@ -77,7 +91,7 @@ async function script(enabled: boolean): Promise<unknown[]> {
   return out;
 }
 
-describe('shared comment engine (3121)', () => {
+describe('shared comment engine (3121, 3123)', () => {
   it('is off by default and the shared body gives the same result as the two legacy doors', async () => {
     expect((await db.query(`SELECT public.comment_engine_enabled() AS on`)).rows[0].on).toBe(false);
     const off = await script(false);

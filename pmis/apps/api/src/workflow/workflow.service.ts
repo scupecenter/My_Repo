@@ -13,7 +13,7 @@ import { TS_TEXT, oneParam } from '../common/query';
 import { DbService } from '../db/db.service';
 import { setVia, viaSchema } from '../common/via';
 import { resolveMentions } from '../common/mentions';
-import { commentRowById, commentSchema, listCommentRows, postComment } from '../comments/comment-engine';
+import { adminSetCommentThreadsSql, commentRowById, commentSchema, commentThreadActionSql, commentThreadsStateSql, listCommentRows, postComment } from '../comments/comment-engine';
 import { DocumentsService } from '../documents/documents.service';
 import { assertListParents } from './list-parent';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
@@ -355,10 +355,7 @@ export class WorkflowService {
   async react(auth: AuthContext, commentId: string, emoji: string, on: boolean): Promise<void> {
     void auth;
     try {
-      await this.db.tx.$executeRaw(
-        on
-          ? Prisma.sql`SELECT comment_react(${commentId}::uuid, ${emoji}::text)`
-          : Prisma.sql`SELECT comment_unreact(${commentId}::uuid, ${emoji}::text)`);
+      await this.db.tx.$executeRaw(commentThreadActionSql(on ? 'react' : 'unreact', commentId, emoji));
     } catch (e) {
       const p = mapDbError(e);
       if (p) throw p;
@@ -369,7 +366,7 @@ export class WorkflowService {
   async setResolved(auth: AuthContext, commentId: string, resolved: boolean): Promise<void> {
     void auth;
     try {
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT comment_set_resolved(${commentId}::uuid, ${resolved}::boolean)`);
+      await this.db.tx.$executeRaw(commentThreadActionSql(resolved ? 'resolve' : 'unresolve', commentId, null));
     } catch (e) {
       const p = mapDbError(e);
       if (p) throw p;
@@ -404,7 +401,7 @@ export class WorkflowService {
   /** N-062 (0833): Settings > Notifications > Comment threads. */
   async threadSettings(): Promise<CommentThreadSettingsDto> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: CommentThreadSettingsDto }[]>(Prisma.sql`SELECT comment_threads_state() AS r`);
+      const rows = await this.db.tx.$queryRaw<{ r: CommentThreadSettingsDto }[]>(commentThreadsStateSql());
       return rows[0]!.r;
     } catch (e) {
       const p = mapDbError(e);
@@ -418,8 +415,7 @@ export class WorkflowService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: CommentThreadSettingsDto }[]>(
-        Prisma.sql`SELECT admin_set_comment_threads(${b.enabled}::boolean, ${b.notify_parent_author}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
+      const rows = await this.db.tx.$queryRaw<{ r: CommentThreadSettingsDto }[]>(adminSetCommentThreadsSql(b.enabled, b.notify_parent_author, b.reason, etag));
       return rows[0]!.r;
     } catch (e) {
       const p = mapDbError(e);

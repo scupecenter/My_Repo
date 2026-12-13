@@ -6,8 +6,10 @@ import type { Tx } from '../db/db.service';
 
 /**
  * ENG-27: the one shared comment engine of the API. A task and a register record keep their routes; the body of the body schema, the list query, the single write door
- * (comment_post, migration 3121) and the read of the written row live here once. Migration 3120 holds the switch ui.features.comment_engine (default off): off, the database
- * runs the two legacy doors exactly as before; on, it runs one shared body.
+ * (comment_post, migration 3121), the thread actions (react, unreact, resolve, unresolve; comment_thread_action, migration 3123), the thread settings doors and the read of
+ * the written row live here once. Migration 3120 holds the switch ui.features.comment_engine (default off): off, the database runs the legacy doors exactly as before
+ * (wf_add_comment / reg_add_comment + comment_thread_attach, and comment_react / comment_unreact / comment_set_resolved); on, it runs one shared body for each. The
+ * comment_threads tables and settings (0833/0346) stay the storage; only the doors are unified.
  */
 export const commentSchema = z
   .object({
@@ -68,4 +70,22 @@ export async function postComment(tx: Tx, target: CommentTarget, body: CommentBo
 
 export async function commentRowById(tx: Tx, id: string): Promise<CommentRow[]> {
   return tx.$queryRaw<CommentRow[]>(Prisma.sql`SELECT ${COLS} FROM comments c WHERE c.id = ${id}::uuid`);
+}
+
+/** The thread actions of a comment (0346), unified behind the same switch as comment_post (migration 3123). */
+export type CommentThreadAction = 'react' | 'unreact' | 'resolve' | 'unresolve';
+
+/** One thread action as SQL: off, the database calls the legacy door unchanged; on, one shared body (same visibility check, emoji rule and writes). */
+export function commentThreadActionSql(action: CommentThreadAction, commentId: string, emoji: string | null): Prisma.Sql {
+  const resolved = action === 'resolve' ? true : action === 'unresolve' ? false : null;
+  return Prisma.sql`SELECT comment_thread_action(${action}::text, ${commentId}::uuid, ${emoji}::text, ${resolved}::boolean)`;
+}
+
+/** The comment-thread settings doors (0833), read and written through the engine surface; the settings row stays the storage. */
+export function commentThreadsStateSql(): Prisma.Sql {
+  return Prisma.sql`SELECT comment_threads_state() AS r`;
+}
+
+export function adminSetCommentThreadsSql(enabled: boolean, notifyParentAuthor: boolean, reason: string, version: number): Prisma.Sql {
+  return Prisma.sql`SELECT admin_set_comment_threads(${enabled}::boolean, ${notifyParentAuthor}::boolean, ${reason}::text, ${version}::int) AS r`;
 }
