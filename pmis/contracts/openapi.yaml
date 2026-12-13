@@ -46954,7 +46954,7 @@ components:
         config: { type: object, additionalProperties: true }
         has_secret: { type: boolean }
         version: { type: integer }
-        updated_at: { type: string, format: date-time, nullable: true }
+        updated_at: { type: [string, 'null'], format: date-time }
         effective_enabled: { type: boolean }
         activation_gate: { type: string }
     NotificationTransportSettingInput:
