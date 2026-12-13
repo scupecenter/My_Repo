@@ -1,9 +1,13 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.10930
+  version: 0.15.11614
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.11614 (2026-12-13, migration 11614, mirror `db/sql/11614_dashboard_portfolio_exceptions.sql`): server persistence for `dashboard.portfolio_exceptions` (full exception-first settings, off by default) with `GET`/`PUT /settings/dashboard/portfolio-exceptions` (read `dashboard.view`, write `admin.settings` edit, reason, If-Match, audited `portfolio_exceptions_update`). The rollup carries the accountable owner person, team and go-live date per project from the 9647 columns (`projects.owner_user_id`/`team_code`/`go_live_date`, null until an admin sets them). Additive; nothing changes until an admin enables it.
+    - 0.15.9679 (2026-12-13, migration 9679, mirror `db/sql/9679_portfolio_registry_keys_primer_brand.sql`): `portfolio.insight` and `dashboard.portfolio_exceptions` declared in the central settings registry with their seed defaults (both off by default), and `primer` registered as the seventh `UiBrand` design (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`; visual only, status colours never change). Additive, no new path.
+    - 0.15.9660 (2026-12-13, migration 9660, mirror `db/sql/9660_pmo_settings_registry_keys.sql`): the PMO settings keys `pmo.settings` and `pmo.telecom_metrics` declared in the central settings registry with their complete seed defaults (every behaviour switch off by default), and the programme-consistency check in `pmo_project_save` made dynamic so project creation works before the programme tables land. Additive, no new path.
+    - 0.15.10947 (2026-12-13, migration 10947, mirror `db/sql/10947_portfolio_insight_pack.sql`): the portfolio insight pack HTTP surface — `GET`/`PUT /settings/dashboard/portfolio-insight` (read `dashboard.view`, write `admin.settings` edit, reason, If-Match, audited), `GET /portfolio/insight` plus stakeholder-engagement, benchmark, capability-map, contractor-360, coverage-layer and lessons reads, and `POST /portfolio/insight/{kind}` (admin.settings edit, reason, audited, central notifications), over the existing database doors. The setting `portfolio.insight` stays off by default exactly as seeded; while off every data door answers 404 `not_found` and the web section does not mount or query. Additive; nothing changes until an admin enables it.
     - 0.15.9619 (2026-12-11): Team chat as an external integration kind (migration 9619, mirror db/sql/9619_external_integrations_teams.sql). Additive, off by default. Settings > Security > Integrations: kind teams joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, team_name, notify_on, message_format; secret JSON envelope {webhook_url, security_token?} stored encrypted, never returned). POST /settings/integrations/external/teams/notify posts a MessageCard to the incoming-webhook URL; GET /settings/integrations/external/teams/messages lists the log; public POST /integrations/teams/webhook (HMAC, signed job teams_inbound). Table teams_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
     - 0.15.10930 (2026-12-12): five governance automations (migration 10930, mirror `db/sql/10930_governance_automations.sql`). Additive, all OFF by default. `GET /settings/automation-flows` gains `governance`; `PUT /settings/automation-flows/governance-settings` saves complete settings with reason/audit; `GET /settings/automation-flows/governance-preview` counts candidates and writes nothing. Daily automation job runs approval escalation/auto-approval, duplicate merge, data-quality repair, quarantine release and permission renewal under thresholds, journal, audit and central notifications.
     - 0.15.9658 (2026-12-13): the automation settings keys registered in the central registry (migration 9658, mirror `db/sql/9658_settings_registry_automation_keys.sql`). Additive, no new path. `automation.orchestration` (4297) and `automation.governance` (10930) are declared once with their complete seed defaults (every switch OFF), validation, global scope, Arabic/English editor labels, owner doors, the Automation flows screen and where-used consumers, so the completeness check stays empty after the main-in union with the settings registry (9639-9657). No default changes and admin-set values are untouched; notifications stay central through `notify_emit`.
@@ -20291,6 +20295,322 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/portfolio-exceptions:
+    get:
+      tags: [settings]
+      operationId: getPortfolioExceptions
+      summary: The exception-first portfolio dashboard settings (0.15.11614)
+      description: |
+        0.15.11614. The setting `dashboard.portfolio_exceptions`: enabled (default false), SPI and lag thresholds, decision window, max items, ordering, region/unassigned inclusion, freshness warning and performance budget. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+      responses:
+        '200':
+          description: The settings document.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, spi_threshold, lag_pp_threshold, site_lag_pp_threshold, decision_window_days, max_items, ordering, include_regions, include_unassigned, freshness_warn_days, perf_p95_budget_ms, version, updated_at, updated_by]
+                properties:
+                  enabled: {type: boolean}
+                  spi_threshold: {type: number, minimum: 0.5, maximum: 1}
+                  lag_pp_threshold: {type: number, minimum: 0, maximum: 100}
+                  site_lag_pp_threshold: {type: number, minimum: 0, maximum: 100}
+                  decision_window_days: {type: integer, minimum: 1, maximum: 90}
+                  max_items: {type: integer, minimum: 1, maximum: 50}
+                  ordering: {type: string, enum: [severity, next_date, lag]}
+                  include_regions: {type: boolean}
+                  include_unassigned: {type: boolean}
+                  freshness_warn_days: {type: integer, minimum: 0, maximum: 90}
+                  perf_p95_budget_ms: {type: integer, minimum: 50, maximum: 5000}
+                  version: {type: integer}
+                  updated_at: {type: [string, 'null'], format: date-time}
+                  updated_by: {type: [object, 'null'], properties: {id: {type: string, format: uuid}, display_name: {type: string}, employee_id: {type: [string, 'null']}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPortfolioExceptions
+      summary: Save the exception-first portfolio dashboard settings (reason, If-Match, audited)
+      description: |
+        0.15.11614. System Admin, or a delegation of `admin.settings` edit for all regions. The full document plus `reason`; ranges as on the GET. One audit row `portfolio_exceptions_update` with before and after.
+      x-db-path: admin_save_portfolio_exceptions
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, enabled, spi_threshold, lag_pp_threshold, site_lag_pp_threshold, decision_window_days, max_items, ordering, include_regions, include_unassigned, freshness_warn_days, perf_p95_budget_ms]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                enabled: {type: boolean}
+                spi_threshold: {type: number, minimum: 0.5, maximum: 1}
+                lag_pp_threshold: {type: number, minimum: 0, maximum: 100}
+                site_lag_pp_threshold: {type: number, minimum: 0, maximum: 100}
+                decision_window_days: {type: integer, minimum: 1, maximum: 90}
+                max_items: {type: integer, minimum: 1, maximum: 50}
+                ordering: {type: string, enum: [severity, next_date, lag]}
+                include_regions: {type: boolean}
+                include_unassigned: {type: boolean}
+                freshness_warn_days: {type: integer, minimum: 0, maximum: 90}
+                perf_p95_budget_ms: {type: integer, minimum: 50, maximum: 5000}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/portfolio-insight:
+    get:
+      tags: [settings]
+      operationId: getPortfolioInsightSettings
+      summary: The portfolio insight settings (0.15.10947)
+      description: |
+        0.15.10947. The setting `portfolio.insight`: enabled (default false, preserved exactly), benchmark minimum sample, capability target maturity, coverage default radius, engagement overdue days, contractor-360 minimum sample and notify-admins. `version` is the ETag. Reads need `dashboard.view`.
+      x-db-path: portfolio_insight_settings_state
+      responses:
+        '200':
+          description: The settings state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [settings, version, updated_at]
+                properties:
+                  settings:
+                    type: object
+                    required: [enabled, benchmark_min_sample, capability_target_maturity, coverage_default_radius_km, engagement_overdue_days, contractor360_min_sample, notify_admins]
+                    properties:
+                      enabled: {type: boolean}
+                      benchmark_min_sample: {type: integer, minimum: 0}
+                      capability_target_maturity: {type: integer, minimum: 0, maximum: 5}
+                      coverage_default_radius_km: {type: number, exclusiveMinimum: 0}
+                      engagement_overdue_days: {type: integer, minimum: 0}
+                      contractor360_min_sample: {type: integer, minimum: 0}
+                      notify_admins: {type: boolean}
+                  version: {type: integer}
+                  updated_at: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPortfolioInsightSettings
+      summary: Save the portfolio insight settings (reason, If-Match, audited)
+      description: |
+        0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. The settings keys plus `reason`; unknown keys are refused. One audit row `portfolio_insight_settings_update` with before and after.
+      x-db-path: admin_set_portfolio_insight_settings
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, enabled]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                enabled: {type: boolean}
+                benchmark_min_sample: {type: integer, minimum: 0, maximum: 1000}
+                capability_target_maturity: {type: integer, minimum: 0, maximum: 5}
+                coverage_default_radius_km: {type: number, exclusiveMinimum: 0, maximum: 1000}
+                engagement_overdue_days: {type: integer, minimum: 0, maximum: 3650}
+                contractor360_min_sample: {type: integer, minimum: 0, maximum: 1000}
+                notify_admins: {type: boolean}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /portfolio/insight:
+    get:
+      tags: [settings]
+      operationId: getPortfolioInsight
+      summary: The portfolio insight records in one document (0.15.10947)
+      description: |
+        0.15.10947. Stakeholder engagements, benchmark metrics, telecom capabilities, site coverage profiles and lesson project links, with the settings. The records carry no region and the aggregations span every region, so data reads need `dashboard.view` in all regions plus the pmo dashboard tab; a region-scoped caller is 403. While `portfolio.insight` is off (the default) the answer is 404 `not_found` from the database gate.
+      x-db-path: portfolio_insight_json
+      responses:
+        '200':
+          description: The insight document.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /portfolio/insight/stakeholder-engagement:
+    get:
+      tags: [settings]
+      operationId: getStakeholderEngagement
+      summary: Stakeholder engagement picture (0.15.10947)
+      description: '0.15.10947. Overdue next actions, sentiment counts and influence/interest quadrants. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.'
+      x-db-path: stakeholder_engagement_json
+      responses:
+        '200':
+          description: The engagement picture.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /portfolio/insight/benchmark:
+    get:
+      tags: [settings]
+      operationId: getPortfolioBenchmark
+      summary: Internal benchmarking for one metric and period (0.15.10947)
+      description: '0.15.10947. Own scopes only, ranked above the configured minimum sample with median, best and gaps. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when metric or period is missing.'
+      x-db-path: benchmark_json
+      parameters:
+      - {name: metric, in: query, required: true, schema: {type: string}}
+      - {name: period, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The benchmark ranking.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /portfolio/insight/capability-map:
+    get:
+      tags: [settings]
+      operationId: getCapabilityMap
+      summary: Telecom capability map by domain (0.15.10947)
+      description: '0.15.10947. Average maturity against target and below-target counts per domain. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.'
+      x-db-path: capability_map_json
+      responses:
+        '200':
+          description: The capability map.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /portfolio/insight/contractor-360:
+    get:
+      tags: [settings]
+      operationId: getContractor360
+      summary: Contractor 360 aggregation (0.15.10947)
+      description: '0.15.10947. Computed on read from the existing sources only, with the 0-100 score or null below the minimum sample. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.'
+      x-db-path: contractor_360_json
+      responses:
+        '200':
+          description: The contractor 360 rows.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /portfolio/insight/coverage-layer:
+    get:
+      tags: [settings]
+      operationId: getCoverageLayer
+      summary: Coverage layer for the existing site map (0.15.10947)
+      description: '0.15.10947. One row per coverage profile joined to the site coordinates the existing map draws. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.'
+      x-db-path: coverage_layer_json
+      responses:
+        '200':
+          description: The coverage layer.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /portfolio/insight/lessons:
+    get:
+      tags: [settings]
+      operationId: getLessonsForNewProject
+      summary: Lessons linked to a new project (0.15.10947)
+      description: '0.15.10947. Approved Lessons Learned with the link state for the project, optionally filtered by category. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when project is missing.'
+      x-db-path: lessons_for_new_project_json
+      parameters:
+      - {name: project, in: query, required: true, schema: {type: string}}
+      - {name: category, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The lessons with link states.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /portfolio/insight/{kind}:
+    post:
+      tags: [settings]
+      operationId: savePortfolioInsight
+      summary: Save one portfolio insight record (reason, audited)
+      description: |
+        0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. `kind` is one of stakeholder_engagement, benchmark_metric, telecom_capability, site_coverage_profile, lesson_project_link. The record plus `reason`; a code and an English title are required and the Arabic title is stored beside it. Each kind also requires its own fields (benchmark_metric: metric_code, scope_ref, period, value; telecom_capability: domain; site_coverage_profile: site_ref; lesson_project_link: lesson_ref, project_ref) and a status of that kind; a missing or invalid field is 422 `validation_failed` with field-level errors. Audited `portfolio_insight_<kind>_save`; admins are notified through the central notification engine when `notify_admins` is on. While off the answer is 404 `not_found`.
+      x-db-path: portfolio_insight_save
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [stakeholder_engagement, benchmark_metric, telecom_capability, site_coverage_profile, lesson_project_link]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, code, title_en]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                code: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'}
+                title_en: {type: string, minLength: 1, maxLength: 500}
+                title_ar: {type: [string, 'null']}
+                metric_code: {type: [string, 'null'], description: 'benchmark_metric: required.'}
+                scope_kind: {type: string, enum: [region, project, contractor, site_type, wave]}
+                scope_ref: {type: [string, 'null'], description: 'benchmark_metric: required.'}
+                period: {type: [string, 'null'], description: 'benchmark_metric: required.'}
+                value: {type: [number, 'null'], description: 'benchmark_metric: required.'}
+                domain: {type: string, enum: [radio_access, core_network, transmission, optical_fiber, grid_power, civil_works, site_acquisition, operations, digital], description: 'telecom_capability: required.'}
+                site_ref: {type: [string, 'null'], description: 'site_coverage_profile: required.'}
+                lesson_ref: {type: [string, 'null'], description: 'lesson_project_link: required.'}
+                project_ref: {type: [string, 'null'], description: 'lesson_project_link: required.'}
+                status: {type: string, description: 'A status of the kind; benchmark_metric has none.'}
+      responses:
+        '201':
+          description: Saved, with the record id and version.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version]
+                properties:
+                  id: {type: string, format: uuid}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/dashboard/custom-widgets:
     get:
       tags: [settings]
@@ -43621,8 +43941,8 @@ components:
               - $ref: '#/components/schemas/NavSubHeading'
     UiBrand:
       type: string
-      enum: [current, sham, executive, field, obsidian, sahara]
-      description: '0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.'
+      enum: [current, sham, executive, field, obsidian, sahara, primer]
+      description: '0.15.9679 (9679): `primer` (GitHub Primer palette over the Primer foundation) added as the seventh design; visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.'
     UiPrefs:
       type: object
       description: '0.15.230 (0241): the appearance dimensions and their allowed values (the database list `ui_pref_options()` is the source). A subset may be sent; each key holds one of its values. `accent` `default` = the accent of the design.'
