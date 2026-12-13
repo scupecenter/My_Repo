@@ -6,7 +6,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 
 /** The built-in text when the channel has no template (the same as the server: the title, then the link). */
-export const SMS_DEFAULT_TEMPLATE = "{title}\n{link}";
+const SMS_DEFAULT_TEMPLATE = "{title}\n{link}";
 export const SMS_LIMIT = 480;
 const SAMPLE = { title: "Task T-102 assigned", event: "task_assigned", link: "https://pmis.example/tasks/T-102", at: "2026-12-04 09:30" };
 const EVENTS = ["task_assigned", "task_rejected", "reassigned", "assignment_request", "followed_change", "site_draft_assigned", "site_draft_approved", "site_draft_returned", "absence_alert", "import_batch", "record_created", "record_status_changed", "record_approved", "record_deleted"];
