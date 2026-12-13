@@ -51,6 +51,7 @@ import { RecycleBinScreen } from './RecycleBin';
 import { LinkHealthPanel } from './LinkHealthPanel';
 import { FinalCheckPanel } from './FinalCheckPanel';
 import { ExportSchedulesScreen } from './ExportSchedules';
+import { ReportsSettingsScreen } from './ReportsSettings';
 import { MatrixCoverageScreen } from './MatrixCoverage';
 import { ApprovalLimits } from './ApprovalLimits';
 import { MatrixSimulateScreen } from './MatrixSimulate';
@@ -172,7 +173,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'intake' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'ready' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'link-health', adminOnly: true }, { key: 'final-check', adminOnly: true }, { key: 'acceptance' }, { key: 'entity-kinds', adminOnly: true }, { key: 'link-types', adminOnly: true }, { key: 'file-sources', adminOnly: true }, { key: 'recycle', adminOnly: true }] },
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'legal-holds' }, { key: 'search', adminOnly: true }] },
-  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'masking', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }, { key: 'registry', adminOnly: true }, { key: 'external-services', adminOnly: true }, { key: 'settings-health', adminOnly: true }, { key: 'report-library', adminOnly: true }] },
+  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'reports', adminOnly: true }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'masking', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }, { key: 'registry', adminOnly: true }, { key: 'external-services', adminOnly: true }, { key: 'settings-health', adminOnly: true }, { key: 'report-library', adminOnly: true }] },
   // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
   { key: 'mail', sections: [{ key: 'mailbox' }, { key: 'module', adminOnly: true }, { key: 'shared', adminOnly: true }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
@@ -488,6 +489,7 @@ export function SettingsRoutes() {
           <Route path="historical" element={<HistoricalWaiver />} />
           <Route path="counts" element={<GecolHlcCounts />} />
           <Route path="export" element={<ExportSchedulesScreen />} />
+          <Route path="reports" element={<ReportsSettingsScreen />} />
           <Route path="bi" element={<BiFeed />} />
           <Route path="bundle" element={<SettingsBundle />} />
           <Route path="masking" element={<MaskedFields />} />

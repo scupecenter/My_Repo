@@ -11,6 +11,13 @@ export const REAL_API_AUTH_USERS = [
   // GAP2-06..09 (migration 9120): advanced operations.
   ['get', '/settings/advanced-ops'],
   ['put', '/settings/advanced-ops'],
+  // R1-2 (migration 9906): reports settings, source index and library.
+  ['get', '/settings/reports'],
+  ['put', '/settings/reports'],
+  ['get', '/exports/sources'],
+  ['get', '/exports/library'],
+  ['post', '/exports/library/favourite'],
+  ['post', '/exports/library/recent'],
   ['post', '/approval-quorum/policies'],
   ['post', '/approval-quorum/evaluate'],
   ['post', '/approval-quorum/votes'],
