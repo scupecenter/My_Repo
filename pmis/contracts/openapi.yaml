@@ -1,9 +1,19 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.4731
+  version: 0.15.10930
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10930 (2026-12-12): five governance automations (migration 10930, mirror `db/sql/10930_governance_automations.sql`). Additive, all OFF by default. `GET /settings/automation-flows` gains `governance`; `PUT /settings/automation-flows/governance-settings` saves complete settings with reason/audit; `GET /settings/automation-flows/governance-preview` counts candidates and writes nothing. Daily automation job runs approval escalation/auto-approval, duplicate merge, data-quality repair, quarantine release and permission renewal under thresholds, journal, audit and central notifications.
+    - 0.15.9658 (2026-12-13): the automation settings keys registered in the central registry (migration 9658, mirror `db/sql/9658_settings_registry_automation_keys.sql`). Additive, no new path. `automation.orchestration` (4297) and `automation.governance` (10930) are declared once with their complete seed defaults (every switch OFF), validation, global scope, Arabic/English editor labels, owner doors, the Automation flows screen and where-used consumers, so the completeness check stays empty after the main-in union with the settings registry (9639-9657). No default changes and admin-set values are untouched; notifications stay central through `notify_emit`.
+    - 0.15.9657 (2026-12-13): the settings keys seeded on main registered in the central registry (migration 9657, mirror `db/sql/9657_settings_registry_main_keys.sql`). Additive, no new path. `approvals.limits`, `logs.legal_hold`, `connector_sms`, `connector_calendar`, `rag.thresholds`, `attendance.config`, `reports.library.suggest_tags`, `reports.library.show_counts`, `ai.config`, `privacy.masked_fields`, `registers.link_derive`, `dashboard.portfolio` and `multi_project.config` (with the 9445 isolation switch) are declared once with their seed defaults, owner doors and screens, so the completeness check stays empty after the main-in union. The main-constants and code-integrity migrations are renumbered 9655 and 9656 so lexical migration order runs them after 9639 creates `settings_registry`.
+    - 0.15.9655 (2026-12-12): main constants declared in the settings registry (migration 9655). Additive, override off by default. `GET /settings/engine/constants` lists the five `constants.*` groups (265 fallbacks, 31 notification types, 260 messages, RAG, timers) with bilingual labels.
+    - 0.15.9654 (2026-12-12): the last unregistered settings keys registered (migration 9654, mirror `db/sql/9654_settings_registry_remaining_keys.sql`). Additive, no new path. A full re-scan of the code corpus (settings seeds, calc_setting / log_setting readers, direct settings reads in SQL and TypeScript, guarded-key triggers, system_values_catalogue(), dynamic key prefixes) found ten live keys still missing from `settings_registry`; each is declared once with its verified default, validation, global scope, Arabic/English editor labels, owner door, screen and where-used consumers: `calc.rfi_not_before_gate` (bool, true), `security_alerts` (object, owner `log_set_alert_settings`), `forms.blank_rows.DN` / `.RN` / `.PAC` (int, 3), `email_change.verify_hours` (int 1 to 168, default 24), `stepup_max_age_seconds` (int 30 to 3600, default 300, the legacy step-up window), `system.contract_version` (text `0.15.<migration>`, unrecorded by default), `logs.integrity.sync_max_rows` (int, 200000) and `library.archive` (object, owner `admin_set_library_archive`). The registry key validation (table CHECK, `admin_register_settings_key`, API schema) is widened from lowercase-only to a lowercase first letter followed by letters, digits, `.` `-` and `_`, so the live uppercase-suffix keys register; every existing key still matches. The completeness check (`GET /settings/registry/completeness`) now reports empty `in_settings_missing`, `in_scoped_missing` and `in_system_values_missing`. No default changes; admin-set values are untouched. No permission, role or grant change.
+    - 0.15.9653 (2026-12-12): the remaining seeded settings keys registered (migration 9653, mirror `db/sql/9653_settings_registry_keys.sql`). Additive, no new path. Twelve live keys the completeness check still flagged are declared once in `settings_registry` with their verified default, validation, global scope (the layer every reader reads), Arabic/English editor labels, owner door, screen and where-used consumers, so an admin sees and edits them in the Settings Registry screen through the one write door: `calc.baseline_include_d1` (bool, true), `calc.gate_lock_exempt_tasks` (array, the merged seed), `calc.milestone_ge_gate` (array, empty since Q76), `calendar.holiday_import_existing` (text `reject`|`skip`, default `reject`), `dashboard.pipeline_variant` (text `A`|`B`, default `A`, owner `dash_set_pipeline_variant`), `integrations.gate_passed_enabled` (bool, false), `logs.audit.full_reader_roles` and `logs.audit.team_lead_roles` (arrays, the seeded role codes, fallback only while no role carries the capability), `logs.retention` (object 365/730 days, owner `log_set_retention`), `qc.snag_severities_version` (int, 1, owner `admin_save_snag_severities`), `two_factor.enrol_code_hours` (int 1 to 720, default 72) and `warehouse.central_name` (text, `Central Warehouse`). No default changes; admin-set values are untouched. Two flagged names are dead and excluded with their rows removed: `calc.ptw_hse_check_keys` (removed in 0018, Q78) and `dashboard.snapshot_every_days` (unused since 0046, Q127). No permission, role or grant change.
+    - 0.15.9642 (2026-12-12): the settings registry screens and seed declarations (migration 9642, mirror `db/sql/9642_settings_registry_screens.sql`). Additive, no new path. The three keys declared `no screen` in 9639 get admin cards wired to the one write door: `require_mfa` (bool, default false, step-up + confirmation) in Settings > Security > Passkeys, `notify_admins.cooldown_minutes` (int 1 to 1440, default 60, notifications group) in Settings > Alerts > Policy, and `imports.master_order_status_derived` (object, required open/completed/completion_field) in Settings > Data > Imports; their declared scopes are global only, the layer their readers read, and the defaults are unchanged. A dedicated Settings Registry screen (Settings > Data > Registry) lists and searches every key with its scopes, default, current value, layers and where-used consumers and edits a layer through `PUT`/`DELETE /settings/engine/value` (reason, If-Match, declared validation/confirmation/step-up, sensitive values masked). `GET /settings/registry` items now also carry `scopes`, `validation`, `editor`, `audit_policy`, `consumers`, `sensitive`, `value_version` (the global row If-Match version, 0 when unset) and `layers` (scoped rows with versions); sensitive `default`/`current_value`/`value`/layer values are masked (null). The registry and completeness doors check `admin.settings` view or edit, aligned with the API. Seed completeness: verified owner doors and screens are filled in, keys with no dedicated door/screen in code are declared with the engine door and the registry screen, the phantom `sections` row is removed while nothing carries it, and the six missing `system_values_catalogue()` keys are registered with their catalogue limits. No permission, role or grant change beyond the new policy reader door.
+    - 0.15.9641 (2026-12-12): confirmation preferences as personal appearance dimensions (migration 9641, mirror `db/sql/9641_confirm_prefs.sql`). Additive. `show_confirmations` (`on`, default `on`; `off` skips the bulk-action confirmation) and `confirm_countdown` (`0`, `3`, `5`, `8`, `10`, `15`, `30` seconds, default `5`; the delay on the submit button of destructive confirmations) join `ui_pref_options()` and `ui_pref_defaults()`, so they are accepted, validated, audited, defaulted and locked like every other dimension (`PATCH /me/profile` `ui_prefs`, `PUT /settings/identity` defaults). No table, no grant change.
+    - 0.15.9640 (2026-12-12): the settings engine over the central registry (migration 9640, mirror `db/sql/9640_settings_engine.sql`). Additive. Every key is declared once in `settings_registry`: kind, default, scopes, validation, editor (control, section, labels), audit policy (reason, step-up, confirmation), consumers (dashboard, PMO, Report Center, mobile, Connect, web) and sensitivity. `settings_resolve` is the one read door and falls back to the registry default (scope `default`). New `PUT`/`DELETE /settings/engine/value` (`saveSettingValue`, `deleteSettingValue`) is the one write door for every layer including global: registered key, declared scope and value rule enforced, reason required, If-Match honoured, step-up when the declared audit policy requires it, one audit row `setting_update`/`setting_delete`; the scoped doors become wrappers over it and the global layer is writable through it. New `GET /settings/engine/where-used`, `GET /settings/engine/defaults` and `GET /settings/engine/search` are generated from the registry. No permission, role or grant change beyond the new functions.
+    - 0.15.9639 (2026-12-11): the central settings registry / catalogue (migration 9639, mirror `db/sql/9639_settings_registry.sql`; audit P17). Additive. New table `settings_registry` (one row per settings key: group, kind, default, owner door, screen) seeded with the 111 keys the audit found in code, including `require_mfa` and `notify_admins.cooldown_minutes` marked `no screen` until their doors land. `GET /settings/registry` (`getSettingsRegistry`, 1097, extended) now returns the catalogue rows with the value in force (`current_value`, `is_set`), the counts and the version (ETag). New `GET /settings/registry/completeness` (`getSettingsRegistryCompleteness`): the keys found in the settings table, in `system_values_catalogue()` or in `settings_scoped` but missing from the catalogue, and the rows missing an owner door or a screen. New `POST /settings/registry` (`registerSettingsKey`, 201) and `PUT /settings/registry/{key}` (`setSettingsRegistryEntry`, If-Match): register one key, or change the attribution of one registered key (System Admin, reason, audited `settings_registry_register` / `settings_registry_update`; a duplicate key is 422 `already_registered`). The value itself is never written here: values stay owned by the existing per-setting doors. No permission, role or grant change beyond the new table.
     - 0.15.4731 (2026-12-02): contract payment installments and end reminders (R13 and R14; migration 4731, mirror `db/sql/4731_contract_payment_end_reminders.sql`). Additive and off by default from Settings. Group membership gains an end date: `PATCH /groups/{id}/members/{userId}` (`setGroupMemberEnd`, through the guarded new function `idm_group_set_member_end` of migration 4731). Contract payment installments every 6 or 12 months and reminders before delegations, roles and group memberships end; both reminder sources are edited on Settings > Alerts > Expiry radar (`contract_payments` and `delegation_ends` of `GET`/`PUT /settings/expiry-radar`, off by default, lead days and end-date toggles, absent keys preserved on save). Two documented EXECUTE grants to the application role (`idm_group_set_member_end(uuid, uuid, date, text)` and `admin_set_expiry_radar_reminders(jsonb, jsonb, text)`); no new table grant. Numbered above 4730 so the in-place `expiry_radar_notify` patch applies after 3032/3822 and the reminders door after 4730 (`admin_set_expiry_radar`).
     - 0.15.9418 (2026-12-02): M9 Attendance off-site approval workflow (migration 9418, mirror `db/sql/9418_attendance_approvals.sql`; spec `docs/plans/specs/m9-attendance-approvals.md`). Additive, no new table, no new permission key. `GET /admin/attendance/approvals` gains `status`/`from`/`to` (admin.settings, or attendance.read for the regions of the grant): the punches waiting for a decision with their age and an `overdue` flag, or the decided ones of a date range, with the counts `pending` and `overdue`. New `POST /admin/attendance/entries/decide-many` (admin.settings): one decision and one reason for 1 to 50 punches, all or nothing, one audit row each. The attendance setting gains `approval_sla_hours` (default 48) and `approval_notify` (default true), the latter gating the existing notices (the existing kind `approval_due` to the approvers when a punch waits, the existing kind `system` to the person on a decision). Nothing is decided automatically.
     - 0.15.10261 (2026-12-12, migration 10261, mirror `db/sql/10261_report_templates.sql`): report definition templates (C1-2) — a complete saved report definition (screen, filter tree, columns and order, layout, default format, schedule cadence, default recipients) shared at organisation, team or project scope, with every version kept, archive instead of delete and one default template per team or project (`GET /reports/templates`, `GET /reports/templates/default`, `GET /reports/templates/{id}`, `/versions`, `/uses`; `POST /reports/templates`, `/default`, `/{id}/publish`, `/{id}/archive`, `/{id}/instantiate`, `/{id}/reapply`). Instantiating creates the caller's own saved view through sv_save and re-applying is explicit, so editing a template never changes reports already created from it; managing templates needs the reports.manage_templates action, every write needs a reason and is audited, and writes go only through the report_template_* definer doors (dual-role revoke in `app_grants.sql`). Additive; no existing report path, grant or visibility rule changes.
@@ -46,6 +56,7 @@ info:
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
     - 0.15.9103 (2026-12-06, GAP2-16): staff registry completion (migration 9103, mirror `db/sql/9103_staff_registry_status_import.sql`). Deactivate/reactivate are real (`people_set_staff_status`, administrator only, reason, step-up, If-Match, audited; deactivation disables the linked account and revokes its sessions, refused `last_admin`/`self_beneficiary`; reactivation is registry-only). New `POST /staff-registry/bulk-deactivate` (one step-up, done/skipped/failed) and `GET /staff-registry/import/template` (issued TPL-STAFF). `POST /staff-registry/import` is two-phase: `mode=preview` returns the diff (new/changed/unchanged/error) and writes nothing, `mode=apply` with a reason imports the valid rows only and answers the batch ID and counts; absent rows untouched, a status change of an existing row is an error row, a missing/invalid `_tpl` or retired version is 422 `template_rejected` and logged. No table, permission key, role or RLS change.
+    - 0.15.4297 (2026-12-07, I-1 stage 1): the automation rules (migration 4297, mirror `db/sql/4297_automation_flows.sql`; spec I-1, PR #3070). Additive. One rule = trigger + conditions + actions, a Settings row (System Admin, reason, If-Match, audited `automation_flow_create`/`automation_flow_update`); rules start OFF. Triggers (closed): `state_changed` {register_key, to [submitted, in_review, approved, returned]} (the spec words map onto the version's lifecycle marks: submitted = submitted_at set and past entry, returned = entry with return_count > 0), `date_reached` {register_key, date_field, days_before 0..365, days_after 0..365}, `record_idle` {register_key, state, days 1..3650} (the live version, not only approved ones), `weekly_status_missing` {}. Conditions are a filter tree in the saved-views grammar on screen `register-<key>`, compiled server-side (FilterCatalogService); a weekly rule takes none. Actions (1..10): `notify` {audience system_admin|module|group|role|ball_holder, EN/AR templates with {{record}}, {{region}}, {{state}}, {{days}}, {{due}}, {{field}}, {{register}}, {{week}}} (in-app, kind `alert_rule`, so the mail opt-in applies unchanged), `link_proposal` {link_trigger_id} (what the named enabled link trigger would propose for the record, one proposal per trigger and source version, entry holders told), `pm_draft` {schedule_id} (one entry draft from a pm.schedules schedule when due, as the System actor, then the schedule moves on; claimed once per rule, schedule and due date). New `GET /settings/automation-flows` (`getAutomationFlows`, System Admin: the rules, the alert rules of the two reused kinds and the link triggers read through, plus the form catalogues), `POST /settings/automation-flows` (`createAutomationFlow`), `PUT /settings/automation-flows/{id}` (`updateAutomationFlow`, If-Match, code immutable), `GET /settings/automation-flows/{id}/preview` (`getAutomationFlowPreview`: what the rule would do today, writes nothing, targets already fired in the period left out) and `GET /settings/automation-flows/{id}/log` (`getAutomationFlowLog`: the fire log). The daily job reads the rules after the link triggers (`automation_flows` step): pending targets narrowed by the compiled conditions, fired one by one (one fire per rule, period key and target), then the PM drafts. A rule never writes an approved record in place. No new right, role, grant or mail kind.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8904 (2026-12-07): GAP2-04 notification bundling (migration 8904, mirror `db/sql/8904_notify_bundle_settings.sql`). Additive. `ui.features` gains the section `notify_bundle` {enabled (false), min_count, window_hours, mark_all_on_open}. The bell folds repeated notices of one kind about one record into one row with a count; nothing is deleted or changed on the server, no endpoint, no table, no grant, no permission key.
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
@@ -11702,6 +11713,172 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/automation-flows:
+    get:
+      tags: [settings]
+      operationId: getAutomationFlows
+      summary: The automation rules, the reused alert rules and link triggers, and the form catalogues
+      description: |
+        0.15.4297 (migration 4297): System Admin. `rules` are the saved automation rules (code, name_en, name_ar, trigger, conditions, actions, enabled, version); `alert_rules` are the alert rules of the two kinds the triggers reuse (`weekly_status_missing`, `record_idle`), read through; `link_triggers` are the link triggers (`links`, `triggers`), read through. `catalogue` lists the closed triggers with their params, the audiences, the action types, the active registers and their date fields, the active groups and roles, and the PM schedules a `pm_draft` action picks from. The database owns the validation.
+      x-db-path: automation_flows_json
+      responses:
+        '200':
+          description: The rules and the catalogues.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowsResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createAutomationFlow
+      summary: Create an automation rule (starts OFF)
+      description: |
+        0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule takes none), `actions` (1 to 10: `notify`, `escalate`, `email`, `webhook`, `assign`, `transition`, `create`, `fill`, `comment`, `link_proposal`, `pm_draft`; new actions and event intake OFF in `automation.orchestration` until a System Admin enables master + per-type), `enabled` (default false). Audited (`automation_flow_create`). A rule never writes an approved record in place.
+      x-db-path: admin_automation_flow_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/AutomationFlowInput'}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/orchestration-settings:
+    put:
+      tags: [settings]
+      operationId: setOrchestrationSettings
+      summary: Orchestration switches (master, per action, event intake; all OFF by default)
+      description: |
+        0.15.4297 (migration 4297): System Admin, a reason. Complete settings: the admin only chooses and activates; no coding. Audited (`automation_orchestration_settings_update`).
+      x-db-path: admin_set_automation_orchestration_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/OrchestrationSettings'}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrchestrationSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/governance-settings:
+    put:
+      tags: [settings]
+      operationId: setGovernanceAutomationSettings
+      summary: Five governance automations, complete settings, all OFF by default (0.15.10930)
+      description: |
+        0.15.10930 (migration 10930): System Admin, a reason. Approval escalation/auto-approval, duplicate merge, data-quality repair, attachment quarantine release and permission renewal; thresholds, allowlists, caps and notification switches. Audited (`governance_automation_settings_update`).
+      x-db-path: admin_set_governance_automation_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/GovernanceAutomationSettings'}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/governance-preview:
+    get:
+      tags: [settings]
+      operationId: getGovernanceAutomationPreview
+      summary: Governance automation candidate counts, writes nothing (0.15.10930)
+      x-db-path: governance_automation_preview
+      responses:
+        '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /settings/automation-flows/{id}/preview:
+    get:
+      tags: [settings]
+      operationId: getAutomationFlowPreview
+      summary: What an automation rule would do today, nothing is done (0.15.4297)
+      description: |
+        0.15.4297 (migration 4297): System Admin. Evaluates the rule as the daily run would today (same pending selection, same compiled conditions) and returns `total` and up to 50 `targets` with the `actions` that would run. Writes nothing; targets already fired in the current period are left out. Works for a switched-off rule too.
+      x-db-path: automation_flow_pending
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/automation-flows/{id}/log:
+    get:
+      tags: [settings]
+      operationId: getAutomationFlowLog
+      summary: The fire log of one automation rule (0.15.4297)
+      description: |
+        0.15.4297 (migration 4297): System Admin. The last 50 firings of the rule, newest first: `fired_at`, `period_key`, `target`.
+      x-db-path: automation_flow_log_json
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/automation-flows/{id}:
+    put:
+      tags: [settings]
+      operationId: updateAutomationFlow
+      summary: Update an automation rule
+      description: |
+        0.15.4297 (migration 4297): System Admin, a reason and If-Match (the rule's `version`). The whole rule is sent; the `code` does not change. Audited (`automation_flow_update`, before and after).
+      x-db-path: admin_automation_flow_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/AutomationFlowInput'}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/ui-features:
     get:
       tags: [settings]
@@ -22380,22 +22557,186 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/registry:
+  /settings/engine/constants:
     get:
       tags: [settings]
-      operationId: getSettingsRegistry
-      summary: The settings registry (0.15.1097, read only)
+      operationId: getMainConstants
+      summary: The main constants groups declared in the registry
       description: |
-        0.15.1097. The catalogue of every settings key (key, value, description, updated_at, updated_by_name). System Admin or an all-regions delegate of
-        admin.settings view (403 `action_forbidden` otherwise).
+        0.15.9655 (migration 9655): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: main_constants_json
       responses:
         '200':
-          description: The catalogue.
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engine/defaults:
+    get:
+      tags: [settings]
+      operationId: getSettingsEngineDefaults
+      summary: Shipped default vs current value per key, generated from the registry (0.15.9640)
+      description: |
+        0.15.9640. One row per declared key and per audit key: shipped is the value before the earliest audit row that carries a
+        `before` (source `audit`), else the creation value (source `seed`), else the default declared once in the registry (source
+        `registry`); current is the value after the latest audit row, else the global value in force. Section, screen and group come
+        from the registry declaration only; a key with no declared section gets no Changed dot. Sensitive values are masked and the
+        shipped-basis limits are returned in `limits`. Needs `admin.settings` view. Read only.
+      responses:
+        '200': {description: The generated defaults rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engine/search:
+    get:
+      tags: [settings]
+      operationId: searchSettingsRegistry
+      summary: Search the settings registry (0.15.9640)
+      description: |
+        0.15.9640. Matches key, group, description, editor labels and consumers in English and Arabic. Needs `admin.settings` view. Read only.
+      parameters:
+      - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}}
+      responses:
+        '200': {description: The matching registry rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engine/value:
+    put:
+      tags: [settings]
+      operationId: saveSettingValue
+      summary: Save one setting value through the one write door (0.15.9640)
+      description: |
+        0.15.9640. The one write door for every layer (system, global, project, user, device), global included. The key must be
+        declared in the registry, the scope must be one of its declared scopes and the value must pass its declared rule
+        (422 `validation_failed`: `unregistered`, `invalid`, `invalid_type`, `required`, `not_found`). Reason required; If-Match
+        honoured (412 `precondition_failed`); step-up required when the declared audit policy says so. One audit row `setting_update`.
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopedSettingSaveInput'}
+      responses:
+        '200': {description: The saved value., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteSettingValue
+      summary: Clear one setting layer through the one write door (0.15.9640)
+      description: |
+        0.15.9640. Clearing a layer falls back to the next layer, then the registry default. Reason required; a missing row is a
+        no-op reporting `deleted` false. One audit row `setting_delete` when a row is deleted.
+      x-db-path: admin_delete_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopedSettingDeleteInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /settings/engine/where-used:
+    get:
+      tags: [settings]
+      operationId: getSettingsWhereUsed
+      summary: Where each setting is used, generated from the registry (0.15.9640)
+      description: |
+        0.15.9640. One row per registered key with its declared consumers (dashboard, PMO, Report Center, mobile, Connect, web),
+        editor section and screen, generated from `settings_registry`. Needs `admin.settings` view (403 `action_forbidden`). Read only.
+      responses:
+        '200': {description: The generated where-used rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/registry/completeness:
+    get:
+      tags: [settings]
+      operationId: getSettingsRegistryCompleteness
+      summary: The settings registry completeness check (0.15.9639)
+      description: |
+        0.15.9639 (migration 9639, audit P17). The keys found in the settings table, in system_values_catalogue() or in settings_scoped but missing from the catalogue, the rows missing an owner door or a screen, and the keys marked 'no screen'. System Admin or an all-regions delegate of admin.settings view (403 `action_forbidden` otherwise). `complete` is true only when every missing list is empty.
+      responses:
+        '200':
+          description: The completeness check.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsRegistryCompleteness'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/registry/{key}:
+    put:
+      tags: [settings]
+      operationId: setSettingsRegistryEntry
+      summary: Change one settings registry entry (0.15.9639)
+      description: |
+        0.15.9639 (migration 9639, audit P17). A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise), with a reason and If-Match (audited `settings_registry_update`). Changes only the owner door, the screen and the description of one registered key: the key, group, kind and default are the facts of the code. This is how a 'no screen' row moves onto its screen when its door lands. A NULL field clears that attribution back to unverified.
+      x-db-path: admin_set_settings_registry_entry
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingsRegistryEntryInput'}
+      responses:
+        '200':
+          description: The catalogue with the updated entry.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SettingsRegistry'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/registry:
+    get:
+      tags: [settings]
+      operationId: getSettingsRegistry
+      summary: The settings registry (0.15.1097, extended by 0.15.9639)
+      description: |
+        0.15.1097, extended by 0.15.9639 (migration 9639, audit P17). The central catalogue of every settings key: group, kind, default, owner door, screen, the value in force (`current_value`, `is_set`), the counts and the version. System Admin or an all-regions delegate of admin.settings view (403 `action_forbidden` otherwise). The ETag is the catalogue version.
+      responses:
+        '200':
+          description: The catalogue.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsRegistry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: registerSettingsKey
+      summary: Register one settings key (0.15.9639)
+      description: |
+        0.15.9639 (migration 9639, audit P17). A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise), with a reason (audited `settings_registry_register`). Registers one key in the catalogue with its group, kind, default, owner door and screen. Registering a key that is already registered is 422 `validation_failed` `already_registered`. The value itself is never written here: values stay owned by the existing per-setting doors.
+      x-db-path: admin_register_settings_key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingsRegistryRegisterInput'}
+      responses:
+        '201':
+          description: The catalogue with the registered key.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsRegistry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/structure-policy:
     get:
       tags: [settings]
@@ -40089,6 +40430,287 @@ components:
                 properties:
                   key: { type: string }
                   name_en: { type: string }
+    AutomationFlow:
+      type: object
+      required: [id, code, name_en, name_ar, trigger, conditions, actions, enabled, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
+        name_en: { type: string, maxLength: 200 }
+        name_ar: { type: string, maxLength: 200 }
+        trigger: { type: object, additionalProperties: true, description: 'Closed per kind: state_changed {register_key, to [submitted, in_review, approved, returned]}, date_reached {register_key, date_field, days_before 0..365, days_after 0..365}, record_idle {register_key, state, days 1..3650}, weekly_status_missing {}, pmo_event {event gate_decided|demand_accepted}, engine_event {source, event}, record_event {register_key, event created|updated|field_changed, field?}, scheduled {every_hours 1..720}. Event triggers fire through automation_emit_event intake.' }
+        conditions: { type: [object, 'null'], additionalProperties: true, description: 'A filter tree on screen register-<register_key> (the saved-views grammar), or null. A weekly rule takes none.' }
+        actions: { type: array, minItems: 1, maxItems: 10, items: { type: object, additionalProperties: true }, description: 'notify/escalate/email {audience system_admin|module|group|role|ball_holder|explicit, title_en, title_ar, body_en, body_ar, link?}, webhook {}, assign {user_id}, transition {to_state entry|review}, create {register_key, record_type?, fields?}, fill {field, value}, comment {text}, link_proposal {link_trigger_id}, pm_draft {schedule_id}.' }
+        enabled: { type: boolean, description: 'Rules start OFF.' }
+        version: { type: integer, description: 'The If-Match of PUT /settings/automation-flows/{id}.' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AutomationFlowInput:
+      type: object
+      required: [code, name_en, name_ar, trigger, actions]
+      properties:
+        code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
+        name_en: { type: string, maxLength: 200 }
+        name_ar: { type: string, maxLength: 200 }
+        trigger: { type: object, additionalProperties: true }
+        conditions: { type: [object, 'null'], additionalProperties: true }
+        actions: { type: array, minItems: 1, maxItems: 10, items: { type: object, additionalProperties: true } }
+        enabled: { type: boolean }
+    AutomationFlowSaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+    AutomationFlowsResponse:
+      type: object
+      required: [rules, alert_rules, link_triggers, catalogue, orchestration, governance]
+      properties:
+        rules:
+          type: array
+          items: { $ref: '#/components/schemas/AutomationFlow' }
+        alert_rules:
+          type: array
+          description: 'The alert rules of the two kinds the triggers reuse, read through.'
+          items: { $ref: '#/components/schemas/AlertRule' }
+        link_triggers:
+          type: object
+          additionalProperties: true
+          description: 'The link triggers, read through (links, triggers).'
+        orchestration:
+          $ref: '#/components/schemas/OrchestrationSettings'
+        governance:
+          $ref: '#/components/schemas/GovernanceAutomationSettings'
+        catalogue:
+          type: object
+          required: [triggers, pmo_events, record_events, engine_sources, states, record_states, audiences, action_types, registers, date_fields, fields, users, groups, roles, schedules, modules]
+          properties:
+            triggers:
+              type: array
+              items:
+                type: object
+                required: [kind, params]
+                properties:
+                  kind: { type: string }
+                  params: { type: array, items: { type: string } }
+            pmo_events: { type: array, items: { type: string, enum: [gate_decided, demand_accepted] } }
+            record_events: { type: array, items: { type: string, enum: [created, updated, field_changed] } }
+            engine_sources: { type: array, items: { type: string } }
+            states: { type: array, items: { type: string, enum: [submitted, in_review, approved, returned] } }
+            record_states: { type: array, items: { type: string, enum: [entry, in_review, in_approval, approved] } }
+            audiences: { type: array, items: { type: string, enum: [system_admin, module, group, role, ball_holder, explicit] } }
+            action_types: { type: array, items: { type: string, enum: [notify, escalate, email, webhook, assign, transition, create, fill, comment, link_proposal, pm_draft] } }
+            registers:
+              type: array
+              items:
+                type: object
+                required: [register_key, name_en, name_ar, module_key]
+                properties:
+                  register_key: { type: string }
+                  name_en: { type: string }
+                  name_ar: { type: [string, 'null'] }
+                  module_key: { type: string }
+            date_fields:
+              type: array
+              items:
+                type: object
+                required: [register_key, code, label_en, label_ar]
+                properties:
+                  register_key: { type: string }
+                  code: { type: string }
+                  label_en: { type: string }
+                  label_ar: { type: [string, 'null'] }
+            fields:
+              type: array
+              items:
+                type: object
+                required: [register_key, code, label_en, label_ar]
+                properties:
+                  register_key: { type: string }
+                  code: { type: string }
+                  label_en: { type: string }
+                  label_ar: { type: [string, 'null'] }
+            users:
+              type: array
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+            groups:
+              type: array
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+            roles:
+              type: array
+              items:
+                type: object
+                required: [code, name_en]
+                properties:
+                  code: { type: string }
+                  name_en: { type: string }
+            schedules:
+              type: array
+              description: 'The PM schedules a pm_draft action picks from.'
+              items: { type: object, additionalProperties: true }
+            modules:
+              type: array
+              items:
+                type: object
+                required: [key, name_en]
+                properties:
+                  key: { type: string }
+                  name_en: { type: string }
+    OrchestrationSettings:
+      type: object
+      required: [enabled, assign, transition, create, fill, comment, escalate, email, webhook, event_intake, outbox, outbox_max_attempts, outbox_retry_minutes, outbox_batch, version]
+      properties:
+        enabled: { type: boolean, description: 'Master switch. All OFF by default.' }
+        assign: { type: boolean }
+        transition: { type: boolean }
+        create: { type: boolean }
+        fill: { type: boolean }
+        comment: { type: boolean }
+        escalate: { type: boolean }
+        email: { type: boolean }
+        webhook: { type: boolean }
+        event_intake: { type: boolean, description: 'automation_emit_event intake from every engine.' }
+        outbox: { type: boolean, description: 'Transactional event outbox with retry (OFF by default). Canonical occurrence dedupe applies either way.' }
+        outbox_max_attempts: { type: integer, minimum: 1, maximum: 20 }
+        outbox_retry_minutes: { type: integer, minimum: 1, maximum: 1440 }
+        outbox_batch: { type: integer, minimum: 1, maximum: 500 }
+        version: { type: integer }
+    GovernanceAutomationSettings:
+      type: object
+      required: [enabled, notify_admins, max_actions_per_run, approval, duplicate, data_quality, quarantine, permission, version]
+      properties:
+        enabled: { type: boolean, description: 'Master switch. All OFF by default.' }
+        notify_admins: { type: boolean }
+        max_actions_per_run: { type: integer, minimum: 1, maximum: 1000 }
+        approval:
+          type: object
+          required: [enabled, max_per_run, escalate_after_days, auto_approve_after_days, allow_final, registers, max_level, exclude_returned, notify_ball_holder]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            escalate_after_days: { type: integer, minimum: 0, maximum: 365 }
+            auto_approve_after_days: { type: integer, minimum: 0, maximum: 365, description: '0 = never.' }
+            allow_final: { type: boolean }
+            registers: { type: array, items: { type: string } }
+            max_level: { type: integer, minimum: 1, maximum: 9 }
+            exclude_returned: { type: boolean }
+            notify_ball_holder: { type: boolean }
+        duplicate:
+          type: object
+          required: [enabled, max_per_run, min_confidence, party_types]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            min_confidence: { type: integer, minimum: 50, maximum: 100 }
+            party_types: { type: array, items: { type: string } }
+        data_quality:
+          type: object
+          required: [enabled, max_per_run, registers, states, trim, collapse_spaces, empty_to_null, lower_email]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            registers: { type: array, items: { type: string } }
+            states: { type: array, items: { type: string, enum: [entry, in_review] } }
+            trim: { type: boolean }
+            collapse_spaces: { type: boolean }
+            empty_to_null: { type: boolean }
+            lower_email: { type: boolean }
+        quarantine:
+          type: object
+          required: [enabled, max_per_run, min_age_hours, profiles, allow_skipped]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            min_age_hours: { type: integer, minimum: 0, maximum: 8760 }
+            profiles: { type: array, items: { type: string } }
+            allow_skipped: { type: boolean }
+        permission:
+          type: object
+          required: [enabled, max_per_run, renew_within_days, extend_days, max_renewals, include_assignments, include_delegations, exclude_system_admins]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            renew_within_days: { type: integer, minimum: 0, maximum: 365 }
+            extend_days: { type: integer, minimum: 1, maximum: 365 }
+            max_renewals: { type: integer, minimum: 0, maximum: 99 }
+            include_assignments: { type: boolean }
+            include_delegations: { type: boolean }
+            exclude_system_admins: { type: boolean }
+        version: { type: integer }
+        recent_runs:
+          type: array
+          items:
+            type: object
+            required: [kind, target, period_key, status, detail, created_at]
+            properties:
+              kind: { type: string, enum: [approval, duplicate, data_quality, quarantine, permission] }
+              target: { type: string }
+              period_key: { type: string }
+              status: { type: string, enum: [claimed, done, skipped, failed] }
+              detail: { type: object, additionalProperties: true }
+              created_at: { type: string, format: date-time }
+        doors:
+          type: object
+          required: [contractor_merge, attachment_status, attachments_table]
+          properties:
+            contractor_merge: { type: boolean }
+            attachment_status: { type: boolean }
+            attachments_table: { type: boolean }
+    GovernanceAutomationPreview:
+      type: object
+      required: [dry_run, enabled, approval, duplicate, data_quality, quarantine, permission, doors]
+      properties:
+        dry_run: { type: boolean }
+        enabled: { type: boolean }
+        approval: { type: integer, minimum: 0 }
+        duplicate: { type: integer, minimum: 0 }
+        data_quality: { type: integer, minimum: 0 }
+        quarantine: { type: integer, minimum: 0 }
+        permission: { type: integer, minimum: 0 }
+        doors: { type: object, additionalProperties: { type: boolean } }
+
+    AutomationFlowPreview:
+      type: object
+      required: [rule_id, dry_run, total, targets, actions]
+      properties:
+        rule_id: { type: string, format: uuid }
+        dry_run: { type: boolean }
+        total: { type: integer, minimum: 0 }
+        targets:
+          type: array
+          items:
+            type: object
+            required: [period_key, target, target_kind, label]
+            properties:
+              period_key: { type: string }
+              target: { type: string }
+              target_kind: { type: string, enum: [record, region, schedule] }
+              label: { type: [string, 'null'] }
+        actions: { type: array, items: { type: object, additionalProperties: true } }
+    AutomationFlowLog:
+      type: object
+      required: [rule_id, fires]
+      properties:
+        rule_id: { type: string, format: uuid }
+        fires:
+          type: array
+          items:
+            type: object
+            required: [fired_at, period_key, target]
+            properties:
+              fired_at: { type: string, format: date-time }
+              period_key: { type: string }
+              target: { type: string }
     IdleTaskAlertSetting:
       type: object
       required: [enabled, working_days, version]
@@ -42083,6 +42705,8 @@ components:
         inbox_anchor: { type: string, enum: [end-top, end-bottom, start-top, start-bottom], description: '0.15.369 (0526): the corner of the floating panel (inline sides, so it mirrors in RTL).' }
         more_menu: { type: string, enum: [list, grid], description: '0.15.530 (0581): the More menu of the table screens as a list (default) or an icon grid with a search box.' }
         settings_mode: { type: string, enum: [basic, advanced], description: '0.15.842 (0842): Settings shows every tab (advanced, default) or hides the rarely used ones (basic).' }
+        show_confirmations: { type: string, enum: [on, off], description: '0.15.9641 (9641): confirmation dialogs shown (on, default) or skipped for bulk actions (off).' }
+        confirm_countdown: { type: string, enum: ['0', '3', '5', '8', '10', '15', '30'], description: '0.15.9641 (9641): seconds a destructive confirmation waits before its button works (0 = no wait, the default).' }
     UiNav:
       type: object
       description: '0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored).'
@@ -43695,21 +44319,79 @@ components:
               code: { type: string, pattern: '^[a-z][a-z0-9_]{1,60}$' }
               is_active: { type: boolean }
     SettingsRegistry:
-      description: '0.15.1097. The read-only catalogue of the settings keys.'
+      description: '0.15.1097, extended by 0.15.9639. The central catalogue of every settings key.'
       type: object
-      required: [items]
+      required: [items, version, total, no_screen, unverified]
       properties:
         items:
           type: array
-          items:
-            type: object
-            required: [key, value, description, updated_at, updated_by_name]
-            properties:
-              key: { type: string }
-              value: { type: string, description: 'The stored JSON value as text.' }
-              description: { type: [string, 'null'] }
-              updated_at: { type: [string, 'null'], format: date-time }
-              updated_by_name: { type: [string, 'null'] }
+          items: { $ref: '#/components/schemas/SettingsRegistryItem' }
+        version: { type: integer, minimum: 0, description: 'The catalogue version (the ETag).' }
+        total: { type: integer, minimum: 0 }
+        no_screen: { type: integer, minimum: 0, description: 'The rows marked no screen.' }
+        unverified: { type: integer, minimum: 0, description: 'The rows missing a screen or an owner door.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    SettingsRegistryItem:
+      description: '0.15.9639. One row of the settings catalogue.'
+      type: object
+      required: [key, group, kind, default, value, current_value, is_set, owner_door, screen, description, updated_at, updated_by_name]
+      properties:
+        key: { type: string }
+        group: { type: string }
+        kind: { type: string, enum: [bool, int, text, int_list, array, object] }
+        default: { description: 'The default value of the key.' }
+        value: { type: [string, 'null'], description: 'The value in force as text (the stored value when set, else the default); null when sensitive (masked, 0.15.9642).' }
+        current_value: { description: 'The value in force (the stored value when set, else the default).' }
+        is_set: { type: boolean, description: 'True when an admin set a value for this key.' }
+        owner_door: { type: [string, 'null'], description: 'The function that owns the key; null while unverified.' }
+        screen: { type: [string, 'null'], description: 'The Settings page that edits the key, the literal no screen, or null while unverified.' }
+        description: { type: [string, 'null'] }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by_name: { type: [string, 'null'] }
+        scopes: { type: array, items: { type: string, enum: [system, global, project, user, device] }, description: '0.15.9642: the layers this key may be set at.' }
+        validation: { type: object, description: '0.15.9642: the declared value rule {enum, min, max, pattern, max_length, required_keys}.' }
+        editor: { type: object, description: '0.15.9642: the editor declaration {control, section, label_en, label_ar, order}.' }
+        audit_policy: { type: object, description: '0.15.9642: {reason_required, step_up, confirm} for writes of this key.' }
+        consumers: { type: array, items: { type: object }, description: '0.15.9642: where-used consumers [{surface, route, en, ar}].' }
+        sensitive: { type: boolean, description: '0.15.9642: true when default/current/layer values are masked (null).' }
+        value_version: { type: integer, minimum: 0, description: '0.15.9642: the If-Match version of the global row; 0 when unset.' }
+        layers: { type: array, items: { type: object }, description: '0.15.9642: scoped layer rows [{scope, project, user, device, value, version, updated_at}].' }
+    SettingsRegistryCompleteness:
+      description: '0.15.9639. The completeness check of the settings catalogue.'
+      type: object
+      required: [complete, total_registered, in_settings_missing, in_system_values_missing, in_scoped_missing, rows_missing_owner, rows_missing_screen, no_screen]
+      properties:
+        complete: { type: boolean }
+        total_registered: { type: integer, minimum: 0 }
+        in_settings_missing: { type: array, items: { type: string }, description: 'Keys in the settings table but missing from the catalogue.' }
+        in_system_values_missing: { type: array, items: { type: string }, description: 'Keys of system_values_catalogue() but missing from the catalogue.' }
+        in_scoped_missing: { type: array, items: { type: string }, description: 'Keys in settings_scoped but missing from the catalogue.' }
+        rows_missing_owner: { type: array, items: { type: string }, description: 'Catalogue rows missing an owner door.' }
+        rows_missing_screen: { type: array, items: { type: string }, description: 'Catalogue rows missing a screen.' }
+        no_screen: { type: array, items: { type: string }, description: 'Catalogue rows marked no screen.' }
+    SettingsRegistryRegisterInput:
+      description: '0.15.9639. Register one settings key.'
+      type: object
+      required: [key, group, kind, default, reason]
+      properties:
+        key: { type: string, pattern: '^[a-z][a-z0-9._-]*$', maxLength: 128 }
+        group: { type: string, pattern: '^[a-z][a-z0-9_]{1,30}$' }
+        kind: { type: string, enum: [bool, int, text, int_list, array, object] }
+        default: { description: 'The default value of the key; null is a default.' }
+        owner_door: { type: [string, 'null'], pattern: '^[a-z][a-z0-9_]*$', maxLength: 128 }
+        screen: { type: [string, 'null'], description: 'A Settings route, or the literal no screen.' }
+        description: { type: [string, 'null'], maxLength: 500 }
+        reason: { $ref: '#/components/schemas/Reason' }
+    SettingsRegistryEntryInput:
+      description: '0.15.9639. Change the attribution of one registered key.'
+      type: object
+      required: [owner_door, screen, description, reason]
+      properties:
+        owner_door: { type: [string, 'null'], pattern: '^[a-z][a-z0-9_]*$', maxLength: 128 }
+        screen: { type: [string, 'null'], description: 'A Settings route, or the literal no screen.' }
+        description: { type: [string, 'null'], maxLength: 500 }
+        reason: { $ref: '#/components/schemas/Reason' }
     MailPolicyInput:
       type: object
       required: [enabled, mode, internal_domains, kinds]
@@ -44871,7 +45553,7 @@ components:
       properties:
         reason: {type: string, minLength: 3, maxLength: 1000}
         key: {type: string, minLength: 1, maxLength: 128}
-        scope: {type: string, enum: [system, project, user, device]}
+        scope: {type: string, enum: [system, global, project, user, device]}
         project: {type: string, minLength: 2, maxLength: 32}
         user: {type: string, format: uuid}
         device: {type: string, minLength: 1, maxLength: 128}
@@ -44881,7 +45563,7 @@ components:
       required: [key, scope, value]
       properties:
         key: {type: string}
-        scope: {type: string, enum: [system, project, user, device]}
+        scope: {type: string, enum: [system, global, project, user, device]}
         value: {}
     ScopedSettingDeleteInput:
       type: object
@@ -44890,7 +45572,7 @@ components:
       properties:
         reason: {type: string, minLength: 3, maxLength: 1000}
         key: {type: string, minLength: 1, maxLength: 128}
-        scope: {type: string, enum: [system, project, user, device]}
+        scope: {type: string, enum: [system, global, project, user, device]}
         project: {type: string, minLength: 2, maxLength: 32}
         user: {type: string, format: uuid}
         device: {type: string, minLength: 1, maxLength: 128}
@@ -44899,7 +45581,7 @@ components:
       required: [key, scope, deleted]
       properties:
         key: {type: string}
-        scope: {type: string, enum: [system, project, user, device]}
+        scope: {type: string, enum: [system, global, project, user, device]}
         deleted: {type: boolean}
     SystemValuesInput:
       type: object
