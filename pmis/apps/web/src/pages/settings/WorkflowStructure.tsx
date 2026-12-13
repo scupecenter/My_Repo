@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { useMigrateSites, usePreviewMigration, useRevertMigration, useSiteMigrations, type WorkflowVersionSummary } from '@/api/workflowEditor';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { QueryError } from '@/components/States';
 import { fieldErrors } from '@/lib/fields';
 
 /** Decisions 2026-11-13 (maximum flexibility): the structure of a draft (milestones, gates, their conditions), the migration of open sites and its revert. */
@@ -70,7 +71,8 @@ export function MigrationLog() {
   const revert = useRevertMigration();
   const [target, setTarget] = useState<string | null>(null);
   const items = q.data?.items ?? [];
-  if (q.isError || items.length === 0) return null;
+  if (q.isError) return <QueryError error={q.error} testid="wfe-migrations-error" />;
+  if (items.length === 0) return null;
   return (
     <section className="space-y-2 border-t border-line pt-3" data-testid="wfe-migrations">
       <h3 className="font-bold">{t('wfe.migration_log')}</h3>

@@ -1,25 +1,25 @@
 # STATUS
 
-Generated from the master list on 2026-12-09 (14:24 EET export). One row per item: current status and the pull requests carrying it. 7401 items.
+Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-12-09 at 14:24 EET. The table retains one separate repository-only entry and includes targeted corrections verified on 2026-12-10; it is not a fresh export or a live completion report.
 
-**Zero-missing proof (2026-12-06):** 170 closed-unmerged PRs accounted 170/170 — 20 in main, 64 carried by open PR, 84 partial resolved (24 artifact, 41 superseded, 19 substantive), 2 rejected artifacts; unverified 0 and substantive missing 0. Carriers still merge pending; merge only one of #2306/#3265.
+**Current snapshot (2026-12-13):** this status and plan summary is regenerated from the current Master facts. Master Decisions: 260. Master Review record: 224/24/0. Pull requests verified live against `main` `a549ef9ea609a58b52cf60a13b41dbb5b8210ed8`: 4040 total, 1254 merged, 2457 open and 329 closed unmerged (4040 = 1254 + 2457 + 329). These counts move as checking and merging continue; recount before use. The canonical Master record remains the source of truth for item ownership and status.
 
-Lifecycle standard: Plan = future approved not started only; Ongoing/Execution = started with owner/carrier/status in canonical Master; Executed/Done = verified completion evidence in Master/history (for code: merged carrier on main + auditor CLEAN), removed from plan and ongoing; Issue Log = problems/defects only, closed when fixed/verified; HANDOVER/STATUS = current snapshot pointing to canonical Master with no duplicate item ownership; Drive/Notion = synchronized views/copies with same IDs/status. Preserve audit history/evidence in the canonical record.
+The item table below is the retained dated baseline: 7401 master-list entries exported on 2026-12-09 at 14:24 EET, with targeted corrections verified on 2026-12-10 and one separate repository-only entry. It is not a fresh export and not a live completion report; a row status is not current where its carrier state changed after the baseline. Regenerate the table from the canonical Master record before using it as a completion report, and do not hand-edit rows to imply a newer export.
 
-**Coverage report (2026-12-06):** strict 72 unique PRs (Report1 OWASP/visual 38, Report2 gap strict 1 pre-close, Report3 benchmark FT2/GAP2 34, overlap #3325; assigned incl. pre-existing gap carriers 77). Canonical Master rows SEC-OWASP-CLAUDE-20261206 and GAP-CLAUDE-20261206; Issue Log ISS-109/ISS-115. Report2 close: #3417 ready (A3,A7,A8,A10,Opp1 data), #3418 ready (R2-R7,R9-R11,Opp6), #3420 ready (A9,F5,F6,F7), F2 #3410 ready reserved for Ahmed (auth), F3 #3384, F8 #1105, Opp2 #3175/#3184/#1789/#3405, Opp3 #3117, F1 HOLD, A4 intentional. Report1 uncovered being pushed separately: P-M2 #3067,#3148,#3102,#3318,#3166,#2097,#3098,#3326; P-L7 #645,#2353,#3057; P-L8 #3363; P-L9 #3366; P-L12 #1589,#3121,#1957; V2-V7,V11 #3419 ready, V8/V9 via #3382 amendment, V10 pending; P-M3-P-M5 unmapped (Master rows REP1-*). Benchmark carriers #3385-#3412 open ready. Nothing here is executed until its carrier is merged on main with auditor CLEAN; plan remains the future-only 6 items below, unchanged.
+**Historical proof (2026-12-06, superseded as a current count):** 170 closed-unmerged pull requests were accounted 170/170 at that date — 20 in main, 64 carried by an open pull request, 84 partial resolved (24 artifact, 41 superseded, 19 substantive) and 2 rejected artifacts; unverified 0 and substantive missing 0. The current closed-unmerged total is 329 (above), so that proof does not describe the current set. Duplicate carriers #2306 and #3265 were both still open at the 2026-12-13 verification; merge only one of them, after exact-head checks and audit.
 
-Current ongoing work (2026-12-06 14:19 EET — execution, not plan items): continuous checking/merging in sole-merger waves (one PR at a time, latest-main 9/9 gate); zero-missing 170 auditor confirmation of each row (nothing merged or dropped on proof strength before confirmation); preliminary full-OWASP plus visual Level 3 review awaiting result (final SEC-OWASP/HOLD-VISUAL-L3 remain plan only); approved isolated-environment update/full synthetic test running (final tests remain plan only); App Marketplace, SiteConnect and Multi Project execution slices; identity census, 39 stage documents, document final-delete and point-linking, and repository-cleanup carriers in checking/audit/merge; daily dated Drive backup recurring until merging ends; all new PR titles fully English.
+Lifecycle standard: Plan = future approved not started only; Ongoing/Execution = started with owner/carrier/status in the canonical Master record; Executed/Done = verified completion evidence in the Master record/history (for code: merged carrier on main + auditor CLEAN), removed from plan and ongoing; Issue Log = problems/defects only, closed when fixed/verified; HANDOVER/STATUS = current snapshot pointing to the canonical Master record with no duplicate item ownership; synchronized views/copies keep the same IDs/status. Preserve audit history/evidence in the canonical record.
+
+Current execution (not plan items): continuous checking, audit and merging of open carriers, one pull request at a time, on the latest main, with exact-head checks and audit before merge. Nothing is executed until its carrier is merged on main with auditor CLEAN. The six end-phase items below remain plan only until their prerequisites are met.
 
 ## Remaining six plan items — executor detail
 
-Plan count is 6. The six end-phase items below are detailed so any executor can run them without guessing; OWASP system-wide compliance and security review and visual inspection Level 3 are separate items, and final tests include load test and penetration test as subpoints. Stage documents (PR #3364), identity census, Document Library final delete and level/point binding, and repository cleanup are executing now and are not plan items; see HANDOVER.md for their canonical state and do not duplicate their builds.
-
-Remaining six plan items — executor detail (items 1-6 above):
+Plan count is 6. The six end-phase items below are detailed so any executor can run them without guessing; OWASP system-wide compliance and security review and visual inspection Level 3 are separate items, and final tests include load test and penetration test as subpoints. Execution items are not plan items; see `../HANDOVER.md` and the canonical Master record for their current state and do not duplicate their builds.
 
 Common conditions for all six: start only in the end phase on a frozen final candidate merged on `main`; record the candidate SHA in every report; take/verify a dated backup first; use synthetic/test data unless a step explicitly says otherwise; never put passwords, tokens, reset links or secret values in evidence; log every defect as a separate tracked item, fix it in a ready (non-draft) PR through checks/audit/merge, then retest on the new merged SHA; a candidate change restarts every affected check. No item below is executed, and none is removed from the plan, until its success criteria and evidence are complete and signed off.
 
 1. **OWASP system-wide compliance and security review (SEC-OWASP) — one item only.**
-   - Decision: Ahmed final clarification, 2026-12-06 13:58 EET — keep BOTH visual inspection Level 3 (HOLD-VISUAL-L3, separate) and full OWASP as the system-wide security standard; plan count is 6. ASVS Level 3 security is inside OWASP (ASVS is OWASP's Application Security Verification Standard; cumulative L1 70, L2 253, L3 345 requirements) and is not the visual item. Full OWASP package: Top 10:2025 (10 categories, 248 CWE attachments), ASVS 5.0.0 (17 chapters, 345 requirements), API Security Top 10:2023, MASVS/MASTG/MASWE for SiteConnect, WSTG, Cheat Sheet Series and Proactive Controls, Dependency-Check/supply-chain and SAMM where applicable; ZAP remains HOLD-ZAP, not duplicated here.
+   - Decision: Owner final clarification, 2026-12-06 13:58 EET — keep BOTH visual inspection Level 3 (HOLD-VISUAL-L3, separate) and full OWASP as the system-wide security standard; plan count is 6. ASVS Level 3 security is inside OWASP (ASVS is OWASP's Application Security Verification Standard; cumulative L1 70, L2 253, L3 345 requirements) and is not the visual item. Full OWASP package: Top 10:2025 (10 categories, 248 CWE attachments), ASVS 5.0.0 (17 chapters, 345 requirements), API Security Top 10:2023, MASVS/MASTG/MASWE for the mobile app, WSTG, Cheat Sheet Series and Proactive Controls, Dependency-Check/supply-chain and SAMM where applicable; ZAP remains HOLD-ZAP, not duplicated here.
    - Goal: prove the whole final merged system follows applicable OWASP guidelines, or document each non-applicable control with rationale.
    - Prerequisites: build/feature freeze; candidate merged on `main` with recorded SHA and green checks; architecture, data-flow, roles/permissions and deployment configuration available; test accounts for every role; backup taken; final-test/ZAP findings available or run in parallel without changing the candidate mid-review.
    - Steps: record SHA, scope, environments and exclusions; map the full OWASP package (Top 10:2025 with all 248 CWE attachments, ASVS 5.0.0 through Level 3, API Security Top 10:2023, MASVS/MASTG/MASWE where applicable, WSTG, Cheat Sheet Series/Proactive Controls, Dependency-Check/supply-chain and SAMM where applicable) to applicable/not-applicable with rationale; assess architecture, authentication, session, access control, validation/encoding, cryptography, error handling/logging, data protection, communications, malicious code, business logic, files/resources, API/web service and configuration controls by code/config review plus manual negative tests; verify RLS/grants, least privilege, secrets handling, audit trails and secure defaults directly; log each finding with severity, affected OWASP guidance/control, reproduction and owner; fix in separate ready PRs (never weaken a control to pass); retest every fix on the new merged SHA and update the matrix.
@@ -28,10 +28,10 @@ Common conditions for all six: start only in the end phase on a frozen final can
    - Evidence: dated OWASP compliance matrix (guidance/control/result/method/candidate SHA), findings register, retest results and final sign-off note.
 
 2. **Visual inspection Level 3 (HOLD-VISUAL-L3) — one separate item.**
-   - Decision: Ahmed final clarification, 2026-12-06 13:58 EET — keep BOTH visual inspection Level 3 and full OWASP. This visual item is separate from ASVS Level 3 security, which is inside SEC-OWASP.
+   - Decision: Owner final clarification, 2026-12-06 13:58 EET — keep BOTH visual inspection Level 3 and full OWASP. This visual item is separate from ASVS Level 3 security, which is inside SEC-OWASP.
    - Goal: prove every in-scope screen/flow is visually correct and usable in Arabic/English, RTL/LTR, light/dark and agreed viewports/devices on the final merged candidate.
    - Prerequisites: build/feature freeze; candidate merged on `main` with recorded SHA and green checks; screen/flow inventory, roles/permissions, test data/accounts and agreed viewports/devices available; dated backup taken.
-   - Steps: inventory every screen, dialog, state (empty/loading/error/success/permission-denied), print/export view and SiteConnect surface; capture/inspect EN/AR, RTL/LTR, light/dark and agreed desktop/tablet/mobile sizes; check layout, overlap/clipping, alignment, typography, contrast, focus/keyboard visibility, icons, tables/forms/charts, dates/numbers/bidi and responsive behaviour; log each defect with screen, viewport, language/theme, screenshot evidence, severity and owner; fix in separate ready PRs; re-inspect every fix and affected screens on the new merged SHA.
+   - Steps: inventory every screen, dialog, state (empty/loading/error/success/permission-denied), print/export view and mobile-app surface; capture/inspect EN/AR, RTL/LTR, light/dark and agreed desktop/tablet/mobile sizes; check layout, overlap/clipping, alignment, typography, contrast, focus/keyboard visibility, icons, tables/forms/charts, dates/numbers/bidi and responsive behaviour; log each defect with screen, viewport, language/theme, screenshot evidence, severity and owner; fix in separate ready PRs; re-inspect every fix and affected screens on the new merged SHA.
    - Conditions: end phase only; synthetic/test data; no secret values or personal data in screenshots/evidence; no deploy.
    - Success criteria: 100% of in-scope screens/flows/states inspected; zero open critical/high visual defects; medium/low defects fixed or formally accepted with owner and date; final sign-off recorded.
    - Evidence: dated visual-inspection matrix (screen/state/language/theme/viewport/result/SHA), screenshot set, defect register, retest results and sign-off.
@@ -68,13 +68,12 @@ Common conditions for all six: start only in the end phase on a frozen final can
    - Success criteria: each of m102, m109, m111, m112 has a written verdict with evidence; zero unresolved fails; converted gaps merged and retested; owner sign-off recorded.
    - Evidence: dated review note listing each code, source definition, criterion, verdict, evidence links/SHA, converted items if any and sign-off.
 
-
 | Item | Status | PR |
 |---|---|---|
 | A1-18 | Carried by open PR | #2976 #3006 open |
 | A1-19 | Duplicate (see canonical row) |  |
 | A11Y-FIX-2617 | Carried by open PR | #2617 open |
-| ACCESS-SCREENS-GAPS | Carried by open PR | #2611 open |
+| ACCESS-SCREENS-GAPS | Carrier merged; item not reassessed | #2611 merged |
 | AGR-CHART-ENTRANCE-ANIM | Carried by open PR | #1905 #2903 open |
 | AGR-DOCS-REMOVE-PILOT | Done |  |
 | AGR-FROZEN-COLS-SITEHUB | Carried by open PR | #2905 open |
@@ -121,7 +120,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | AH71-G-B24 | Done |  |
 | AH71-G-B25 | Carried by open PR | #3066 #3068 open |
 | AH71-G-B26 | Carried by open PR | #3068 #3066 open |
-| AH71-G-C1 | Carried by open PR | #3043 open |
+| AH71-G-C1 | Carrier merged; item not reassessed | #3043 merged |
 | AH71-G-C10 | Carried by open PR | #3095 #3175 #3184 open |
 | AH71-G-C11 | Carried by open PR | #3052 open |
 | AH71-G-C12 | Carried by open PR | #3069 open |
@@ -228,7 +227,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | AUTO-FREEZE-MONTHEND | Carried by open PR | #1648 open |
 | AUTO-G1 | Carried by open PR | #2939 open |
 | AUTO-G1-CONSOLIDATED | Carried by open PR | #3633 open |
-| AUTO-G10 | Carried by open PR | #3155 open |
+| AUTO-G10 | Carrier merged; item not reassessed | #3155 merged |
 | AUTO-G11 | Carried by open PR | #3157 open |
 | AUTO-G12 | Carried by open PR | #3160 open |
 | AUTO-G13 | Dropped (recorded) |  |
@@ -247,7 +246,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | AUTO-GEN-ON-APPROVAL | Carried by open PR | #3154 open |
 | AUTO-MATRIX-HOLDERS-8REG | Carried by open PR | #3167 open |
 | AUTO-ONPICKED-3019 | Carried by open PR | #3172 #3019 open |
-| AUTO-SLA-HOURLY | Carried by open PR | #3150 open |
+| AUTO-SLA-HOURLY | Carrier merged; item not reassessed | #3150 merged |
 | AUTO-TASK-SOURCES-SEEDS-4REG | Carried by open PR | #3160 open |
 | AUTO-TRIG-BACKBONE | Carried by open PR | #1272 #2172 #1249 open |
 | BACKUP-RB3113-V1 | Carried by open PR |  |
@@ -513,7 +512,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | DB-Y | In progress |  |
 | DE-BATCH-2 | Carried by open PR | #1342 #1343 #1345 #1346 open |
 | DECISION-2668-VS-3359 | Done |  |
-| DEFECT-2758-DIRTY-GUARD | Carried by open PR | #3373 open |
+| DEFECT-2758-DIRTY-GUARD | Carrier merged; item not reassessed | #3373 merged |
 | DEFECT-3253-INBOX-COMPILE | In progress |  |
 | DEFECT-9402-EXPIRE-GATE | Done |  |
 | DEFECT-LOADING-POLISH-MARKERS | In progress |  |
@@ -1504,7 +1503,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | INT-EXEC-PR-A | In progress |  |
 | INT-EXEC-PR-B | In progress |  |
 | INVITE-EXPIRY-2826 | Carried by open PR | #2826 open |
-| ITEM-NO-HARD-CAPS | In progress |  |
+| ITEM-NO-HARD-CAPS | Partial: site-count change on main; broader volume limits open | #3789 merged; #3783 open |
 | K5-COMPANY-SCORE | Done |  |
 | KEYBOARD-ALT-1923 | Carried by open PR | #2637 #1923 open |
 | KEYBOARD-PLAN-PIN | Carried by open PR | #2637 open |
@@ -1544,7 +1543,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | LNK-24 | Carried by open PR | #2064 open |
 | LNK-25 | Carried by open PR | #2074 open |
 | LNK-26 | Carried by open PR | #2099 open |
-| LNK-27 | Carried by open PR | #2094 open |
+| LNK-27 | Carrier merged; item not reassessed | #2094 merged |
 | LNK-28 | Carried by open PR | #2084 open |
 | LNK-28-CRIT | Carried by open PR | #2976 open |
 | LNK-29 | Carried by open PR | #2081 open |
@@ -1641,7 +1640,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 | MAPS-GOOGLE-PROVIDER | Carried by open PR | #3453 open |
 | MF-1207 | Carried by open PR | #2301 #2351 open |
 | MF-1207-HELD-TOKENS | Duplicate (see canonical row) |  |
-| MF-1404 | Carried by open PR | #2300 open |
+| MF-1404 | Carrier merged; item not reassessed | #2300 merged |
 | MF-1417 | Carried by open PR | #2298 #2805 open |
 | MF-1440-1442 | Carried by open PR | #1440 #1441 #1442 #2309 open |
 | MF-1444-1448 | Carried by open PR | #2308 open |
