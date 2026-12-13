@@ -40,6 +40,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Dashboard number format**: every figure on the dashboard (cards, tables, finance summary, phase table) goes through one formatter; Settings > Screens > Dashboard sets the thousands separator (on by default) and Arabic-Indic digits (off by default).
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
+- **Low-stock draft purchase request** (Warehouse > Reorder): an item at or under its reorder level offers a "Draft purchase request" link that opens the Procurement form prefilled; a person submits it. Details in `pmis/docs/customer/shortage-draft-purchase-request.md`.
 - **Automation: company document expiry rule** (Settings > Automation > Rules): one alert per company document and expiry date, with its own days, document type, audience and EN/AR text. Details in `pmis/docs/customer/company-doc-expiry-rule.md`.
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
 - **Project insight**: Project Status with a detail card per activity (A1 to A8), phase quick filter and group-by Phase, progress forecast, a data quality report, a daily delay log and a site pack (one zip per site).
