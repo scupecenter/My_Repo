@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offlineRetryDelaySeconds, planOfflineConflictRecovery } from './offlineConflictRecovery';
+import { conflictInboxItem, offlineRetryDelaySeconds, planOfflineConflictRecovery, resolveConflictInboxItem } from './offlineConflictRecovery';
 
 /**
  * Mobile offline conflict recovery: field-level three-way merge above the
@@ -60,5 +60,32 @@ describe('offline conflict recovery', () => {
     expect(offlineRetryDelaySeconds(settings, 1)).toBe(60);
     expect(offlineRetryDelaySeconds(settings, 2)).toBe(100);
     expect(offlineRetryDelaySeconds(settings, 4)).toBeNull();
+  });
+});
+
+describe('horizontal completion: conflict inbox', () => {
+  const on = { enabled: true, autoMergeNonOverlapping: true, attachmentFields: ['photos'] };
+  const base = { title: 'A', tags: ['a'], photos: ['p1'] };
+  const local = { title: 'mine', tags: ['a', 'b'], photos: ['p1', 'p2'] };
+  const server = { title: 'theirs', tags: ['a', 'c'], photos: ['p1', 'p3'] };
+  it('builds an inbox item with attachment conflicts named', () => {
+    const item = conflictInboxItem(on, 'c1', 'rec1', 7, planOfflineConflictRecovery(on, base, local, server));
+    expect(item.serverVersion).toBe(7);
+    expect(item.fields.map((x) => x.field)).toEqual(['photos', 'tags', 'title']);
+    expect(item.attachmentFields).toEqual(['photos']);
+  });
+  it('resolves per-field mine/theirs/merge with audit and notify', () => {
+    const item = conflictInboxItem(on, 'c1', 'rec1', 7, planOfflineConflictRecovery(on, base, local, server));
+    const r = resolveConflictInboxItem(on, item, server, { title: 'mine', tags: 'merge', photos: 'theirs' });
+    expect(r.decision).toBe('resolved');
+    expect(r.merged).toEqual({ title: 'mine', tags: ['a', 'c', 'b'], photos: ['p1', 'p3'] });
+    expect(r.audit.action).toBe('offline_conflict_resolved');
+    expect(r.notifyOwner).toBe(true);
+  });
+  it('holds without a choice, on scalar merge, and while off', () => {
+    const item = conflictInboxItem(on, 'c1', 'rec1', 7, planOfflineConflictRecovery(on, base, local, server));
+    expect(resolveConflictInboxItem(on, item, server, { title: 'mine' }).decision).toBe('manual_review');
+    expect(resolveConflictInboxItem(on, item, server, { title: 'merge', tags: 'merge', photos: 'mine' }).decision).toBe('manual_review');
+    expect(resolveConflictInboxItem(null, item, server, { title: 'mine', tags: 'merge', photos: 'mine' }).decision).toBe('manual_review');
   });
 });

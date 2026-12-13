@@ -32,6 +32,10 @@ export interface OfflineConflictRecoverySettings {
   backoffCapSeconds: number;
   /** Retries after which the action needs attention instead of another retry. */
   maxRetries: number;
+  /** Attachment fields never auto-merge; both versions stay for the inbox. */
+  attachmentFields: string[];
+  /** Notify the record owner when a conflict is resolved. */
+  notifyOnResolve: boolean;
 }
 
 export const OFFLINE_CONFLICT_RECOVERY_DEFAULTS: OfflineConflictRecoverySettings = {
@@ -42,6 +46,8 @@ export const OFFLINE_CONFLICT_RECOVERY_DEFAULTS: OfflineConflictRecoverySettings
   backoffBaseSeconds: 30,
   backoffCapSeconds: 1800,
   maxRetries: 5,
+  attachmentFields: [],
+  notifyOnResolve: true,
 };
 
 const clamp = (v: unknown, min: number, max: number, fallback: number): number => {
@@ -65,6 +71,10 @@ export function resolveOfflineConflictRecoverySettings(
     backoffBaseSeconds: base,
     backoffCapSeconds: Math.round(clamp(s.backoffCapSeconds, base, 604800, Math.max(d.backoffCapSeconds, base))),
     maxRetries: Math.round(clamp(s.maxRetries, 0, 50, d.maxRetries)),
+    attachmentFields: Array.isArray(s.attachmentFields)
+      ? [...new Set(s.attachmentFields.filter((x): x is string => typeof x === 'string' && x.length > 0))].slice(0, 200)
+      : [],
+    notifyOnResolve: s.notifyOnResolve !== false,
   };
 }
 
@@ -118,7 +128,7 @@ export function planOfflineConflictRecovery(
     if (localChanged && serverChanged && !same(l, s)) {
       conflicts.push({ field, base: b, local: l, server: s });
       merged[field] = s;
-    } else if (localChanged && settings.manualFields.includes(field)) {
+    } else if (localChanged && (settings.manualFields.includes(field) || settings.attachmentFields.includes(field))) {
       conflicts.push({ field, base: b, local: l, server: s });
       merged[field] = s;
     } else if (localChanged) {
@@ -169,4 +179,80 @@ export function offlineRetryDelaySeconds(
   const n = Math.floor(clamp(attempt, 0, Number.MAX_SAFE_INTEGER, 0));
   if (n >= settings.maxRetries) return null;
   return Math.min(settings.backoffCapSeconds, settings.backoffBaseSeconds * 2 ** n);
+}
+
+export type ConflictChoice = 'mine' | 'theirs' | 'merge';
+export interface ConflictInboxItem {
+  id: string;
+  recordId: string;
+  /** Server version the inbox resolution must rebase onto. */
+  serverVersion: number;
+  fields: ConflictField[];
+  /** Attachment fields in conflict: both versions kept, never overwritten. */
+  attachmentFields: string[];
+}
+export interface ConflictResolution {
+  decision: 'resolved' | 'manual_review';
+  /** Values to send as a fresh edit on the server version; null while unresolved. */
+  merged: FieldValues | null;
+  audit: { action: 'offline_conflict_resolved' | 'offline_conflict_held'; recordId: string; serverVersion: number; choices: Record<string, ConflictChoice> };
+  notifyOwner: boolean;
+  reason: string;
+}
+
+/** Build one conflict-inbox item (mobile + web read the same shape) from a recovery plan. */
+export function conflictInboxItem(
+  stored: Partial<OfflineConflictRecoverySettings> | null | undefined,
+  id: string,
+  recordId: string,
+  serverVersion: number,
+  plan: OfflineRecoveryPlan,
+): ConflictInboxItem {
+  const settings = resolveOfflineConflictRecoverySettings(stored);
+  return {
+    id,
+    recordId,
+    serverVersion,
+    fields: plan.conflicts,
+    attachmentFields: plan.conflicts.map((c) => c.field).filter((x) => settings.attachmentFields.includes(x)),
+  };
+}
+
+/** Resolve an inbox item by per-field keep-mine / keep-theirs / merge choice. Every conflict
+ *  field needs a choice; a missing choice, a merge of two different scalars, or recovery off
+ *  holds the whole edit for manual review — nothing is silently overwritten. The audit entry
+ *  and owner notification are part of the result, not an afterthought. */
+export function resolveConflictInboxItem(
+  stored: Partial<OfflineConflictRecoverySettings> | null | undefined,
+  item: ConflictInboxItem,
+  server: FieldValues,
+  choices: Record<string, ConflictChoice>,
+): ConflictResolution {
+  const settings = resolveOfflineConflictRecoverySettings(stored);
+  const held = (reason: string): ConflictResolution => ({
+    decision: 'manual_review',
+    merged: null,
+    audit: { action: 'offline_conflict_held', recordId: item.recordId, serverVersion: item.serverVersion, choices },
+    notifyOwner: false,
+    reason,
+  });
+  if (!settings.enabled) return held('Offline conflict recovery is off: manual review, as before.');
+  const merged: FieldValues = { ...server };
+  for (const c of item.fields) {
+    const choice = choices[c.field];
+    if (!choice) return held(`Field ${c.field} has no keep-mine/theirs/merge choice yet.`);
+    if (choice === 'mine') merged[c.field] = c.local;
+    else if (choice === 'theirs') merged[c.field] = c.server;
+    else if (Array.isArray(c.local) && Array.isArray(c.server))
+      merged[c.field] = [...new Set([...c.server, ...c.local].map((v) => JSON.stringify(v)))].map((v) => JSON.parse(v) as unknown);
+    else if (same(c.local, c.server)) merged[c.field] = c.local;
+    else return held(`Field ${c.field} cannot merge two different values: choose mine or theirs.`);
+  }
+  return {
+    decision: 'resolved',
+    merged,
+    audit: { action: 'offline_conflict_resolved', recordId: item.recordId, serverVersion: item.serverVersion, choices },
+    notifyOwner: settings.notifyOnResolve,
+    reason: 'Every conflict field resolved by an explicit choice on the current server version.',
+  };
 }

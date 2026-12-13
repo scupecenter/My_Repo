@@ -3,7 +3,12 @@ import type { RegisterRecordInput, RegisterRecordPatch } from '@/api/types';
 import { OFFLINE_KINDS, type FieldAction, type FieldActionKind } from './fieldOutbox';
 import { outcomeOfError, registerFieldSender, type Sender, type SendOutcome } from './fieldSync';
 import {
+  conflictInboxItem,
   planOfflineConflictRecovery,
+  resolveConflictInboxItem,
+  type ConflictChoice,
+  type ConflictInboxItem,
+  type ConflictResolution,
   type FieldValues,
   type OfflineConflictRecoverySettings,
   type OfflineRecoveryPlan,
@@ -118,6 +123,26 @@ export const planRecordEditRecovery = (
   local: FieldValues,
   server: FieldValues,
 ): OfflineRecoveryPlan => planOfflineConflictRecovery(settings, base, local, server);
+
+/** One conflict-inbox item for a queued edit (same shape on mobile and web). */
+export const recordEditConflictInboxItem = (
+  settings: Partial<OfflineConflictRecoverySettings> | null | undefined,
+  id: string,
+  recordId: string,
+  serverVersion: number,
+  base: FieldValues,
+  local: FieldValues,
+  server: FieldValues,
+): ConflictInboxItem =>
+  conflictInboxItem(settings, id, recordId, serverVersion, planOfflineConflictRecovery(settings, base, local, server));
+
+/** Resolve an inbox item by per-field choice; audit + owner notify ride in the result. */
+export const resolveRecordEditConflict = (
+  settings: Partial<OfflineConflictRecoverySettings> | null | undefined,
+  item: ConflictInboxItem,
+  server: FieldValues,
+  choices: Record<string, ConflictChoice>,
+): ConflictResolution => resolveConflictInboxItem(settings, item, server, choices);
 
 /** Registers the three FT-01 senders with the outbox (a later registration replaces them, as with any kind). */
 export const registerFieldOfflineSenders = (client: FieldOfflineClient = api): void => {
