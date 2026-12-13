@@ -4,6 +4,7 @@ info:
   version: 0.15.11614
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9938 (2026-12-13): the engine settings keys registered in the central registry (migration 9938, mirror `db/sql/9938_engine_settings_registry.sql`). Additive, no new path. The fourteen `system_values_catalogue()` keys of engine package H (`search_engine.enabled`, `search_engine.fuzzy_enabled`, `search_engine.max_results`, `search_engine.min_query_length`, `scoring_engine.enabled`, `scoring_engine.min_coverage_pct`, `scoring_engine.history_retention_days`, `contract_engine.enabled`, `contract_engine.strict_unknown_fields`, `label_engine.enabled`, `label_engine.require_arabic`, `attachment_engine.enabled`, `attachment_engine.quarantine_until_scan`, `attachment_engine.default_retention_days`) are declared once in `settings_registry` with their exact catalogue defaults and limits, global scope, owner door `admin_save_system_values`, their System Values screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty; every engine master switch is off by default and the two catalogue-on sub-switches keep their catalogue default. The two object keys seeded by migration 10970 (`label_engine.drafts`, `scoring_engine.schema_generation`, both off) and the two complete-settings constants (`search.unified_completion`, `platform.integration_test_matrix`, both off with their code defaults) are declared the same way through `admin_save_setting` in the Settings Registry screen; the last two stay inert because no stored value is read yet. No default changes; admin-set values are untouched. No permission, role or grant change.
     - 0.15.9687 (2026-12-13, migration 9687, mirror `db/sql/9687_pmo_settings_registry_keys.sql`): the two PMO settings keys (`pmo.settings`, `pmo.telecom_metrics`) declared in the central settings registry with their complete seed defaults, owner doors, PMO screens and consumers, so the completeness check stays empty; and the programme-consistency check in `pmo_project_save` runs as dynamic SQL only when the programme tables exist, so creating a project no longer fails before they land. Additive, no new path. No default changes; admin-set values are untouched.
     - 0.15.9659 (2026-12-13, migration 9659, mirror `db/sql/9659_settings_registry_connect_keys.sql`): the thirteen Connect settings keys (`messaging.features`, `channels.features`, `meetings.features`, `messaging.reactions`, `connect.features.search`, `connect.features.pins`, `connect.features.channel_threads`, `connect.features.presence`, `connect.features.link_previews`, `connect.features.drafts`, `connect.features.external_channels`, `connect.features.ask`, `connect.features.advanced`) declared in the central settings registry with their seed defaults (off by default), owner doors, Settings > Connect screens and consumers, so the completeness check stays empty. Additive, no new path.
     - 0.15.9883 (2026-12-13): Connect additions completion (migration 8083, mirror `db/sql/8083_connect_advanced_complete.sql`; Master 8414-8421). Additive, same guarded `connect.features.advanced`, master and sub-switches OFF by default: moderation channel reports, warn/remove/suspend (suspension enforced on send), appeals and repeat-offender view; eDiscovery permissioned search and a chain-of-custody manifest chained to the previous export, DLP built-in ID/key/phone patterns with warn/quarantine enforced on the write path; meeting transcript speaker/timestamp segments, summary/decisions artifacts (extractive, `ai_written:false` until the AI carrier merges), participant search, redaction and retention sweep; project/site channel lifecycle (membership sync, rename, archive, reopen) with site auto-create/rename/archive-on-close triggers; contextual thread open with deep link and timeline lookup; meeting-to-action extraction into proposed items with human confirm/edit/reject; channel analytics first-response, unanswered, inactive/health and moderator overview; edit-history edited marker, legal-hold flag and retention sweep. No new permission key, role or grant.
@@ -47,8 +48,14 @@ info:
     - 0.15.923 (FR-4 stored files, migration 0923): `file_sources` is the one catalogue of the tables that own stored files (document files, snag photos, company documents), each with its owner kind and module; `GET /file-sources` lists it and `PATCH /settings/file-sources/{source}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /files?kind&id` returns the live files of one record from every active source with the scan state, never the storage key. Additive: no upload or download path, policy, grant or stored object changes.
     - 0.15.1845 (2026-12-12): file export of the archived Audit Log prefix as CSV (migration 1845, mirror `db/sql/1845_audit_archive_export.sql`). System Admin only; `POST /audit-log/archive/exports`, download by the requester only, every step audited; the archive is classified KEEP in the data reset with the reset role's rights granted.
     - 0.15.1844 (2026-12-12): configurable Audit Log retention (migration 1844, mirror `db/sql/1844_audit_log_retention.sql`). `LogRetention`/`LogRetentionInput` carry `audit_log_days` (default and floor 365, maximum 3650) instead of the fixed read-only years; reducing needs step-up and raises the mandatory alert; the nightly purge archives the expired chain prefix into `audit_log_archive` in the same transaction before deleting it, and `GET /audit-log/archive` reads it (System Admin only, audited).
+    - 0.15.10970 (2026-12-12): Arabic label draft queue and score schema generation (migration 10970). Additive, both off by default.
     - 0.15.4924 (2026-12-12): the issues and risks projection tables are removed (migration 4924, mirror `db/sql/4924_retire_issue_risk_projections.sql`). No path or schema change: every reader reads the approved register records directly, approving an Issues or Risks record needs no projection write, and the migration stops if a legacy row has no register copy.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
+    - 0.15.9930 (2026-12-12, engine package H search): one search engine over registered corpora (migration 9930, mirror `db/sql/9930_search_engine.sql`). Additive. `GET /engines/status`, `GET`/`POST /engines/search/corpora`, `GET /engines/search`, `POST /engines/search/index` and `/remove`: corpus registry (global, list, chat, settings and mobile scopes; chat/settings/mobile rows are handoffs their owners populate), Arabic/English normalisation, LIKE escaping, full-text and trigram ranking, and the permission/region filter in the one query door. Settings group `search_engine`, off by default.
+    - 0.15.9931 (2026-12-12, engine package H scoring): one scoring/ranking engine (migration 9931). Additive. `GET`/`POST /engines/scoring/profiles`, `POST /engines/scoring/evaluate`, `GET /engines/scoring/history`: factor definitions with good/bad mapping, weight and minimum sample (the company-score model generalised), one weighted mean, one banding/RAG rule, explainable history. Settings group `scoring_engine`, off by default.
+    - 0.15.9932 (2026-12-12, engine package H validation/contract): schemas declared once (migration 9932). Additive. `GET`/`POST /engines/contracts/schemas`, `POST /engines/contracts/validate`: the registry generates the OpenAPI fragment, database CHECK expression and enum lists from one field list; the shared package `pmis/packages/contracts` carries the same definitions for web, mobile and Connect. Settings group `contract_engine`, off by default.
+    - 0.15.9933 (2026-12-12, engine package H labels): one label catalogue (migration 9933). Additive. `GET`/`POST /engines/labels`, `GET /engines/labels/resolve`, `POST /engines/labels/resolve-batch`: UI, entity and message labels keyed once for web, mobile, Connect, API and DB, one fallback rule, missing-Arabic reporting. Settings group `label_engine`, off by default.
+    - 0.15.9934 (2026-12-12, engine package H attachments): one attachment record over the existing storage door (migration 9934). Additive. `GET`/`POST /engines/attachments/profiles`, `POST`/`GET /engines/attachments`, `POST /engines/attachments/{id}/download-audit` and `/status`: profiles decide mime/extension/size, virus-scan quarantine, EXIF policy, retention and download audit; status machine quarantined/ready/rejected/expired/legal_hold. Settings group `attachment_engine`, off by default.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
     - 0.15.9613 (2026-12-11): PMO finance — external funding, multi-currency, CapEx/OpEx, ledger reconciliation (migration 9613, mirror `db/sql/9613_pmo07_finance.sql`; spec `docs/spec/pmo-07-finance.md`). Additive. A funding source (funder from `external_parties`, site, contract register entity id as `contract_ref`, currency, committed amount; sources close, never removed) with disbursements, converted totals in the base currency and a missing-rate signal; daily FX rates with conversion by the latest rate on or before a date, else the reciprocal, else NULL; CapEx or OpEx per budget line, carried on `GET /finance-hub/budget` as `cost_class` per line plus `cost_class_totals`; ledger entries matched to current, uncancelled invoices of the Invoices register within the tolerance, with a per-currency reconciliation. New setting `pmo.finance` (base currency, match tolerance, whether a match is required; the PMO type is the PMO-13 setting `pmo.type`, only reported here) with `GET`/`PUT /settings/pmo-finance` (System Admin, reason, If-Match, audited `pmo_finance_update`). New paths `GET`/`POST /pmo-finance/funding`, `PUT /pmo-finance/funding/{id}`, `POST /pmo-finance/funding/{id}/disbursements`, `GET`/`POST /pmo-finance/fx-rates`, `GET`/`POST /pmo-finance/cost-classes`, `GET /pmo-finance/ledger`, `POST /pmo-finance/ledger/entries`, `POST /pmo-finance/ledger/entries/{entryId}/matches`, `POST /pmo-finance/ledger/matches/{matchId}/unmatch` and `GET /pmo-finance/ledger/reconciliation`. The ledger and the reconciliation follow the caller's Invoices regions (`available` is false when the caller reads none). No grant, role or permission change beyond the new tables.
     - 0.15.9610 (2026-12-09): FORCE ROW LEVEL SECURITY on the AI-stack audit and write tables (migration 9610, mirror `db/sql/9610_ai_stack_force_rls.sql`): `audit_log_archive` (1844), `ai_write_keys` and `ai_write_requests` (2020) had ENABLE only. No route, schema or permission change.
@@ -701,6 +708,8 @@ security:
 tags:
   - name: attendance
     description: "Clock-in and clock-out with GPS at the site (M4). Off by default; admin doors need admin.settings."
+  - name: engines
+    description: "Engine package H (0.15.9930-0.15.9934): search, scoring, validation/contract, labels and attachments behind one door."
   - name: time
     description: "Weekly timesheets (ENG-12, 0.15.1452). Off until Settings > Screens > Time tracking is switched on."
   - name: messages
@@ -8719,6 +8728,600 @@ paths:
                       lastModified: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /engines/status:
+    get:
+      operationId: getEngineStatus
+      summary: 'Counters and settings of the five engines'
+      tags: [engines]
+      responses:
+        '200':
+          description: 'Counters and settings of the five engines'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EngineStatus'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/search/corpora:
+    get:
+      operationId: listSearchCorpora
+      summary: 'Search corpus registry with entry counts'
+      tags: [engines]
+      responses:
+        '200':
+          description: 'Search corpus registry with entry counts'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchCorpora'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    post:
+      operationId: registerSearchCorpus
+      summary: 'Register or update a search corpus (System Admin, reason, audited)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchCorpusInput'
+      responses:
+        '200':
+          description: 'Register or update a search corpus (System Admin, reason, audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchCorpus'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/search:
+    get:
+      operationId: engineSearch
+      summary: 'One search query over registered corpora, permission and region filtered'
+      tags: [engines]
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: corpora
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer }
+      responses:
+        '200':
+          description: 'One search query over registered corpora, permission and region filtered'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchEngineResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/search/index:
+    post:
+      operationId: indexSearchEntry
+      summary: 'Upsert one index entry through the search door'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchIndexInput'
+      responses:
+        '200':
+          description: 'Upsert one index entry through the search door'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchIndexEntry'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/search/index/remove:
+    post:
+      operationId: removeSearchEntry
+      summary: 'Remove one index entry'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchIndexRemoveInput'
+      responses:
+        '200':
+          description: 'Remove one index entry'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EngineRemoved'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/scoring/profiles:
+    get:
+      operationId: listScoreProfiles
+      summary: 'Score profiles, factors and bands'
+      tags: [engines]
+      responses:
+        '200':
+          description: 'Score profiles, factors and bands'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreProfiles'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    post:
+      operationId: saveScoreProfile
+      summary: 'Save a score profile with factors and bands (System Admin, reason, audited)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScoreProfileInput'
+      responses:
+        '200':
+          description: 'Save a score profile with factors and bands (System Admin, reason, audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreProfile'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/scoring/evaluate:
+    post:
+      operationId: evaluateScore
+      summary: 'Evaluate one subject: mapping, weighting, banding, history'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScoreEvaluateInput'
+      responses:
+        '200':
+          description: 'Evaluate one subject: mapping, weighting, banding, history'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreEvaluation'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/scoring/history:
+    get:
+      operationId: listScoreHistory
+      summary: 'Score history of a subject'
+      tags: [engines]
+      parameters:
+        - name: profile_key
+          in: query
+          required: false
+          schema: { type: string }
+        - name: subject_type
+          in: query
+          required: false
+          schema: { type: string }
+        - name: subject_id
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer }
+      responses:
+        '200':
+          description: 'Score history of a subject'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreHistory'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/contracts/schemas:
+    get:
+      operationId: listContractSchemas
+      summary: 'Contract schema registry with generated artefacts'
+      tags: [engines]
+      responses:
+        '200':
+          description: 'Contract schema registry with generated artefacts'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractSchemas'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    post:
+      operationId: saveContractSchema
+      summary: 'Declare a schema once; OpenAPI fragment, CHECK and enums are generated (System Admin, reason, audited)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractSchemaInput'
+      responses:
+        '200':
+          description: 'Declare a schema once; OpenAPI fragment, CHECK and enums are generated (System Admin, reason, audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractSchema'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/contracts/validate:
+    post:
+      operationId: validateContract
+      summary: 'Validate a payload against a declared schema'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractValidateInput'
+      responses:
+        '200':
+          description: 'Validate a payload against a declared schema'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractValidation'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/labels/drafts:
+    get:
+      tags: [settings]
+      operationId: getLabelDrafts
+      summary: Arabic label draft queue
+      description: |
+        0.15.10970 (migration 10970): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: label_draft_queue
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: saveLabelDraft
+      summary: Save an Arabic label draft
+      description: |
+        0.15.10970 (migration 10970): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: label_draft_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /engines/labels/drafts/{id}/review:
+    post:
+      tags: [settings]
+      operationId: reviewLabelDraft
+      summary: Review an Arabic label draft
+      description: |
+        0.15.10970 (migration 10970): additive, off by default in Settings; approving writes the Arabic text to the label catalogue, rejecting keeps the queue row. System Admin with a reason, audited.
+      x-db-path: label_draft_review
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /engines/scoring/schema/propose:
+    post:
+      tags: [settings]
+      operationId: proposeScoreSchema
+      summary: Propose a score schema from history
+      description: |
+        0.15.10970 (migration 10970): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: score_schema_propose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /engines/labels:
+    get:
+      operationId: listEngineLabels
+      summary: 'Label catalogue with missing-Arabic count'
+      tags: [engines]
+      parameters:
+        - name: namespace
+          in: query
+          required: false
+          schema: { type: string }
+        - name: prefix
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: 'Label catalogue with missing-Arabic count'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelCatalogue'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    post:
+      operationId: upsertLabel
+      summary: 'Upsert one label (System Admin, reason, audited)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EngineLabelInput'
+      responses:
+        '200':
+          description: 'Upsert one label (System Admin, reason, audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelEntry'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/labels/resolve:
+    get:
+      operationId: resolveLabel
+      summary: 'Resolve one label with the one fallback rule'
+      tags: [engines]
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema: { type: string }
+        - name: locale
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: 'Resolve one label with the one fallback rule'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelResolution'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/labels/resolve-batch:
+    post:
+      operationId: resolveLabelsBatch
+      summary: 'Resolve many labels at once'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabelResolveBatchInput'
+      responses:
+        '200':
+          description: 'Resolve many labels at once'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabelResolutions'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/attachments/profiles:
+    get:
+      operationId: listAttachmentProfiles
+      summary: 'Attachment profiles over the existing storage door'
+      tags: [engines]
+      responses:
+        '200':
+          description: 'Attachment profiles over the existing storage door'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentProfiles'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    post:
+      operationId: saveAttachmentProfile
+      summary: 'Save an attachment profile (System Admin, reason, audited)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentProfileInput'
+      responses:
+        '200':
+          description: 'Save an attachment profile (System Admin, reason, audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentProfile'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/attachments:
+    post:
+      operationId: registerAttachment
+      summary: 'Register an attachment record over stored bytes, validated by its profile'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentInput'
+      responses:
+        '200':
+          description: 'Register an attachment record over stored bytes, validated by its profile'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentRecord'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    get:
+      operationId: listAttachments
+      summary: 'Attachments of one owner, region filtered'
+      tags: [engines]
+      parameters:
+        - name: owner_type
+          in: query
+          required: true
+          schema: { type: string }
+        - name: owner_id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: 'Attachments of one owner, region filtered'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentList'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/attachments/{id}/download-audit:
+    post:
+      operationId: auditAttachmentDownload
+      summary: 'Record a download before bytes are served'
+      tags: [engines]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentDownloadInput'
+      responses:
+        '200':
+          description: 'Record a download before bytes are served'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentRecord'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/attachments/{id}/status:
+    post:
+      operationId: setAttachmentStatus
+      summary: 'Move an attachment along its status machine (System Admin, reason, audited)'
+      tags: [engines]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentStatusInput'
+      responses:
+        '200':
+          description: 'Move an attachment along its status machine (System Admin, reason, audited)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentRecord'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /search:
     get:
       tags: [search]
@@ -56694,6 +57297,258 @@ components:
               name_ar: {type: [string, 'null']}
         version: {type: integer}
         can_edit: {type: boolean}
+    EngineStatus:
+      type: object
+      additionalProperties: true
+      properties:
+        can_write: { type: boolean }
+    SearchCorpus:
+      type: object
+      additionalProperties: true
+      required: [key]
+      properties:
+        key: { type: string }
+        label_en: { type: string }
+        label_ar: { type: string }
+        module: { type: string }
+        scope_kind: { type: string }
+        enabled: { type: boolean }
+    SearchCorpora:
+      type: object
+      additionalProperties: true
+      properties:
+        can_write: { type: boolean }
+    SearchCorpusInput:
+      type: object
+      additionalProperties: true
+      required: [key, label_en, label_ar, module, scope_kind, reason]
+      properties:
+        key: { type: string }
+        label_en: { type: string }
+        label_ar: { type: string }
+        module: { type: string }
+        scope_kind: { type: string }
+        owner_package: { type: string }
+        weight: { type: integer }
+        enabled: { type: boolean }
+        reason: { type: string }
+    SearchEngineResult:
+      type: object
+      additionalProperties: true
+      properties:
+        q: { type: string }
+        normalized: { type: string }
+    SearchIndexInput:
+      type: object
+      additionalProperties: true
+      required: [corpus_key, entity_id, title, href]
+      properties:
+        corpus_key: { type: string }
+        entity_id: { type: string }
+        title: { type: string }
+        href: { type: string }
+        region_id: { type: integer }
+    SearchIndexEntry:
+      type: object
+      additionalProperties: true
+      properties:
+        corpus_key: { type: string }
+        entity_id: { type: string }
+    SearchIndexRemoveInput:
+      type: object
+      additionalProperties: true
+      required: [corpus_key, entity_id]
+      properties:
+        corpus_key: { type: string }
+        entity_id: { type: string }
+    EngineRemoved:
+      type: object
+      additionalProperties: true
+      properties:
+        removed: { type: integer }
+    ScoreProfile:
+      type: object
+      additionalProperties: true
+      required: [key]
+      properties:
+        key: { type: string }
+        label_en: { type: string }
+        label_ar: { type: string }
+        module: { type: string }
+        enabled: { type: boolean }
+    ScoreProfiles:
+      type: object
+      additionalProperties: true
+      properties:
+        can_write: { type: boolean }
+    ScoreProfileInput:
+      type: object
+      additionalProperties: true
+      required: [profile, reason]
+      properties:
+        reason: { type: string }
+    ScoreEvaluateInput:
+      type: object
+      additionalProperties: true
+      required: [profile_key, subject_type, subject_id, inputs]
+      properties:
+        profile_key: { type: string }
+        subject_type: { type: string }
+        subject_id: { type: string }
+        region_id: { type: integer }
+    ScoreEvaluation:
+      type: object
+      additionalProperties: true
+      properties:
+        profile_key: { type: string }
+        subject_id: { type: string }
+        total: { type: number }
+        band: { type: string }
+        rag: { type: string }
+        coverage_pct: { type: number }
+    ScoreHistory:
+      type: object
+      additionalProperties: true
+    ContractSchema:
+      type: object
+      additionalProperties: true
+      required: [key]
+      properties:
+        key: { type: string }
+        title: { type: string }
+        version: { type: integer }
+        openapi_fragment: { type: string }
+        db_check_sql: { type: string }
+    ContractSchemas:
+      type: object
+      additionalProperties: true
+      properties:
+        can_write: { type: boolean }
+    ContractSchemaInput:
+      type: object
+      additionalProperties: true
+      required: [key, title, definition, reason]
+      properties:
+        key: { type: string }
+        title: { type: string }
+        reason: { type: string }
+    ContractValidateInput:
+      type: object
+      additionalProperties: true
+      required: [key, payload]
+      properties:
+        key: { type: string }
+    ContractValidation:
+      type: object
+      additionalProperties: true
+      required: [valid, errors]
+      properties:
+        valid: { type: boolean }
+    LabelEntry:
+      type: object
+      additionalProperties: true
+      required: [key]
+      properties:
+        key: { type: string }
+        namespace: { type: string }
+        en: { type: string }
+        ar: { type: string }
+        version: { type: integer }
+    LabelCatalogue:
+      type: object
+      additionalProperties: true
+      properties:
+        can_write: { type: boolean }
+        missing_arabic: { type: integer }
+    EngineLabelInput:
+      type: object
+      additionalProperties: true
+      required: [key, namespace, en, reason]
+      properties:
+        key: { type: string }
+        namespace: { type: string }
+        en: { type: string }
+        ar: { type: string }
+        reason: { type: string }
+    LabelResolution:
+      type: object
+      additionalProperties: true
+      required: [key, text]
+      properties:
+        key: { type: string }
+        locale: { type: string }
+        text: { type: string }
+        found: { type: boolean }
+        missing_arabic: { type: boolean }
+    LabelResolveBatchInput:
+      type: object
+      additionalProperties: true
+      required: [keys]
+      properties:
+        locale: { type: string }
+    LabelResolutions:
+      type: object
+      additionalProperties: true
+    AttachmentProfile:
+      type: object
+      additionalProperties: true
+      required: [key]
+      properties:
+        key: { type: string }
+        label_en: { type: string }
+        label_ar: { type: string }
+        module: { type: string }
+        enabled: { type: boolean }
+    AttachmentProfiles:
+      type: object
+      additionalProperties: true
+      properties:
+        can_write: { type: boolean }
+    AttachmentProfileInput:
+      type: object
+      additionalProperties: true
+      required: [profile, reason]
+      properties:
+        reason: { type: string }
+    AttachmentInput:
+      type: object
+      additionalProperties: true
+      required: [profile_key, owner_type, owner_id, storage_key, original_name, mime_type, size_bytes]
+      properties:
+        profile_key: { type: string }
+        owner_type: { type: string }
+        owner_id: { type: string }
+        region_id: { type: integer }
+        storage_key: { type: string }
+        original_name: { type: string }
+        mime_type: { type: string }
+        size_bytes: { type: integer }
+    AttachmentRecord:
+      type: object
+      additionalProperties: true
+      properties:
+        profile_key: { type: string }
+        owner_type: { type: string }
+        owner_id: { type: string }
+        status: { type: string }
+        scan_status: { type: string }
+        download_count: { type: integer }
+    AttachmentList:
+      type: object
+      additionalProperties: true
+    AttachmentDownloadInput:
+      type: object
+      additionalProperties: true
+      properties:
+        purpose: { type: string }
+    AttachmentStatusInput:
+      type: object
+      additionalProperties: true
+      required: [status, reason]
+      properties:
+        status: { type: string }
+        scan_status: { type: string }
+        reason: { type: string }
     TaskSourceRulesInput:
       type: object
       required: [rows, reason]
