@@ -13942,6 +13942,7 @@
   },
   "extint": {
     "title": "External integrations",
+    "event_title": "Title",
     "note": "All integrations are off by default. A System Admin enters the settings and flips the toggle to activate one. Secrets are stored encrypted and never shown.",
     "kind_label": "Integration",
     "enabled": "Enabled",
