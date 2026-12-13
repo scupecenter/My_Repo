@@ -1,5 +1,5 @@
 /**
- * Automation noise reduction (9653, the central unit's one dedupe/grouping decision).
+ * Automation noise reduction (9658, the central unit's one dedupe/grouping decision).
  *
  * Repeated alerts for the same state are grouped inside the window: the first is delivered, the
  * repeats are recorded as one grouped decision (`duplicate_grouped` in notification_decisions) and

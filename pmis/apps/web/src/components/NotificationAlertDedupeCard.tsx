@@ -7,7 +7,7 @@ import { useToast } from '@/components/Toast';
 
 const KEYS = ['kind', 'title', 'link', 'task', 'channel', 'module', 'region'] as const;
 
-/** Settings > Alerts: grouping of repeated same-state alerts (contract 0.15.9653). Off by default.
+/** Settings > Alerts: grouping of repeated same-state alerts (contract 0.15.9658). Off by default.
  *  Urgent alerts and required escalation always bypass grouping. Audited, reason required. */
 export function NotificationAlertDedupeCard() {
   const q = useNotificationAlertDedupe();

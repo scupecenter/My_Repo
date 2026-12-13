@@ -4,7 +4,7 @@ info:
   version: 0.15.9657
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.9653 (2026-12-13): repeated same-state alerts grouped on the central notifications path (migration 9653, mirror `db/sql/9653_notification_alert_dedupe.sql`), off by default; urgent alerts and required escalation always bypass grouping. `GET`/`PUT /admin/notification-alert-dedupe` (System Admin, audited, reason, `If-Match`): `enabled`, `window_minutes`, `grouping_keys`, `urgent_bypass` (always true) and 24-hour `metrics`. Additive.
+    - 0.15.9658 (2026-12-13): repeated same-state alerts grouped on the central notifications path (migration 9658, mirror `db/sql/9658_notification_alert_dedupe.sql`), off by default; urgent alerts and required escalation always bypass grouping. `GET`/`PUT /admin/notification-alert-dedupe` (System Admin, audited, reason, `If-Match`): `enabled`, `window_minutes`, `grouping_keys`, `urgent_bypass` (always true) and 24-hour `metrics`. Additive.
     - 0.15.9652 (2026-12-12): quiet-time summary, channel digest with personal digest schedule, and per-step escalation channel/method with quiet-hours respect (migration 9652, mirror `db/sql/9652_notification_quiet_digest_escalation.sql`), on the one channel store of 4038/4039/9651. Additive, everything off by default. `GET`/`PUT /admin/notification-quiet-summary` (System Admin, audited, reason, `If-Match`): `quiet_summary`, `channel_digest`, `channel_digest_hour`, `channel_digest_weekday`, `channel_digest_channels`. `NotificationPrefs` gains `digest_hour`/`digest_weekday` (null = organisation policy) and `PUT /me/notification-prefs` accepts them; the channel opt-out widens to telegram/web_push. `NotificationEscalationStep` gains `channels`, `method` (`in_app_only` default or `in_app_and_channels`), `respect_quiet_hours` (default false) and `quiet_hours_action` (`defer` default or `in_app_only`). Also `GET`/`PUT /admin/notification-channel-failure` (System Admin, audited, reason, `If-Match`): the complete settings of the 4038 channel-failure feed (`enabled` off by default, `escalate_after_dead`, `notify_system_admins`, `automation_event`).
     - 0.15.9651 (2026-12-12): personal per-type choice for every channel (migration 9651): `NotificationPrefs.types[].channels` carries in_app, email, sms, whatsapp, telegram, web_push, webhook, chat and admin-defined custom_* (default on, mandatory always on), `NotificationPrefs.custom_channels` names the admin-defined columns, and `PUT /me/notification-prefs` accepts the same channel keys per type (unknown channel refused). Person-delivered channels (bell, e-mail, SMS/WhatsApp to the recipient, web push) honour it; organisation destinations stay under the admin matrix. Quiet hours and digest unchanged. Additive.
     - 0.15.9627 (2026-12-12): admin-defined notification channels from settings (migration 9627): `POST /settings/integrations/outbound/channels/custom` creates a custom_* channel OFF with a sealed secret; destinations may be of a custom_* kind; test send covers custom destinations; the policy matrix may store custom_* columns (off by default). Also 0.15.9626: test send for webhook/chat/email destinations and WhatsApp approved_template_name/language settings.
@@ -1688,7 +1688,7 @@ paths:
       tags: [notifications]
       operationId: getNotificationAlertDedupe
       summary: Repeated-alert grouping switches (System Admin)
-      description: 0.15.9653. The complete settings of the alert grouping on the central notifications path. Off by default; urgent alerts and required escalation always bypass grouping. The ETag is the version.
+      description: 0.15.9658. The complete settings of the alert grouping on the central notifications path. Off by default; urgent alerts and required escalation always bypass grouping. The ETag is the version.
       responses:
         '200':
           description: The switches and 24-hour metrics.
@@ -1703,7 +1703,7 @@ paths:
       tags: [notifications]
       operationId: setNotificationAlertDedupe
       summary: Change the switches (audited, reason required)
-      description: 0.15.9653. Send `If-Match`. A field left out keeps its value. `urgent_bypass` cannot be switched off.
+      description: 0.15.9658. Send `If-Match`. A field left out keeps its value. `urgent_bypass` cannot be switched off.
       parameters:
         - { name: If-Match, in: header, required: true, schema: { type: string } }
       requestBody:

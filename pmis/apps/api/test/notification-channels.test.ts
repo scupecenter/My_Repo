@@ -436,7 +436,13 @@ describe("personal digest schedule and escalation steps (migration 9652)", () =>
     const api = await loggedIn(app, u);
     const mine = async () => (await api.call("get", "/me/notification-prefs")).body;
     expect([(await mine()).digest_hour ?? null, (await mine()).digest_weekday ?? null]).toEqual([null, null]);  // absent on the wire = null (organisation policy)
-    const put = await api.call("put", "/me/notification-prefs", { digest_hour: 9, digest_weekday: 2, channel_optout: ["telegram"] }, { "If-Match": `"${(await mine()).version}"` });
+    // A parallel file briefly switches allow_personal off (notification-personal.test.ts); retry
+    // through that window instead of flaking on the shared settings row.
+    let put = await api.call("put", "/me/notification-prefs", { digest_hour: 9, digest_weekday: 2, channel_optout: ["telegram"] }, { "If-Match": `"${(await mine()).version}"` });
+    for (let i = 0; put.status === 403 && i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      put = await api.call("put", "/me/notification-prefs", { digest_hour: 9, digest_weekday: 2, channel_optout: ["telegram"] }, { "If-Match": `"${(await mine()).version}"` });
+    }
     expect(put.status).toBe(200);
     expect([put.body.digest_hour, put.body.digest_weekday, put.body.channel_optout]).toEqual([9, 2, ["telegram"]]);
     const due = async (kind: string, at: string) =>
@@ -496,7 +502,7 @@ describe("channel-failure feed settings (contract 0.15.9652, setting of 4038)", 
   });
 });
 
-describe("alert dedupe/grouping (contract 0.15.9653, central notifications path)", () => {
+describe("alert dedupe/grouping (contract 0.15.9658, central notifications path)", () => {
   it("is off by default, System Admin only, audited; when on it groups a read repeat but never urgent or escalation", async () => {
     const user = await loggedIn(app, await makeUser(db));
     expect((await user.call("get", "/admin/notification-alert-dedupe")).status).toBe(403);

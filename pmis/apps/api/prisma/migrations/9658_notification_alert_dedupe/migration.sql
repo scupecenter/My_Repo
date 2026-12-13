@@ -1,7 +1,7 @@
--- 9653_notification_alert_dedupe (contract 0.15.9653): automation noise reduction on the ONE central
+-- 9658_notification_alert_dedupe (contract 0.15.9658): automation noise reduction on the ONE central
 -- notifications path. Repeated alerts for the same state are grouped inside a window: the first is
 -- delivered, repeats are recorded once as a `duplicate_grouped` decision and not delivered again.
--- Mirror: db/sql/9653_notification_alert_dedupe.sql (kept byte-identical).
+-- Mirror: db/sql/9658_notification_alert_dedupe.sql (kept byte-identical).
 --
 -- Enforcement is one more BEFORE INSERT trigger on notifications, `zz_notifications_alert_dedupe`,
 -- firing after the policy gate (0530) and the personal gate (0583, whose exact-unread dedupe is
@@ -21,7 +21,7 @@
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('notifications.alert_dedupe',
         '{"version": 0, "enabled": false, "window_minutes": 60, "grouping_keys": ["kind", "title", "link"], "urgent_bypass": true}'::jsonb,
-        '9653: grouping of repeated same-state alerts on the central notifications path. Off by default; urgent and escalation always bypass.', now())
+        '9658: grouping of repeated same-state alerts on the central notifications path. Off by default; urgent and escalation always bypass.', now())
 ON CONFLICT (key) DO NOTHING;
 
 -- The grouped repeat is its own decision reason, shown to the person like the other reasons.
@@ -84,7 +84,7 @@ BEGIN
     RAISE EXCEPTION 'urgent alerts and required escalation always bypass grouping' USING ERRCODE = 'check_violation';
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('notifications.alert_dedupe', '{"version": 0, "enabled": false, "window_minutes": 60, "grouping_keys": ["kind", "title", "link"], "urgent_bypass": true}'::jsonb, '9653', now())
+  VALUES ('notifications.alert_dedupe', '{"version": 0, "enabled": false, "window_minutes": 60, "grouping_keys": ["kind", "title", "link"], "urgent_bypass": true}'::jsonb, '9658', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'notifications.alert_dedupe' FOR UPDATE;
   bef := public.notif_alert_dedupe_get();
@@ -158,3 +158,20 @@ BEGIN
     GRANT EXECUTE ON FUNCTION notif_alert_dedupe_get(), notif_alert_dedupe_set(jsonb, integer, text) TO pmis_app;
   END IF;
 END $$;
+
+-- Settings registry (9639-9657): declare the three notification settings keys this carrier seeds
+-- (notifications.quiet_summary and notifications.channel_failure in 9652,
+-- notifications.alert_dedupe above) so the completeness check stays empty and an admin sees
+-- them in one place. Defaults are the seed defaults; everything is off by default. No value
+-- changes and an admin-set value is never touched.
+SELECT set_config('app.region_ids', '*', true);
+
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('notifications.quiet_summary', 'notifications', 'object', '{"version": 0, "quiet_summary": false, "channel_digest": false}'::jsonb, 'notif_quiet_summary_set', '/settings/notifications', 'Quiet-time summary of held channel deliveries and the channel copy of the digests (migration 9652). Both off by default.',
+   'notification alert dedupe (9658): carrier-seeded key declared with its seed default', now(), ARRAY['global'], '{"required_keys":["version","quiet_summary","channel_digest"]}'::jsonb, '{"control":"json","section":"notifications/alerts","label_en":"Quiet-time summary and channel digest","label_ar":"ملخص وقت الهدوء وملخص القنوات","order":210}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/notification-quiet-summary","en":"Quiet-time summary settings","ar":"إعدادات ملخص وقت الهدوء"}]'::jsonb),
+  ('notifications.channel_failure', 'notifications', 'object', '{"enabled":false,"escalate_after_dead":1,"notify_system_admins":true,"automation_event":true}'::jsonb, 'notif_channel_failure_set', '/settings/notifications', 'Feed dead channel deliveries to escalation (migrations 4038/9652). Off by default.',
+   'notification alert dedupe (9658): carrier-seeded key declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled","escalate_after_dead"]}'::jsonb, '{"control":"json","section":"notifications/alerts","label_en":"Channel-failure feed","label_ar":"تغذية فشل القنوات","order":211}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/notification-channel-failure","en":"Channel-failure settings","ar":"إعدادات فشل القنوات"}]'::jsonb),
+  ('notifications.alert_dedupe', 'notifications', 'object', '{"version": 0, "enabled": false, "window_minutes": 60, "grouping_keys": ["kind", "title", "link"], "urgent_bypass": true}'::jsonb, 'notif_alert_dedupe_set', '/settings/notifications', 'Group repeated same-state alerts inside a window (migration 9658). Off by default; urgent alerts and required escalation always bypass grouping.',
+   'notification alert dedupe (9658): carrier-seeded key declared with its seed default', now(), ARRAY['global'], '{"required_keys":["version","enabled","window_minutes","grouping_keys","urgent_bypass"]}'::jsonb, '{"control":"json","section":"notifications/alerts","label_en":"Repeated-alert grouping","label_ar":"تجميع التنبيهات المتكررة","order":212}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/notification-alert-dedupe","en":"Repeated-alert grouping settings","ar":"إعدادات تجميع التنبيهات المتكررة"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
