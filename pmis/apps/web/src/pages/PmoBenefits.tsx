@@ -5,7 +5,7 @@ import { useRegisterRecords } from '@/api/registers';
 import type { RegisterRecord } from '@/api/types';
 import { QueryFallback } from '@/components/States';
 
-export type BenefitPortfolioGroup = {
+type BenefitPortfolioGroup = {
   portfolioCode: string;
   count: number;
   target: number;
