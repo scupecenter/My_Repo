@@ -62,7 +62,7 @@ describe("SMS channel card", () => {
     await u.selectOptions(screen.getByTestId("sms-provider"), "twilio");
     await u.type(screen.getByTestId("sms-sender"), "+15005550006");
     await u.type(screen.getByTestId("sms-secret"), "ACabcdef12345678:token1234567890");
-    await u.type(screen.getByTestId("sms-template-default"), "Hello {title}");
+    await u.type(screen.getByTestId("sms-template-default"), "Hello {{title}}");
     expect(screen.getByTestId("sms-preview")).toHaveTextContent("Hello Task T-102 assigned");
     await u.type(await screen.findByTestId("sms-dialog-reason"), "Owner approved SMS alerts");
     await u.click(screen.getByTestId("sms-dialog-submit"));
