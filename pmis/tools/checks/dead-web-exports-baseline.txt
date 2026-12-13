@@ -6,7 +6,6 @@ apps/web/src/api/advancedOps.ts:AdvancedOpsArea
 apps/web/src/api/advancedOps.ts:QuorumPolicyInput
 apps/web/src/api/annotations.ts:AnnotationStatus
 apps/web/src/api/attendance.ts:AttendanceReason
-apps/web/src/api/attendance.ts:useAttendanceApprovals
 apps/web/src/api/auth.ts:LoginResult
 apps/web/src/api/calendarFeed.ts:CalendarFeedLink
 apps/web/src/api/calendarFeed.ts:MyCalendarFeed
@@ -44,6 +43,8 @@ apps/web/src/api/dueDateEscalation.ts:DueDateEscalation
 apps/web/src/api/dueDates.ts:useDueDates
 apps/web/src/api/entityLocks.ts:EntityColumnLock
 apps/web/src/api/entityLocks.ts:EntityLock
+apps/web/src/api/fileSources.ts:RecordFiles
+apps/web/src/api/fileSources.ts:useRecordFiles
 apps/web/src/api/fleet.ts:FleetQuery
 apps/web/src/api/fleet.ts:FleetVehicle
 apps/web/src/api/fleet.ts:TripBlockers
@@ -66,6 +67,8 @@ apps/web/src/api/labels.ts:LabelLinkRow
 apps/web/src/api/library.ts:ArchiveRowsPage
 apps/web/src/api/library.ts:TemplateUpload
 apps/web/src/api/library.ts:useVoidDocument
+apps/web/src/api/linkTypes.ts:RecordLinks
+apps/web/src/api/linkTypes.ts:useRecordLinks
 apps/web/src/api/logs.ts:AlertSettingsInput
 apps/web/src/api/logs.ts:INTEGRITY_POLL_MS
 apps/web/src/api/logs.ts:PagedList
