@@ -5,7 +5,7 @@
 --
 -- WHAT THIS ADDS ON TOP OF 1844
 --   1. audit_field_changes_archive: same columns as audit_field_changes plus archived_at. Append-only, row-level security enabled and forced
---      with no policy for pmis_app, REVOKE ALL from pmis_app.
+--      with no policy for the app roles, REVOKE ALL from sham_app and pmis_app.
 --   2. The hash chain stays whole. audit_log_chain keeps every entry; log_chain_heads.purged_through moves up exactly as the 1844 purge does,
 --      so log_verify_chain checks the live rows from the anchor. The archive keeps the full rows, so an auditor can still recompute any hash.
 --   3. The append-only guard allows ONE delete path: pmis_definer, inside the archive/purge job (pmis.log_purge = 'audit_log'), for a row
@@ -147,8 +147,10 @@ BEGIN
       END IF;
     END LOOP;
   END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON audit_log_archive, audit_field_changes_archive FROM sham_app, pmis_app;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON audit_log_archive, audit_field_changes_archive FROM pmis_app;
     GRANT EXECUTE ON FUNCTION log_archive_audit_log() TO pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
