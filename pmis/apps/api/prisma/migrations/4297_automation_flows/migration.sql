@@ -1035,7 +1035,7 @@ BEGIN
     FROM (SELECT * FROM public.automation_flow_fires WHERE rule_id = p_rule ORDER BY fired_at DESC LIMIT greatest(1, least(coalesce(p_limit, 50), 200))) f), '[]'::jsonb));
 END $$;
 
--- Data reset coverage (0152): rules are configuration (KEEP), the fire log is a journal (LOG). data_reset_plan() is an accumulating function:
+-- Data reset coverage (0152): rules are configuration (KEEP), the fire log and the event outbox are journals (LOG). data_reset_plan() is an accumulating function:
 -- patched in place and idempotently.
 DO $$
 DECLARE def text;
@@ -1049,13 +1049,24 @@ BEGIN
     IF position('''job_runs''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log list anchor was not found'; END IF;
     def := replace(def, '''job_runs''', '''job_runs'', ''automation_flow_fires''');
   END IF;
+  IF position('''automation_event_outbox''' IN def) = 0 THEN
+    IF position('''automation_flow_fires''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log list anchor was not found'; END IF;
+    def := replace(def, '''automation_flow_fires''', '''automation_flow_fires'', ''automation_event_outbox''');
+  END IF;
   EXECUTE def;
 END $$;
 
 ALTER TABLE public.automation_flows OWNER TO pmis_definer;
 ALTER TABLE public.automation_flow_fires OWNER TO pmis_definer;
+ALTER TABLE public.automation_event_outbox OWNER TO pmis_definer;
 REVOKE ALL ON public.automation_flows FROM PUBLIC;
 REVOKE ALL ON public.automation_flow_fires FROM PUBLIC;
+REVOKE ALL ON public.automation_event_outbox FROM PUBLIC;
+
+-- The daily automation pass is a named tick of the one scheduler loop (the job-gate canonical list).
+INSERT INTO job_registry (code, label_en, label_ar, cadence) VALUES
+  ('automation_flows', 'Automation rules and orchestration', 'قواعد الأتمتة والتنسيق', 'daily')
+ON CONFLICT (code) DO NOTHING;
 
 GRANT SELECT ON public.register_definitions, public.register_fields, public.register_records, public.register_links, public.link_triggers, public.regions, public.status_updates, public.groups, public.group_members, public.roles, public.user_role_assignments, public.user_role_assignment_regions, public.user_role_assignment_modules, public.users, public.settings, public.sites TO pmis_definer;
 GRANT INSERT ON public.notifications, public.audit_log TO pmis_definer;
@@ -1064,7 +1075,7 @@ GRANT SELECT, INSERT, UPDATE ON public.register_records, public.settings TO pmis
 GRANT SELECT, INSERT ON public.comments TO pmis_definer;
 GRANT SELECT ON public.outbound_destinations TO pmis_definer;
 GRANT INSERT, UPDATE ON public.outbound_deliveries TO pmis_definer;
-GRANT SELECT, UPDATE ON public.automation_flows, public.automation_flow_fires TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.automation_flows, public.automation_flow_fires, public.automation_event_outbox TO pmis_reset_owner;
 
 DO $$
 BEGIN
@@ -1082,6 +1093,8 @@ BEGIN
   ALTER FUNCTION automation_flow_notify(uuid, text, text, integer, jsonb, jsonb, text, text, jsonb, uuid, jsonb) OWNER TO pmis_definer;
   ALTER FUNCTION automation_flow_fire(uuid, text, text, jsonb) OWNER TO pmis_definer;
   ALTER FUNCTION automation_emit_event(text, text, jsonb, text) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_emit_dispatch(text, text, jsonb, text) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_outbox_drain(integer) OWNER TO pmis_definer;
   ALTER FUNCTION automation_flow_pm_draft(uuid, text) OWNER TO pmis_definer;
   ALTER FUNCTION automation_flow_log_json(uuid, integer) OWNER TO pmis_definer;
   REVOKE ALL ON FUNCTION automation_flow_live_record(text), automation_flow_trigger_errs(jsonb), automation_flow_action_errs(jsonb, jsonb), automation_flows_json(),

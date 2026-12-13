@@ -3999,7 +3999,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
-    const { reason: _reason, ...cfg } = b;
+    const cfg = { ...b }; delete cfg.reason;
     ORCHESTRATION = { ...ORCHESTRATION, ...(cfg as typeof ORCHESTRATION), version: ORCHESTRATION.version + 1 };
     return HttpResponse.json(ORCHESTRATION);
   }),
@@ -4007,7 +4007,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
-    const { reason: _reason, ...cfg } = b;
+    const cfg = { ...b }; delete cfg.reason;
     GOVERNANCE = { ...GOVERNANCE, ...(cfg as typeof GOVERNANCE), version: GOVERNANCE.version + 1 };
     return HttpResponse.json(GOVERNANCE);
   }),

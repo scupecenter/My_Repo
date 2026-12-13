@@ -60,7 +60,7 @@ describe('automation-flows routes (4297)', () => {
     const res = await admin.api.call('get', PATH);
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.rules)).toBe(true);
-    expect(res.body.catalogue.triggers.map((t: { kind: string }) => t.kind)).toEqual(['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing']);
+    expect(res.body.catalogue.triggers.map((t: { kind: string }) => t.kind)).toEqual(['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled']);
     expect(res.body.catalogue.states).toEqual(['submitted', 'in_review', 'approved', 'returned']);
     expect(res.body.catalogue.audiences).toContain('ball_holder');
     expect(res.body.catalogue.registers.some((r: { register_key: string }) => r.register_key === 'issues')).toBe(true);
