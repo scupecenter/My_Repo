@@ -63,6 +63,17 @@ DO $$ BEGIN
     ALTER FUNCTION public.app_project_job_context() OWNER TO pmis_definer;
     ALTER FUNCTION public.app_project_visible(uuid) OWNER TO pmis_definer;
     ALTER FUNCTION public.app_site_project_visible(uuid) OWNER TO pmis_definer;
+    GRANT SELECT ON public.settings, public.projects, public.project_members, public.sites TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT ON public.settings, public.projects, public.project_members, public.sites TO sham_definer;
+  END IF;
+  -- The seed path reads sites as the migration role.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_migrator') THEN
+    GRANT SELECT ON public.sites TO sham_migrator;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_migrator') THEN
+    GRANT SELECT ON public.sites TO pmis_migrator;
   END IF;
 END $$;
 

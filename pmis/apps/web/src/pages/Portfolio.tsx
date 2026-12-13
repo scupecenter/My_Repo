@@ -98,29 +98,23 @@ function ProjectCard({ p, lang, testid }: { p: PortfolioProject; lang: string; t
         </p>
       )}
       {p.regions.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-xs text-mute">
-                <th scope="col" className="p-1 text-start">{t("portfolio.region")}</th>
-                <th scope="col" className="p-1 text-center">{t("portfolio.sites_short")}</th>
-                <th scope="col" className="p-1 text-center">{t("portfolio.progress")}</th>
-                <th scope="col" className="p-1 text-center">{t("portfolio.planned")}</th>
-                <th scope="col" className="p-1 text-center">{t("portfolio.spi")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.regions.map((r) => (
-                <tr key={r.region_id} data-testid={`${testid}-region-${r.region_id}`}>
-                  <th scope="row" className="p-1 text-start font-semibold">{(lang === "ar" && r.name_ar) || r.name_en}</th>
-                  <td className="p-1 text-center tnum">{r.sites}</td>
-                  <td className="p-1 text-center tnum">{pct(r.progress_pct)}</td>
-                  <td className="p-1 text-center tnum text-mute">{pct(r.planned_pct)}</td>
-                  <td className="p-1 text-center tnum">{idx(r.spi)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="overflow-x-auto text-sm" role="table" aria-label={t("portfolio.region")}>
+          <div className="grid grid-cols-5 text-xs text-mute" role="row">
+            <span className="p-1 text-start" role="columnheader">{t("portfolio.region")}</span>
+            <span className="p-1 text-center" role="columnheader">{t("portfolio.sites_short")}</span>
+            <span className="p-1 text-center" role="columnheader">{t("portfolio.progress")}</span>
+            <span className="p-1 text-center" role="columnheader">{t("portfolio.planned")}</span>
+            <span className="p-1 text-center" role="columnheader">{t("portfolio.spi")}</span>
+          </div>
+          {p.regions.map((r) => (
+            <div key={r.region_id} className="grid grid-cols-5" role="row" data-testid={`${testid}-region-${r.region_id}`}>
+              <span className="p-1 text-start font-semibold" role="rowheader">{(lang === "ar" && r.name_ar) || r.name_en}</span>
+              <span className="p-1 text-center tnum" role="cell">{r.sites}</span>
+              <span className="p-1 text-center tnum" role="cell">{pct(r.progress_pct)}</span>
+              <span className="p-1 text-center tnum text-mute" role="cell">{pct(r.planned_pct)}</span>
+              <span className="p-1 text-center tnum" role="cell">{idx(r.spi)}</span>
+            </div>
+          ))}
         </div>
       )}
     </section>

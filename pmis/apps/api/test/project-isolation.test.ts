@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { beginAs, makeAdmin, makeUser, superDb } from "./helpers";
+import { addAssignment } from "./wf-helpers";
 
 /** Multi Project isolation (migrations 9432 and 9445): off by default; when on, a person sees the sites of their own projects only. */
 const TAG = randomBytes(3).toString("hex").toUpperCase();
@@ -51,6 +52,9 @@ beforeAll(async () => {
   db = await superDb();
   member = (await makeUser(db)).id;
   outsider = (await makeUser(db)).id;
+  // Both hold an all-regions assignment, so the region policies let them reach the project policies under test.
+  await addAssignment(db, member, { grants: [["sites", "view"]] });
+  await addAssignment(db, outsider, { grants: [["sites", "view"]] });
   adminId = (await makeAdmin(db)).id;
   projectA = (
     await db.query(
