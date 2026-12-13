@@ -17,7 +17,6 @@ afterAll(async () => {
   await db.end();
 });
 
-const SECRET = 'test-integration-secret-0123456789';
 const SIGNING_SECRET = 'test-slack-signing-secret-0123456789';
 const TAG = `${Date.now()}`;
 const reason = 'channel chat test';

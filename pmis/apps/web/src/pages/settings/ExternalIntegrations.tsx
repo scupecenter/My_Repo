@@ -349,7 +349,16 @@ function CalendarActivity({ ar }: { ar: boolean }) {
         await pull.mutateAsync({ time_min: timeMin || undefined, time_max: timeMax || undefined, reason });
         toast(t('settings.audited'));
         setPullOpen(false);
-      }} />
+      }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.time_min')}</span>
+          <input className="input w-full" type="datetime-local" value={timeMin} onChange={(e) => setTimeMin(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.time_max')}</span>
+          <input className="input w-full" type="datetime-local" value={timeMax} onChange={(e) => setTimeMax(e.target.value)} />
+        </label>
+      </FormDialog>
       <h4 className="mt-4 font-semibold">{t('extint.freebusy')}</h4>
       <div className="mt-2 grid gap-2 sm:grid-cols-3">
         <label className="block text-sm">
