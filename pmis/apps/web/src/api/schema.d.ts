@@ -10949,6 +10949,172 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/connect-mobile-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Connect Mobile settings and full contract (0.15.9732)
+         * @description 0.15.9732. The setting `mobile.features`: `enabled` (default false), `install_prompt`, `android_capacitor`, `ios_capacitor` (default true) and `settings`, the full Connect Mobile contract edited from the one Settings > Connect > Mobile screen. `version` moves on every save (the ETag).
+         */
+        get: operations["getConnectMobileFeatures"];
+        /**
+         * Save the Connect Mobile settings contract (reason, step-up, If-Match, audited)
+         * @description 0.15.9732. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `mobile_features_update` with before and after values and the reason. The PUT merges the sent keys; `settings` (the full contract) replaces whole and the mirror keys are derived from it. Unknown keys are refused.
+         */
+        put: operations["setConnectMobileFeatures"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect-mobile/push/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register this device for Connect Mobile push (0.15.9732)
+         * @description 0.15.9732. Registers (or refreshes) the caller's own device in the token registry for APNs (iOS) or FCM
+         *     (Android). Refused while Connect Mobile is off or the kill switch is on, and past the per-person device
+         *     limit of the settings contract. A bearer token needs the `connect-mobile.write` scope and the contract
+         *     bearer write switch. The push token is never returned. Audited `connect_mobile_device_register`.
+         */
+        post: operations["registerConnectMobileDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect-mobile/push/unregister": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unregister this device from Connect Mobile push (0.15.9732)
+         * @description 0.15.9732. Revokes the caller's own device row; another person's device is untouched (`removed: 0`).
+         *     Audited `connect_mobile_device_unregister` when a row was removed.
+         */
+        post: operations["unregisterConnectMobileDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect-mobile/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My registered Connect Mobile devices (0.15.9732)
+         * @description 0.15.9732. The caller's active devices. Push tokens are never returned.
+         */
+        get: operations["listConnectMobileDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect-mobile/app-releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Enabled Connect Mobile app releases for download (0.15.9732)
+         * @description 0.15.9732. The latest enabled, scan-passed marketplace release of each Connect Mobile card
+         *     (mobile:connect-mobile-android APK/AAB, mobile:connect-mobile-ios IPA) for every signed-in user while
+         *     Connect Mobile is open; Android also needs the direct-download setting. A settings admin previews the
+         *     releases before the switches are on. The admin records and enables releases from Settings > Screens >
+         *     Marketplace approvals (card, version, SHA-256 fingerprint, download link, scan result) and
+         *     turns the module on in Settings > Connect > Mobile; no coding or SQL. The download link rides the
+         *     first line of the release changelog.
+         */
+        get: operations["listConnectMobileAppReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect-mobile/sync/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send queued offline actions (0.15.9732)
+         * @description 0.15.9732. The offline queue of the mobile client, in order. Each action id is the idempotency key: a
+         *     replay returns the first answer (`replayed: true`) and does nothing twice. Approvals and security changes
+         *     answer `attention`/`online_only` and are never executed from the queue; an unknown kind answers
+         *     `attention`/`unknown_kind`, never a silent drop. Refused while Connect Mobile is off, the kill switch is
+         *     on, or offline work is switched off in the contract. Audited `connect_mobile_sync_action` per new action.
+         */
+        post: operations["sendConnectMobileSyncActions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-mobile-push-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which Connect Mobile push provider keys are entered (0.15.9732)
+         * @description 0.15.9732. Booleans only: whether the APNs and FCM keys are entered (sealed in the database) or present
+         *     in the server environment. A key is never returned. System Admin, or a delegation of `admin.settings`
+         *     edit for all regions.
+         */
+        get: operations["getConnectMobilePushKeys"];
+        /**
+         * Enter or clear a Connect Mobile push provider key (0.15.9732)
+         * @description 0.15.9732. The APNs `.p8` private key or the FCM service-account JSON, entered by an admin, sealed with
+         *     AES-256-GCM before storage and never returned; `key: null` clears it. Reason and step-up required.
+         *     Audited `connect_mobile_push_key_update` with configured before/after only, never any part of the key.
+         */
+        put: operations["setConnectMobilePushKey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/meeting-carry-over": {
         parameters: {
             query?: never;
@@ -14640,6 +14806,54 @@ export interface paths {
          *     Needs the register row's entry holder; 409 when the record is not approved or an open version exists.
          */
         post: operations["createRegisterRecordVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/legal-holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Legal holds on files and sites
+         * @description System Admin or an all-regions delegate of `document_types` edit (403 otherwise). Newest first, at most 200.
+         */
+        get: operations["listLegalHolds"];
+        put?: never;
+        /**
+         * Place a legal hold on a file or on a site
+         * @description Same people as the list. A hold on a file covers all versions of its file group; a hold on a site covers every file in the slots of that site.
+         *     While it is active the file cannot be withdrawn or moved, and a generated Library document of the site cannot be voided (409 `legal_hold`). A new version can still be uploaded.
+         *     Audited (`legal_hold_place`). 404 when the file or site does not exist; 409 `duplicate` when it is under a hold already.
+         */
+        post: operations["placeLegalHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/legal-holds/{hold_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hold_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release a legal hold
+         * @description Same people as the list. The row is kept with the release reason, who and when (audited `legal_hold_release`). 409 `invalid_transition` when it is released already.
+         */
+        post: operations["releaseLegalHold"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21170,6 +21384,34 @@ export interface components {
                 not_classified: number;
             };
         };
+        LegalHold: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            scope: "file" | "site";
+            /** @enum {string} */
+            status: "active" | "released";
+            /** Format: uuid */
+            file_id?: string | null;
+            file_name?: string | null;
+            doc_code?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            site_code?: string | null;
+            region_id?: number | null;
+            reason: string;
+            placed_by?: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            placed_at: string;
+            release_reason?: string | null;
+            released_by?: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            released_at?: string | null;
+        };
         /**
          * @description 0.15.70 (W5). The lifecycle of a site document: due (its task opened), generated (a filled copy was generated), signed_uploaded (the signed copy is uploaded), in_review (submitted with the task), approved, rejected (returned); superseded is an older file version.
          * @enum {string}
@@ -21893,7 +22135,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
+        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -21938,6 +22180,16 @@ export interface components {
             bulk_confirm?: number;
         };
         /** @description GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface). */
+        UiNotifyBundle: {
+            /** @description Fold repeated notices (default false). */
+            enabled?: boolean;
+            /** @description Fewer notices than this are not folded (default 3). */
+            min_count?: number;
+            /** @description Only notices this close together are folded (default 24). */
+            window_hours?: number;
+            /** @description Opening a folded row reads every notice in it (default true). */
+            mark_all_on_open?: boolean;
+        };
         UiContractorWatch: {
             enabled?: boolean;
             /** @description Flag companies with documents that expire soon. */
@@ -21950,6 +22202,24 @@ export interface components {
             min_late_tasks?: number;
             /** @description Also list companies with no flag. */
             show_ok?: boolean;
+        };
+        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
+        UiCpm: {
+            /** @description Compute float and mark near critical stages (default true). */
+            enabled?: boolean;
+            /** @description Show the float in days on each open stage (default true). */
+            show_float?: boolean;
+            /** @description A stage with this many days of float or less is near critical (default 5). */
+            near_days?: number;
+            /**
+             * @description Float is measured against the finish the baselines give (baseline) or against the site own finish (none, default baseline).
+             * @enum {string}
+             */
+            deadline?: "baseline" | "none";
+            /** @description Days added to the baseline finish (default 0). */
+            deadline_offset_days?: number;
+            /** @description No stage counts as shorter than this many days (default 0). */
+            min_duration_days?: number;
         };
         /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
         UiCpm: {
@@ -27366,6 +27636,7 @@ export interface components {
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
             triage: components["schemas"]["UiTriage"];
+            notify_bundle: components["schemas"]["UiNotifyBundle"];
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
@@ -27397,6 +27668,7 @@ export interface components {
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
             triage?: components["schemas"]["UiTriage"];
+            notify_bundle?: components["schemas"]["UiNotifyBundle"];
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
@@ -30702,6 +30974,211 @@ export interface components {
             run_now: string[];
             enabled: boolean;
         };
+        ConnectMobileSettingsContract: {
+            enabled: boolean;
+            killSwitch: boolean;
+            installPrompt: boolean;
+            distribution: {
+                wrapper: "capacitor";
+                androidCapacitor: boolean;
+                iosCapacitor: boolean;
+                androidCardKey: string;
+                iosCardKey: string;
+                androidPackageTypes: ("apk" | "aab")[];
+                iosPackageTypes: ("ipa")[];
+                bundleId: string;
+                directDownloadEnabled: boolean;
+                mdmEnabled: boolean;
+                updateChannel: "stable" | "beta";
+            };
+            auth: {
+                biometricRequired: boolean;
+                twoFactorRequired: boolean;
+                pinFallbackAllowed: boolean;
+                maxDevicesPerUser: number;
+                sessionIdleLockMinutes: number;
+                deviceAttestationRequired: boolean;
+                jailbreakResponse: "block" | "warn" | "allow";
+            };
+            offline: {
+                enabled: boolean;
+                briefcaseHorizonDays: number;
+                attachmentPolicy: "none" | "thumbnails" | "full";
+                maxBriefcaseMb: number;
+                wifiOnlySync: boolean;
+                approvalsOnlineOnly: boolean;
+                conflictRule: {
+                    rule: "manual_review" | "server_wins" | "client_wins" | "last_write_wins";
+                    autoResolve: boolean;
+                    keepBothVersions: boolean;
+                    notifyOnConflict: boolean;
+                };
+            };
+            connect: {
+                chatEnabled: boolean;
+                channelsEnabled: boolean;
+                voiceNotesEnabled: boolean;
+                callsEnabled: boolean;
+                videoCallsEnabled: boolean;
+                meetingsEnabled: boolean;
+                screenShareEnabled: boolean;
+                presenceEnabled: boolean;
+                readReceiptsEnabled: boolean;
+                calendarEnabled: boolean;
+                emailInEnabled: boolean;
+                emailOutEnabled: boolean;
+                whatsappEnabled: boolean;
+                smsEnabled: boolean;
+                telegramEnabled: boolean;
+                callRecordingEnabled: boolean;
+                messageEditWindowMinutes: number;
+            };
+            employee: {
+                tasksEnabled: boolean;
+                taskCreateEnabled: boolean;
+                approvalsEnabled: boolean;
+                notificationsInboxEnabled: boolean;
+                calendarEnabled: boolean;
+                announcementsEnabled: boolean;
+                documentsEnabled: boolean;
+                documentUploadEnabled: boolean;
+                searchEnabled: boolean;
+                dashboardEnabled: boolean;
+                myDayEnabled: boolean;
+                delegationsEnabled: boolean;
+                absenceRequestsEnabled: boolean;
+                dailyPlanEnabled: boolean;
+                issuesEnabled: boolean;
+                fieldFormsEnabled: boolean;
+                sitesEnabled: boolean;
+                registersEnabled: boolean;
+                knowledgeEnabled: boolean;
+                weatherEnabled: boolean;
+            };
+            notifications: {
+                pushEnabled: boolean;
+                pushPayloadIdsOnly: boolean;
+                centralUnitTopics: boolean;
+                quietHoursEnabled: boolean;
+                dndEscalationBypass: boolean;
+            };
+            capture: {
+                gpsStampRequired: boolean;
+                inAppCameraRequiredForProof: boolean;
+                photoMaxMb: number;
+                signatureRequired: boolean;
+            };
+            location: {
+                trackingMode: "off" | "check_in" | "shift" | "live";
+                geofenceEnabled: boolean;
+                retentionDays: number;
+            };
+            accessibility: {
+                arabicEnabled: boolean;
+                englishEnabled: boolean;
+                rtlEnabled: boolean;
+                darkModeEnabled: boolean;
+                fontScaleMaxPercent: number;
+            };
+            lifecycle: {
+                minAppVersion: string;
+                forcedUpgrade: boolean;
+                maintenanceMode: boolean;
+            };
+            bearer: {
+                writeScopeEnabled: boolean;
+            };
+            attendance: {
+                enabled: boolean;
+                clockInEnabled: boolean;
+                clockOutEnabled: boolean;
+                geofenceCheckEnabled: boolean;
+                radiusM: number;
+                perSiteRadiusEnabled: boolean;
+                accuracyThresholdM: number;
+                offSiteClockEnabled: boolean;
+                offSiteReasonRequired: boolean;
+                offSiteApprovalRequired: boolean;
+                offlineQueueEnabled: boolean;
+                maxOfflineQueueAgeHours: number;
+                syncOnReconnect: boolean;
+                notificationsEnabled: boolean;
+                notifyApproverOnOffSite: boolean;
+                notifyEmployeeOnDecision: boolean;
+                centralUnitTopics: boolean;
+                auditTrailEnabled: boolean;
+                readPermissionKey: "attendance.read";
+                managePermissionKey: "admin.settings";
+                historyEnabled: boolean;
+            };
+        };
+        ConnectMobileFeatures: {
+            enabled: boolean;
+            install_prompt: boolean;
+            android_capacitor: boolean;
+            ios_capacitor: boolean;
+            settings: components["schemas"]["ConnectMobileSettingsContract"];
+            kill_switch: boolean;
+            offline_enabled: boolean;
+            offline_conflict_rule: {
+                rule: "manual_review" | "server_wins" | "client_wins" | "last_write_wins";
+                autoResolve: boolean;
+                keepBothVersions: boolean;
+                notifyOnConflict: boolean;
+            };
+            bearer_write_enabled: boolean;
+            max_devices_per_user: number;
+            push_enabled: boolean;
+            push_bundle_id: string;
+            push_apns_enabled: boolean;
+            push_fcm_enabled: boolean;
+            push_apns_sandbox: boolean;
+            push_apns_team_id: string;
+            push_apns_key_id: string;
+            push_fcm_project_id: string;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+        };
+        ConnectMobileDeviceRegistration: {
+            /** Format: uuid */
+            id: string;
+            device_id: string;
+            /** @enum {string} */
+            platform: "ios" | "android";
+            count: number;
+        };
+        ConnectMobileDevice: {
+            /** Format: uuid */
+            id: string;
+            device_id: string;
+            /** @enum {string} */
+            platform: "ios" | "android";
+            app_version: string | null;
+            locale: string | null;
+            /** Format: date-time */
+            last_seen_at: string;
+            /** Format: date-time */
+            last_pushed_at: string | null;
+        };
+        ConnectMobileSyncAnswer: {
+            id: string;
+            kind: string;
+            /** @enum {string} */
+            state: "done" | "attention";
+            reason: string | null;
+            replayed: boolean;
+        };
+        ConnectMobilePushKeys: {
+            apns_configured: boolean;
+            fcm_configured: boolean;
+            apns_env_configured: boolean;
+            fcm_env_configured: boolean;
+            /** Format: date-time */
+            updated_at: string | null;
+            can_edit: boolean;
+        };
         MeetingCarryOver: {
             enabled: boolean;
             version: number;
@@ -32432,6 +32909,11 @@ export interface components {
             form_kind?: components["schemas"]["FormKind"] | null;
             /** @description Deactivate instead of delete. */
             is_active?: boolean;
+            /**
+             * @description Item 20 (1902). `internal` (default) is the behaviour before this field existed. The files of a `restricted` type open only for the System Admin, the uploader, the holders of the task of the file (any level) and holders of `document_types` view in the region of the file (403 `restricted_document` otherwise); a zip leaves restricted files out for anyone else but the admin, the uploader and those viewers. Every file download audit row carries the level.
+             * @enum {string}
+             */
+            classification?: "public" | "internal" | "restricted";
         };
         DocumentType: components["schemas"]["DocumentTypeFields"] & {
             /** Format: uuid */
@@ -36657,7 +37139,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`). */
+        /** @description State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `legal_hold`). */
         Conflict: {
             headers: {
                 [name: string]: unknown;
@@ -56262,6 +56744,292 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getConnectMobileFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobileFeatures"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setConnectMobileFeatures: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: {
+                        enabled?: boolean;
+                        install_prompt?: boolean;
+                        android_capacitor?: boolean;
+                        ios_capacitor?: boolean;
+                        settings?: components["schemas"]["ConnectMobileSettingsContract"];
+                        push_apns_enabled?: boolean;
+                        push_fcm_enabled?: boolean;
+                        push_apns_sandbox?: boolean;
+                        push_apns_team_id?: string;
+                        push_apns_key_id?: string;
+                        push_fcm_project_id?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobileFeatures"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    registerConnectMobileDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    device_id: string;
+                    /** @enum {string} */
+                    platform: "ios" | "android";
+                    push_token: string;
+                    app_version?: string;
+                    locale?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobileDeviceRegistration"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unregisterConnectMobileDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    device_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Unregistered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        removed: number;
+                        count: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listConnectMobileDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The devices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ConnectMobileDevice"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listConnectMobileAppReleases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The enabled app releases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            card_key: string;
+                            version: string;
+                            fingerprint?: string | null;
+                            changelog_en?: string | null;
+                            changelog_ar?: string | null;
+                            scan_status: string;
+                            enabled: boolean;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    sendConnectMobileSyncActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    actions: {
+                        id: string;
+                        kind: string;
+                        group_id?: string;
+                        payload?: {
+                            [key: string]: unknown;
+                        };
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description One answer per action, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ConnectMobileSyncAnswer"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConnectMobilePushKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobilePushKeys"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setConnectMobilePushKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "apns" | "fcm";
+                    key: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; the key state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobilePushKeys"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getMeetingCarryOver: {
         parameters: {
             query?: never;
@@ -62667,6 +63435,104 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listLegalHolds: {
+        parameters: {
+            query?: {
+                status?: "active" | "released" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The holds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["LegalHold"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    placeLegalHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "file" | "site";
+                    /**
+                     * Format: uuid
+                     * @description The file id or the site id.
+                     */
+                    target_id: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The hold. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalHold"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    releaseLegalHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hold_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The released hold. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalHold"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listDocumentTypes: {
