@@ -10,7 +10,7 @@ import {
 } from '../src/engines/engines.schema';
 
 /**
- * Engine package H (migrations 9930-9935): static contract checks. The five migrations and
+ * Engine package H (migrations 9930-9934 and 9938): static contract checks. The five migrations and
  * their db/sql mirrors are byte-identical, every engine registers its settings group, the
  * shared package carries the same enum values as the database checks, and the request schemas
  * reject what the database doors reject.
@@ -22,7 +22,7 @@ const migs = [
   '9932_contract_engine',
   '9933_label_engine',
   '9934_attachment_engine',
-  '9935_engine_settings_registry',
+  '9938_engine_settings_registry',
 ];
 
 describe('engine package H contracts', () => {
@@ -46,8 +46,8 @@ describe('engine package H contracts', () => {
   });
 
 
-  it('registers every engine settings key in the central registry (9935)', () => {
-    const sql = readFileSync(join(root, 'db/sql/9935_engine_settings_registry.sql'), 'utf8');
+  it('registers every engine settings key in the central registry (9938)', () => {
+    const sql = readFileSync(join(root, 'db/sql/9938_engine_settings_registry.sql'), 'utf8');
     expect(sql).toContain('INSERT INTO public.settings_registry');
     expect(sql).toContain('ON CONFLICT (key) DO NOTHING');
     for (const key of [
