@@ -79,8 +79,14 @@ export class AttendanceController {
   }
 
   @Get('admin/attendance/approvals')
-  approvals() {
-    return this.svc.approvals();
+  approvals(@Query('status') status: string | undefined, @Query('from') from: string | undefined, @Query('to') to: string | undefined) {
+    return this.svc.approvals(status, from, to);
+  }
+
+  @Post('admin/attendance/entries/decide-many')
+  @HttpCode(200)
+  decideMany(@Body() body: unknown) {
+    return this.svc.decideMany(body);
   }
 
   @Post('admin/attendance/entries/:id/decide')

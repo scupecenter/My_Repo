@@ -21,7 +21,7 @@ export interface AttendanceConfig {
   off_site_clock_enabled: boolean; off_site_approval: boolean; off_site_reason_required: boolean; accuracy_floor_m: number;
   offline_queue_enabled: boolean; offline_max_age_hours: number; captured_at_future_tolerance_min: number;
   notifications_enabled: boolean; notify_approver_on_off_site: boolean; notify_employee_on_decision: boolean;
-  audit_enabled: true; shifts: AttendanceShift[]; shift_assign: Record<string, string>; holiday_clock_in: 'allow' | 'flag';
+  audit_enabled: true; shifts: AttendanceShift[]; shift_assign: Record<string, string>; holiday_clock_in: 'allow' | 'flag'; approval_sla_hours: number; approval_notify: boolean;
 }
 export type AttendanceConfigInput = Partial<Omit<AttendanceConfig, 'version'>>;
 export interface AttendanceDaily {
@@ -50,7 +50,19 @@ export const useSaveAttendanceConfig = () => {
     onSettled: inv,
   });
 };
-export const useAttendanceApprovals = () => useQuery({ queryKey: ['attendance', 'approvals'], queryFn: () => api.get<{ items: AttendanceEntry[] }>('/admin/attendance/approvals') });
+interface AttendanceApprovalItem extends AttendanceEntry { age_hours: number | null; overdue: boolean; decided_by_name: string | null; decided_at: string | null; decision_note: string | null }
+export interface AttendanceApprovals { status: 'pending' | 'decided' | 'all'; sla_hours: number; pending: number; overdue: number; items: AttendanceApprovalItem[] }
+export const useAttendanceApprovals = (status: 'pending' | 'decided', from: string, to: string) => useQuery({
+  queryKey: ['attendance', 'approvals', status, from, to],
+  queryFn: () => api.get<AttendanceApprovals>('/admin/attendance/approvals', { query: status === 'pending' ? { status } : { status, from, to } }),
+});
+export const useDecideManyAttendance = () => {
+  const inv = useInvalidate();
+  return useMutation<{ decided: number; items: AttendanceEntry[] }, ApiError, { ids: string[]; approve: boolean; note: string }>({
+    mutationFn: (body) => api.post('/admin/attendance/entries/decide-many', { body }),
+    onSettled: inv,
+  });
+};
 export const useDecideAttendance = () => {
   const inv = useInvalidate();
   return useMutation<AttendanceEntry, ApiError, { id: string; approve: boolean; note: string }>({
