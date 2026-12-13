@@ -4,21 +4,25 @@
  * Display only: the stored values and every check stay the same. The colours are the status tones the app already uses (late, wait, done, open).
  * Pure: no React here.
  */
+import { rag, type RagThreshold } from './rag';
+
 export const RULE_TONES = ['red', 'amber', 'green', 'blue', 'grey'] as const;
 export type RuleTone = (typeof RULE_TONES)[number];
-export const RULE_OPS = ['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead'] as const;
+export const RULE_OPS = ['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead', 'rag'] as const;
 export type RuleOp = (typeof RULE_OPS)[number];
-export type FormatRule = { id: string; col: string; op: RuleOp; value?: string | number; tone: RuleTone; scope: 'cell' | 'row' };
+export type FormatRule = { id: string; col: string; op: RuleOp; value?: string | number; tone: RuleTone; scope: 'cell' | 'row'; ctx?: string };
 export const MAX_RULES = 20;
 /** the kind of value a column holds, which decides the conditions offered */
 export type RuleKind = 'number' | 'date' | 'text' | 'list';
 export const OPS_OF: Record<RuleKind, RuleOp[]> = {
-  number: ['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'empty', 'notempty'],
+  number: ['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'empty', 'notempty', 'rag'],
   date: ['days_past', 'days_ahead', 'empty', 'notempty'],
   text: ['contains', 'eq', 'ne', 'empty', 'notempty'],
   list: ['eq', 'ne', 'empty', 'notempty'],
 };
-export const needsValue = (op: RuleOp) => op !== 'empty' && op !== 'notempty';
+export const needsValue = (op: RuleOp) => op !== 'empty' && op !== 'notempty' && op !== 'rag';
+/** ENG-19 (0.15.4918): resolves the context of a 'rag' rule (the resolved catalogue of Settings > RAG thresholds). */
+export type RagResolver = (ctx: string) => RagThreshold | undefined;
 /** Tailwind classes of a tone: the app's own status backgrounds and inks */
 export const TONE_CLASS: Record<RuleTone, string> = {
   red: 'bg-lateBg text-lateInk', amber: 'bg-waitBg text-waitInk', green: 'bg-doneBg text-doneInk', blue: 'bg-openBg text-openInk', grey: 'bg-card2 text-mute',
@@ -37,7 +41,8 @@ export function cleanRules(x: unknown): FormatRule[] | undefined {
     if (typeof o.id !== 'string' || typeof o.col !== 'string' || !o.col || !isOp(o.op) || !isTone(o.tone)) continue;
     const value = typeof o.value === 'number' && Number.isFinite(o.value) ? o.value : typeof o.value === 'string' ? o.value.slice(0, 120) : undefined;
     if (needsValue(o.op) && (value === undefined || value === '')) continue;
-    out.push({ id: o.id.slice(0, 40), col: o.col.slice(0, 80), op: o.op, ...(needsValue(o.op) ? { value } : {}), tone: o.tone, scope: o.scope === 'row' ? 'row' : 'cell' });
+    if (o.op === 'rag' && (typeof o.ctx !== 'string' || !o.ctx)) continue;
+    out.push({ id: o.id.slice(0, 40), col: o.col.slice(0, 80), op: o.op, ...(needsValue(o.op) ? { value } : {}), tone: o.tone, scope: o.scope === 'row' ? 'row' : 'cell', ...(o.op === 'rag' ? { ctx: (o.ctx as string).slice(0, 60) } : {}) });
   }
   return out.length ? out : undefined;
 }
@@ -52,8 +57,18 @@ export function daysFromToday(v: unknown, now: Date): number | null {
 }
 const blank = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
 
+/** The tone a 'rag' rule gives a value, or null when it does not colour (no resolver, no context, context off, value not numeric). */
+export function ragRuleTone(rule: FormatRule, v: unknown, resolve?: RagResolver): RuleTone | null {
+  if (rule.op !== 'rag' || !rule.ctx || !resolve) return null;
+  const x = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  if (!Number.isFinite(x)) return null;
+  const tone = rag(x, resolve(rule.ctx));
+  return tone === 'none' ? null : tone;
+}
+
 /** Does the value meet the rule's condition? `shown` is the text the cell shows (for "contains" and list labels). */
-export function ruleMatches(rule: FormatRule, v: unknown, now: Date, shown?: string): boolean {
+export function ruleMatches(rule: FormatRule, v: unknown, now: Date, shown?: string, resolve?: RagResolver): boolean {
+  if (rule.op === 'rag') return ragRuleTone(rule, v, resolve) !== null;
   if (rule.op === 'empty') return blank(v);
   if (rule.op === 'notempty') return !blank(v);
   if (blank(v)) return false;
@@ -76,12 +91,17 @@ export function ruleMatches(rule: FormatRule, v: unknown, now: Date, shown?: str
 }
 
 /** The first rule of the column that the value meets (rules apply in the order the person listed them). */
-export function cellRule(rules: readonly FormatRule[] | undefined, col: string, v: unknown, now: Date, shown?: string): FormatRule | undefined {
-  return rules?.find((r) => r.col === col && ruleMatches(r, v, now, shown));
+export function cellRule(rules: readonly FormatRule[] | undefined, col: string, v: unknown, now: Date, shown?: string, resolve?: RagResolver): FormatRule | undefined {
+  const r = rules?.find((x) => x.col === col && ruleMatches(x, v, now, shown, resolve));
+  const tone = r && ragRuleTone(r, v, resolve);
+  return tone ? { ...r!, tone } : r;
 }
 /** The first whole-row rule that a row meets. `valueOf` gives the value and shown text of a column of the row. */
-export function rowRule(rules: readonly FormatRule[] | undefined, valueOf: (col: string) => { v: unknown; shown?: string }, now: Date): FormatRule | undefined {
-  return rules?.find((r) => r.scope === 'row' && (() => { const x = valueOf(r.col); return ruleMatches(r, x.v, now, x.shown); })());
+export function rowRule(rules: readonly FormatRule[] | undefined, valueOf: (col: string) => { v: unknown; shown?: string }, now: Date, resolve?: RagResolver): FormatRule | undefined {
+  const r = rules?.find((x) => x.scope === 'row' && (() => { const e = valueOf(x.col); return ruleMatches(x, e.v, now, e.shown, resolve); })());
+  if (!r || r.op !== 'rag') return r;
+  const tone = ragRuleTone(r, valueOf(r.col).v, resolve);
+  return tone ? { ...r, tone } : undefined;
 }
 
 /** Inline colours of a tone for a grid cell or row (the app's own status tokens; inline so they win over the zebra and hover rows). */
