@@ -334,7 +334,11 @@ describe("quiet-time summary and channel digest (contract 0.15.9652, one store 4
     const g = await admin.call("get", "/admin/notification-quiet-summary");
     return admin.call("put", "/admin/notification-quiet-summary", { reason: "test switch", ...over }, { "If-Match": `"${g.body.version}"` });
   };
-  const tick = async () => (await db.query("SELECT notif_quiet_tick() AS n")).rows[0].n as number;
+  const tick = async () => {
+    await db.query("SELECT set_config('app.job_name', 'notification_policy', false)");
+    try { return (await db.query("SELECT notif_quiet_tick() AS n")).rows[0].n as number; }
+    finally { await db.query("SELECT set_config('app.job_name', '', false)"); }
+  };
   const mineRows = async (uid: string) => (await db.query(`SELECT n.kind, n.title, n.body, n.link FROM notifications n WHERE n.user_id = $1 AND n.kind = 'quiet_summary'`, [uid])).rows as Record<string, any>[];
   const dRows = async (uid: string) => (await db.query(`SELECT status, event, last_error FROM outbound_deliveries WHERE recipient_id = $1 AND destination_id IS NULL ORDER BY created_at`, [uid])).rows as Record<string, any>[];
 

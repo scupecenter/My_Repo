@@ -171,6 +171,7 @@ CREATE OR REPLACE FUNCTION notif_enqueue_own_channels(p_notification uuid, p_cha
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE nt record; ch text; pl jsonb; optout text[]; c integer; n integer := 0; allowed text[];
 BEGIN
+  -- grant-gate: internal enqueue called only from definer tick/trigger functions; no EXECUTE grant to the app role.
   IF NOT public.outbound_enabled_now() THEN RETURN 0; END IF;
   SELECT * INTO nt FROM public.notifications WHERE id = p_notification;
   IF nt.id IS NULL OR public.outbound_user_number(nt.user_id) IS NULL THEN RETURN 0; END IF;
@@ -198,6 +199,10 @@ CREATE OR REPLACE FUNCTION notif_quiet_tick(p_now timestamptz DEFAULT now()) RET
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb; u record; nid uuid; n integer := 0; v_body text; v_total integer; nt record;
 BEGIN
+  -- Door rule: only the signed notification_policy job (JobsService.policyStep) may run the tick.
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'notification_policy' THEN
+    RAISE EXCEPTION '%: only the notification_policy job may call it', 'notif_quiet_tick' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF coalesce((public.notif_policy_view(public.notif_policy_raw()) ->> 'enabled')::boolean, false) IS NOT TRUE THEN RETURN 0; END IF;
   SELECT value INTO cfg FROM public.settings WHERE key = 'notifications.quiet_summary';
   IF cfg IS NULL THEN RETURN 0; END IF;
@@ -420,7 +425,8 @@ BEGIN
     GRANT EXECUTE ON FUNCTION notif_quiet_summary_get(), notif_quiet_summary_set(jsonb, integer, text),
       notif_my_digest_schedule_set(integer, integer), notif_my_prefs(), notif_my_channel_optout_set(text[]),
       notif_escalation_get(), notif_escalation_set(jsonb, integer, text),
-      notif_channel_failure_get(), notif_channel_failure_set(jsonb, integer, text) TO pmis_app;
+      notif_channel_failure_get(), notif_channel_failure_set(jsonb, integer, text),
+      notif_quiet_tick(timestamptz) TO pmis_app;
   END IF;
 END $$;
 

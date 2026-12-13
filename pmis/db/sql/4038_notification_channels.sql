@@ -360,8 +360,12 @@ BEGIN
       'admin_save_outbound_channel(text,boolean,text,text,text,boolean,jsonb,integer,integer[],text,integer)', 'admin_outbound_test(uuid,text)', 'admin_outbound_requeue(uuid,text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
-    REVOKE INSERT, UPDATE, DELETE ON outbound_channels FROM pmis_app;  -- the channels (and their encrypted key) are written only through the admin_*outbound_channel doors (owner pmis_definer)
-    REVOKE SELECT ON outbound_channels FROM pmis_app;
+    -- Dual-role revoke (sham_app holds the blanket grant directly; pmis_app is its alias): revoke from
+    -- whichever of the two roles exist at this point in the migration order.
+    EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON outbound_channels FROM %s',
+      (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
+    EXECUTE format('REVOKE SELECT ON outbound_channels FROM %s',
+      (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
     GRANT SELECT (channel, enabled, provider, definition, sender, templates, max_attempts, backoff_minutes, version, updated_at, updated_by) ON outbound_channels TO pmis_app;  -- every column but secret_enc: the encrypted key is read only by outbound_claim_channels (owner pmis_definer)
   END IF;
 END $$;
