@@ -84,7 +84,7 @@ BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''report_catalogue_entries''' IN def) = 0 THEN
     IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the access_requests anchor was not found'; END IF;
-    def := replace(def, '''access_requests''', '''access_requests''', ''report_catalogue_entries'');
+    def := replace(def, '''access_requests''', '''access_requests'', ''report_catalogue_entries''');
     EXECUTE def;
   END IF;
 END $$;

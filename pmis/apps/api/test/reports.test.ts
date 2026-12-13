@@ -19,7 +19,7 @@ afterAll(async () => {
 describe('report library and run', () => {
   it('the library lists ready reports with their groups', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
-    const r = await api.call('get', '/reports/ready/ready');
+    const r = await api.call('get', '/reports/ready');
     expect(r.status).toBe(200);
     expect(r.body.items.length).toBeGreaterThan(0);
     expect(r.body.groups.map((g: { key: string }) => g.key)).toContain('procurement');
@@ -61,7 +61,7 @@ describe('report library and run', () => {
 
   it('a caller with no grants sees an empty library and cannot run', async () => {
     const a = await actor(app, db, { grants: [['sites', 'view']] });
-    const lib = await a.api.call('get', '/reports/ready/ready');
+    const lib = await a.api.call('get', '/reports/ready');
     expect(lib.status).toBe(200);
     expect(lib.body.items.find((i: { key: string }) => i.key === 'procurement_status')).toBeUndefined();
     expect((await a.api.call('post', '/reports/ready/procurement_status/run', {})).status).toBe(403);
