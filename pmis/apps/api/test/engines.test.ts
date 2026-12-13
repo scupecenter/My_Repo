@@ -10,7 +10,7 @@ import {
 } from '../src/engines/engines.schema';
 
 /**
- * Engine package H (migrations 9930-9934): static contract checks. The five migrations and
+ * Engine package H (migrations 9930-9935): static contract checks. The five migrations and
  * their db/sql mirrors are byte-identical, every engine registers its settings group, the
  * shared package carries the same enum values as the database checks, and the request schemas
  * reject what the database doors reject.
@@ -22,6 +22,7 @@ const migs = [
   '9932_contract_engine',
   '9933_label_engine',
   '9934_attachment_engine',
+  '9935_engine_settings_registry',
 ];
 
 describe('engine package H contracts', () => {
@@ -41,6 +42,33 @@ describe('engine package H contracts', () => {
     for (const group of ['search_engine', 'scoring_engine', 'contract_engine', 'label_engine', 'attachment_engine']) {
       expect(all).toContain(`"group": "${group}"`);
       expect(all).toContain(`'${group}.enabled'`);
+    }
+  });
+
+
+  it('registers every engine settings key in the central registry (9935)', () => {
+    const sql = readFileSync(join(root, 'db/sql/9935_engine_settings_registry.sql'), 'utf8');
+    expect(sql).toContain('INSERT INTO public.settings_registry');
+    expect(sql).toContain('ON CONFLICT (key) DO NOTHING');
+    for (const key of [
+      'search_engine.enabled', 'search_engine.fuzzy_enabled', 'search_engine.max_results',
+      'search_engine.min_query_length', 'scoring_engine.enabled', 'scoring_engine.min_coverage_pct',
+      'scoring_engine.history_retention_days', 'contract_engine.enabled',
+      'contract_engine.strict_unknown_fields', 'label_engine.enabled', 'label_engine.require_arabic',
+      'attachment_engine.enabled', 'attachment_engine.quarantine_until_scan',
+      'attachment_engine.default_retention_days', 'label_engine.drafts',
+      'scoring_engine.schema_generation', 'search.unified_completion',
+      'platform.integration_test_matrix',
+    ]) {
+      expect(sql).toContain(`('${key}',`);
+    }
+    // The fourteen catalogue keys keep their System Values owner door; the object
+    // keys edit through the one registry write door.
+    expect(sql.split("'admin_save_system_values'").length - 1).toBe(14);
+    expect(sql.split("'admin_save_setting'").length - 1).toBe(4);
+    // Every engine master switch is off by default.
+    for (const group of ['search_engine', 'scoring_engine', 'contract_engine', 'label_engine', 'attachment_engine']) {
+      expect(sql).toContain(`('${group}.enabled', '${group}', 'bool', 'false'::jsonb`);
     }
   });
 
