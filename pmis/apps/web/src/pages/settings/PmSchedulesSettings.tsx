@@ -11,6 +11,7 @@ import { fieldLabel, SitePicker } from "@/components/RegisterFields";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { DateInput } from '@/components/DateInput';
+import { Switch } from '@/components/ui';
 
 const UNITS = ["week", "month"] as const;
 /** Field types a schedule can pre-fill as plain text. */
@@ -108,7 +109,7 @@ export function PmSchedulesSettings() {
                 </button>
               </div>
               <div className="flex flex-wrap items-center gap-3 border-t border-line pt-2 text-sm">
-                <label className="flex items-center gap-2"><input type="checkbox" data-testid={`pm-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />{t("pm.active")}</label>
+                <Switch label={t("pm.active")} data-testid={`pm-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />
                 <span className="text-mute">{regName(g.register_key)}</span>
                 {saved && <button className="btn" data-testid={`pm-create-${g.id}`} disabled={gen.isPending} onClick={() => gen.mutate(g.id, { onSuccess: () => toast(t("pm.created")), onError: (e) => toast(errText(e, t), "err") })}>{t("pm.create_draft")}</button>}
                 <Link className="text-link" to={`/registers/${g.register_key}`} data-testid={`pm-open-${g.id}`}>{t("pm.open_register")}</Link>
