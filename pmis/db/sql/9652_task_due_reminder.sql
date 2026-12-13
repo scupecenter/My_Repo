@@ -1,4 +1,4 @@
--- 9629_task_due_reminder: a direct 'your task is due / overdue' reminder to the task assignee (ball holder).
+-- 9652_task_due_reminder: a direct 'your task is due / overdue' reminder to the task assignee (ball holder).
 --
 -- WHAT WAS MISSING. The verification of 2026-12-11 found: idle_task_alert goes to the Team Leads, SLA escalation
 -- goes to the escalation role, expiry radar covers register-row dates, and the due-date reminders of #1605
@@ -22,13 +22,13 @@
 -- triggers apply the policy, the personal layer and the column fanout to every row the engine writes.
 -- The two kinds also join outbound_event_kinds() (1575), so an outbound destination can listen to them.
 -- Deep link: /tasks/{id} with a #task-due- / #task-overdue- anchor that makes each lead day distinct.
--- Mirror: apps/api/prisma/migrations/9629_task_due_reminder/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/9652_task_due_reminder/migration.sql (byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('tasks.due_reminder', '{"enabled": false, "lead_days": [3, 1, 0], "overdue": true}'::jsonb,
-        'Task due reminder (9629): direct due/overdue notice to the task holder. OFF by default; enabled, lead_days and overdue are edited by a System Admin.', now())
+        'Task due reminder (9652): direct due/overdue notice to the task holder. OFF by default; enabled, lead_days and overdue are edited by a System Admin.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION task_due_notify(p_now timestamptz DEFAULT now()) RETURNS integer
@@ -143,4 +143,4 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('task_due_reminder_applied', 'workflow', NULL, jsonb_build_object('function', 'task_due_notify(timestamptz), definer-owned, pmis_app may execute', 'kinds', 'task_due, task_overdue', 'setting', 'tasks.due_reminder'),
-        'Task due reminder (migration 9629): direct due/overdue notice to the task holder; off by default, notify only.');
+        'Task due reminder (migration 9652): direct due/overdue notice to the task holder; off by default, notify only.');

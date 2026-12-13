@@ -5,7 +5,7 @@ import { makeUser, superDb } from './helpers';
 import { addAssignment, makeSite, makeTask } from './wf-helpers';
 
 /**
- * Migration 9629: the direct task-due reminder. An open task whose due date is within the lead days of the
+ * Migration 9652: the direct task-due reminder. An open task whose due date is within the lead days of the
  * tasks.due_reminder setting writes one `task_due` notice to its holder (ball_in_court_user_id); a past-due task
  * writes one `task_overdue` notice. The tick runs at noon in the test so the 07:00 morning gate always passes and
  * the day it reads is the database day. Every test restores the stored setting and policy.
@@ -64,7 +64,7 @@ afterAll(async () => {
   await db.end();
 });
 
-describe('task due reminder (9629)', () => {
+describe('task due reminder (9652)', () => {
   it('is a registered job tick', () => {
     expect(JOB_REGISTRY_CODES).toContain('task_due');
   });

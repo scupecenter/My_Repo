@@ -1,6 +1,6 @@
 # Task due reminder: a direct 'your task is due / overdue' notice to the assignee
 
-Status (checked against main `53d1efea25`, 2026-12-11): built, migration 9629, PR open (not merged).
+Status (checked against main `53d1efea25`, 2026-12-11): built, migration 9652, PR open (not merged).
 No new N-number: the N-numbers in the original scoping are taken (N-064 email-in, N-065 SSO, N-066
 dashboard, N-068 collapsible groups, N-069 skip-to-content). This spec uses a descriptive slug.
 
@@ -22,7 +22,7 @@ person holding it. This spec builds exactly that, and nothing else.
 
 ## Scope
 
-- One database function `task_due_notify(p_now)` (migration 9629) + byte-identical mirror.
+- One database function `task_due_notify(p_now)` (migration 9652) + byte-identical mirror.
 - Two catalogue kinds, `task_due` (ord 73) and `task_overdue` (ord 74), in `notif_catalogue()` (0145).
 - One scheduler tick `task_due` (hourly) in `job_registry` (1097), `JOB_REGISTRY_CODES`, and
   `jobs.service.ts` (`taskDueReminders()`, called from the hourly policy step after `slaEscalations()`).

@@ -1,3 +1,7 @@
-# 2026-12-13 — Task due reminder migration renumbered 9620 to 9629
+# 2026-12-13 — Task due reminder migration renumbered to 9652
 **Fixed**
-- Migration 9620 collided with the Slack channel migration of #3883 (created first, keeps 9620). The task due reminder migration is now 9629; its mirror, spec, test, HANDOVER and code comments move together. Number 9629 was verified free on main and in open PR titles; 9624 is used on main and 9628 is reserved. The branch was also refounded on current main. No behaviour change; the reminder stays off by default.
+- The task due reminder migration collided at 9629 with the PMO type setting migration of
+  #3865 (created first, keeps 9629). It is now 9652; its mirror, spec, test, HANDOVER and
+  code comments move together. Number 9652 was verified free on main, in the files of
+  recently created open PRs and in open PR titles/bodies (9651 is reserved by #2819).
+  No behaviour change; the reminder stays off by default.

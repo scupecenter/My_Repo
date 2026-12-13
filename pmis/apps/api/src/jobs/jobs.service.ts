@@ -241,7 +241,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // (job_registry code sla_escalation, Settings > Logs > Scheduler, listed there as hourly), idempotent: one notice per person and task, so the daily run writes nothing twice.
     const escalated = await this.slaEscalations();
     if (escalated > 0) result.slaEscalations = escalated;
-    // 9629: the direct due/overdue notice to the task holder runs in this hourly step too. Same pattern as the SLA
+    // 9652: the direct due/overdue notice to the task holder runs in this hourly step too. Same pattern as the SLA
     // escalation above (job_registry code task_due, Settings > Logs > Scheduler, listed there as hourly), idempotent:
     // one notice per person, task and lead day, so the hourly run writes nothing twice.
     const taskDue = await this.taskDueReminders();
@@ -339,7 +339,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  /** 9629: the direct due/overdue notice to the task holder, notify only: one in-app notification per person, task and lead day when an open task is due within the lead days of the tasks.due_reminder setting, and one per person and task when it is past due. A failure is logged and leaves the other steps alone. */
+  /** 9652: the direct due/overdue notice to the task holder, notify only: one in-app notification per person, task and lead day when an open task is due within the lead days of the tasks.due_reminder setting, and one per person and task when it is past due. A failure is logged and leaves the other steps alone. */
   private async taskDueReminders(): Promise<number> {
     if (!(await this.jobEnabled('task_due'))) return 0;
     const run = await this.runs.start('task_due');
