@@ -21261,6 +21261,8 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             version: number;
+            can_edit: boolean;
+        };
         EntityKind: {
             kind: string;
             name_en: string;
