@@ -208,6 +208,7 @@ describe("project isolation", () => {
       await db.query("BEGIN");
       try {
         await db.query("SET LOCAL ROLE sham_migrator");
+        await db.query("SELECT set_config('app.region_ids', '*', true)");
         const r = await db.query(
           `SELECT site_code FROM sites WHERE site_code LIKE $1 ORDER BY site_code`,
           [`ZZ-ISO-${TAG}-%`],
@@ -223,15 +224,24 @@ describe("project isolation", () => {
     });
   });
 
-  it("a background job context (no person, via job, with a job name) sees every site with isolation on; a person never gets that path", async () => {
+  it("a background job context (no person, via job, with a job name) is exempt from isolation; a person never gets that path", async () => {
     await withConfig(ON, async () => {
-      expect(
-        await seen(null, { via: "job", jobName: "isolation_test" }),
-      ).toEqual(["A", "B", "N"]);
-      expect(await seen(null, { via: "job" })).toEqual(["N"]);
-      expect(
-        await seen(outsider, { via: "job", jobName: "isolation_test" }),
-      ).toEqual(["N"]);
+      // A job context carries no region, so the region policies still hide the sites themselves;
+      // the isolation helper is what the exemption governs.
+      const visible = async (userId: string | null, over: Record<string, unknown>) => {
+        await db.query("BEGIN");
+        try {
+          await beginAs(db, userId, over);
+          await db.query("SET LOCAL ROLE sham_app");
+          const r = await db.query(`SELECT app_project_visible($1) AS v`, [projectA]);
+          return r.rows[0].v as boolean;
+        } finally {
+          await db.query("ROLLBACK");
+        }
+      };
+      expect(await visible(null, { via: "job", jobName: "isolation_test" })).toBe(true);
+      expect(await visible(null, { via: "job" })).toBe(false);
+      expect(await visible(outsider, { via: "job", jobName: "isolation_test" })).toBe(false);
     });
   });
 

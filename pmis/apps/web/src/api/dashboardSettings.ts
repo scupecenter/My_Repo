@@ -245,8 +245,8 @@ export const useProgressCurve = (enabled: boolean) =>
   });
 
 /** 0.15.2003 (N-133): the on/off switch of the portfolio rollup (setting dashboard.portfolio). */
-export type PortfolioSettings = S["PortfolioSettings"];
-export type PortfolioSettingsInput = S["PortfolioSettingsInput"];
+type PortfolioSettings = S["PortfolioSettings"];
+type PortfolioSettingsInput = S["PortfolioSettingsInput"];
 
 export const usePortfolioSettings = () =>
   useQuery({
