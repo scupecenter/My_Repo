@@ -251,7 +251,9 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     const cur = await admin.api.call("get", `/pmo/projects/${p1}`);
     expect(cur.status).toBe(200);
     expect((await admin.api.call("put", `/pmo/projects/${p1}`, { reason: REASON, code: "PRJ-1", name_en: "First project", status: "active" }, { "If-Match": '"999"' })).status).toBe(412);
-    expect(codesOf((await admin.api.call("put", `/pmo/projects/${p1}`, { reason: "x", code: "PRJ-1", name_en: "First project", status: "active" }, { "If-Match": cur.headers.etag as string })).body)).toContain("/reason:min_length");
+    const shortReason = await admin.api.call("put", `/pmo/projects/${p1}`, { reason: "x", code: "PRJ-1", name_en: "First project", status: "active" }, { "If-Match": cur.body.row_version != null ? `"${cur.body.row_version}"` : (cur.headers.etag as string) });
+    expect(shortReason.status).toBe(422);
+    expect(codesOf(shortReason.body)).toContain("/reason:too_small");
   });
 
   it("portfolio operator manages only the own portfolio within the settings; a plain member reads and cannot edit site records", async () => {
