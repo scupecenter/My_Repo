@@ -52,3 +52,34 @@ BEGIN
       FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE CASCADE;
   END IF;
 END $$;
+
+-- Data reset coverage (0152): business cases and PIR records are operational records, deleted with
+-- the sites part (docs/ops/data-reset.md already lists pmo_business_cases as DELETE).
+-- data_reset_plan() and data_reset_core are patched in place, once, and raise
+-- when their anchor is gone (the 9669 pattern).
+DO $$
+DECLARE def text; anchor text := '(''plan_freeze_rows'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_business_cases''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the plan_freeze_rows anchor was not found'; END IF;
+    def := replace(def, anchor, anchor || ', (''pmo_business_cases'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')');
+    EXECUTE def;
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; marker text := '''plan_freeze_rows'', ''plan_freezes'','; hit int := 0;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position(marker IN def) > 0 THEN
+      hit := hit + 1;
+      IF position('pmo_business_cases' IN def) = 0 THEN
+        EXECUTE regexp_replace(def, marker, '''pmo_business_cases'', ' || marker);
+      END IF;
+    END IF;
+  END LOOP;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: the plan_freeze_rows entry was not found'; END IF;
+END $$;
+
+GRANT SELECT, DELETE ON public.pmo_business_cases TO pmis_reset_owner;
