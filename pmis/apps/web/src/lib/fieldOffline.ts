@@ -2,6 +2,12 @@ import { ApiError, api, type RequestOptions } from '@/api/client';
 import type { RegisterRecordInput, RegisterRecordPatch } from '@/api/types';
 import { OFFLINE_KINDS, type FieldAction, type FieldActionKind } from './fieldOutbox';
 import { outcomeOfError, registerFieldSender, type Sender, type SendOutcome } from './fieldSync';
+import {
+  planOfflineConflictRecovery,
+  type FieldValues,
+  type OfflineConflictRecoverySettings,
+  type OfflineRecoveryPlan,
+} from './offlineConflictRecovery';
 
 /**
  * FT-01: offline register-record entry + task completion (features best-practice review §FT-01). The three outbox kinds, sent through the
@@ -102,6 +108,16 @@ export const createFieldOfflineSenders = (client: FieldOfflineClient = api): Rec
   record_edit: recordEdit(client),
   task_complete: taskComplete(client),
 });
+
+/** The field-level recovery plan for a queued edit whose server version moved on (off by
+ *  default: manual review, exactly as the senders above behave). Nothing is overwritten here;
+ *  an auto-merged plan only rebases non-overlapping fields for a fresh send. */
+export const planRecordEditRecovery = (
+  settings: Partial<OfflineConflictRecoverySettings> | null | undefined,
+  base: FieldValues,
+  local: FieldValues,
+  server: FieldValues,
+): OfflineRecoveryPlan => planOfflineConflictRecovery(settings, base, local, server);
 
 /** Registers the three FT-01 senders with the outbox (a later registration replaces them, as with any kind). */
 export const registerFieldOfflineSenders = (client: FieldOfflineClient = api): void => {
