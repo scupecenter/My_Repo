@@ -507,7 +507,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     const areas = await admin.api.call("get", "/pmo/approval-areas");
     expect(areas.status).toBe(200);
     expect((areas.body.areas as unknown[]).length).toBe(20);
-    expect((areas.body.pmo_areas as { key: string }[]).map((x) => x.key).sort()).toEqual(["pmo_allocation", "pmo_contract", "pmo_demand", "pmo_stage_gate"]);
+    expect((areas.body.pmo_areas as { key: string }[]).map((x) => x.key).sort()).toEqual(["allocation", "change_control", "contract_amendment", "funding", "pmo_stage_gate"]);
 
     const quorum = await admin.api.call("get", `/pmo/demands/${d2}/funding-quorum`);
     expect(quorum.status).toBe(200);

@@ -69,15 +69,10 @@ CREATE TABLE IF NOT EXISTS public.pmo_ticks (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
--- Ticks register into the ONE scheduler (job_registry, 1097): pmo_ticks is per-tick config/journal,
--- the loop switch is job_registry.is_active for code pmo_ticks.
-DO $g$ BEGIN
-  IF to_regclass('public.job_registry') IS NOT NULL THEN
-    INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active)
-    VALUES ('pmo_ticks','PMO scheduled ticks','مهام مكتب إدارة المشاريع','daily',false)
-    ON CONFLICT (code) DO NOTHING;
-  END IF;
-EXCEPTION WHEN OTHERS THEN NULL; END $g$;
+-- The ONE scheduler registry (job_registry) registers the pmo_ticks loop once, in the engine
+-- carrier (#4026, migration 9920, is_active=false); this carrier keeps only the per-tick
+-- config/journal below and does not register the loop again (P0-5, no duplicate registration).
+-- Every tick here is OFF when seeded, so nothing runs before an admin switches both on.
 INSERT INTO public.pmo_ticks (code, name_en, name_ar) VALUES
   ('risk_snapshot', 'Risk snapshot', 'لقطة المخاطر'),
   ('contract_expiry', 'Contract expiry', 'انتهاء العقود'),

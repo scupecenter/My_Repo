@@ -26,40 +26,39 @@
 
 SELECT set_config('app.region_ids', '*', true);
 
-CREATE OR REPLACE FUNCTION approval_areas() RETURNS jsonb
-LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_array(
-    jsonb_build_object('key', 'workflow_task',      'table', 'workflow_steps',          'state_col', 'action',          'kind', 'level',  'name_en', 'Workflow tasks',            'name_ar', 'مهام سير العمل'),
-    jsonb_build_object('key', 'register_record',    'table', 'register_records',        'state_col', 'state',           'kind', 'level',  'name_en', 'Register records',         'name_ar', 'سجلات السجلات'),
-    jsonb_build_object('key', 'snag',               'table', 'snags',                   'state_col', 'status',          'kind', 'level',  'name_en', 'Snags',                     'name_ar', 'الملاحظات'),
-    jsonb_build_object('key', 'snag_evidence',      'table', 'snag_photos',             'state_col', 'evidence_status', 'kind', 'single', 'name_en', 'Snag evidence',             'name_ar', 'أدلة الملاحظات'),
-    jsonb_build_object('key', 'document_slot',      'table', 'document_slots',          'state_col', 'status',          'kind', 'single', 'name_en', 'Document slots',            'name_ar', 'مستندات'),
-    jsonb_build_object('key', 'site_draft',         'table', 'site_drafts',             'state_col', 'status',          'kind', 'single', 'name_en', 'Site drafts',               'name_ar', 'مسودات المواقع'),
-    jsonb_build_object('key', 'form_template',      'table', 'library_form_templates',  'state_col', 'status',          'kind', 'single', 'name_en', 'Library form templates',    'name_ar', 'قوالب النماذج'),
-    jsonb_build_object('key', 'data_reset',         'table', 'data_reset_requests',     'state_col', 'status',          'kind', 'single', 'name_en', 'Data reset requests',       'name_ar', 'طلبات إعادة ضبط البيانات'),
-    jsonb_build_object('key', 'access_request',     'table', 'access_requests',         'state_col', 'status',          'kind', 'single', 'name_en', 'Access requests',           'name_ar', 'طلبات الوصول'),
-    jsonb_build_object('key', 'delay_period',       'table', 'task_delay_periods',      'state_col', 'status',          'kind', 'single', 'name_en', 'Delay periods',             'name_ar', 'فترات التأخير'),
-    jsonb_build_object('key', 'structure_proposal', 'table', 'structure_proposals',     'state_col', 'status',          'kind', 'single', 'name_en', 'Structure proposals',       'name_ar', 'مقترحات الهيكل'),
-    jsonb_build_object('key', 'import_intake',      'table', 'intake_staged',           'state_col', 'status',          'kind', 'single', 'name_en', 'Master import intake',      'name_ar', 'استلام الاستيراد'),
-    jsonb_build_object('key', 'import_batch',       'table', 'import_batches',          'state_col', 'status',          'kind', 'level',  'name_en', 'Template import batches',   'name_ar', 'دفعات استيراد القوالب'),
-    jsonb_build_object('key', 'email_change',       'table', 'email_change_requests',   'state_col', 'status',          'kind', 'single', 'name_en', 'Email change requests',     'name_ar', 'طلبات تغيير البريد'),
-    jsonb_build_object('key', 'phone_change',       'table', 'phone_change_requests',   'state_col', 'status',          'kind', 'single', 'name_en', 'Phone change requests',     'name_ar', 'طلبات تغيير الهاتف'),
-    jsonb_build_object('key', 'admin_override',     'table', 'admin_overrides',         'state_col', 'kind',            'kind', 'bypass', 'name_en', 'Direct and historical approval', 'name_ar', 'الاعتماد المباشر والتاريخي'),
-    jsonb_build_object('key', 'pmo_demand',         'table',             'state_col', 'status',          'kind', 'level',  'name_en', 'PMO demands',               'name_ar', 'طلبات مكتب إدارة المشاريع'),
-    jsonb_build_object('key', 'pmo_stage_gate',     'table','state_col', 'decision',        'kind', 'single', 'name_en', 'PMO stage gates',           'name_ar', 'بوابات مراحل مكتب إدارة المشاريع'),
-    jsonb_build_object('key', 'pmo_allocation',     'table',         'state_col', 'status',          'kind', 'single', 'name_en', 'PMO allocations',           'name_ar', 'تخصيصات مكتب إدارة المشاريع'),
-    jsonb_build_object('key', 'pmo_contract',       'table',           'state_col', 'state',           'kind', 'single', 'name_en', 'PMO contracts',             'name_ar', 'عقود مكتب إدارة المشاريع')
-  )
-$$;
-
--- The four PMO areas, for the API read. approval_areas() itself stays revoked from pmis_app,
--- exactly as #1948 grants it; this SECURITY DEFINER wrapper is the API's read door.
+-- approval_areas() is owned by the one approval engine (#4026, migration 9920): this carrier does
+-- not redefine the catalogue. It attaches its decision tables to the engine below.
+-- The PMO areas, for the API read. approval_areas() itself stays revoked from pmis_app; this
+-- SECURITY DEFINER wrapper is the API's read door. Before the engine carrier merges it answers
+-- the PMO area keys with engine='unavailable_until_4026' instead of failing.
 CREATE OR REPLACE FUNCTION public.pmo_approval_areas_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('areas', public.approval_areas(),
-    'pmo_areas', (SELECT jsonb_agg(e) FROM jsonb_array_elements(public.approval_areas()) e
-                  WHERE e ->> 'key' LIKE 'pmo\_%'))
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE areas jsonb;
+BEGIN
+  IF to_regproc('public.approval_areas()') IS NULL THEN
+    RETURN jsonb_build_object('engine', 'unavailable_until_4026', 'areas', '[]'::jsonb,
+      'pmo_areas', jsonb_build_array(
+        jsonb_build_object('key', 'pmo_stage_gate'), jsonb_build_object('key', 'funding'),
+        jsonb_build_object('key', 'allocation'), jsonb_build_object('key', 'contract_amendment'),
+        jsonb_build_object('key', 'change_control')));
+  END IF;
+  EXECUTE 'SELECT public.approval_areas()' INTO areas;
+  RETURN jsonb_build_object('engine', 'attached', 'areas', areas,
+    'pmo_areas', (SELECT coalesce(jsonb_agg(e), '[]'::jsonb) FROM jsonb_array_elements(areas) e
+                  WHERE e ->> 'key' IN ('pmo_stage_gate', 'funding', 'allocation', 'contract_amendment', 'change_control')));
+END $$;
+
+-- Attach this carrier's decision tables to the one approval engine (P0-5): stage-gate decisions,
+-- funding demands and allocations record through approval_decisions and appear in the one inbox.
+-- Idempotent and guarded: before #4026 merges this is a no-op, and #4026's own attach pass covers
+-- tables that already exist when it lands.
+DO $g$ BEGIN
+  IF to_regproc('public.approval_engine_attach(text)') IS NOT NULL THEN
+    PERFORM public.approval_engine_attach('pmo_stage_gate');
+    PERFORM public.approval_engine_attach('funding');
+    PERFORM public.approval_engine_attach('allocation');
+  END IF;
+EXCEPTION WHEN OTHERS THEN RAISE WARNING 'approval engine attach (9676) skipped: %', SQLERRM; END $g$;
 
 -- Evaluates the pmo_demand quorum for one demand through the quorum engine (9120). may_fund is
 -- true when the quorum approved OR when no policy is attached (an unattached area is not
@@ -116,7 +115,7 @@ DO $g$ BEGIN IF to_regclass('public.pmo_demands') IS NOT NULL THEN EXECUTE 'CREA
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['approval_areas()', 'pmo_approval_areas_json()', 'pmo_funding_quorum_check(uuid)',
+  FOREACH f IN ARRAY ARRAY['pmo_approval_areas_json()', 'pmo_funding_quorum_check(uuid)',
     'pmo_funding_deciders(uuid)', 'pmo_demand_funding_guard()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -126,12 +125,11 @@ BEGIN
     GRANT EXECUTE ON FUNCTION pmo_approval_areas_json() TO pmis_app;
     GRANT EXECUTE ON FUNCTION pmo_funding_quorum_check(uuid) TO pmis_app;
     GRANT EXECUTE ON FUNCTION pmo_funding_deciders(uuid) TO pmis_app;
-    REVOKE ALL ON FUNCTION approval_areas() FROM pmis_app;
   END IF;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_path_approval_areas_applied', 'workflow', NULL,
-        jsonb_build_object('areas', jsonb_build_array('pmo_demand', 'pmo_stage_gate', 'pmo_allocation', 'pmo_contract'),
+        jsonb_build_object('areas', jsonb_build_array('pmo_stage_gate', 'funding', 'allocation', 'contract_amendment', 'change_control'),
           'doors', jsonb_build_array('pmo_approval_areas_json', 'pmo_funding_quorum_check', 'pmo_funding_deciders')),
         'PMO path: the four PMO decision areas in approval_areas(), with funding quorum checks that respect type rights (migration 9676).');
