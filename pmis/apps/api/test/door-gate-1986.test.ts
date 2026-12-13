@@ -34,6 +34,16 @@ describe('door rule gates (PR 1986)', () => {
     expect(s).toContain('REVOKE ALL ON FUNCTION public.ask_alert_digest(integer) FROM PUBLIC');
     expect(s).toContain('GRANT EXECUTE ON FUNCTION public.ask_alert_digest(integer) TO pmis_app');
   });
+  it('ask complete (9939) doors are gated, mirror identical, experience validated', () => {
+    const s = sqlOf('9939_ask_complete.sql');
+    expect(mirrorOf('9939_ask_complete')).toBe(s);
+    expect(fn(s, 'ask_features')).toContain(READER);
+    expect(s).toContain("'experience'");
+    expect(s).toContain("'writing'");
+    expect(s).toContain("'voice'");
+    expect(s).toContain('settings_registry');
+    expect(s).toContain('ask_saved_chats');
+  });
   it('ask_questions_today (3210 cap door) is actor-gated, mirror identical', () => {
     const s = sqlOf('3210_ask.sql');
     expect(fn(s, 'ask_questions_today')).toContain(ACTOR);

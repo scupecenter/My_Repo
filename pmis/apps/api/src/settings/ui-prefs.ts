@@ -17,6 +17,8 @@ export const UI_PREF_OPTIONS = {
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings shows every tab (advanced, today) or hides the rarely used ones (basic)
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel
+  show_confirmations: ['on', 'off'], // 9641: confirmation dialogs shown (on) or skipped for bulk actions (off)
+  confirm_countdown: ['0', '3', '5', '8', '10', '15', '30'], // 9641: seconds the submit button of a destructive confirmation waits (0 = no delay)
 } as const;
 
 export type UiPrefKey = keyof typeof UI_PREF_OPTIONS;
@@ -36,6 +38,8 @@ export const uiPrefsSchema = z.object({
   inbox_anchor: z.enum(UI_PREF_OPTIONS.inbox_anchor).optional(),
   more_menu: z.enum(UI_PREF_OPTIONS.more_menu).optional(),
   settings_mode: z.enum(UI_PREF_OPTIONS.settings_mode).optional(),
+  show_confirmations: z.enum(UI_PREF_OPTIONS.show_confirmations).optional(),
+  confirm_countdown: z.enum(UI_PREF_OPTIONS.confirm_countdown).optional(),
 }).strict();
 
 /**
@@ -63,6 +67,14 @@ export const uiNavSchema = z.object({
 }).strict();
 export type UiNav = z.infer<typeof uiNavSchema>;
 
-/** PATCH /me/profile ui_prefs: the appearance dimensions plus the personal sidebar (never an organization default). */
-export const profileUiPrefsSchema = uiPrefsSchema.extend({ sidebar: uiNavSchema.optional() }).strict();
+/** 8072: the personal connect preferences (the presence visibility override), never an organization default. Mirrors ui_connect_check().
+ * 8074: preview_images (the reader's image switch) and dismissed_previews (the reader's per-card dismissals) join it. */
+const connectUiPrefsSchema = z.object({
+  presence_visibility: z.enum(['everyone', 'organization', 'nobody']).optional(),
+  preview_images: z.boolean().optional(),
+  dismissed_previews: z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(200).optional(),
+}).strict();
+
+/** PATCH /me/profile ui_prefs: the appearance dimensions plus the personal sidebar and connect preferences (never organization defaults). */
+export const profileUiPrefsSchema = uiPrefsSchema.extend({ sidebar: uiNavSchema.optional(), connect: connectUiPrefsSchema.optional() }).strict();
 export type ProfileUiPrefs = z.infer<typeof profileUiPrefsSchema>;

@@ -22,15 +22,41 @@ import {
   researchPlan, type AskExtensions,
 } from './ask-extensions';
 import { createHash, randomBytes } from 'node:crypto';
-import { citationsOf, loadAiInterface, redactSensitive, sourcesOf, verifyCitations, type AskSource } from './ai-interface';
+import { citationsOf, loadAiInterface, redactSensitive, sourcesOf, verifyCitations, type AiInterface, type AskSource } from './ai-interface';
+import {
+  clarificationFor, isFollowUp, queryPlan, quickActions, stateOf, tableAndChart,
+  type AskContext, type AskState, type AskTurn,
+} from './ask-bundle';
+import { normalizeExperience } from './ask-extensions';
 
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;
 
 export const ASK_MAX_QUESTION_CHARS = 2000;
+const askContextSchema = z.object({
+  surface: z.string().min(1).max(40).optional(),
+  screen: z.string().min(1).max(120).optional(),
+  entity: z.object({ kind: z.string().min(1).max(60), id: z.string().min(1).max(64), label: z.string().max(300).optional() }).strict().optional(),
+  selection: z.array(z.object({ kind: z.string().min(1).max(60), id: z.string().min(1).max(64), label: z.string().max(300).optional() }).strict()).max(500).optional(),
+  filters: z.record(z.string().max(60), z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).optional(),
+  period: z.string().max(60).optional(),
+  locale: z.string().max(10).optional(),
+}).strict();
+const askStateSchema = z.object({
+  engine: z.string().min(1).max(40),
+  term: z.string().max(300).nullish(),
+  screen: z.string().max(120).optional(),
+  period: z.string().max(60).nullish(),
+  filters: z.record(z.string().max(60), z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).optional(),
+  selection_count: z.number().int().min(0).max(100000),
+  surface: z.string().max(40).nullish(),
+}).strict();
 const askSchema = z
   .object({
     question: z.string().trim().min(2).max(ASK_MAX_QUESTION_CHARS),
+    context: askContextSchema.optional(),
+    history: z.array(z.object({ role: z.enum(['question', 'answer']), text: z.string().max(8000) }).strict()).max(40).optional(),
+    state: askStateSchema.optional(),
     records: z.array(z.object({ kind: z.string().min(1).max(60), id: z.string().min(1).max(64) }).strict()).min(1).max(10000).optional(),
     confirmed: z.object({ screen: z.enum(['sites']), filter: z.object({ op: z.enum(['and', 'or']), items: z.array(z.unknown()).min(1).max(10) }).strict(), note: z.string().max(300).optional() }).strict().optional(),
   })
@@ -54,6 +80,13 @@ const saveSchema = z
       glossary: z.object({ enabled: z.boolean(), version: z.number().int().min(1).max(100000), custom_terms: z.array(z.object({ term: z.string().min(1).max(80), ar: z.string().min(1).max(300), en: z.string().min(1).max(300), synonyms: z.array(z.string().min(1).max(80)).max(10).optional() }).strict()).max(500) }).strict(),
       save_share: z.object({ enabled: z.boolean(), allow_share: z.boolean(), allow_external_share: z.boolean(), retention_days: z.number().int().min(1).max(3650), share_expiry_days: z.number().int().min(1).max(3650), max_shares_per_chat: z.number().int().min(1).max(200) }).strict(),
       research: z.object({ enabled: z.boolean(), max_subquestions: z.number().int().min(1).max(10), require_sources: z.boolean(), allow_external: z.boolean(), max_sources: z.number().int().min(1).max(200) }).strict(),
+      writing: z.object({ enabled: z.boolean(), modes: z.array(z.enum(['draft', 'rewrite', 'summarize', 'translate'])).min(1).max(4), max_chars: z.number().int().min(100).max(100000) }).strict(),
+      voice: z.object({ enabled: z.boolean(), input: z.boolean(), output: z.boolean() }).strict(),
+    }).strict().optional(),
+    experience: z.object({
+      header: z.boolean(), command_palette: z.boolean(), contextual: z.boolean(), connect: z.boolean(),
+      reports: z.boolean(), records: z.boolean(), tables: z.boolean(), centres: z.boolean(),
+      mobile_entry: z.boolean(), quick_actions: z.boolean(), feedback: z.boolean(),
     }).strict().optional(),
     reason: z.string().min(3).max(500),
   })
@@ -108,6 +141,7 @@ export class AskService {
       require_citations: f.require_citations !== false,
       answer_language: String(f.answer_language ?? 'auto'),
       extensions: normalizeExtensions(f.extensions),
+      experience: normalizeExperience(f.experience),
     };
   }
 
@@ -146,20 +180,112 @@ export class AskService {
     }
   }
 
+
+  /**
+   * The caller-scoped record reader behind the one AiInterface: global search
+   * as the asker (module + region scope and RLS apply), anchored to the
+   * selected/context records when given. A record the search cannot see is
+   * not read and can never be cited.
+   */
+  private async ai(auth: AuthContext): Promise<AiInterface | null> {
+    return loadAiInterface(this.moduleRef, async (anchors, question, capOverride) => {
+      const cap = Math.min(50, Math.max(1, capOverride ?? 20));
+      const terms = [...(anchors ?? []).map((a) => a.id), question].join(' ').trim().slice(0, 100);
+      if (terms.length < 2) return { records: [], max_records: cap };
+      const r = await this.search.search(auth, { q: terms, limit: '10' } as Query);
+      const wanted = new Set((anchors ?? []).map((a) => a.id));
+      const records = r.groups.flatMap((g) =>
+        g.items
+          .filter((h) => wanted.size === 0 || wanted.has(h.id) || [...wanted].some((id) => h.href.includes(id)))
+          .map((h) => ({
+            kind: String(g.type),
+            id: h.id,
+            display: h.title,
+            fields: [
+              ...(h.subtitle ? [{ code: 'subtitle', value: h.subtitle }] : []),
+              { code: 'href', value: h.href },
+            ],
+          })),
+      ).slice(0, cap);
+      return { records, max_records: cap };
+    });
+  }
+
+  /** The one result bundle (9939) every surface renders from the same answer. */
+  private bundle(
+    engine: string,
+    question: string,
+    out: Json,
+    f: Json,
+    context: AskContext | null,
+    narrative: string | null,
+    pending = false,
+  ): Json {
+    const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en';
+    const { table, chart } = tableAndChart(engine, out);
+    const ext = normalizeExtensions(f.extensions) as unknown as Record<string, { enabled?: boolean }>;
+    const experience = normalizeExperience(f.experience);
+    return {
+      narrative,
+      table,
+      chart,
+      query_plan: queryPlan(engine, question, context, pending) as unknown as Json,
+      preview: pending
+        ? { kind: 'query', requires_confirmation: true, generated: (out.generated as Json | undefined) ?? null }
+        : { kind: 'answer', requires_confirmation: false },
+      quick_actions: experience.quick_actions ? (quickActions(engine, ext, lang) as unknown as Json[]) : [],
+      followups: experience.quick_actions
+        ? (quickActions(engine, {}, lang).filter((a) => a.kind === 'follow_up') as unknown as Json[])
+        : [],
+      context: (context ?? null) as unknown as Json,
+      state: stateOf(engine, context, typeof out.term === 'string' ? out.term : null) as unknown as Json,
+    };
+  }
+
   async ask(auth: AuthContext, raw: unknown): Promise<Json> {
     const f = await this.open();
-    const { question, confirmed, records } = parse(askSchema, raw);
+    const { question, confirmed, records, context, history, state } = parse(askSchema, raw);
     this.checkQuestionCap(f, question);
     await this.checkDailyCap(f);
-    // Anchored ("Ask about this record") and surface questions take the one answer path below.
-    if (records?.length) {
-      const a = await this.answerQuestion(auth, { question, records }, f);
-      return { engine: a.engine, resolved: { engine: a.engine }, confirm_query: f.confirm_query !== false, text: a.text, sources: a.sources, citations: a.citations, caps: a.caps, id: a.id };
+    const ctx: AskContext | null = context ?? null;
+    // Selection/context records anchor the question ("Ask about the selected").
+    const anchors = records?.length
+      ? records
+      : ctx?.selection?.length
+        ? ctx.selection.map((r) => ({ kind: r.kind, id: r.id }))
+        : ctx?.entity
+          ? [{ kind: ctx.entity.kind, id: ctx.entity.id }]
+          : undefined;
+    // Clarification instead of guessing, before any execution or model call.
+    const intent0 = resolveAsk(question);
+    const clarification = confirmed ? { needed: false, options: [] } : clarificationFor(question, intent0.engine, (state as AskState | undefined) ?? null, ctx);
+    if (clarification.needed) {
+      await this.syslog.write('info', 'ask_clarification', { reason: clarification.reason, surface: ctx?.surface ?? null }, auth.user.id);
+      return {
+        engine: 'clarification', resolved: { engine: 'clarification' }, confirm_query: f.confirm_query !== false,
+        clarification: clarification as unknown as Json,
+        ...this.bundle('clarification', question, {}, f, ctx, null),
+      };
     }
-    const intent = resolveAsk(question);
+    // Anchored ("Ask about this record") and surface questions take the one answer path below.
+    if (anchors?.length && !confirmed) {
+      const a = await this.answerQuestion(auth, { question, records: anchors, context: ctx, history }, f);
+      return {
+        engine: a.engine, resolved: { engine: a.engine }, confirm_query: f.confirm_query !== false,
+        text: a.text, sources: a.sources, citations: a.citations, caps: a.caps, id: a.id,
+        ...this.bundle(a.engine, question, {}, f, ctx, a.text),
+      };
+    }
+    // A follow-up with visible state re-runs that engine with the new wording
+    // appended, so filters/selection/period carry over instead of resetting.
+    const effective = isFollowUp(question) && state && history?.length
+      ? `${history.filter((h) => h.role === 'question').at(-1)?.text ?? ''} ${question}`.trim()
+      : question;
+    const intent = resolveAsk(effective);
     // 3220: with the local-model tier on, an unrecognised question (and any `confirmed` echo) takes the model path.
     if (f.tier === 'local_model' && (confirmed !== undefined || intent.engine === 'none')) {
-      return this.askModel(auth, f as Json & { tier: 'local_model' }, question, confirmed);
+      const m = await this.askModel(auth, f as Json & { tier: 'local_model' }, question, confirmed);
+      return { ...m, ...this.bundle(String(m.engine ?? 'model'), question, m, f, ctx, typeof m.text === 'string' ? m.text : null, m.pending === true) };
     }
     const out = await this.execute(auth, intent);
     const counts = {
@@ -172,7 +298,12 @@ export class AskService {
     // One ask_query audit row per answered question (the daily-cap counter); the question text and
     // resolved params are recorded only while audit_all is on.
     await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: intent.engine, params: this.paramsOf(intent), question, ...counts } : { engine: intent.engine }, auth.user.id);
-    return { engine: intent.engine, resolved: { engine: intent.engine, ...this.paramsOf(intent) }, confirm_query: f.confirm_query !== false, ...out };
+    const narrative = this.renderDeterministic(intent.engine, out, f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en');
+    return {
+      engine: intent.engine, resolved: { engine: intent.engine, ...this.paramsOf(intent) },
+      confirm_query: f.confirm_query !== false, text: narrative, ...out,
+      ...this.bundle(intent.engine, question, out, f, ctx, narrative),
+    };
   }
 
   private paramsOf(intent: AskIntent): Json {
@@ -190,7 +321,7 @@ export class AskService {
       gen = confirmed;
     } else {
       // 3240: local_model via AI only -- provider/key/egress/DLP/governance/audit are AI's.
-      const ai = await loadAiInterface(this.moduleRef);
+      const ai = await this.ai(auth);
       if (!ai) throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine is not available for the local-model tier.' });
       const desc = (await this.filters.describe('sites')) as { items: { key: string; type: string; label_en: string }[] };
       const fields = desc.items.filter((x) => !/^[fc]:/.test(x.key)).map((x) => ({ key: x.key, type: x.type, label_en: x.label_en }));
@@ -313,9 +444,14 @@ export class AskService {
    */
   async answerQuestion(
     auth: AuthContext,
-    input: { question: string; records?: { kind: string; id: string }[] },
+    input: {
+      question: string;
+      records?: { kind: string; id: string }[];
+      context?: AskContext | null;
+      history?: AskTurn[];
+    },
     knownFeatures?: Json,
-  ): Promise<{ id: string; text: string; sources: AskSource[]; citations: { href: string; label: string }[]; engine: string; caps: { max_question_chars: number; daily_questions_per_user: number } }> {
+  ): Promise<{ id: string; text: string; sources: AskSource[]; citations: { href: string; label: string }[]; engine: string; caps: { max_question_chars: number; daily_questions_per_user: number }; bundle: Json }> {
     const f = knownFeatures ?? (await this.open());
     const question = input.question.trim();
     this.checkQuestionCap(f, question);
@@ -336,15 +472,15 @@ export class AskService {
       const sources = [...sample, ...links];
       const text = this.renderDeterministic(intent.engine, out, lang);
       await audit(intent.engine, sources.length);
-      return { id: `ask-${intent.engine}`, text, sources, citations: citationsOf(sources), engine: intent.engine, caps };
+      return { id: `ask-${intent.engine}`, text, sources, citations: citationsOf(sources), engine: intent.engine, caps, bundle: this.bundle(intent.engine, question, out, f, input.context ?? null, text) };
     }
-    const ai = await loadAiInterface(this.moduleRef);
+    const ai = await this.ai(auth);
     if (!ai) {
       const text = lang === 'ar'
         ? 'لا توجد إجابة موثقة: محرك الذكاء الاصطناعي غير متاح حالياً، ولم تُقرأ سجلات لهذا السؤال.'
         : 'No sourced answer: the AI engine is not available, and no records were read for this question.';
       await audit('none', 0);
-      return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps };
+      return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps, bundle: this.bundle('none', question, {}, f, input.context ?? null, text) };
     }
     const cfg = await ai.askSettings();
     if (!cfg.allow_unanchored && !input.records?.length) {
@@ -358,7 +494,7 @@ export class AskService {
         ? 'لم تُقرأ سجلات مطابقة لهذا السؤال ضمن صلاحياتك، فلا توجد إجابة موثقة.'
         : 'No matching records were read within your permissions, so there is no sourced answer.';
       await audit('ai', 0);
-      return { id: 'ask-none', text, sources: [], citations: [], engine: 'ai', caps };
+      return { id: 'ask-none', text, sources: [], citations: [], engine: 'ai', caps, bundle: this.bundle('ai', question, {}, f, input.context ?? null, text) };
     }
     const lines = [
       'You answer a question inside a project management system. Answer from the records below only; when they do not hold the answer, say so plainly. Do not invent facts.',
@@ -376,6 +512,12 @@ export class AskService {
       lines.push(`Record ${r.kind} "${redactSensitive(r.display)}" (id ${r.id}):`);
       for (const field of r.fields) lines.push(`- ${field.code}: ${redactSensitive(String(field.value ?? ''))}`);
     }
+    if (input.context?.surface || input.context?.screen) {
+      lines.push(`Surface context (visible to the user, grants nothing): ${input.context.surface ?? ''} ${input.context.screen ?? ''}`.trim());
+    }
+    for (const turn of (input.history ?? []).slice(-10)) {
+      lines.push(`${turn.role === 'question' ? 'Earlier question' : 'Earlier answer'}: ${redactSensitive(turn.text.slice(0, 2000))}`);
+    }
     lines.push(`Question: ${redactSensitive(question)}`);
     const reply = await ai.runFeature('ask', lines.join('\n'));
     // Server citation verification is unconditional (8308): a citation naming a record that was
@@ -384,7 +526,8 @@ export class AskService {
     const v = verifyCitations(reply.text, sources);
     const citedSources = sources.filter((s) => v.cited.includes(`${s.entity}:${s.id}`));
     await audit('ai', citedSources.length);
-    return { id: reply.id, text: v.text.slice(0, cfg.max_answer_chars), sources: citedSources, citations: citationsOf(citedSources), engine: 'ai', caps };
+    const text = v.text.slice(0, cfg.max_answer_chars);
+    return { id: reply.id, text, sources: citedSources, citations: citationsOf(citedSources), engine: 'ai', caps, bundle: this.bundle('ai', question, {}, f, input.context ?? null, text) };
   }
 
   private renderDeterministic(engine: string, out: Json, lang: 'ar' | 'en'): string {
@@ -439,7 +582,7 @@ export class AskService {
   async extension(auth: AuthContext, raw: unknown): Promise<Json> {
     const f = await this.open();
     const b = parse(z.object({
-      action: z.enum(['multi_step', 'research', 'compare', 'report_from_chat', 'convert', 'glossary', 'save_share']),
+      action: z.enum(['multi_step', 'research', 'compare', 'report_from_chat', 'convert', 'glossary', 'save_share', 'writing', 'feedback']),
       question: z.string().trim().min(2).max(ASK_MAX_QUESTION_CHARS).optional(),
       answer: z.string().max(50000).optional(),
       title: z.string().trim().max(200).optional(),
@@ -460,6 +603,13 @@ export class AskService {
       conversation_id: z.string().max(120).optional(),
       existing_titles: z.array(z.string().max(200)).max(100).optional(),
       import_text: z.string().max(100000).optional(),
+      mode: z.enum(['draft', 'rewrite', 'summarize', 'translate']).optional(),
+      text: z.string().max(100000).optional(),
+      tone: z.string().max(60).optional(),
+      target_language: z.enum(['ar', 'en']).optional(),
+      rating: z.enum(['up', 'down']).optional(),
+      feedback_reason: z.string().max(500).optional(),
+      request_id: z.string().max(120).optional(),
       items: z.array(z.object({
         label: z.string().min(1).max(120),
         fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
@@ -468,7 +618,12 @@ export class AskService {
       }).strict()).max(10).optional(),
       sources: z.array(z.object({ entity: z.string().max(60), id: z.string().max(64), display: z.string().max(300), href: z.string().max(500).optional() }).strict()).max(50).optional(),
     }).strict(), raw);
-    const ext = this.extensionGate(f, b.action);
+    const ext = b.action === 'feedback'
+      ? normalizeExtensions(f.extensions)
+      : this.extensionGate(f, b.action);
+    if (b.action === 'feedback' && !normalizeExperience(f.experience).feedback) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Ask feedback is off in settings.' });
+    }
     const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(b.question ?? '')) ? 'ar' : 'en';
     const needQuestion = () => {
       if (!b.question) throw new ProblemException(422, 'validation_failed', { detail: 'A question is required for this extension.' });
@@ -476,7 +631,40 @@ export class AskService {
       return b.question;
     };
     let out: Json;
-    if (b.action === 'glossary') {
+    if (b.action === 'feedback') {
+      if (!b.rating) throw new ProblemException(422, 'validation_failed', { detail: 'A rating is required.' });
+      await this.syslog.write('info', 'ask_feedback', {
+        rating: b.rating, reason: b.feedback_reason ?? null, request_id: b.request_id ?? null,
+      }, auth.user.id);
+      out = { action: b.action, recorded: true };
+    } else if (b.action === 'writing') {
+      // Writing (AI-13): always a draft for human review, through the one
+      // AiInterface (draft_text/summarize); never sent, published or saved
+      // over an original by Ask. Unavailable AI is said plainly, with the
+      // original text returned unchanged as the draft.
+      const mode = b.mode ?? 'draft';
+      if (!ext.writing.modes.includes(mode)) {
+        throw new ProblemException(422, 'validation_failed', { detail: `Writing mode ${mode} is not enabled.` });
+      }
+      const source = (b.text ?? b.answer ?? '').slice(0, ext.writing.max_chars);
+      const instruction = b.question?.trim() ?? '';
+      if (mode !== 'draft' && !source) throw new ProblemException(422, 'validation_failed', { detail: 'Text is required for this writing mode.' });
+      if (mode === 'draft' && !instruction) throw new ProblemException(422, 'validation_failed', { detail: 'An instruction is required to draft.' });
+      const ai = await this.ai(auth);
+      if (!ai) {
+        out = { action: b.action, mode, status: 'ai_unavailable', draft: source, is_draft: true };
+      } else {
+        const prompt = [
+          mode === 'draft' ? `Draft the following as a reviewable draft. Instruction: ${instruction}` : '',
+          mode === 'rewrite' ? `Rewrite the text${b.tone ? ` in a ${b.tone} tone` : ''}, keeping every fact, number, identifier and date unchanged.` : '',
+          mode === 'summarize' ? 'Summarize the text, keeping decisions, tasks, dates and numbers; invent nothing.' : '',
+          mode === 'translate' ? `Translate the text to ${b.target_language === 'ar' ? 'Arabic' : 'English'}, keeping numbers, identifiers, dates and names unchanged.` : '',
+          source ? `Text:\n${redactSensitive(source)}` : '',
+        ].filter(Boolean).join('\n');
+        const r = await ai.runFeature(mode === 'summarize' ? 'summarize' : 'writing', prompt);
+        out = { action: b.action, mode, status: 'draft', draft: r.text, is_draft: true, id: r.id };
+      }
+    } else if (b.action === 'glossary') {
       if (b.op === 'export') out = { action: b.action, op: 'export', glossary: glossaryExport(ext) as unknown as Json };
       else if (b.op === 'import') out = { action: b.action, op: 'import', terms: parseGlossaryImport(b.import_text ?? '') as unknown as Json[], note: 'Save these as glossary.custom_terms in Settings > Ask (versioned); import alone changes nothing.' };
       else out = { action: b.action, version: ext.glossary.version, matches: glossaryMatches(ext, needQuestion()) as unknown as Json[] };
@@ -624,7 +812,22 @@ export class AskService {
   ): Promise<{ written: boolean; reason?: string; id?: string }> {
     const threadId = z.string().uuid().parse(body.thread_id);
     const question = z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS).parse(body.question);
-    const answer = await this.answerQuestion(auth, { question });
+    // Multi-turn: the thread's own earlier turns (owner-scoped by the join)
+    // travel as history, so a follow-up keeps its context in Connect too.
+    const prior = await this.db.tx.$queryRaw<{ role: string; body: string }[]>(Prisma.sql`
+      SELECT m.role, m.body FROM ask_messages m
+      JOIN ask_threads t ON t.id = m.thread_id
+      WHERE m.thread_id = ${threadId}::uuid AND t.user_id = ${auth.user.id}::uuid
+      ORDER BY m.created_at DESC, m.id DESC LIMIT 11`);
+    const history: AskTurn[] = prior.reverse().slice(0, -1).map((m) => ({
+      role: m.role === 'question' ? 'question' as const : 'answer' as const,
+      text: m.body.slice(0, 8000),
+    }));
+    const answer = await this.answerQuestion(auth, {
+      question,
+      context: { surface: 'connect', screen: 'connect/ask' },
+      history,
+    });
     const rows = await this.db.tx.$queryRaw<{ present: boolean }[]>(
       Prisma.sql`SELECT to_regprocedure('public.ask_answer_write(uuid,text,jsonb)') IS NOT NULL AS present`);
     if (!rows[0]?.present) return { written: false, reason: 'connect_ask_surface_not_merged' };

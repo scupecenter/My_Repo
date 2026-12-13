@@ -3,9 +3,10 @@
  *
  * Ask is an independent module with its own switch, settings, caps and audit (`ask.features`, 3210);
  * AI is an independent system/engine with its own governance and settings (`ai.config`, 1661/9937).
- * Ask consumes AI only through this file: a guarded dynamic import of the AI carrier's services
- * (`AiService.runFeature` / `AiService.askSettings` and the record reader), resolved through the
- * Nest module registry so Ask compiles and runs unchanged while the AI carrier is absent or off.
+ * Ask consumes AI only through this file: a guarded dynamic import of the AI system's
+ * `AiService.runFeature`, resolved through the Nest module registry so Ask compiles and runs
+ * unchanged while the AI system is absent or off; records are read as the caller through the
+ * existing permission-scoped search, never through a second data path.
  * No other Ask file imports from `../ai/`, and no AI file implements Ask logic: the AI carrier's
  * `/ai/ask` surface delegates back to this module's `AskService.answerQuestion`.
  */
@@ -28,9 +29,11 @@ export interface AiRecordLike {
   fields: { code: string; value: string | number | boolean | null }[];
 }
 
+export type AiAskFeature = 'ask' | 'writing' | 'summarize';
+
 export interface AiInterface {
   askSettings(): Promise<AiAskSettingsLike>;
-  runFeature(feature: 'ask', prompt: string): Promise<{ id: string; text: string }>;
+  runFeature(feature: AiAskFeature, prompt: string): Promise<{ id: string; text: string }>;
   readRecords(
     anchors: { kind: string; id: string }[] | undefined,
     question: string,
@@ -42,26 +45,45 @@ interface ModuleRefLike {
   get(token: unknown, opts?: { strict?: boolean }): unknown;
 }
 
-/** The AI interface when the AI carrier has merged and its services are registered; null otherwise (graceful). */
-export async function loadAiInterface(moduleRef?: ModuleRefLike | null): Promise<AiInterface | null> {
-  if (!moduleRef) return null;
+/** The permission-scoped record reader AskService supplies (global search as the caller). */
+export type AiRecordReader = AiInterface['readRecords'];
+
+/**
+ * The AI interface over the merged AI system (9939): AiService.runFeature is
+ * the one model door, with its own ai.config switches, caps, redaction and
+ * audit. Ask's 'ask' rides the AI 'nl_search' feature ("Ask in words"),
+ * writing rides 'draft_text' and summarizing rides 'summarize' — no second
+ * provider, key, endpoint or feature switch is created for Ask. Records are
+ * read through the caller-scoped reader AskService passes in, so a citation
+ * can only name a record the asker may already see. Null while the AI
+ * carrier is absent: deterministic Ask keeps answering, plainly.
+ */
+export async function loadAiInterface(
+  moduleRef?: ModuleRefLike | null,
+  reader?: AiRecordReader | null,
+): Promise<AiInterface | null> {
+  if (!moduleRef || !reader) return null;
   try {
     const aiSpec = '../ai/ai.service';
-    const readerSpec = '../ai/ai-reader.service';
     const aiMod = (await import(aiSpec).catch(() => null)) as { AiService?: unknown } | null;
-    const readerMod = (await import(readerSpec).catch(() => null)) as { AiReaderService?: unknown } | null;
-    if (!aiMod?.AiService || !readerMod?.AiReaderService) return null;
+    if (!aiMod?.AiService) return null;
     const ai = moduleRef.get(aiMod.AiService, { strict: false }) as
-      | { askSettings?: AiInterface['askSettings']; runFeature?: AiInterface['runFeature'] }
+      | { runFeature?: (feature: string, prompt: string) => Promise<{ id: string; text: string }> }
       | undefined;
-    const reader = moduleRef.get(readerMod.AiReaderService, { strict: false }) as
-      | { askRecords?: AiInterface['readRecords'] }
-      | undefined;
-    if (!ai?.askSettings || !ai?.runFeature || !reader?.askRecords) return null;
+    if (!ai?.runFeature) return null;
+    const featureOf = (f: AiAskFeature): string => (f === 'ask' ? 'nl_search' : f === 'writing' ? 'draft_text' : 'summarize');
     return {
-      askSettings: ai.askSettings.bind(ai),
-      runFeature: ai.runFeature.bind(ai),
-      readRecords: reader.askRecords.bind(reader),
+      // Tuning defaults only; caps, citations and answer language live once in ask.features.
+      askSettings: async () => ({
+        max_records: 20,
+        max_answer_chars: 8000,
+        allow_unanchored: true,
+        scope_kinds: [],
+        temperature: 0,
+        system_prompt_extra: '',
+      }),
+      runFeature: (feature, prompt) => ai.runFeature!(featureOf(feature), prompt),
+      readRecords: reader,
     };
   } catch {
     return null;

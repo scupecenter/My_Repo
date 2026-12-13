@@ -17,6 +17,44 @@ export interface AskExtensions {
   glossary: { enabled: boolean; version: number; custom_terms: GlossaryTerm[] };
   save_share: { enabled: boolean; allow_share: boolean; allow_external_share: boolean; retention_days: number; share_expiry_days: number; max_shares_per_chat: number };
   research: { enabled: boolean; max_subquestions: number; require_sources: boolean; allow_external: boolean; max_sources: number };
+  writing: { enabled: boolean; modes: ("draft" | "rewrite" | "summarize" | "translate")[]; max_chars: number };
+  voice: { enabled: boolean; input: boolean; output: boolean };
+}
+
+/**
+ * Ask presence (9939, QAL): where the one Ask entry is clearly visible.
+ * Every surface defaults ON once Ask itself is on, so Ask is present and
+ * understandable in the header, the command palette, contextual bars,
+ * Connect, reports, records, tables, centres and mobile; an admin may hide
+ * a surface here and only here (no per-centre Ask settings).
+ */
+export interface AskExperience {
+  header: boolean;
+  command_palette: boolean;
+  contextual: boolean;
+  connect: boolean;
+  reports: boolean;
+  records: boolean;
+  tables: boolean;
+  centres: boolean;
+  mobile_entry: boolean;
+  quick_actions: boolean;
+  feedback: boolean;
+}
+
+export const ASK_EXPERIENCE_DEFAULTS: AskExperience = {
+  header: true, command_palette: true, contextual: true, connect: true,
+  reports: true, records: true, tables: true, centres: true,
+  mobile_entry: true, quick_actions: true, feedback: true,
+};
+
+export function normalizeExperience(raw: unknown): AskExperience {
+  const g = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const out = { ...ASK_EXPERIENCE_DEFAULTS };
+  (Object.keys(ASK_EXPERIENCE_DEFAULTS) as (keyof AskExperience)[]).forEach((k) => {
+    if (typeof g[k] === "boolean") out[k] = g[k] as boolean;
+  });
+  return out;
 }
 
 export const ASK_EXTENSIONS_DEFAULTS: AskExtensions = {
@@ -27,6 +65,8 @@ export const ASK_EXTENSIONS_DEFAULTS: AskExtensions = {
   glossary: { enabled: false, version: 1, custom_terms: [] },
   save_share: { enabled: false, allow_share: false, allow_external_share: false, retention_days: 90, share_expiry_days: 30, max_shares_per_chat: 20 },
   research: { enabled: false, max_subquestions: 5, require_sources: true, allow_external: false, max_sources: 20 },
+  writing: { enabled: false, modes: ["draft", "rewrite", "summarize", "translate"], max_chars: 20000 },
+  voice: { enabled: false, input: true, output: true },
 };
 
 export function normalizeExtensions(raw: unknown): AskExtensions {
@@ -35,6 +75,7 @@ export function normalizeExtensions(raw: unknown): AskExtensions {
   return {
     multi_step: pick("multi_step"), compare: pick("compare"), report_from_chat: pick("report_from_chat"),
     convert: pick("convert"), glossary: pick("glossary"), save_share: pick("save_share"), research: pick("research"),
+    writing: pick("writing"), voice: pick("voice"),
   };
 }
 
