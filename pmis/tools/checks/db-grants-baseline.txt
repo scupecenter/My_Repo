@@ -49,6 +49,7 @@ function:doc_sync_task_slots_core
 function:document_text_put
 function:dp_freeze
 function:dp_tick
+function:email_in_receive
 function:expiry_radar_notify
 function:fleet_sync
 function:gate_passed_scan
@@ -66,6 +67,7 @@ function:idem_release
 function:idem_sweep
 function:idm_bootstrap_admin
 function:idm_data_reset_identity
+function:idm_installer_unlock
 function:idm_register_self
 function:idm_security_notice
 function:idm_set_two_factor_enforced
