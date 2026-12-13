@@ -21,9 +21,16 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   await db.query(`INSERT INTO regions (id, code, name_en) VALUES (19, 'TEST19', 'Test 19') ON CONFLICT (id) DO NOTHING`);
+  // Engines are off by default: this suite turns the five switches on and removes them after.
+  await db.query(`INSERT INTO settings (key, value, updated_at) VALUES
+    ('search_engine.enabled', 'true'::jsonb, now()), ('scoring_engine.enabled', 'true'::jsonb, now()),
+    ('contract_engine.enabled', 'true'::jsonb, now()), ('label_engine.enabled', 'true'::jsonb, now()),
+    ('attachment_engine.enabled', 'true'::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
 });
 
 afterAll(async () => {
+  await db.query(`DELETE FROM settings WHERE key IN ('search_engine.enabled', 'scoring_engine.enabled', 'contract_engine.enabled', 'label_engine.enabled', 'attachment_engine.enabled')`);
   await db.query(`DELETE FROM attachment_downloads WHERE attachment_id IN (SELECT id FROM attachments WHERE owner_id LIKE 'engh-%')`);
   await db.query(`DELETE FROM attachments WHERE owner_id LIKE 'engh-%'`);
   await db.query(`DELETE FROM score_history WHERE subject_id LIKE 'engh-%'`);

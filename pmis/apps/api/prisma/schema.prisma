@@ -598,6 +598,7 @@ model GroupMember {
   group_id String   @db.Uuid
   user_id  String   @db.Uuid
   added_at DateTime @default(now()) @db.Timestamptz(6)
+  ends_on  DateTime? @db.Date
   group    Group    @relation(fields: [group_id], references: [id], onDelete: Cascade)
   user     User     @relation(fields: [user_id], references: [id])
 
@@ -1587,12 +1588,14 @@ model RoleAlias {
   @@map("role_aliases")
 }
 
+// U-26 (4030): kind master_header names a Master column by letter (target_key, no target_id).
 // DI-1 (0930): a written name (normalised by alias_norm) and the site, contractor or user it means. Never a grant. Written only by imp_entity_alias_save.
 model EntityAlias {
   kind       String
   alias      String
   label      String
-  target_id  String   @db.Uuid
+  target_id  String?  @db.Uuid
+  target_key String?
   source     String   @default("manual")
   is_active  Boolean  @default(true)
   note       String?
@@ -3175,4 +3178,19 @@ model AttachmentDownload {
   created_at    DateTime   @default(now()) @db.Timestamptz(6)
 
   @@map("attachment_downloads")
+}
+
+model LabelDraft {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  label_key     String
+  draft_ar      String
+  status        String    @default("draft")
+  source        String    @default("manual")
+  created_by    String?   @db.Uuid
+  reviewed_by   String?   @db.Uuid
+  review_reason String?
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  reviewed_at   DateTime? @db.Timestamptz(6)
+
+  @@map("label_drafts")
 }

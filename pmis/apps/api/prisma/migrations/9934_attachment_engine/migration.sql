@@ -88,7 +88,7 @@ ON CONFLICT (key) DO NOTHING;
 CREATE OR REPLACE FUNCTION public.attachment_engine_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object(
-    'enabled', coalesce((SELECT (value #>> '{}')::boolean FROM public.settings WHERE key = 'attachment_engine.enabled'), true),
+    'enabled', coalesce((SELECT (value #>> '{}')::boolean FROM public.settings WHERE key = 'attachment_engine.enabled'), false),
     'quarantine_until_scan', coalesce((SELECT (value #>> '{}')::boolean FROM public.settings WHERE key = 'attachment_engine.quarantine_until_scan'), false),
     'default_retention_days', coalesce((SELECT (value #>> '{}')::int FROM public.settings WHERE key = 'attachment_engine.default_retention_days'), 0))
 $$;
@@ -255,7 +255,7 @@ BEGIN
   def := pg_get_functiondef('public.system_values_catalogue()'::regprocedure);
   IF position('"key": "attachment_engine.enabled"' IN def) > 0 THEN RETURN; END IF;
   add_rows := '
-    {"group": "attachment_engine", "key": "attachment_engine.enabled", "kind": "bool", "default": true}
+    {"group": "attachment_engine", "key": "attachment_engine.enabled", "kind": "bool", "default": false}
   ]';
   IF def !~ '\}\s*\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
   def := regexp_replace(def, '\}(\s*)\]''::jsonb', '},' || replace(add_rows, '\', '\\') || '''::jsonb');
@@ -307,11 +307,11 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.attachment_engine_cfg(), public.attachment_profiles_json(), public.attachment_profile_save(jsonb,text), public.attachment_register(text,text,text,int,text,text,text,bigint,text), public.attachment_list_json(text,text), public.attachment_download_audit(uuid,text), public.attachment_set_status(uuid,text,text,text), public.attachment_expire_due() TO pmis_app;
     GRANT SELECT ON public.attachment_profiles TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.attachment_profiles FROM pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.attachment_profiles FROM sham_app, pmis_app;
     GRANT SELECT ON public.attachments TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.attachments FROM pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.attachments FROM sham_app, pmis_app;
     GRANT SELECT ON public.attachment_downloads TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.attachment_downloads FROM pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.attachment_downloads FROM sham_app, pmis_app;
   END IF;
 END $$;
 

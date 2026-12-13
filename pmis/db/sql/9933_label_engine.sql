@@ -59,7 +59,7 @@ ON CONFLICT (key) DO NOTHING;
 CREATE OR REPLACE FUNCTION public.label_engine_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object(
-    'enabled', coalesce((SELECT (value #>> '{}')::boolean FROM public.settings WHERE key = 'label_engine.enabled'), true),
+    'enabled', coalesce((SELECT (value #>> '{}')::boolean FROM public.settings WHERE key = 'label_engine.enabled'), false),
     'require_arabic', coalesce((SELECT (value #>> '{}')::boolean FROM public.settings WHERE key = 'label_engine.require_arabic'), false))
 $$;
 
@@ -76,6 +76,9 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS
 DECLARE row public.label_catalogue%ROWTYPE; loc text := CASE WHEN lower(coalesce(p_locale, 'en')) LIKE 'ar%' THEN 'ar' ELSE 'en' END;
 BEGIN
   PERFORM public.engine_require_actor();
+  IF NOT (public.label_engine_cfg() ->> 'enabled')::boolean THEN
+    RETURN jsonb_build_object('key', p_key, 'locale', loc, 'text', p_key, 'found', false, 'missing_arabic', loc = 'ar');
+  END IF;
   SELECT * INTO row FROM public.label_catalogue WHERE key = p_key AND enabled;
   IF NOT FOUND THEN
     RETURN jsonb_build_object('key', p_key, 'locale', loc, 'text', p_key, 'found', false, 'missing_arabic', loc = 'ar');
@@ -139,7 +142,7 @@ BEGIN
   def := pg_get_functiondef('public.system_values_catalogue()'::regprocedure);
   IF position('"key": "label_engine.enabled"' IN def) > 0 THEN RETURN; END IF;
   add_rows := '
-    {"group": "label_engine", "key": "label_engine.enabled", "kind": "bool", "default": true}
+    {"group": "label_engine", "key": "label_engine.enabled", "kind": "bool", "default": false}
   ]';
   IF def !~ '\}\s*\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
   def := regexp_replace(def, '\}(\s*)\]''::jsonb', '},' || replace(add_rows, '\', '\\') || '''::jsonb');
@@ -174,7 +177,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.label_engine_cfg(), public.label_resolve(text,text), public.label_resolve_batch(text[],text), public.labels_json(text,text), public.label_upsert(text,text,text,text,text,text,text) TO pmis_app;
     GRANT SELECT ON public.label_catalogue TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.label_catalogue FROM pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.label_catalogue FROM sham_app, pmis_app;
   END IF;
 END $$;
 

@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS public.label_drafts (
   created_at timestamptz NOT NULL DEFAULT now(), reviewed_at timestamptz);
 CREATE UNIQUE INDEX IF NOT EXISTS label_drafts_pending_idx ON public.label_drafts (label_key) WHERE status='draft';
 ALTER TABLE public.label_drafts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.label_drafts FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON public.label_drafts FOR SELECT USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.label_drafts FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 CREATE OR REPLACE FUNCTION public.label_drafts_cfg() RETURNS jsonb
@@ -106,7 +107,7 @@ BEGIN
         WHERE f.profile_key=p_profile_key AND f.enabled), '[]'::jsonb)));
 END $$;
 GRANT SELECT, INSERT, UPDATE ON public.label_drafts TO pmis_definer;
-GRANT SELECT, UPDATE ON public.label_drafts TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.label_drafts TO pmis_reset_owner;
 DO $$
 DECLARE f text;
 BEGIN
@@ -118,6 +119,28 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='pmis_app') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.label_drafts_cfg(), public.label_draft_queue(int), public.label_draft_save(text,text,text,text), public.label_draft_review(uuid,boolean,text), public.score_schema_cfg(), public.score_schema_propose(text,text) TO pmis_app';
     EXECUTE 'GRANT SELECT ON public.label_drafts TO pmis_app';
-    EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.label_drafts FROM pmis_app';
+    EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.label_drafts FROM sham_app, pmis_app';
   END IF;
+END $$;
+
+-- Data reset: the draft queue is operational, deleted with the sites part (plan patched in place).
+DO $$
+DECLARE def text; anchor text := '(''baseline_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''label_drafts''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the sites delete list anchor was not found'; END IF;
+    def := replace(def, anchor, anchor || chr(10) || '    (''label_drafts'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+    EXECUTE def;
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; marker text := '''baseline_entries'', ''baseline_versions'',';
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''label_drafts''' IN def) = 0 AND position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''label_drafts'', ' || marker);
+    END IF;
+  END LOOP;
 END $$;

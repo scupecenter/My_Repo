@@ -89,7 +89,7 @@ ON CONFLICT (profile_key, code) DO NOTHING;
 CREATE OR REPLACE FUNCTION public.scoring_engine_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object(
-    'enabled', coalesce((SELECT (value #>> '{}')::boolean FROM public.settings WHERE key = 'scoring_engine.enabled'), true),
+    'enabled', coalesce((SELECT (value #>> '{}')::boolean FROM public.settings WHERE key = 'scoring_engine.enabled'), false),
     'min_coverage_pct', coalesce((SELECT (value #>> '{}')::int FROM public.settings WHERE key = 'scoring_engine.min_coverage_pct'), 0),
     'history_retention_days', coalesce((SELECT (value #>> '{}')::int FROM public.settings WHERE key = 'scoring_engine.history_retention_days'), 0))
 $$;
@@ -216,7 +216,7 @@ BEGIN
   def := pg_get_functiondef('public.system_values_catalogue()'::regprocedure);
   IF position('"key": "scoring_engine.enabled"' IN def) > 0 THEN RETURN; END IF;
   add_rows := '
-    {"group": "scoring_engine", "key": "scoring_engine.enabled", "kind": "bool", "default": true}
+    {"group": "scoring_engine", "key": "scoring_engine.enabled", "kind": "bool", "default": false}
   ]';
   IF def !~ '\}\s*\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
   def := regexp_replace(def, '\}(\s*)\]''::jsonb', '},' || replace(add_rows, '\', '\\') || '''::jsonb');
@@ -268,11 +268,11 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.scoring_engine_cfg(), public.score_band(text,numeric), public.score_profiles_json(), public.score_profile_save(jsonb,text), public.score_evaluate(text,text,text,int,jsonb), public.score_history_json(text,text,text,int) TO pmis_app;
     GRANT SELECT ON public.score_profiles TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.score_profiles FROM pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.score_profiles FROM sham_app, pmis_app;
     GRANT SELECT ON public.score_factors TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.score_factors FROM pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.score_factors FROM sham_app, pmis_app;
     GRANT SELECT ON public.score_history TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.score_history FROM pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.score_history FROM sham_app, pmis_app;
   END IF;
 END $$;
 

@@ -115,7 +115,7 @@ ON CONFLICT (key) DO NOTHING;
 CREATE OR REPLACE FUNCTION public.search_engine_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object(
-    'enabled', coalesce((SELECT (value #>> '{}')::boolean FROM public.settings WHERE key = 'search_engine.enabled'), true),
+    'enabled', coalesce((SELECT (value #>> '{}')::boolean FROM public.settings WHERE key = 'search_engine.enabled'), false),
     'fuzzy_enabled', coalesce((SELECT (value #>> '{}')::boolean FROM public.settings WHERE key = 'search_engine.fuzzy_enabled'), true),
     'max_results', coalesce((SELECT (value #>> '{}')::int FROM public.settings WHERE key = 'search_engine.max_results'), 50),
     'min_query_length', coalesce((SELECT (value #>> '{}')::int FROM public.settings WHERE key = 'search_engine.min_query_length'), 2))
@@ -237,7 +237,7 @@ BEGIN
   def := pg_get_functiondef('public.system_values_catalogue()'::regprocedure);
   IF position('"key": "search_engine.enabled"' IN def) > 0 THEN RETURN; END IF;
   add_rows := '
-    {"group": "search_engine", "key": "search_engine.enabled", "kind": "bool", "default": true}
+    {"group": "search_engine", "key": "search_engine.enabled", "kind": "bool", "default": false}
   ]';
   IF def !~ '\}\s*\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
   def := regexp_replace(def, '\}(\s*)\]''::jsonb', '},' || replace(add_rows, '\', '\\') || '''::jsonb');
@@ -300,9 +300,9 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.engine_require_actor(), public.engine_require_admin(text), public.search_engine_cfg(), public.search_corpora_json(), public.search_corpus_register(text,text,text,text,text,text,int,boolean,text), public.search_index_upsert(text,text,text,text,text,int,text), public.search_index_remove(text,text), public.search_engine_query(text,text[],int) TO pmis_app;
     GRANT SELECT ON public.search_corpora TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.search_corpora FROM pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.search_corpora FROM sham_app, pmis_app;
     GRANT SELECT ON public.search_index_entries TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.search_index_entries FROM pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.search_index_entries FROM sham_app, pmis_app;
   END IF;
 END $$;
 

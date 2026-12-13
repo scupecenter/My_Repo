@@ -33,7 +33,7 @@ registering here in merge order; this PR deletes nothing and breaks no queue.
   sites/documents/registers, and handoff rows `chat.messages` (Connect), `settings.keys`
   (settings) and `mobile.global` (mobile) that their owners populate through the upsert
   door. Global and list search are the same query with a different corpus set.
-- Settings `search_engine`: enabled, fuzzy_enabled, max_results (1–200), min_query_length.
+- Settings `search_engine`: enabled (off by default), fuzzy_enabled, max_results (1–200), min_query_length.
 
 ## 9931 Scoring
 
@@ -47,7 +47,7 @@ registering here in merge order; this PR deletes nothing and breaks no queue.
 - Seeded profiles: company, data_quality, health, portfolio. Dashboard RAG, data-quality
   score, health, contractor ranking and PMO portfolio scoring become profiles; alert rules
   and widgets read the band instead of owning thresholds.
-- Settings `scoring_engine`: enabled, min_coverage_pct, history_retention_days (0 = keep).
+- Settings `scoring_engine`: enabled (off by default), min_coverage_pct, history_retention_days (0 = keep).
 
 ## 9932 Validation / contract
 
@@ -58,7 +58,7 @@ registering here in merge order; this PR deletes nothing and breaks no queue.
   Connect, import rows, form answers) with identical error paths and codes; strict unknown
   fields is a setting. Database CHECKs remain the last-line defence, generated, not copied.
 - Seeded schemas: `engine.reason_input`, `engine.rag_band`, `engine.attachment_status`.
-- Settings `contract_engine`: enabled, strict_unknown_fields.
+- Settings `contract_engine`: enabled (off by default), strict_unknown_fields.
 
 ## 9933 Labels / i18n
 
@@ -69,7 +69,7 @@ registering here in merge order; this PR deletes nothing and breaks no queue.
 - Doors: `label_upsert` (System Admin, reason, audited), `label_resolve` /
   `label_resolve_batch` (locale, then English, then the key), `labels_json` with the
   missing-Arabic count in one place.
-- Settings `label_engine`: enabled, require_arabic (off by default).
+- Settings `label_engine`: enabled (off by default; off, resolution falls back to the key), require_arabic (off by default).
 
 ## 9934 Attachments
 
@@ -86,7 +86,7 @@ registering here in merge order; this PR deletes nothing and breaks no queue.
   `attachment_expire_due` (retention sweep; scheduling registration is a handoff to the
   Time/scheduler engine, nothing is scheduled here).
 - Seeded profiles: documents, media, qc_evidence, message, signature, mobile_capture.
-- Settings `attachment_engine`: enabled, quarantine_until_scan (off by default),
+- Settings `attachment_engine`: enabled (off by default), quarantine_until_scan (off by default),
   default_retention_days (0 = keep).
 
 ## Relations, permissions, audit, reset
