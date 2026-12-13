@@ -1736,6 +1736,7 @@ export function Dashboard() {
                   <WarehouseStockCard />
                 </>
               ),
+
               site_health: (
                 <>
                   {/* 0.15.9999: one health colour per site, from the shared thresholds store */}
