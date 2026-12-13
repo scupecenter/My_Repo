@@ -153,7 +153,8 @@ export class AskService {
     const b = parse(saveSchema, raw);
     // 3240 unification: model_endpoint is accepted from old clients and dropped -- the local_model
     // tier reaches a model only through the AI system (AiInterface), never an Ask-side endpoint.
-    const { reason, model_endpoint: _droppedEndpoint, ...value } = b;
+    const { reason, ...value } = b;
+    delete value.model_endpoint;
     return this.run<Json>(Prisma.sql`SELECT admin_set_ask_features(${JSON.stringify(value)}::jsonb, ${reason}::text, ${version}::integer) AS r`);
   }
 

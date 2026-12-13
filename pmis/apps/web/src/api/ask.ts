@@ -66,10 +66,10 @@ export function useShareAskAnswer(threadId: string) {
 
 /** N-140 "Ask" stage A (migration 3210, contract 0.15.3210): the deterministic query assistant, off by default behind `ask.features`. */
 type S = components['schemas'];
-export type AskFeatures = S['AskFeatures'];
-export type AskFeaturesState = S['AskFeaturesState'];
-export type AskSaveInput = S['AskSaveInput'];
-export type AskAnswer = S['AskAnswer'];
+type AskFeatures = S['AskFeatures'];
+type AskFeaturesState = S['AskFeaturesState'];
+type AskSaveInput = S['AskSaveInput'];
+type AskAnswer = S['AskAnswer'];
 export interface AskExtensions {
   multi_step: { enabled: boolean; max_steps: number; pause_after_steps: number; require_confirm_before_write: boolean };
   compare: { enabled: boolean; max_items: number; allow_export: boolean; delta_threshold_pct: number };
@@ -140,7 +140,7 @@ interface AskBundle {
   };
 }
 export type AskAnswerBundle = AskAnswer & AskBundle;
-export const ASK_EXTENSIONS_DEFAULTS: AskExtensions = {
+const ASK_EXTENSIONS_DEFAULTS: AskExtensions = {
   multi_step: { enabled: false, max_steps: 5, pause_after_steps: 0, require_confirm_before_write: true },
   compare: { enabled: false, max_items: 4, allow_export: true, delta_threshold_pct: 0 },
   report_from_chat: { enabled: false, formats: ['markdown'] },
@@ -159,7 +159,7 @@ export function normalizeAskExtensions(raw: Partial<AskExtensions> | undefined):
   });
   return out;
 }
-export type AskGenerated = S['AskGenerated'];
+type AskGenerated = S['AskGenerated'];
 
 /** The public flags, for every signed-in user (`GET /ask/features`). Fails closed: an error reads as off. */
 export const useAskFeatures = () =>

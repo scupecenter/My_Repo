@@ -137,13 +137,13 @@ export function AskContextBar() {
   const { t } = useTranslation();
   const loc = useLocation();
   const features = useAskFeatures();
-  const [selection, setSelection] = useState<AskContext['selection']>([]);
+  const [sel, setSel] = useState<{ path: string; selection: AskContext['selection'] }>({ path: '', selection: [] });
   useEffect(() => {
-    const h = (e: Event) => setSelection((e as CustomEvent<AskContext['selection']>).detail ?? []);
+    const h = (e: Event) => setSel({ path: window.location.pathname, selection: (e as CustomEvent<AskContext['selection']>).detail ?? [] });
     window.addEventListener('ask:selection', h);
     return () => window.removeEventListener('ask:selection', h);
   }, []);
-  useEffect(() => { setSelection([]); }, [loc.pathname]);
+  const selection = sel.path === loc.pathname ? sel.selection : [];
   const experience = normalizeAskExperience(
     (features.data as { experience?: Parameters<typeof normalizeAskExperience>[0] } | undefined)?.experience,
   );
