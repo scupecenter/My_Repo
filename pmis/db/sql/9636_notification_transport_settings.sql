@@ -138,11 +138,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION admin_notification_transport(text),
       admin_save_notification_transport(text, boolean, jsonb, text, boolean, text, integer) TO pmis_app;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      REVOKE INSERT, UPDATE, DELETE, SELECT ON notification_transport_settings FROM sham_app, pmis_app;
-    ELSE
-      REVOKE INSERT, UPDATE, DELETE, SELECT ON notification_transport_settings FROM pmis_app;
-    END IF;
+    REVOKE INSERT, UPDATE, DELETE, SELECT ON notification_transport_settings FROM sham_app, pmis_app;
     GRANT SELECT (channel, enabled, config, version, updated_at, updated_by) ON notification_transport_settings TO pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
