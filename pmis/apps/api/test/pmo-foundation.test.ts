@@ -129,7 +129,8 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect((defs.body.definitions as { key: string }[]).map((d) => d.key)).toEqual(
       expect.arrayContaining(["project_count", "site_count", "progress_weighted", "budget_used_pct", "allocation_load_pct"]),
     );
-    expect(defs.body.definitions).toHaveLength(11);
+    // 9647 telecom metrics extend the dictionary beyond the eleven foundation definitions.
+    expect((defs.body.definitions as unknown[]).length).toBeGreaterThanOrEqual(11);
     const budget = (defs.body.definitions as { key: string; recomputable: boolean; dependency: string }[]).find((d) => d.key === "budget_used_pct");
     expect(budget).toMatchObject({ recomputable: false, dependency: "#3872" });
 
