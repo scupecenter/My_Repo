@@ -40,6 +40,8 @@ export interface DailyJobResult {
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
+  /** 1662: AI per-use audit rows deleted by the daily retention sweep (setting ai.config retention_days) */
+  aiRetentionDeleted?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -167,6 +169,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (expiring > 0) result.expiryNotices = expiring;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
+        const aiRetained = await this.aiRetention();
+        if (aiRetained > 0) result.aiRetentionDeleted = aiRetained;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
@@ -231,7 +235,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // (job_registry code sla_escalation, Settings > Logs > Scheduler, listed there as hourly), idempotent: one notice per person and task, so the daily run writes nothing twice.
     const escalated = await this.slaEscalations();
     if (escalated > 0) result.slaEscalations = escalated;
-    // 9620: the direct due/overdue notice to the task holder runs in this hourly step too. Same pattern as the SLA
+    // 9629: the direct due/overdue notice to the task holder runs in this hourly step too. Same pattern as the SLA
     // escalation above (job_registry code task_due, Settings > Logs > Scheduler, listed there as hourly), idempotent:
     // one notice per person, task and lead day, so the hourly run writes nothing twice.
     const taskDue = await this.taskDueReminders();
@@ -329,7 +333,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  /** 9620: the direct due/overdue notice to the task holder, notify only: one in-app notification per person, task and lead day when an open task is due within the lead days of the tasks.due_reminder setting, and one per person and task when it is past due. A failure is logged and leaves the other steps alone. */
+  /** 9629: the direct due/overdue notice to the task holder, notify only: one in-app notification per person, task and lead day when an open task is due within the lead days of the tasks.due_reminder setting, and one per person and task when it is past due. A failure is logged and leaves the other steps alone. */
   private async taskDueReminders(): Promise<number> {
     if (!(await this.jobEnabled('task_due'))) return 0;
     const run = await this.runs.start('task_due');
@@ -432,6 +436,18 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('expiry radar failed');
       await this.syslog.write('error', 'expiry radar failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 1662: the daily retention sweep of the AI per-use audit; rows older than ai.config retention_days are deleted. Idempotent by nature. */
+  private async aiRetention(): Promise<number> {
+    if (!(await this.jobEnabled('ai_retention'))) return 0;
+    const n = await this.runs.run('ai_retention', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT ai_retention_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('ai retention sweep failed');
+      await this.syslog.write('error', 'ai retention sweep failed', {});
       return 0;
     }
     return n;
