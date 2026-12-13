@@ -234,6 +234,7 @@ describe('reset password', () => {
 describe('hybrid mode list', () => {
   it('passes exactly the agreed method + path patterns through, and nothing without the switch', () => {
     expect(REAL_API_AUTH_USERS.map(([m, p]) => `${m.toUpperCase()} ${p}`)).toEqual([
+      'GET /engines/catalogue', 'POST /engines/graph/validate',
       'GET /settings/advanced-ops', 'PUT /settings/advanced-ops', 'POST /approval-quorum/policies', 'POST /approval-quorum/evaluate', 'POST /approval-quorum/votes',
       'POST /vendor-sla/rules', 'POST /vendor-sla/assess', 'POST /vendor-sla/scorecards/generate', 'GET /vendor-sla/scorecards', 'POST /document-review/compare',
       'POST /document-review/stamps', 'GET /document-review/files/:file_id/stamps', 'POST /incident-investigations', 'POST /incident-investigations/capa', 'POST /incident-investigations/close',
@@ -299,7 +300,7 @@ describe('hybrid mode list', () => {
       'POST /me/sessions/revoke-others', 'POST /me/sessions/:id/revoke', 'PATCH /me/profile', 'GET /admin/document-search-index', 'PUT /admin/document-search-index/ocr-enabled',
       'GET /me/push', 'GET /me/calendar-feed', 'POST /me/calendar-feed', 'DELETE /me/calendar-feed', 'GET /me/calendar-feed/:file',
       'POST /me/push/subscribe', 'POST /me/push/unsubscribe', 'GET /me/notification-prefs', 'PUT /me/notification-prefs', 'POST /me/notification-prefs/snooze',
-      'POST /me/notification-prefs/test', 'GET /me/notification-prefs/decisions', 'GET /admin/notification-personal', 'PUT /admin/notification-personal', 'GET /admin/notification-escalation',
+      'POST /me/notification-prefs/test', 'GET /me/notification-prefs/decisions', 'GET /admin/notification-personal', 'PUT /admin/notification-personal', 'GET /admin/notification-quiet-summary', 'PUT /admin/notification-quiet-summary', 'GET /admin/notification-channel-failure', 'PUT /admin/notification-channel-failure', 'GET /admin/notification-alert-dedupe', 'PUT /admin/notification-alert-dedupe', 'GET /admin/notification-escalation',
       'PUT /admin/notification-escalation', 'GET /admin/web-push', 'PATCH /me/preferences', 'POST /me/password', 'POST /me/email-change',
       'DELETE /me/email-change', 'POST /me/two-factor/enrol/start', 'POST /me/two-factor/enrol/confirm', 'POST /me/two-factor/disable', 'GET /email-change-requests',
       'POST /email-change-requests/:id/decide', 'PUT /users/:id/two-factor/enforced', 'GET /audit-log', 'POST /audit-log/exports', 'GET /audit-log/exports/:id/download',
@@ -420,7 +421,7 @@ describe('hybrid mode list', () => {
       'GET /project-portfolios/rollup', 'GET /project-portfolios', 'GET /settings/pmo-type', 'PUT /settings/pmo-type', 'GET /settings/rag-thresholds',
       'PUT /settings/rag-thresholds', 'GET /settings/dashboard/site-complexity-weighting', 'PUT /settings/dashboard/site-complexity-weighting', 'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled',
       'POST /settings/integrations/outbound/destinations', 'PUT /settings/integrations/outbound/destinations/:id', 'POST /settings/integrations/outbound/destinations/:id/archive', 'GET /settings/integrations/outbound/deliveries', 'GET /settings/integrations/github/repos',
-      'POST /settings/integrations/github/repos', 'DELETE /settings/integrations/github/repos/:id', 'GET /integrations/github/links', 'POST /integrations/github/webhook', 'GET /settings/integrations/inbound',
+      'POST /settings/integrations/github/repos', 'DELETE /settings/integrations/github/repos/:id', 'GET /integrations/github/links', 'POST /integrations/github/webhook', 'GET /settings/integrations/outbound/channels', 'PUT /settings/integrations/outbound/channels/:key', 'POST /settings/integrations/outbound/channels/custom', 'POST /settings/integrations/outbound/destinations/:id/test', 'POST /settings/integrations/outbound/deliveries/:id/requeue', 'GET /settings/integrations/inbound',
       'PUT /settings/integrations/inbound/sources/:id', 'POST /settings/integrations/inbound/sources', 'POST /settings/integrations/inbound/sources/:id/archive', 'PUT /settings/integrations/inbound/sources/:id/pull', 'POST /settings/integrations/inbound/sources/:id/keys',
       'POST /settings/integrations/inbound/sources/:id/preview', 'GET /settings/integrations/inbound/sources/:id/requests', 'POST /settings/integrations/inbound/requests/:id/retry', 'POST /settings/integrations/inbound/keys/:keyId/revoke', 'POST /settings/integrations/inbound/sources/:id/mode',
       'GET /settings/integrations/inbound/sources/:id/proposals', 'POST /settings/integrations/inbound/proposals/:id/decide', 'GET /settings/integrations/inbound/sources/:id/files', 'POST /settings/integrations/inbound/files/:id/attach', 'POST /settings/integrations/inbound/files/:id/discard',
