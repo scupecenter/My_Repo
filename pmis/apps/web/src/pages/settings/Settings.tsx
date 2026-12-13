@@ -141,6 +141,7 @@ import { SettingsUnsavedBanner } from './SettingsSaveBar';
 import { createRecorder } from '@/lib/controlChanges';
 import { useDirtyKey } from '@/lib/unsavedGuard';
 import { useSettingsStars } from '@/lib/settingsStars';
+import { useProductNameText } from '@/lib/useProductName';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
 /** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
@@ -236,6 +237,8 @@ export function useSettingsMode() {
 
 function Layout() {
   const { t } = useTranslation();
+  // Client identity (Settings > Identity, ui.product_name) captions the shell; the value itself is never changed here.
+  const productName = useProductNameText();
   const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
   const me = useMe(true);
@@ -273,16 +276,17 @@ function Layout() {
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
+      <p className="text-sm text-mute" data-testid="settings-identity">{productName}</p>
       <ChangePreviewSwitch />
       <div className="mt-3 flex flex-col gap-4 md:flex-row">
-        <aside className="w-full shrink-0 space-y-3 md:w-56" data-testid="settings-aside">
+        <aside className="w-full shrink-0 space-y-3 self-start rounded-lg border border-line bg-card p-3 md:sticky md:top-4 md:w-60" data-testid="settings-aside">
           {!onHome && <SettingsSearch />}
           <SettingsSidebar tabs={tabs} countOf={countOf} />
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
             {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
           </button>
         </aside>
-        <div className="min-w-0 flex-1 space-y-3" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
+        <div className="min-w-0 flex-1 space-y-3 rounded-lg border border-line bg-card p-4" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
           {!onSecurity && <SettingsUnsavedBanner />}
           <Fragment key={epoch}><Outlet /></Fragment>
           {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
@@ -316,8 +320,8 @@ function TabFrame({ tab }: { tab: string }) {
   return (
     // The Security tab keeps its own controls exactly as they are: the redesign (switch look, banners, countdown) does not touch security settings.
     <div data-sui-skip={tab === 'security' ? '' : undefined} data-testid={`settings-frame-${tab}`}>
-      <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
-        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
+      <nav className="mb-3 flex gap-1 overflow-x-auto border-b border-line" aria-label={t(`settings.tab_${tab}`)} data-testid={`settings-tabs-${tab}`}>
+        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className="sui-tab-link">{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
       {section && <StarSection id={`${tab}/${section}`} />}
       <WhereUsed id={`${tab}/${section}`} />

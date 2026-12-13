@@ -56,7 +56,7 @@ export function SettingsGroupPage() {
                 const w = WHERE_USED[it.id];
                 const vals = liveValues(it.id, f, t as T);
                 return (
-                  <Link key={it.id} to={it.to} className="card block space-y-1 p-3 hover:bg-hover" data-testid={`settings-card-${it.id.replace('/', '-')}`}>
+                  <Link key={it.id} to={it.to} className="card sui-card-link block space-y-1 p-3 hover:bg-hover" data-testid={`settings-card-${it.id.replace('/', '-')}`}>
                     <span className="flex items-center justify-between gap-2 text-sm font-bold">{it.label}{changed.has(it.id) && <span data-testid={`settings-card-changed-${it.id.replace('/', '-')}`} className="chip bg-waitBg px-1.5 py-0 text-[10px] text-waitInk">{t('sui.changed')}</span>}</span>
                     {vals.length > 0 && <span className="flex flex-wrap gap-1" data-testid={`settings-card-values-${it.id.replace('/', '-')}`}>{vals.map((v) => <span key={v} className="rounded-full bg-accentSoft px-2 py-0.5 text-xs font-semibold text-accentText">{v}</span>)}</span>}
                     {w && <span className="line-clamp-2 block text-xs text-mute">{i18n.language === 'ar' ? w.ar : w.en}</span>}

@@ -51,7 +51,7 @@ export function SettingsHome() {
             const targets = g.targets.map((id) => ({ id, info: sectionInfo(id, isAdmin) })).filter((x) => x.info);
             if (targets.length === 0) return null;
             return (
-              <div key={g.key} className="card space-y-1 p-3" data-testid={`settings-goal-${g.key}`}>
+              <div key={g.key} className="card sui-card-link space-y-1 p-3" data-testid={`settings-goal-${g.key}`}>
                 <h3 className="text-sm font-bold">{t(`settings.goal_${g.key}`)}</h3>
                 <ul className="space-y-0.5 text-sm">
                   {targets.map(({ id, info }) => <li key={id}><Link className="text-accentText hover:underline" to={info!.to} data-testid={`settings-goal-link-${id.replace('/', '-')}`}>{name(info!.tab, info!.section)}</Link></li>)}

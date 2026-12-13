@@ -45,6 +45,20 @@ describe('Settings layout (grouped sidebar, start page, cards, goals)', () => {
     open();
     expect(await screen.findByTestId('settings-star-link-screens-field-mode')).toBeInTheDocument();
   });
+  it('the adapted shell marks the current sidebar item and section tab, and captions the client identity', async () => {
+    await signIn('pm');
+    open('/sla/rules');
+    const tab = await screen.findByTestId('settings-tab-sla');
+    expect(tab).toHaveAttribute('aria-current', 'page');
+    expect(tab.className).toContain('sui-nav-link');
+    const section = screen.getByTestId('settings-section-sla-rules');
+    expect(section).toHaveAttribute('aria-current', 'page');
+    expect(section.className).toContain('sui-tab-link');
+    expect(screen.getByTestId('settings-tabs-sla')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-identity').textContent?.trim()).not.toBe('');
+    expect(screen.getByTestId('settings-search-kbd')).toHaveTextContent('/');
+    expect(screen.getByTestId('settings-search-input')).toHaveAttribute('role', 'combobox');
+  });
   it('"/" moves focus to the search', async () => {
     await signIn('pm');
     const u = userEvent.setup();

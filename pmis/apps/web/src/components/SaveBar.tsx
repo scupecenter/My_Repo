@@ -26,7 +26,7 @@ export function SaveBar({ changes, onSave, onDiscard, busy, needsReason = false,
     onSave(reason.trim());
   };
   return (
-    <div data-testid={testid} className="sui-bar sticky bottom-0 z-30 mt-4 rounded-lg border border-line bg-card shadow-lg">
+    <div data-testid={testid} role="region" aria-label={t('sui.save_bar_label')} className="sui-bar sticky bottom-3 z-30 mt-4 rounded-xl border border-line bg-card shadow-lg">
       {review && (
         <div data-testid={`${testid}-review`} className="max-h-64 space-y-2 overflow-y-auto border-b border-line p-3 text-sm">
           <p className="font-bold">{t('sui.review_title')}</p>
@@ -48,7 +48,7 @@ export function SaveBar({ changes, onSave, onDiscard, busy, needsReason = false,
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 p-2 ps-3">
-        <span data-testid={`${testid}-count`} className="text-sm font-semibold">{t('sui.n_changed', { count: changes.length })}</span>
+        <span data-testid={`${testid}-count`} className="rounded-full bg-accentSoft px-2.5 py-1 text-sm font-semibold text-accentText">{t('sui.n_changed', { count: changes.length })}</span>
         <div className="flex items-center gap-2">
           <button type="button" className="btn" data-testid={`${testid}-review-btn`} aria-expanded={review} onClick={() => setReview((v) => !v)}><ListChecks size={14} aria-hidden className="me-1 inline" />{t('sui.review')}</button>
           <button type="button" className="btn" data-testid={`${testid}-discard`} disabled={busy} onClick={() => { setReview(false); setReason(''); setTouched(false); onDiscard(); }}>{t('sui.discard')}</button>
