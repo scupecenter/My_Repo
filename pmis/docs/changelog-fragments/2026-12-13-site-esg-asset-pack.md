@@ -1,0 +1,1 @@
+- Site ESG and asset lifecycle pack (10948, off by default): site ESG assessments with CO2e and score, and asset lifecycle with warranty and maintenance due flags, on the contract lifecycle carrier.
