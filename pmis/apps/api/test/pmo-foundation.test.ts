@@ -43,10 +43,10 @@ describe("pmo foundation (contract 0.15.9643)", () => {
       // grid_power / optical_fiber scope flags are not needed by the portfolio model; no legacy scope columns are touched here.
       return { entry, site };
     };
-    const a = await mkMember(7);
-    const b = await mkMember(8);
-    const c = await mkMember(9);
-    const outsider = await mkMember(7);
+    const a = await mkMember(5);
+    const b = await mkMember(6);
+    const c = await mkMember(7);
+    const outsider = await mkMember(5);
 
     // the settings document starts at version 0 with the seeded defaults
     const settings = await admin.api.call("get", "/settings/pmo");
@@ -158,7 +158,7 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect(checks.every((c) => c.within_bound && Number(c.deviation) === 0)).toBe(true);
 
     // the region drill-down lists the site rows with a return link to /pmo
-    const regionSites = await admin.api.call("get", "/pmo/regions/7/sites");
+    const regionSites = await admin.api.call("get", "/pmo/regions/5/sites");
     expect(regionSites.status).toBe(200);
     expect(regionSites.body.return_to).toBe("/pmo");
     const rows = regionSites.body.sites as { id: string; project_code: string | null }[];

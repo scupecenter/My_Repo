@@ -41,7 +41,7 @@ describe("pmo dashboard", () => {
   it("opens a project's site rows with a return link to /pmo", async () => {
     await signIn("pm");
     open("/pmo");
-    const link = await screen.findByTestId("pmo-project-link");
+    const link = (await screen.findAllByTestId("pmo-project-link"))[0]!;
     expect(link).toHaveAttribute("href", "/pmo/projects/10000000-0000-4000-8000-000000000011");
     fireEvent.click(link);
     expect(await screen.findByTestId("pmo-project-site-row")).toHaveTextContent("S-001");

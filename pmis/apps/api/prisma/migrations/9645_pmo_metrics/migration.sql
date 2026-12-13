@@ -570,3 +570,16 @@ VALUES ('pmo_metrics_definition_scope_applied', 'workflow', NULL,
     'health_inputs', jsonb_build_array('health_schedule','health_finance','health_scope','health_resources','health_risks','health_benefits'),
     'health_source', '#3921 with thresholds store #1944'),
   'Engine audit 3.5: thresholds/time/region scope inside metric definitions (migration 9645).');
+
+-- Data reset delete order: the DELETE tables above take their place in
+-- data_reset_core's order, before the baseline rows (children first).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''pmo_metric_values''' IN def) = 0 THEN
+    IF position('''baseline_entries'', ''baseline_versions'',' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the delete order anchor was not found'; END IF;
+    def := replace(def, '''baseline_entries'', ''baseline_versions'',', '''pmo_metric_values'', ''baseline_entries'', ''baseline_versions'',');
+    EXECUTE def;
+  END IF;
+END $$;

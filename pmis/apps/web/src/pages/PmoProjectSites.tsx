@@ -27,32 +27,26 @@ export function PmoProjectSites() {
       <p className="text-sm text-mute" data-testid="pmo-project-sites-total">
         {t("pmo.project_sites_total", { total: p.sites.length, code: p.code })}
       </p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead>
-            <tr className="text-mute">
-              <th className="py-1 text-start">{t("pmo.site_code")}</th>
-              <th className="px-2 text-start">{t("pmo.site_name")}</th>
-              <th className="px-2 text-start">{t("pmo.site_status")}</th>
-              <th className="px-2 text-start">{t("pmo.site_project")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {p.sites.map((s) => (
-              <tr key={s.site_id} data-testid="pmo-project-site-row">
-                <td className="py-1">
-                  <Link className="text-accent hover:underline" to={`/sites/${s.site_id}?from=pmo`}>
-                    {s.site_code}
-                  </Link>
-                </td>
-                <td className="px-2">{s.name}</td>
-                <td className="px-2">{t(`pmo.status_${s.overall_status}`)}</td>
-                <td className="px-2">{p.code}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="divide-y divide-line rounded border border-line text-sm">
+        <li className="grid grid-cols-4 gap-2 px-3 py-2 font-semibold text-mute">
+          <span>{t("pmo.site_code")}</span>
+          <span>{t("pmo.site_name")}</span>
+          <span>{t("pmo.site_status")}</span>
+          <span>{t("pmo.site_project")}</span>
+        </li>
+        {p.sites.map((s) => (
+          <li key={s.site_id} data-testid="pmo-project-site-row" className="grid grid-cols-4 gap-2 px-3 py-2">
+            <span>
+              <Link className="text-accent hover:underline" to={`/sites/${s.site_id}?from=pmo`}>
+                {s.site_code}
+              </Link>
+            </span>
+            <span>{s.name}</span>
+            <span>{t(`pmo.status_${s.overall_status}`)}</span>
+            <span>{p.code}</span>
+          </li>
+        ))}
+      </ul>
     </main>
   );
 }

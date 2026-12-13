@@ -220,3 +220,16 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_benefits_contractor_alerts_applied', 'workflow', NULL,
         jsonb_build_object('tables', jsonb_build_array('pmo_benefit_goal_links'), 'benefit_source', 'benefits_realization', 'review_source', 'benefit_reviews', 'doors', jsonb_build_array('pmo_benefit_goal_attach', 'pmo_benefit_reviews_json', 'pmo_contractor_check', 'pmo_project_alerts_json')),
         'PMO benefit-to-goal link, contractor validation control, PMO alerts (migration 9646).');
+
+-- Data reset delete order: the DELETE tables above take their place in
+-- data_reset_core's order, before the baseline rows (children first).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''pmo_benefit_goal_links''' IN def) = 0 THEN
+    IF position('''baseline_entries'', ''baseline_versions'',' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the delete order anchor was not found'; END IF;
+    def := replace(def, '''baseline_entries'', ''baseline_versions'',', '''pmo_benefit_goal_links'', ''pmo_benefit_reviews'', ''baseline_entries'', ''baseline_versions'',');
+    EXECUTE def;
+  END IF;
+END $$;

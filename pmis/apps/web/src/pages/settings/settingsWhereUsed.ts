@@ -6,6 +6,11 @@
 export interface WhereUsed { en: string; ar: string; to?: string }
 
 export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
+  'pmo/overview': { en: 'The PMO settings landing: portfolios, projects, metrics and rollup on the PMO dashboard.', ar: 'صفحة إعدادات مكتب إدارة المشاريع: المحافظ والمشاريع والمقاييس والتجميع في لوحة المكتب.', to: '/pmo' },
+  'pmo/export': { en: 'The default format and contents of the PMO export file from the PMO dashboard.', ar: 'الصيغة الافتراضية ومحتويات ملف تصدير مكتب إدارة المشاريع من لوحة المكتب.', to: '/pmo' },
+  'pmo/allocation': { en: 'Allocation limits and overload rules for PMO portfolio planning.', ar: 'حدود التخصيص وقواعد الحمل الزائد لتخطيط محافظ مكتب إدارة المشاريع.', to: '/pmo' },
+  'pmo/reports': { en: 'What PMO reports include, including unverified figures, on the PMO dashboard and exports.', ar: 'ما تشمله تقارير مكتب إدارة المشاريع، بما فيه الأرقام غير الموثقة، في اللوحة والتصدير.', to: '/pmo' },
+  'pmo/advanced': { en: 'Rounding bound, reconciliation, strategy fit weight, contractor freshness and metrics scope for PMO.', ar: 'حد التقريب والمطابقة ووزن الملاءمة الاستراتيجية وحداثة المقاولين ونطاق المقاييس لمكتب إدارة المشاريع.', to: '/pmo' },
   'mail/mailbox': { en: 'The personal company mailbox on the Mail screen: its address, provider and sync state.', ar: 'البريد الشخصي للموظف في شاشة البريد: العنوان والمزود وحالة المزامنة.', to: '/mail' },
   'mail/module': { en: 'The switch that turns the whole Mail section on or off for everyone.', ar: 'مفتاح تشغيل قسم البريد بالكامل أو إيقافه للجميع.' },
   'mail/shared': { en: 'The shared inboxes of the Mail section and the members who work on each.', ar: 'صناديق البريد المشتركة في قسم البريد والأعضاء الذين يعملون على كل منها.' },

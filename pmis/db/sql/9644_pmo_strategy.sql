@@ -415,3 +415,16 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_strategy_applied', 'workflow', NULL,
         jsonb_build_object('tables', jsonb_build_array('pmo_strategies', 'pmo_strategy_goals', 'pmo_rebalance_runs', 'pmo_rebalance_items', 'pmo_terminations', 'pmo_termination_steps'), 'doors', jsonb_build_array('pmo_strategic_fit', 'pmo_terminate_project', 'pmo_rebalance_run_save')),
         'PMO strategic layer: strategies over the goals object, fit, rebalance, termination pipeline (migration 9644).');
+
+-- Data reset delete order: the DELETE tables above take their place in
+-- data_reset_core's order, before the baseline rows (children first).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''pmo_rebalance_items''' IN def) = 0 THEN
+    IF position('''baseline_entries'', ''baseline_versions'',' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the delete order anchor was not found'; END IF;
+    def := replace(def, '''baseline_entries'', ''baseline_versions'',', '''pmo_rebalance_items'', ''pmo_rebalance_runs'', ''pmo_termination_steps'', ''pmo_terminations'', ''baseline_entries'', ''baseline_versions'',');
+    EXECUTE def;
+  END IF;
+END $$;

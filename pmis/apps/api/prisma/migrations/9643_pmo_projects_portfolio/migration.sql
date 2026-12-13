@@ -1067,3 +1067,16 @@ BEGIN
     EXECUTE replace(def, ', ''project_portfolios'', ''project_portfolio_projects''', '');
   END IF;
 END $$;
+
+-- Data reset delete order: the DELETE tables above take their place in
+-- data_reset_core's order, before the baseline rows (children first).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''pmo_portfolio_projects''' IN def) = 0 THEN
+    IF position('''baseline_entries'', ''baseline_versions'',' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the delete order anchor was not found'; END IF;
+    def := replace(def, '''baseline_entries'', ''baseline_versions'',', '''pmo_portfolio_projects'', ''baseline_entries'', ''baseline_versions'',');
+    EXECUTE def;
+  END IF;
+END $$;
