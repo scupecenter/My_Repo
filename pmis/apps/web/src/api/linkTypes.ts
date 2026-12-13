@@ -17,7 +17,3 @@ export function useSaveLinkType() {
   });
 }
 
-type RecordLinks = components['schemas']['RecordLinkList'];
-/** The links of one record, both directions (contract 0.15.922). */
-const useRecordLinks = (kind: string, id: string) =>
-  useQuery({ queryKey: ['record-links', kind, id], enabled: !!kind && !!id, queryFn: () => api.get<RecordLinks>(`/record-links?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`) });
