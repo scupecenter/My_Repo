@@ -1,7 +1,8 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MockAdapter, createAdapters, type FetchLike } from "../src/integrations/channels";
+import { createAdapters } from "../src/integrations/channels";
+import { MockAdapter, type FetchLike } from "../src/notifications/channel-registry";
 import { OutboundService } from "../src/integrations/outbound.service";
 import { loggedIn, makeAdmin, makeUser, notificationSettingsLock, releaseNotificationSettingsLock, startApp, superDb, type Api } from "./helpers";
 

@@ -91,6 +91,8 @@ export const outboundCustomChannelSchema = z.object({
     key: z.string().regex(/^custom_[a-z][a-z0-9_]{1,39}$/),
     label_en: z.string().trim().min(1).max(80),
     label_ar: z.string().trim().min(1).max(80),
+    /** created OFF; the admin turns it on after a test send (central definition contract) */
+    enabled: z.literal(false).default(false),
     endpoint: z.string().trim().min(1).max(500),
     method: z.enum(["POST", "PUT"]).default("POST"),
     auth: z.enum(["none", "bearer", "basic", "api_key_header", "hmac_sha256"]),

@@ -22,14 +22,6 @@ import {
 } from "./custom-channel";
 import type { FetchLike } from "./channel-registry";
 import { escalationPlan, escalationStepDefaults, type EscalationPlan, type EscalationStepSettings } from "./escalation";
-import {
-  collapseNotifications,
-  decideNotification,
-  type CollapsedNotice,
-  type NotificationDecision,
-  type NotificationIntelligenceSettings,
-  type NotificationSignal,
-} from "./notification-intelligence";
 import { ALERT_DEDUPE_DEFAULTS, dedupeAlerts, type AlertDedupeSettings, type DedupeAlert } from "./alert-dedupe";
 
 /** One notice to write, through the one writer (1097). The database triggers govern it: the policy gate (0530), the personal layer (0583), the mail trigger (0055) and the outbound trigger (0613). */
@@ -283,24 +275,6 @@ export class NotificationCenterService {
    *  and quiet-hours respect, enforced identically by notif_escalation_tick in the channel carrier. */
   escalationPlan(step: EscalationStepSettings, opts: { quietNow: boolean; mandatory?: boolean }): EscalationPlan {
     return escalationPlan(step, opts);
-  }
-
-  /** The one notification-intelligence decision (priority/fatigue/collapse, off by default):
-   *  grouping, quiet hours, digest timing and escalation stay with their owners; while off
-   *  every notice is immediate, exactly as before. */
-  intelligenceDecision(
-    settings: Partial<NotificationIntelligenceSettings> | null | undefined,
-    signal: NotificationSignal,
-  ): NotificationDecision {
-    return decideNotification(settings, signal);
-  }
-
-  /** Collapse identical notices into one counted notice (separate while off). */
-  collapseNotices(
-    settings: Partial<NotificationIntelligenceSettings> | null | undefined,
-    notices: { key: string; signal: NotificationSignal }[],
-  ): CollapsedNotice[] {
-    return collapseNotifications(settings, notices);
   }
 
   /** The stored alert grouping settings (9659, setting notifications.alert_dedupe; the admin door

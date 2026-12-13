@@ -7,15 +7,6 @@ import { isIP, type LookupFunction } from "node:net";
 import type { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { AccessService } from "../access/access.service";
-import {
-  deadLetterReplayPlan,
-  integrationHubHealth,
-  type ConnectorCounters,
-  type DeadLetterItem,
-  type DeadLetterReplayPlan,
-  type IntegrationHubHealth,
-  type IntegrationHubMonitoringSettings,
-} from "./integration-hub-monitoring";
 import type { AuthContext } from "../auth/auth.types";
 import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
 import { parseIfMatch } from "../common/etag";
@@ -26,7 +17,9 @@ import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
 import { gated } from "../jobs/job-gate";
-import { AdapterRegistry, ChannelKey, buildCustomRequest, classify, createAdapters, CUSTOM_KEY, registerAdaptersIntoCenter, recipientOk, renderMessage, validateCustomChannel, type CustomChannelDefinition } from "./channels";
+import { AdapterRegistry, createAdapters, CUSTOM_KEY, registerAdaptersIntoCenter } from "./channels";
+import { classify, recipientOk, renderMessage, type MessengerChannelKey } from "../notifications/channel-registry";
+import { buildCustomRequest, validateCustomChannel, type CustomChannelDefinition } from "../notifications/custom-channel";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
@@ -371,23 +364,6 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (this.busy) await this.busy.catch(() => undefined);
   }
 
-  /** The one integration-hub monitoring rollup (off by default, read-only): delivery, retry
-   *  and requeue stay with this engine; while off every connector is idle. */
-  hubHealth(
-    settings: Partial<IntegrationHubMonitoringSettings> | null | undefined,
-    counters: ConnectorCounters[],
-  ): IntegrationHubHealth {
-    return integrationHubHealth(settings, counters);
-  }
-
-  /** Dead-letter replay decision (stable idempotency keys; held items named, never dropped). */
-  hubReplayPlan(
-    settings: Partial<IntegrationHubMonitoringSettings> | null | undefined,
-    items: DeadLetterItem[],
-  ): DeadLetterReplayPlan {
-    return deadLetterReplayPlan(settings, items);
-  }
-
   useAdapters(a: AdapterRegistry): void {
     this.adapters = a;
     registerAdaptersIntoCenter(a);
@@ -476,14 +452,15 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   async addCustomChannel(_auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(outboundCustomChannelSchema, raw);
-    const errs = validateCustomChannel(b.definition);
+    const definition = { ...b.definition, enabled: false } as CustomChannelDefinition;
+    const errs = validateCustomChannel(definition);
     if (b.definition.auth !== "none" && !b.secret) errs.push("/secret: enter the key of the provider.");
     const badUrl = await checkWebhookUrl(b.definition.endpoint);
     if (badUrl) errs.push(`/endpoint: ${badUrl}.`);
     if (errs.length) throw problems.validation(errs.map((e) => { const i = e.indexOf(":"); return { path: e.slice(0, i), code: "invalid", message: e.slice(i + 2) }; }));
     const enc = b.secret ? encryptSecret(this.key(), `outbound-channel:${b.definition.key}`, Buffer.from(b.secret, "utf8")) : null;
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
-      SELECT admin_add_custom_channel(${JSON.stringify(b.definition)}::jsonb, ${enc}::text, ${b.reason}::text) AS j`);
+      SELECT admin_add_custom_channel(${JSON.stringify(definition)}::jsonb, ${enc}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
 
@@ -493,7 +470,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const ck = parse(outboundChannelKeySchema, key);
     const b = parse(outboundChannelSchema, raw);
     if (b.secret && !CUSTOM_KEY.test(ck)) {
-      const bad = this.adapters[ck as ChannelKey].validateSecret(b.secret);
+      const bad = this.adapters[ck as MessengerChannelKey].validateSecret(b.secret);
       if (bad) throw problems.validation([{ path: "/secret", code: "invalid", message: bad }]);
     }
     if (CUSTOM_KEY.test(ck) && b.provider !== "custom") throw problems.validation([{ path: "/provider", code: "invalid", message: "custom." }]);
@@ -579,16 +556,19 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   private async sendOne(d: { id: string; channel: string; target: string; payload: Record<string, unknown>; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition?: Record<string, unknown> | null }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string }> {
     try {
       if (CUSTOM_KEY.test(d.channel)) return await this.sendCustom(d);
-      const adapter = this.adapters[d.channel as ChannelKey];
+      const adapter = this.adapters[d.channel as MessengerChannelKey];
       if (!adapter) return { ok: false, retry: false, error: "no adapter" };
-      if (!recipientOk(d.channel as ChannelKey, d.target)) return { ok: false, retry: false, error: "recipient not valid" };
+      if (!recipientOk(d.channel as MessengerChannelKey, d.target)) return { ok: false, retry: false, error: "recipient not valid" };
       let secret = "";
       if (d.channel !== "mock") {
         if (!d.secret_enc) return { ok: false, retry: false, error: "no key" };
         secret = decryptSecret(this.key(), `outbound-channel:${d.channel}`, d.secret_enc).toString("utf8");
       }
       const text = renderMessage(d.templates, d.payload, this.config.appBaseUrl, adapter.maxText);
-      return await adapter.send({ to: d.target, text, key: d.id }, { sender: d.sender, templates: d.templates }, secret);
+      const templates: Record<string, string> = {};
+      for (const [k, v] of Object.entries(d.templates ?? {})) if (typeof v === "string") templates[k] = v;
+      return await adapter.send({ to: d.target, text, key: d.id },
+        { provider: "default", sender: d.sender, templates, max_attempts: 3, backoff_minutes: [1, 5, 30] }, secret);
     } catch (e) {
       return { ok: false, retry: true, error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "send failed" };
     }

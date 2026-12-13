@@ -231,7 +231,7 @@ export function OutboundChannelsCard() {
         <FormDialog open wide onClose={() => setAdding(false)} testid="outbound-custom-dialog" title={t("outbound.custom_add")}
           busy={addCustom.isPending} disabled={ncBad} error={addCustom.isError ? errText(addCustom.error, t) : null}
           onSubmit={(reason) => addCustom.mutate({ reason, ...(nc.secret ? { secret: nc.secret } : {}), definition: {
-            key: `custom_${nc.slug}`, label_en: nc.label_en.trim(), label_ar: nc.label_ar.trim(), endpoint: nc.endpoint.trim(),
+            key: `custom_${nc.slug}`, label_en: nc.label_en.trim(), label_ar: nc.label_ar.trim(), enabled: false, endpoint: nc.endpoint.trim(),
             method: nc.method, auth: nc.auth, ...(nc.auth_header.trim() ? { auth_header: nc.auth_header.trim() } : {}),
             sender: nc.sender.trim(), payload_template: nc.payload_template, templates: {},
             events: nc.events.split(",").map((x) => x.trim()).filter(Boolean),
