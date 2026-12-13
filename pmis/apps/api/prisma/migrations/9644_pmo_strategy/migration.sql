@@ -359,9 +359,10 @@ BEGIN
     EXECUTE format('GRANT SELECT ON public.%I TO pmis_definer', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
     FOREACH t IN ARRAY ARRAY['pmo_strategies', 'pmo_strategy_goals', 'pmo_rebalance_runs', 'pmo_rebalance_items', 'pmo_terminations', 'pmo_termination_steps'] LOOP
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+      EXECUTE format('REVOKE ALL ON public.%I FROM %s', t,
+        (SELECT string_agg(rolname, ', ' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
     END LOOP;
   END IF;
   EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_strategies, public.pmo_strategy_goals TO pmis_reset_owner';

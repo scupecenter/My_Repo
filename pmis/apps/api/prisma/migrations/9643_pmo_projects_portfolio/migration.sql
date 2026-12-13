@@ -722,14 +722,18 @@ BEGIN
     EXECUTE format('GRANT SELECT ON public.%I TO pmis_definer', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
     FOREACH t IN ARRAY ARRAY['projects', 'pmo_portfolios', 'pmo_portfolio_projects', 'pmo_portfolio_members'] LOOP
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+      EXECUTE format('REVOKE ALL ON public.%I FROM %s', t,
+        (SELECT string_agg(rolname, ', ' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
     END LOOP;
   END IF;
   EXECUTE 'REVOKE ALL ON public.pmo_portfolio_sites FROM PUBLIC';
   EXECUTE 'GRANT SELECT ON public.pmo_portfolio_sites TO pmis_definer';
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON public.pmo_portfolio_sites FROM pmis_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+    EXECUTE format('REVOKE ALL ON public.pmo_portfolio_sites FROM %s',
+      (SELECT string_agg(rolname, ', ' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
+  END IF;
   EXECUTE 'GRANT SELECT ON public.sites TO pmis_definer';
   EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_portfolios, public.pmo_portfolio_members TO pmis_reset_owner';
   EXECUTE 'GRANT SELECT, DELETE ON public.projects, public.pmo_portfolio_projects TO pmis_reset_owner';
@@ -821,8 +825,9 @@ LEFT JOIN public.pmo_portfolio_members m ON m.portfolio_id = pf.id;
 DO $$ BEGIN
   EXECUTE 'REVOKE ALL ON public.pmo_project_membership FROM PUBLIC';
   EXECUTE 'GRANT SELECT ON public.pmo_project_membership TO pmis_definer';
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    EXECUTE 'REVOKE ALL ON public.pmo_project_membership FROM pmis_app';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+    EXECUTE format('REVOKE ALL ON public.pmo_project_membership FROM %s',
+      (SELECT string_agg(rolname, ', ' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
   END IF;
 END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)

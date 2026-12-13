@@ -209,4 +209,5 @@ REVOKE ALL ON projects, pmo_portfolios, pmo_portfolio_projects, pmo_portfolio_me
 DO $$ BEGIN
   -- 9643: the portfolio-site view is a view, so the blanket grant on all tables would reach it on every deploy; it is read only through the pmo_* definer functions.
   EXECUTE 'REVOKE ALL ON public.pmo_portfolio_sites FROM sham_app, pmis_app';
+  EXECUTE 'REVOKE ALL ON public.pmo_project_membership FROM sham_app, pmis_app';
 END $$;
