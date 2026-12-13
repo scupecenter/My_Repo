@@ -7,7 +7,7 @@ import { api } from './client';
  * holding `view` on `admin.settings`; the server omits it for everyone else. This screen is read-only:
  * activation stays in each engine's own settings door (full settings, OFF defaults) and in `job_registry`.
  */
-export interface EngineJobState {
+interface EngineJobState {
   code: string;
   is_active: boolean;
   cadence: string | null;
@@ -15,7 +15,7 @@ export interface EngineJobState {
   last_error: boolean;
   registered?: boolean;
 }
-export interface EngineEntry {
+interface EngineEntry {
   key: string;
   layer: 'pmis' | 'pmo' | 'both';
   triggers: string[];
@@ -36,9 +36,10 @@ export interface Orchestration {
   automation_settings: unknown;
   automation_flows_present: boolean;
   pmo_ticks_present: boolean;
+  job_runs_available?: boolean;
   engines: EngineEntry[];
 }
-export interface EngineCatalogue {
+interface EngineCatalogue {
   orchestration?: Orchestration;
   relations: { catalogue: string; links: { from_register: string; field: string; to_register: string }[]; link_count: number };
   graph: { dependency_types: string[]; limits: Record<string, number> };

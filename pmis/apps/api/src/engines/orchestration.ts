@@ -95,7 +95,10 @@ export function registryErrors(entries: EngineEntry[] = ENGINE_REGISTRY): string
     if (keys.has(e.key)) errs.push(`duplicate_key:${e.key}`);
     keys.add(e.key);
     if (!e.triggers.length) errs.push(`no_triggers:${e.key}`);
-    if (!e.settings_door.trim()) errs.push(`no_settings_door:${e.key}`);
+    if (e.settings_door.trim().length < 20) errs.push(`no_settings_door:${e.key}`);
+    if (!e.carrier.trim()) errs.push(`no_carrier:${e.key}`);
+    if (new Set(e.links).size !== e.links.length) errs.push(`duplicate_link:${e.key}`);
+    if (new Set(e.job_codes).size !== e.job_codes.length) errs.push(`duplicate_job_code:${e.key}`);
   }
   for (const e of entries) for (const l of e.links) if (!keys.has(l)) errs.push(`unresolved_link:${e.key}->${l}`);
   return errs;
@@ -124,7 +127,7 @@ export function engineHealth(entry: EngineEntry, jobs: Map<string, JobState>): s
 /** The orchestration section of the catalogue: registry + live scheduler state + driving doors. */
 export function orchestrationView(
   jobs: JobState[],
-  extra: { automation_settings: unknown; automation_flows_present: boolean; pmo_ticks_present: boolean },
+  extra: { automation_settings: unknown; automation_flows_present: boolean; pmo_ticks_present: boolean; job_runs_available?: boolean },
 ): Record<string, unknown> {
   const byCode = new Map(jobs.map((j) => [j.code, j]));
   const engines = ENGINE_REGISTRY.map((e) => ({
@@ -155,6 +158,7 @@ export function orchestrationView(
     automation_settings: extra.automation_settings,
     automation_flows_present: extra.automation_flows_present,
     pmo_ticks_present: extra.pmo_ticks_present,
+    job_runs_available: extra.job_runs_available ?? true,
     engines,
   };
 }

@@ -25,6 +25,7 @@ const ORCHESTRATION = {
   automation_settings: { master: false, event_intake: false },
   automation_flows_present: false,
   pmo_ticks_present: false,
+  job_runs_available: true,
   engines: [
     {
       key: 'automation', layer: 'both', triggers: ['event:engine_event', 'schedule:daily_scan'], links: ['notifications'],

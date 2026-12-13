@@ -86,8 +86,16 @@ describe('orchestration registry (one list gathers every engine)', () => {
     expect(engineHealth(entry, new Map([['automation_flows', job('automation_flows', true)], ['alert_rules', job('alert_rules', true)]]))).toBe('ok');
     expect(engineHealth(ENGINE_REGISTRY.find((e) => e.key === 'settings')!, new Map())).toBe('event_driven');
   });
+  it('freezes the engine count: growth or a duplicate link is a registry error, never silent', () => {
+    expect(registryErrors([...ENGINE_REGISTRY, ENGINE_REGISTRY[0]!])).toContain(`engine_count:${EXPECTED_ENGINE_COUNT + 1}!=${EXPECTED_ENGINE_COUNT}`);
+    const dup = ENGINE_REGISTRY.map((e) => (e.key === 'automation' ? { ...e, links: [...e.links, e.links[0]!] } : e));
+    expect(registryErrors(dup)).toContain('duplicate_link:automation');
+    const noDoor = ENGINE_REGISTRY.map((e) => (e.key === 'automation' ? { ...e, settings_door: '' } : e));
+    expect(registryErrors(noDoor)).toContain('no_settings_door:automation');
+  });
   it('view counts reconcile to the registry total', () => {
-    const v = orchestrationView([], { automation_settings: null, automation_flows_present: false, pmo_ticks_present: false }) as any;
+    const v = orchestrationView([], { automation_settings: null, automation_flows_present: false, pmo_ticks_present: false, job_runs_available: false }) as any;
+    expect(v.job_runs_available).toBe(false);
     expect(v.engine_count).toBe(ENGINE_REGISTRY.length);
     expect(Object.values(v.health_counts).reduce((a: number, n: any) => a + n, 0)).toBe(v.engine_count);
     expect(v.driving.activation).toMatch(/System Admin only/);

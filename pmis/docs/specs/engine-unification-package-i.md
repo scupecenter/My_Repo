@@ -90,7 +90,7 @@ the engine beneath them; whatever can be unified is unified.
   engine replaces or merges, never silently grows the list), and `driving.outbox` names the #3471
   transactional outbox with canonical cross-layer dedupe (P4).
 - Admin screen over this read door: Settings > Alerts > Orchestration
-  (`Orchestration.tsx` + `api/engines.ts`) lists every engine with layer,
+  (`Orchestration.tsx` + `api/enginesCatalogue.ts`) lists every engine with layer,
   triggers, links, settings door, scheduler codes and live health, links
   the driving doors (event intake, flows, scheduler run history, PMO
   ticks, state/time ticks) and each engine's existing settings door, and

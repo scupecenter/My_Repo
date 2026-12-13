@@ -16,6 +16,7 @@ export class EnginesCatalogueController {
 
   @Post('graph/validate')
   validateGraph(@Auth() _auth: AuthContext, @Body() body: unknown) {
+    void _auth;
     return this.svc.validateGraph(body);
   }
 }

@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { ENGINE_DOOR_ROUTES, orchestrationCountsReconcile, type Orchestration as Orch } from '@/api/engines';
+import { ENGINE_DOOR_ROUTES, orchestrationCountsReconcile, type Orchestration as Orch } from '@/api/enginesCatalogue';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 

@@ -71,43 +71,78 @@ export class EnginesCatalogueService {
     };
   }
 
-  /** Admin-only orchestration registry + live health; null for everyone else. A registry read failure never breaks the catalogue. */
-  private async orchestration(): Promise<Record<string, unknown> | null> {
+  /**
+   * One best-effort read inside the request transaction: a savepoint, so a
+   * refused door (its own gate) rolls back to the savepoint instead of
+   * poisoning the whole request transaction.
+   */
+  private async tryRead<T>(read: () => Promise<T>, fallback: T): Promise<T> {
+    await this.db.tx.$executeRaw`SAVEPOINT engines_orchestration`;
     try {
-      const regions = await this.access.regions('admin.settings', 'view');
-      if (!(regions === null || regions.length > 0)) return null;
-      const jobs = await this.db.tx.$queryRaw<{ code: string; is_active: boolean; cadence: string }[]>`
-        SELECT code, is_active, cadence FROM job_registry`;
-      const runs = await this.db.tx.$queryRaw<{ name: string; started_at: Date | string; error: string | null }[]>`
-        SELECT DISTINCT ON (name) name, started_at, error FROM job_runs ORDER BY name, started_at DESC`;
-      const runOf = new Map(runs.map((r) => [r.name, r]));
-      const jobStates: JobState[] = jobs.map((j) => ({
-        code: j.code, is_active: j.is_active, cadence: j.cadence,
-        last_run_at: runOf.get(j.code) ? new Date(runOf.get(j.code)!.started_at).toISOString() : null,
-        last_error: !!runOf.get(j.code)?.error,
-      }));
-      const present = await this.db.tx.$queryRaw<{ flows: boolean; ticks: boolean; cfg: unknown }[]>`
+      const out = await read();
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT engines_orchestration`;
+      return out;
+    } catch {
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT engines_orchestration`;
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT engines_orchestration`;
+      return fallback;
+    }
+  }
+
+  /**
+   * Admin-only orchestration registry + live health; null for everyone else.
+   * Consumer only: scheduler state comes through the existing doors
+   * (`job_registry_json()`, `log_job_runs_read()` — `job_runs` itself is
+   * revoked from the application role), never a second store or a direct
+   * table read. A refused run-history door (System Admin / admin.system_log
+   * gate) degrades to registry-only health, flagged `job_runs_available:
+   * false`; it never breaks the catalogue or hides the registry.
+   */
+  private async orchestration(): Promise<Record<string, unknown> | null> {
+    const regions = await this.access.regions('admin.settings', 'view');
+    if (!(regions === null || regions.length > 0)) return null;
+    const registry = await this.tryRead(async () => {
+      const rows = await this.db.tx.$queryRaw<{ r: { items?: { code: string; is_active: boolean; cadence: string }[] } }[]>`
+        SELECT job_registry_json() AS r`;
+      return rows[0]?.r?.items ?? [];
+    }, [] as { code: string; is_active: boolean; cadence: string }[]);
+    const runs = await this.tryRead(async () => {
+      const rows = await this.db.tx.$queryRaw<{ name: string; started_at: Date | string; error: string | null }[]>`
+        SELECT name, started_at, error FROM log_job_runs_read('{}'::jsonb, 200) ORDER BY started_at DESC`;
+      return rows;
+    }, null as { name: string; started_at: Date | string; error: string | null }[] | null);
+    const runOf = new Map<string, { name: string; started_at: Date | string; error: string | null }>();
+    for (const r of runs ?? []) if (!runOf.has(r.name)) runOf.set(r.name, r);
+    const jobStates: JobState[] = registry.map((j) => ({
+      code: j.code, is_active: j.is_active, cadence: j.cadence,
+      last_run_at: runOf.get(j.code) ? new Date(runOf.get(j.code)!.started_at).toISOString() : null,
+      last_error: !!runOf.get(j.code)?.error,
+    }));
+    const present = await this.tryRead(async () => {
+      const rows = await this.db.tx.$queryRaw<{ flows: boolean; ticks: boolean; cfg: unknown }[]>`
         SELECT to_regclass('public.automation_flows') IS NOT NULL AS flows,
                to_regclass('public.pmo_ticks') IS NOT NULL AS ticks,
                (SELECT value FROM settings WHERE key = 'automation.orchestration') AS cfg`;
-      return orchestrationView(jobStates, {
-        automation_settings: present[0]?.cfg ?? null,
-        automation_flows_present: !!present[0]?.flows,
-        pmo_ticks_present: !!present[0]?.ticks,
-      });
-    } catch {
-      return null;
-    }
+      return rows[0] ?? null;
+    }, null as { flows: boolean; ticks: boolean; cfg: unknown } | null);
+    return orchestrationView(jobStates, {
+      automation_settings: present?.cfg ?? null,
+      automation_flows_present: !!present?.flows,
+      pmo_ticks_present: !!present?.ticks,
+      job_runs_available: runs !== null,
+    });
   }
 
   validateGraph(raw: unknown): Record<string, unknown> {
     const b = parse(graphBody, raw);
     const result = analyseGraph(b.nodes, b.edges);
+    if (!b.impact_from) return { ...result };
+    if (!b.nodes.some((n) => n.id === b.impact_from)) {
+      return { ...result, ok: false, errors: [...result.errors, `unknown_impact_from:${b.impact_from}`] };
+    }
     return {
       ...result,
-      ...(b.impact_from
-        ? { impact: graphImpact(b.nodes, b.edges, b.impact_from, b.impact_direction ?? 'downstream') }
-        : {}),
+      impact: graphImpact(b.nodes, b.edges, b.impact_from, b.impact_direction ?? 'downstream'),
     };
   }
 }
