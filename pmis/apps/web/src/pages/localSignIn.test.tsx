@@ -478,6 +478,7 @@ describe('hybrid mode list', () => {
       'GET /settings/comment-threads', 'PUT /settings/comment-threads', 'GET /exports/parts', 'POST /exports/master', 'GET /exports/master', 'GET /exports/master/:id/download',
       'GET /exports/schedules', 'PUT /exports/schedules', 'DELETE /exports/schedules/:id', 'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp',
       'POST /settings/dlp/versions', 'GET /settings/table-display', 'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features',
+      'GET /settings/engine/constants',
       'GET /settings/engine/defaults',
       'GET /settings/engine/where-used',
       'GET /settings/engine/search',

@@ -449,18 +449,25 @@ BEGIN
     'items', coalesce((
       SELECT jsonb_agg(jsonb_build_object(
         'key', k.key, 'group', r.group_name, 'section', r.editor ->> 'section', 'screen', r.screen,
-        'shipped', CASE WHEN coalesce(r.sensitive, false) THEN NULL ELSE k.shipped END,
-        'current', CASE WHEN coalesce(r.sensitive, false) THEN NULL ELSE k.current END,
-        'changed', k.shipped IS DISTINCT FROM k.current,
+        -- Some doors audit only the sections map of a {sections, version} value (ui.features): normalize
+        -- both sides to the sections shape, version aside, so saving back to the shipped sections clears the dot.
+        'shipped', CASE WHEN coalesce(r.sensitive, false) THEN NULL
+                        WHEN k.cur_v ? 'sections' AND NOT (k.ship_v ? 'sections') THEN jsonb_build_object('sections', k.ship_v)
+                        WHEN k.cur_v ? 'sections' THEN k.ship_v - 'version' ELSE k.ship_v END,
+        'current', CASE WHEN coalesce(r.sensitive, false) THEN NULL
+                        WHEN k.cur_v ? 'sections' THEN k.cur_v - 'version' ELSE k.cur_v END,
+        'changed', (CASE WHEN k.cur_v ? 'sections' AND NOT (k.ship_v ? 'sections') THEN jsonb_build_object('sections', k.ship_v)
+                         WHEN k.cur_v ? 'sections' THEN k.ship_v - 'version' ELSE k.ship_v END)
+                   IS DISTINCT FROM (CASE WHEN k.cur_v ? 'sections' THEN k.cur_v - 'version' ELSE k.cur_v END),
         'source', k.source,
         'changed_at', k.changed_at, 'changed_by', k.changed_by, 'changes', k.changes
       ) ORDER BY k.key)
       FROM (
         SELECT e.key,
           CASE WHEN eb.before IS NOT NULL THEN eb.before WHEN ea.engine THEN r.default_value
-               WHEN ea.after IS NOT NULL THEN ea.after ELSE r.default_value END AS shipped,
+               WHEN ea.after IS NOT NULL THEN ea.after ELSE r.default_value END AS ship_v,
           CASE WHEN s.value IS NOT NULL THEN s.value WHEN lat.after IS NOT NULL THEN lat.after
-               WHEN eb.before IS NOT NULL THEN eb.before WHEN ea.after IS NOT NULL THEN ea.after ELSE r.default_value END AS current,
+               WHEN eb.before IS NOT NULL THEN eb.before WHEN ea.after IS NOT NULL THEN ea.after ELSE r.default_value END AS cur_v,
           CASE WHEN eb.before IS NOT NULL THEN 'audit' WHEN ea.engine THEN 'registry'
                WHEN ea.after IS NOT NULL THEN 'seed' ELSE 'registry' END AS source,
           lat.at AS changed_at, lat.changed_by AS changed_by, coalesce(cnt.n, 0) AS changes
