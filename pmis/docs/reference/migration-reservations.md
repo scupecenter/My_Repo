@@ -156,6 +156,8 @@ registry/tree mismatches all fail).
 | 10860 | client_setup | #4024 (before #4025) |
 | 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
 | 10930 | governance_automations | #3471 |
+| 10947 | portfolio_insight_pack | main |
+| 11614 | dashboard_portfolio_exceptions | main |
 
 ## Resolved collisions (2026-12-12)
 
