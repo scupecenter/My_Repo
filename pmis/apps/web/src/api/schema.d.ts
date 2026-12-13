@@ -35487,6 +35487,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The external provider could not be reached (`internal_error`). */
+        InternalServerError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Transition applied; the task after the transition and what happened. */
         TaskTransition: {
             headers: {

@@ -29689,6 +29689,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    InternalServerError:
+      description: The external provider could not be reached (`internal_error`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
     TaskTransition:
       description: Transition applied; the task after the transition and what happened.
       headers:

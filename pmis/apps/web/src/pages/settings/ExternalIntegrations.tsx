@@ -104,8 +104,8 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
       <div className="mt-3 flex justify-end">
         <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
-      {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} reasonRequired onSubmit={async (reason) => {
+      {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} testid={`extint-save-${item.kind}`} onSubmit={async (reason) => {
         await save.mutateAsync({ kind: item.kind, enabled, config, secret: secret || undefined, clear_secret: clearSecret || undefined, reason });
         toast(t('settings.audited'));
         setSecret('');
@@ -160,8 +160,8 @@ function TeamsActivity({ ar }: { ar: boolean }) {
           <button className="btn btn-primary" type="submit" disabled={!title || notify.isPending}>{t('extint.send')}</button>
         </div>
       </form>
-      {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} reasonRequired onSubmit={async (reason) => {
+      {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid="extint-teams-notify" onSubmit={async (reason) => {
         await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, title, text: text || undefined, reason });
         toast(t('settings.audited'));
         setReasonOpen(false);
@@ -174,7 +174,7 @@ function TeamsActivity({ ar }: { ar: boolean }) {
           {list.data.items.map((m) => (
             <li key={m.id} className="py-2 text-sm">
               <span className="font-medium">{m.title}</span>
-              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar)}</span>
+              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
             </li>
           ))}
         </ul>
@@ -228,8 +228,8 @@ function SlackActivity({ ar }: { ar: boolean }) {
           <button className="btn btn-primary" type="submit" disabled={!title || notify.isPending}>{t('extint.send')}</button>
         </div>
       </form>
-      {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} reasonRequired onSubmit={async (reason) => {
+      {notify.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(notify.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.notify')} testid="extint-slack-notify" onSubmit={async (reason) => {
         await notify.mutateAsync({ event_type: event, entity_type: entity, local_id: localId || undefined, title, text: text || undefined, reason });
         toast(t('settings.audited'));
         setReasonOpen(false);
@@ -242,7 +242,7 @@ function SlackActivity({ ar }: { ar: boolean }) {
           {list.data.items.map((m) => (
             <li key={m.id} className="py-2 text-sm">
               <span className="font-medium">{m.title}</span>
-              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar)}</span>
+              <span className="text-mute"> · {m.direction} · {m.event_type} · {m.status} · {fmtDateTime(m.created_at, ar ? 'ar' : 'en')}</span>
             </li>
           ))}
         </ul>
@@ -310,8 +310,8 @@ function CalendarActivity({ ar }: { ar: boolean }) {
           <button className="btn btn-primary" type="submit" disabled={!localId || saveLink.isPending}>{t('extint.new_link')}</button>
         </div>
       </form>
-      {saveLink.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(saveLink.error)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.new_link')} reasonRequired onSubmit={async (reason) => {
+      {saveLink.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(saveLink.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.new_link')} testid="extint-calendar-link" onSubmit={async (reason) => {
         await saveLink.mutateAsync({ entity_type: entity, local_id: localId, external_event_id: extId || undefined, title: title || undefined, direction, reason });
         toast(t('settings.audited'));
         setReasonOpen(false);
@@ -329,7 +329,7 @@ function CalendarActivity({ ar }: { ar: boolean }) {
           ))}
         </ul>
       )}
-      <FormDialog open={pushId !== null} onClose={() => setPushId(null)} title={t('extint.push')} reasonRequired onSubmit={async (reason) => {
+      <FormDialog open={pushId !== null} onClose={() => setPushId(null)} title={t('extint.push')} testid="extint-calendar-push" onSubmit={async (reason) => {
         if (pushId) await push.mutateAsync({ id: pushId, reason });
         toast(t('settings.audited'));
         setPushId(null);
@@ -337,7 +337,7 @@ function CalendarActivity({ ar }: { ar: boolean }) {
       <div className="mt-4 flex flex-wrap gap-2">
         <button className="btn btn-secondary" onClick={() => setPullOpen(true)}>{t('extint.pull')}</button>
       </div>
-      <FormDialog open={pullOpen} onClose={() => setPullOpen(false)} title={t('extint.pull')} reasonRequired onSubmit={async (reason) => {
+      <FormDialog open={pullOpen} onClose={() => setPullOpen(false)} title={t('extint.pull')} testid="extint-calendar-pull" onSubmit={async (reason) => {
         await pull.mutateAsync({ time_min: timeMin || undefined, time_max: timeMax || undefined, reason });
         toast(t('settings.audited'));
         setPullOpen(false);
@@ -371,7 +371,7 @@ function CalendarActivity({ ar }: { ar: boolean }) {
           {links.data.events.map((e) => (
             <li key={e.id} className="py-2 text-sm">
               <span className="font-medium">{e.event_type}</span>
-              <span className="text-mute"> · {e.direction} · {e.status} · {fmtDateTime(e.received_at, ar)}</span>
+              <span className="text-mute"> · {e.direction} · {e.status} · {fmtDateTime(e.received_at, ar ? 'ar' : 'en')}</span>
             </li>
           ))}
         </ul>

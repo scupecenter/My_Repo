@@ -130,16 +130,6 @@ const notifyBody = z.object({
   reason,
 }).strict();
 
-const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
-const notifyBody = z.object({
-  event_type: z.enum(NOTIFY_EVENTS),
-  entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']).optional(),
-  local_id: z.string().trim().min(1).max(200).optional(),
-  title: z.string().trim().min(1).max(300),
-  text: z.string().trim().max(2000).default(''),
-  reason,
-}).strict();
-
 
 const PUBLIC_LIMIT = 120;
 
@@ -149,7 +139,7 @@ const PUBLIC_LIMIT = 120;
  * a System Admin enables each one in Settings with its config and secret (stored encrypted, never returned).
  * SCIM and the webhooks authenticate with that secret; outbound calls only go to the admin-configured https
  * Team chat (migration 9619): channel messages (MessageCard) and inbound channel events. The
- * stored secret is a JSON envelope {"webhook_url", "security_token?"}; the webhook URL is the
+ * stored secret is a JSON envelope {"webhook_url", "security_token?", "bot_token?", "signing_secret?"}; the webhook URL is the
  * credential, so it never sits in config.
  * Channel chat (migration 9620): channel messages (Block Kit) and inbound channel events, via
  * the incoming webhook or the bot API. The stored secret is a JSON envelope {"webhook_url",
@@ -638,20 +628,6 @@ export class ExternalIntegrationsService {
     return this.doorJob(Prisma.sql`SELECT teams_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'teams_inbound');
   }
 
-  /**
-   * The stored secret is one JSON envelope so the webhook URL and the inbound credentials both stay
-   * encrypted in the single secret slot (never returned): {"webhook_url", "bot_token?", "signing_secret?"}.
-   */
-  private secretEnvelope(raw: string | null): Json {
-    if (!raw) throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
-      return parsed as Json;
-    } catch {
-      throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
-    }
-  }
 
   // ---- Channel chat (migration 9620) ----
   private slackBlocks(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
