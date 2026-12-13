@@ -42,7 +42,7 @@ DECLARE
   n integer := 0; r record;
   old_regions text := coalesce(current_setting('app.region_ids', true), '');
 BEGIN
-  IF CASE WHEN (cfg ->> 'enabled') ~ '^(true|false)$' THEN (cfg ->> 'enabled')::boolean ELSE false END IS NOT TRUE THEN RETURN 0; END IF;
+  IF cfg ->> 'enabled' IS DISTINCT FROM 'true' THEN RETURN 0; END IF;
   IF extract(hour FROM p_now AT TIME ZONE tz) < 7 THEN RETURN 0; END IF;
   IF jsonb_typeof(cfg -> 'lead_days') = 'array' THEN
     SELECT coalesce(array_agg(v::integer), ARRAY[3, 1, 0]) INTO leads
