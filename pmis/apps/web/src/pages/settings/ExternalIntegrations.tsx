@@ -478,7 +478,7 @@ function ScheduleActivity({ ar }: { ar: boolean }) {
       {imp.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(imp.error, t)}</p>}
       {exp.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(exp.error, t)}</p>}
       <FormDialog open={importOpen} onClose={() => setImportOpen(false)} title={t('extint.import')} testid="extint-schedule-import" onSubmit={async (reason) => {
-        let tasks: unknown[] = [];
+        let tasks: unknown[];
         try { tasks = JSON.parse(tasksJson || '[]') as unknown[]; } catch { throw new Error('Invalid JSON'); }
         await imp.mutateAsync({ tasks, file_ref: fileRef || undefined, reason });
         toast(t('settings.audited'));

@@ -79,11 +79,10 @@ DECLARE d text;
 BEGIN
   d := pg_get_functiondef('public.ext_setting_save(text,boolean,jsonb,text,boolean,text)'::regprocedure);
   IF position('''schedule''' IN d) = 0 THEN
-    IF position('(''scim'', ''esign'', ''erp'', ''jira'', ''release'')' IN d) = 0 THEN
+    IF position('p_kind NOT IN (''scim''' IN d) = 0 THEN
       RAISE EXCEPTION 'ext_setting_save: the kind list to patch was not found';
     END IF;
-    EXECUTE replace(d, '(''scim'', ''esign'', ''erp'', ''jira'', ''release'')',
-      '(''scim'', ''esign'', ''erp'', ''jira'', ''release'', ''schedule'')');
+    EXECUTE replace(d, 'p_kind NOT IN (''scim''', 'p_kind NOT IN (''schedule'', ''scim''');
   END IF;
 END $$;
 
