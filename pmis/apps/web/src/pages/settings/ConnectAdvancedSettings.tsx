@@ -18,16 +18,19 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 const BOOLS = [
   'moderation_enabled', 'moderation_hide_reporter_from_author', 'ediscovery_enabled',
   'ediscovery_include_attachments', 'ediscovery_include_edit_history', 'ediscovery_require_reason',
-  'dlp_enabled', 'dlp_scan_attachments', 'meeting_artifacts_enabled', 'recording_enabled',
-  'transcription_enabled', 'meeting_notes_enabled', 'action_items_enabled', 'require_participant_consent',
-  'project_channels_enabled', 'project_channel_auto_create', 'contextual_enabled',
+  'dlp_enabled', 'dlp_scan_attachments', 'dlp_pattern_ids', 'dlp_pattern_keys', 'dlp_pattern_phones', 'meeting_artifacts_enabled', 'recording_enabled',
+  'transcription_enabled', 'meeting_notes_enabled', 'action_items_enabled', 'require_participant_consent', 'meeting_summary_enabled',
+  'project_channels_enabled', 'project_channel_auto_create', 'project_channel_archive_on_close',
+  'project_channel_sync_members', 'contextual_enabled',
   'meeting_to_action_enabled', 'action_require_owner', 'analytics_enabled', 'edit_history_enabled',
   'e2e_enabled', 'e2e_require_for_external', 'e2e_metadata_only_export', 'e2e_allow_moderation_metadata',
 ] as const;
 const NUMS = [
-  'moderation_auto_hide_threshold', 'ediscovery_max_messages', 'dlp_max_attachment_mb',
+  'moderation_auto_hide_threshold', 'moderation_suspend_days', 'moderation_appeal_window_days',
+  'ediscovery_max_messages', 'dlp_max_attachment_mb',
   'artifact_retention_days', 'action_default_due_days', 'analytics_min_group_size',
-  'analytics_max_days', 'edit_history_max_versions',
+  'analytics_max_days', 'analytics_unanswered_hours', 'analytics_inactive_days',
+  'edit_history_max_versions', 'edit_history_retention_days',
 ] as const;
 const LISTS = [
   'moderation_categories', 'dlp_keywords', 'dlp_blocked_extensions', 'dlp_blocked_hashes',

@@ -19,7 +19,7 @@ const ALL_ON: Record<string, unknown> = {
   dlp_blocked_extensions: ['exe'], meeting_artifacts_enabled: true, recording_enabled: true,
   transcription_enabled: true, meeting_notes_enabled: true, action_items_enabled: true,
   project_channels_enabled: true, contextual_enabled: true, meeting_to_action_enabled: true,
-  analytics_enabled: true, analytics_min_group_size: 5, edit_history_enabled: true,
+  analytics_enabled: true, analytics_min_group_size: 5, edit_history_enabled: true, meeting_summary_enabled: true,
   edit_history_show_bodies_to: 'participants', e2e_enabled: true,
 };
 const advOn = (over: Record<string, unknown> = {}) =>
@@ -184,5 +184,175 @@ describe('connect.features.advanced (8082)', () => {
     expect(exp.body.messages[0].body).toBeNull();
     const keys = await q.aApi.call('get', '/connect/advanced/e2e/keys');
     expect(keys.body.items).toHaveLength(1);
+  });
+
+  // 8083 completion (Master 8414-8421)
+  it('8414 moderation: channel report, warn, suspend blocks sending, appeal overturn restores, repeat offenders', async () => {
+    await advOn();
+    const q = await quad();
+    const th = await startThread(q.aApi, q.b, 'reportable hello');
+    const chRep = await q.bApi.call('post', `/connect/advanced/threads/${th.id}/report`, { category: 'abuse' });
+    expect(chRep.status).toBe(201);
+    const rep = await q.bApi.call('post', `/connect/advanced/messages/${th.original.id}/report`, { category: 'spam' });
+    expect(rep.status).toBe(201);
+    const warn = await q.adminApi.call('post', `/connect/advanced/reports/${rep.body.id}/resolve`, { action: 'warn', note: 'first warning' });
+    expect(warn.status).toBe(200);
+    expect(warn.body.target_user_id).toBe(q.a.id);
+    const rep2 = await q.bApi.call('post', `/connect/advanced/messages/${th.original.id}/report`, { category: 'abuse' });
+    const susp = await q.adminApi.call('post', `/connect/advanced/reports/${rep2.body.id}/resolve`, { action: 'suspend', note: 'repeated' });
+    expect(susp.status).toBe(200);
+    expect(susp.body.suspended_until).toBeTruthy();
+    const blocked = await q.aApi.call('post', `/messages/threads/${th.id}/replies`, { body: 'while suspended' });
+    expect(blocked.status).not.toBe(201);
+    const offenders = await q.adminApi.call('get', '/connect/advanced/moderation/repeat-offenders');
+    expect(offenders.status).toBe(200);
+    const row = (offenders.body.items as { user_id: string; warns: number; suspensions: number }[])
+      .find((x) => x.user_id === q.a.id);
+    expect(row?.warns).toBeGreaterThanOrEqual(1);
+    expect(row?.suspensions).toBeGreaterThanOrEqual(1);
+    expect((await q.bApi.call('get', '/connect/advanced/moderation/repeat-offenders')).status).toBe(403);
+    const appeal = await q.aApi.call('post', `/connect/advanced/reports/${rep2.body.id}/appeal`, { reason: 'it was a mistake' });
+    expect(appeal.status).toBe(200);
+    expect(appeal.body.status).toBe('appealed');
+    const decided = await q.adminApi.call('post', `/connect/advanced/reports/${rep2.body.id}/appeal-decide`, { decision: 'overturned' });
+    expect(decided.status).toBe(200);
+    const ok = await q.aApi.call('post', `/messages/threads/${th.id}/replies`, { body: 'back again' });
+    expect(ok.status).toBe(201);
+  });
+
+  it('8415 DLP patterns block, warn and quarantine enforce; eDiscovery search + custody chain', async () => {
+    await advOn();
+    const q = await quad();
+    const keyMsg = await q.aApi.call('post', '/messages/threads',
+      { to_user_id: q.b.id, subject: 'x', body: 'key sk-1234567890abcdefghij here' });
+    expect(keyMsg.status).toBe(422);
+    const phoneMsg = await q.aApi.call('post', '/messages/threads',
+      { to_user_id: q.b.id, subject: 'x', body: 'call +218 91 234 5678 now' });
+    expect(phoneMsg.status).toBe(422);
+    await advOn({ dlp_action: 'warn' });
+    const th = await startThread(q.aApi, q.b, 'ordinary hello');
+    const warned = await q.aApi.call('post', `/messages/threads/${th.id}/replies`, { body: 'this is topsecret' });
+    expect(warned.status).toBe(201);
+    await advOn({ dlp_action: 'quarantine' });
+    const quar = await q.aApi.call('post', `/messages/threads/${th.id}/replies`, { body: 'more topsecret' });
+    expect(quar.status).toBe(201);
+    const st = await db.query(
+      'SELECT moderation_state FROM messages WHERE thread_id = $1 AND body = $2', [th.id, 'more topsecret']);
+    expect(st.rows[0]?.moderation_state).toBe('quarantined');
+    await advOn();
+    const search = await q.adminApi.call('post', '/connect/advanced/ediscovery/search', { scope: { thread_id: th.id } });
+    expect(search.status).toBe(200);
+    expect(search.body.message_count).toBeGreaterThanOrEqual(1);
+    expect((await q.aApi.call('post', '/connect/advanced/ediscovery/search', { scope: {} })).status).toBe(403);
+    const exp1 = await q.adminApi.call('post', '/connect/advanced/ediscovery/export', { scope: { thread_id: th.id }, reason: 'matter one' });
+    const exp2 = await q.adminApi.call('post', '/connect/advanced/ediscovery/export', { scope: { thread_id: th.id }, reason: 'matter two' });
+    expect(exp2.body.chain_of_custody.previous_manifest_sha256).toBe(exp1.body.manifest_sha256);
+  });
+
+  it('8416+8419 transcript segments, search, redact, summary, extraction with confirm/reject', async () => {
+    await advOn();
+    const q = await quad();
+    const m = await q.aApi.call('post', '/meetings', {
+      title: 'Extraction sync', starts_at: '2027-03-03T09:00:00Z', ends_at: '2027-03-03T10:00:00Z',
+      participants: [{ user_id: q.b.id }],
+    });
+    expect(m.status).toBe(201);
+    const mid = m.body.id as string;
+    const tr = await q.aApi.call('post', `/connect/advanced/meetings/${mid}/transcript`, {
+      language: 'en', consent: { all_participants_consented: true },
+      segments: [
+        { speaker: 'Amina', start_s: 0, end_s: 20, text: 'Decision: ship on Friday' },
+        { speaker: 'Omar', start_s: 21, end_s: 40, text: 'Action: prepare the rollout report' },
+      ],
+    });
+    expect(tr.status).toBe(201);
+    expect(tr.body.segments).toBe(2);
+    const found = await q.bApi.call('get', '/connect/advanced/meetings/artifacts/search?q=Friday');
+    expect(found.status).toBe(200);
+    expect((found.body.items as unknown[]).length).toBeGreaterThanOrEqual(1);
+    expect((await q.cApi.call('get', '/connect/advanced/meetings/artifacts/search?q=Friday')).body.items).toHaveLength(0);
+    const summary = await q.aApi.call('post', `/connect/advanced/meetings/${mid}/summary`, { artifact_id: tr.body.id });
+    expect(summary.status).toBe(201);
+    expect(summary.body.ai_written).toBe(false);
+    const ext = await q.aApi.call('post', `/connect/advanced/meetings/${mid}/actions/extract`, { artifact_id: tr.body.id });
+    expect(ext.status).toBe(200);
+    const proposed = ext.body.proposed as { id: string; item_kind: string; status: string; source_offset_seconds: number | null }[];
+    expect(proposed).toHaveLength(2);
+    expect(proposed.every((x) => x.status === 'proposed')).toBe(true);
+    const action = proposed.find((x) => x.item_kind === 'action')!;
+    const decision = proposed.find((x) => x.item_kind === 'decision')!;
+    expect(action.source_offset_seconds).toBe(21);
+    const noOwner = await q.aApi.call('post', `/connect/advanced/actions/${action.id}/confirm`, {});
+    expect(noOwner.status).toBe(422);
+    const confirmed = await q.aApi.call('post', `/connect/advanced/actions/${action.id}/confirm`, { owner_id: q.b.id });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.status).toBe('open');
+    const rejected = await q.aApi.call('post', `/connect/advanced/actions/${decision.id}/reject`, {});
+    expect(rejected.body.status).toBe('rejected');
+    const red = await q.aApi.call('post', `/connect/advanced/meetings/artifacts/${tr.body.id}/redact`, { terms: ['Friday'] });
+    expect(red.status).toBe(200);
+    const list = await q.aApi.call('get', `/connect/advanced/meetings/${mid}/artifacts`);
+    const kinds = (list.body.items as { kind: string; body: string }[]).map((x) => x.kind);
+    expect(kinds).toContain('summary');
+    expect(kinds).toContain('decisions');
+    const transcript = (list.body.items as { kind: string; body: string }[]).find((x) => x.kind === 'transcript');
+    expect(transcript?.body).not.toContain('Friday');
+    expect(transcript?.body).toContain('[redacted]');
+  });
+
+  it('8417+8418+8420+8421 lifecycle, context open/timeline, analytics fields/overview, edit sweep', async () => {
+    await advOn();
+    const q = await quad();
+    const code = `ADV${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const wf = await db.query('SELECT id FROM workflow_definitions WHERE version = 1');
+    const site = await db.query(
+      `INSERT INTO sites (site_code, owner_site_id, name, region_id, workflow_version_id, delivery_scenario, overall_status, scope_tower_erection, updated_at)
+       VALUES ($1, $2, $3, 6, $4, 'new_build', 'not_started'::"OverallStatus", 'yes', now()) RETURNING id`,
+      [code, `OWN-${code}`, `Site ${code}`, wf.rows[0].id]);
+    const siteId = site.rows[0]!.id as string;
+    const e1 = await q.adminApi.call('post', '/connect/advanced/project-channels/ensure',
+      { site_id: siteId, member_ids: [q.a.id, q.b.id, q.c.id] });
+    expect(e1.status).toBe(200);
+    const synced = await q.adminApi.call('post', '/connect/advanced/project-channels/lifecycle',
+      { site_id: siteId, action: 'sync_members', member_ids: [q.a.id, q.b.id] });
+    expect(synced.status).toBe(200);
+    expect(synced.body.removed_members).toBe(1);
+    const renamed = await q.adminApi.call('post', '/connect/advanced/project-channels/lifecycle',
+      { site_id: siteId, action: 'rename', name: `Renamed ${code}` });
+    expect(renamed.status).toBe(200);
+    const archived = await q.adminApi.call('post', '/connect/advanced/project-channels/lifecycle',
+      { site_id: siteId, action: 'archive' });
+    expect(archived.body.archived_at).toBeTruthy();
+    const reopened = await q.adminApi.call('post', '/connect/advanced/project-channels/lifecycle',
+      { site_id: siteId, action: 'reopen' });
+    expect(reopened.body.archived_at).toBeNull();
+    const opened = await q.aApi.call('post', '/connect/advanced/context/open', {
+      context_kind: 'report', subject: `Discuss ${code}`, member_ids: [q.b.id],
+      register_key: 'reports', entity_id: code, label: code, deep_link: `/reports/${code}`,
+      body: 'context hello',
+    });
+    expect(opened.status).toBe(201);
+    expect(opened.body.deep_link).toBe(`/reports/${code}`);
+    const timeline = await q.bApi.call('get',
+      `/connect/advanced/context/threads?context_kind=report&register_key=reports&entity_id=${code}`);
+    expect(timeline.status).toBe(200);
+    expect((timeline.body.items as { thread_id: string }[]).some((x) => x.thread_id === opened.body.thread_id)).toBe(true);
+    const an = await q.aApi.call('get', `/connect/advanced/threads/${opened.body.thread_id}/analytics?days=30`);
+    expect(an.status).toBe(200);
+    expect(an.body).toHaveProperty('unanswered_count');
+    expect(an.body).toHaveProperty('avg_first_response_seconds');
+    expect(an.body).toHaveProperty('health');
+    expect(an.body.inactive).toBe(false);
+    const overview = await q.adminApi.call('get', '/connect/advanced/analytics/overview?days=30');
+    expect(overview.status).toBe(200);
+    expect((await q.aApi.call('get', '/connect/advanced/analytics/overview')).status).toBe(403);
+    const th = await startThread(q.aApi, q.b, 'edit me');
+    expect((await q.aApi.call('patch', `/messages/${th.original.id}`, { body: 'edited body' })).status).toBe(204);
+    const hist = await q.aApi.call('get', `/connect/advanced/messages/${th.original.id}/edit-history`);
+    expect(hist.body.edited).toBe(true);
+    expect(hist.body).toHaveProperty('legal_hold_active');
+    const sweep = await q.adminApi.call('post', '/connect/advanced/messages/edit-history/sweep', {});
+    expect(sweep.status).toBe(200);
+    expect(typeof sweep.body.deleted).toBe('number');
   });
 });

@@ -3,7 +3,8 @@ import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { ConnectAdvancedService } from './connect-advanced.service';
 
-/** 8082: the genuinely-new Connect points. Every door refuses while its sub-switch (or the master) is off. */
+/** 8082 + 8083: the genuinely-new Connect points, completed (Master 8414-8421).
+ * Every door refuses while its sub-switch (or the master) is off. */
 @Controller('connect/advanced')
 export class ConnectAdvancedController {
   constructor(private readonly svc: ConnectAdvancedService) {}
@@ -29,6 +30,25 @@ export class ConnectAdvancedController {
   @Delete('e2e/keys/:id') keyRevoke(@Param('id') id: string) { return this.svc.e2eKeyRevoke(id); }
   @Post('threads/:id/encryption') @HttpCode(200) encryption(@Param('id') id: string, @Body() body: unknown) { return this.svc.encryptionSet(id, body); }
   @Get('threads/:id/boundary') boundary(@Param('id') id: string) { return this.svc.boundary(id); }
+  // 8083 completion (8414-8421)
+  @Post('threads/:id/report') @HttpCode(201) reportThread(@Param('id') id: string, @Body() body: unknown) { return this.svc.reportThread(id, body); }
+  @Post('reports/:id/appeal') @HttpCode(200) appeal(@Param('id') id: string, @Body() body: unknown) { return this.svc.appeal(id, body); }
+  @Post('reports/:id/appeal-decide') @HttpCode(200) appealDecide(@Param('id') id: string, @Body() body: unknown) { return this.svc.appealDecide(id, body); }
+  @Get('moderation/repeat-offenders') repeatOffenders() { return this.svc.repeatOffenders(); }
+  @Post('ediscovery/search') @HttpCode(200) ediscoverySearch(@Body() body: unknown) { return this.svc.ediscoverySearch(body); }
+  @Post('meetings/:id/transcript') @HttpCode(201) transcript(@Param('id') id: string, @Body() body: unknown) { return this.svc.transcriptAdd(id, body); }
+  @Get('meetings/artifacts/search') artifactSearch(@Query('q') q?: string) { return this.svc.artifactSearch(q); }
+  @Post('meetings/artifacts/:id/redact') @HttpCode(200) artifactRedact(@Param('id') id: string, @Body() body: unknown) { return this.svc.artifactRedact(id, body); }
+  @Post('meetings/artifacts/retention-sweep') @HttpCode(200) artifactSweep() { return this.svc.artifactSweep(); }
+  @Post('meetings/:id/summary') @HttpCode(201) meetingSummary(@Param('id') id: string, @Body() body: unknown) { return this.svc.meetingSummary(id, body); }
+  @Post('meetings/:id/actions/extract') @HttpCode(200) actionsExtract(@Param('id') id: string, @Body() body: unknown) { return this.svc.actionsExtract(id, body); }
+  @Post('actions/:id/confirm') @HttpCode(200) actionConfirm(@Param('id') id: string, @Body() body: unknown) { return this.svc.actionConfirm(id, body); }
+  @Post('actions/:id/reject') @HttpCode(200) actionReject(@Param('id') id: string) { return this.svc.actionReject(id); }
+  @Post('project-channels/lifecycle') @HttpCode(200) lifecycle(@Body() body: unknown) { return this.svc.projectChannelLifecycle(body); }
+  @Post('context/open') @HttpCode(201) contextOpen(@Body() body: unknown) { return this.svc.contextOpen(body); }
+  @Get('context/threads') contextThreads(@Query() q: Record<string, string | undefined>) { return this.svc.contextThreads(q); }
+  @Get('analytics/overview') analyticsOverview(@Query('days') days?: string) { return this.svc.analyticsOverview(days); }
+  @Post('messages/edit-history/sweep') @HttpCode(200) editHistorySweep() { return this.svc.editHistorySweep(); }
 }
 
 @Controller('settings')

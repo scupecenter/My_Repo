@@ -193,3 +193,4 @@ REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, p
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON external_channel_invites FROM sham_app, pmis_app;  -- 8078: only through the msg_external_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ask_threads, ask_messages FROM sham_app, pmis_app;  -- 8080: only through the ask_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_reports, connect_ediscovery_exports, connect_dlp_events, connect_meeting_artifacts, connect_meeting_action_items, connect_thread_contexts, connect_e2e_keys FROM sham_app, pmis_app;  -- 8082: only through the connect-advanced doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_moderation_actions FROM sham_app, pmis_app;  -- 8083: only through the connect-advanced doors

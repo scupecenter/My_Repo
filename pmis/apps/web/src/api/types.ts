@@ -263,6 +263,11 @@ export interface ConnectAdvanced {
   action_default_due_days?: number; action_require_owner?: boolean; analytics_enabled?: boolean;
   analytics_min_group_size?: number; analytics_max_days?: number; edit_history_enabled?: boolean;
   edit_history_show_bodies_to?: 'participants' | 'author_admin'; edit_history_max_versions?: number;
+  moderation_suspend_days?: number; moderation_appeal_window_days?: number;
+  dlp_pattern_ids?: boolean; dlp_pattern_keys?: boolean; dlp_pattern_phones?: boolean;
+  meeting_summary_enabled?: boolean; project_channel_archive_on_close?: boolean;
+  project_channel_sync_members?: boolean; analytics_unanswered_hours?: number;
+  analytics_inactive_days?: number; edit_history_retention_days?: number;
   e2e_enabled?: boolean; e2e_allowed_kinds?: string[]; e2e_require_for_external?: boolean;
   e2e_metadata_only_export?: boolean; e2e_allow_moderation_metadata?: boolean;
 }
