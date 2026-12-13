@@ -5,6 +5,7 @@ import { Calendar } from './Calendar';
 import { DocumentLibrary } from './DocumentLibrary';
 import { FormTemplates } from './FormTemplates';
 import { WebPushSettings } from './WebPushSettings';
+import { AiSettings } from './AiSettings';
 import { WikiPagesSettings } from './WikiPagesSettings';
 import { ArchiveSettings } from './ArchiveSettings';
 import { EntityKindsSettings } from './EntityKindsSettings';
@@ -45,6 +46,8 @@ import { ContractorPerfThresholds } from './ContractorPerfThresholds';
 import { RagThresholds } from './RagThresholds';
 import { CompanyScoreSettings } from './CompanyScoreSettings';
 import { RecycleBinScreen } from './RecycleBin';
+import { LinkHealthPanel } from './LinkHealthPanel';
+import { FinalCheckPanel } from './FinalCheckPanel';
 import { ExportSchedulesScreen } from './ExportSchedules';
 import { MatrixCoverageScreen } from './MatrixCoverage';
 import { ApprovalLimits } from './ApprovalLimits';
@@ -138,8 +141,9 @@ import { AcceptanceSettings } from './AcceptanceSettings';
 import { DashboardScreenSettings } from './DashboardScreenSettings';
 import { RowQuickSettings } from './RowQuickSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
-import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { BiFeed } from './BiFeed';
+import { MaskedFields } from './MaskedFields';
+import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsBundle } from './SettingsBundle';
 import { ReportLibrarySettings } from './ReportLibrarySettings';
@@ -157,10 +161,10 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
   { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }, { key: 'advanced-ops', adminOnly: true }, { key: 'approval-limits', adminOnly: true }] },
   // Lists (the dropdown catalogues, old ddl tab) now sit next to the register columns that use them
-  { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'intake' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'ready' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'acceptance' }, { key: 'entity-kinds', adminOnly: true }, { key: 'link-types', adminOnly: true }, { key: 'file-sources', adminOnly: true }, { key: 'recycle', adminOnly: true }] },
+  { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'intake' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'ready' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'link-health', adminOnly: true }, { key: 'final-check', adminOnly: true }, { key: 'acceptance' }, { key: 'entity-kinds', adminOnly: true }, { key: 'link-types', adminOnly: true }, { key: 'file-sources', adminOnly: true }, { key: 'recycle', adminOnly: true }] },
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'legal-holds' }, { key: 'search', adminOnly: true }] },
-  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }, { key: 'report-library', adminOnly: true }] },
+  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'masking', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }, { key: 'report-library', adminOnly: true }] },
   // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
   { key: 'mail', sections: [{ key: 'mailbox' }, { key: 'module', adminOnly: true }, { key: 'shared', adminOnly: true }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
@@ -173,6 +177,8 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'connect', sections: [{ key: 'mobile' }] },
   { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'attendance' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }, { key: 'rag' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
+    // AI foundation (1661): one tab, one page; the page itself blocks anyone without the `ai` edit right (aiset.blocked).
+  { key: 'ai', advanced: true, sections: [{ key: 'config' }] },
   { key: 'access', sections: [] },
   { key: 'identity', advanced: true, sections: [] },
 ];
@@ -347,6 +353,10 @@ export function SettingsRoutes() {
       <Route element={<Layout />}>
         <Route index element={<Navigate to="sla" replace />} />
         <Route path="all" element={<SettingsIndex />} />
+        <Route path="ai" element={<TabFrame tab="ai" />}>
+          <Route index element={<Navigate to="config" replace />} />
+          <Route path="config" element={<AiSettings />} />
+        </Route>
         <Route path="access" element={<AccessHub />} />
         <Route path="connect/mobile" element={<ConnectMobileSettings />} />
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
@@ -427,6 +437,8 @@ export function SettingsRoutes() {
           <Route path="intake" element={<IntakeForms />} />
           <Route path="lists" element={<Lists />} />
           <Route path="warehouse-lots" element={<WarehouseLots />} />
+          <Route path="link-health" element={<LinkHealthPanel />} />
+          <Route path="final-check" element={<FinalCheckPanel />} />
           <Route path="recycle" element={<RecycleBinScreen />} />
           <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /><WarrantyDefaultMonths /></>} />
           <Route path="gecol" element={<GecolOrderWarnings />} />
@@ -461,6 +473,7 @@ export function SettingsRoutes() {
           <Route path="export" element={<ExportSchedulesScreen />} />
           <Route path="bi" element={<BiFeed />} />
           <Route path="bundle" element={<SettingsBundle />} />
+          <Route path="masking" element={<MaskedFields />} />
           <Route path="structure" element={<StructureByTemplate />} />
           <Route path="start" element={<StartChecklist />} />
           <Route path="quality" element={<DataQualityScreen />} />
