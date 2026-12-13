@@ -12944,7 +12944,11 @@
     "reserve_release": "تحرير الاحتياطي يتطلب",
     "role_programme_manager": "مدير البرنامج",
     "role_pmo": "مكتب إدارة المشاريع",
-    "role_portfolio_board": "مجلس المحفظة"
+    "role_portfolio_board": "مجلس المحفظة",
+    "compliance_enabled": "قائمة الامتثال الإلزامي",
+    "required_checks": "رموز الفحوص المطلوبة (مفصولة بفواصل)",
+    "approver_role": "تُوجَّه الاعتمادات إلى",
+    "role_project_manager": "مدير المشروع"
   },
   "noAccess": {
     "line": "لا صلاحية"

@@ -136,6 +136,18 @@ export function PmoType() {
               </select></label>
           </div>
         </fieldset>
+        <fieldset className="space-y-2">
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" data-testid="pmo-compliance-enabled" disabled={!can} checked={lim.compliance?.enabled ?? false}
+              onChange={(e) => setLim({ compliance: { enabled: e.target.checked, required_checks: lim.compliance?.required_checks ?? [] } })} />
+            {t('pmoType.compliance_enabled')}
+          </label>
+          <label className="block text-sm">{t('pmoType.required_checks')}
+            <input className="input ms-1 w-80" data-testid="pmo-required-checks" disabled={!can}
+              value={(lim.compliance?.required_checks ?? []).join(', ')}
+              onChange={(e) => setLim({ compliance: { enabled: lim.compliance?.enabled ?? false, required_checks: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) } })} /></label>
+          {q.data.behavior ? <p className="text-xs text-mute" data-testid="pmo-approver-role">{t('pmoType.approver_role')}: {t(`pmoType.role_${q.data.behavior.approver_role}`)}</p> : null}
+        </fieldset>
       </div>
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <button className="btn btn-accent" data-testid="pmo-save" disabled={!can || ((!pick || pick === current) && !limitsDirty)} onClick={() => setOpen(true)}>{t('common.save')}</button>

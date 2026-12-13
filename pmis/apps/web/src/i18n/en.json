@@ -12830,7 +12830,11 @@
     "reserve_release": "Reserve release requires",
     "role_programme_manager": "Programme manager",
     "role_pmo": "PMO",
-    "role_portfolio_board": "Portfolio board"
+    "role_portfolio_board": "Portfolio board",
+    "compliance_enabled": "Mandatory compliance checklist",
+    "required_checks": "Required check codes (comma separated)",
+    "approver_role": "Approvals route to",
+    "role_project_manager": "Project manager"
   },
   "noAccess": {
     "line": "No access"
