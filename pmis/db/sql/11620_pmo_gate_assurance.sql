@@ -51,3 +51,17 @@ VALUES ('pmo.gate_assurance',
   'Gate assurance and unified decision register (migration 11620). Off by default.',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
+
+-- Row security (RLS coverage gate): deny-all to the app roles; only the
+-- definer owner may reach the registers, as with the 9795 stage-gate tables.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['pmo_gate_assurance', 'pmo_decision_register'] LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON %I', t || '_definer', t);
+    EXECUTE format('CREATE POLICY %I ON %I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t || '_definer', t);
+    EXECUTE format('ALTER TABLE %I OWNER TO pmis_definer', t);
+  END LOOP;
+END $$;
