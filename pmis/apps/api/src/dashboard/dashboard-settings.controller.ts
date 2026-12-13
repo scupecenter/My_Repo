@@ -53,4 +53,26 @@ export class DashboardSettingsController {
     res.setHeader("ETag", etagHeader(r.version));
     return r;
   }
+
+  @Get("dashboard/portfolio-exceptions")
+  async getExceptions(
+    @Auth() auth: AuthContext,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.getPortfolioExceptions(auth);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Put("dashboard/portfolio-exceptions")
+  async putExceptions(
+    @Auth() auth: AuthContext,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.putPortfolioExceptions(auth, ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
 }

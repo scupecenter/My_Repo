@@ -93,13 +93,40 @@ export class PortfolioService {
       return rows[0]!.r;
     });
     const rag = await this.ragThresholds();
-    const projects = ((value.projects ?? []) as Json[]).map((p) => ({
-      ...p,
-      rag: this.ragFor(p.spi as number | null, rag),
-    }));
+    const accountability = await this.accountability();
+    const projects = ((value.projects ?? []) as Json[]).map((p) => {
+      const id = (p.project as Json | null)?.id;
+      const a = typeof id === "string" ? accountability.get(id) : undefined;
+      return {
+        ...p,
+        rag: this.ragFor(p.spi as number | null, rag),
+        // Accountable owner person, delivery team and go-live date (9647 columns);
+        // unset stays null and is never invented.
+        owner: a?.owner ?? null,
+        team_code: a?.team_code ?? null,
+        go_live_date: a?.go_live_date ?? null,
+      };
+    });
     return { ...value, projects };
   }
 
+  /** Owner/team/go-live per project the caller may see (the projects read policy scopes the rows). Read fresh, outside the rollup cache. */
+  private async accountability(): Promise<Map<string, { owner: { id: string; display_name: string } | null; team_code: string | null; go_live_date: string | null }>> {
+    const rows = await this.db.tx.$queryRaw<
+      { id: string; owner_id: string | null; owner_name: string | null; team_code: string | null; go_live_date: string | null }[]
+    >`SELECT p.id::text AS id, p.owner_user_id::text AS owner_id, u.display_name AS owner_name,
+             p.team_code, p.go_live_date::text AS go_live_date
+        FROM projects p LEFT JOIN users u ON u.id = p.owner_user_id`;
+    return new Map(
+      rows.map((r) => [
+        r.id,
+        {
+          owner: r.owner_id ? { id: r.owner_id, display_name: r.owner_name ?? "" } : null,
+          team_code: r.team_code,
+          go_live_date: r.go_live_date,
+        },
+      ]),
+    );
   /** GET /project-portfolios: every portfolio with the codes of its projects (P-03, contract 0.15.9343). */
   async listPortfolios(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
