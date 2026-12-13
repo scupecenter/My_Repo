@@ -71,8 +71,6 @@ function:idm_security_notice
 function:idm_set_two_factor_enforced
 function:imp_batch_post
 function:inbound_ingest
-function:inbound_receive
-function:inbound_reject
 function:intake_submission_log
 function:inv_expire_due
 function:job_run_finish
