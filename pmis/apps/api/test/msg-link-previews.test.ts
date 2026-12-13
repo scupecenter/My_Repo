@@ -42,7 +42,7 @@ beforeAll(msgOn);
 
 const url = 'https://example.com/articles/alpha';
 const hash = urlHash(normalizeUrl(url));
-const storeRow = (u: string, _over: Record<string, unknown> = {}) =>
+const storeRow = (u: string) =>
   db.query(
     `INSERT INTO link_previews (url_hash, url, state, title, description, image_url, site_name, fetched_at, attempts)
      VALUES ($1, $2, 'ok', 'The Alpha Article', 'A line about alpha', 'https://example.com/a.png', 'Example', now(), 1)

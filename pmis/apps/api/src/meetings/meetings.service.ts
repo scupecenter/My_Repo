@@ -287,7 +287,8 @@ export class MeetingsService {
   }
 
   /** 8072: the client heartbeat, rate-limited by the client itself. No row is created while the door is off. */
-  async touchPresence(_auth: AuthContext): Promise<void> {
+  async touchPresence(auth: AuthContext): Promise<void> {
+    void auth;
     await this.db.tx.$executeRaw(Prisma.sql`SELECT presence_touch()`);
   }
 
