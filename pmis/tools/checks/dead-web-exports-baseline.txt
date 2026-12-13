@@ -9,6 +9,15 @@ apps/web/src/api/attendance.ts:AttendanceReason
 apps/web/src/api/auth.ts:LoginResult
 apps/web/src/api/calendarFeed.ts:CalendarFeedLink
 apps/web/src/api/calendarFeed.ts:MyCalendarFeed
+apps/web/src/api/channels.ts:ChannelKey
+apps/web/src/api/channels.ts:CustomChannelDefinition
+apps/web/src/api/channels.ts:OutboundChannel
+apps/web/src/api/channels.ts:OutboundChannelInput
+apps/web/src/api/channels.ts:OutboundChannelsOverview
+apps/web/src/api/channels.ts:useAddCustomChannel
+apps/web/src/api/channels.ts:useRequeueOutboundDelivery
+apps/web/src/api/channels.ts:useSaveOutboundChannel
+apps/web/src/api/channels.ts:useTestOutboundDestination
 apps/web/src/api/client.ts:ChangePreviewHandler
 apps/web/src/api/client.ts:StepUpHandler
 apps/web/src/api/client.ts:setRuntimeServerUrl

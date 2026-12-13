@@ -28,7 +28,7 @@ describe('reports settings', () => {
     expect(got.body.config.snapshot_retention_days).toBe(90);
     expect(got.body.config.mail_language).toBe('recipient');
     expect(got.body.can_edit).toBe(true);
-    const put = (body: unknown) => a.api.call('put', '/settings/reports', body);
+    const put = (body: unknown) => a.api.call('put', '/settings/reports', body, { 'if-match': '*' });
     expect((await put({ reason: 'x', row_limit: 50 })).status).toBe(422);                    // below the floor
     expect((await put({ reason: 'Bad row limit', row_limit: 50 })).status).toBe(422);
     expect((await put({ reason: 'Bad format', default_format: 'doc' })).status).toBe(422);
@@ -56,7 +56,7 @@ describe('reports settings', () => {
     ]);
     // no PMO backing objects have landed on main: every family is listed with its dependency, never with invented numbers
     expect(pmo.every((i) => i.available === false && !!i.dependency)).toBe(true);
-    const found = await a.api.call('get', '/exports/sources', { query: { q: 'pmo_evm' } });
+    const found = await a.api.call('get', '/exports/sources?q=pmo_evm');
     expect((found.body.items as Array<{ key: string }>).map((i) => i.key)).toEqual(['pmo_evm']);
   });
 

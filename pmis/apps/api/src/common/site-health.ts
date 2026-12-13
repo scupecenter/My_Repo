@@ -23,8 +23,41 @@ export interface SiteHealthInputs {
 
 type Tx = { $queryRaw: <T>(query: Prisma.Sql) => Promise<T> };
 
-/** The timing of the open current-stage tasks of each site, its open snags and the enabled site-health contexts, in three queries. */
-export async function fetchSiteHealthInputs(tx: Tx, open: { id: string; col: string }[]): Promise<SiteHealthInputs> {
+export interface SiteHealthContexts {
+  ctxTasks: SiteCtx | null;
+  ctxSnags: SiteCtx | null;
+  ctxDocs: SiteCtx | null;
+  ctxSla: SiteCtx | null;
+  healthOn: boolean;
+}
+
+/** The enabled site-health contexts of one rag_contexts_resolved() answer; healthOn is false while every one of them is off (the seeded default). */
+export function siteHealthContexts(resolved: unknown): SiteHealthContexts {
+  const siteCtx = (Array.isArray(resolved) ? resolved : []) as { code?: unknown; enabled?: unknown; green?: unknown; amber?: unknown; direction?: unknown }[];
+  const ctxOf = (code: string): SiteCtx | null => {
+    const c = siteCtx.find((x) => x.code === code);
+    return c && c.enabled === true && typeof c.green === 'number' && typeof c.amber === 'number' && (c.direction === 'higher' || c.direction === 'lower')
+      ? { green: c.green, amber: c.amber, direction: c.direction }
+      : null;
+  };
+  const ctxTasks = ctxOf('site_tasks_late_pct');
+  const ctxSnags = ctxOf('site_open_snags');
+  const ctxDocs = ctxOf('site_docs_missing_pct');
+  const ctxSla = ctxOf('site_sla_breach_pct');
+  return { ctxTasks, ctxSnags, ctxDocs, ctxSla, healthOn: !!(ctxTasks || ctxSnags || ctxDocs || ctxSla) };
+}
+
+/**
+ * The timing of the open current-stage tasks of each site, its open snags and the enabled site-health contexts.
+ * The contexts are read first (or taken from `resolved`, a rag_contexts_resolved() answer the caller already has).
+ * The snag query only feeds the health colour, so it does not run while every context is off. The timing query also
+ * feeds the sites board (SLA colour, at_l1/at_l2, late count), so it always runs there; a caller that only needs the
+ * health colour (`healthOnly`, the dashboard region rollup) skips it too while off — on 1000 sites that discarded
+ * work was most of the dashboard time over its 2 s budget (nightly 2026-12-13).
+ */
+export async function fetchSiteHealthInputs(tx: Tx, open: { id: string; col: string }[], resolved?: unknown, opts?: { healthOnly?: boolean }): Promise<SiteHealthInputs> {
+  const contexts = siteHealthContexts(resolved !== undefined ? resolved : (await tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`))[0]?.j);
+  if (!contexts.healthOn && opts?.healthOnly) return { tm: new Map(), snagsOf: new Map(), ...contexts };
   const timing = open.length ? await tx.$queryRaw<SiteHealthTimingRow[]>(Prisma.sql`
     WITH cur AS (SELECT * FROM unnest(${open.map((r) => r.id)}::uuid[], ${open.map((r) => r.col)}::text[]) AS c(site_id, col)),
     ot AS (
@@ -56,27 +89,14 @@ export async function fetchSiteHealthInputs(tx: Tx, open: { id: string; col: str
       coalesce(max(d.required), 0) AS slots_required, coalesce(max(d.filled), 0) AS slots_filled
     FROM x LEFT JOIN docs d ON d.site_id = x.site_id GROUP BY x.site_id`) : [];
   // the open snags of the sites (the dashboard quality rule: open, fix_uploaded, in_review)
-  const snagRows = open.length ? await tx.$queryRaw<{ id: string; open: bigint }[]>(Prisma.sql`
+  const snagRows = contexts.healthOn && open.length ? await tx.$queryRaw<{ id: string; open: bigint }[]>(Prisma.sql`
     SELECT sn.site_id::text AS id, count(*) AS open FROM snags sn
     WHERE sn.site_id = ANY(${open.map((r) => r.id)}::uuid[]) AND sn.status::text IN ('open', 'fix_uploaded', 'in_review')
     GROUP BY 1`) : [];
-  const ragRows = await tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`);
-  const siteCtx = (Array.isArray(ragRows[0]?.j) ? ragRows[0].j : []) as { code?: unknown; enabled?: unknown; green?: unknown; amber?: unknown; direction?: unknown }[];
-  const ctxOf = (code: string): SiteCtx | null => {
-    const c = siteCtx.find((x) => x.code === code);
-    return c && c.enabled === true && typeof c.green === 'number' && typeof c.amber === 'number' && (c.direction === 'higher' || c.direction === 'lower')
-      ? { green: c.green, amber: c.amber, direction: c.direction }
-      : null;
-  };
-  const ctxTasks = ctxOf('site_tasks_late_pct');
-  const ctxSnags = ctxOf('site_open_snags');
-  const ctxDocs = ctxOf('site_docs_missing_pct');
-  const ctxSla = ctxOf('site_sla_breach_pct');
   return {
     tm: new Map(timing.map((x) => [x.id, x])),
     snagsOf: new Map(snagRows.map((x) => [x.id, Number(x.open)])),
-    ctxTasks, ctxSnags, ctxDocs, ctxSla,
-    healthOn: !!(ctxTasks || ctxSnags || ctxDocs || ctxSla),
+    ...contexts,
   };
 }
 
