@@ -9,6 +9,7 @@ import { useGoals, useSetGoals, type Goal } from "@/api/goals";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { Switch } from '@/components/ui';
 
 const PERIODS = ["month", "quarter", "year"] as const;
 
@@ -132,7 +133,7 @@ export function GoalsSettings() {
                   <input type="number" min={1} max={100000} className="input w-24" aria-label={t("goals.target")} data-testid={`goal-target-${g.id}`} value={Number.isFinite(g.target) ? g.target : ""} onChange={(e) => change(i, { target: e.target.value === "" ? NaN : Number(e.target.value) })} />
                 </td>
                 <td className="px-2 text-center">
-                  <input type="checkbox" aria-label={t("goals.active")} data-testid={`goal-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />
+                  <Switch aria-label={t("goals.active")} data-testid={`goal-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />
                 </td>
                 <td className="px-2 text-end">
                   <button className="btn" aria-label={t("goals.remove")} data-testid={`goal-remove-${g.id}`} onClick={() => setDraft(rows.filter((_, j) => j !== i))}>

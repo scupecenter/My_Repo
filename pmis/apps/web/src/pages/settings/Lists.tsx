@@ -19,6 +19,7 @@ import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch 
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
+import { Switch } from '@/components/ui';
 import { LoadingSkeleton } from '@/components/States';
 
 const split = (s: string) =>
@@ -732,15 +733,7 @@ function ListDialog({
     </label>
   );
   const check = (k: keyof typeof f, label: string) => (
-    <label className="flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        data-testid={`lists-in-${k}`}
-        checked={f[k] === true}
-        onChange={(e) => set(k)(e.target.checked)}
-      />
-      {label}
-    </label>
+    <Switch label={label} data-testid={`lists-in-${k}`} checked={f[k] === true} onChange={(e) => set(k)(e.target.checked)} />
   );
   return (
     <FormDialog inline

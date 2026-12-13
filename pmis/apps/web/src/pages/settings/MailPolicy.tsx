@@ -10,6 +10,7 @@ import { SwitchRow } from '@/components/SwitchRow';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
+import { Switch } from '@/components/ui';
 
 type Kinds = Record<string, { enabled: boolean; mode: string }>;
 interface Draft { enabled: boolean; mode: string; domains: string; kinds: Kinds }
@@ -56,8 +57,7 @@ export function MailPolicy() {
       <ul className="grid gap-1" data-testid="mail-policy-kinds">
         {cur.catalogue.map((c) => (
           <li key={c.kind} className="flex flex-wrap items-center gap-2 text-sm">
-            <label className="flex items-center gap-2"><input type="checkbox" data-testid={`mail-policy-kind-${c.kind}`} checked={kind(c.kind).enabled} onChange={(e) => setKind(c.kind, { enabled: e.target.checked })} />
-              <span className="mono text-xs" dir="ltr">{c.kind}</span></label>
+            <Switch label={<><span className="mono text-xs" dir="ltr">{c.kind}</span></>} data-testid={`mail-policy-kind-${c.kind}`} checked={kind(c.kind).enabled} onChange={(e) => setKind(c.kind, { enabled: e.target.checked })} />
             <select className="input" aria-label={c.kind} data-testid={`mail-policy-kind-mode-${c.kind}`} value={kind(c.kind).mode} onChange={(e) => setKind(c.kind, { mode: e.target.value })}>
               <option value="inherit">{t('mailPolicy.inherit')}</option>
               <option value="internal_only">{t('mailPolicy.internal_only')}</option>

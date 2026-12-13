@@ -17,6 +17,7 @@ import { FieldErr } from './Calendar';
 import { NAV_GADGET_KEYS, useNavGadgets } from '@/lib/navGadgets';
 import { HomeScreenCard } from './HomeScreenCard';
 import { ConfirmationsCard } from './ConfirmationsCard';
+import { Switch } from '@/components/ui';
 
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
 
@@ -101,8 +102,7 @@ export function InterfaceSettings() {
           <p className="text-xs text-mute">{t('ui.inbox_priority_note')}</p>
           <div className="grid gap-1 sm:grid-cols-2">
             {INBOX_KINDS.map((k) => (
-              <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`ui-inbox-kind-${k}`} checked={v.inbox.priority_kinds.includes(k)}
-                onChange={(e) => set('inbox', { priority_kinds: e.target.checked ? [...v.inbox.priority_kinds, k] : v.inbox.priority_kinds.filter((x) => x !== k) })} />{t(`inbox.kind_${k}`)}</label>
+              <Switch label={<>{t(`inbox.kind_${k}`)}</>} data-testid={`ui-inbox-kind-${k}`} checked={v.inbox.priority_kinds.includes(k)} onChange={(e) => set('inbox', { priority_kinds: e.target.checked ? [...v.inbox.priority_kinds, k] : v.inbox.priority_kinds.filter((x) => x !== k) })} />
             ))}
           </div>
           <FieldErr errs={errs} path="/sections/inbox/priority_kinds" />

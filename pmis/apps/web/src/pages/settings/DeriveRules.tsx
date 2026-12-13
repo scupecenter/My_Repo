@@ -8,6 +8,7 @@ import { useDeriveRules, useSetDeriveRules, type DeriveRule } from '@/api/p4c';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
+import { Switch } from '@/components/ui';
 
 /**
  * Settings, Registers, derived values between registers (contract 0.15.260). Each rule shows a value of a source register in a target register (only that value,
@@ -36,10 +37,8 @@ export function DeriveRulesScreen() {
       <p className="mono text-xs text-mute" data-testid="derive-version">{t('scopeMatch.version', { version: q.data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       {cur.map((r, i) => (
         <fieldset key={i} className="grid gap-2 rounded-md border border-line p-2 md:grid-cols-3" data-testid={`derive-rule-${i}`}>
-          <label className="flex items-center gap-2 text-sm font-semibold">
-            <input type="checkbox" data-testid={`derive-enabled-${i}`} checked={r.enabled} onChange={(e) => edit(i, { enabled: e.target.checked })} />{t('deriveRules.enabled')}
-            <span className="mono text-xs font-normal text-mute">{r.key}</span>
-          </label>
+          <Switch label={<>{t('deriveRules.enabled')}
+            <span className="mono text-xs font-normal text-mute">{r.key}</span></>} data-testid={`derive-enabled-${i}`} checked={r.enabled} onChange={(e) => edit(i, { enabled: e.target.checked })} />
           <label className="text-sm">{t('deriveRules.target')}
             <select className="input mt-1" data-testid={`derive-target-${i}`} value={r.target_register} onChange={(e) => edit(i, { target_register: e.target.value, link_field: null })}>
               {regs.map((x) => <option key={x.register_key} value={x.register_key}>{x.register_key}</option>)}
