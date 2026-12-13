@@ -19,8 +19,8 @@ describe("workforce planning (11621)", () => {
       { skill: "te", period: "2027-01", demand_fte: 8, supply_fte: 8, contractor_fte: 0 },
     ]);
     expect(gaps[0]).toMatchObject({ gap_fte: 2, utilisation_pct: 125, status: "overloaded", contractor_share_pct: 25 });
-    expect(gaps[1].status).toBe("surplus");
-    expect(gaps[2].status).toBe("balanced");
+    expect(gaps[1]!.status).toBe("surplus");
+    expect(gaps[2]!.status).toBe("balanced");
     expect(contractorCapBreaches(workforceGaps([{ skill: "rf", period: "2027-02", demand_fte: 4, supply_fte: 1, contractor_fte: 3 }]))).toEqual(["rf:2027-02"]);
   });
   it("sizes the hiring need at target utilisation and compares scenarios", () => {
