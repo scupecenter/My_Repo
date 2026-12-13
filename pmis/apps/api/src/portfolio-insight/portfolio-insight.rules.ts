@@ -11,7 +11,7 @@ export const engagementQuadrant = (influence: number | null, interest: number | 
 export const median = (vals: number[]): number | null => {
   if (vals.length === 0) return null;
   const s = [...vals].sort((a, b) => a - b); const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  return s.length % 2 ? (s[m] ?? null) : ((s[m - 1] ?? 0) + (s[m] ?? 0)) / 2;
 };
 export const benchmarkRank = (rows: { scopeRef: string; value: number }[], higherIsBetter: boolean) => {
   const med = median(rows.map((r) => r.value));
