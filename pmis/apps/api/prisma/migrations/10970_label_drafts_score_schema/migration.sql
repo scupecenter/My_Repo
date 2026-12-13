@@ -79,7 +79,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 CREATE OR REPLACE FUNCTION public.score_schema_propose(p_profile_key text, p_subject_type text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE cfg jsonb := public.score_schema_cfg(); n int; prof public.score_profiles%ROWTYPE;
+DECLARE cfg jsonb := public.score_schema_cfg(); n int; prof record; -- record, not score_profiles%ROWTYPE: 10970 sorts before 9931, so the table does not exist yet at creation
 BEGIN
   PERFORM public.engine_require_actor();
   SELECT * INTO prof FROM public.score_profiles WHERE key=p_profile_key;
@@ -123,24 +123,3 @@ BEGIN
   END IF;
 END $$;
 
--- Data reset: the draft queue is operational, deleted with the sites part (plan patched in place).
-DO $$
-DECLARE def text; anchor text := '(''baseline_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''label_drafts''' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the sites delete list anchor was not found'; END IF;
-    def := replace(def, anchor, anchor || chr(10) || '    (''label_drafts'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
-    EXECUTE def;
-  END IF;
-END $$;
-DO $$
-DECLARE r record; def text; marker text := '''baseline_entries'', ''baseline_versions'',';
-BEGIN
-  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
-    def := pg_get_functiondef(r.oid);
-    IF position('''label_drafts''' IN def) = 0 AND position(marker IN def) > 0 THEN
-      EXECUTE replace(def, marker, '''label_drafts'', ' || marker);
-    END IF;
-  END LOOP;
-END $$;

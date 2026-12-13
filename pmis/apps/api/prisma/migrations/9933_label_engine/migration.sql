@@ -191,3 +191,26 @@ BEGIN
     EXECUTE def;
   END IF;
 END $$;
+
+-- Data reset: the Arabic label draft queue (10970) is operational, deleted with the sites part.
+-- The classification lives here, not in 10970, because 10970 sorts before the reset anchors exist.
+DO $$
+DECLARE def text; anchor text := '(''baseline_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''label_drafts''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the sites delete list anchor was not found'; END IF;
+    def := replace(def, anchor, anchor || chr(10) || '    (''label_drafts'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+    EXECUTE def;
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; marker text := '''baseline_entries'', ''baseline_versions'',';
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''label_drafts''' IN def) = 0 AND position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''label_drafts'', ' || marker);
+    END IF;
+  END LOOP;
+END $$;
