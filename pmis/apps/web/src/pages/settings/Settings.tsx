@@ -279,14 +279,14 @@ function Layout() {
       <p className="text-sm text-mute" data-testid="settings-identity">{productName}</p>
       <ChangePreviewSwitch />
       <div className="mt-3 flex flex-col gap-4 md:flex-row">
-        <aside className="w-full shrink-0 space-y-3 self-start rounded-lg border border-line bg-card p-3 md:sticky md:top-4 md:w-60" data-testid="settings-aside">
+        <aside className="primer-settings-aside w-full shrink-0 space-y-3 self-start p-3 md:sticky md:top-4 md:w-60" data-testid="settings-aside">
           {!onHome && <SettingsSearch />}
           <SettingsSidebar tabs={tabs} countOf={countOf} />
           <button type="button" className="btn px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
             {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
           </button>
         </aside>
-        <div className="min-w-0 flex-1 space-y-3 rounded-lg border border-line bg-card p-4" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
+        <div className="primer-settings-panel min-w-0 flex-1 space-y-3 p-4" ref={body} data-sui-bar={!onSecurity ? '' : undefined}>
           {!onSecurity && <SettingsUnsavedBanner />}
           <Fragment key={epoch}><Outlet /></Fragment>
           {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
