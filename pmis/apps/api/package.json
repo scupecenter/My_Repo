@@ -15,6 +15,7 @@
     "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
     "test": "vitest run",
     "test:perf": "vitest run test/dashboard-perf.test.ts",
+    "test:reset": "vitest run test/settings-data-reset.test.ts",
     "test:load": "LOAD_TEST=1 vitest run test/load-test.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src test --max-warnings 0"
@@ -50,7 +51,7 @@
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "@types/web-push": "3.6.4",
-    "dotenv": "^16.6.1",
+    "dotenv": "^18.0.10",
     "eslint": "^10.16.0",
     "prisma": "^7.10.1",
     "supertest": "^7.3.2",
@@ -58,7 +59,7 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.72.0",
     "unplugin-swc": "^2.0.0",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "multer": "^2.5.0",
