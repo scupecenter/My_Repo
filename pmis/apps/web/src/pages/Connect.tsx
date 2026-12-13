@@ -6,7 +6,6 @@ import { useMe } from '@/api/hooks';
 import { useMeetingsFeatures, usePresenceOf, useSetMyPresence } from '@/api/mt';
 import { usePresenceFeatures } from '@/api/msg';
 import { errText, FormDialog } from '@/components/FormDialog';
-import '../styles/connect.css';
 import { Messages } from './Messages';
 import { Meetings } from './Meetings';
 
@@ -40,6 +39,7 @@ function PresencePicker() {
         <FormDialog open onClose={() => setOpen(false)} testid="presence-dialog" withReason={false} title={t('presence.title')} submitLabel={t('common.save')}
           busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={() => set.mutate({ status, message: message.trim() || null, until: duration ? new Date(Date.now() + Number(duration) * 60000).toISOString() : null }, { onSuccess: () => { setOpen(false); void presence.refetch(); } })}>
+          <div data-connect-surface className="space-y-3">
           <div className="grid grid-cols-2 gap-2" data-testid="presence-options">
             {(['available', 'busy', 'away', 'dnd'] as const).map((st) => (
               <label key={st} className="flex items-center gap-2 text-sm">
@@ -58,6 +58,7 @@ function PresencePicker() {
               <option value="240">{t('presence.duration_240')}</option>
               <option value="480">{t('presence.duration_480')}</option>
             </select></label>
+          </div>
         </FormDialog>
       )}
     </>

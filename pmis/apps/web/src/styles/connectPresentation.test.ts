@@ -8,6 +8,10 @@ const css = readFileSync(join(__dirname, 'connect.css'), 'utf8');
 const connect = readFileSync(join(__dirname, '..', 'pages', 'Connect.tsx'), 'utf8');
 const ask = readFileSync(join(__dirname, '..', 'components', 'AskPanel.tsx'), 'utf8');
 const presence = readFileSync(join(__dirname, '..', 'components', 'PresenceMenu.tsx'), 'utf8');
+const indexCss = readFileSync(join(__dirname, 'index.css'), 'utf8');
+const tokens = readFileSync(join(__dirname, 'tokens.css'), 'utf8');
+const externalAccept = readFileSync(join(__dirname, '..', 'pages', 'ConnectExternalAccept.tsx'), 'utf8');
+const brands = readFileSync(join(__dirname, '..', 'lib', 'brands.ts'), 'utf8');
 
 describe('Connect presentation alignment', () => {
   it('scopes every rule to the Connect surface (page, Ask panel, presence menu)', () => {
@@ -33,6 +37,25 @@ describe('Connect presentation alignment', () => {
     expect(mobile).toContain('html[data-ui-density] [data-connect-surface]');
     expect(mobile).toContain('--connect-control-h:44px');
     expect(mobile).toContain('min-height:44px');
+  });
+  it('loads globally, so shell surfaces (Ask, presence) are styled before Connect is visited', () => {
+    expect(indexCss).toContain("@import './connect.css';");
+    expect(connect).not.toContain("styles/connect.css");
+  });
+  it('covers the guest accept page and the presence dialog choice rows as Connect surfaces', () => {
+    expect(externalAccept.match(/data-connect-surface/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(connect).toContain('data-testid="presence-options"');
+    expect(css).toContain('label:has(> input[type=radio])');
+    const mobile = css.slice(css.indexOf('@media (max-width:767px),(pointer:coarse)'));
+    expect(mobile).toContain('[data-connect-surface] .chip{min-height:44px}');
+  });
+  it('preserves identity: Cairo face, dark theme block and every switchable design stay in tokens', () => {
+    expect(tokens).toContain('--font:"Cairo"');
+    expect(tokens).toContain('[data-theme=dark]');
+    for (const b of ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara']) {
+      expect(brands).toContain(`'${b}'`);
+      if (b !== 'current') expect(tokens).toContain(`[data-brand=${b}]`);
+    }
   });
   it('keeps menus, lists, tabs, buttons and search in one control language, RTL-logical only', () => {
     for (const sel of ['[role=menu]', '[data-testid=connect-tabs]', '.btn', '[data-testid=msg-search-input]', '[data-testid=msg-search-filters]', '[data-testid=thread-list]']) {

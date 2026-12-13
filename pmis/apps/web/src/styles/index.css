@@ -1,6 +1,8 @@
 @import './fonts.css';
 @import './tokens.css';
 @import './appearance.css';
+/* Connect/mobile presentation: global, so the Ask panel and presence menu in the shell top bar are styled before the Connect page is ever visited. */
+@import './connect.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

@@ -1,1 +1,2 @@
 - Connect, Ask and the presence menu share one presentation language for menus, lists, tabs, buttons and search, reading the existing design, density and identity settings; touch screens keep larger targets.
+- The same presentation now loads with the shell (Ask panel and presence menu are styled before Connect is opened), covers the guest channel-accept page and the presence status choices, and keeps 44px touch targets for chips and choice rows on touch screens in Arabic and English, light and dark.

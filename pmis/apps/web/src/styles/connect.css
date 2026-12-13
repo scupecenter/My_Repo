@@ -87,12 +87,16 @@ html[data-ui-density=comfortable] [data-connect-surface]{--connect-control-h:36p
 [data-connect-surface] [data-testid=channel-member-list] > *,
 [data-connect-surface] [data-testid=meet-participants] > *{min-height:var(--connect-row-min-h)}
 [data-connect-surface] .chip{border:1px solid var(--connect-border-muted);border-radius:999px;min-height:24px;padding-inline:8px}
+/* Choice rows (presence status, settings toggles): the whole label is the target, not just the box. */
+[data-connect-surface] label:has(> input[type=radio]),[data-connect-surface] label:has(> input[type=checkbox]){min-height:var(--connect-row-min-h);align-items:center}
 
 /* Mobile / touch: larger targets win over every desktop density choice. */
 @media (max-width:767px),(pointer:coarse){
   html[data-ui-density] [data-connect-surface],
   [data-connect-surface]{--connect-control-h:44px;--connect-control-px:14px;--connect-row-min-h:52px;--connect-gap:10px}
   [data-connect-surface] .btn-sm{min-height:44px;min-width:44px}
+  [data-connect-surface] .chip{min-height:44px}
+  [data-connect-surface] a.btn{min-height:44px}
   [data-connect-surface] button,
   [data-connect-surface] [role=radio],
   [data-connect-surface] [data-testid=presence-open],
