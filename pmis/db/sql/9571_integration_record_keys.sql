@@ -40,7 +40,7 @@ ALTER TABLE public.register_links ADD COLUMN IF NOT EXISTS integrity_mode text N
 ALTER TABLE public.register_links ADD COLUMN IF NOT EXISTS resolve_external boolean NOT NULL DEFAULT false;
 
 GRANT SELECT, INSERT, UPDATE ON integration_record_refs, integration_field_provenance TO pmis_definer;
-GRANT SELECT, UPDATE ON integration_record_refs, integration_field_provenance TO pmis_reset_owner;
+GRANT SELECT, UPDATE, DELETE ON integration_record_refs, integration_field_provenance TO pmis_reset_owner;
 REVOKE ALL ON integration_record_refs, integration_field_provenance FROM PUBLIC;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_record_refs, integration_field_provenance FROM sham_app'; END IF;

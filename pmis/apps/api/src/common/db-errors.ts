@@ -87,8 +87,15 @@ export function mapWfError(message: string): ProblemException | null {
       return new ProblemException(409, 'invalid_transition', {
         detail: detail ?? 'This is not possible in the current state.',
         // 0122: the Master file was already applied by another run; a System Admin may re-apply it with direct approval
-        extra: extra.already_applied === true && typeof extra.applied_run_id === 'string' ? { already_applied: true, applied_run_id: extra.applied_run_id } : undefined,
+        extra: extra.already_applied === true && typeof extra.applied_run_id === 'string' ? { already_applied: true, applied_run_id: extra.applied_run_id }
+          : extra.reason === 'approval_limit_exceeded' ? { reason: 'approval_limit_exceeded', limit: extra.limit, next_level: extra.next_level ?? null } : undefined,
       });
+    case 'legal_hold':
+      // 1370: a file or a site under a legal hold cannot be withdrawn, moved or voided until the hold is released
+      return new ProblemException(409, 'legal_hold', { detail: detail ?? 'This is under a legal hold.', extra: typeof extra.hold_id === 'string' ? { hold_id: extra.hold_id } : undefined });
+    case 'restricted_document':
+      // 1902: a restricted file opens for its uploader, the holders of its task, document_types viewers and the System Admin only
+      return new ProblemException(403, 'restricted_document', { detail: detail ?? 'This document is restricted.' });
     case 'register_locked':
       // 0103 (0.15.22): a locked register record or column: only a System Admin changes it until it is unlocked
       return new ProblemException(403, 'register_locked', { detail: detail ?? 'This is locked: only a System Admin can change it.', extra: typeof extra.field === 'string' ? { field: extra.field } : undefined });
@@ -440,7 +447,11 @@ export function mapDbError(e: unknown): ProblemException | null {
     }
     case '22P02': // invalid text representation (for example a bad uuid)
     case '22001': // value too long
+    case '22007': // invalid datetime format (for example 2026-02-31)
+    case '22008': // datetime field overflow
       return new ProblemException(422, 'validation_failed', { detail: 'A value has the wrong format.' });
+    case '23502': // not-null violation: a required field never arrived
+      return new ProblemException(422, 'validation_failed', { detail: 'A required value is missing.' });
     default:
       return null;
   }

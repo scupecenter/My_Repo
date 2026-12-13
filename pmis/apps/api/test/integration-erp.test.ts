@@ -47,17 +47,21 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     const link = (await db.query(`SELECT admin_save_integration_link(NULL::uuid, $1::jsonb, 'Add the test link', NULL) AS j`,
       [JSON.stringify({ code: 'test-erp', label: 'Test ERP', channel: 'rest', registers: [] })])).rows[0].j as J;
     const linkId = link.id as string;
-    expect(link.row_version).toBe(1);
+    expect(link.rev).toBe(1);
     await fails(() => db.query(`SELECT admin_save_integration_link($1::uuid, $2::jsonb, 'stale', 99::int)`, [linkId, JSON.stringify({ code: 'test-erp', label: 'X' })]));
     await fails(() => db.query(`SELECT admin_save_integration_link(NULL::uuid, $1::jsonb, 'bad code', NULL)`, [JSON.stringify({ code: 'BAD CODE!', label: 'X' })]));
 
     // identities: hash only, lookup and revoke
-    const idn = (await db.query(`SELECT admin_save_integration_identity(NULL::uuid, $1::uuid, 'bot one', '{}'::text[], now() + interval '10 days', '{}'::text[], 'hash_test_1', 'Add a test identity') AS j`, [linkId])).rows[0].j as J;
+    // the lookup only answers for an enabled, live link (a machine token stands for a live link):
+    // enable it for the identity check, then put it back off / test mode
+    await db.query(`UPDATE integration_links SET enabled = true, mode = 'live' WHERE id = $1::uuid`, [linkId]);
+    const idn = (await db.query(`SELECT admin_save_integration_identity(NULL::uuid, $1::uuid, 'bot one', '{}'::text[], now() + interval '10 days', '{}'::text[], '2ef1ad06c1ae800b179cb0f21f25c8e98e17a7f7782d918d348008340804bc99', 'Add a test identity') AS j`, [linkId])).rows[0].j as J;
     expect(idn.id).toBeTruthy();
-    const look = (await db.query(`SELECT integration_identity_lookup('hash_test_1') AS j`)).rows[0].j as J;
+    const look = (await db.query(`SELECT integration_identity_lookup('2ef1ad06c1ae800b179cb0f21f25c8e98e17a7f7782d918d348008340804bc99') AS j`)).rows[0].j as J;
     expect(look).toMatchObject({ link_id: linkId });
     await db.query(`SELECT admin_revoke_integration_identity($1::uuid, 'test revoke')`, [idn.id]);
-    expect((await db.query(`SELECT integration_identity_lookup('hash_test_1') AS j`)).rows[0].j).toBeNull();
+    expect((await db.query(`SELECT integration_identity_lookup('2ef1ad06c1ae800b179cb0f21f25c8e98e17a7f7782d918d348008340804bc99') AS j`)).rows[0].j).toBeNull();
+    await db.query(`UPDATE integration_links SET enabled = false, mode = 'test' WHERE id = $1::uuid`, [linkId]);
 
     // value maps: whole set, translate both directions
     await db.query(`SELECT admin_save_integration_value_maps($1::uuid, $2::jsonb, 'Set the maps', 1::int)`, [linkId,
@@ -232,7 +236,7 @@ describe('ERP linkage PR-B part 1 (9780): the routes the screens call', () => {
     const linkId = link.id as string;
 
     // 9917: identities list (metadata only, filter by link)
-    const idn = (await db.query(`SELECT admin_save_integration_identity(NULL::uuid, $1::uuid, 'bot b', '{}'::text[], now() + interval '10 days', '{}'::text[], 'hash_test_b', 'Add a test identity') AS j`, [linkId])).rows[0].j as J;
+    const idn = (await db.query(`SELECT admin_save_integration_identity(NULL::uuid, $1::uuid, 'bot b', '{}'::text[], now() + interval '10 days', '{}'::text[], '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08', 'Add a test identity') AS j`, [linkId])).rows[0].j as J;
     const ids = (await db.query(`SELECT integration_identities_json($1::uuid) AS j`, [linkId])).rows[0].j as J;
     expect(ids.items).toHaveLength(1);
     expect(ids.items[0]).toMatchObject({ id: idn.id, label: 'bot b' });

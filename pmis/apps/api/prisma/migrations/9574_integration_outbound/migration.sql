@@ -1,8 +1,9 @@
 -- 9574_integration_outbound (contract 0.15.9574, ERP linkage PR-A part 6): the outbound upgrade.
 -- Mirror: db/sql/9574_integration_outbound.sql (kept byte-identical).
 --
---   1. outbound_event_kinds gains register_record_changed, register_link_changed and master_data_changed (the 612
---      notification-driven destinations keep their shape; the ERP path is the outbox-driven table below).
+--   1. outbound_event_kinds gains register_record_changed, register_link_changed and master_data_changed, patched in place
+--      (the 8108 pattern) so every earlier catalogue kind stays (the 612 notification-driven destinations keep their shape;
+--      the ERP path is the outbox-driven table below).
 --   2. register_links gains a change trigger: while the outbox switch is on, a change of an ERP-relevant link rule
 --      (link_type or erp_entity set) writes a link_changed row.
 --   3. integration_deliveries: one row per (link, outbox row) - the full-payload envelope with the delivery id inside
@@ -12,12 +13,20 @@
 --      fixed or exponential backoff with jitter), mark, dead-letter read and admin requeue with audit.
 -- Additive, SAFE TO REPEAT.
 
-CREATE OR REPLACE FUNCTION outbound_event_kinds() RETURNS text[]
-LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
-  SELECT ARRAY['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved',
-               'site_draft_returned', 'absence_alert', 'import_batch',
-               'register_record_changed', 'register_link_changed', 'master_data_changed']::text[]
-$$;
+-- outbound_event_kinds is patched in place (the 8108 pattern), never re-created from a shorter list:
+-- every catalogue kind already present stays, and any missing kind is appended, so no kind is dropped.
+DO $$
+DECLARE def text; kinds text := 'task_assigned,task_rejected,reassigned,assignment_request,followed_change,site_draft_assigned,site_draft_approved,site_draft_returned,absence_alert,import_batch,record_created,record_status_changed,record_approved,record_deleted,approval_due,sla_escalation,bi_dataset_changed,register_record_changed,register_link_changed,master_data_changed,record_rejected,gate_passed,record_cancelled,sla_not_started,sla_missing_attachment,sla_near_max,sla_exceeded,sla_record_breach,sla_record_warning,sla_record_overdue,sla_task_warning,sla_task_overdue,due_date,expiry_radar,team_safety_cert,alert_rule,snag_raised,snag_closed,risk_raised,risk_changed'; k text; extra text := '';
+BEGIN
+  def := pg_get_functiondef('public.outbound_event_kinds()'::regprocedure);
+  FOREACH k IN ARRAY string_to_array(kinds, ',') LOOP
+    IF position(quote_literal(k) IN def) = 0 THEN extra := extra || ', ' || quote_literal(k); END IF;
+  END LOOP;
+  IF extra <> '' THEN
+    IF position(']::text[]' IN def) = 0 THEN RAISE EXCEPTION 'outbound_event_kinds(): the end of the list was not found'; END IF;
+    EXECUTE replace(def, ']::text[]', extra || ']::text[]');
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS integration_deliveries (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),

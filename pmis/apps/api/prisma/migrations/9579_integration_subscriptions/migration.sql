@@ -56,9 +56,9 @@ BEGIN
   SELECT * INTO o FROM public.integration_outbox WHERE id = p_outbox_id;
   IF NOT FOUND THEN RETURN 0; END IF;
   ev := CASE o.op WHEN 'link_changed' THEN 'register_link_changed' ELSE 'register_record_changed' END;
-  FOR l IN SELECT * FROM public.integration_links
-    WHERE enabled AND archived_at IS NULL AND mode = 'live'
-      AND (o.register_key IS NULL OR l.registers ? o.register_key) LOOP
+  FOR l IN SELECT * FROM public.integration_links lk
+    WHERE lk.enabled AND lk.archived_at IS NULL AND lk.mode = 'live'
+      AND (o.register_key IS NULL OR lk.registers ? o.register_key) LOOP
     FOR sub IN SELECT * FROM public.integration_subscriptions s
       WHERE s.link_id = l.id AND s.active AND s.archived_at IS NULL AND ev = ANY (s.events) LOOP
       did := gen_random_uuid();

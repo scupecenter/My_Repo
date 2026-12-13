@@ -25,6 +25,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHAM_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 MIGRATIONS_DIR="$SHAM_DIR/apps/api/prisma/migrations"
 API_SRC="$SHAM_DIR/apps/api"
+TEMPLATES="$SHAM_DIR/infra/templates"
+# shellcheck source=lib-render.sh
+. "$SCRIPT_DIR/lib-render.sh"
 WEB_DIR="$SHAM_DIR/apps/web"
 API_ROOT=/opt/sham/api
 WEB_ROOT=/var/www/sham
@@ -648,27 +651,8 @@ MINIO_OPTS=--address 127.0.0.1:$MINIO_PORT --console-address 127.0.0.1:$((MINIO_
 EOF
   umask 022
   chown root:sham-minio "$CONF_DIR/minio.env"; chmod 640 "$CONF_DIR/minio.env"
-  cat > /etc/systemd/system/sham-minio.service <<EOF
-[Unit]
-Description=GSDN Workspace MinIO object storage
-After=network.target
-
-[Service]
-User=sham-minio
-Group=sham-minio
-EnvironmentFile=$CONF_DIR/minio.env
-ExecStart=$MINIO_BIN server \$MINIO_OPTS \$MINIO_VOLUMES
-Restart=on-failure
-RestartSec=5
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-ReadWritePaths=$MINIO_DIR
-
-[Install]
-WantedBy=multi-user.target
-EOF
+  render_template "$TEMPLATES/sham-minio.service.tpl" /etc/systemd/system/sham-minio.service CONF_DIR="$CONF_DIR" MINIO_BIN="$MINIO_BIN" \
+    MINIO_DIR="$MINIO_DIR" || die "Could not write the MinIO service."
   systemctl daemon-reload
   systemctl enable -q sham-minio
   systemctl restart sham-minio
@@ -783,29 +767,8 @@ EOF
 umask 022
 chown root:"$SERVICE_USER" "$CONF_DIR/sham.env"; chmod 640 "$CONF_DIR/sham.env"; chmod 600 "$CONF_DIR/install.conf"
 
-cat > /etc/systemd/system/sham-api.service <<EOF
-[Unit]
-Description=GSDN Workspace API
-After=network.target postgresql@16-main.service$API_AFTER
-Requires=postgresql@16-main.service
-
-[Service]
-User=$SERVICE_USER
-Group=$SERVICE_USER
-WorkingDirectory=$API_ROOT
-EnvironmentFile=$CONF_DIR/sham.env
-ExecStart=/usr/bin/node $API_ROOT/dist/main.js
-Restart=on-failure
-RestartSec=5
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-ReadWritePaths=-$STORAGE_DIR -$ANCHOR_DIR
-
-[Install]
-WantedBy=multi-user.target
-EOF
+render_template "$TEMPLATES/sham-api.service.tpl" /etc/systemd/system/sham-api.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" \
+  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" || die "Could not write the API service."
 systemctl daemon-reload
 systemctl enable -q sham-api
 systemctl restart sham-api
@@ -874,13 +837,8 @@ install -d "$TLS_DIR" "$ACME_ROOT"
 case $TLS_MODE in
   0) CERT_PATH=$PREV_CERT_PATH; KEY_PATH=$PREV_KEY_PATH ;;
   1) # Temporary HTTP server for the ACME challenge, then the real certificate.
-     cat > "$SITE" <<EOF
-server {
-  listen $HTTP_PORT;
-  server_name $SERVER_NAME;
-  location /.well-known/acme-challenge/ { root $ACME_ROOT; }
-}
-EOF
+     render_template "$TEMPLATES/nginx-acme.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
+       || die "Could not write the nginx site."
      ln -sf "$SITE" /etc/nginx/sites-enabled/sham
      rm -f /etc/nginx/sites-enabled/default
      nginx -t && systemctl reload nginx
@@ -927,170 +885,21 @@ fi
 # page security policy is unchanged). Put the tiles in TILES_DIR as {z}/{x}/{y}.png and set the address /tiles/{z}/{x}/{y}.png in Settings > Screens > Map.
 TILES_LOCATION=''
 if [[ -n "${TILES_DIR:-}" ]]; then
-  TILES_LOCATION=$(cat <<TILES_EOF
-  location /tiles/ {
-    alias ${TILES_DIR%/}/;
-    expires 7d;
-    add_header Cache-Control "public";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "$HSTS_VALUE" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-TILES_EOF
-)
+  TILES_LOCATION=$(render_template "$TEMPLATES/nginx-tiles.location.tpl" - TILES_DIR="${TILES_DIR%/}" CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE") || die "Could not write the map tiles location."
 fi
 # the site as it is now, put back if nginx rejects the new one (nothing is reloaded in that case)
 SITE_BEFORE=$(mktemp)
 if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE"; fi
-cat > "$SITE" <<EOF
-server {
-  listen $HTTP_PORT;
-  server_name $SERVER_NAME;
-  location /.well-known/acme-challenge/ { root $ACME_ROOT; }
-  location / { return 301 https://$REDIRECT_HOST\$request_uri; }
-}
-
-server {
-  listen $HTTPS_PORT ssl;
-  http2 on;
-  server_name $SERVER_NAME;
-
-  ssl_certificate     $CERT_PATH;
-  ssl_certificate_key $KEY_PATH;
-  ssl_protocols TLSv1.2 TLSv1.3;
-  # S-4: modern ciphers only, no session tickets, stapling when the certificate is public (below), and no version in error pages/headers.
-  ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305';
-  ssl_prefer_server_ciphers off;
-  ssl_session_timeout 1d;
-  ssl_session_cache shared:SHAMSSL:10m;
-  ssl_session_tickets off;
-  server_tokens off;
-  $STAPLING
-  root $WEB_ROOT;
-  index index.html;
-
-  add_header X-Content-Type-Options nosniff always;
-  add_header X-Frame-Options DENY always;
-  add_header Referrer-Policy same-origin always;
-  add_header Strict-Transport-Security "$HSTS_VALUE" always;
-  $CSP_DIRECTIVE
-
-  # S-3: sign-in, token and intake routes get the strict per-address limit (10/minute, burst 20); the API's own progressive
-  # sign-in limiter still applies inside. These locations set no add_header, so they inherit the server security headers.
-  location /api/v1/auth/ {
-    limit_req zone=gsdn_auth burst=20 nodelay;
-    proxy_pass http://127.0.0.1:$API_PORT;
-    proxy_http_version 1.1;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Forwarded-For \$remote_addr;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_read_timeout 300s;
-    client_max_body_size 1m;
-  }
-  location /api/v1/email-in {
-    limit_req zone=gsdn_auth burst=20 nodelay;
-    proxy_pass http://127.0.0.1:$API_PORT;
-    proxy_http_version 1.1;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Forwarded-For \$remote_addr;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_read_timeout 300s;
-    client_max_body_size 25m;
-  }
-  location /api/v1/public/ {
-    limit_req zone=gsdn_auth burst=20 nodelay;
-    proxy_pass http://127.0.0.1:$API_PORT;
-    proxy_http_version 1.1;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Forwarded-For \$remote_addr;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_read_timeout 300s;
-    client_max_body_size 25m;
-  }
-  # L-2: the personal calendar feed carries its secret in the URL path, so nginx writes no access log line for it (the app log already masks it).
-  location ^~ /api/v1/me/calendar-feed/ {
-    access_log off;
-    limit_req zone=gsdn_api burst=60 nodelay;
-    limit_conn gsdn_conn 50;
-    proxy_pass http://127.0.0.1:$API_PORT;
-    proxy_http_version 1.1;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Forwarded-For \$remote_addr;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_read_timeout 300s;
-    client_max_body_size 1m;
-  }
-  location /api/ {
-    limit_req zone=gsdn_api burst=60 nodelay;
-    limit_conn gsdn_conn 50;
-    proxy_pass http://127.0.0.1:$API_PORT;
-    proxy_http_version 1.1;
-    proxy_set_header Host \$host;
-    proxy_set_header X-Forwarded-For \$remote_addr;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_read_timeout 300s;   # 0074: long requests are not needed (big batches run in the background); the API ends a request transaction after 30 s
-    client_max_body_size 25m;
-  }
-  # SEC-5: nginx drops every server-level add_header in a location that sets its own add_header, so these locations repeat the four security headers
-  # (above). Without this the main document (index.html) and the assets went out without Strict-Transport-Security.
-  location /assets/ {
-    expires 1y;
-    add_header Cache-Control "public, immutable";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "$HSTS_VALUE" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /sw.js {
-    add_header Cache-Control "no-cache";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "$HSTS_VALUE" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /manifest.webmanifest {
-    add_header Cache-Control "no-cache";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "$HSTS_VALUE" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /mockServiceWorker.js {
-    add_header Cache-Control "no-cache";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "$HSTS_VALUE" always;
-    $CSP_DIRECTIVE
-    try_files \$uri =404;
-  }
-  location = /index.html {
-    add_header Cache-Control "no-cache";
-    add_header X-Content-Type-Options nosniff always;
-    add_header X-Frame-Options DENY always;
-    add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "$HSTS_VALUE" always;
-    $CSP_DIRECTIVE
-  }
-  location / { try_files \$uri /index.html; }
-}
-EOF
+render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
+  REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_PORT="$API_PORT" \
+  CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" || die "Could not write the nginx site."
 # S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
 # also covers a flooded address before the API spends work on it.
 cat > /etc/nginx/conf.d/sham-limits.conf <<EOF
-limit_req_zone \$binary_remote_addr zone=gsdn_api:10m rate=30r/s;
-limit_req_zone \$binary_remote_addr zone=gsdn_auth:10m rate=10r/m;
-limit_conn_zone \$binary_remote_addr zone=gsdn_conn:10m;
+limit_req_zone \$binary_remote_addr zone=sham_api:10m rate=30r/s;
+limit_req_zone \$binary_remote_addr zone=sham_auth:10m rate=10r/m;
+limit_conn_zone \$binary_remote_addr zone=sham_conn:10m;
 EOF
 ln -sf "$SITE" /etc/nginx/sites-enabled/sham
 rm -f /etc/nginx/sites-enabled/default
