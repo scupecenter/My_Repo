@@ -235,3 +235,39 @@
 table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
 table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .overflow-x-auto>table,.overflow-auto>table{min-width:100%}
+
+/* Adapted Primer foundation (lane 1): simple clear search, tabs, menus, dialog and table.
+   Colours are the existing layer-2 tokens only (brand designs and status colours keep
+   working unchanged), spacing reads the --ui-* density lengths, and every side is logical
+   (inline-start/end) so Arabic RTL mirrors with no second rule set. Cairo via --font. */
+.ui-search{position:relative;display:inline-flex;align-items:center;min-inline-size:0}
+.ui-search-icon{position:absolute;inset-inline-start:10px;color:var(--mute);pointer-events:none}
+.ui-search-input{min-height:var(--ui-control-h);padding-inline-start:34px;padding-inline-end:34px}
+.ui-search-clear{position:absolute;inset-inline-end:6px;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:0;border-radius:var(--radius-3);background:transparent;color:var(--mute);cursor:pointer}
+.ui-search-clear:hover{background:var(--hover);color:var(--ink)}
+.ui-tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line)}
+.ui-tab{display:inline-flex;align-items:center;gap:6px;min-height:var(--ui-tab-h);padding-inline:12px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--mute);font:inherit;font-size:var(--text-sm);font-weight:700;cursor:pointer}
+.ui-tab:hover{color:var(--ink);background:var(--hover)}
+.ui-tab[aria-selected=true]{color:var(--accentText);border-bottom-color:var(--accent)}
+.ui-tab:disabled{opacity:.5;cursor:not-allowed}
+.ui-menu-root{position:relative;display:inline-flex}
+.ui-menu{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-start:0;z-index:60;display:flex;flex-direction:column;min-inline-size:var(--ui-menu-min-w);padding:4px;border:1px solid var(--line);border-radius:var(--radius-5);background:var(--card);color:var(--ink)}
+.ui-menu[data-align=end]{inset-inline-start:auto;inset-inline-end:0}
+.ui-menu-item{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding-block:var(--ui-menu-item-pad-block);padding-inline:10px;border:0;border-radius:var(--radius-3);background:transparent;color:inherit;font:inherit;font-size:var(--text-sm);text-align:start;cursor:pointer}
+.ui-menu-item:hover:not(:disabled),.ui-menu-item:focus-visible{background:var(--hover)}
+.ui-menu-item:disabled{opacity:.5;cursor:not-allowed}
+.ui-menu-item-danger{color:var(--lateInk)}
+.ui-menu-item-hint{color:var(--mute);font-size:var(--text-xs)}
+.ui-dialog-overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:color-mix(in oklab,var(--scrim) 55%,transparent)}
+.ui-dialog{width:min(var(--ui-dialog-w),100%);max-height:calc(100vh - 32px);overflow:auto;border:1px solid var(--line);border-radius:var(--radius-6);background:var(--card);color:var(--ink);outline:none}
+.ui-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;padding-inline:16px;border-bottom:1px solid var(--line)}
+.ui-dialog-title{margin:0;font-size:var(--text-lg);font-weight:700}
+.ui-dialog-body{padding:16px}
+.ui-dialog-foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-block:12px;padding-inline:16px;border-top:1px solid var(--line)}
+.ui-table-wrap{overflow:auto;border:1px solid var(--line);border-radius:var(--radius-5);background:var(--card)}
+.ui-table{width:100%;border-collapse:collapse;font-size:var(--text-sm);color:var(--ink)}
+.ui-table-head th{position:sticky;inset-block-start:0;z-index:1;background:var(--card2);color:var(--mute);font-weight:700;text-align:start}
+.ui-table-th,.ui-table-td{padding-block:var(--ui-cell-pad-block);padding-inline:var(--ui-cell-pad-inline);border-bottom:1px solid var(--line);text-align:start;vertical-align:middle}
+.ui-table-zebra tbody tr:nth-child(even){background:color-mix(in oklab,var(--ink) 3.5%,var(--card))}
+.ui-table tbody tr:hover{background:var(--hover)}
+@media (prefers-reduced-motion:reduce){.ui-tab,.ui-menu-item,.ui-search-clear{transition:none}}
