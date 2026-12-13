@@ -91,6 +91,7 @@ DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['pmo_funding_scenarios',
                            'pmo_demand_projects', 'pmo_demand_project_queue'] LOOP
+    CONTINUE WHEN to_regclass('public.' || t) IS NULL;
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
@@ -103,6 +104,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH t IN ARRAY ARRAY['pmo_funding_scenarios',
                              'pmo_demand_projects', 'pmo_demand_project_queue'] LOOP
+      CONTINUE WHEN to_regclass('public.' || t) IS NULL;
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
     END LOOP;
   END IF;
@@ -112,7 +114,9 @@ BEGIN
   IF to_regclass('public.pmo_demand_scores') IS NOT NULL THEN
     EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_demand_scores TO pmis_reset_owner';
   END IF;
-  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_funding_scenarios TO pmis_reset_owner';
+  IF to_regclass('public.pmo_funding_scenarios') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_funding_scenarios TO pmis_reset_owner';
+  END IF;
   EXECUTE 'GRANT SELECT, DELETE ON public.pmo_demand_projects TO pmis_reset_owner';
   EXECUTE 'GRANT SELECT, DELETE ON public.pmo_demand_project_queue TO pmis_reset_owner';
 END $$;
@@ -289,13 +293,13 @@ BEGIN
   RETURN NEW;
 END $$;
 DO $g$ BEGIN IF to_regclass('public.pmo_demands') IS NOT NULL THEN EXECUTE 'DROP TRIGGER IF EXISTS pmo_demand_accept_trg ON public.pmo_demands'; END IF; END $g$;
-CREATE TRIGGER pmo_demand_accept_trg AFTER UPDATE OF status ON public.pmo_demands
-  FOR EACH ROW WHEN (NEW.status = 'accepted' AND OLD.status IS DISTINCT FROM 'accepted')
-  EXECUTE FUNCTION public.pmo_demand_accept_trg();
+DO $g$ BEGIN IF to_regclass('public.pmo_demands') IS NOT NULL THEN EXECUTE 'CREATE TRIGGER pmo_demand_accept_trg AFTER UPDATE OF status ON public.pmo_demands
+  FOR EACH ROW WHEN (NEW.status = ''accepted'' AND OLD.status IS DISTINCT FROM ''accepted'')
+  EXECUTE FUNCTION public.pmo_demand_accept_trg()'; END IF; END $g$;
 DO $g$ BEGIN IF to_regclass('public.pmo_demands') IS NOT NULL THEN EXECUTE 'DROP TRIGGER IF EXISTS pmo_demand_accept_ins_trg ON public.pmo_demands'; END IF; END $g$;
-CREATE TRIGGER pmo_demand_accept_ins_trg AFTER INSERT ON public.pmo_demands
-  FOR EACH ROW WHEN (NEW.status = 'accepted')
-  EXECUTE FUNCTION public.pmo_demand_accept_trg();
+DO $g$ BEGIN IF to_regclass('public.pmo_demands') IS NOT NULL THEN EXECUTE 'CREATE TRIGGER pmo_demand_accept_ins_trg AFTER INSERT ON public.pmo_demands
+  FOR EACH ROW WHEN (NEW.status = ''accepted'')
+  EXECUTE FUNCTION public.pmo_demand_accept_trg()'; END IF; END $g$;
 
 -- The accept seam (acceptance case A): scored -> accepted, with the once-only guard (state + FOR
 -- UPDATE + If-Match row_version), the minimum-score threshold, the funding ceiling, a reason and an
@@ -402,15 +406,18 @@ END $$;
 -- (DELETE, part 'sites'). The patch is idempotent: a table already in the plan is left alone, so
 -- #3863's later patch (which adds the same three demand tables through its own anchor) is a no-op.
 DO $$
-DECLARE def text;
+DECLARE def text; add text := ''; t text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''pmo_demands''' IN def) = 0 THEN
+  FOREACH t IN ARRAY ARRAY['pmo_demands', 'pmo_demand_scores', 'pmo_funding_scenarios',
+                           'pmo_demand_projects', 'pmo_demand_project_queue'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL AND position('''' || t || '''' IN def) = 0 THEN
+      add := add || format('(%L, ''delete'', ''sites'', ''ARRAY[''''sites'''']''), ', t);
+    END IF;
+  END LOOP;
+  IF add <> '' THEN
     IF position('(''baseline_entries'', ''delete''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the delete list anchor was not found'; END IF;
-    EXECUTE replace(def, '(''baseline_entries'', ''delete''',
-      '(''pmo_demands'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_demand_scores'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),
-      (''pmo_funding_scenarios'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_demand_projects'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),
-      (''pmo_demand_project_queue'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''baseline_entries'', ''delete''');
+    EXECUTE replace(def, '(''baseline_entries'', ''delete''', add || '(''baseline_entries'', ''delete''');
   END IF;
 END $$;
 
