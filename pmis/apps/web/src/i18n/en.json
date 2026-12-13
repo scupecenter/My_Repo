@@ -2884,6 +2884,12 @@
     "max_panel": "Panel page size",
     "confirm": "Save the channel threads settings? The change applies at once and is audited with your reason."
   },
+  "connect_advanced": {
+    "title": "Connect advanced",
+    "note": "Moderation, eDiscovery, DLP, meeting recording/transcription/notes/actions, project channels, context, analytics, edit history and the E2E boundary. Master and every sub-switch are off by default; changes are audited with your reason.",
+    "enabled": "Advanced points on",
+    "confirm": "Save the Connect advanced settings? The change applies at once and is audited with your reason."
+  },
   "pins": {
       "title": "Pins",
       "note": "Pin messages and conversations in Connect. Off by default: while off, no pin action shows and the pin doors refuse every request. Changes are audited with your reason.",

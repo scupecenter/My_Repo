@@ -246,6 +246,29 @@ export type MessageSearchPage = S['MessageSearchPage'];
 export type ConnectSearch = S['ConnectSearch'];
 export type ConnectSearchState = S['ConnectSearchState'];
 export type ConnectPins = S['ConnectPins'];
+/** 8082: hand-typed until the next schema regen (the contract is the source: ConnectAdvanced). */
+export interface ConnectAdvanced {
+  enabled?: boolean; moderation_enabled?: boolean; moderation_categories?: string[];
+  moderation_auto_hide_threshold?: number; moderation_hide_reporter_from_author?: boolean;
+  ediscovery_enabled?: boolean; ediscovery_max_messages?: number; ediscovery_include_attachments?: boolean;
+  ediscovery_include_edit_history?: boolean; ediscovery_require_reason?: boolean;
+  dlp_enabled?: boolean; dlp_action?: 'block' | 'warn' | 'quarantine'; dlp_keywords?: string[];
+  dlp_blocked_extensions?: string[]; dlp_blocked_hashes?: string[]; dlp_max_attachment_mb?: number;
+  dlp_scan_attachments?: boolean; meeting_artifacts_enabled?: boolean; recording_enabled?: boolean;
+  transcription_enabled?: boolean; meeting_notes_enabled?: boolean; action_items_enabled?: boolean;
+  artifact_retention_days?: number; transcription_languages?: string[]; require_participant_consent?: boolean;
+  project_channels_enabled?: boolean; project_channel_auto_create?: boolean;
+  project_channel_name_template?: string; project_channel_welcome?: string;
+  contextual_enabled?: boolean; contextual_kinds?: string[]; meeting_to_action_enabled?: boolean;
+  action_default_due_days?: number; action_require_owner?: boolean; analytics_enabled?: boolean;
+  analytics_min_group_size?: number; analytics_max_days?: number; edit_history_enabled?: boolean;
+  edit_history_show_bodies_to?: 'participants' | 'author_admin'; edit_history_max_versions?: number;
+  e2e_enabled?: boolean; e2e_allowed_kinds?: string[]; e2e_require_for_external?: boolean;
+  e2e_metadata_only_export?: boolean; e2e_allow_moderation_metadata?: boolean;
+}
+export type ConnectAdvancedState = ConnectAdvanced & {
+  updated_at: string | null; updated_by: { display_name: string } | null; version: number; can_edit: boolean;
+};
 export type ConnectPinsState = S['ConnectPinsState'];
 export type ConnectChannelThreads = S['ConnectChannelThreads'];
 export type PresenceRef = S['PresenceRef'];

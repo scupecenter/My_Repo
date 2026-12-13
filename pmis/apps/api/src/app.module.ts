@@ -309,6 +309,8 @@ import { MessagesController } from './messages/messages.controller';
 import { MessagingSettingsController } from './messages/messaging-settings.controller';
 import { ConnectAskController } from './connect-ask/connect-ask.controller';
 import { ConnectAskService } from './connect-ask/connect-ask.service';
+import { ConnectAdvancedController, ConnectAdvancedSettingsController } from './connect-advanced/connect-advanced.controller';
+import { ConnectAdvancedService } from './connect-advanced/connect-advanced.service';
 import { ChannelsSettingsController } from './messages/channels-settings.controller';
 import { MeetingsController } from './meetings/meetings.controller';
 import { MeetingsSettingsController } from './meetings/meetings-settings.controller';
@@ -400,7 +402,7 @@ export function appModuleFor(config: AppConfig) {
       FileLimitsController, // 0.15.2771 (own line)
       MeetingCarryController, // 0.15.6021 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
-      AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController, MessagingSettingsController, ConnectAskController, ChannelsSettingsController, MeetingsController, MeetingsSettingsController,
+      AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController, MessagingSettingsController, ConnectAskController, ConnectAdvancedController, ConnectAdvancedSettingsController, ChannelsSettingsController, MeetingsController, MeetingsSettingsController,
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
       DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, TaskSourceRulesController, RegisterLinksController,
       NotificationsController, NotificationPersonalController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
@@ -489,7 +491,7 @@ GuestAccessController,
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
       InvitationsService, // 0091
       AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
-      DepartmentsService, MessagesService, ConnectAskService, MeetingsService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService,
+      DepartmentsService, MessagesService, ConnectAskService, ConnectAdvancedService, MeetingsService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService,
       AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, WarehouseConfigService, AsBuiltItemsService,
 
       NotificationsService, NotificationPersonalService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,

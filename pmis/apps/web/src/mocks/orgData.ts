@@ -86,6 +86,8 @@ export function initOrg() {
     searchFeatures: undefined as Record<string, unknown> | undefined, searchFeaturesVersion: undefined as number | undefined,
     searchFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     pinsFeatures: undefined as Record<string, unknown> | undefined, pinsFeaturesVersion: undefined as number | undefined,
+    advancedFeatures: undefined as Record<string, unknown> | undefined, advancedFeaturesVersion: undefined as number | undefined,
+    advancedFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     pinsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     channelThreadsFeatures: undefined as Record<string, unknown> | undefined, channelThreadsFeaturesVersion: undefined as number | undefined,
     channelThreadsFeaturesUpdated: undefined as { by: string; at: string } | undefined, threadFollows: {} as Record<string, string[]>,

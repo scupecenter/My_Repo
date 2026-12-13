@@ -491,6 +491,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | external_channel_invites | KEEP | An external-channel guest invite (8078): the invited email, who invited, and the accept/revoke state; kept with its channel. The token itself is never stored. |
 | ask_threads | KEEP | An Ask assistant conversation, per person and private (8080): kept with its asker; the retention sweep drops old ones, a reset does not. |
 | ask_messages | KEEP | A question or a cited answer in an Ask conversation (8080): kept with its thread; the retention sweep drops old ones, a reset does not. |
+| message_reports | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_ediscovery_exports | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_dlp_events | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_meeting_artifacts | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_meeting_action_items | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_thread_contexts | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_e2e_keys | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
 | connect_meetings | KEEP | Meetings: title, time, optional site (the site link is set to null if the site goes), join link, minutes (2120). Communication, kept like messages. |
 | connect_meeting_participants | KEEP | Meeting participants and their answers (2120). |
 | connect_meeting_decisions | KEEP | Decisions recorded on a meeting (2120). |

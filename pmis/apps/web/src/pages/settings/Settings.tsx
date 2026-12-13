@@ -15,6 +15,7 @@ import { ChannelsSettings } from './ChannelsSettings';
 import { ReactionsSettings } from './ReactionsSettings';
 import { ConnectSearchSettings } from './ConnectSearchSettings';
 import { ConnectPinsSettings } from './ConnectPinsSettings';
+import { ConnectAdvancedSettings } from './ConnectAdvancedSettings';
 import { ConnectChannelThreadsSettings } from './ConnectChannelThreadsSettings';
 import { ConnectPresenceSettings } from './ConnectPresenceSettings';
 import { ConnectDraftsSettings } from './ConnectDraftsSettings';
@@ -384,6 +385,7 @@ export function SettingsRoutes() {
           <Route path="connect/reactions" element={<ReactionsSettings />} />
           <Route path="connect/search" element={<ConnectSearchSettings />} />
           <Route path="connect/pins" element={<ConnectPinsSettings />} />
+          <Route path="connect/advanced" element={<ConnectAdvancedSettings />} />
           <Route path="connect/channel-threads" element={<ConnectChannelThreadsSettings />} />
           <Route path="connect/presence" element={<ConnectPresenceSettings />} />
           <Route path="connect/link-previews" element={<ConnectLinkPreviewsSettings />} />

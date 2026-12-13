@@ -4,7 +4,7 @@ import { api, ApiError, downloadFile, viewFile } from './client';
 import { usePollMs } from './uiFeatures';
 import { useEffect, useRef } from 'react';
 import type {
-  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
+  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectAdvanced, ConnectAdvancedState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
   MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
 } from './types';
 
@@ -600,4 +600,15 @@ export function useMenuCounts(approvals: boolean, myWork: boolean): { approvals:
   const q = useQuery({ queryKey: ['menu-count'], enabled: approvals || myWork, refetchInterval: poll, refetchIntervalInBackground: false,
     queryFn: () => api.get<{ approvals: number | null; my_work: number | null }>('/me/menu-counts', { headers: LIVE }) });
   return { approvals: approvals ? q.data?.approvals ?? 0 : 0, my_work: myWork ? q.data?.my_work ?? 0 : 0 };
+}
+
+/** Settings > Connect > Advanced (8082): moderation, eDiscovery, DLP, meeting artifacts, project
+ * channels, context, analytics, edit history, E2E boundary. Master + sub-switches off by default. */
+export const useConnectAdvancedSettings = (enabled = true) => useQuery({ queryKey: ['connect-advanced-settings'], enabled, queryFn: () => api.get<ConnectAdvancedState>('/settings/connect-advanced'), staleTime: 30_000 });
+export function useSetConnectAdvancedSettings() {
+  const qc = useQueryClient();
+  return useMutation<ConnectAdvancedState, ApiError, { version: number; reason: string; value: ConnectAdvanced }>({
+    mutationFn: ({ version, reason, value }) => api.put('/settings/connect-advanced', { version, body: { reason, value } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-advanced-settings'] }); },
+  });
 }
