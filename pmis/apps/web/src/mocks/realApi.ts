@@ -8,6 +8,9 @@ import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  // Engine package I: relations catalogue door (incl. the admin orchestration registry screen) and graph validation.
+  ['get', '/engines/catalogue'],
+  ['post', '/engines/graph/validate'],
   // GAP2-06..09 (migration 9120): advanced operations.
   ['get', '/settings/advanced-ops'],
   ['put', '/settings/advanced-ops'],
