@@ -83,6 +83,13 @@ CREATE TABLE public.report_alert_pending (
   last_value numeric,
   PRIMARY KEY (rule, target)
 );
+ALTER TABLE public.report_alert_pending ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.report_alert_pending FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_alert_pending' AND policyname = 'report_alert_pending_door') THEN
+    CREATE POLICY report_alert_pending_door ON public.report_alert_pending FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 
 -- The shared param checks for the new kinds: op, value, pending, cooldown, channels.
 CREATE OR REPLACE FUNCTION report_alert_common_errs(p_params jsonb) RETURNS jsonb
