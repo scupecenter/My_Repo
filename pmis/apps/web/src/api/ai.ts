@@ -82,7 +82,7 @@ export const useAiAsk = () => useMutation<AiAnswer, ApiError, { question: string
 /** Contract 0.15.9734 (migration 9734): ask memory - short multi-turn sessions for the free-form ask. A session belongs to
  *  its owner alone, lives 24 hours from its last turn (the daily sweep and any data reset wipe it) and needs the
  *  ask_memory feature switch (default off) next to ask. */
-export interface AiAskSessionSummary { id: string; title: string; created_at: string; updated_at: string; expires_at: string }
+export interface AiAskSessionSummary { id: string; title: string; created_at: string; updated_at: string; expires_at: string; state?: Record<string, unknown> }
 export interface AiAskTurn { seq: number; question: string; answer: string; sources: AiSource[]; created_at: string }
 export interface AiAskSession extends AiAskSessionSummary { turns: AiAskTurn[] }
 export const useAiAskSessions = (enabled: boolean) => useQuery({

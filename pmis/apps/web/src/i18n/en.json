@@ -15515,7 +15515,14 @@
     "f_ask": "Free-form ask",
     "f_ask_tip": "One free question over the records you can already see; the answer cites the records read.",
     "f_ask_memory": "Ask sessions",
-    "f_ask_memory_tip": "Follow-up questions inside a session (needs the free-form ask; a session is yours alone and expires 24 hours after its last turn)."
+    "f_ask_memory_tip": "Follow-up questions inside a session (needs the free-form ask; a session is yours alone and expires 24 hours after its last turn).",
+    "memory": "Ask memory",
+    "memory_session_ttl_hours": "Session lifetime (hours)",
+    "memory_max_turns": "Max turns per session",
+    "memory_max_sessions": "Max live sessions per person",
+    "memory_context_turns": "Context turns carried",
+    "memory_context_chars": "Context character budget",
+    "memory_emergency_stop": "Emergency stop: refuse new memory sessions and turns (deletion stays available)"
   },
   "ai": {
     "title": "AI",

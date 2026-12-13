@@ -8672,79 +8672,6 @@ paths:
               required: [Operations]
               properties:
                 schemas:
-    AiAskSession:
-      allOf:
-        - $ref: '#/components/schemas/AiAskSessionSummary'
-        - type: object
-          required: [turns]
-          properties:
-            turns: { type: array, items: { $ref: '#/components/schemas/AiAskTurn' } }
-    AiAskSessionSummary:
-      type: object
-      required: [id, title, created_at, updated_at, expires_at]
-      description: 'An ask session without its turns (0.15.9734).'
-      properties:
-        id: { type: string, format: uuid }
-        title: { type: string, description: 'The first question, trimmed to 120 characters.' }
-        created_at: { type: string, format: date-time }
-        updated_at: { type: string, format: date-time }
-        expires_at: { type: string, format: date-time, description: '24 hours after the last turn.' }
-    AiAskTurn:
-      type: object
-      required: [seq, question, answer, sources, created_at]
-      description: 'One turn of an ask session (0.15.9734).'
-      properties:
-        seq: { type: integer, minimum: 1, maximum: 50 }
-        question: { type: string }
-        answer: { type: string }
-        sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
-        created_at: { type: string, format: date-time }
-    AiRecordAggregate:
-      type: object
-      required: [kind, total, max_records]
-      description: 'The caller-visible count of one record kind (0.15.9587) and the record cap in force.'
-      properties:
-        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
-        total: { type: integer }
-        max_records: { type: integer }
-    AiRecordField:
-      type: object
-      required: [code, value]
-      properties:
-        code: { type: string }
-        value: { type: [string, number, boolean, 'null'] }
-    AiRecordList:
-      type: object
-      required: [kind, items, total, next_cursor, max_records]
-      description: 'One page of the AI record list (0.15.9587): ids and display labels, the caller-visible total, the next offset cursor (null at the end) and the record cap in force.'
-      properties:
-        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
-        items: { type: array, items: { $ref: '#/components/schemas/AiRecordListItem' } }
-        total: { type: integer }
-        next_cursor: { type: [integer, 'null'] }
-        max_records: { type: integer }
-    AiRecordListItem:
-      type: object
-      required: [id, display]
-      properties:
-        id: { type: string, format: uuid }
-        display: { type: string }
-    AiRecordOpenResult:
-      type: object
-      required: [records, max_records]
-      description: 'The records one open call could read (0.15.9587): hidden or missing ids are omitted, never revealed; the cap in force comes along.'
-      properties:
-        records: { type: array, items: { $ref: '#/components/schemas/AiRecordView' } }
-        max_records: { type: integer }
-    AiRecordView:
-      type: object
-      required: [kind, id, display, fields]
-      description: 'One record as the AI reader returns it (0.15.9586): the kind, the id, a display label and the fields the caller may use, masked field codes omitted.'
-      properties:
-        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
-        id: { type: string, format: uuid }
-        display: { type: string }
-        fields: { type: array, items: { $ref: '#/components/schemas/AiRecordField' } }
                   type: array
                   items: { type: string }
                   examples: [['urn:ietf:params:scim:api:messages:2.0:PatchOp']]
@@ -37765,6 +37692,79 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    AiAskSession:
+      allOf:
+        - $ref: '#/components/schemas/AiAskSessionSummary'
+        - type: object
+          required: [turns]
+          properties:
+            turns: { type: array, items: { $ref: '#/components/schemas/AiAskTurn' } }
+    AiAskSessionSummary:
+      type: object
+      required: [id, title, created_at, updated_at, expires_at]
+      description: 'An ask session without its turns (0.15.9734).'
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, description: 'The first question, trimmed to 120 characters.' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, description: '24 hours after the last turn.' }
+    AiAskTurn:
+      type: object
+      required: [seq, question, answer, sources, created_at]
+      description: 'One turn of an ask session (0.15.9734).'
+      properties:
+        seq: { type: integer, minimum: 1, maximum: 50 }
+        question: { type: string }
+        answer: { type: string }
+        sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
+        created_at: { type: string, format: date-time }
+    AiRecordAggregate:
+      type: object
+      required: [kind, total, max_records]
+      description: 'The caller-visible count of one record kind (0.15.9587) and the record cap in force.'
+      properties:
+        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
+        total: { type: integer }
+        max_records: { type: integer }
+    AiRecordField:
+      type: object
+      required: [code, value]
+      properties:
+        code: { type: string }
+        value: { type: [string, number, boolean, 'null'] }
+    AiRecordList:
+      type: object
+      required: [kind, items, total, next_cursor, max_records]
+      description: 'One page of the AI record list (0.15.9587): ids and display labels, the caller-visible total, the next offset cursor (null at the end) and the record cap in force.'
+      properties:
+        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
+        items: { type: array, items: { $ref: '#/components/schemas/AiRecordListItem' } }
+        total: { type: integer }
+        next_cursor: { type: [integer, 'null'] }
+        max_records: { type: integer }
+    AiRecordListItem:
+      type: object
+      required: [id, display]
+      properties:
+        id: { type: string, format: uuid }
+        display: { type: string }
+    AiRecordOpenResult:
+      type: object
+      required: [records, max_records]
+      description: 'The records one open call could read (0.15.9587): hidden or missing ids are omitted, never revealed; the cap in force comes along.'
+      properties:
+        records: { type: array, items: { $ref: '#/components/schemas/AiRecordView' } }
+        max_records: { type: integer }
+    AiRecordView:
+      type: object
+      required: [kind, id, display, fields]
+      description: 'One record as the AI reader returns it (0.15.9586): the kind, the id, a display label and the fields the caller may use, masked field codes omitted.'
+      properties:
+        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
+        id: { type: string, format: uuid }
+        display: { type: string }
+        fields: { type: array, items: { $ref: '#/components/schemas/AiRecordField' } }
     EntityKind:
       type: object
       required: [kind, name_en, name_ar, module_key, has_related, is_active, sort_order, version, href_template]

@@ -427,6 +427,7 @@ export interface AiConfig {
   keep_text: boolean;
   redact: string[];
   retention_days: number;
+  memory?: { session_ttl_hours: number; max_turns: number; max_sessions: number; context_turns: number; context_chars: number; emergency_stop: boolean };
 }
 export interface AiState extends AiConfig {
   enabled: boolean;
