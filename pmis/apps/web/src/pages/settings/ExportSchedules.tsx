@@ -175,6 +175,7 @@ export function ExportSchedulesScreen() {
               </label>
             </fieldset>
           )}
+          <label className="flex items-center gap-2" title={t('exportSchedules.pack_hint')}>
             <input type="checkbox" checked={f.spec?.pack === 'weekly'} data-testid="es-pack"
               onChange={(e) => setF({ ...f, spec: e.target.checked ? { pack: 'weekly', format: f.spec?.format ?? 'xlsx' } : {} })} />{t('exportSchedules.pack')}
           </label>

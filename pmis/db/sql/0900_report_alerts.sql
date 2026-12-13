@@ -354,13 +354,13 @@ DO $$
 DECLARE cname text; cdef text; n text;
 BEGIN
   SELECT conname, pg_get_constraintdef(oid) INTO cname, cdef FROM pg_constraint
-    WHERE conrelid = 'public.alert_rules'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%kind IN%';
+    WHERE conrelid = 'public.alert_rules'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%record_idle%' LIMIT 1;
   IF cname IS NULL THEN RAISE EXCEPTION 'alert_rules: the kind check was not found'; END IF;
   IF position('report_threshold' IN cdef) = 0 THEN
-    n := regexp_replace(cdef, 'IN \(([^)]*)\)',
-      'IN (\1, ''report_threshold'', ''pmo_evm_variance'', ''pmo_risk_threshold'', ''pmo_gate_due'', ''pmo_benefits_review_due'', ''pmo_budget_overrun'', ''pmo_capacity_crisis'')');
-    IF n = cdef THEN RAISE EXCEPTION 'alert_rules: the kind list was not found'; END IF;
-    EXECUTE format('ALTER TABLE public.alert_rules DROP CONSTRAINT %I, ADD CONSTRAINT %I %s', cname, cname, n);
+    IF position('''record_idle''' IN cdef) = 0 THEN RAISE EXCEPTION 'alert_rules: the kind list anchor was not found'; END IF;
+    n := replace(cdef, '''record_idle''', '''record_idle'', ''report_threshold'', ''pmo_evm_variance'', ''pmo_risk_threshold'', ''pmo_gate_due'', ''pmo_benefits_review_due'', ''pmo_budget_overrun'', ''pmo_capacity_crisis''');
+    EXECUTE format('ALTER TABLE public.alert_rules DROP CONSTRAINT %I', cname);
+    EXECUTE format('ALTER TABLE public.alert_rules ADD CONSTRAINT %I %s', cname, n);
   END IF;
 END $$;
 
@@ -445,6 +445,7 @@ ALTER TABLE public.report_alert_pending OWNER TO pmis_definer;
 REVOKE ALL ON public.report_alert_hits FROM PUBLIC;
 REVOKE ALL ON public.report_alert_pending FROM PUBLIC;
 GRANT SELECT, INSERT, DELETE ON public.report_alert_hits, public.report_alert_pending TO pmis_definer;
+GRANT SELECT, UPDATE, DELETE ON public.report_alert_hits, public.report_alert_pending TO pmis_reset_owner;
 
 DO $$
 DECLARE f text;
