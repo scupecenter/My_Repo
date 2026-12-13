@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useCreateReportEmbed } from '@/api/reportEmbeds';
+import { SignedEmbeds } from '@/components/ReportSignedEmbed';
 
 /**
  * The signed-embed dialog on a report (H-16, P1-12; 0.15.10144). Creates a signed, revocable, expiring envelope
@@ -11,6 +12,8 @@ export function EmbedDialog({ reportViewId, onClose }: { reportViewId: string; o
   const [label, setLabel] = useState('');
   const [days, setDays] = useState(90);
   const [regionId, setRegionId] = useState('');
+  const [maxViews, setMaxViews] = useState('');
+  const [password, setPassword] = useState('');
   const [reason, setReason] = useState('');
   const [token, setToken] = useState('');
   const [copied, setCopied] = useState(false);
@@ -22,6 +25,8 @@ export function EmbedDialog({ reportViewId, onClose }: { reportViewId: string; o
         label: label.trim() || undefined,
         days,
         row_scope: regionId ? { region_id: Number(regionId) } : undefined,
+        max_views: maxViews.trim() === '' ? null : Number(maxViews),
+        password: password || undefined,
         reason: reason.trim(),
       },
       { onSuccess: (r) => setToken(r.token) },
@@ -65,6 +70,14 @@ export function EmbedDialog({ reportViewId, onClose }: { reportViewId: string; o
         <input type="number" min={1} max={99} value={regionId} onChange={(e) => setRegionId(e.target.value)} />
       </label>
       <label>
+        View limit (empty = no limit)
+        <input type="number" min={1} value={maxViews} onChange={(e) => setMaxViews(e.target.value)} />
+      </label>
+      <label>
+        Password (optional, at least 8 characters)
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </label>
+      <label>
         Reason
         <input value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
@@ -75,6 +88,7 @@ export function EmbedDialog({ reportViewId, onClose }: { reportViewId: string; o
       <button type="button" onClick={onClose}>
         Cancel
       </button>
+      <SignedEmbeds />
     </section>
   );
 }
