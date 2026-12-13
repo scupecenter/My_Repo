@@ -303,14 +303,14 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect((flows.body.flows as { code: string; enabled: boolean }[]).find((f) => f.code === "pmo-demand-accepted-j2")).toMatchObject({ enabled: true });
   });
 
-  it("runs the six ticks dormant, settles an allocation through the settlement link, and reconciles", async () => {
+  it("runs the ticks dormant, settles an allocation through the settlement link, and reconciles", async () => {
     const admin = await plainAdmin(app, db);
     const a: Team = await team(app, db, "pmo-j2-e", "grid_power", 8);
 
     const ticks = await admin.api.call("get", "/pmo/ticks");
     expect(ticks.status).toBe(200);
     expect((ticks.body.ticks as { code: string; enabled: boolean }[]).map((t) => t.code).sort()).toEqual(
-      ["allocation_expiry", "benefit_review_due", "contract_expiry", "finance_overrun", "gate_due", "risk_snapshot"],
+      ["allocation_expiry", "benefit_review_due", "contract_expiry", "finance_overrun", "gate_due", "portfolio_review", "risk_snapshot"],
     );
     expect((ticks.body.ticks as { enabled: boolean }[]).every((t) => t.enabled === false)).toBe(true);
     expect((await a.entry.api.call("post", "/pmo/ticks/run-all")).status).toBe(403);
@@ -409,6 +409,62 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect(benefitRun.status).toBe(200);
     expect(benefitRun.body).toMatchObject({ tick: "benefit_review_due", status: "done" });
     expect((benefitRun.body.result as { due: number }).due).toBe(0);
+
+    // the whole-portfolio review cycle: overdue escalation, opening inside the
+    // notice window without duplication, and a recorded decision log entry
+    const overdue = await db.query(
+      `INSERT INTO pmo_portfolio_reviews (portfolio_id, cycle_key, period_start, period_end, due_date, scope)
+       VALUES (NULL, 'test:overdue', $1::date, $2::date, $2::date, '{"benefits":{"basis":"live","due":1}}'::jsonb)
+       RETURNING id`,
+      [inDays(-30), inDays(-10)],
+    );
+    const overdueId = overdue.rows[0].id as string;
+    await admin.api.call("post", "/pmo/ticks/portfolio_review/enable", { reason: REASON, enabled: true });
+    const reviewRun = await admin.api.call("post", "/pmo/ticks/portfolio_review/run");
+    expect(reviewRun.status, JSON.stringify(reviewRun.body)).toBe(200);
+    expect(reviewRun.body).toMatchObject({ tick: "portfolio_review", status: "done" });
+    expect((reviewRun.body.result as { escalated: number }).escalated).toBeGreaterThanOrEqual(1);
+    const decided = await admin.api.call("post", `/pmo/portfolio-reviews/${overdueId}/decide`, {
+      outcome: "approved_with_conditions",
+      rationale: "Whole portfolio reviewed: benefits, gates, finance and demands.",
+      conditions: "Re-check the late gate next cycle.",
+    });
+    expect(decided.status, JSON.stringify(decided.body)).toBe(200);
+    expect(decided.body).toMatchObject({ status: "decided", outcome: "approved_with_conditions" });
+    expect((await admin.api.call("post", `/pmo/portfolio-reviews/${overdueId}/decide`, {
+      outcome: "approved", rationale: "Deciding twice must be refused.",
+    })).status).toBe(422);
+    const reviews = await admin.api.call("get", "/pmo/portfolio-reviews");
+    expect(reviews.status).toBe(200);
+    expect((reviews.body.reviews as { id: string; status: string; rationale: string | null }[])
+      .find((r) => r.id === overdueId)).toMatchObject({ status: "decided" });
+    const audit = await db.query(
+      "SELECT count(*)::int AS n FROM audit_log WHERE action = 'pmo_portfolio_review_decide' AND entity_id = $1",
+      [overdueId],
+    );
+    expect(audit.rows[0].n).toBe(1);
+    // opening: a 7-day cadence with a wide notice window opens this period once
+    const before = await db.query("SELECT value FROM settings WHERE key = 'pmo.path'");
+    await db.query(
+      `UPDATE settings SET value = jsonb_set(value, '{ticks,portfolio_review}',
+         '{"cadence_days":7,"notice_days":90,"escalation_days":7,"notify_board":true,
+           "include_benefits":true,"include_gates":true,"include_finance":true,"include_demands":true}'::jsonb)
+       WHERE key = 'pmo.path'`,
+    );
+    try {
+      const openRun = await admin.api.call("post", "/pmo/ticks/portfolio_review/run");
+      expect((openRun.body.result as { opened: number }).opened).toBeGreaterThanOrEqual(1);
+      const againRun = await admin.api.call("post", "/pmo/ticks/portfolio_review/run");
+      expect((againRun.body.result as { opened: number }).opened).toBe(0);
+      const opened = await db.query(
+        "SELECT scope FROM pmo_portfolio_reviews WHERE cycle_key LIKE '%:7' ORDER BY created_at DESC LIMIT 1",
+      );
+      expect(opened.rows[0].scope).toMatchObject({ benefits: { basis: expect.any(String) }, gates: { basis: "live" } });
+    } finally {
+      await db.query("UPDATE settings SET value = $1::jsonb WHERE key = 'pmo.path'",
+        [JSON.stringify(before.rows[0].value)]);
+      await admin.api.call("post", "/pmo/ticks/portfolio_review/enable", { reason: REASON, enabled: false });
+    }
   });
 
   it("routes by PMO type, seats a named board, and measures maturity from observed state", async () => {
@@ -522,6 +578,9 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect(settings.body.demand).toMatchObject({ intake_max_open_per_site: 5, auto_create: true, dedup_window_days: 90 });
     expect(settings.body.gates).toMatchObject({ late_threshold_days: 7, kill_requires_manual_execution: true });
     expect(settings.body.ticks.contract).toMatchObject({ notice_days: 30, auto_terminate_expired: false });
+    expect(settings.body.ticks.portfolio_review).toMatchObject(
+      { cadence_days: 90, notice_days: 14, escalation_days: 7, notify_board: true,
+        include_benefits: true, include_gates: true, include_finance: true, include_demands: true });
     expect((await a.entry.api.call("put", "/settings/pmo-path", { reason: REASON }, { "If-Match": '"1"' })).status).toBe(403);
     expect((await admin.api.call("put", "/settings/pmo-path", { reason: REASON })).status).toBe(428);
     expect((await admin.api.call("put", "/settings/pmo-path", { reason: REASON }, { "If-Match": '"99"' })).status).toBe(412);

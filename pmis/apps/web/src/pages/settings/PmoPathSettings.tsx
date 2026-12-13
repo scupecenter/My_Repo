@@ -6,10 +6,12 @@ import {
   usePmoApprovalAreas,
   usePmoAutomationFlows,
   usePmoAutomationKinds,
+  useDecidePmoPortfolioReview,
   usePmoGateDue,
   usePmoGovernanceTypes,
   usePmoPathMetrics,
   usePmoPathSettings,
+  usePmoPortfolioReviews,
   usePmoSettlements,
   usePmoTicks,
   useRegisterPmoAutomationFlow,
@@ -61,7 +63,7 @@ const num = (v: string | undefined, fallback: number) => {
 /**
  * Settings > Data > PMO path (PMO bundle J-2, migrations 9670-9677). A System Admin page for one
  * on-prem installation: the demand intake and gate delivery settings, the unified automation registry,
- * the six scheduled ticks (all off until switched on here), governance routing by PMO type, the PMO
+ * the scheduled ticks including the whole-portfolio review cycle (all off until switched on here), governance routing by PMO type, the PMO
  * approval areas, the gate due dates and the settlements. Writes need a reason and are audited.
  * Nothing here activates JOBS, SMTP or VAPID, and nothing here caps the number of projects: a
  * portfolio holds as many projects as it needs, and each accepted demand creates exactly one project.
@@ -78,6 +80,7 @@ export function PmoPathSettings() {
   const areasQ = usePmoApprovalAreas();
   const settlementsQ = usePmoSettlements();
   const duesQ = usePmoGateDue();
+  const reviewsQ = usePmoPortfolioReviews();
   const [flowKind, setFlowKind] = useState("demand_accepted");
   const [settleId, setSettleId] = useState("");
   const save = useSavePmoPathSettings(q.data?.version ?? 1);
@@ -86,6 +89,10 @@ export function PmoPathSettings() {
 
   if (!q.data) return <QueryFallback queries={[q]} testid="pmo-path-loading" />;
   const s: PmoPathSettings = q.data;
+  const pr = s.ticks.portfolio_review ?? {
+    cadence_days: 90, notice_days: 14, escalation_days: 7, notify_board: true,
+    include_benefits: true, include_gates: true, include_finance: true, include_demands: true,
+  };
   const refresh = () => {
     void q.refetch();
     void metricsQ.refetch();
@@ -115,6 +122,16 @@ export function PmoPathSettings() {
         contract: {
           notice_days: num(v.notice_days, s.ticks.contract.notice_days),
           auto_terminate_expired: v.auto_terminate_expired === "on",
+        },
+        portfolio_review: {
+          cadence_days: num(v.review_cadence_days, pr.cadence_days),
+          notice_days: num(v.review_notice_days, pr.notice_days),
+          escalation_days: num(v.review_escalation_days, pr.escalation_days),
+          notify_board: v.review_notify_board === "on",
+          include_benefits: v.review_include_benefits === "on",
+          include_gates: v.review_include_gates === "on",
+          include_finance: v.review_include_finance === "on",
+          include_demands: v.review_include_demands === "on",
         },
       },
       governance: { board_seat_default: (v.board_seat_default as "chair" | "member") ?? s.governance.board_seat_default },
@@ -227,6 +244,27 @@ export function PmoPathSettings() {
             <label className="flex items-center gap-2 text-sm">
               <input name="auto_terminate_expired" type="checkbox" defaultChecked={s.ticks.contract.auto_terminate_expired} /> {t("pmoPath.auto_terminate_expired")}
             </label>
+            <p className="text-sm font-semibold">{t("pmoPath.portfolio_review_title")}</p>
+            <label className={labelCls}>{t("pmoPath.review_cadence_days")}
+              <input name="review_cadence_days" type="number" min={7} max={365} defaultValue={pr.cadence_days} className={inputCls} />
+            </label>
+            <label className={labelCls}>{t("pmoPath.review_notice_days")}
+              <input name="review_notice_days" type="number" min={0} max={90} defaultValue={pr.notice_days} className={inputCls} />
+            </label>
+            <label className={labelCls}>{t("pmoPath.review_escalation_days")}
+              <input name="review_escalation_days" type="number" min={0} max={90} defaultValue={pr.escalation_days} className={inputCls} />
+            </label>
+            {([
+              ["review_notify_board", "review_notify_board", pr.notify_board],
+              ["review_include_benefits", "review_include_benefits", pr.include_benefits],
+              ["review_include_gates", "review_include_gates", pr.include_gates],
+              ["review_include_finance", "review_include_finance", pr.include_finance],
+              ["review_include_demands", "review_include_demands", pr.include_demands],
+            ] as const).map(([name, key, checked]) => (
+              <label key={name} className="flex items-center gap-2 text-sm">
+                <input name={name} type="checkbox" defaultChecked={checked} /> {t(`pmoPath.${key}`)}
+              </label>
+            ))}
             <label className={labelCls}>{t("pmoPath.board_seat_default")}
               <select name="board_seat_default" defaultValue={s.governance.board_seat_default} className={inputCls}>
                 <option value="member">{t("pmoPath.seat_member")}</option>
@@ -266,6 +304,25 @@ export function PmoPathSettings() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section data-testid="pmo-path-portfolio-reviews" className="rounded-md border border-line bg-card p-3">
+        <h2 className="font-bold">{t("pmoPath.portfolio_review_title")}</h2>
+        <p className="text-sm text-mute">{t("pmoPath.portfolio_review_note")}</p>
+        <ul className="mt-2 space-y-1">
+          {(reviewsQ.data?.reviews ?? []).map((r) => (
+            <li key={r.id} data-testid={`pmo-portfolio-review-${r.id}`} className="rounded-md border border-line px-2 py-1 text-sm">
+              <span className="font-semibold">{r.cycle_key}</span>
+              {" · "}{r.status}{r.outcome ? ` · ${r.outcome}` : ""}
+              {r.due_date ? ` · ${t("pmoPath.review_due", { date: r.due_date })}` : ""}
+              {r.rationale ? <span className="block text-mute">{r.rationale}</span> : null}
+              {r.status !== "decided" ? <ReviewDecide id={r.id} /> : null}
+            </li>
+          ))}
+        </ul>
+        {(reviewsQ.data?.reviews ?? []).length === 0 ? (
+          <p className="text-sm text-mute">{t("pmoPath.no_portfolio_reviews")}</p>
+        ) : null}
       </section>
 
       <section data-testid="pmo-path-flows" className="rounded-md border border-line bg-card p-3">
@@ -453,6 +510,45 @@ function SettleForm({ settleId, setSettleId }: { settleId: string; setSettleId: 
       <div>
         <button type="submit" data-testid="pmo-path-settle" className="rounded-md bg-accent px-3 py-1 text-sm text-on-accent">{t("pmoPath.settle")}</button>
       </div>
+    </form>
+  );
+}
+
+/** Close one portfolio review with a recorded decision (outcome + rationale). */
+function ReviewDecide({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const decide = useDecidePmoPortfolioReview(id);
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    const v = formValues(e);
+    decide.mutate({
+      outcome: (v.outcome as "approved" | "approved_with_conditions" | "rejected" | "deferred") ?? "approved",
+      rationale: v.rationale ?? "",
+      conditions: v.conditions ? v.conditions : null,
+    });
+  };
+  return (
+    <form onSubmit={submit} className="mt-1 flex flex-wrap items-end gap-2">
+      <label className="block text-sm">
+        {t("pmoPath.review_outcome")}
+        <select name="outcome" className={inputCls} data-testid={`pmo-review-outcome-${id}`}>
+          <option value="approved">{t("pmoPath.review_approved")}</option>
+          <option value="approved_with_conditions">{t("pmoPath.review_approved_with_conditions")}</option>
+          <option value="rejected">{t("pmoPath.review_rejected")}</option>
+          <option value="deferred">{t("pmoPath.review_deferred")}</option>
+        </select>
+      </label>
+      <label className="block grow text-sm">
+        {t("pmoPath.review_rationale")}
+        <input name="rationale" required minLength={10} maxLength={2000} className={inputCls} />
+      </label>
+      <label className="block text-sm">
+        {t("pmoPath.review_conditions")}
+        <input name="conditions" maxLength={2000} className={inputCls} />
+      </label>
+      <button type="submit" data-testid={`pmo-review-decide-${id}`}
+        className="rounded-md bg-accent px-3 py-1 text-sm text-on-accent">
+        {t("pmoPath.review_decide")}
+      </button>
     </form>
   );
 }

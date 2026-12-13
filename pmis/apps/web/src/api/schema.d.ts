@@ -456,6 +456,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/portfolio-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPmoPortfolioReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/portfolio-reviews/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decidePmoPortfolioReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/governance/types": {
         parameters: {
             query?: never;
@@ -31467,6 +31499,16 @@ export interface components {
                     notice_days: number;
                     auto_terminate_expired: boolean;
                 };
+                portfolio_review: {
+                    cadence_days: number;
+                    notice_days: number;
+                    escalation_days: number;
+                    notify_board: boolean;
+                    include_benefits: boolean;
+                    include_gates: boolean;
+                    include_finance: boolean;
+                    include_demands: boolean;
+                };
             };
             governance: {
                 board_seat_default: "chair" | "member";
@@ -31501,6 +31543,16 @@ export interface components {
                 contract?: {
                     notice_days?: number;
                     auto_terminate_expired?: boolean;
+                };
+                portfolio_review?: {
+                    cadence_days?: number;
+                    notice_days?: number;
+                    escalation_days?: number;
+                    notify_board?: boolean;
+                    include_benefits?: boolean;
+                    include_gates?: boolean;
+                    include_finance?: boolean;
+                    include_demands?: boolean;
                 };
             };
             governance?: {
@@ -31760,7 +31812,7 @@ export interface components {
         /** @description 0.15.9673. One PMO tick. */
         PmoTick: {
             /** @enum {string} */
-            code: "risk_snapshot" | "contract_expiry" | "allocation_expiry" | "finance_overrun" | "benefit_review_due" | "gate_due";
+            code: "risk_snapshot" | "contract_expiry" | "allocation_expiry" | "finance_overrun" | "benefit_review_due" | "gate_due" | "portfolio_review";
             name_en: string;
             name_ar: string;
             enabled: boolean;
@@ -31796,6 +31848,31 @@ export interface components {
         PmoTickEnable: {
             code: string;
             enabled: boolean;
+        };
+        PmoPortfolioReview: {
+            id: string;
+            portfolio_id?: string | null;
+            cycle_key: string;
+            period_start?: string;
+            period_end?: string;
+            due_date?: string;
+            status: "open" | "overdue" | "decided";
+            scope?: { [key: string]: unknown };
+            outcome?: "approved" | "approved_with_conditions" | "rejected" | "deferred" | null;
+            rationale?: string | null;
+            conditions?: string | null;
+            decided_by?: string | null;
+            decided_at?: string | null;
+            escalated_at?: string | null;
+            created_at?: string;
+        };
+        PmoPortfolioReviews: {
+            reviews: components["schemas"]["PmoPortfolioReview"][];
+        };
+        PmoPortfolioReviewDecideInput: {
+            outcome: "approved" | "approved_with_conditions" | "rejected" | "deferred";
+            rationale: string;
+            conditions?: string | null;
         };
         /** @description 0.15.9674. One governance type. */
         PmoGovernanceType: {
@@ -58357,6 +58434,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PmoTickEnable"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoPortfolioReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reviews. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPortfolioReviews"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    decidePmoPortfolioReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoPortfolioReviewDecideInput"];
+            };
+        };
+        responses: {
+            /** @description The decided review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPortfolioReview"];
                 };
             };
             401: components["responses"]["Unauthorized"];

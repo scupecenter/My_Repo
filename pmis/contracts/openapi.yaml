@@ -18920,7 +18920,7 @@ paths:
   /pmo/ticks:
     get:
       operationId: getPmoTicks
-      summary: The six PMO ticks (0.15.9673).
+      summary: The PMO ticks, including the whole-portfolio review cycle (0.15.9673).
       tags: [pmo]
       security: [{bearerAuth: []}]
       responses:
@@ -18947,7 +18947,7 @@ paths:
       tags: [pmo]
       security: [{bearerAuth: []}]
       parameters:
-        - {name: code, in: path, required: true, schema: {type: string, enum: [risk_snapshot, contract_expiry, allocation_expiry, finance_overrun, benefit_review_due, gate_due]}}
+        - {name: code, in: path, required: true, schema: {type: string, enum: [risk_snapshot, contract_expiry, allocation_expiry, finance_overrun, benefit_review_due, gate_due, portfolio_review]}}
       responses:
         '200':
           description: The run result.
@@ -18962,7 +18962,7 @@ paths:
       tags: [pmo]
       security: [{bearerAuth: []}]
       parameters:
-        - {name: code, in: path, required: true, schema: {type: string, enum: [risk_snapshot, contract_expiry, allocation_expiry, finance_overrun, benefit_review_due, gate_due]}}
+        - {name: code, in: path, required: true, schema: {type: string, enum: [risk_snapshot, contract_expiry, allocation_expiry, finance_overrun, benefit_review_due, gate_due, portfolio_review]}}
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/PmoEnableInput'}}}
@@ -18970,6 +18970,35 @@ paths:
         '200':
           description: The tick state.
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoTickEnable'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo/portfolio-reviews:
+    get:
+      operationId: getPmoPortfolioReviews
+      summary: The whole-portfolio scheduled reviews and their decision log (0.15.9673).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The reviews.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoPortfolioReviews'}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /pmo/portfolio-reviews/{id}/decide:
+    post:
+      operationId: decidePmoPortfolioReview
+      summary: Close a portfolio review with a recorded decision (0.15.9673).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoPortfolioReviewDecideInput'}}}
+      responses:
+        '200':
+          description: The decided review.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PmoPortfolioReview'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
@@ -41663,7 +41692,7 @@ components:
             enabled: {type: boolean}
         ticks:
           type: object
-          required: [contract]
+          required: [contract, portfolio_review]
           properties:
             contract:
               type: object
@@ -41671,6 +41700,18 @@ components:
               properties:
                 notice_days: {type: integer, minimum: 1, maximum: 365}
                 auto_terminate_expired: {type: boolean}
+            portfolio_review:
+              type: object
+              required: [cadence_days, notice_days, escalation_days, notify_board, include_benefits, include_gates, include_finance, include_demands]
+              properties:
+                cadence_days: {type: integer, minimum: 7, maximum: 365}
+                notice_days: {type: integer, minimum: 0, maximum: 90}
+                escalation_days: {type: integer, minimum: 0, maximum: 90}
+                notify_board: {type: boolean}
+                include_benefits: {type: boolean}
+                include_gates: {type: boolean}
+                include_finance: {type: boolean}
+                include_demands: {type: boolean}
         governance:
           type: object
           required: [board_seat_default]
@@ -41725,6 +41766,18 @@ components:
               properties:
                 notice_days: {type: integer, minimum: 1, maximum: 365}
                 auto_terminate_expired: {type: boolean}
+            portfolio_review:
+              type: object
+              additionalProperties: false
+              properties:
+                cadence_days: {type: integer, minimum: 7, maximum: 365}
+                notice_days: {type: integer, minimum: 0, maximum: 90}
+                escalation_days: {type: integer, minimum: 0, maximum: 90}
+                notify_board: {type: boolean}
+                include_benefits: {type: boolean}
+                include_gates: {type: boolean}
+                include_finance: {type: boolean}
+                include_demands: {type: boolean}
         governance:
           type: object
           additionalProperties: false
@@ -42028,7 +42081,7 @@ components:
       type: object
       required: [code, name_en, name_ar, enabled, schedule]
       properties:
-        code: {type: string, enum: [risk_snapshot, contract_expiry, allocation_expiry, finance_overrun, benefit_review_due, gate_due]}
+        code: {type: string, enum: [risk_snapshot, contract_expiry, allocation_expiry, finance_overrun, benefit_review_due, gate_due, portfolio_review]}
         name_en: {type: string}
         name_ar: {type: string}
         enabled: {type: boolean}
@@ -42036,7 +42089,7 @@ components:
         last_run_at: {type: [string, 'null'], format: date-time}
         last_result: {type: [object, 'null']}
     PmoTicks:
-      description: '0.15.9673. The six PMO ticks.'
+      description: '0.15.9673. The PMO ticks.'
       type: object
       required: [ticks, runs_24h]
       properties:
@@ -42074,6 +42127,41 @@ components:
       properties:
         code: {type: string}
         enabled: {type: boolean}
+    PmoPortfolioReview:
+      description: '0.15.9673. One whole-portfolio scheduled review; the outcome fields are its decision log.'
+      type: object
+      required: [id, cycle_key, status]
+      properties:
+        id: {type: string, format: uuid}
+        portfolio_id: {type: [string, 'null'], format: uuid}
+        cycle_key: {type: string}
+        period_start: {type: string, format: date}
+        period_end: {type: string, format: date}
+        due_date: {type: string, format: date}
+        status: {type: string, enum: [open, overdue, decided]}
+        scope: {type: object, additionalProperties: true}
+        outcome: {type: [string, 'null'], enum: [approved, approved_with_conditions, rejected, deferred, null]}
+        rationale: {type: [string, 'null']}
+        conditions: {type: [string, 'null']}
+        decided_by: {type: [string, 'null'], format: uuid}
+        decided_at: {type: [string, 'null'], format: date-time}
+        escalated_at: {type: [string, 'null'], format: date-time}
+        created_at: {type: string, format: date-time}
+    PmoPortfolioReviews:
+      type: object
+      required: [reviews]
+      properties:
+        reviews:
+          type: array
+          items: {$ref: '#/components/schemas/PmoPortfolioReview'}
+    PmoPortfolioReviewDecideInput:
+      type: object
+      additionalProperties: false
+      required: [outcome, rationale]
+      properties:
+        outcome: {type: string, enum: [approved, approved_with_conditions, rejected, deferred]}
+        rationale: {type: string, minLength: 10, maxLength: 2000}
+        conditions: {type: [string, 'null'], maxLength: 2000}
     PmoGovernanceType:
       description: '0.15.9674. One governance type.'
       type: object

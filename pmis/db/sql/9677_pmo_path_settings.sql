@@ -12,6 +12,8 @@
 --   gates.kill_requires_manual_execution true (a kill is never executed by a job in this bundle);
 --   automation.enabled false (the registry emits nothing until a System Admin switches a flow on);
 --   ticks.contract.notice_days 30, ticks.contract.auto_terminate_expired false;
+--   ticks.portfolio_review cadence 90 / notice 14 / escalation 7 days, notify_board and
+--   include_benefits/gates/finance/demands true (the tick itself is OFF in pmo_ticks);
 --   governance.board_seat_default member;
 --   approvals.pmo_areas_enabled true.
 -- pmo_path_metrics() is the path's counter surface: demands by status, projects created from
@@ -25,7 +27,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('pmo.path',
-  '{"version": 1, "demand": {"intake_max_open_per_site": 5, "auto_create": true, "dedup_window_days": 90}, "gates": {"notify_on_decision": true, "due_default_days": 14, "late_threshold_days": 7, "kill_requires_manual_execution": true}, "automation": {"enabled": false}, "ticks": {"contract": {"notice_days": 30, "auto_terminate_expired": false}}, "governance": {"board_seat_default": "member"}, "approvals": {"pmo_areas_enabled": true}}'::jsonb,
+  '{"version": 1, "demand": {"intake_max_open_per_site": 5, "auto_create": true, "dedup_window_days": 90}, "gates": {"notify_on_decision": true, "due_default_days": 14, "late_threshold_days": 7, "kill_requires_manual_execution": true}, "automation": {"enabled": false}, "ticks": {"contract": {"notice_days": 30, "auto_terminate_expired": false}, "portfolio_review": {"cadence_days": 90, "notice_days": 14, "escalation_days": 7, "notify_board": true, "include_benefits": true, "include_gates": true, "include_finance": true, "include_demands": true}}, "governance": {"board_seat_default": "member"}, "approvals": {"pmo_areas_enabled": true}}'::jsonb,
   'PMO path settings (bundle J-2): demand intake, gate delivery, automation, tick parameters, governance and approvals.',
   now())
 ON CONFLICT (key) DO NOTHING;
@@ -51,7 +53,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.pmo_path_settings_json() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT coalesce((SELECT value FROM public.settings WHERE key = 'pmo.path'),
-    '{"version": 1, "demand": {"intake_max_open_per_site": 5, "auto_create": true, "dedup_window_days": 90}, "gates": {"notify_on_decision": true, "due_default_days": 14, "late_threshold_days": 7, "kill_requires_manual_execution": true}, "automation": {"enabled": false}, "ticks": {"contract": {"notice_days": 30, "auto_terminate_expired": false}}, "governance": {"board_seat_default": "member"}, "approvals": {"pmo_areas_enabled": true}}'::jsonb)
+    '{"version": 1, "demand": {"intake_max_open_per_site": 5, "auto_create": true, "dedup_window_days": 90}, "gates": {"notify_on_decision": true, "due_default_days": 14, "late_threshold_days": 7, "kill_requires_manual_execution": true}, "automation": {"enabled": false}, "ticks": {"contract": {"notice_days": 30, "auto_terminate_expired": false}, "portfolio_review": {"cadence_days": 90, "notice_days": 14, "escalation_days": 7, "notify_board": true, "include_benefits": true, "include_gates": true, "include_finance": true, "include_demands": true}}, "governance": {"board_seat_default": "member"}, "approvals": {"pmo_areas_enabled": true}}'::jsonb)
 $$;
 
 -- True when a jsonb value is a whole number inside [p_min, p_max]. Never raises on bad input.
@@ -100,11 +102,24 @@ BEGIN
   END IF;
   IF p ? 'ticks' THEN
     IF jsonb_typeof(p -> 'ticks') <> 'object' THEN errs := errs || jsonb_build_object('path', '/ticks', 'code', 'invalid', 'message', 'An object.');
-    ELSIF (p -> 'ticks' ? 'contract') THEN
+    ELSE
+      IF (p -> 'ticks' ? 'portfolio_review') THEN
+        IF jsonb_typeof(p -> 'ticks' -> 'portfolio_review') <> 'object' THEN errs := errs || jsonb_build_object('path', '/ticks/portfolio_review', 'code', 'invalid', 'message', 'An object.');
+        ELSE
+          IF (p -> 'ticks' -> 'portfolio_review' ? 'cadence_days') AND NOT public.pmo_path_int_ok(p -> 'ticks' -> 'portfolio_review' -> 'cadence_days', 7, 365) THEN errs := errs || jsonb_build_object('path', '/ticks/portfolio_review/cadence_days', 'code', 'invalid', 'message', '7 to 365.'); END IF;
+          IF (p -> 'ticks' -> 'portfolio_review' ? 'notice_days') AND NOT public.pmo_path_int_ok(p -> 'ticks' -> 'portfolio_review' -> 'notice_days', 0, 90) THEN errs := errs || jsonb_build_object('path', '/ticks/portfolio_review/notice_days', 'code', 'invalid', 'message', '0 to 90.'); END IF;
+          IF (p -> 'ticks' -> 'portfolio_review' ? 'escalation_days') AND NOT public.pmo_path_int_ok(p -> 'ticks' -> 'portfolio_review' -> 'escalation_days', 0, 90) THEN errs := errs || jsonb_build_object('path', '/ticks/portfolio_review/escalation_days', 'code', 'invalid', 'message', '0 to 90.'); END IF;
+          FOREACH k IN ARRAY ARRAY['notify_board', 'include_benefits', 'include_gates', 'include_finance', 'include_demands'] LOOP
+            IF (p -> 'ticks' -> 'portfolio_review' ? k) AND jsonb_typeof(p -> 'ticks' -> 'portfolio_review' -> k) <> 'boolean' THEN errs := errs || jsonb_build_object('path', '/ticks/portfolio_review/' || k, 'code', 'invalid', 'message', 'true or false.'); END IF;
+          END LOOP;
+        END IF;
+      END IF;
+      IF (p -> 'ticks' ? 'contract') THEN
       IF jsonb_typeof(p -> 'ticks' -> 'contract') <> 'object' THEN errs := errs || jsonb_build_object('path', '/ticks/contract', 'code', 'invalid', 'message', 'An object.');
       ELSE
         IF (p -> 'ticks' -> 'contract' ? 'notice_days') AND NOT public.pmo_path_int_ok(p -> 'ticks' -> 'contract' -> 'notice_days', 1, 365) THEN errs := errs || jsonb_build_object('path', '/ticks/contract/notice_days', 'code', 'invalid', 'message', '1 to 365.'); END IF;
         IF (p -> 'ticks' -> 'contract' ? 'auto_terminate_expired') AND jsonb_typeof(p -> 'ticks' -> 'contract' -> 'auto_terminate_expired') <> 'boolean' THEN errs := errs || jsonb_build_object('path', '/ticks/contract/auto_terminate_expired', 'code', 'invalid', 'message', 'true or false.'); END IF;
+      END IF;
       END IF;
     END IF;
   END IF;

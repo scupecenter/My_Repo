@@ -1,4 +1,4 @@
--- 9673_pmo_scheduled_ticks: PMO bundle J-2, item 2d (the six scheduled ticks + the settlement link).
+-- 9673_pmo_scheduled_ticks: PMO bundle J-2, item 2d (the scheduled ticks + the settlement link).
 -- Mirror: db/sql/9673_pmo_scheduled_ticks.sql (kept byte-identical to prisma/migrations/9673_pmo_scheduled_ticks/migration.sql).
 --
 -- WHAT THIS ADDS. The six ticks, all OFF until a System Admin switches them on (pmo_ticks.enabled,
@@ -10,7 +10,12 @@
 --   finance_overrun    — the scheduled reconciliation (ledger entries matched to invoices) and the
 --                        overrun rule, which reports itself unchecked until the budget source lands;
 --   benefit_review_due — benefit reviews whose next review date has come;
---   gate_due           — gate due dates, late and at-risk, from the due dates item 2d also adds.
+--   gate_due           — gate due dates, late and at-risk, from the due dates item 2d also adds;
+--   portfolio_review   — the whole-portfolio scheduled review cycle (not only benefit reviews):
+--                        one review per portfolio per cadence period (estate-wide while J-1 is
+--                        unmerged), scoped over benefits/gates/finance/demands, notified to the
+--                        admins and board, escalated when overdue, and closed only by a recorded
+--                        decision (pmo_portfolio_review_decide, audited + decision register).
 -- THE SETTLEMENT LINK (finding G-S3). pmo_alloc_commit() in #3868 writes only the allocation status —
 -- nothing downstream ever saw a commitment. Here a trigger on pmo_allocations creates exactly one
 -- pending pmo_settlements row the moment an allocation commits, and voids it when the allocation is
@@ -79,7 +84,8 @@ INSERT INTO public.pmo_ticks (code, name_en, name_ar) VALUES
   ('allocation_expiry', 'Allocation expiry', 'انتهاء التخصيصات'),
   ('finance_overrun', 'Financial overrun', 'تجاوز مالي'),
   ('benefit_review_due', 'Benefit review due', 'مراجعة المنافع المستحقة'),
-  ('gate_due', 'Gate due', 'استحقاق البوابات')
+  ('gate_due', 'Gate due', 'استحقاق البوابات'),
+  ('portfolio_review', 'Portfolio review cycle', 'دورة مراجعة المحفظة')
 ON CONFLICT (code) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS public.pmo_tick_runs (
@@ -141,6 +147,33 @@ CREATE TABLE IF NOT EXISTS public.pmo_gate_due_dates (
 );
 CREATE INDEX IF NOT EXISTS pmo_gate_due_dates_due_idx ON public.pmo_gate_due_dates (due_date) WHERE status <> 'closed';
 
+-- One whole-portfolio review per portfolio per cadence period. portfolio_id is
+-- NULL for the estate-wide review while the portfolio table (J-1) is unmerged.
+-- The decision columns are the decision log of the cycle: a review closes only
+-- through pmo_portfolio_review_decide (outcome + rationale + decider, audited).
+CREATE TABLE IF NOT EXISTS public.pmo_portfolio_reviews (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  portfolio_id uuid,
+  cycle_key text NOT NULL UNIQUE CHECK (char_length(cycle_key) BETWEEN 3 AND 160),
+  period_start date NOT NULL,
+  period_end date NOT NULL,
+  due_date date NOT NULL,
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'overdue', 'decided')),
+  scope jsonb NOT NULL DEFAULT '{}'::jsonb,
+  outcome text CHECK (outcome IN ('approved', 'approved_with_conditions', 'rejected', 'deferred')),
+  rationale text CHECK (rationale IS NULL OR char_length(btrim(rationale)) >= 10),
+  conditions text CHECK (conditions IS NULL OR char_length(conditions) <= 2000),
+  decided_by uuid REFERENCES public.users(id),
+  decided_at timestamptz,
+  escalated_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (period_end >= period_start),
+  CHECK ((status = 'decided') = (outcome IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS pmo_portfolio_reviews_due_idx
+  ON public.pmo_portfolio_reviews (due_date) WHERE status <> 'decided';
+
 ALTER TABLE public.pmo_ticks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pmo_ticks FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_seed_write ON public.pmo_ticks FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
@@ -156,6 +189,9 @@ CREATE POLICY rls_seed_write ON public.pmo_reconciliation_runs FOR ALL USING (pu
 ALTER TABLE public.pmo_gate_due_dates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pmo_gate_due_dates FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_seed_write ON public.pmo_gate_due_dates FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+ALTER TABLE public.pmo_portfolio_reviews ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pmo_portfolio_reviews FORCE ROW LEVEL SECURITY;
+CREATE POLICY rls_seed_write ON public.pmo_portfolio_reviews FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 -- The settlement link: a commit creates the one pending settlement; a release or a cancellation
 -- voids it; a re-commit after a release reopens it. Settling itself is a human act (the door below).
@@ -440,6 +476,187 @@ BEGIN
     'late_threshold_days', late_threshold);
 END $$;
 
+-- The scope snapshot of one portfolio review: the whole portfolio, not only
+-- benefits. Every source is guarded; an unmerged source reports its basis
+-- instead of an invented zero. Settings (pmo.path ticks.portfolio_review)
+-- choose which sections are included; all default on, the tick itself is off.
+CREATE OR REPLACE FUNCTION public.pmo_portfolio_review_scope(p_portfolio_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE today date := public.cal_today(); due_ jsonb; n int; scope jsonb := '{}'::jsonb;
+BEGIN
+  IF public.pmo_tick_param_bool('ticks.portfolio_review.include_benefits', true) THEN
+    IF to_regproc('public.pmo_benefit_reviews_due(date)') IS NULL THEN
+      scope := scope || jsonb_build_object('benefits', jsonb_build_object('basis', 'unavailable_until_3864'));
+    ELSE
+      EXECUTE 'SELECT public.pmo_benefit_reviews_due($1)' INTO due_ USING today;
+      scope := scope || jsonb_build_object('benefits', jsonb_build_object(
+        'basis', 'live', 'due', coalesce(jsonb_array_length(due_), 0)));
+    END IF;
+  END IF;
+  IF public.pmo_tick_param_bool('ticks.portfolio_review.include_gates', true) THEN
+    SELECT count(*) INTO n FROM public.pmo_gate_due_dates
+     WHERE status <> 'closed' AND due_date <= today;
+    scope := scope || jsonb_build_object('gates', jsonb_build_object('basis', 'live', 'due_or_late', n));
+  END IF;
+  IF public.pmo_tick_param_bool('ticks.portfolio_review.include_finance', true) THEN
+    SELECT unmatched_total INTO n FROM public.pmo_reconciliation_runs ORDER BY created_at DESC LIMIT 1;
+    scope := scope || jsonb_build_object('finance', jsonb_build_object(
+      'basis', CASE WHEN n IS NULL THEN 'no_reconciliation_yet' ELSE 'live' END,
+      'unmatched', coalesce(n, 0)));
+  END IF;
+  IF public.pmo_tick_param_bool('ticks.portfolio_review.include_demands', true) THEN
+    IF to_regclass('public.pmo_demands') IS NULL THEN
+      scope := scope || jsonb_build_object('demands', jsonb_build_object('basis', 'unavailable'));
+    ELSE
+      EXECUTE 'SELECT count(*) FROM public.pmo_demands WHERE status NOT IN (''accepted'', ''rejected'', ''closed'')' INTO n;
+      scope := scope || jsonb_build_object('demands', jsonb_build_object('basis', 'live', 'open', n));
+    END IF;
+  END IF;
+  RETURN scope || jsonb_build_object('portfolio_id', p_portfolio_id, 'as_of', today);
+END $$;
+
+-- Tick 7: the whole-portfolio scheduled review cycle. Cadence/notice/escalation
+-- come from pmo.path ticks.portfolio_review (defaults 90/14/7 days); the tick
+-- is OFF until switched on. One review per portfolio per period (estate-wide
+-- NULL portfolio while J-1 is unmerged), opened inside the notice window,
+-- notified to the System Admins and (when present) the portfolio board,
+-- marked overdue after its due date and escalated once past the escalation
+-- window. Re-runs never duplicate a cycle (cycle_key is unique).
+CREATE OR REPLACE FUNCTION public.pmo_tick_portfolio_review() RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE today date := public.cal_today();
+  cadence int := least(365, greatest(7, public.pmo_tick_param_int('ticks.portfolio_review.cadence_days', 90)));
+  notice int := least(90, greatest(0, public.pmo_tick_param_int('ticks.portfolio_review.notice_days', 14)));
+  escalate_after int := least(90, greatest(0, public.pmo_tick_param_int('ticks.portfolio_review.escalation_days', 7)));
+  notify_board boolean := public.pmo_tick_param_bool('ticks.portfolio_review.notify_board', true);
+  epoch date := date '2026-01-01';
+  period_start date := epoch + (floor((today - epoch)::numeric / cadence)::int * cadence);
+  period_end date := period_start + cadence - 1;
+  due date := period_end;
+  pid uuid; pids uuid[]; key text; r public.pmo_portfolio_reviews%ROWTYPE;
+  recips uuid[]; opened int := 0; overdue_n int := 0; escalated int := 0; notified int := 0; n int;
+BEGIN
+  -- Opening is gated by the notice window; overdue marking/escalation below
+  -- runs on every tick regardless, so a missed review never waits a cadence.
+  IF today >= due - notice THEN
+  IF to_regclass('public.pmo_portfolios') IS NULL THEN
+    pids := ARRAY[NULL::uuid];
+  ELSE
+    EXECUTE 'SELECT coalesce(array_agg(id), ARRAY[NULL::uuid]) FROM public.pmo_portfolios' INTO pids;
+  END IF;
+  FOREACH pid IN ARRAY pids LOOP
+    key := coalesce(pid::text, 'estate') || ':' || period_start::text || ':' || cadence::text;
+    INSERT INTO public.pmo_portfolio_reviews
+      (portfolio_id, cycle_key, period_start, period_end, due_date, scope)
+    VALUES (pid, key, period_start, period_end, due, public.pmo_portfolio_review_scope(pid))
+    ON CONFLICT (cycle_key) DO NOTHING RETURNING * INTO r;
+    IF r.id IS NOT NULL THEN
+      opened := opened + 1;
+      SELECT coalesce(array_agg(x.uid), '{}'::uuid[]) INTO recips FROM public.notify_admin_ids() AS x(uid);
+      IF notify_board AND pid IS NOT NULL AND to_regclass('public.pmo_portfolio_members') IS NOT NULL THEN
+        EXECUTE 'SELECT coalesce(array_agg(DISTINCT u), ''{}''::uuid[]) FROM (
+                   SELECT unnest($1) AS u
+                   UNION SELECT user_id FROM public.pmo_portfolio_members
+                          WHERE portfolio_id = $2 AND level = ''executive'') s WHERE u IS NOT NULL'
+          INTO recips USING recips, pid;
+      END IF;
+      IF cardinality(recips) > 0 THEN
+        n := public.notify_emit(recips, 'pmo_portfolio_review_due',
+          'Portfolio review due: ' || key,
+          'The whole-portfolio review for ' || period_start || ' to ' || period_end
+            || ' is due on ' || due || '. Scope: ' || r.scope::text,
+          '/pmo', NULL, NULL, 'pmo', 'title', NULL);
+        notified := notified + n;
+      END IF;
+    END IF;
+  END LOOP;
+  END IF;
+  FOR r IN SELECT * FROM public.pmo_portfolio_reviews
+            WHERE status <> 'decided' AND due_date < today ORDER BY due_date LOOP
+    overdue_n := overdue_n + 1;
+    UPDATE public.pmo_portfolio_reviews SET status = 'overdue', updated_at = now()
+     WHERE id = r.id AND status = 'open';
+    IF r.escalated_at IS NULL AND today >= r.due_date + escalate_after THEN
+      SELECT coalesce(array_agg(x.uid), '{}'::uuid[]) INTO recips FROM public.notify_admin_ids() AS x(uid);
+      n := public.notify_emit(recips, 'pmo_portfolio_review_overdue',
+        'Portfolio review overdue: ' || r.cycle_key,
+        'The portfolio review due on ' || r.due_date || ' has no recorded decision yet.',
+        '/pmo', NULL, NULL, 'pmo', 'title', NULL);
+      notified := notified + n;
+      UPDATE public.pmo_portfolio_reviews SET escalated_at = now(), updated_at = now() WHERE id = r.id;
+      escalated := escalated + 1;
+    END IF;
+  END LOOP;
+  RETURN jsonb_build_object('opened', opened, 'overdue', overdue_n, 'escalated', escalated,
+    'notified', notified, 'cadence_days', cadence, 'period_start', period_start,
+    'period_end', period_end, 'due_date', due);
+END $$;
+
+-- The portfolio reviews, newest first, with their decision log fields.
+CREATE OR REPLACE FUNCTION public.pmo_portfolio_reviews_json() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_object('reviews', coalesce(jsonb_agg(jsonb_build_object(
+      'id', r.id, 'portfolio_id', r.portfolio_id, 'cycle_key', r.cycle_key,
+      'period_start', r.period_start, 'period_end', r.period_end, 'due_date', r.due_date,
+      'status', r.status, 'scope', r.scope, 'outcome', r.outcome,
+      'rationale', r.rationale, 'conditions', r.conditions,
+      'decided_by', r.decided_by, 'decided_at', r.decided_at,
+      'escalated_at', r.escalated_at, 'created_at', r.created_at)
+      ORDER BY r.period_start DESC, r.created_at DESC), '[]'::jsonb))
+  FROM public.pmo_portfolio_reviews r $$;
+
+-- Close one portfolio review with a recorded decision (admin.settings edit,
+-- rationale 10+ characters, audited; mirrored into the unified decision
+-- register when that table is present). A decided review never reopens.
+CREATE OR REPLACE FUNCTION public.pmo_portfolio_review_decide(
+  p_id uuid, p_outcome text, p_rationale text, p_conditions text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); r public.pmo_portfolio_reviews%ROWTYPE; recips uuid[]; n int;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  IF p_outcome NOT IN ('approved', 'approved_with_conditions', 'rejected', 'deferred') THEN
+    RAISE EXCEPTION 'outcome must be approved, approved_with_conditions, rejected or deferred'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF char_length(btrim(coalesce(p_rationale, ''))) < 10 THEN
+    RAISE EXCEPTION 'rationale must be at least 10 characters' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_outcome = 'approved_with_conditions' AND char_length(btrim(coalesce(p_conditions, ''))) = 0 THEN
+    RAISE EXCEPTION 'conditions are required for approved_with_conditions' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO r FROM public.pmo_portfolio_reviews WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF r.status = 'decided' THEN
+    RAISE EXCEPTION 'portfolio review is already decided' USING ERRCODE = 'check_violation';
+  END IF;
+  UPDATE public.pmo_portfolio_reviews
+     SET status = 'decided', outcome = p_outcome, rationale = btrim(p_rationale),
+         conditions = nullif(btrim(coalesce(p_conditions, '')), ''),
+         decided_by = a, decided_at = now(), updated_at = now()
+   WHERE id = p_id RETURNING * INTO r;
+  PERFORM public.log_audit_write('pmo_portfolio_review_decide', 'pmo_portfolio_review', r.id::text,
+    jsonb_build_object('status', 'open', 'cycle_key', r.cycle_key),
+    jsonb_build_object('status', 'decided', 'outcome', r.outcome, 'cycle_key', r.cycle_key,
+      'portfolio_id', r.portfolio_id, 'scope', r.scope), btrim(p_rationale));
+  IF to_regclass('public.pmo_decision_register') IS NOT NULL THEN
+    EXECUTE 'INSERT INTO public.pmo_decision_register
+               (kind, subject_key, decided_by, outcome, rationale, evidence_links, conditions)
+             VALUES (''other'', $1, $2, $3, $4, ''[]''::jsonb, $5)'
+      USING 'portfolio_review:' || r.cycle_key, a, r.outcome, r.rationale, r.conditions;
+  END IF;
+  SELECT coalesce(array_agg(x.uid), '{}'::uuid[]) INTO recips
+    FROM public.notify_admin_ids() AS x(uid) WHERE x.uid <> a;
+  IF cardinality(recips) > 0 THEN
+    n := public.notify_emit(recips, 'pmo_portfolio_review_decided',
+      'Portfolio review decided: ' || r.cycle_key,
+      'Outcome ' || r.outcome || '. ' || r.rationale,
+      '/pmo', NULL, NULL, 'pmo', 'title', NULL);
+  END IF;
+  RETURN jsonb_build_object('id', r.id, 'cycle_key', r.cycle_key, 'status', r.status,
+    'outcome', r.outcome, 'rationale', r.rationale, 'conditions', r.conditions,
+    'decided_by', r.decided_by, 'decided_at', r.decided_at);
+END $$;
+
 -- Runs one tick. A disabled tick journals a skipped run and returns it; a tick whose source is not
 -- merged yet journals a skipped run too. A tick that errors journals the error and returns it —
 -- the daily job never dies on one tick.
@@ -469,6 +686,7 @@ BEGIN
       WHEN 'finance_overrun' THEN public.pmo_tick_finance_overrun()
       WHEN 'benefit_review_due' THEN public.pmo_tick_benefit_review_due()
       WHEN 'gate_due' THEN public.pmo_tick_gate_due()
+      WHEN 'portfolio_review' THEN public.pmo_tick_portfolio_review()
     END;
     IF result IS NULL THEN RAISE EXCEPTION 'pmo tick run: no implementation for tick %', p_code; END IF;
     run_status := CASE WHEN result ->> 'status' = 'skipped' THEN 'skipped' ELSE 'done' END;
@@ -611,7 +829,9 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['pmo_tick_param_int(text,int)', 'pmo_tick_param_bool(text,boolean)',
     'pmo_risk_snapshot_one(text,uuid,uuid,jsonb,uuid)', 'pmo_tick_risk_snapshot()',
     'pmo_tick_contract_expiry()', 'pmo_tick_allocation_expiry()', 'pmo_tick_finance_overrun()',
-    'pmo_tick_benefit_review_due()', 'pmo_tick_gate_due()', 'pmo_tick_run(text)', 'pmo_tick_run_all()',
+    'pmo_tick_benefit_review_due()', 'pmo_tick_gate_due()', 'pmo_portfolio_review_scope(uuid)',
+    'pmo_tick_portfolio_review()', 'pmo_portfolio_reviews_json()',
+    'pmo_portfolio_review_decide(uuid,text,text,text)', 'pmo_tick_run(text)', 'pmo_tick_run_all()',
     'pmo_tick_set_enabled(text,boolean,text)', 'pmo_ticks_json()', 'pmo_gate_due_save(text,text,uuid,date,text)',
     'pmo_gate_due_status()', 'pmo_settlements_json()', 'pmo_reconciliation_runs_json()',
     'pmo_settlement_on_allocation()', 'pmo_settlement_settle(uuid,numeric,text,text)'] LOOP
@@ -622,12 +842,13 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY['pmo_tick_run(text)', 'pmo_tick_run_all()', 'pmo_tick_set_enabled(text,boolean,text)',
       'pmo_ticks_json()', 'pmo_gate_due_save(text,text,uuid,date,text)', 'pmo_gate_due_status()',
-      'pmo_settlements_json()', 'pmo_reconciliation_runs_json()', 'pmo_settlement_settle(uuid,numeric,text,text)'] LOOP
+      'pmo_settlements_json()', 'pmo_reconciliation_runs_json()', 'pmo_settlement_settle(uuid,numeric,text,text)',
+      'pmo_portfolio_reviews_json()', 'pmo_portfolio_review_decide(uuid,text,text,text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;
-  EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_ticks, public.pmo_tick_runs, public.pmo_settlements, public.pmo_reconciliation_runs, public.pmo_gate_due_dates TO pmis_definer';
-  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_ticks, public.pmo_tick_runs, public.pmo_settlements, public.pmo_reconciliation_runs, public.pmo_gate_due_dates TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_ticks, public.pmo_tick_runs, public.pmo_settlements, public.pmo_reconciliation_runs, public.pmo_gate_due_dates, public.pmo_portfolio_reviews TO pmis_definer';
+  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_ticks, public.pmo_tick_runs, public.pmo_settlements, public.pmo_reconciliation_runs, public.pmo_gate_due_dates, public.pmo_portfolio_reviews TO pmis_reset_owner';
 END $$;
 
 -- Data reset coverage (0152 pattern). The tick registry is configuration (KEEP); the snapshots, the
@@ -655,10 +876,21 @@ BEGIN
   END IF;
 END $$;
 
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_portfolio_reviews''' IN def) = 0
+     AND position('''pmo_gate_due_dates''' IN def) > 0 THEN
+    EXECUTE replace(def, '(''pmo_gate_due_dates'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')',
+      '(''pmo_gate_due_dates'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_portfolio_reviews'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')');
+  END IF;
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_path_ticks_applied', 'workflow', NULL,
-        jsonb_build_object('tables', jsonb_build_array('pmo_ticks', 'pmo_tick_runs', 'pmo_settlements', 'pmo_reconciliation_runs', 'pmo_gate_due_dates'),
-          'ticks', jsonb_build_array('risk_snapshot', 'contract_expiry', 'allocation_expiry', 'finance_overrun', 'benefit_review_due', 'gate_due'),
-          'doors', jsonb_build_array('pmo_tick_run', 'pmo_tick_run_all', 'pmo_tick_set_enabled', 'pmo_ticks_json', 'pmo_gate_due_save', 'pmo_gate_due_status', 'pmo_settlement_settle', 'pmo_settlements_json', 'pmo_reconciliation_runs_json'),
+        jsonb_build_object('tables', jsonb_build_array('pmo_ticks', 'pmo_tick_runs', 'pmo_settlements', 'pmo_reconciliation_runs', 'pmo_gate_due_dates', 'pmo_portfolio_reviews'),
+          'ticks', jsonb_build_array('risk_snapshot', 'contract_expiry', 'allocation_expiry', 'finance_overrun', 'benefit_review_due', 'gate_due', 'portfolio_review'),
+          'doors', jsonb_build_array('pmo_tick_run', 'pmo_tick_run_all', 'pmo_tick_set_enabled', 'pmo_ticks_json', 'pmo_gate_due_save', 'pmo_gate_due_status', 'pmo_settlement_settle', 'pmo_settlements_json', 'pmo_reconciliation_runs_json', 'pmo_tick_portfolio_review', 'pmo_portfolio_reviews_json', 'pmo_portfolio_review_decide'),
           'seams', jsonb_build_object('risk_source', 'pmo_risk_exposure_now', 'benefit_source', 'pmo_benefit_reviews_due', 'overrun', 'budget_source_not_merged')),
-        'PMO path: the six scheduled ticks and the allocation to settlement link (migration 9673).');
+        'PMO path: the scheduled ticks and the allocation to settlement link (migration 9673).');

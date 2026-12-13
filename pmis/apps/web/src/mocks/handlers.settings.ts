@@ -786,15 +786,16 @@ const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r
 interface PmoPathTickRow { code: string; name_en: string; name_ar: string; enabled: boolean; schedule: string; last_run_at: string | null; last_result: Record<string, unknown> | null }
 interface PmoPathFlowRow { id: string; code: string; name_en: string; name_ar: string; kind: string; trigger: Record<string, unknown>; actions: Record<string, unknown>[]; enabled: boolean; version: number; created_at: string; updated_at: string }
 const PP = () => (C() as ReturnType<typeof C> & { pmoPath?: {
-  settings: { version: number; demand: { intake_max_open_per_site: number; auto_create: boolean; dedup_window_days: number }; gates: { notify_on_decision: boolean; due_default_days: number; late_threshold_days: number; kill_requires_manual_execution: boolean }; automation: { enabled: boolean }; ticks: { contract: { notice_days: number; auto_terminate_expired: boolean } }; governance: { board_seat_default: string }; approvals: { pmo_areas_enabled: boolean } };
+  settings: { version: number; demand: { intake_max_open_per_site: number; auto_create: boolean; dedup_window_days: number }; gates: { notify_on_decision: boolean; due_default_days: number; late_threshold_days: number; kill_requires_manual_execution: boolean }; automation: { enabled: boolean }; ticks: { contract: { notice_days: number; auto_terminate_expired: boolean }; portfolio_review: { cadence_days: number; notice_days: number; escalation_days: number; notify_board: boolean; include_benefits: boolean; include_gates: boolean; include_finance: boolean; include_demands: boolean } }; governance: { board_seat_default: string }; approvals: { pmo_areas_enabled: boolean } };
   metrics: { demands_by_status: Record<string, number>; demands_total: number; projects_from_demands: number; gate_decisions_total: number; gate_deliveries: Record<string, number>; gate_kill_recorded: number; gate_hold_recorded: number; automation_flows: number; automation_flows_enabled: number; automation_fires: number; tick_runs_24h: Record<string, number>; settlements_by_status: Record<string, number>; last_reconciliation: Record<string, unknown> | null; measured_at: string };
   ticks: PmoPathTickRow[];
   flows: PmoPathFlowRow[];
   settlements: { id: string; allocation_id: string; site_id: string; status: string; amount: number | null; currency: string; settled_at: string | null; void_reason: string | null; version: number; created_at: string; allocation_status: string; allocation_skill: string }[];
   dues: { id: string; gate_key: string; subject_kind: string; subject_id: string; due_date: string; status: string; computed_status: string; days_until: number }[];
+  reviews: { id: string; portfolio_id: string | null; cycle_key: string; period_start: string; period_end: string; due_date: string; status: string; scope: Record<string, unknown>; outcome: string | null; rationale: string | null; conditions: string | null; decided_by: string | null; decided_at: string | null }[];
   recRuns: { id: string; run_date: string; entries_total: number; matched_total: number; unmatched_total: number; overrun_checked: boolean; overrun_reason: string | null; result: Record<string, unknown>; created_at: string }[];
 } }).pmoPath ??= {
-  settings: { version: 1, demand: { intake_max_open_per_site: 5, auto_create: true, dedup_window_days: 90 }, gates: { notify_on_decision: true, due_default_days: 14, late_threshold_days: 7, kill_requires_manual_execution: true }, automation: { enabled: false }, ticks: { contract: { notice_days: 30, auto_terminate_expired: false } }, governance: { board_seat_default: "member" }, approvals: { pmo_areas_enabled: true } },
+  settings: { version: 1, demand: { intake_max_open_per_site: 5, auto_create: true, dedup_window_days: 90 }, gates: { notify_on_decision: true, due_default_days: 14, late_threshold_days: 7, kill_requires_manual_execution: true }, automation: { enabled: false }, ticks: { contract: { notice_days: 30, auto_terminate_expired: false }, portfolio_review: { cadence_days: 90, notice_days: 14, escalation_days: 7, notify_board: true, include_benefits: true, include_gates: true, include_finance: true, include_demands: true } }, governance: { board_seat_default: "member" }, approvals: { pmo_areas_enabled: true } },
   metrics: { demands_by_status: { submitted: 1, accepted: 1 }, demands_total: 2, projects_from_demands: 1, gate_decisions_total: 1, gate_deliveries: { delivered: 1 }, gate_kill_recorded: 0, gate_hold_recorded: 0, automation_flows: 1, automation_flows_enabled: 0, automation_fires: 0, tick_runs_24h: {}, settlements_by_status: { pending: 1 }, last_reconciliation: null, measured_at: "2026-12-11T00:00:00.000Z" },
   ticks: ([
     ["risk_snapshot", "Risk snapshot", "لقطة المخاطر"],
@@ -803,11 +804,13 @@ const PP = () => (C() as ReturnType<typeof C> & { pmoPath?: {
     ["finance_overrun", "Financial overrun", "تجاوز مالي"],
     ["benefit_review_due", "Benefit review due", "مراجعة المنافع المستحقة"],
     ["gate_due", "Gate due", "استحقاق البوابات"],
+    ["portfolio_review", "Portfolio review cycle", "دورة مراجعة المحفظة"],
   ] as const).map(([code, name_en, name_ar]) => ({ code, name_en, name_ar, enabled: false, schedule: "daily", last_run_at: null, last_result: null })),
   flows: [{ id: "00000000-0000-0000-0000-000000000001", code: "pmo-demand-accepted-demo", name_en: "Demo demand accepted", name_ar: "قبول طلب تجريبي", kind: "demand_accepted", trigger: { kind: "pmo_event", event: "demand_accepted" }, actions: [{ type: "notify", audience: { type: "explicit" }, title_en: "Demand accepted", title_ar: "قُبل الطلب", body_en: "The demand was accepted.", body_ar: "قُبل الطلب." }], enabled: false, version: 1, created_at: "2026-12-11T00:00:00.000Z", updated_at: "2026-12-11T00:00:00.000Z" }],
   settlements: [{ id: "00000000-0000-0000-0000-000000000002", allocation_id: "00000000-0000-0000-0000-000000000003", site_id: "00000000-0000-0000-0000-000000000004", status: "pending", amount: null, currency: "LYD", settled_at: null, void_reason: null, version: 1, created_at: "2026-12-11T00:00:00.000Z", allocation_status: "committed", allocation_skill: "pm" }],
   dues: [{ id: "00000000-0000-0000-0000-000000000005", gate_key: "plan", subject_kind: "site", subject_id: "00000000-0000-0000-0000-000000000004", due_date: "2026-12-14", status: "at_risk", computed_status: "at_risk", days_until: 3 }],
   recRuns: [],
+  reviews: [{ id: "00000000-0000-0000-0000-000000000006", portfolio_id: null, cycle_key: "estate:2026-10-01:90", period_start: "2026-10-01", period_end: "2026-12-29", due_date: "2026-12-29", status: "open", scope: { benefits: { basis: "live", due: 1 }, gates: { basis: "live", due_or_late: 1 } }, outcome: null, rationale: null, conditions: null, decided_by: null, decided_at: null }],
 });
 const ppTicks = () => ({ ticks: PP().ticks, runs_24h: PP().ticks.reduce((n, t) => n + (t.last_run_at ? 1 : 0), 0) });
 const ppFlows = () => ({ flows: PP().flows, kinds: ppKinds() });
@@ -3689,6 +3692,17 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/pmo/path/metrics`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PP().metrics); }),
   http.get(`${B}/pmo/ticks`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ppTicks()); }),
+  http.get(`${B}/pmo/portfolio-reviews`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ reviews: PP().reviews }); }),
+  http.post(`${B}/pmo/portfolio-reviews/:id/decide`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const body = await request.json() as { outcome: string; rationale: string; conditions?: string | null };
+    const r = PP().reviews.find((x) => x.id === params.id);
+    if (!r) return HttpResponse.json({ error: "not_found" }, { status: 404 });
+    if (r.status === "decided") return HttpResponse.json({ error: "already_decided" }, { status: 422 });
+    r.status = "decided"; r.outcome = body.outcome; r.rationale = body.rationale;
+    r.conditions = body.conditions ?? null; r.decided_at = new Date().toISOString();
+    return HttpResponse.json(r);
+  }),
   http.post(`${B}/pmo/ticks/run-all`, async () => {
     const g = needAdmin(); if (g) return g;
     const ran = PP().ticks.filter((t) => t.enabled);

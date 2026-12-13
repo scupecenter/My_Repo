@@ -58,6 +58,14 @@ export const automationEmitSchema = z
   })
   .strict();
 
+export const portfolioReviewDecideSchema = z
+  .object({
+    outcome: z.enum(["approved", "approved_with_conditions", "rejected", "deferred"]),
+    rationale: z.string().trim().min(10).max(2000),
+    conditions: z.string().trim().min(1).max(2000).nullable().optional(),
+  })
+  .strict();
+
 export const tickEnableSchema = z
   .object({
     reason,
@@ -143,6 +151,16 @@ export const pmoPathSettingsPutSchema = z
         contract: pmoPathSection({
           notice_days: z.number().int().min(1).max(365),
           auto_terminate_expired: z.boolean(),
+        }),
+        portfolio_review: pmoPathSection({
+          cadence_days: z.number().int().min(7).max(365),
+          notice_days: z.number().int().min(0).max(90),
+          escalation_days: z.number().int().min(0).max(90),
+          notify_board: z.boolean(),
+          include_benefits: z.boolean(),
+          include_gates: z.boolean(),
+          include_finance: z.boolean(),
+          include_demands: z.boolean(),
         }),
       })
       .strict()

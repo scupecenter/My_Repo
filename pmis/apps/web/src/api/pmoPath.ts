@@ -23,6 +23,9 @@ export type PmoAutomationEmit = S["PmoAutomationEmit"];
 export type PmoAutomationFlows = S["PmoAutomationFlows"];
 export type PmoAutomationFlow = S["PmoAutomationFlow"];
 export type PmoTicks = S["PmoTicks"];
+export type PmoPortfolioReviews = S["PmoPortfolioReviews"];
+export type PmoPortfolioReview = S["PmoPortfolioReview"];
+export type PmoPortfolioReviewDecideInput = S["PmoPortfolioReviewDecideInput"];
 export type PmoTickRun = S["PmoTickRun"];
 export type PmoTickRunAll = S["PmoTickRunAll"];
 export type PmoGovernanceTypes = S["PmoGovernanceTypes"];
@@ -71,6 +74,9 @@ export const usePmoApprovalAreas = () =>
 
 export const usePmoSettlements = () =>
   useQuery({ queryKey: [KEY, "settlements"], queryFn: () => api.get<PmoSettlements>("/pmo/settlements") });
+
+export const usePmoPortfolioReviews = () =>
+  useQuery({ queryKey: [KEY, "portfolio-reviews"], queryFn: () => api.get<PmoPortfolioReviews>("/pmo/portfolio-reviews") });
 
 export const usePmoGateDue = () =>
   useQuery({ queryKey: [KEY, "gate-due"], queryFn: () => api.get<PmoGateDue>("/pmo/gate-due") });
@@ -137,6 +143,12 @@ export function useSetPmoAutomationFlowEnabled(flowId: string) {
 
 export function useEmitPmoAutomation() {
   return usePmoMutation<PmoAutomationEmit, PmoAutomationEmitInput>((body) => api.post("/pmo/automation/emit", { body }));
+}
+
+export function useDecidePmoPortfolioReview(id: string) {
+  return usePmoMutation<PmoPortfolioReview, PmoPortfolioReviewDecideInput>((body) =>
+    api.post(`/pmo/portfolio-reviews/${id}/decide`, { body }),
+  );
 }
 
 export function useRunPmoTicks() {

@@ -16,6 +16,7 @@ import {
   gateDueSchema,
   maturityAssessSchema,
   pmoPathSettingsPutSchema,
+  portfolioReviewDecideSchema,
   settlementSettleSchema,
   tickEnableSchema,
 } from "./pmo-path.schema";
@@ -30,12 +31,13 @@ const tickCodeSchema = z.enum([
   "finance_overrun",
   "benefit_review_due",
   "gate_due",
+  "portfolio_review",
 ]);
 
 /**
  * PMO path and automation (contract 0.15.9670, migrations 9670-9677): the demand path that creates
  * exactly one project, gate decisions delivered through notify_emit, the unified automation registry,
- * the six scheduled ticks with the allocation-to-settlement link, governance routing by PMO type with
+ * the scheduled ticks (including the whole-portfolio review cycle) with the allocation-to-settlement link, governance routing by PMO type with
  * the named portfolio board, maturity measurement, the minimum-score threshold and the PMO approval
  * areas with funding quorum. Writes need admin.settings edit, a reason and If-Match where the row is
  * versioned, and are audited by the definer functions. The database checks the rules again.
@@ -269,6 +271,26 @@ export class PmoPathService {
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT pmo_tick_set_enabled(${parse(tickCodeSchema, code)}::text, ${b.enabled}::boolean, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** GET /pmo/portfolio-reviews */
+  async portfolioReviews(auth: AuthContext) {
+    await this.read(auth);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_portfolio_reviews_json() AS j`,
+    );
+  }
+
+  /** POST /pmo/portfolio-reviews/:id/decide */
+  async decidePortfolioReview(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(portfolioReviewDecideSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_portfolio_review_decide(${parse(uuidSchema, id)}::uuid, ${b.outcome}::text,
+          ${b.rationale}::text, ${b.conditions ?? null}::text) AS j`,
     );
   }
 

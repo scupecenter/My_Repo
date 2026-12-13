@@ -3449,3 +3449,23 @@ model PmoGateDueDate {
   @@map("pmo_gate_due_dates")
 }
 
+model PmoPortfolioReview {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id String?   @db.Uuid
+  cycle_key    String    @unique
+  period_start DateTime  @db.Date
+  period_end   DateTime  @db.Date
+  due_date     DateTime  @db.Date
+  status       String    @default("open")
+  scope        Json      @default("{}")
+  outcome      String?
+  rationale    String?
+  conditions   String?
+  decided_by   String?   @db.Uuid
+  decided_at   DateTime? @db.Timestamptz(6)
+  escalated_at DateTime? @db.Timestamptz(6)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_portfolio_reviews")
+}

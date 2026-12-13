@@ -1,7 +1,7 @@
 # PMO path ticks — operator note (PMO bundle J-2, migrations 9673 + 9677)
 
-The six scheduled ticks (risk snapshot, contract expiry, allocation expiry, financial overrun,
-benefit review due, gate due) are wired and dormant. Every tick is OFF when seeded, and the daily
+The scheduled ticks (risk snapshot, contract expiry, allocation expiry, financial overrun,
+benefit review due, gate due, and the whole-portfolio review cycle) are wired and dormant. Every tick is OFF when seeded, and the daily
 job's `pmoTicks()` step runs only the ticks a System Admin has switched on. Runtime activation
 happens only in the isolated test environment later, by a separate decision — nothing here activates
 JOBS, SMTP or VAPID, sends mail or pushes notifications live.
@@ -16,6 +16,7 @@ JOBS, SMTP or VAPID, sends mail or pushes notifications live.
 | `finance_overrun` | Runs the scheduled reconciliation over `pmo_ledger_entries` / `pmo_ledger_matches` | Reports `overrun_checked: false, overrun_reason: 'budget_source_not_merged'` while no budget source exists (J-4 finance work) |
 | `benefit_review_due` | Notifies about benefit reviews due | Calls the `pmo_benefit_reviews_due(date)` seam when it exists; otherwise journals `skipped` with reason `benefit_source_not_merged` (#3864) |
 | `gate_due` | Marks gate due dates at risk or late against `gates.late_threshold_days` (default 7) | Reads `pmo_gate_due_dates` directly |
+| `portfolio_review` | Opens one whole-portfolio review per portfolio per cadence period (`ticks.portfolio_review`: cadence 90 / notice 14 / escalation 7 days, scope sections benefits/gates/finance/demands, notify board), notifies admins and board, marks overdue and escalates once | Estate-wide review while the portfolio table is unmerged; an unmerged scope source reports its basis, never an invented zero |
 
 ## Operating the ticks
 
@@ -44,3 +45,12 @@ audited) or `POST /pmo/settlements/{id}/settle`. Settlements are never created b
 Save a due date per gate and subject (`POST /pmo/gate-due`, System Admin, reason, audited). The
 computed state is `open`, `at_risk` (due within `late_threshold_days`) or `late` (past due). A new
 due date reopens a closed row. The gate-due tick reads these rows.
+
+## Portfolio review cycle
+
+`GET /pmo/portfolio-reviews` lists the cycle reviews with their decision log fields. A review
+closes only through `POST /pmo/portfolio-reviews/{id}/decide` (admin.settings edit, outcome,
+rationale of 10+ characters, conditions when approved with conditions; audited and mirrored into
+the unified decision register when present). A decided review never reopens. The tick itself is
+off by default; cadence, notice, escalation, board notification and scope sections are full
+settings on Settings > Data > PMO path.

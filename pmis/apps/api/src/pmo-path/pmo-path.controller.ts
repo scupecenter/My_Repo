@@ -141,6 +141,16 @@ export class PmoPathController {
     return this.svc.setTickEnabled(auth, code, body);
   }
 
+  @Get("portfolio-reviews")
+  async portfolioReviews(@Auth() auth: AuthContext) {
+    return this.svc.portfolioReviews(auth);
+  }
+
+  @Post("portfolio-reviews/:id/decide")
+  async decidePortfolioReview(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.decidePortfolioReview(auth, id, body);
+  }
+
   @Get("governance/types")
   async governanceTypes(@Auth() auth: AuthContext) {
     return this.svc.governanceTypes(auth);
