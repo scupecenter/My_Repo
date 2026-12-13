@@ -69,6 +69,7 @@
   "src/pages/logs/MailDelivery.tsx": 1,
   "src/pages/logs/OnlineSessions.tsx": 1,
   "src/pages/settings/AccessReview.tsx": 1,
+  "src/pages/settings/AiSettings.tsx": 1,
   "src/pages/settings/AlertRules.tsx": 1,
   "src/pages/settings/ApprovalLevels.tsx": 1,
   "src/pages/settings/AttendanceSettings.tsx": 1,
