@@ -9,7 +9,7 @@
 --   2. pmo_portfolios + pmo_portfolio_projects: ONE portfolio model (decision Q-1). A portfolio holds any number of projects
 --      (N-project rule: no fixed limit anywhere); a project belongs to exactly one portfolio (UNIQUE project_id), so a project
 --      cannot sit in two portfolios.
---   3. pmo_portfolio_members: membership per portfolio with an ENFORCED level (executive / pmo / delivery). Membership restricts
+--   3. pmo_portfolio_members: membership per portfolio with an ENFORCED level (executive / pmo / delivery / operator). The operator level manages its own portfolio only (see pmo_require_portfolio_write), gated by the portfolio settings below, off by default. Membership restricts
 --      what the dashboard shows: pmo_member_project_ids() returns only the projects of the portfolios the caller belongs to
 --      (the F-03 fix: the function in #3488 selected every project despite its comment). A System Admin sees every project.
 --   4. pmo_portfolio_sites: a view (portfolio <- project <- site), the single source of membership for sites.
@@ -82,7 +82,7 @@ CREATE INDEX IF NOT EXISTS pmo_portfolio_projects_portfolio ON public.pmo_portfo
 CREATE TABLE IF NOT EXISTS public.pmo_portfolio_members (
   portfolio_id uuid NOT NULL REFERENCES public.pmo_portfolios (id) ON DELETE CASCADE,
   user_id      uuid NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
-  level        text NOT NULL CHECK (level IN ('executive', 'pmo', 'delivery')),
+  level        text NOT NULL CHECK (level IN ('executive', 'pmo', 'delivery', 'operator')),
   created_by   uuid REFERENCES public.users (id),
   created_at   timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (portfolio_id, user_id)
@@ -107,7 +107,7 @@ ON CONFLICT (code) DO NOTHING;
 -- contracts). Defaults are the former behaviour; every switch that gates behaviour is off.
 INSERT INTO public.settings (key, value, description, updated_by, updated_at)
 VALUES ('pmo.settings',
-  '{"version":0,"export":{"default_format":"xlsx","notify_on_done":false,"include_audit":false},"allocation":{"default_weekly_hours":40,"allow_overload":false},"reports":{"default_scope":"all","include_unverified":false},"rounding":{"deviation_bound":0.01},"reconciliation":{"enabled":true},"strategy":{"fit_weight":30},"contracts":{"contractor_freshness_days":365},"metrics":{"scope_default":"all"}}'::jsonb,
+  '{"version":0,"export":{"default_format":"xlsx","notify_on_done":false,"include_audit":false},"allocation":{"default_weekly_hours":40,"allow_overload":false},"reports":{"default_scope":"all","include_unverified":false},"rounding":{"deviation_bound":0.01},"reconciliation":{"enabled":true},"strategy":{"fit_weight":30},"contracts":{"contractor_freshness_days":365},"metrics":{"scope_default":"all"},"portfolio":{"operator_enabled":false,"operator_can_manage_members":false,"operator_can_assign_projects":false,"operator_can_assign_sites":false}}'::jsonb,
   'PMO settings document (migration 9643): export, allocation, reports, rounding, reconciliation, strategy, contracts, metrics.',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
@@ -128,6 +128,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     WHEN 'strategy.fit_weight' THEN coalesce((SELECT value -> 'strategy' -> 'fit_weight' FROM public.settings WHERE key = 'pmo.settings'), '30'::jsonb)
     WHEN 'contracts.contractor_freshness_days' THEN coalesce((SELECT value -> 'contracts' -> 'contractor_freshness_days' FROM public.settings WHERE key = 'pmo.settings'), '365'::jsonb)
     WHEN 'metrics.scope_default' THEN coalesce((SELECT value -> 'metrics' -> 'scope_default' FROM public.settings WHERE key = 'pmo.settings'), '"all"'::jsonb)
+    WHEN 'portfolio.operator_enabled' THEN coalesce((SELECT value -> 'portfolio' -> 'operator_enabled' FROM public.settings WHERE key = 'pmo.settings'), 'false'::jsonb)
+    WHEN 'portfolio.operator_can_manage_members' THEN coalesce((SELECT value -> 'portfolio' -> 'operator_can_manage_members' FROM public.settings WHERE key = 'pmo.settings'), 'false'::jsonb)
+    WHEN 'portfolio.operator_can_assign_projects' THEN coalesce((SELECT value -> 'portfolio' -> 'operator_can_assign_projects' FROM public.settings WHERE key = 'pmo.settings'), 'false'::jsonb)
+    WHEN 'portfolio.operator_can_assign_sites' THEN coalesce((SELECT value -> 'portfolio' -> 'operator_can_assign_sites' FROM public.settings WHERE key = 'pmo.settings'), 'false'::jsonb)
     ELSE NULL::jsonb END $$;
 
 -- Canonical PMO settings doors (architecture priority 1, 2026-12-12).
@@ -171,6 +175,7 @@ BEGIN
     'strategy', coalesce(value -> 'strategy', '{"fit_weight":30}'::jsonb),
     'contracts', coalesce(value -> 'contracts', '{"contractor_freshness_days":365}'::jsonb),
     'metrics', coalesce(value -> 'metrics', '{"scope_default":"all"}'::jsonb),
+    'portfolio', coalesce(value -> 'portfolio', '{"operator_enabled":false,"operator_can_manage_members":false,"operator_can_assign_projects":false,"operator_can_assign_sites":false}'::jsonb),
     'updated_at', updated_at,
     'updated_by', updated_by)
   INTO doc FROM public.settings WHERE key = 'pmo.settings';
@@ -183,6 +188,7 @@ BEGIN
     'strategy', '{"fit_weight":30}'::jsonb,
     'contracts', '{"contractor_freshness_days":365}'::jsonb,
     'metrics', '{"scope_default":"all"}'::jsonb,
+    'portfolio', '{"operator_enabled":false,"operator_can_manage_members":false,"operator_can_assign_projects":false,"operator_can_assign_sites":false}'::jsonb,
     'updated_at', NULL::timestamptz,
     'updated_by', NULL::uuid));
   -- #3871 document (pmo.maturity + stage-gate definitions/levels when present).
@@ -235,7 +241,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'required', 'message', 'A settings document is required.'))));
   END IF;
   is_demand := p_json ?| ARRAY['pmo_type', 'scoring_criteria', 'funding_ceiling', 'min_total_score'];
-  is_sections := p_json ?| ARRAY['export', 'allocation', 'reports', 'rounding', 'reconciliation', 'strategy', 'contracts', 'metrics'];
+  is_sections := p_json ?| ARRAY['export', 'allocation', 'reports', 'rounding', 'reconciliation', 'strategy', 'contracts', 'metrics', 'portfolio'];
   IF is_demand AND is_sections THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'invalid', 'message', 'Save the demand settings and the PMO sections separately; one version names one document.'))));
   END IF;
@@ -335,7 +341,8 @@ BEGIN
       'reconciliation', (cur -> 'reconciliation') || coalesce(p_json -> 'reconciliation', '{}'::jsonb),
       'strategy', (cur -> 'strategy') || coalesce(p_json -> 'strategy', '{}'::jsonb),
       'contracts', (cur -> 'contracts') || coalesce(p_json -> 'contracts', '{}'::jsonb),
-      'metrics', (cur -> 'metrics') || coalesce(p_json -> 'metrics', '{}'::jsonb)),
+      'metrics', (cur -> 'metrics') || coalesce(p_json -> 'metrics', '{}'::jsonb),
+      'portfolio', (cur -> 'portfolio') || coalesce(p_json -> 'portfolio', '{}'::jsonb)),
     updated_by = public.app_actor(), updated_at = now() WHERE key = 'pmo.settings';
   after := public.pmo_settings_json();
   PERFORM public.log_audit_write('pmo_settings_update', 'setting', 'pmo.settings', before, after - 'updated_at' - 'updated_by', btrim(p_reason));
@@ -356,6 +363,44 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
 CREATE OR REPLACE FUNCTION public.pmo_can_view_project(p_user uuid, p_project uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT public.app_user_is_system_admin(p_user) OR p_project = ANY (public.pmo_member_project_ids(p_user)) $$;
+
+
+-- Portfolio operator permission (P0 point 3): an 'operator' member manages ONLY their own
+-- portfolio, without admin.settings. Every capability is a portfolio setting, off by default:
+-- operator_enabled (rename/relabel own portfolio), operator_can_manage_members,
+-- operator_can_assign_projects, operator_can_assign_sites. An admin.settings editor for all
+-- regions always passes. Any other member (executive/pmo/delivery) is read-only here:
+-- portfolio membership alone never grants editing a site record; site writes stay with the
+-- site/register permission doors.
+CREATE OR REPLACE FUNCTION public.pmo_actor_is_portfolio_admin() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT public.app_actor_is_admin('admin.settings', 'edit')
+     AND public.app_actor_region_filter('admin.settings', 'edit') IS NULL $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_is_portfolio_operator(p_portfolio uuid, p_user uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM public.pmo_portfolio_members m
+                 WHERE m.portfolio_id = p_portfolio AND m.user_id = p_user AND m.level = 'operator') $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_require_portfolio_write(p_portfolio uuid, p_capability text) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE setting_key text;
+BEGIN
+  IF public.pmo_actor_is_portfolio_admin() THEN RETURN; END IF;
+  IF p_portfolio IS NULL OR NOT public.pmo_is_portfolio_operator(p_portfolio, public.app_actor()) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only an admin.settings editor or the operator of this portfolio may write it.'));
+  END IF;
+  setting_key := CASE p_capability
+    WHEN 'manage' THEN 'portfolio.operator_enabled'
+    WHEN 'members' THEN 'portfolio.operator_can_manage_members'
+    WHEN 'assign_projects' THEN 'portfolio.operator_can_assign_projects'
+    WHEN 'assign_sites' THEN 'portfolio.operator_can_assign_sites'
+    ELSE NULL END;
+  IF setting_key IS NULL OR coalesce((public.pmo_setting('portfolio.operator_enabled'))::text, 'false') <> 'true'
+     OR coalesce((public.pmo_setting(setting_key))::text, 'false') <> 'true' THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The portfolio operator capability is off in the PMO settings.'));
+  END IF;
+END $$;
 
 -- One project as the API serves it, with its sites and its portfolio. A caller who may not view the project gets not_found.
 CREATE OR REPLACE FUNCTION public.pmo_project_json(p_project uuid, p_user uuid) RETURNS jsonb
@@ -552,13 +597,27 @@ BEGIN
   RETURN r;
 END $$;
 
--- Writers: admin.settings edit, a reason, If-Match on row_version. The portfolio assignment of a project is exactly one
+-- Writers: admin.settings edit, or the portfolio operator of the own portfolio within the portfolio settings (off by default); a reason, If-Match on row_version. The portfolio assignment of a project is exactly one
 -- row in pmo_portfolio_projects (a project with no row is unassigned and visible to a System Admin only).
 CREATE OR REPLACE FUNCTION public.pmo_project_save(p_id uuid, p_code text, p_name_en text, p_name_ar text, p_status text, p_portfolio_id uuid, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE t public.projects%ROWTYPE; before jsonb; after jsonb; nid uuid;
+DECLARE t public.projects%ROWTYPE; before jsonb; after jsonb; nid uuid; cur_pf uuid;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
+  IF public.pmo_actor_is_portfolio_admin() THEN
+    NULL;
+  ELSIF p_portfolio_id IS NOT NULL THEN
+    -- an operator may create/edit a project only inside their own portfolio, and may not move
+    -- a project out of another portfolio into theirs (or out of theirs elsewhere)
+    PERFORM public.pmo_require_portfolio_write(p_portfolio_id, 'assign_projects');
+    IF p_id IS NOT NULL THEN
+      SELECT pp.portfolio_id INTO cur_pf FROM public.pmo_portfolio_projects pp WHERE pp.project_id = p_id;
+      IF cur_pf IS DISTINCT FROM p_portfolio_id THEN
+        PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'A portfolio operator may not move a project between portfolios.'));
+      END IF;
+    END IF;
+  ELSE
+    PERFORM public.calc_require_admin('admin.settings', true);
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF p_code IS NULL OR char_length(btrim(p_code)) NOT BETWEEN 3 AND 30 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/code', 'invalid', '3 to 30 characters.'))));
@@ -615,7 +674,9 @@ CREATE OR REPLACE FUNCTION public.pmo_portfolio_save(p_id uuid, p_code text, p_n
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE t public.pmo_portfolios%ROWTYPE; before jsonb; after jsonb; nid uuid;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
+  -- creating a portfolio stays admin.settings; updating one is the operator's own-portfolio door
+  IF p_id IS NULL THEN PERFORM public.calc_require_admin('admin.settings', true);
+  ELSE PERFORM public.pmo_require_portfolio_write(p_id, 'manage'); END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF p_code IS NULL OR char_length(btrim(p_code)) NOT BETWEEN 1 AND 40 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/code', 'invalid', '1 to 40 characters.'))));
@@ -633,12 +694,16 @@ BEGIN
     SELECT * INTO t FROM public.pmo_portfolios WHERE id = p_id FOR UPDATE;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
     IF p_version IS NOT NULL AND p_version <> t.row_version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+    IF NOT public.pmo_actor_is_portfolio_admin()
+       AND (btrim(p_code) <> t.code OR coalesce(p_is_default, t.is_default) <> t.is_default) THEN
+      PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'A portfolio operator may change the names of their own portfolio, not its code or default flag.'));
+    END IF;
     before := public.pmo_portfolio_json(p_id, public.app_actor());
     UPDATE public.pmo_portfolios SET code = btrim(p_code), name_en = btrim(p_name_en), name_ar = NULLIF(btrim(coalesce(p_name_ar, '')), ''),
       is_default = coalesce(p_is_default, is_default), updated_at = now(), row_version = row_version + 1 WHERE id = p_id;
     nid := p_id;
   END IF;
-  IF coalesce(p_is_default, false) THEN UPDATE public.pmo_portfolios SET is_default = false WHERE id <> id; END IF;
+  IF coalesce(p_is_default, false) THEN UPDATE public.pmo_portfolios SET is_default = false WHERE id <> nid; END IF;
   after := public.pmo_portfolio_json(nid, public.app_actor());
   PERFORM public.log_audit_write(CASE WHEN p_id IS NULL THEN 'pmo_portfolio_create' ELSE 'pmo_portfolio_update' END, 'portfolio', nid::text, before, after, btrim(p_reason));
   IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
@@ -655,14 +720,19 @@ CREATE OR REPLACE FUNCTION public.pmo_portfolio_member_save(p_portfolio uuid, p_
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE before jsonb;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.pmo_require_portfolio_write(p_portfolio, 'members');
+  -- only an admin.settings editor appoints (or changes) an operator: no self-escalation
+  IF NOT public.pmo_actor_is_portfolio_admin()
+     AND (p_level = 'operator' OR public.pmo_is_portfolio_operator(p_portfolio, p_member)) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only an admin.settings editor may appoint or change a portfolio operator.'));
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF NOT EXISTS (SELECT 1 FROM public.pmo_portfolios pf WHERE pf.id = p_portfolio) THEN PERFORM public.wf_err('not_found'); END IF;
   IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_member) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/user_id', 'unknown', 'No such user.'))));
   END IF;
-  IF p_level NOT IN ('executive', 'pmo', 'delivery') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/level', 'invalid', 'executive, pmo or delivery.'))));
+  IF p_level NOT IN ('executive', 'pmo', 'delivery', 'operator') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/level', 'invalid', 'executive, pmo, delivery or operator.'))));
   END IF;
   before := public.pmo_portfolio_members_json(p_portfolio, public.app_actor());
   INSERT INTO public.pmo_portfolio_members (portfolio_id, user_id, level, created_by) VALUES (p_portfolio, p_member, p_level, public.app_actor())
@@ -675,7 +745,10 @@ CREATE OR REPLACE FUNCTION public.pmo_portfolio_member_remove(p_portfolio uuid, 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE before jsonb;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.pmo_require_portfolio_write(p_portfolio, 'members');
+  IF NOT public.pmo_actor_is_portfolio_admin() AND public.pmo_is_portfolio_operator(p_portfolio, p_member) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only an admin.settings editor may remove a portfolio operator.'));
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF NOT EXISTS (SELECT 1 FROM public.pmo_portfolio_members m WHERE m.portfolio_id = p_portfolio AND m.user_id = p_member) THEN
     PERFORM public.wf_err('not_found');
@@ -688,9 +761,10 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_project_assign_site(p_project uuid, p_site uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE before jsonb;
+DECLARE before jsonb; pf uuid;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
+  SELECT pp.portfolio_id INTO pf FROM public.pmo_portfolio_projects pp WHERE pp.project_id = p_project;
+  PERFORM public.pmo_require_portfolio_write(pf, 'assign_sites');
   PERFORM public.calc_require_reason(p_reason);
   IF NOT EXISTS (SELECT 1 FROM public.projects p WHERE p.id = p_project) THEN PERFORM public.wf_err('not_found'); END IF;
   IF NOT EXISTS (SELECT 1 FROM public.sites s WHERE s.id = p_site) THEN PERFORM public.wf_err('not_found'); END IF;
@@ -702,13 +776,14 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_project_unassign_site(p_site uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE pid uuid; before jsonb;
+DECLARE pid uuid; before jsonb; pf uuid;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT project_id INTO pid FROM public.sites WHERE id = p_site;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF pid IS NULL THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/site_id', 'invalid', 'The site has no project.')))); END IF;
+  SELECT pp.portfolio_id INTO pf FROM public.pmo_portfolio_projects pp WHERE pp.project_id = pid;
+  PERFORM public.pmo_require_portfolio_write(pf, 'assign_sites');
   before := public.pmo_project_json(pid, public.app_actor());
   UPDATE public.sites SET project_id = NULL WHERE id = p_site;
   PERFORM public.log_audit_write('pmo_project_unassign_site', 'project', pid::text, before, public.pmo_project_json(pid, public.app_actor()), btrim(p_reason));
@@ -762,7 +837,7 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['pmo_setting(text)', 'pmo_settings_json()', 'admin_save_pmo_settings(jsonb,text,integer)',
-                           'pmo_member_project_ids(uuid)', 'pmo_can_view_project(uuid,uuid)', 'pmo_project_json(uuid,uuid)',
+                           'pmo_member_project_ids(uuid)', 'pmo_can_view_project(uuid,uuid)', 'pmo_actor_is_portfolio_admin()', 'pmo_is_portfolio_operator(uuid,uuid)', 'pmo_require_portfolio_write(uuid,text)', 'pmo_project_json(uuid,uuid)',
                            'pmo_portfolios_json(uuid)', 'pmo_portfolio_json(uuid,uuid)', 'pmo_projects_json(uuid,uuid)',
                            'pmo_portfolio_members_json(uuid,uuid)', 'pmo_portfolio_sites_json(uuid,uuid)',
                            'pmo_portfolio_rollup(uuid,date,uuid)', 'pmo_project_save(uuid,text,text,text,text,uuid,text,integer)',
@@ -775,7 +850,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY['pmo_setting(text)', 'pmo_settings_json()', 'admin_save_pmo_settings(jsonb,text,integer)',
-                             'pmo_member_project_ids(uuid)', 'pmo_can_view_project(uuid,uuid)', 'pmo_project_json(uuid,uuid)',
+                             'pmo_member_project_ids(uuid)', 'pmo_can_view_project(uuid,uuid)', 'pmo_actor_is_portfolio_admin()', 'pmo_is_portfolio_operator(uuid,uuid)', 'pmo_require_portfolio_write(uuid,text)', 'pmo_project_json(uuid,uuid)',
                              'pmo_portfolios_json(uuid)', 'pmo_portfolio_json(uuid,uuid)', 'pmo_projects_json(uuid,uuid)',
                              'pmo_portfolio_members_json(uuid,uuid)', 'pmo_portfolio_sites_json(uuid,uuid)',
                              'pmo_portfolio_rollup(uuid,date,uuid)', 'pmo_project_save(uuid,text,text,text,text,uuid,text,integer)',
@@ -853,3 +928,142 @@ VALUES ('pmo_portfolio_unification_applied', 'workflow', NULL,
   jsonb_build_object('model', 'projects+pmo_portfolios+pmo_portfolio_projects+pmo_portfolio_members',
     'view', 'pmo_project_membership', 'consumers', jsonb_build_array('report_center','dashboard','pmo','mobile','bi')),
   'Engine unification package C: one project/portfolio/membership model (migration 9643).');
+
+-- One portfolio model (P0 point 1): pmo_portfolios is the survivor. The P-03 tables of
+-- #3488 (project_portfolios / project_portfolio_projects, migration 9343) are converted
+-- to a consumer/adapter: their rows are adopted into pmo_portfolios /
+-- pmo_portfolio_projects (survivor membership wins on conflict, ids preserved when the
+-- code is new), the parallel tables are dropped, and the P-03 names live on as views
+-- over the survivor. The P-03 write doors are re-pointed at the survivor, so the
+-- dashboard list/rollup of #3488 read and write the one model and no parallel source
+-- remains. On a database without #3488 the views and doors are still installed over
+-- the survivor, so a later 9343 finds the adapter already in place (9343 guards its
+-- table creation on this). The FT-02 site grouping of #3096 (portfolios /
+-- portfolio_sites) is operational only and is NOT adopted here: it groups sites, it
+-- never defines a project portfolio.
+DO $$
+BEGIN
+  IF to_regclass('public.project_portfolios') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = 'public.project_portfolios'::regclass AND c.relkind = 'r') THEN
+    INSERT INTO public.pmo_portfolios (id, code, name_en, name_ar, is_default)
+    SELECT old.id, old.code, old.name_en, old.name_ar, (old.code = 'ALL')
+    FROM public.project_portfolios old
+    ON CONFLICT (code) DO NOTHING;
+    IF to_regclass('public.project_portfolio_projects') IS NOT NULL
+       AND EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = 'public.project_portfolio_projects'::regclass AND c.relkind = 'r') THEN
+      INSERT INTO public.pmo_portfolio_projects (portfolio_id, project_id)
+      SELECT pf.id, pp.project_id
+      FROM public.project_portfolio_projects pp
+      JOIN public.project_portfolios old ON old.id = pp.portfolio_id
+      JOIN public.pmo_portfolios pf ON pf.code = old.code
+      ON CONFLICT (project_id) DO NOTHING;
+      DROP TABLE public.project_portfolio_projects;
+    END IF;
+    DROP TABLE public.project_portfolios;
+  END IF;
+END $$;
+CREATE OR REPLACE VIEW public.project_portfolios AS
+SELECT id, code, name_en, name_ar, true AS is_active FROM public.pmo_portfolios;
+CREATE OR REPLACE VIEW public.project_portfolio_projects AS
+SELECT portfolio_id, project_id FROM public.pmo_portfolio_projects;
+COMMENT ON VIEW public.project_portfolios IS 'Adapter over pmo_portfolios (the one portfolio model, migration 9643). Read-only consumer view for the P-03 dashboard; writes go through admin_create_portfolio / pmo_portfolio_save.';
+COMMENT ON VIEW public.project_portfolio_projects IS 'Adapter over pmo_portfolio_projects (the one portfolio model, migration 9643). Read-only consumer view; writes go through admin_assign_project_portfolio / pmo_project_save.';
+DO $$
+BEGIN
+  EXECUTE 'REVOKE ALL ON public.project_portfolios, public.project_portfolio_projects FROM PUBLIC';
+  EXECUTE 'GRANT SELECT ON public.project_portfolios, public.project_portfolio_projects TO pmis_definer';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT SELECT ON public.project_portfolios, public.project_portfolio_projects TO pmis_app';
+    EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.project_portfolios, public.project_portfolio_projects FROM pmis_app';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    EXECUTE 'REVOKE ALL ON public.project_portfolios, public.project_portfolio_projects FROM sham_app';
+  END IF;
+END $$;
+
+-- The P-03 doors of #3488, re-pointed at the survivor (same signatures, validation and
+-- audit actions as migration 9343; the storage is pmo_portfolios now).
+CREATE OR REPLACE FUNCTION public.admin_create_portfolio(p_code text, p_name_en text, p_name_ar text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE code_ text := btrim(coalesce(p_code, '')); name_en_ text := btrim(coalesce(p_name_en, ''));
+        after jsonb; id_ uuid;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF length(code_) < 2 OR length(code_) > 32 OR code_ !~ '^[A-Za-z0-9][A-Za-z0-9 _-]*$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/code', 'invalid', 'code is 2 to 32 characters, letters, digits, spaces, - and _.')));
+  END IF;
+  IF name_en_ = '' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/name_en', 'required', 'name_en is required.')));
+  END IF;
+  INSERT INTO public.pmo_portfolios (code, name_en, name_ar, created_by)
+  VALUES (code_, name_en_, nullif(btrim(coalesce(p_name_ar, '')), ''), public.app_actor())
+  ON CONFLICT (code) DO NOTHING RETURNING id INTO id_;
+  IF id_ IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/code', 'conflict', 'a portfolio with this code already exists.')));
+  END IF;
+  after := jsonb_build_object('id', id_, 'code', code_, 'name_en', name_en_, 'name_ar', nullif(btrim(coalesce(p_name_ar, '')), ''));
+  PERFORM public.log_audit_write('portfolio_create', 'portfolio', code_, NULL, after, btrim(p_reason));
+  RETURN after;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_assign_project_portfolio(p_project_id uuid, p_portfolio_code text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE code_ text := nullif(btrim(coalesce(p_portfolio_code, '')), ''); before jsonb; after jsonb; pf_id uuid;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT EXISTS (SELECT 1 FROM public.projects WHERE id = p_project_id) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/project_id', 'not_found', 'no project with this id.')));
+  END IF;
+  IF code_ IS NOT NULL THEN
+    SELECT id INTO pf_id FROM public.pmo_portfolios WHERE code = code_;
+    IF pf_id IS NULL THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/portfolio_code', 'not_found', 'no portfolio with this code.')));
+    END IF;
+  END IF;
+  SELECT jsonb_build_object('portfolio_code', pf2.code) INTO before
+  FROM public.pmo_portfolio_projects pp JOIN public.pmo_portfolios pf2 ON pf2.id = pp.portfolio_id
+  WHERE pp.project_id = p_project_id;
+  DELETE FROM public.pmo_portfolio_projects WHERE project_id = p_project_id;
+  IF pf_id IS NOT NULL THEN
+    INSERT INTO public.pmo_portfolio_projects (portfolio_id, project_id, created_by)
+    VALUES (pf_id, p_project_id, public.app_actor());
+  END IF;
+  after := jsonb_build_object('portfolio_code', code_);
+  PERFORM public.log_audit_write('portfolio_assign', 'project', p_project_id::text, coalesce(before, jsonb_build_object('portfolio_code', NULL)), after, btrim(p_reason));
+  RETURN jsonb_build_object('project_id', p_project_id, 'portfolio_code', code_);
+END
+$$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['admin_create_portfolio(text,text,text,text)', 'admin_assign_project_portfolio(uuid,text,text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    FOREACH f IN ARRAY ARRAY['admin_create_portfolio(text,text,text,text)', 'admin_assign_project_portfolio(uuid,text,text)'] LOOP
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END LOOP;
+  END IF;
+END $$;
+
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('pmo_portfolio_model_unified', 'workflow', NULL,
+  jsonb_build_object('survivor', 'pmo_portfolios', 'adapter_views', jsonb_build_array('project_portfolios', 'project_portfolio_projects'),
+    'operational_site_grouping', 'portfolios (FT-02, not a project portfolio)'),
+  'One portfolio model: project_portfolios converted to a consumer/adapter over pmo_portfolios (migration 9643).');
+
+-- The adapter views are not reset targets: the survivor tables carry the reset rules.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''project_portfolios''' IN def) > 0 THEN
+    EXECUTE replace(def, ', ''project_portfolios'', ''project_portfolio_projects''', '');
+  END IF;
+END $$;

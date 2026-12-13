@@ -1988,7 +1988,11 @@
     "reconciliation_enabled": "Reconciliation check enabled",
     "strategy_fit_weight": "Strategic fit weight",
     "contracts_freshness_days": "Contractor freshness (days)",
-    "metrics_scope_default": "Metrics default scope"
+    "metrics_scope_default": "Metrics default scope",
+    "portfolio_operator_enabled": "Portfolio operator may manage their own portfolio (off by default)",
+    "portfolio_operator_members": "Portfolio operator may manage members of their own portfolio",
+    "portfolio_operator_projects": "Portfolio operator may assign projects in their own portfolio",
+    "portfolio_operator_sites": "Portfolio operator may assign sites in their own portfolio"
   },
   "settings": {
     "section_data_report-library": "Report library",

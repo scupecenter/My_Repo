@@ -17,6 +17,10 @@ type Draft = {
   fit_weight: number;
   contractor_freshness_days: number;
   scope_default: string;
+  operator_enabled: boolean;
+  operator_can_manage_members: boolean;
+  operator_can_assign_projects: boolean;
+  operator_can_assign_sites: boolean;
 };
 
 export function PmoAdvancedSettings() {
@@ -41,6 +45,10 @@ export function PmoAdvancedSettings() {
       fit_weight: s.strategy.fit_weight,
       contractor_freshness_days: s.contracts.contractor_freshness_days,
       scope_default: s.metrics.scope_default,
+      operator_enabled: s.portfolio?.operator_enabled ?? false,
+      operator_can_manage_members: s.portfolio?.operator_can_manage_members ?? false,
+      operator_can_assign_projects: s.portfolio?.operator_can_assign_projects ?? false,
+      operator_can_assign_sites: s.portfolio?.operator_can_assign_sites ?? false,
     };
   const num = (v: string) => (v === "" ? 0 : Number(v));
   return (
@@ -114,6 +122,24 @@ export function PmoAdvancedSettings() {
           onChange={(e) => setDraft({ ...row, scope_default: e.target.value })}
         />
       </div>
+      {(
+        [
+          ["operator_enabled", "pmo.portfolio_operator_enabled"],
+          ["operator_can_manage_members", "pmo.portfolio_operator_members"],
+          ["operator_can_assign_projects", "pmo.portfolio_operator_projects"],
+          ["operator_can_assign_sites", "pmo.portfolio_operator_sites"],
+        ] as const
+      ).map(([key, label]) => (
+        <label key={key} className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            data-testid={`pmo-${key.replaceAll("_", "-")}`}
+            checked={row[key]}
+            onChange={(e) => setDraft({ ...row, [key]: e.target.checked })}
+          />
+          {t(label)}
+        </label>
+      ))}
       <div>
         <button type="button" className="btn btn-accent" data-testid="pmo-advanced-save" onClick={() => setOpen(true)}>
           {t("common.save")}
@@ -137,6 +163,12 @@ export function PmoAdvancedSettings() {
                 strategy: { fit_weight: row.fit_weight },
                 contracts: { contractor_freshness_days: row.contractor_freshness_days },
                 metrics: { scope_default: row.scope_default },
+                portfolio: {
+                  operator_enabled: row.operator_enabled,
+                  operator_can_manage_members: row.operator_can_manage_members,
+                  operator_can_assign_projects: row.operator_can_assign_projects,
+                  operator_can_assign_sites: row.operator_can_assign_sites,
+                },
               },
             },
             { onSuccess: () => { toast(t("pmo.advanced_saved")); setOpen(false); setDraft(null); } },

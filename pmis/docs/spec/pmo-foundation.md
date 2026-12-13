@@ -20,7 +20,7 @@ settings pages (no code moved).
 
 - **One portfolio model (ق-1).** `#3488` is the portfolio; `#3096` stays
   display-only and is not deleted. Levels are enforced roles
-  (`executive` / `pmo` / `delivery`); `#1325` is the role carrier. Membership
+  (`executive` / `pmo` / `delivery` / `operator`); `#1325` is the role carrier. Membership
   restricts what the dashboard shows, beyond regions.
 - **N projects.** A portfolio holds any number of projects; a project belongs
   to at most one portfolio (`UNIQUE` on `pmo_portfolio_projects.project_id`).
@@ -39,7 +39,7 @@ settings pages (no code moved).
   draft/active/on_hold/terminated/complete, `row_version`).
 - `sites.project_id` FK nullable `ON DELETE SET NULL` + index.
 - `pmo_portfolios`, `pmo_portfolio_projects`, `pmo_portfolio_members`
-  (level executive/pmo/delivery).
+  (level executive/pmo/delivery/operator).
 - View `pmo_portfolio_sites` (portfolio → site membership).
 - Readers `pmo_project_json`, `pmo_portfolios_json`, `pmo_portfolio_json`,
   `pmo_projects_json`, `pmo_portfolio_members_json`,
@@ -119,9 +119,14 @@ existence. Probe upgrades live in PMO-15.
 
 `pmo_benefit_goal_links` (`benefit_id` logical uuid — no FK by design, the
 #3867 precedent; `goal_id` FK `goals(id)` CASCADE; `measurement_source`
-documented; UNIQUE benefit+goal) and `pmo_benefit_reviews`. Until #3864
-(the benefits register) merges, attach/review answer 422
-`validation_failed` with errors code `unmerged_dependency`.
+documented; UNIQUE benefit+goal). Benefit reviews have one home, the
+`benefit_reviews` register of #3864 (with `benefits_realization`): there is no
+`pmo_benefit_reviews` table, `GET /pmo/benefit-reviews` is a read adapter over
+that register and `POST /pmo/benefit-reviews` refuses with code
+`use_benefit_reviews_register`. The attach check reads `register_records`
+(register_key `benefits_realization`, current, non-voided); until #3864 merges
+(no register definition) it answers 422 `unmerged_dependency`, and an unknown
+benefit after that answers 404.
 
 ### 1ح — Contractor validation control (9646)
 
@@ -176,13 +181,16 @@ the expiry / failed-jobs / link-health strip composed in TypeScript by
 ## The settings document
 
 One versioned `pmo.settings` document (`pmo_setting()`,
-`pmo_settings_json()`, `admin_save_pmo_settings()`), eight sections with a
+`pmo_settings_json()`, `admin_save_pmo_settings()`), nine sections with a
 deep merge on save (a partial section save keeps the other fields of that
 section): export (default_format xlsx, notify_on_done off, include_audit
 off), allocation (default_weekly_hours 40, allow_overload off), reports
 (default_scope all, include_unverified off), rounding (deviation_bound 0.01),
 reconciliation (enabled on), strategy (fit_weight 30), contracts
-(contractor_freshness_days 365), metrics (scope_default all).
+(contractor_freshness_days 365), metrics (scope_default all), portfolio (operator_enabled off,
+operator_can_manage_members off, operator_can_assign_projects off,
+operator_can_assign_sites off — the portfolio-operator capabilities, all off
+by default, bilingual in Settings > PMO > Advanced).
 `GET`/`PUT /settings/pmo`, ETag from `version`.
 
 ## API
@@ -211,8 +219,16 @@ reconciliation (enabled on), strategy (fit_weight 30), contracts
 `GET`/`POST /pmo/benefit-goal-links`, `GET`/`POST /pmo/benefit-reviews`,
 `GET /pmo/contractor-check?record_id=`, `GET /pmo/alerts`,
 `GET`/`PUT /settings/pmo`. Reads are gated in SQL by portfolio membership;
-writes need `admin.settings` edit, a reason, and If-Match where the row is
-versioned, and are audited. Error mapping follows `db-errors.ts`
+writes need `admin.settings` edit, or the operator of the own portfolio within
+the portfolio settings (rename own portfolio; members/projects/sites only when
+their setting is on; never another portfolio, never code/default, never
+appointing an operator, never settings), a reason, and If-Match where the row
+is versioned, and are audited. A plain member reads the allowed portfolio,
+project and site details and cannot edit a site record: membership alone
+grants no site write. One portfolio model: `pmo_portfolios` is the survivor;
+the P-03 names `project_portfolios` / `project_portfolio_projects` (#3488) are
+adapter views over it and their write doors write the survivor; the FT-02
+site grouping (#3096) is operational only. Error mapping follows `db-errors.ts`
 (not_found→404, duplicate→409, precondition_failed→412, action_forbidden→403,
 validation_failed→422); the unmerged-dependency case is `validation_failed`
 with an errors item whose code is `unmerged_dependency`.
@@ -245,7 +261,7 @@ no computed row answers 404, like the real API).
   `pmo_strategies`, `pmo_strategy_goals`, `pmo_metric_definitions`; DELETE
   (part `sites`) `projects`, `pmo_portfolio_projects`,
   `pmo_rebalance_runs/items`, `pmo_terminations/steps`,
-  `pmo_metric_values`, `pmo_benefit_goal_links`, `pmo_benefit_reviews`.
+  `pmo_metric_values`, `pmo_benefit_goal_links`.
 
 ## Tests
 
@@ -253,7 +269,9 @@ no computed row answers 404, like the real API).
   portfolio + three projects, F-03 member/outsider filter, rollup, 11 metric
   definitions, metrics compute + value read, reconciliation, region
   drill-down (`return_to: '/pmo'`), strategic fit (goal + key result 5/10 →
-  score 0.5, weight 30), benefit link 422 `unmerged_dependency`, contractor
+  score 0.5, weight 30), benefit link check against the benefits register,
+  benefit-review adapter/refusal, adapter-view kinds, operator own-portfolio
+  permission within the settings, plain-member read-only site record, contractor
   check on an unknown record, termination pipeline + rerun (status `blocked`),
   alerts (`budget: 'unavailable'`), non-admin write 403, stale If-Match 412,
   short reason 422.
@@ -292,7 +310,7 @@ no computed row answers 404, like the real API).
 - **One project/portfolio model (9643):** `projects` (with `project_type`,
   `region_id`), `pmo_portfolios` (exactly one default), 
   `pmo_portfolio_projects` (a project in exactly one portfolio),
-  `pmo_portfolio_members` (level executive/pmo/delivery). The
+  `pmo_portfolio_members` (level executive/pmo/delivery/operator). The
   `pmo_project_membership` view is the top-down relation every consumer uses.
   Package D note: #3916 membership reads/writes these tables; no second
   membership table may be introduced.

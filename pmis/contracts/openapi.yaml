@@ -45285,7 +45285,7 @@ components:
             properties:
               user_id: {type: string, format: uuid}
               display_name: {type: string}
-              level: {type: string, enum: [executive, pmo, delivery]}
+              level: {type: string, enum: [executive, pmo, delivery, operator]}
               created_at: {type: string, format: date-time}
     PmoPortfolioSites:
       type: object
@@ -45601,7 +45601,7 @@ components:
           items: {type: string, format: uuid}
     PmoSettings:
       type: object
-      required: [version, export, allocation, reports, rounding, reconciliation, strategy, contracts, metrics, updated_at, updated_by]
+      required: [version, export, allocation, reports, rounding, reconciliation, strategy, contracts, metrics, portfolio, updated_at, updated_by]
       properties:
         version: {type: integer}
         export:
@@ -45648,6 +45648,14 @@ components:
           required: [scope_default]
           properties:
             scope_default: {type: string}
+        portfolio:
+          type: object
+          required: [operator_enabled, operator_can_manage_members, operator_can_assign_projects, operator_can_assign_sites]
+          properties:
+            operator_enabled: {type: boolean}
+            operator_can_manage_members: {type: boolean}
+            operator_can_assign_projects: {type: boolean}
+            operator_can_assign_sites: {type: boolean}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: {type: [string, 'null'], format: uuid}
     PmoPortfolioInput:
@@ -45812,6 +45820,14 @@ components:
           additionalProperties: false
           properties:
             scope_default: {type: string, minLength: 1, maxLength: 100}
+        portfolio:
+          type: object
+          additionalProperties: false
+          properties:
+            operator_enabled: {type: boolean}
+            operator_can_manage_members: {type: boolean}
+            operator_can_assign_projects: {type: boolean}
+            operator_can_assign_sites: {type: boolean}
     Goals:
       type: object
       required: [version, goals, catalogue, updated_at, updated_by]

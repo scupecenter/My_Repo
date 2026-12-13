@@ -35,12 +35,12 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     const mkMember = async (region: number): Promise<{ entry: Actor; site: Site }> => {
       const entry = await actor(app, db, {
         level: "entry",
-        grants: [["gecol", "view"], ["gecol", "create"], ["gecol", "edit"], ["dashboard", "view"]],
+        grants: [["grid_power", "view"], ["grid_power", "create"], ["grid_power", "edit"], ["dashboard", "view"]],
         regions: [region],
         modules: null,
       });
       const site = await makeSite(db, region, { prefix: "PMO" });
-      await db.query("UPDATE sites SET scope_gecol_power = 'yes', scope_hlc_fiber = 'yes' WHERE id = $1", [site.id]);
+      // grid_power / optical_fiber scope flags are not needed by the portfolio model; no legacy scope columns are touched here.
       return { entry, site };
     };
     const a = await mkMember(7);
@@ -180,15 +180,41 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect(Number(fit.body.score)).toBe(0.5);
     expect(fit.body.goals).toHaveLength(1);
 
-    // the benefit-to-goal link waits on the benefits register of #3864: unmerged dependency, not a guess
+    // the benefit-to-goal link checks the benefits_realization register of #3864: unmerged
+    // dependency while that register is absent, not_found for an unknown benefit once it exists
     const bad = await admin.api.call("post", "/pmo/benefit-goal-links", {
       reason: REASON,
       benefit_id: "11111111-1111-4111-8111-111111111111",
       goal_id: goalId,
       measurement_source: "benefits register",
     });
-    expect(bad.status).toBe(422);
-    expect(JSON.stringify(bad.body)).toContain("unmerged_dependency");
+    const hasBenefitsRegister = (await db.query(
+      "SELECT EXISTS (SELECT 1 FROM register_definitions WHERE register_key = 'benefits_realization') AS ok")).rows[0].ok;
+    if (hasBenefitsRegister) {
+      expect(bad.status).toBe(404);
+    } else {
+      expect(bad.status).toBe(422);
+      expect(JSON.stringify(bad.body)).toContain("unmerged_dependency");
+    }
+    // benefit reviews have one home (the benefit_reviews register): no parallel table,
+    // the read is an adapter over that register and the write door refuses toward it
+    expect((await db.query("SELECT to_regclass('public.pmo_benefit_reviews') AS r")).rows[0].r).toBeNull();
+    const reviews = await admin.api.call("get", "/pmo/benefit-reviews?benefit_id=11111111-1111-4111-8111-111111111111");
+    expect(reviews.status).toBe(200);
+    expect(reviews.body).toMatchObject({ source: "benefit_reviews", reviews: [] });
+    const reviewWrite = await admin.api.call("post", "/pmo/benefit-reviews", {
+      reason: REASON, benefit_id: "11111111-1111-4111-8111-111111111111",
+      realized_value: 1, outcome: "on track",
+    });
+    expect(reviewWrite.status).toBe(422);
+    expect(JSON.stringify(reviewWrite.body)).toContain("use_benefit_reviews_register");
+    // one portfolio model: the P-03 names are adapter views over pmo_portfolios, never tables
+    const kinds = (await db.query(
+      `SELECT relname, relkind FROM pg_class WHERE oid IN ('public.project_portfolios'::regclass, 'public.project_portfolio_projects'::regclass) ORDER BY relname`)).rows;
+    expect(kinds).toEqual([
+      { relname: "project_portfolio_projects", relkind: "v" },
+      { relname: "project_portfolios", relkind: "v" },
+    ]);
 
     // the contractor validation control: an unknown record is not valid
     const check = await admin.api.call("get", "/pmo/contractor-check?record_id=22222222-2222-4222-8222-222222222222");
@@ -221,5 +247,85 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect(cur.status).toBe(200);
     expect((await admin.api.call("put", `/pmo/projects/${p1}`, { reason: REASON, code: "PRJ-1", name_en: "First project", status: "active" }, { "If-Match": '"999"' })).status).toBe(412);
     expect(codesOf((await admin.api.call("put", `/pmo/projects/${p1}`, { reason: "x", code: "PRJ-1", name_en: "First project", status: "active" }, { "If-Match": cur.headers.etag as string })).body)).toContain("/reason:min_length");
+  });
+
+  it("portfolio operator manages only the own portfolio within the settings; a plain member reads and cannot edit site records", async () => {
+    const admin = await plainAdmin(app, db);
+    const mk = async () =>
+      actor(app, db, {
+        level: "entry",
+        grants: [["grid_power", "view"], ["dashboard", "view"], ["sites", "view"]],
+        regions: [7],
+        modules: null,
+      });
+    const operator = await mk();
+    const member = await mk();
+    const site = await makeSite(db, 7, { prefix: "PMOOP" });
+
+    const pfA = await admin.api.call("post", "/pmo/portfolios", { reason: REASON, code: "P-OP-A", name_en: "Operator portfolio" });
+    expect(pfA.status).toBe(201);
+    const pfB = await admin.api.call("post", "/pmo/portfolios", { reason: REASON, code: "P-OP-B", name_en: "Other portfolio" });
+    expect(pfB.status).toBe(201);
+    const proj = await admin.api.call("post", "/pmo/projects", { reason: REASON, code: "PRJ-OP", name_en: "Operator project", status: "active", portfolio_id: pfA.body.id });
+    expect(proj.status).toBe(201);
+    expect((await admin.api.call("post", `/pmo/portfolios/${pfA.body.id}/members`, { reason: REASON, user_id: operator.user.id, level: "operator" })).status).toBe(201);
+    expect((await admin.api.call("post", `/pmo/portfolios/${pfA.body.id}/members`, { reason: REASON, user_id: member.user.id, level: "delivery" })).status).toBe(201);
+
+    // off by default: the operator cannot write yet, and never holds admin.settings
+    const initial = await admin.api.call("get", "/settings/pmo");
+    const off = await admin.api.call("put", "/settings/pmo", {
+      reason: REASON,
+      portfolio: { operator_enabled: false, operator_can_manage_members: false, operator_can_assign_projects: false, operator_can_assign_sites: false },
+    }, { "If-Match": `"${initial.body.version}"` });
+    expect(off.status).toBe(200);
+    expect(off.body.portfolio).toMatchObject({ operator_enabled: false });
+    const before = off;
+    const denied = await operator.api.call("put", `/pmo/portfolios/${pfA.body.id}`,
+      { reason: REASON, code: "P-OP-A", name_en: "Renamed by operator" }, { "If-Match": '"1"' });
+    expect(denied.status).toBe(403);
+
+    const enabled = await admin.api.call("put", "/settings/pmo", {
+      reason: REASON,
+      portfolio: { operator_enabled: true, operator_can_manage_members: true, operator_can_assign_projects: true, operator_can_assign_sites: true },
+    }, { "If-Match": `"${before.body.version}"` });
+    expect(enabled.status).toBe(200);
+    expect(enabled.body.portfolio.operator_enabled).toBe(true);
+
+    // own portfolio only: rename works, code/default changes and the other portfolio do not
+    const renamed = await operator.api.call("put", `/pmo/portfolios/${pfA.body.id}`,
+      { reason: REASON, code: "P-OP-A", name_en: "Renamed by operator", name_ar: "محفظة المشغّل" }, { "If-Match": '"1"' });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.name_en).toBe("Renamed by operator");
+    expect((await operator.api.call("put", `/pmo/portfolios/${pfA.body.id}`,
+      { reason: REASON, code: "P-OP-X", name_en: "Renamed by operator" }, { "If-Match": `"${renamed.body.row_version}"` })).status).toBe(403);
+    expect((await operator.api.call("put", `/pmo/portfolios/${pfB.body.id}`,
+      { reason: REASON, code: "P-OP-B", name_en: "Hijacked" }, { "If-Match": '"1"' })).status).toBe(403);
+    expect((await operator.api.call("post", "/pmo/portfolios", { reason: REASON, code: "P-OP-C", name_en: "Nope" })).status).toBe(403);
+    const settingsNow = await admin.api.call("get", "/settings/pmo");
+    expect((await operator.api.call("put", "/settings/pmo", { reason: REASON, portfolio: { operator_enabled: false } },
+      { "If-Match": `"${settingsNow.body.version}"` })).status).toBe(403);
+
+    // members: the operator manages plain members, never appoints another operator
+    const extra = await mk();
+    expect((await operator.api.call("post", `/pmo/portfolios/${pfA.body.id}/members`, { reason: REASON, user_id: extra.user.id, level: "delivery" })).status).toBe(201);
+    expect((await operator.api.call("post", `/pmo/portfolios/${pfA.body.id}/members`, { reason: REASON, user_id: extra.user.id, level: "operator" })).status).toBe(403);
+    expect((await operator.api.call("post", `/pmo/portfolios/${pfA.body.id}/members/remove`, { reason: REASON, user_id: operator.user.id })).status).toBe(403);
+
+    // sites: the operator assigns a site inside the own portfolio
+    expect((await operator.api.call("post", `/pmo/projects/${proj.body.id}/sites`, { reason: REASON, site_id: site.id })).status).toBe(201);
+
+    // a plain member reads the allowed details and cannot edit the portfolio or a site record
+    expect((await member.api.call("get", `/pmo/portfolios/${pfA.body.id}`)).status).toBe(200);
+    expect((await member.api.call("get", `/pmo/portfolios/${pfA.body.id}/projects`)).status).toBe(200);
+    expect((await member.api.call("get", `/pmo/portfolios/${pfA.body.id}/sites`)).status).toBe(200);
+    expect((await member.api.call("get", `/pmo/projects/${proj.body.id}`)).status).toBe(200);
+    expect((await member.api.call("put", `/pmo/portfolios/${pfA.body.id}`,
+      { reason: REASON, code: "P-OP-A", name_en: "Member rename" }, { "If-Match": `"${renamed.body.row_version}"` })).status).toBe(403);
+    expect((await member.api.call("post", `/pmo/projects/${proj.body.id}/sites/remove`, { reason: REASON, site_id: site.id })).status).toBe(403);
+    const siteDetail = await member.api.call("get", `/sites/${site.id}`);
+    expect(siteDetail.status).toBe(200);
+    const siteEdit = await member.api.call("patch", `/sites/${site.id}`,
+      { custom: { near_airport: true }, reason: REASON }, { "If-Match": siteDetail.headers.etag as string });
+    expect(siteEdit.status).toBe(403);
   });
 });

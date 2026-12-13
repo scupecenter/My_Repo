@@ -112,6 +112,7 @@ type PmoSettingsBody = {
   strategy?: { fit_weight?: number };
   contracts?: { contractor_freshness_days?: number };
   metrics?: { scope_default?: string };
+  portfolio?: { operator_enabled?: boolean; operator_can_manage_members?: boolean; operator_can_assign_projects?: boolean; operator_can_assign_sites?: boolean };
 };
 
 export function useSavePmoSettings() {

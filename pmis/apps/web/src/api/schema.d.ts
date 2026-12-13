@@ -33394,7 +33394,7 @@ export interface components {
                 user_id: string;
                 display_name: string;
                 /** @enum {string} */
-                level: "executive" | "pmo" | "delivery";
+                level: "executive" | "pmo" | "delivery" | "operator";
                 /** Format: date-time */
                 created_at: string;
             }[];
@@ -33675,6 +33675,12 @@ export interface components {
             metrics: {
                 scope_default: string;
             };
+            portfolio: {
+                operator_enabled: boolean;
+                operator_can_manage_members: boolean;
+                operator_can_assign_projects: boolean;
+                operator_can_assign_sites: boolean;
+            };
             /** Format: date-time */
             updated_at: string | null;
             updated_by: string | null;
@@ -33784,6 +33790,12 @@ export interface components {
             };
             metrics?: {
                 scope_default?: string;
+            };
+            portfolio?: {
+                operator_enabled?: boolean;
+                operator_can_manage_members?: boolean;
+                operator_can_assign_projects?: boolean;
+                operator_can_assign_sites?: boolean;
             };
         };
         Goals: {

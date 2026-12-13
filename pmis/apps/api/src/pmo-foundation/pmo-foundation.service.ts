@@ -35,8 +35,10 @@ const regionIdSchema = z.number().int().min(1).max(99);
  * validation control and the PMO alerts.
  *
  * Reads are gated in SQL by portfolio membership (decision Q-1): a caller sees only the portfolios they belong to,
- * a System Admin sees every portfolio. Writes need admin.settings edit, a reason and If-Match where the row is
- * versioned, and are audited by the definer functions. The database checks the rules again.
+ * a System Admin sees every portfolio. Writes need admin.settings edit, or the operator of the own portfolio
+ * within the portfolio settings (off by default), a reason and If-Match where the row is versioned, and are
+ * audited by the definer functions. The database checks the rules again; a plain portfolio member is
+ * read-only and membership alone never grants editing a site record.
  */
 @Injectable()
 export class PmoFoundationService {
@@ -244,7 +246,7 @@ export class PmoFoundationService {
     );
   }
 
-  /** GET /pmo/benefit-reviews?benefit_id= */
+  /** GET /pmo/benefit-reviews?benefit_id= : read adapter over the benefit_reviews register (#3864), the one review home. */
   async benefitReviews(auth: AuthContext, benefitId: unknown) {
     await this.access.requireModuleView(auth, "dashboard");
     return this.one<Record<string, unknown>>(
@@ -280,8 +282,8 @@ export class PmoFoundationService {
    * serves only the pmo.settings sections, with version as its ETag version.
    */
   private pmoSettingsView(j: Record<string, unknown>): Record<string, unknown> {
-    const { version, export: exp, allocation, reports, rounding, reconciliation, strategy, contracts, metrics, updated_at, updated_by } = j;
-    return { version, export: exp, allocation, reports, rounding, reconciliation, strategy, contracts, metrics, updated_at, updated_by };
+    const { version, export: exp, allocation, reports, rounding, reconciliation, strategy, contracts, metrics, portfolio, updated_at, updated_by } = j;
+    return { version, export: exp, allocation, reports, rounding, reconciliation, strategy, contracts, metrics, portfolio, updated_at, updated_by };
   }
 
   /** GET /settings/pmo */
@@ -317,7 +319,7 @@ export class PmoFoundationService {
 
   /** PUT /pmo/portfolios/:id */
   async updatePortfolio(_auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
+    // admin.settings, or the own-portfolio operator within the portfolio settings: the SQL door decides
     const version = parseIfMatch(ifMatch);
     const b = parse(portfolioPutSchema, raw);
     return this.one<Record<string, unknown>>(
@@ -328,7 +330,7 @@ export class PmoFoundationService {
 
   /** POST /pmo/portfolios/:id/members */
   async savePortfolioMember(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
+    // admin.settings, or the own-portfolio operator within the portfolio settings: the SQL door decides
     const b = parse(portfolioMemberSchema, raw);
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
@@ -338,7 +340,7 @@ export class PmoFoundationService {
 
   /** POST /pmo/portfolios/:id/members/remove */
   async removePortfolioMember(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
+    // admin.settings, or the own-portfolio operator within the portfolio settings: the SQL door decides
     const b = parse(portfolioMemberRemoveSchema, raw);
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
@@ -348,7 +350,7 @@ export class PmoFoundationService {
 
   /** POST /pmo/projects */
   async createProject(_auth: AuthContext, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
+    // admin.settings, or the own-portfolio operator within the portfolio settings: the SQL door decides
     const b = parse(projectCreateSchema, raw);
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
@@ -358,7 +360,7 @@ export class PmoFoundationService {
 
   /** PUT /pmo/projects/:id */
   async updateProject(_auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
+    // admin.settings, or the own-portfolio operator within the portfolio settings: the SQL door decides
     const version = parseIfMatch(ifMatch);
     const b = parse(projectPutSchema, raw);
     return this.one<Record<string, unknown>>(
@@ -369,7 +371,7 @@ export class PmoFoundationService {
 
   /** POST /pmo/projects/:id/sites */
   async assignProjectSite(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
+    // admin.settings, or the own-portfolio operator within the portfolio settings: the SQL door decides
     const b = parse(projectSiteSchema, raw);
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
@@ -379,7 +381,7 @@ export class PmoFoundationService {
 
   /** POST /pmo/projects/:id/sites/remove */
   async unassignProjectSite(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
+    // admin.settings, or the own-portfolio operator within the portfolio settings: the SQL door decides
     const b = parse(projectSiteSchema, raw);
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
@@ -468,7 +470,7 @@ export class PmoFoundationService {
     );
   }
 
-  /** POST /pmo/benefit-reviews */
+  /** POST /pmo/benefit-reviews: neutralized; reviews are written only in the benefit_reviews register (#3864), the SQL door refuses and points there. */
   async saveBenefitReview(_auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(benefitReviewSchema, raw);

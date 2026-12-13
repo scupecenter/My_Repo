@@ -794,7 +794,7 @@ model Site {
 
 // PMO foundation (migrations 9643-9646, bundle J-1): one portfolio model over the unified Project
 // model above, with enforced membership levels, the strategic layer over the goals object of
-// migration 4245, the shared metrics dictionary, and the benefit-to-goal links with their reviews.
+// migration 4245, the shared metrics dictionary, and the benefit-to-goal links (benefit reviews live in the benefit_reviews register, no parallel table).
 // The pmo_* tables are RLS-closed; reads and writes go only through the SECURITY DEFINER functions
 // of the same migrations (owner pmis_definer).
 model PmoPortfolio {
@@ -832,7 +832,7 @@ model PmoPortfolioProject {
 model PmoPortfolioMember {
   portfolio_id String   @db.Uuid
   user_id      String   @db.Uuid
-  level        String // executive | pmo | delivery (enforced: membership restricts what the dashboard shows)
+  level        String // executive | pmo | delivery | operator (operator manages the own portfolio only, within the portfolio settings)
   created_by   String?  @db.Uuid
   created_at   DateTime @default(now()) @db.Timestamptz(6)
 
@@ -982,19 +982,6 @@ model PmoBenefitGoalLink {
   @@index([benefit_id])
   @@index([goal_id])
   @@map("pmo_benefit_goal_links")
-}
-
-model PmoBenefitReview {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  benefit_id       String   @db.Uuid // logical reference to the benefits register of #3864 (no FK by design)
-  realized_value   Decimal
-  outcome          String
-  next_review_date DateTime? @db.Date
-  reviewed_by      String?  @db.Uuid
-  created_at       DateTime @default(now()) @db.Timestamptz(6)
-
-  @@index([benefit_id])
-  @@map("pmo_benefit_reviews")
 }
 
 // ============================================================================

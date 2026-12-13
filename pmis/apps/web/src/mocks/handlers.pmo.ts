@@ -52,6 +52,7 @@ let pmoSettings = {
   strategy: { fit_weight: 30 },
   contracts: { contractor_freshness_days: 365 },
   metrics: { scope_default: "all" },
+  portfolio: { operator_enabled: false, operator_can_manage_members: false, operator_can_assign_projects: false, operator_can_assign_sites: false },
   updated_at: null as string | null,
   updated_by: null as string | null,
 };
@@ -148,7 +149,7 @@ export const pmoHandlers = [
     if (request.headers.get("If-Match") !== `"${pmoSettings.version}"`) return problem(412, "precondition_failed", "Changed by someone else; reload");
     const b = (await request.json()) as { reason?: string } & Record<string, Record<string, unknown>>;
     if (!b.reason || b.reason.trim().length < 3) return problem(422, "validation_failed", "A reason is required");
-    for (const section of ["export", "allocation", "reports", "rounding", "reconciliation", "strategy", "contracts", "metrics"] as const) {
+    for (const section of ["export", "allocation", "reports", "rounding", "reconciliation", "strategy", "contracts", "metrics", "portfolio"] as const) {
       if (b[section]) pmoSettings = { ...pmoSettings, [section]: { ...pmoSettings[section], ...b[section] } };
     }
     pmoSettings = { ...pmoSettings, version: pmoSettings.version + 1, updated_at: "2026-12-11T10:00:00.000Z" };

@@ -56,7 +56,7 @@ export const portfolioMemberSchema = z
   .object({
     reason,
     user_id: uuidSchema,
-    level: z.enum(["executive", "pmo", "delivery"]),
+    level: z.enum(["executive", "pmo", "delivery", "operator"]),
   })
   .strict();
 
@@ -187,6 +187,12 @@ export const pmoSettingsPutSchema = z
     }),
     metrics: pmoSettingsSection({
       scope_default: z.string().trim().min(1).max(100),
+    }),
+    portfolio: pmoSettingsSection({
+      operator_enabled: z.boolean(),
+      operator_can_manage_members: z.boolean(),
+      operator_can_assign_projects: z.boolean(),
+      operator_can_assign_sites: z.boolean(),
     }),
   })
   .strict();

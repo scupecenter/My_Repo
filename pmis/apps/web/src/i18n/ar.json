@@ -1988,7 +1988,11 @@
     "reconciliation_enabled": "تفعيل فحص المطابقة",
     "strategy_fit_weight": "وزن الملاءمة الاستراتيجية",
     "contracts_freshness_days": "حداثة بيانات المقاول (بالأيام)",
-    "metrics_scope_default": "النطاق الافتراضي للمقاييس"
+    "metrics_scope_default": "النطاق الافتراضي للمقاييس",
+    "portfolio_operator_enabled": "يجوز لمشغّل المحفظة إدارة محفظته فقط (مغلق افتراضيًا)",
+    "portfolio_operator_members": "يجوز لمشغّل المحفظة إدارة أعضاء محفظته",
+    "portfolio_operator_projects": "يجوز لمشغّل المحفظة إسناد المشاريع في محفظته",
+    "portfolio_operator_sites": "يجوز لمشغّل المحفظة إسناد المواقع في محفظته"
   },
   "settings": {
     "section_data_report-library": "مكتبة التقارير",
