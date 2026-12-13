@@ -34,13 +34,14 @@ registry/tree mismatches all fail).
 
 | Number | Migration | Owner |
 | --- | --- | --- |
+| 9610 | ai_stack_force_rls | main |
 | 9611 | no_site_caps | main |
 | 9612 | pmo_demand_intake_scoring | #3863 |
 | 9613 | pmo07_finance | #3872 |
 | 9614 | pmo_integration_wiring | #3875 |
 | 9620 | task_due_reminder | #3885 (keeper) |
 | 9623 | notification_matrix_all_channels | #3889 |
-| 9624 | notification_transport_settings | #3889 |
+| 9624 | prefill_from_last_seed | main |
 | 9626 | outbound_test_whatsapp_template | #2819 |
 | 9627 | custom_channel_dispatch | #2819 |
 | 9628 | benefits_realization | #3864 (keeper) |
@@ -55,7 +56,7 @@ registry/tree mismatches all fail).
 | 9644 | pmo_strategy | #3913 (keeper) |
 | 9645 | pmo_metrics | #3913 |
 | 9646 | pmo_benefits_contractor_alerts | #3913 |
-| 9647 | pmo_allocation | #3868 (keeper) |
+| 9647 | pmo_telecom_metrics | #3913 (merged; #3868 allocation renumbers) |
 | 9648 | pmo_wbs_scheduling | #3873 |
 | 9649 | pmo_reports | #3874 (after #3913) |
 | 9650 | sms_channel_providers | #3888 |
@@ -63,6 +64,10 @@ registry/tree mismatches all fail).
 | 9652 | notification_quiet_digest_escalation | #2819 |
 | 9653 | settings_registry_keys | #3907 |
 | 9654 | settings_registry_remaining_keys | #3907 |
+| 9655 | main_constants_registry | main |
+| 9656 | code_integrity | main |
+| 9657 | settings_registry_main_keys | main |
+| 9658 | settings_registry_automation_keys | main |
 | 9661 | installer_upgrade_rollback | #3912 |
 | 9662 | license_activation | #3912 |
 | 9663 | setup_wizard | #3912 |
@@ -77,6 +82,7 @@ registry/tree mismatches all fail).
 | 9675 | pmo_demand_threshold | #3916 |
 | 9676 | pmo_approval_areas | #3916 |
 | 9677 | pmo_path_settings | #3916 (canonical PMO settings doors) |
+| 9678 | pmo_benefit_reviews_due | #3916 |
 | 9680 | baseline_writer_cutoff | #3914 |
 | 9681 | baseline_cost_match_evm | #3914 |
 | 9682 | financial_periods | #3914 |
@@ -94,7 +100,9 @@ registry/tree mismatches all fail).
 | 9697 | pmo_stakeholders | #3915 |
 | 9698 | pmo_audit_packages | #3915 |
 | 9699 | pmo_roadmap_lessons_benefits_portal | #3915 |
+| 9732 | connect_mobile | main |
 | 9780 | integration_field_ownership | #3862 |
+| 9787 | deliverables_acceptance_document | main |
 | 9793 | integration_silence_enforcement | #3862 |
 | 9794 | pmo_cross_project_risk | #3869 |
 | 9795 | pmo_stage_gates | #3871 |
@@ -119,8 +127,12 @@ registry/tree mismatches all fail).
 | 9935 | license_entitlements_support | #3912 (renumbered from 9927, construction_pack #3867 keeper) |
 | 9936 | construction_registers | #3335 (renumbered from 9928, pmo_content_library #4011 keeper) |
 | 9937 | ai_ask_settings | #3799 (renumbered from 9929, benefit_owner_after_closure #3864 keeper) |
+| 9887 | pmo_demand_registry_isolation | #3863 |
+| 10260 | report_folders_tags | main |
+| 10261 | report_templates | main |
 | 10281 | report_instant_alerts | #3942 (after #3989, the one report_alert_hits definition) |
 | 10320 | report_alert_conditions | #3927 (after #3989) |
+| 10800 | password_reset_min_timing | main |
 | 10860 | client_setup | #4024 (before #4025) |
 | 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
 | 10930 | governance_automations | #3471 |
