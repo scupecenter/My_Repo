@@ -554,7 +554,8 @@ void PASSWORD;
 /** Migration 9184: the Audit Log keeps a live window; older rows move to an archive table (never deleted) and the chain still verifies. Last in the file: it archives rows. */
 describe('audit log archive (9184)', () => {
   it('the setting defaults to 12 months, is bounded 12 to 120, and shortening needs a step-up', async () => {
-    const { api } = await adminApi(app, db);
+    const admin = await makeAdmin(db);
+    const api = await loggedIn(app, admin); // a fresh session: no step-up yet
     const cur = await api.call('get', '/settings/log-retention');
     expect(cur.body.audit_log_months).toBe(12);
     expect(cur.body.audit_log_days).toBe(365);
@@ -565,7 +566,7 @@ describe('audit log archive (9184)', () => {
     expect(raised.status).toBe(200);
     expect(raised.body.audit_log_months).toBe(24);
     expect((await lastAudit('log_audit_retention_set')).after.months).toBe(24);
-    expect((await put(12)).status).toBe(403); // shortening: step-up required, none done
+    expect((await put(12)).status).toBe(401); // shortening: step-up required, none done
     await db.query(`UPDATE settings SET value = '{"months": 12}'::jsonb WHERE key = 'logs.audit_retention'`);
   });
 
@@ -587,7 +588,7 @@ describe('audit log archive (9184)', () => {
     const arch = (await db.query('SELECT count(*)::int AS n, count(archived_at)::int AS a FROM audit_log_archive')).rows[0];
     expect(arch).toEqual({ n: archBefore + live, a: archBefore + live });
     expect((await db.query('SELECT count(*)::int AS n FROM audit_log_chain')).rows[0].n).toBe(keepSeq);
-    expect((await db.query(`SELECT purged_through FROM log_chain_heads WHERE log = 'audit'`)).rows[0].purged_through).toBeGreaterThan(0);
+    expect(Number((await db.query(`SELECT purged_through FROM log_chain_heads WHERE log = 'audit'`)).rows[0].purged_through)).toBeGreaterThan(0);
     // a second run moves nothing; new rows land in the live table and the chain verifies from the anchor
     expect(Number((await db.query(`SELECT log_archive_audit_log_before(now() + interval '1 minute') AS n`)).rows[0].n)).toBe(0);
     await api.call('post', '/departments', { code: `a${uid()}`.slice(0, 30), name_en: 'Archive probe', reason: 'archive test' });
