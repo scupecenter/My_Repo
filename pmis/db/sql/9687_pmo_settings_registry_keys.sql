@@ -1,7 +1,7 @@
--- 9669_pmo_settings_registry_keys (contract 0.15.9669): the PMO settings keys registered in
+-- 9687_pmo_settings_registry_keys (contract 0.15.9687): the PMO settings keys registered in
 -- the central registry, and the programme-consistency check in pmo_project_save made safe when
 -- the programme tables do not exist yet.
--- Mirror: db/sql/9669_pmo_settings_registry_keys.sql (kept byte-identical).
+-- Mirror: db/sql/9687_pmo_settings_registry_keys.sql (kept byte-identical).
 --
 -- The PMO foundation carrier seeds pmo.settings (9643) and pmo.telecom_metrics (9647) while the
 -- central settings registry (9639-9659) does not declare them, so the completeness check flags
@@ -21,9 +21,9 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('pmo.settings', 'pmo', 'object', '{"version":0,"export":{"default_format":"xlsx","notify_on_done":false,"include_audit":false},"allocation":{"default_weekly_hours":40,"allow_overload":false},"reports":{"default_scope":"all","include_unverified":false},"rounding":{"deviation_bound":0.01},"reconciliation":{"enabled":true},"strategy":{"fit_weight":30},"contracts":{"contractor_freshness_days":365},"metrics":{"scope_default":"all"},"portfolio":{"operator_enabled":false,"operator_can_manage_members":false,"operator_can_assign_projects":false,"operator_can_assign_sites":false}}'::jsonb, 'admin_save_pmo_settings', '/settings/pmo', 'PMO settings document (migration 9643): export, allocation, reports, rounding, reconciliation, strategy, contracts, metrics and portfolio operator switches. Every behaviour switch is off by default.',
-   'settings registry PMO keys (9669): key seeded by the PMO foundation carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["version","export","allocation","reports","rounding","reconciliation","strategy","contracts","metrics","portfolio"]}'::jsonb, '{"control":"json","section":"pmo","label_en":"PMO settings","label_ar":"إعدادات مكتب إدارة المشاريع","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/pmo","en":"PMO settings screen","ar":"شاشة إعدادات مكتب إدارة المشاريع"}]'::jsonb),
+   'settings registry PMO keys (9687): key seeded by the PMO foundation carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["version","export","allocation","reports","rounding","reconciliation","strategy","contracts","metrics","portfolio"]}'::jsonb, '{"control":"json","section":"pmo","label_en":"PMO settings","label_ar":"إعدادات مكتب إدارة المشاريع","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/pmo","en":"PMO settings screen","ar":"شاشة إعدادات مكتب إدارة المشاريع"}]'::jsonb),
   ('pmo.telecom_metrics', 'pmo', 'object', '{"enabled":false,"forecast_horizon_weeks":4,"trailing_rate_weeks":4,"show_not_recomputable":true}'::jsonb, 'admin_save_setting', '/settings/registry', 'Telecom metrics dictionary surface (migration 9647): forecast horizon and trailing-rate window. Off by default.',
-   'settings registry PMO keys (9669): key seeded by the PMO foundation carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["enabled","forecast_horizon_weeks","trailing_rate_weeks","show_not_recomputable"]}'::jsonb, '{"control":"json","section":"pmo","label_en":"Telecom metrics","label_ar":"مقاييس الاتصالات","order":101}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/registry","en":"Settings registry screen","ar":"شاشة سجل الإعدادات"}]'::jsonb)
+   'settings registry PMO keys (9687): key seeded by the PMO foundation carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["enabled","forecast_horizon_weeks","trailing_rate_weeks","show_not_recomputable"]}'::jsonb, '{"control":"json","section":"pmo","label_en":"Telecom metrics","label_ar":"مقاييس الاتصالات","order":101}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/registry","en":"Settings registry screen","ar":"شاشة سجل الإعدادات"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.pmo_project_save(p_id uuid, p_code text, p_name_en text, p_name_ar text, p_status text, p_portfolio_id uuid, p_reason text, p_version integer) RETURNS jsonb
@@ -104,5 +104,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_settings_registry_keys_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 9669, 'registered', 2),
-        'The PMO settings keys registered in the central registry and the programme check made dynamic (migration 9669, contract 0.15.9669).');
+        jsonb_build_object('migration', 9687, 'registered', 2),
+        'The PMO settings keys registered in the central registry and the programme check made dynamic (migration 9687, contract 0.15.9687).');
