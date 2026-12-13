@@ -82,6 +82,11 @@ import { Studio } from './studio/Studio';
 import { SiteMasterColumns } from './SiteMasterColumns';
 import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
+import { PmoAdvancedSettings } from './PmoAdvancedSettings';
+import { PmoAllocationSettings } from './PmoAllocationSettings';
+import { PmoExportSettings } from './PmoExportSettings';
+import { PmoReportsSettings } from './PmoReportsSettings';
+import { PmoSettings } from './PmoSettings';
 import { Identity } from './Identity';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
@@ -181,6 +186,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'connect', sections: [{ key: 'mobile' }] },
   { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'pmo-demand', adminOnly: true }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'attendance' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }, { key: 'rag' }, { key: 'projects' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
+  { key: 'pmo', sections: [{ key: 'overview' }, { key: 'export' }, { key: 'allocation' }, { key: 'reports' }, { key: 'advanced' }] },
     // AI foundation (1661): one tab, one page; the page itself blocks anyone without the `ai` edit right (aiset.blocked).
   { key: 'ai', advanced: true, sections: [{ key: 'config' }] },
   { key: 'access', sections: [] },
@@ -391,6 +397,14 @@ export function SettingsRoutes() {
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="rag" element={<RagThresholds />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
+        </Route>
+        <Route path="pmo" element={<TabFrame tab="pmo" />}>
+          <Route index element={<Navigate to="overview" replace />} />
+          <Route path="overview" element={<PmoSettings />} />
+          <Route path="export" element={<PmoExportSettings />} />
+          <Route path="allocation" element={<PmoAllocationSettings />} />
+          <Route path="reports" element={<PmoReportsSettings />} />
+          <Route path="advanced" element={<PmoAdvancedSettings />} />
         </Route>
         <Route path="mail" element={<TabFrame tab="mail" />}>
           <Route index element={<Navigate to="mailbox" replace />} />
