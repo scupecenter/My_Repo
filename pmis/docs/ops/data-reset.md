@@ -480,6 +480,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | contract_schema_versions | KEEP | Contract schema versions (engine package H): configuration history. |
 | label_catalogue | KEEP | Label catalogue (engine package H): configuration. |
 | attachment_profiles | KEEP | Attachment profiles (engine package H): configuration. |
+| settings_registry | KEEP | The central settings catalogue (group, kind, default, owner door, screen), migration 9639: configuration, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
