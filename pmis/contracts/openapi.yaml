@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.10961
+  version: 0.15.10962
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10962 (2026-12-13): settings registry engines keys (migration 10962, mirror `db/sql/10962_settings_registry_engines_keys.sql`). No path or schema change: `engines` (10900) and `engines.import_learning` (10960) are declared in the central settings registry with their seed defaults, owner doors, screens and consumers, so the completeness check stays empty.
     - 0.15.10961 (2026-12-13): import column mappings data-reset classification (migration 10961, mirror `db/sql/10961_import_column_mappings_data_reset.sql`). No path or schema change: `import_column_mappings` (10960) is KEEP in `data_reset_plan()` and in `docs/ops/data-reset.md`, as header-to-field configuration with no site or record data; `engines.import_learning` stays off by default.
     - 0.15.10960 (2026-12-12): import column-mapping learning (migration 10960). Additive, off by default. `POST /engines/import/column-mapping/learn` and `/suggest` learn and suggest header mappings per profile.
     - 0.15.10900 (2026-12-12): engine unification G (migration 10900, mirror `db/sql/10900_engine_unification_g.sql`): one import runner with profiles and a staging contract (paste and inbox alignment included), one export door with a kind registry (`POST /exports`, `GET /exports`, `GET /exports/kinds`, `GET /exports/{id}/download`; the disable_export lock on start and download; print/PDF kinds render through PdfService in their handler), and one template/form engine (registry, placeholder grammar, renderer, sanitizer, field-definition model) with registry reads, a render preview and the guarded `engines` settings (`GET/PUT /engines/settings`, reason, If-Match, audit). Additive: every per-feature import, export and form route keeps its own rights, audit and behaviour; carrier kinds register in the registry instead of building their own service.
