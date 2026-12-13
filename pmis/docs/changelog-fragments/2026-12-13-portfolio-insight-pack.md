@@ -1,0 +1,1 @@
+- Portfolio insight pack (10947, off by default): stakeholder engagement, internal benchmarking, telecom capability map, contractor 360 aggregation over existing sources, coverage layer for the existing site map, and lessons linked to new projects, on the portfolio carrier.
