@@ -8,6 +8,7 @@ import { DbService } from "../db/db.service";
 import {
   dashboardSettingsPutSchema,
   healthBandsPutSchema,
+  portfolioExceptionsPutSchema,
 } from "./dashboard-settings.schema";
 
 interface SettingsJson {
@@ -19,6 +20,23 @@ interface SettingsJson {
   updated_at: string | null;
   updated_by: string | null;
   catalogue: unknown;
+}
+
+interface PortfolioExceptionsJson {
+  enabled: boolean;
+  spi_threshold: number;
+  lag_pp_threshold: number;
+  site_lag_pp_threshold: number;
+  decision_window_days: number;
+  max_items: number;
+  ordering: "severity" | "next_date" | "lag";
+  include_regions: boolean;
+  include_unassigned: boolean;
+  freshness_warn_days: number;
+  perf_p95_budget_ms: number;
+  version: number;
+  updated_at: string | null;
+  updated_by: string | null;
 }
 
 interface HealthBandsJson {
@@ -143,5 +161,31 @@ export class DashboardSettingsService {
     const r = await this.db.tx.$queryRaw<{ j: HealthBandsJson }[]>(Prisma.sql`
       SELECT admin_save_health_bands(${b.green}::int, ${b.amber}::int, ${b.reason}::text, ${version}::int) AS j`);
     return this.bandsDto(r[0]!.j);
+  }
+
+  private async exceptionsDto(j: PortfolioExceptionsJson) {
+    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
+    if (j.updated_by) {
+      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`;
+      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? "", employee_id: u[0]?.employee_id?.trim() ?? null };
+    }
+    return { ...j, updated_by };
+  }
+
+  /** GET /settings/dashboard/portfolio-exceptions (0.15.11614): the exception-first settings, off by default. */
+  async getPortfolioExceptions(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const r = await this.db.tx.$queryRaw<{ j: PortfolioExceptionsJson }[]>`SELECT portfolio_exceptions_json() AS j`;
+    return this.exceptionsDto(r[0]!.j);
+  }
+
+  /** PUT /settings/dashboard/portfolio-exceptions (0.15.11614): admin.settings edit, reason, If-Match, audited in the database. */
+  async putPortfolioExceptions(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const version = parseIfMatch(ifMatch);
+    const { reason, ...config } = parse(portfolioExceptionsPutSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: PortfolioExceptionsJson }[]>(Prisma.sql`
+      SELECT admin_save_portfolio_exceptions(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+    return this.exceptionsDto(r[0]!.j);
   }
 }
