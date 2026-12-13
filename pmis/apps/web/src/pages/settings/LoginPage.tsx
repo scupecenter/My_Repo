@@ -9,6 +9,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { cleanScreen, LoginPreviewDialog, LoginScreenFields, SCREEN_DEFAULTS, screenOf, screenValid, type ScreenDraft } from './LoginScreenSettings';
+import { Switch } from '@/components/ui';
 
 type Draft = ScreenDraft & {
   announcement_en: string;
@@ -105,7 +106,7 @@ export function LoginPageSettings() {
         <legend className="mb-1 text-sm font-semibold">{t('loginPage.card')}</legend>
         <p className="text-xs text-mute">{t('loginPage.card_note')}</p>
         {([['show_remember', 'card_remember'], ['show_language_switch', 'card_lang'], ['show_theme_switch', 'card_theme'], ['show_help', 'card_help']] as const).map(([k, label]) => (
-          <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`lp-${k}`} checked={v[k]} disabled={ro} onChange={(e) => patch({ [k]: e.target.checked })} />{t(`loginPage.${label}`)}</label>
+          <Switch label={<>{t(`loginPage.${label}`)}</>} data-testid={`lp-${k}`} checked={v[k]} disabled={ro} onChange={(e) => patch({ [k]: e.target.checked })} />
         ))}
         <div className="grid gap-2 sm:grid-cols-2">
           <div><label className="block text-sm font-semibold" htmlFor="lp-title-en">{t('loginPage.title_en')}</label><input id="lp-title-en" dir="ltr" maxLength={80} className="input mt-1 w-full" data-testid="lp-welcome-title-en" value={v.welcome_title_en} disabled={ro} placeholder={t('login.title')} onChange={(e) => patch({ welcome_title_en: e.target.value })} /></div>
@@ -118,10 +119,7 @@ export function LoginPageSettings() {
 
       <LoginScreenFields v={v} patch={patch} ro={ro} cur={cur} />
 
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" data-testid="lp-animation" checked={v.animation} disabled={ro} onChange={(e) => patch({ animation: e.target.checked })} />
-        <span><span className="font-semibold">{t('loginPage.animation')}</span><span className="block text-xs text-mute">{t('loginPage.animation_note')}</span></span>
-      </label>
+      <Switch label={t('loginPage.animation')} description={t('loginPage.animation_note')} data-testid="lp-animation" checked={v.animation} disabled={ro} onChange={(e) => patch({ animation: e.target.checked })} />
 
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">{t('loginPage.locale')}</legend>
