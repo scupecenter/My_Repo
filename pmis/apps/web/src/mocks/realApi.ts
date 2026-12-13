@@ -241,6 +241,18 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/reports/library/tags/:id/delete'],
   ['post', '/reports/library/assign-folder'],
   ['post', '/reports/library/assign-tags'],
+  // Migration 10261 (C1-2): report definition templates (apps/api: reports/report-templates.controller).
+  ['get', '/reports/templates'],
+  ['post', '/reports/templates'],
+  ['get', '/reports/templates/default'],
+  ['post', '/reports/templates/default'],
+  ['get', '/reports/templates/:id'],
+  ['get', '/reports/templates/:id/versions'],
+  ['get', '/reports/templates/:id/uses'],
+  ['post', '/reports/templates/:id/publish'],
+  ['post', '/reports/templates/:id/archive'],
+  ['post', '/reports/templates/:id/instantiate'],
+  ['post', '/reports/templates/:id/reapply'],
   ['get', '/status-updates'],
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
   ['post', '/status-updates'],
