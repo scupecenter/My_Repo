@@ -18,7 +18,7 @@ The phases of the delivery and the gate that closes each one. The roles named be
 
 **P2 · Data entry and registers**
 - Template service: issue, embed ID and version, validate, preview the diff, then batch review and approve. Master import goes through the same service.
-- Registers: GECOL first, then HLC, Procurement, Permits, Issue, Risk, and Change Control. Change Control drives gate shifts.
+- Registers: Grid power first, then Optical fiber, Procurement, Permits, Issue, Risk, and Change Control. Change Control drives gate shifts.
 - System Log and notifications (in-app and M365 email).
 
 **P3 · Dashboards and hardening**

@@ -6,7 +6,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { ReadyNotifyRulesScreen } from './ReadyNotifyRules';
 
 describe('ready notice rules (4216)', () => {
-  it('shows the HLC rule on and a proposal off, switches the proposal on with a reason, and saves a new version', async () => {
+  it('shows the Optical fiber rule on and a proposal off, switches the proposal on with a reason, and saves a new version', async () => {
     await signIn('pm');
     renderApp(<ReadyNotifyRulesScreen />);
     expect(await screen.findByTestId('ready-rule-0')).toBeInTheDocument();
