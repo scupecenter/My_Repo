@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
-export interface SwitchStatus { key: string; description: string | null; on: boolean; badge_en: string; badge_ar: string; default: string }
-export interface SettingCoverage { key: string; description: string | null; page_route: string | null; sql_only: boolean }
-export interface BackendDoor { door: string; kind: 'api' | 'sql' | 'job'; ui_route: string | null; label_en: string; label_ar: string }
+interface SwitchStatus { key: string; description: string | null; on: boolean; badge_en: string; badge_ar: string; default: string }
+interface SettingCoverage { key: string; description: string | null; page_route: string | null; sql_only: boolean }
+interface BackendDoor { door: string; kind: 'api' | 'sql' | 'job'; ui_route: string | null; label_en: string; label_ar: string }
 export interface SettingsCoverage {
   switches: { items: SwitchStatus[] };
   settings: { total: number; sql_only: number; items: SettingCoverage[] };
@@ -30,7 +30,7 @@ export interface ClientErrorSettings {
   escalation_enabled: boolean; escalation_after_minutes: number;
   escalation_repeat_minutes: number; escalation_max_repeats: number;
 }
-export interface ClientErrorAlert { id: string; created_at: string; message: string; route: string; report_count: number; window_minutes: number; status: string; escalation_count?: number; last_escalated_at?: string | null; next_escalation_at?: string | null }
+interface ClientErrorAlert { id: string; created_at: string; message: string; route: string; report_count: number; window_minutes: number; status: string; escalation_count?: number; last_escalated_at?: string | null; next_escalation_at?: string | null }
 export interface HealthCheckSettings {
   check_storage: boolean; check_migrations: boolean; check_pdf: boolean; check_mail: boolean;
   check_integrity: boolean; check_jobs: boolean; storage_timeout_ms: number;
