@@ -41078,6 +41078,65 @@ paths:
     post:
       summary: Run one typed plc22 / project-initiation operation (draft-open, initiation-card, generated Brief/Charter/PID, steering committee/decision on existing gate-quorum, role matrix, AI draft proposal, initiation context)
       responses: { '200': { description: Operation result with persisted record id } }
+  /pmo/plc-creation/initiation/users:
+    get:
+      summary: Actual active Users for initiation assignments and committee seats
+      responses: { '200': { description: Users with system roles } }
+  /pmo/plc-creation/initiation/dashboard:
+    get:
+      summary: PMO initiation dashboard (packages, steering formed, meetings and decisions due)
+      responses: { '200': { description: Dashboard with settings and role catalogue } }
+  /pmo/plc-creation/initiation/packages:
+    get:
+      summary: List scoped initiation packages
+      responses: { '200': { description: Packages } }
+    post:
+      summary: Save one initiation card/package with actual-User assignments and committee formation
+      responses: { '200': { description: Saved package with one deficiency list } }
+  /pmo/plc-creation/initiation/packages/{id}:
+    get:
+      summary: One initiation package with assignments, committee, meetings, live votes, decisions and AI drafts
+      responses: { '200': { description: Package } }
+  /pmo/plc-creation/initiation/packages/{id}/submit:
+    post:
+      summary: Freeze and submit the initiation package (mandatory deficiencies block; silence is not approval)
+      responses: { '200': { description: Frozen package in review } }
+  /pmo/plc-creation/initiation/packages/{id}/decide:
+    post:
+      summary: Sponsor or quorate Steering Committee decision from live votes; approval is separate from activation
+      responses: { '200': { description: Decided package } }
+  /pmo/plc-creation/initiation/packages/{id}/activate:
+    post:
+      summary: Activate an approved-inactive package separately (Sponsor or PMO; no Admin bypass)
+      responses: { '200': { description: Active package } }
+  /pmo/plc-creation/initiation/packages/{id}/steering-vote:
+    post:
+      summary: Cast my own live steering vote (or as named deputy inside a limited delegation)
+      responses: { '200': { description: Live quorum state } }
+  /pmo/plc-creation/initiation/packages/{id}/steering-meetings:
+    post:
+      summary: Schedule or record a steering meeting with agenda, attendance and minutes (minutes are not a decision)
+      responses: { '200': { description: Meeting with attendance } }
+  /pmo/plc-creation/initiation/packages/{id}/steering-decide:
+    post:
+      summary: Record a steering decision from live votes with a pinned decision pack and live gate/quorum reads
+      responses: { '200': { description: Package with recorded decision } }
+  /pmo/plc-creation/initiation/packages/{id}/ai-drafts:
+    post:
+      summary: Save an AI/Ask Draft with source, confidence and Diff (Draft only)
+      responses: { '200': { description: AI Draft } }
+  /pmo/plc-creation/initiation/ai-drafts/{id}/apply:
+    post:
+      summary: Human Review/Approve, reject or undo an AI Draft; partial application is built server-side from draft paths only
+      responses: { '200': { description: Package after draft action } }
+  /pmo/plc-creation/initiation/packages/{id}/dissolve:
+    post:
+      summary: Dissolve the Steering Committee at closure; history is retained
+      responses: { '200': { description: Package } }
+  /pmo/plc-creation/initiation/tick:
+    post:
+      summary: Escalate overdue initiation decisions, due meetings and overdue minutes (never auto-approve)
+      responses: { '200': { description: Tick result } }
 components:
   securitySchemes:
     cookieAuth:
