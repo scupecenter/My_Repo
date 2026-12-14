@@ -740,6 +740,12 @@ export class PmoAllocationService {
           role.holder_competencies = door.competencies ?? [];
         }
       }
+      if (body.settings !== undefined) {
+        const badSettings = validateInitiationResourceSettings(body.settings);
+        if (badSettings.length) {
+          throw new Error(`Unknown or mistyped initiation settings: ${badSettings.join(', ')}`);
+        }
+      }
       const storedInitiation = effectiveInitiationResourceSettings(cfg.initiation ?? {});
       const verdict = assessInitiationResourcePlan(plan,
         { ...storedInitiation, ...(body.settings as object ?? {}) } as never,
