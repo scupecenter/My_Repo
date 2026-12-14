@@ -1270,6 +1270,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
+  // Team chat (migration 9619).
+  ['post', '/settings/integrations/external/teams/notify'],
+  ['get', '/settings/integrations/external/teams/messages'],
+  ['post', '/integrations/teams/webhook'],
   ['post', '/scim/v2/Users'],
   ['put', '/scim/v2/Users/:id'],
   ['patch', '/scim/v2/Users/:id'],
@@ -1659,6 +1663,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/stage-gates/definitions'],
   ['post', '/pmo/stage-gates/maturity/assessments'],
   ['put', '/pmo/stage-gates/settings/maturity'],
+  // PMO-13 (migration 9629; apps/api: settings): PMO type setting routes.
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
