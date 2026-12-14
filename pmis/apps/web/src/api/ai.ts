@@ -56,7 +56,7 @@ export const WRITE_SCOPES = ['draft_records', 'comments', 'status_moves', 'docum
 export type AiWriteScope = (typeof WRITE_SCOPES)[number];
 export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, { enabled: boolean; approval_required: boolean }>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean; emergency_stop?: boolean }
 export interface AiWriteState {
-  can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean;
+  can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean;
   write?: AiWriteConfig; access?: 'off' | 'read' | 'read_write'; version?: number; has_key?: Record<string, boolean>; usage?: { today: number; mine_today: number };
 }
 export interface AiWriteRequest {
