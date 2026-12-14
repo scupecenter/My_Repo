@@ -33,7 +33,7 @@ export type AiAskFeature = 'ask' | 'writing' | 'summarize';
 
 export interface AiInterface {
   askSettings(): Promise<AiAskSettingsLike>;
-  runFeature(feature: AiAskFeature, prompt: string): Promise<{ id: string; text: string }>;
+  runFeature(feature: AiAskFeature, prompt: string, citedValues?: number[]): Promise<{ id: string; text: string }>;
   readRecords(
     anchors: { kind: string; id: string }[] | undefined,
     question: string,
@@ -68,7 +68,7 @@ export async function loadAiInterface(
     const aiMod = (await import(aiSpec).catch(() => null)) as { AiService?: unknown } | null;
     if (!aiMod?.AiService) return null;
     const ai = moduleRef.get(aiMod.AiService, { strict: false }) as
-      | { runFeature?: (feature: string, prompt: string) => Promise<{ id: string; text: string }> }
+      | { runFeature?: (feature: string, prompt: string, images?: unknown[], sourceKinds?: string[], opts?: { cited_values?: number[] }) => Promise<{ id: string; text: string }> }
       | undefined;
     if (!ai?.runFeature) return null;
     const featureOf = (f: AiAskFeature): string => (f === 'ask' ? 'nl_search' : f === 'writing' ? 'draft_text' : 'summarize');
@@ -82,7 +82,7 @@ export async function loadAiInterface(
         temperature: 0,
         system_prompt_extra: '',
       }),
-      runFeature: (feature, prompt) => ai.runFeature!(featureOf(feature), prompt),
+      runFeature: (feature, prompt, citedValues) => ai.runFeature!(featureOf(feature), prompt, [], [], { cited_values: citedValues ?? [] }),
       readRecords: reader,
     };
   } catch {

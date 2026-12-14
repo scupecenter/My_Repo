@@ -4,13 +4,18 @@ info:
   version: 0.15.12222
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - PMI/PRINCE2 report Ask context (2026-12-14, topic 9, no migration): `POST /ask/pmi-report-context` builds a sourced, proposal-only context over an exception/checkpoint/highlight report assembled in the Report Center — dedupe key, lineage and decision/tolerance/stage references carried, mismatched decision or unsourced claim refused, gated by the one Ask switch and dashboard view scope, same context on wide/mobile/connect/field. Ask never issues, approves or re-sends the report. Additive, no new permission key.
+    - 0.15.9940 (2026-12-14, migration 9940, mirror `db/sql/9940_settings_registry_ai_reader.sql`): the ONE Ask entry, panel and shortcut, unified with the Ask experience on main (9939), plus the ai.reader settings-registry declaration renumbered from the colliding 9659 (taken on main by the Connect registry keys). Wide screens: a fixed header entry with a contextual panel, never a floating button over tables, forms or maps; mobile, Connect and field: a restricted navigation entry (bottom tab bar, or the menu drawer while no tab bar shows) with a bottom panel. `ask.features.experience.visibility` (Settings > Ask, the single Ask settings set) holds show/hide, header position (header_start|header_end), panel size (sm|md|lg), the one shortcut (ctrl+shift+k|ctrl+.|ctrl+/|alt+a|none, default ctrl+shift+k) and excluded_surfaces (subset of tables|forms|maps|connect|field|reports|settings|records|centres), validated in admin_set_ask_features and governing the header entry, navigation entry, contextual bar, command palette, record entry, panel and shortcut alike; `ai.config.ask` holds model tuning only and refuses a visibility key. The entry also requires the caller's ai view role permission inside their membership (region) scope. `GET /ai/ask/availability` (`getAiAskAvailability`) answers 200 `{available}` whether or not the independent Ask module is present; while absent no Ask entry is shown. There is no parallel answer door: questions run through the one Ask panel and `POST /ask` with context, history and Connect threads. Additive.
+    - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
+    - 0.15.9937 (2026-12-12): AI Ask settings (migration 9937, mirror `db/sql/9937_ai_ask_settings.sql`): ai.config gains the ask object (max_records, question/answer lengths, require_citations, answer_language, allow_unanchored, scope_kinds, per_user_daily, temperature, system_prompt_extra), validated in admin_set_ai_config and enforced per call. Additive; ask stays off by default. The Connect Ask surface is a consumer of this one engine through `POST /ai/ask/connect-thread` (`postAiAskConnectThread`): it answers a queued Connect Ask thread through the ask engine and writes the answer through the surface's answer door with labelled citations; while that surface has not merged, or no record was read, it answers 200 `written: false` with a reason instead of failing. Governance (Master 8403-8407, every switch off by default): evaluation gate over versioned golden sets with recorded runs linked to ai_calls, borderline human-review queue and activation block on model/prompt/provider change; model registry entries and system-prompt versioning with diff/approve/rollback stamped on every call; usage/cost/latency analytics with alert thresholds and correction feedback feeding golden-set candidates; knowledge-source governance (owner, approval, review/expiry, stale/conflict, de-index, citation freshness); policy routing by feature/language/sensitivity/cost/latency with sensitive local-first, audited fallback reason and simulation. Capability switches for QC/automation/operations-manager/contracts/meetings/images/scheduling/finance/training/monitoring/writing (closed by default, enforced only while switched on; auto-publish, delete and financial approval refused outright) and an automation policy preview (POST /settings/ai/automation/simulate; simulate first, high-impact always human-approved, delete/financial denied). Sensitive data stays local even while routing is off; uploaded document images are sniffed against their declared type; the reader free-form search understands Arabic words.
+    - 0.15.9588 (2026-12-09): the free-form ask feature (BUILD-AI-01 lane D; migration 9588, mirror `db/sql/9588_ai_ask_feature.sql`; specs `docs/spec/ai-record-reader.md` and `docs/spec/ai-answer-citations.md`). The `ask` feature switch joins `ai.config` (default off like every feature) and `ai_calls` may name it; the question itself runs through the one Ask panel and `POST /ask` (anchored records, visible context, history, Connect threads) consuming the AI record reader through the one AiInterface — the "Ask about this record" button on every record page opens that panel with the record as its context. Every record is read as the caller through the reader (row security, masked fields omitted, hidden records never revealed), at most the record cap (`ai.reader.max_records`), and citations name only records actually read. The migration only widens the feature lists of 1661 (ai_cfg default, admin_set_ai_config, ai_call_begin, the ai_calls check) to include `ask`; no table, grant or permission change.
+    - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change. AI platform layer (AI-01/AI-02/AI-12/SYS/SEC, same migration): ai.reader.platform settings (hierarchy, multi-level emergency stop, classification/no-training/residency, citations, orchestrator/tool registry/semantic layer, drift/incidents, SEC controls; all off by default) behind GET/PUT /settings/ai/platform and POST /settings/ai/platform/simulate; list/open/aggregate also return citation and query_plan for every number.
     - 0.15.9949 (2026-12-14): offline conflict inbox completion (migration 9949, mirror `db/sql/9949_offline_conflict_inbox.sql`). Additive, off by default: `UiFieldPwa` gains optional `conflict_enabled`, `conflict_auto_merge`, `conflict_manual_fields`, `conflict_attachment_fields`, `conflict_keep_both`, `conflict_notify_owner`, `conflict_max_retries`, `conflict_backoff_base_seconds`, `conflict_backoff_cap_seconds` (Settings > Screens > Field mode). While `conflict_enabled` is off the Field queue offers no conflict resolution and nothing is overwritten; while on, per-field keep-mine/keep-server/merge rebases onto the current server version with the resolution audit and owner-notify flag in the queued edit. No new path, permission, role or grant.
     - 0.15.9942 (2026-12-14): the Data quality trends settings key registered in the central registry (migration 9942, mirror `db/sql/9942_data_quality_trends_registry.sql`). Additive, no new path. `data_quality.trends` (seeded by migration 10521, which replays before 9639 creates `settings_registry`, so the declaration lives here after 9640) is declared once with its exact seed default (freshness off, 30 days, thresholds empty, warn at 80%, weekly summary, notify off, 365-day snapshot retention), global scope, owner door `admin_set_data_quality_trends`, its Data quality screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty. No default changes; admin-set values are untouched. No permission, role or grant change.
     - 0.15.10948 (2026-12-13): Site ESG and asset lifecycle (migration 10948, mirror `db/sql/10948_site_esg_asset_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`site.esg_asset`): site ESG assessments with CO2e and score, and asset lifecycle with warranty and maintenance due flags. New paths `GET`/`PUT /site-esg-asset/settings` (the pack settings; save needs `contract_lifecycle` edit plus `admin.settings` edit in SQL, a reason, and is audited), `GET /site-esg-asset` (settings plus assessments and assets; 404 `not_found` while the pack is off), `GET /site-esg-asset/esg` (the ESG picture, optional `period`), `GET /site-esg-asset/assets` (the warranty/maintenance picture) and `POST /site-esg-asset/{kind}` (kind `site_esg_assessment` or `asset_lifecycle`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships through its site; an unresolvable site reference is visible only to a System Admin. Settings are edited in Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle, and the records are shown and added on the contract lifecycle page.
     - 0.15.9927 (2026-12-12): Construction pack (migration 9927, mirror `db/sql/9927_construction_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`construction.pack`): delay recovery, claims, extension-of-time notices with deadlines, HSE safety with LTIFR, and final account with handover checklist. New paths `GET`/`PUT /construction/settings` (the pack settings; save needs `admin.settings` edit, a reason, and is audited), `GET /construction` (settings plus delay recovery, claims, EOT notices, HSE events and final accounts; 404 `not_found` while the pack is off), `GET /construction/deadlines` (overdue notices, responses, recovery and HSE actions, final accounts due, LTIFR against target) and `POST /construction/{kind}` (kind `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Settings are edited in Settings > Screens > Contract lifecycle > Construction pack. Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin.
     - 0.15.9636 (2026-12-11, PMO-12): the contract lifecycle (migration 9636, mirror `db/sql/9636_pmo_contract_lifecycle.sql`). Additive. `ui.features` gains the section `contract_lifecycle` (`UiContractLifecycle`: enabled, expiry and renewal warning days, the critical window, the default currency, the amendment approval levels, reason required; Settings > Screens > Contract lifecycle — while `enabled` is off every contract lifecycle door answers 403 `module_forbidden`) (PMO type owned solely by #3865; no copy here). A stored value without a section takes the seed.
     - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
-    - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change. AI platform layer (AI-01/AI-02/AI-12/SYS/SEC, same migration): ai.reader.platform settings (hierarchy, multi-level emergency stop, classification/no-training/residency, citations, orchestrator/tool registry/semantic layer, drift/incidents, SEC controls; all off by default) behind GET/PUT /settings/ai/platform and POST /settings/ai/platform/simulate; list/open/aggregate also return citation and query_plan for every number.
     - 0.15.9940 (2026-12-14): the data quality settings keys (`data_quality.trends` from migration 10521, `data_quality.anomaly` from migration 10522) registered in the central registry (migration 9940, mirror `db/sql/9940_data_quality_registry_guard.sql`), so the completeness check stays empty. Additive, both switches stay off by default, no route or shape change.
     - 0.15.9939 (2026-12-14): Ask complete (migration 9939, mirror `db/sql/9939_ask_complete.sql`; Master 8447-8653, carrier #1986). Additive. One Ask experience clearly present on every suitable surface (header button and anchored panel, command palette Ctrl/Cmd+K, Ctrl/Cmd+Shift+K direct, contextual bar on Connect/reports/records/tables/centres, one mobile entry with bottom sheet), governed by the single ask.features settings set including per-surface experience visibility (all on by default once Ask is on). POST /ask accepts a visible context envelope (surface/screen/entity/selection/filters/period/locale), multi-turn history and state, and returns one answer bundle: narrative, table, chart, query/operation plan, preview, quick actions, follow-ups, context, state, and clarification options when the question is ambiguous (nothing executes before clarification). Writing (draft/rewrite/summarize/translate, always a human-reviewed draft) and voice (editable transcript in, read-aloud out) are extensions off by default; answer feedback is audited. The one integration point stays AskService.answerQuestion/answerConnectThread behind the one AiInterface; no parallel answer path and no second Ask settings set. Ask itself stays off by default.
     - 0.15.9648 (2026-12-11): PMO-06, the hierarchical WBS with what-if and resource-levelled scheduling (migration 9648, mirror `db/sql/9648_pmo_wbs_scheduling.sql`; spec `docs/specs/pmo-06-wbs-scheduling.md`). Additive. The interface features setting gains the section `pmo_wbs` (`enabled`, default false; `levelling_enabled`, default true; `near_days`, default 5; `max_moves`, default 20; `horizon_weeks`, default 12); while it is off every `/pmo-wbs/*` route answers 404. `GET /pmo-wbs/{site_id}/wbs`, `POST`/`PUT`/`DELETE /pmo-wbs/{site_id}/wbs/nodes`, `POST`/`DELETE /pmo-wbs/{site_id}/wbs/dependencies` keep the tree of work packages per site (levels, durations in working days on the default work calendar, effort, skill, optional milestone link) and its FS/SS/FF/SF dependencies with lag; `GET /pmo-wbs/{site_id}/cpm` runs the critical-path pass against the approved baseline version in force (the writer of #3179/#2958). `POST /pmo-wbs/{site_id}/simulate` applies the same three adjustment kinds as the what-if engine (`supply_delay`, `shift`, `extra_crew`) at WBS granularity, or the adjustments of a saved what-if scenario, and re-runs the path; the run itself is stored as a journal row and the plan is never written. `POST /pmo-wbs/{site_id}/level` previews the weekly demand per skill against the capacity plan (0666) with suggested moves only; nothing is applied. Reads need `view` on the dashboard module (caller's regions); saving and hiding need the existing `overrides.reassign` grant. Audit `pmo_wbs_node_create`, `pmo_wbs_node_update`, `pmo_wbs_node_hide`, `pmo_wbs_dependency_create`, `pmo_wbs_dependency_update`, `pmo_wbs_dependency_hide`. No new permission key. The PMO type is a setting owned by PMO-13; nothing here gates on it.
@@ -21068,6 +21073,125 @@ paths:
         '200': { description: The calls., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiCallRow' } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/test:
+    post:
+      operationId: testAiConnection
+      summary: Test one saved AI provider connection (local server or paid provider)
+      description: Admin and step-up. A fixed ping with no workspace data, using the saved endpoint, default model and sealed key. The external lock still applies. Wire style is detected from the endpoint host (Anthropic, Azure OpenAI, or chat-completions compatible).
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider], properties: { provider: { type: string, enum: [local, external] } } } } } }
+      responses:
+        '201': { description: Connection OK., content: { application/json: { schema: { type: object, required: [ok, provider, style, model, ms], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, style: { type: string, enum: [openai_compatible, anthropic, azure_openai] }, model: { type: string }, ms: { type: integer } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/analytics:
+    get:
+      operationId: getAiAnalytics
+      summary: AI usage analytics over the ai_calls audit (admin, governance.analytics)
+      description: Off by default; 403 while governance.analytics is off. Aggregates the day's audit rows by the configured group_by (feature/provider/model/status/user) with success rates, byte and estimated-token totals, estimated cost from registry entries, average/p95 latency and threshold alerts (error rate, daily cost, latency p95; 0 = off).
+      tags: [Settings]
+      parameters:
+        - name: day
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200': { description: The analytics., content: { application/json: { schema: { type: object, required: [group_by, total, buckets], properties: { group_by: { type: string }, total: { type: integer }, buckets: { type: array, items: { type: object, properties: { key: { type: string }, calls: { type: integer }, ok: { type: integer }, errors: { type: integer }, success_rate: { type: number }, request_bytes: { type: integer }, response_bytes: { type: integer }, est_input_tokens: { type: integer }, est_output_tokens: { type: integer }, est_cost: { type: number }, avg_latency_ms: { type: [number, 'null'] }, p95_latency_ms: { type: [number, 'null'] } } } }, est_cost: { type: number }, alerts: { type: array, items: { type: object, properties: { kind: { type: string, enum: [error_rate, daily_cost, latency_p95] }, threshold: { type: number }, value: { type: number } } } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/eval:
+    post:
+      operationId: runAiEval
+      summary: Run AI evaluation golden cases through the configured model (admin, governance.evaluation)
+      description: Off by default; 403 while governance.evaluation is off. Runs a versioned golden set (set_id; Arabic telecom Q&A, citations, refusal, RLS-leak, masking categories) or ad-hoc cases through the normal door, optionally against a candidate provider/model before activation. The run is recorded (ai_eval_runs) with each case linked to its ai_calls row; borderline failures queue for human review; block_on_fail turns a non-borderline failed gate into 422, and gate_on_change blocks activating a model/prompt/provider change without a passing run for that candidate fingerprint.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { set_id: { type: string }, candidate: { type: object, required: [provider, model], properties: { provider: { type: string, enum: [local, external] }, model: { type: string } } }, cases: { type: array, minItems: 1, maxItems: 100, items: { type: object, required: [id, feature, prompt, expect], properties: { id: { type: string }, feature: { type: string }, prompt: { type: string }, expect: { type: object, properties: { contains: { type: array, items: { type: string } }, not_contains: { type: array, items: { type: string } }, min_chars: { type: integer }, max_chars: { type: integer } } } } } } } } } } }
+      responses:
+        '200': { description: The gate and per-case results., content: { application/json: { schema: { type: object, required: [total, passed, pass_rate, min_pass_rate, gate, results], properties: { total: { type: integer }, passed: { type: integer }, pass_rate: { type: number }, min_pass_rate: { type: number }, gate: { type: string, enum: [pass, fail, disabled] }, borderline: { type: boolean }, run_id: { type: string, format: uuid }, fingerprint: { type: string }, set_id: { type: [string, 'null'] }, set_version: { type: [string, 'null'] }, review_queued: { type: integer }, by_category: { type: array, items: { type: object, properties: { category: { type: string }, total: { type: integer }, passed: { type: integer }, pass_rate: { type: number } } } }, results: { type: array, items: { type: object, properties: { id: { type: string }, category: { type: string }, pass: { type: boolean }, failures: { type: array, items: { type: string } }, call_id: { type: [string, 'null'], format: uuid } } } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/eval/reviews:
+    get:
+      operationId: getAiEvalReviews
+      summary: Borderline AI evaluation human-review queue (admin)
+      description: Recorded borderline evaluation failures awaiting a human decision, newest first, each linked to its run and ai_calls row.
+      tags: [Settings]
+      responses:
+        '200': { description: The queue., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/eval/reviews/{id}/decision:
+    post:
+      operationId: decideAiEvalReview
+      summary: Decide one borderline AI evaluation case (admin, step-up, audited)
+      tags: [Settings]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [decision, reason], properties: { decision: { type: string, enum: [approved, rejected] }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Decided., content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid }, status: { type: string }, case_id: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/knowledge:
+    get:
+      operationId: getAiKnowledgeStatus
+      summary: AI knowledge-source governance status (admin, governance.knowledge)
+      description: Off by default; 403 while governance.knowledge is off. Each source with its lifecycle state (approved, draft, stale, expired, revoked, conflict), stale/conflict detection and the de-indexed kinds.
+      tags: [Settings]
+      responses:
+        '200': { description: The status., content: { application/json: { schema: { type: object, required: [sources, conflicts, deindexed_kinds], properties: { sources: { type: array, items: { type: object } }, conflicts: { type: array, items: { type: object } }, deindexed_kinds: { type: array, items: { type: string } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/feedback/candidates:
+    get:
+      operationId: getAiFeedbackCandidates
+      summary: Correction feedback as draft golden cases (admin, governance.feedback)
+      description: Down-rated answers with a correction inside the retention window, shaped as draft evaluation cases for the golden sets.
+      tags: [Settings]
+      responses:
+        '200': { description: The draft cases., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/routing/simulate:
+    post:
+      operationId: simulateAiRouting
+      summary: Simulate the AI policy-routing decision without calling a model (admin)
+      description: First matching rule by feature, language and sensitivity; cost/latency budget demotion from registry entries; sensitive work stays local while sensitive_local_only is on. Returns the provider order and the reason that would be stamped on ai_calls.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [feature], properties: { feature: { type: string }, language: { type: string, enum: [ar, en] }, sensitivity: { type: string, enum: [public, internal, sensitive] }, prompt: { type: string, maxLength: 4000 } } } } } }
+      responses:
+        '200': { description: The decision., content: { application/json: { schema: { type: object, required: [order, reason], properties: { order: { type: array, items: { type: string, enum: [local, external] } }, reason: { type: string }, rule_id: { type: [string, 'null'] }, language: { type: string }, sensitivity: { type: string }, external_allowed: { type: boolean } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/automation/simulate:
+    post:
+      operationId: simulateAiAutomation
+      summary: Preview the AI automation / operations-manager decision for one action kind (admin)
+      description: 'Delete and financial actions are denied at every mode; high-impact actions (data write, external send, publish) always wait for human approval; simulate mode executes nothing. Governance automation section of ai.config (9937), off by default.'
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [action], properties: { action: { type: string, enum: [read, draft, task_create, data_write, external_send, publish, delete, financial] } } } } } }
+      responses:
+        '200': { description: The decision., content: { application/json: { schema: { type: object, required: [decision, reason], properties: { decision: { type: string, enum: [simulate, approve, allow, deny] }, reason: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/prompt-diff:
+    post:
+      operationId: diffAiPromptVersions
+      summary: Diff two system-prompt versions for approve/rollback review (admin)
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [from, to], properties: { from: { type: string }, to: { type: string } } } } } }
+      responses:
+        '200': { description: The line diff., content: { application/json: { schema: { type: object, required: [from, to, added, removed, unchanged], properties: { from: { type: string }, to: { type: string }, added: { type: array, items: { type: string } }, removed: { type: array, items: { type: string } }, unchanged: { type: integer } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/draft-text:
     post:
       operationId: postAiDraftText
@@ -21219,6 +21343,74 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
         '200': { description: 'Gate, plan, drift, incident and status.', content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ask/pmi-report-context:
+    post:
+      tags: [ask]
+      operationId: pmiReportAskContext
+      summary: PMI/PRINCE2 report Ask context (topic 9)
+      description: Sourced, proposal-only context over an exception/checkpoint/highlight report; decision reference must match the report's own, unsourced claims are refused. Gated by the one Ask switch and dashboard view scope.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: 'Context with claims, lineage and suggested questions.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /ask/initiation-proposal:
+    post:
+      tags: [ask]
+      operationId: initiationProposal
+      summary: Project-initiation assistant proposal decision (12114)
+      description: Draft-only proposals in the initiation topics (business case, document, plan, task, milestone, workflow, WBS, sequence, risk, resource, quality, communications, finance, contracts, stakeholder, steering committee) with correct place, attributes, relations, owner, dates, dependencies, evidence, Diff/preview, sources and copied-vs-inferred separation. Propose/review/edit/approve/reject/undo under the role+permission matrix (server-derived dashboard grants/roles); official entry only on approval, through the record owner; idempotency and audit enforced; Ask never commits, sends, activates or changes evidence. Settings ask.features.initiation, off by default.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: 'Decision with next status, preview and (on approval) the record-owner entry instruction.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ask/supporting-draft:
+    post:
+      tags: [ask]
+      operationId: supportingDraft
+      summary: Fully Supporting Ask draft preview for any suitable surface (INIT-07)
+      description: One clear Ask in initiation/projects/tasks/milestones/workflow/WBS/sequence/risks/resources/quality/finance/contracts/documents/reports/tables/Dashboard/PMO/Connect/mobile, explanation-only in Settings (no draft there). Analysis and Draft creation only inside the requester permissions/membership/scope (server-derived dashboard regions); place, values, attributes, relations, owner, dates, dependencies, sources and Diff for Review. Approve only by an authorised human other than the creator, through the owning door; AI never approves, sends, activates or changes evidence.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Draft-only preview with placement and review state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/ask/availability:
+    get:
+      operationId: getAiAskAvailability
+      summary: Whether the independent Ask module is present in this installation (0.15.9940)
+      description: 'The one Ask entry gate: answers 200 {available} in both cases, never 503 for absence. While available is false the one Ask entry (header, mobile/Connect/field navigation, contextual bar, command palette, or Ask about this record) is not shown, so a shown entry never fails with the delegation 503. Needs a signed-in caller.'
+      tags: [AI]
+      responses:
+        '200': { description: 'Whether the Ask module is present.', content: { application/json: { schema: { type: object, required: [available], properties: { available: { type: boolean } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /ai/ask/connect-thread:
+    post:
+      operationId: postAiAskConnectThread
+      summary: Answer a queued Connect Ask thread through the one AI engine (0.15.9937)
+      description: 'The Connect Ask surface is a consumer of the one Ask answer path: the question is answered exactly as POST /ask (read as the caller, citations verified, audited, ask switch and settings enforced) and the answer is written through the surface answer door (ask_answer_write) with labelled citations. Guarded: while the Connect Ask surface has not merged the answer is 200 written false reason connect_ask_surface_not_merged, and an answer built on no record read is never written (written false reason no_citations, the door refuses citation-less answers by design); the queued question itself is never failed by this bridge. Needs the ai view right and a mode that is not off.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [thread_id, question], properties: { thread_id: { type: string, format: uuid }, question: { type: string, minLength: 1, maxLength: 2000 } } } } } }
+      responses:
+        '200': { description: 'Whether the answer was written into the Connect Ask thread; written false carries the reason (no_citations or connect_ask_surface_not_merged) and written true carries the answer message id.', content: { application/json: { schema: { type: object, required: [written], properties: { written: { type: boolean }, reason: { type: string, enum: [no_citations, connect_ask_surface_not_merged] }, id: { type: string, format: uuid } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/feedback:
+    post:
+      operationId: postAiFeedback
+      summary: Rate one of the caller's own AI calls (governance.feedback)
+      description: Off by default; 403 while governance.feedback is off. One up/down rating per user per call, with an optional correction; a negative rating needs a reason while require_reason_for_negative is on. Corrections feed golden-set candidates (GET /settings/ai/feedback/candidates) inside the retention window.
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [call_id, rating], properties: { call_id: { type: string, format: uuid }, rating: { type: string, enum: [up, down] }, reason: { type: string, maxLength: 1000 }, correction: { type: string, maxLength: 2000 } } } } } }
+      responses:
+        '200': { description: 'Saved, with the feedback summary.', content: { application/json: { schema: { type: object, required: [ok, summary], properties: { ok: { type: boolean }, summary: { type: object, properties: { total: { type: integer }, up: { type: integer }, down: { type: integer }, positive_rate: { type: [number, 'null'] }, enough: { type: boolean } } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -47088,11 +47280,34 @@ components:
             nl_search: { type: boolean }
             data_quality: { type: boolean }
             doc_reading: { type: boolean }
+            ask: { type: boolean, description: 'The free-form ask over the record reader (0.15.9588).' }
         per_user_daily: { type: integer, minimum: 1, maximum: 1000 }
         global_daily: { type: integer, minimum: 1, maximum: 100000 }
         keep_text: { type: boolean, description: 'On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts.' }
         redact: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 100 }, description: 'Literal texts never sent to the model.' }
-        retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.9893).' }
+        retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662).' }
+        ask:
+          type: object
+          description: 'AI-side Ask model tuning only (9937). Ask caps, citations, answer language and entry visibility live once in ask.features.'
+          properties:
+            max_records: { type: integer, minimum: 0, maximum: 10000 }
+            max_answer_chars: { type: integer, minimum: 200, maximum: 100000 }
+            allow_unanchored: { type: boolean }
+            scope_kinds: { type: array, maxItems: 20, items: { type: string } }
+            temperature: { type: number, minimum: 0, maximum: 2 }
+            system_prompt_extra: { type: string, maxLength: 2000 }
+        governance:
+          type: object
+          description: 'AI governance (9937, Master 8403-8407): evaluation gate over versioned golden sets, model registry entries, system-prompt versioning, usage/cost/latency analytics with alerts, correction feedback, observability, knowledge-source governance and policy routing. Every switch off by default.'
+          properties:
+            evaluation: { type: object, properties: { enabled: { type: boolean }, min_pass_rate: { type: number, minimum: 0, maximum: 1 }, max_cases: { type: integer, minimum: 1, maximum: 100 }, block_on_fail: { type: boolean }, gate_on_change: { type: boolean }, borderline_margin: { type: number, minimum: 0, maximum: 0.5 }, require_human_review: { type: boolean }, golden_sets: { type: array, maxItems: 10, items: { type: object, properties: { id: { type: string }, version: { type: string }, category: { type: string, enum: [arabic_telecom, citations, refusal, rls_leak, masking, custom] }, cases: { type: array, maxItems: 50, items: { type: object, properties: { id: { type: string }, feature: { type: string }, prompt: { type: string }, category: { type: string }, expect: { type: object } } } } } } } } }
+            registry: { type: object, properties: { enabled: { type: boolean }, require_approved: { type: boolean }, approved_models: { type: array, items: { type: string } }, blocked_models: { type: array, items: { type: string } }, entries: { type: array, maxItems: 100, items: { type: object, properties: { provider: { type: string, enum: [local, external] }, model: { type: string }, capabilities: { type: array, items: { type: string } }, context_tokens: { type: integer }, input_cost_per_1k: { type: number }, output_cost_per_1k: { type: number }, currency: { type: string }, data_residency: { type: string }, expected_latency_ms: { type: integer }, status: { type: string, enum: [approved, blocked, deprecated, pending] } } } } } }
+            versioning: { type: object, properties: { enabled: { type: boolean }, prompt_version: { type: string }, agent_version: { type: string }, prompt_versions: { type: array, maxItems: 50, items: { type: object, properties: { version: { type: string }, text: { type: string }, status: { type: string, enum: [draft, approved, active, retired] }, note: { type: string } } } } } }
+            analytics: { type: object, properties: { enabled: { type: boolean }, group_by: { type: string, enum: [feature, provider, model, status, user] }, alert_error_rate: { type: number, minimum: 0, maximum: 1 }, alert_daily_cost: { type: number, minimum: 0 }, alert_latency_p95_ms: { type: integer, minimum: 0 }, alert_min_calls: { type: integer, minimum: 1 } } }
+            feedback: { type: object, properties: { enabled: { type: boolean }, require_reason_for_negative: { type: boolean }, min_rating_count: { type: integer }, allow_correction: { type: boolean }, feed_eval: { type: boolean }, retention_days: { type: integer, minimum: 7, maximum: 3650 } } }
+            observability: { type: object, properties: { enabled: { type: boolean }, sample_rate: { type: number, minimum: 0, maximum: 1 }, include_prompt_hash: { type: boolean } } }
+            knowledge: { type: object, properties: { enabled: { type: boolean }, allowed_source_kinds: { type: array, items: { type: string } }, blocked_source_kinds: { type: array, items: { type: string } }, require_sources: { type: boolean }, require_approved_source: { type: boolean }, block_stale: { type: boolean }, deindex_on_expiry: { type: boolean }, citation_freshness: { type: boolean }, stale_after_days: { type: integer, minimum: 1 }, sources: { type: array, maxItems: 100, items: { type: object, properties: { kind: { type: string }, owner: { type: string }, status: { type: string, enum: [draft, approved, expired, revoked] }, version: { type: string }, review_due: { type: string }, expires_at: { type: string }, approved_by: { type: string } } } } } }
+            routing: { type: object, properties: { enabled: { type: boolean }, strategy: { type: string, enum: [configured, local_first, external_first] }, fallback_chain: { type: array, items: { type: string, enum: [local, external] } }, max_attempts: { type: integer, minimum: 1, maximum: 2 }, sensitive_local_only: { type: boolean }, rules: { type: array, maxItems: 50, items: { type: object, properties: { id: { type: string }, feature: { type: string }, language: { type: string, enum: [any, ar, en] }, sensitivity: { type: string, enum: [any, public, internal, sensitive] }, prefer: { type: string, enum: [configured, local, external] }, fallback_chain: { type: array, items: { type: string, enum: [local, external] } }, max_cost_per_1k: { type: number }, max_latency_ms: { type: integer } } } } } }
     AiSource:
       type: object
       required: [entity, id, display]
@@ -47237,6 +47452,15 @@ components:
         user: { $ref: '#/components/schemas/UserRef' }
         prompt_text: { type: [string, 'null'] }
         response_text: { type: [string, 'null'] }
+        trace_id: { type: [string, 'null'], format: uuid, description: 'Observability trace stamp (governance.observability), null while off/unsampled.' }
+        prompt_version: { type: [string, 'null'] }
+        agent_version: { type: [string, 'null'] }
+        prompt_hash: { type: [string, 'null'] }
+        duration_ms: { type: [integer, 'null'] }
+        user_id: { type: string, format: uuid }
+        routing_reason: { type: [string, 'null'], description: 'Policy-routing decision and fallback reason stamped on the call (governance.routing).' }
+        language: { type: [string, 'null'], enum: [ar, en, null] }
+        sensitivity: { type: [string, 'null'], enum: [public, internal, sensitive, null] }
     UserRef:
       type: object
       required: [id, display_name]
@@ -54036,7 +54260,7 @@ components:
             voice: { type: object, description: '0.15.9939: voice input (editable transcript) and read-aloud, off by default.', properties: { enabled: { type: boolean }, input: { type: boolean }, output: { type: boolean } } }
         experience:
           type: object
-          description: '0.15.9939: where Ask is clearly visible; every surface on by default once Ask is on, hidden only here in the single Ask settings set.'
+          description: '0.15.9939/0.15.9940: where the one Ask entry is clearly visible; every surface on by default once Ask is on, hidden only here in the single Ask settings set, with visibility governing the one entry, panel and shortcut.'
           properties:
             header: { type: boolean }
             command_palette: { type: boolean }
@@ -54049,6 +54273,15 @@ components:
             mobile_entry: { type: boolean }
             quick_actions: { type: boolean }
             feedback: { type: boolean }
+            visibility:
+              type: object
+              description: '0.15.9940: the one Ask entry/panel/shortcut visibility inside ask.features — wide screens a fixed header entry with a contextual panel (never a floating button over tables, forms or maps), mobile/Connect/field a restricted navigation entry with a bottom panel.'
+              properties:
+                show: { type: boolean }
+                position: { type: string, enum: [header_start, header_end] }
+                size: { type: string, enum: [sm, md, lg] }
+                shortcut: { type: string, enum: ['ctrl+shift+k', 'ctrl+.', 'ctrl+/', 'alt+a', none] }
+                excluded_surfaces: { type: array, maxItems: 9, items: { type: string, enum: [tables, forms, maps, connect, field, reports, settings, records, centres] } }
     AskFeaturesState:
       allOf:
         - $ref: '#/components/schemas/AskFeatures'
@@ -54070,7 +54303,7 @@ components:
         audit_all: { type: boolean }
         confirm_query: { type: boolean }
         extensions: { type: object, additionalProperties: true, description: 'Ask extensions (3240 + 9939 writing/voice), each off by default; model_endpoint is dropped -- local_model runs through AI only.' }
-        experience: { type: object, additionalProperties: false, description: '0.15.9939 per-surface Ask visibility; all surfaces on by default once Ask is on.', properties: { header: { type: boolean }, command_palette: { type: boolean }, contextual: { type: boolean }, connect: { type: boolean }, reports: { type: boolean }, records: { type: boolean }, tables: { type: boolean }, centres: { type: boolean }, mobile_entry: { type: boolean }, quick_actions: { type: boolean }, feedback: { type: boolean } } }
+        experience: { type: object, additionalProperties: false, description: '0.15.9939/0.15.9940 per-surface Ask visibility plus the one entry/panel/shortcut visibility; all surfaces on by default once Ask is on; omitting visibility keeps the stored one.', properties: { header: { type: boolean }, command_palette: { type: boolean }, contextual: { type: boolean }, connect: { type: boolean }, reports: { type: boolean }, records: { type: boolean }, tables: { type: boolean }, centres: { type: boolean }, mobile_entry: { type: boolean }, quick_actions: { type: boolean }, feedback: { type: boolean }, visibility: { type: object, additionalProperties: false, properties: { show: { type: boolean }, position: { type: string, enum: [header_start, header_end] }, size: { type: string, enum: [sm, md, lg] }, shortcut: { type: string, enum: ['ctrl+shift+k', 'ctrl+.', 'ctrl+/', 'alt+a', none] }, excluded_surfaces: { type: array, maxItems: 9, items: { type: string, enum: [tables, forms, maps, connect, field, reports, settings, records, centres] } } } } } }
         max_question_chars: { type: integer, minimum: 50, maximum: 2000 }
         daily_questions_per_user: { type: integer, minimum: 0, maximum: 1000 }
         require_citations: { type: boolean }
