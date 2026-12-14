@@ -340,12 +340,12 @@ END $$;
 -- Data reset coverage (0152): the index is derived data, rebuilt by ingestion; wiped on every reset.
 -- data_reset_plan() is patched in place (0361 pattern), never redefined.
 DO $$
-DECLARE def text;
+DECLARE def text; anchor text := '(''notifications'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('ai_semantic_chunks' IN def) = 0 THEN
-    IF position('''ps_manual_plans''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the delete-list anchor was not found'; END IF;
-    def := replace(def, '''ps_manual_plans''', '''ai_semantic_chunks'', ''ai_semantic_state'', ''ps_manual_plans''');
+  IF position('''ai_semantic_chunks''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the notifications delete anchor was not found'; END IF;
+    def := replace(def, anchor, anchor || chr(10) || '    (''ai_semantic_chunks'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''), (''ai_semantic_state'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),');
     EXECUTE def;
   END IF;
 END $$;
