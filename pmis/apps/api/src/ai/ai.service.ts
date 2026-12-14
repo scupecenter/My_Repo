@@ -85,7 +85,10 @@ export class AiService {
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<AiState> {
-    const { reason, usage: _usage, enabled: _enabled, has_key: _hasKey, version: _version, can_edit: _canEdit, updated_at: _updatedAt, updated_by: _updatedBy, ...body } = parse(putBody, raw);
+    const parsed = parse(putBody, raw);
+    const { reason, ...rest } = parsed;
+    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined };
+    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by'] as const) delete body[k];
     await this.access.requireAdmin("ai", "edit");
     for (const kind of ["local", "external"] as const) {
       const p = body.providers[kind];
