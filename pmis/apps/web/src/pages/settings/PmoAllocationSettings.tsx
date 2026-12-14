@@ -298,7 +298,7 @@ export function PmoAllocationSettings() {
     <>
       <PmoAllocationFoundationSettings />
       <PmoAllocationCarrierSettings />
-      <InitiationDraftsPanel endpoint="/pmo/allocations/initiation-ai-drafts" testid="initiation-resource-drafts"
+      <InitiationDraftsPanel endpoint="/pmo/initiation-resource-drafts" testid="initiation-resource-drafts"
         titleAr="مسودات تأسيس الموارد المحفوظة" titleEn="Saved initiation resource AI drafts" />
     </>
   );

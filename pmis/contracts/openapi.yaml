@@ -23884,7 +23884,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /pmo/allocations/initiation-ai-drafts:
+  /pmo/initiation-resource-drafts:
     post:
       tags: [pmo]
       operationId: createInitiationResourceDraft
@@ -23904,10 +23904,10 @@ paths:
       - {name: initiation_card_ref, in: query, required: false, schema: {type: string}}
       - {name: status, in: query, required: false, schema: {type: string, enum: [draft, in_review, approved, rejected, undone]}}
       responses:
-        '200': {description: Drafts visible to the caller (own, or review/approve scope)., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'Drafts visible to the caller (own, or review/approve scope).', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /pmo/allocations/initiation-ai-drafts/{id}:
+  /pmo/initiation-resource-drafts/{id}:
     get:
       tags: [pmo]
       operationId: getInitiationResourceDraft
@@ -23919,7 +23919,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-  /pmo/allocations/initiation-ai-drafts/{id}/transition:
+  /pmo/initiation-resource-drafts/{id}/transition:
     post:
       tags: [pmo]
       operationId: transitionInitiationResourceDraft
@@ -23939,7 +23939,7 @@ paths:
                 current_version: {type: integer, minimum: 0}
                 reason: {type: string, maxLength: 1000}
       responses:
-        '200': {description: The draft after the transition, with triggers., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'The draft after the transition, with triggers.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
