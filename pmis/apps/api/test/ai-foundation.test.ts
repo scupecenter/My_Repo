@@ -120,8 +120,6 @@ describe('the call doors', () => {
     // One direct call as a user runs in its own transaction: beginAs signs the context for that transaction only,
     // and a refused call aborts its transaction, so the calls cannot share one. The transaction commits, so the
     // audit row of the successful call is there for the calls page below.
-    const asUser = async (userId: string, sql: string, params: unknown[] = []) => {
-      await db.query('BEGIN');
       try {
         await beginAs(db, userId);
         const r = await db.query(sql, params);
