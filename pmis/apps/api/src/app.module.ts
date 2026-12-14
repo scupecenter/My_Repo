@@ -8,10 +8,8 @@ import { AiFeaturesController } from './ai/ai-features.controller';
 import { AiReaderController } from './ai/ai-reader.controller';
 import { AiAskController } from './ai/ai-ask.controller';
 import { AiFeaturesService } from './ai/ai-features.service';
-import { AiReaderController } from './ai/ai-reader.controller';
 import { AiReaderService } from './ai/ai-reader.service';
 import { AiService } from './ai/ai.service';
-import { AiReaderService } from './ai/ai-reader.service';
 import { AiAskService } from './ai/ai-ask.service';
 import { MaskedFieldsController } from './common/masked-fields.controller';
 import { MaskedFieldsService } from './common/masked-fields.service';
@@ -445,6 +443,8 @@ import { FinanceHubController } from './finance-hub/finance-hub.controller';
 import { DataHubService } from './data-hub/data-hub.service';
 import { FinanceHubService } from './finance-hub/finance-hub.service';
 import { FinanceControlsService } from './finance-hub/finance-controls.service';
+import { ContractLifecycleController } from './contract-lifecycle/contract-lifecycle.controller';
+import { ContractLifecycleService } from './contract-lifecycle/contract-lifecycle.service';
 import { ReassignmentService } from './reassignment/reassignment.service';
 import { StaffRegistryController } from './staff-registry/staff-registry.controller';
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
@@ -571,6 +571,7 @@ GuestAccessController,
       EntityKindsController,
       LinkTypesController,
       FileSourcesController,
+      ContractLifecycleController, // PMO-12 (9636): contract lifecycle
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
     providers: [
@@ -673,6 +674,7 @@ GuestAccessService,
       FinanceHubService, // 0.15.361 (0406)
       FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceBudgetService, // 0.15.673 (0673)
+      ContractLifecycleService, // PMO-12 (9636)
       PmoFinanceService, // 0.15.9613 (9613)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       { provide: APP_GUARD, useClass: SessionGuard },
