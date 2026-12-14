@@ -5,7 +5,7 @@ const cfg = { toleranceDays: 5, waveGateMinReadiness: 90, materialMinReadiness: 
 
 describe('wbs21 operations', () => {
   it('covers 21 items with typed fields, one operation each', () => {
-    expect(WBS21_OPS).toHaveLength(21);
+    expect(WBS21_OPS).toHaveLength(23);
     expect(new Set(WBS21_OPS.map((o) => o.item)).size).toBe(21);
     for (const op of WBS21_OPS) expect(op.fields.length).toBeGreaterThan(0);
   });
@@ -68,5 +68,55 @@ describe('wbs21 operations', () => {
     expect(risk.probabilityImpactRange).toBe('medium'); expect(risk.falsePrecisionNumber).toBe(false);
     expect(risk.mitigationNeedsHumanApproval).toBe(true);
     expect(() => wbs21Decide('risk-early-warning', { signals: 'delay|late||4', mitigationDraft: 'x' }, cfg, [])).toThrow(/citation/);
+  });
+  it('initiation scope: author is the signed-in user; approval needs a real grant and another person', () => {
+    const body = { project: 'PMIS', version: 1, statement: 'Deliver region A', scopeIn: 'survey',
+      exclusions: 'core network', requirements: 'R1|Survey every site|charter|signed report|1.1|initiation',
+      assumptions: 'access granted', constraints: 'budget fixed', author: 'someone-else', decision: 'draft' };
+    const draft = wbs21Decide('initiation-scope', body, cfg, [], { userId: 'pm-1' });
+    expect(draft.authorId).toBe('pm-1'); expect(draft.frozen).toBe(false);
+    expect(() => wbs21Decide('initiation-scope', { ...body, author: 'pm-1', decision: 'approve' },
+      cfg, ['approvals.approve'], { userId: 'pm-1' })).toThrow(/never approves/);
+    expect(() => wbs21Decide('initiation-scope', { ...body, author: 'pm-1', decision: 'approve' },
+      cfg, [], { userId: 'sponsor-1' })).toThrow(/needs approvals\.approve/);
+    const approved = wbs21Decide('initiation-scope', { ...body, author: 'pm-1', decision: 'approve' },
+      cfg, ['approvals.approve'], { userId: 'sponsor-1' });
+    expect(approved.approverId).toBe('sponsor-1'); expect(approved.frozen).toBe(true);
+  });
+  it('AI creation draft: WBS kind with values/relations; no fabricated reviewer, approver or grant', () => {
+    const body = { action: 'propose', kind: 'wbs', request: 'add the survey package', title: 'Survey',
+      project: 'PMIS', phase: 'initiation', packageCode: '1', owner: 'pm-1',
+      start: '2026-01-01', finish: '2026-02-01', dependencies: '', evidence: 'charter p.2',
+      sources: 'charter', values: 'code=1.1', attributes: 'skill=survey',
+      relations: 'parent:1', assignees: 'eng-1,eng-2', current: '', requestedBy: 'ignored',
+      reason: '', idempotencyKey: 'k-wbs-1' };
+    const proposed = wbs21Decide('ai-creation-draft', body, cfg, [], { userId: 'pm-1' });
+    expect(proposed.state).toBe('draft'); expect(proposed.requestedBy).toBe('pm-1');
+    expect(proposed.official).toBe(false);
+    expect((proposed.diff as Array<{ field: string }>).map((d) => d.field))
+      .toContain('relations');
+    // The requester cannot approve their own draft, even with a grant.
+    expect(() => wbs21Decide('ai-creation-draft',
+      { ...body, action: 'approve', requestedBy: 'pm-1' }, cfg,
+      ['deliverables.approve'], { userId: 'pm-1' })).toThrow(/never reviews/);
+    // Another person without the grant cannot approve either.
+    expect(() => wbs21Decide('ai-creation-draft',
+      { ...body, action: 'approve', requestedBy: 'pm-1' }, cfg, [],
+      { userId: 'sponsor-1' })).toThrow(/deliverables\.approve/);
+    const approved = wbs21Decide('ai-creation-draft',
+      { ...body, action: 'approve', requestedBy: 'pm-1' }, cfg,
+      ['deliverables.approve'], { userId: 'sponsor-1' });
+    expect(approved.state).toBe('approved'); expect(approved.official).toBe(true);
+    expect(approved.decidedBy).toBe('sponsor-1');
+    // Publishing a workflow draft needs the real grants; none are added.
+    const wf = { ...body, kind: 'workflow', relations: '', action: 'publish', requestedBy: 'pm-1' };
+    expect(() => wbs21Decide('ai-creation-draft', wf, cfg, [], { userId: 'sponsor-1' }))
+      .toThrow(/workflow_versions\.approve/);
+    expect(() => wbs21Decide('ai-creation-draft', wf, cfg,
+      ['workflow_versions.approve'], { userId: 'sponsor-1' }))
+      .toThrow(/workflow_versions\.edit/);
+    const published = wbs21Decide('ai-creation-draft', wf, cfg,
+      ['workflow_versions.approve', 'workflow_versions.edit'], { userId: 'sponsor-1' });
+    expect(published.state).toBe('published');
   });
 });

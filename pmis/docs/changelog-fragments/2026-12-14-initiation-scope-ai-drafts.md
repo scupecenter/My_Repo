@@ -3,7 +3,7 @@
 Project initiation in #3873 gains the versioned scope statement with
 explicit exclusions and requirements traced to WBS package/phase
 with source and acceptance, plus AI-assisted creation drafts for
-Task/Milestone/Workflow/Sequence: chosen placement, values,
+Task/Milestone/Workflow/WBS/Sequence: chosen placement, values,
 attributes, relations, owner, dates, dependencies, evidence and
 sources with a field-level diff, review/edit/undo before approval,
 approve/reject under a role and permission matrix, idempotency and
@@ -12,3 +12,10 @@ authorized approval. Workflow definition, approval and publishing
 stay separate on the existing engine. Exposed as wbs21 operations
 `initiation-scope` and `ai-creation-draft`; no migration, no new
 permission key, no completion claim.
+
+Completion pass: the actor, role and approver are server-derived from
+the signed-in user and their real grants (no body-supplied identity,
+no fabricated reviewer/approver or grant), a WBS draft names its
+parent relation, values/relations/assignees ride in the proposal and
+diff, `ai_draft` is documented in OpenAPI, and `ai48_notify` carries
+an explicit caller check.

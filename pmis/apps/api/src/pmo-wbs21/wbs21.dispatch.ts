@@ -131,10 +131,11 @@ export const WBS21_OPS: Ai48Op[] = [
     F('requirements', 'Requirements id|text|source|acceptance|package|phase (one per line)', 'المتطلبات', 'textarea'),
     F('assumptions', 'Assumptions (one per line)', 'الافتراضات', 'textarea'),
     F('constraints', 'Constraints (one per line)', 'القيود', 'textarea'),
-    F('author', 'Author', 'المؤلف'), F('approver', 'Approver (blank = stays draft)', 'المعتمد')] },
+    F('author', 'Author (original author when approving)', 'المؤلف'),
+    F('decision', 'Decision (approver is the signed-in user)', 'القرار', 'select', ['draft', 'approve'])] },
   { op: 'ai-creation-draft', item: 'PLC-031', write: true, fields: [
     F('action', 'Action', 'الإجراء', 'select', ['propose', 'review', 'edit', 'undo', 'approve', 'reject', 'publish']),
-    F('kind', 'Draft kind', 'نوع المسودة', 'select', ['task', 'milestone', 'workflow', 'sequence']),
+    F('kind', 'Draft kind', 'نوع المسودة', 'select', ['task', 'milestone', 'workflow', 'wbs', 'sequence']),
     F('request', 'User request', 'طلب المستخدم', 'textarea'), F('title', 'Proposed title', 'العنوان المقترح'),
     F('project', 'Project code', 'رمز المشروع'), F('phase', 'Phase', 'المرحلة'),
     F('packageCode', 'WBS package', 'حزمة WBS'), F('owner', 'Owner', 'المالك'),
@@ -142,11 +143,12 @@ export const WBS21_OPS: Ai48Op[] = [
     F('dependencies', 'Dependencies (comma separated)', 'الاعتماديات'),
     F('evidence', 'Evidence (one per line)', 'الأدلة', 'textarea'),
     F('sources', 'Sources (one per line)', 'المصادر', 'textarea'),
+    F('values', 'Values key=value (one per line)', 'القيم', 'textarea'),
     F('attributes', 'Attributes key=value (one per line)', 'الخصائص', 'textarea'),
+    F('relations', 'Relations type:id (one per line, WBS needs parent:<code>)', 'العلاقات', 'textarea'),
+    F('assignees', 'Assignees (comma separated)', 'المكلفون'),
     F('current', 'Current project values key=value (one per line)', 'القيم الحالية', 'textarea'),
-    F('actor', 'Actor', 'الفاعل'),
-    F('role', 'Actor role', 'دور الفاعل', 'select', ['requester', 'reviewer', 'approver', 'publisher', 'viewer']),
-    F('requestedBy', 'Requested by', 'طلبها'),
+    F('requestedBy', 'Requested by (original requester; actor is the signed-in user)', 'طلبها'),
     F('reason', 'Reason (reject)', 'السبب'), F('idempotencyKey', 'Idempotency key', 'مفتاح عدم التكرار')] },
 ];
 export const WBS21_KIND: Record<string, string> = Object.fromEntries(WBS21_OPS.map((o) => [o.op, o.op]));
@@ -204,7 +206,13 @@ const parseTasks = (s: string) => rows(s).map((r) => {
 });
 
 /** Pure decision logic per operation; exported for unit tests. */
-export function wbs21Decide(kind: string, body: Body, settings: Record<string, unknown>, grants: string[]): Record<string, unknown> {
+/** Server-derived identity: the signed-in user. A request body never
+ * supplies the actor, a role, an approver or a grant; for a later
+ * review/approve step the body only names the original author or
+ * requester so separation of duties can be checked against the actor. */
+export interface Wbs21Identity { userId: string; isAdmin?: boolean }
+
+export function wbs21Decide(kind: string, body: Body, settings: Record<string, unknown>, grants: string[], identity?: Wbs21Identity): Record<string, unknown> {
   const cfg = settings;
   switch (kind) {
     case 'wbs-package': {
@@ -450,6 +458,17 @@ export function wbs21Decide(kind: string, body: Body, settings: Record<string, u
         mitigationNeedsHumanApproval: true, autoApplied: false };
     }
     case 'initiation-scope': {
+      const decision = opt(body, 'decision') || (opt(body, 'approver') ? 'approve' : 'draft');
+      if (decision !== 'draft' && decision !== 'approve') {
+        throw new Error(`unknown initiation-scope decision ${decision}`);
+      }
+      // Drafting: the author is the signed-in user. Approving: the body
+      // names the original author and the approver is the signed-in
+      // user, who must hold a real approve grant and differ from the
+      // author. No approver identity is taken from the body.
+      const authorId = decision === 'approve'
+        ? str(body, 'author')
+        : (identity?.userId ?? str(body, 'author'));
       const scope = {
         projectCode: str(body, 'project'), version: num(body, 'version'),
         statement: str(body, 'statement'), scopeIn: lines(str(body, 'scopeIn')),
@@ -459,13 +478,24 @@ export function wbs21Decide(kind: string, body: Body, settings: Record<string, u
           acceptance: r[3] ?? '', wbsPackageCode: r[4] ?? '', phaseCode: r[5] ?? '',
         })),
         assumptions: lines(str(body, 'assumptions')), constraints: lines(str(body, 'constraints')),
-        authorId: str(body, 'author'), status: 'draft' as const,
+        authorId, status: 'draft' as const,
       };
-      const approver = opt(body, 'approver');
-      const result = approver
-        ? approveInitiationScope(scope, approver)
-        : assertInitiationScopeStatement(scope);
-      return { decision: approver ? 'initiation-scope-approved' : 'initiation-scope-draft',
+      let result;
+      if (decision === 'approve') {
+        const approver = identity?.userId ?? opt(body, 'approver');
+        if (!approver) throw new Error('approving an initiation scope needs a signed-in approver');
+        const mayApprove = identity?.isAdmin
+          || grants.includes('approvals.approve')
+          || grants.includes('change_control.approve')
+          || grants.includes('deliverables.approve');
+        if (!mayApprove) {
+          throw new Error('approving an initiation scope needs approvals.approve');
+        }
+        result = approveInitiationScope(scope, approver);
+      } else {
+        result = assertInitiationScopeStatement(scope);
+      }
+      return { decision: decision === 'approve' ? 'initiation-scope-approved' : 'initiation-scope-draft',
         ...result, requirementsTraced: result.requirements.length,
         frozen: result.status === 'approved' };
     }
@@ -478,41 +508,54 @@ export function wbs21Decide(kind: string, body: Body, settings: Record<string, u
         title: str(body, 'title'),
         placement: { projectCode: str(body, 'project'), phaseCode: str(body, 'phase'),
           wbsPackageCode: str(body, 'packageCode') },
-        attributes: kv(opt(body, 'attributes')), relations: [],
-        ownerId: str(body, 'owner'), startDate: str(body, 'start'), finishDate: str(body, 'finish'),
+        values: kv(opt(body, 'values')),
+        attributes: kv(opt(body, 'attributes')),
+        relations: lines(opt(body, 'relations')).map((l) => {
+          const i = l.indexOf(':');
+          return { type: l.slice(0, i).trim(), id: l.slice(i + 1).trim() };
+        }),
+        ownerId: str(body, 'owner'), assignees: csv(opt(body, 'assignees')),
+        startDate: str(body, 'start'), finishDate: str(body, 'finish'),
         dependencies: csv(opt(body, 'dependencies')), evidence: lines(str(body, 'evidence')),
         sources: lines(str(body, 'sources')),
       };
       const current = kv(opt(body, 'current'));
       const at = new Date().toISOString();
-      const actor = str(body, 'actor'); const role = str(body, 'role') as AiDraftRole;
+      const action = str(body, 'action');
+      // The actor is the signed-in user and the role follows from the
+      // action and the separation from the requester; neither is read
+      // from the body, and no reviewer/approver identity or grant is
+      // ever fabricated to complete a step.
+      const actor = identity?.userId ?? str(body, 'actor');
+      const requestedBy = action === 'propose' ? actor : str(body, 'requestedBy');
       let draft = proposeAiDraft({
         id: hash(str(body, 'idempotencyKey')).slice(0, 32),
         idempotencyKey: str(body, 'idempotencyKey'),
         payloadHash: hash(JSON.stringify(proposal)),
-        proposal, current, requestedBy: str(body, 'requestedBy'), at,
+        proposal, current, requestedBy, at,
       });
-      const action = str(body, 'action');
+      const ownRole: AiDraftRole = actor === requestedBy ? 'requester' : 'reviewer';
       if (action === 'edit') {
-        draft = editAiDraft(draft, actor, role, proposal, current, at);
+        draft = editAiDraft(draft, actor, ownRole, proposal, current, at);
       } else if (action === 'undo') {
-        draft = editAiDraft(draft, actor, role === 'viewer' ? 'reviewer' : role, proposal, current, at);
-        draft = undoAiDraftEdit(draft, actor, role, current, at);
-      } else if (action === 'review') {
-        draft = reviewAiDraft(draft, actor, role, at);
-      } else if (action === 'approve' || action === 'reject' || action === 'publish') {
-        draft = reviewAiDraft(draft, actor === draft.requestedBy ? `${actor}-reviewer` : actor, 'reviewer', at);
-        if (action === 'approve') draft = approveAiDraft(draft, actor, role, grants, at);
-        else if (action === 'reject') draft = rejectAiDraft(draft, actor, role, str(body, 'reason'), at);
-        else {
-          draft = approveAiDraft(draft, actor === draft.requestedBy ? `${actor}-approver` : actor,
-            'approver', [...grants, 'workflow_versions.approve'], at);
-          draft = publishAiWorkflowDraft(draft, actor, role, grants, at);
+        draft = editAiDraft(draft, actor, ownRole, proposal, current, at);
+        draft = undoAiDraftEdit(draft, actor, ownRole, current, at);
+      } else if (action === 'review' || action === 'approve'
+        || action === 'reject' || action === 'publish') {
+        if (actor === requestedBy) {
+          throw new Error('the requester never reviews, approves, rejects or publishes their own AI draft');
+        }
+        draft = reviewAiDraft(draft, actor, 'reviewer', at);
+        if (action === 'approve') draft = approveAiDraft(draft, actor, 'approver', grants, at);
+        else if (action === 'reject') draft = rejectAiDraft(draft, actor, 'approver', str(body, 'reason'), at);
+        else if (action === 'publish') {
+          draft = approveAiDraft(draft, actor, 'approver', grants, at);
+          draft = publishAiWorkflowDraft(draft, actor, 'publisher', grants, at);
         }
       } else if (action !== 'propose') {
         throw new Error(`unknown ai-creation-draft action ${action}`);
       }
-      return { decision: `ai-draft-${draft.state}`, ...draft,
+      return { decision: `ai-draft-${draft.state}`, ...draft, actorId: actor,
         entersProjectOnlyOnApproval: true, parallelWorkflowEngine: false };
     }
     default:
@@ -524,7 +567,8 @@ export async function runWbs21(store: Ai48Store, ctx: Ai48Ctx, op: string, body:
   const def = WBS21_OPS.find((o) => o.op === op);
   if (!def) throw new Error(`unknown operation ${op}`);
   store.require(ctx, def.item, 'edit');
-  const result = wbs21Decide(op, body, settings, ctx.grants);
+  const result = wbs21Decide(op, body, settings, ctx.grants,
+    { userId: ctx.scope.user_id, isAdmin: ctx.scope.is_admin });
   const record = await store.saveRecord({
     item: def.item, kind: op, title: `${def.item} ${op}`,
     payload: { op, input: body, result }, links: [], status: 'done',

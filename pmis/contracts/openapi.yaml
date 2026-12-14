@@ -40241,6 +40241,14 @@ paths:
   /pmo/wbs21/run:
     post:
       summary: Run one typed wbs21 operation
+      description: |
+        Typed operations include `initiation-scope` (scope statement, requirements traced to a
+        WBS package/phase, approval freezes the version) and `ai-creation-draft` (AI drafts for
+        Task/Milestone/Workflow/WBS/Sequence with placement, values, attributes, relations,
+        owner, assignees, dates and dependencies; Review/Approve/Reject/Publish under the role
+        and permission matrix before official entry). The actor, role and approver are
+        server-derived from the signed-in user and their real grants; a request body never
+        supplies them and no reviewer/approver identity or grant is fabricated.
       responses: { '200': { description: Operation result with persisted record id } }
 components:
   securitySchemes:
@@ -45202,6 +45210,103 @@ components:
             timezone: {type: string}
             working_weekdays: {type: array, items: {type: integer, minimum: 0, maximum: 6}, minItems: 1, maxItems: 7}
             holidays: {type: array, items: {type: string, format: date}, maxItems: 366}
+        ai_draft:
+          type: object
+          additionalProperties: false
+          description: |
+            INIT-03/INIT-AI optional AI creation draft assessed inside the preview (compute only,
+            writes nothing, never official entry). The actor is the authenticated user; AI inherits
+            that user's membership, permissions and scope and can never approve, send, publish or
+            activate. Review/Approve by role and permission happens before any official entry,
+            which goes through the existing WBS/dependency/workflow saves.
+          required: [project_id, assignments, items]
+          properties:
+            project_id: {type: string}
+            schedule_shift_days: {type: number, minimum: -3650, maximum: 3650}
+            existing_ids: {type: array, maxItems: 2000, items: {type: string}}
+            assignments:
+              type: array
+              maxItems: 200
+              items:
+                type: object
+                additionalProperties: false
+                required: [user_id, role, project_id]
+                properties:
+                  user_id: {type: string}
+                  role: {type: string}
+                  project_id: {type: string}
+                  stage_code: {type: [string, 'null']}
+                  work_package_id: {type: [string, 'null']}
+                  is_primary: {type: boolean}
+                  deputy_user_id: {type: [string, 'null']}
+                  actions: {type: array, maxItems: 20, items: {type: string}}
+            items:
+              type: array
+              minItems: 1
+              maxItems: 200
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, kind, placement, values, owner_id, sources, confidence]
+                properties:
+                  id: {type: string}
+                  kind: {type: string, enum: [task, milestone, wbs_node, sequence_link, workflow_transition]}
+                  placement:
+                    type: object
+                    additionalProperties: false
+                    required: [project_id, stage_code]
+                    properties:
+                      project_id: {type: string}
+                      stage_code: {type: string}
+                      wbs_package_id: {type: [string, 'null']}
+                      parent_id: {type: [string, 'null']}
+                  values: {type: object, additionalProperties: {type: [string, number, boolean, 'null']}}
+                  attributes: {type: object, additionalProperties: {type: [string, number, boolean, 'null']}}
+                  relations:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [type, target_id]
+                      properties:
+                        type: {type: string}
+                        target_id: {type: string}
+                  owner_id: {type: string}
+                  assignee_ids: {type: array, maxItems: 100, items: {type: string}}
+                  planned_start: {type: [string, 'null']}
+                  planned_finish: {type: [string, 'null']}
+                  dependencies:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [from_id, type, lag_days]
+                      properties:
+                        from_id: {type: string}
+                        type: {type: string, enum: [FS, SS, FF, SF]}
+                        lag_days: {type: number, minimum: -365, maximum: 365}
+                  verification_criteria: {type: array, maxItems: 50, items: {type: string}}
+                  verifier_id: {type: [string, 'null']}
+                  workflow_from: {type: [string, 'null']}
+                  workflow_to: {type: [string, 'null']}
+                  workflow_roles: {type: array, maxItems: 20, items: {type: string}}
+                  touches_frozen_baseline: {type: boolean}
+                  change_request_id: {type: [string, 'null']}
+                  sources:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [ref]
+                      properties:
+                        ref: {type: string}
+                        title: {type: string}
+                        retrieved_at: {type: string}
+                  confidence: {type: number, minimum: 0, maximum: 1}
+                  current: {type: [object, 'null'], additionalProperties: {type: [string, number, boolean, 'null']}}
         date_constraints:
           type: array
           maxItems: 500

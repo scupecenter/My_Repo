@@ -297,6 +297,8 @@ CREATE OR REPLACE FUNCTION public.ai48_notify(p_record uuid, p_recipient uuid, p
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE r public.ai48_records; o public.ai48_outbox;
 BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'ai48: signed-in actor required' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO r FROM public.ai48_records WHERE id = p_record AND deleted_at IS NULL;
   IF r IS NULL THEN RAISE EXCEPTION 'ai48: record not found' USING ERRCODE = 'raise_exception'; END IF;
   PERFORM public.ai48_require(r.item_code, 'edit');

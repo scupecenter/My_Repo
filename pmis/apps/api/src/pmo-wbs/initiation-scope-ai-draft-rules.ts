@@ -17,7 +17,7 @@
  *     and acceptance, assumptions and constraints, versioned, and
  *     approved only by someone other than its author.
  *  2. AI-assisted creation drafts for Task / Milestone / Workflow /
- *     Sequence: the user asks for a specific item, the AI proposal
+ *     WBS / Sequence: the user asks for a specific item, the AI proposal
  *     carries its chosen placement (project/phase/package), values,
  *     attributes, relations, owner, dates, dependencies, evidence
  *     and sources, with a field-level diff against the current
@@ -141,7 +141,7 @@ export function approveInitiationScope(
 /* 2. AI-assisted creation drafts                                      */
 /* ------------------------------------------------------------------ */
 
-export type AiDraftKind = 'task' | 'milestone' | 'workflow' | 'sequence';
+export type AiDraftKind = 'task' | 'milestone' | 'workflow' | 'wbs' | 'sequence';
 export type AiDraftState =
   | 'draft' | 'in_review' | 'approved' | 'rejected' | 'published';
 export type AiDraftRole = 'requester' | 'reviewer' | 'approver' | 'publisher' | 'viewer';
@@ -177,10 +177,13 @@ export interface AiDraftProposal {
   requestText: string;
   title: string;
   placement: AiDraftPlacement;
-  /** Chosen field values/attributes for the item. */
+  /** Chosen field values for the item. */
+  values?: Record<string, string>;
+  /** Chosen attributes for the item. */
   attributes: Record<string, string>;
   relations: Array<{ type: string; id: string }>;
   ownerId: string;
+  assignees?: string[];
   startDate: string;
   finishDate: string;
   dependencies: string[];
@@ -228,7 +231,7 @@ export interface AiCreationDraft {
 }
 
 function assertProposal(p: AiDraftProposal): void {
-  if (!['task', 'milestone', 'workflow', 'sequence'].includes(p.kind)) {
+  if (!['task', 'milestone', 'workflow', 'wbs', 'sequence'].includes(p.kind)) {
     fail(`unknown AI draft kind ${String(p.kind)}`);
   }
   req(p.requestText, 'the user request');
@@ -244,6 +247,10 @@ function assertProposal(p: AiDraftProposal): void {
   reqList(p.sources, 'draft sources');
   if (p.kind === 'sequence' && !p.dependencies.length) {
     fail('a sequence draft names the nodes it links as dependencies');
+  }
+  for (const r of p.relations) { req(r.type, 'draft relation type'); req(r.id, 'draft relation id'); }
+  if (p.kind === 'wbs' && !p.relations.some((r) => r.type === 'parent')) {
+    fail('a WBS draft names its parent package as a parent relation');
   }
   if (p.kind === 'milestone' && p.startDate !== p.finishDate) {
     fail('a milestone is a point in time: start and finish are the same date');
@@ -265,6 +272,9 @@ export function aiDraftDiff(
     start: proposal.startDate,
     finish: proposal.finishDate,
     dependencies: proposal.dependencies.join(','),
+    relations: proposal.relations.map((r) => `${r.type}:${r.id}`).join(','),
+    assignees: (proposal.assignees ?? []).join(','),
+    ...(proposal.values ?? {}),
     ...proposal.attributes,
   };
   return Object.entries(after)
@@ -423,7 +433,8 @@ export function approveAiDraft(
   if (draft.state !== 'in_review') {
     fail(`only an in-review draft can be approved; this one is ${draft.state}`);
   }
-  const needed = draft.proposal.kind === 'workflow' ? 'workflow_versions.approve' : 'approvals.approve';
+  const needed = draft.proposal.kind === 'workflow' ? 'workflow_versions.approve'
+    : draft.proposal.kind === 'wbs' ? 'deliverables.approve' : 'approvals.approve';
   if (!grants.includes(needed) && !grants.includes('change_control.approve')) {
     fail(`approving an AI ${draft.proposal.kind} draft needs ${needed}`);
   }

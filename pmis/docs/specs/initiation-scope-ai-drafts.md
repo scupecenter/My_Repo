@@ -33,17 +33,25 @@ flow through the existing doors:
   constraints, versioned; approval freezes that version and is
   never self-approval. Later scope change is a change request
   (#3915), never a silent edit.
-- **AI-assisted creation drafts** for Task, Milestone, Workflow and
-  Sequence: the user asks for a specific item and the proposal
+- **AI-assisted creation drafts** for Task, Milestone, Workflow, WBS
+  and Sequence: the user asks for a specific item and the proposal
   carries the chosen placement (project/phase/package), values and
   attributes, relations, owner, dates, dependencies, evidence and
   cited sources, plus a field-level diff/preview against the
   current project.
 - **Review/edit/approve/reject** under a role matrix (requester,
   reviewer, approver, publisher, viewer): the requester never
-  approves or rejects their own draft, approval needs
-  `approvals.approve` (or `workflow_versions.approve` /
-  `change_control.approve`), rejection needs a reason.
+  reviews, approves, rejects or publishes their own draft, approval
+  needs `approvals.approve` (`workflow_versions.approve` for a
+  workflow draft, `deliverables.approve` for a WBS draft, or
+  `change_control.approve`), rejection needs a reason. The actor,
+  role and approver are server-derived from the signed-in user and
+  their real grants: a request body names only the original author
+  or requester for the separation check, and no reviewer/approver
+  identity or grant is ever fabricated to complete a step. A WBS
+  draft names its parent package as a `parent` relation; values,
+  attributes, relations and assignees ride in the proposal and its
+  diff.
 - **Only approval enters the project officially.** Before approval
   nothing is committed, sent or activated; approval itself still
   sends and activates nothing.
