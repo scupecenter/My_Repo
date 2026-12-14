@@ -750,6 +750,9 @@ function DeliveryLevel({ compact, project, lang, siteByCode, onBack }: {
           <Link className="btn" to="/pmo/plc-surfaces" data-testid="pmo-plc-surfaces">
             {t('plc15.title')}
           </Link>
+          <Link className="btn" to="/pmo/plc-automation" data-testid="pmo-plc-automation">
+            {t('plc32.title')}
+          </Link>
           <Link className="btn" to="/pmo/plc-foundation" data-testid="pmo-plc-foundation">
             {t('plc28.title')}
           </Link>

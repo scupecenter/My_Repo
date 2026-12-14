@@ -25604,6 +25604,212 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc32/surface:
+    get:
+      operationId: getPlc32Surface
+      summary: PLC relations, triggers and full automation persisted surface (PLC-074..PLC-105, carrier #3916).
+      description: Stored hierarchical settings, scoped records, typed operations and locked guards. Scope and permissions are server-derived; a request body never widens scope.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: project, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The plc32 surface.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /pmo/plc32/settings:
+    get:
+      operationId: getPlc32Settings
+      summary: Resolved and effective plc32 settings (PLC-074..PLC-105).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: project, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The plc32 settings.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      operationId: savePlc32Settings
+      summary: Save a plc32 settings layer with a reason (audited).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [scope, value, reason]
+              properties:
+                scope: {type: string, enum: [global, tenant, project, role, user]}
+                scopeId: {type: string}
+                value: {type: object, additionalProperties: true}
+                reason: {type: string}
+      responses:
+        '200':
+          description: The saved settings layer.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc32/settings/rollback:
+    post:
+      operationId: rollbackPlc32Settings
+      summary: Roll back a plc32 settings layer to a stored version (audited).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [scope, toVersion, reason]
+              properties:
+                scope: {type: string, enum: [global, tenant, project, role, user]}
+                scopeId: {type: string}
+                toVersion: {type: integer, minimum: 1}
+                reason: {type: string}
+      responses:
+        '200':
+          description: The rolled-back settings layer.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc32/settings/export:
+    get:
+      operationId: exportPlc32Settings
+      summary: Export plc32 settings.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: project, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The exported plc32 settings.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /pmo/plc32/records:
+    get:
+      operationId: listPlc32Records
+      summary: List scoped plc32 records for one item.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: item, in: query, required: true, schema: {type: string}}
+        - {name: kind, in: query, required: false, schema: {type: string}}
+        - {name: status, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The scoped records.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: createPlc32Record
+      summary: Create or update a scoped plc32 record (idempotent by key).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [item, kind]
+              properties:
+                item: {type: string}
+                kind: {type: string}
+                id: {type: string, format: uuid}
+                title: {type: string}
+                payload: {type: object, additionalProperties: true}
+                links: {type: array, items: {type: object, additionalProperties: true}}
+                project: {type: string}
+                region: {type: integer}
+                status: {type: string}
+                idempotencyKey: {type: string}
+                dueAt: {type: string, format: date-time}
+      responses:
+        '201':
+          description: The saved record.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc32/records/{id}/transition:
+    post:
+      operationId: transitionPlc32Record
+      summary: Transition a scoped plc32 record with a reason (audited).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [to, reason]
+              properties:
+                to: {type: string}
+                reason: {type: string}
+                patch: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The transitioned record.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc32/tick:
+    post:
+      operationId: tickPlc32
+      summary: Run the plc32 background trigger tick (outbox dispatch and escalation).
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The tick result.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /pmo/plc32/run:
+    post:
+      operationId: runPlc32
+      summary: Run one typed plc32 operation (PLC-074..PLC-105) and persist its scoped record.
+      description: Approval never activates, expiry is never approval, AI proposes only and applies to an internal draft with two keys, a critical NCR blocks the gate, one notification per recipient/root/channel/template, and an emergency stop is fully audited with compensation.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [op, body]
+              properties:
+                op: {type: string}
+                body: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The operation result with its record id.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /pmo/path/metrics:
     get:
       operationId: getPmoPathMetrics
