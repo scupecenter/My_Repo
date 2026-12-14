@@ -230,6 +230,7 @@ export class ReportAiService {
     return this.conversationTurn(auth, String(created.id), { message: b.message, lang: b.lang });
   }
   async listConversations(_auth: AuthContext): Promise<Json> {
+    void _auth;
     await this.access.requireRegions('reports', 'view');
     return this.door(Prisma.sql`SELECT report_conversation_list() AS r`);
   }
@@ -353,6 +354,7 @@ export class ReportAiService {
    * report_ai_anomalies). While the dictionary is absent the scan answers deferred.
    */
   async anomalyScan(_auth: AuthContext): Promise<Json> {
+    void _auth;
     const c = await this.assertNotKilled();
     await this.access.requireAdmin('admin.settings', 'edit');
     const bands = (c.anomaly_bands ?? {}) as Record<string, { low: number; high: number; severity: string }>;

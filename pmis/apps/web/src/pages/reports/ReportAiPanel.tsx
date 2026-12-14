@@ -7,6 +7,24 @@ import {
   useReportConversationCreate, useReportConversationSave, useReportConversationTurn,
 } from '@/api/reportAi';
 
+
+interface ClarificationOption { value: string; label_en: string; label_ar: string; effect_en: string; effect_ar: string }
+interface Clarification { code: string; question_en: string; question_ar: string; options: ClarificationOption[] }
+interface PreviewColumn { code: string; label_en: string; label_ar: string }
+interface PreviewCitation { id: string; value: number; label_en: string; label_ar: string; source: string; as_of: string; formula: string | null }
+interface ConversationPreview {
+  narrative: string;
+  plan?: { intent: string; query_id: string; plan_hash: string };
+  mobile?: { columns: PreviewColumn[]; rows: Record<string, unknown>[] };
+  citations?: PreviewCitation[];
+}
+interface ConversationData {
+  definition?: Record<string, unknown>;
+  definition_diff?: { path: string }[];
+  clarifications?: Clarification[];
+  preview?: ConversationPreview | null;
+}
+
 /**
  * Conversational Customized Reports (11721): Ask is clearly present in Report
  * Center, opens beside the work without blocking the table, keeps structured
@@ -30,8 +48,8 @@ export function ReportAiPanel({ reportKey, reportViewId }: { reportKey?: string;
   const anomalies = useReportAiAnomalies(open);
   const confirm = useReportAiConfirm();
   const send = useReportAiSend();
-  const data = (turn.data ?? create.data) as Record<string, any> | undefined;
-  const preview = data?.preview as Record<string, any> | undefined;
+  const data = (turn.data ?? create.data) as ConversationData | undefined;
+  const preview = data?.preview ?? undefined;
   const sendTurn = () => {
     const text = message.trim(); if (!text) return;
     if (conversationId) turn.mutate({ id: conversationId, message: text, lang: ar ? 'ar' : 'en' });
@@ -66,9 +84,9 @@ export function ReportAiPanel({ reportKey, reportViewId }: { reportKey?: string;
           </div>
           {!!data?.clarifications?.length && (
             <div data-testid="report-ai-clarifications" className="space-y-2">
-              {data.clarifications.map((c: any) => (
+              {data.clarifications.map((c) => (
                 <div key={c.code}><strong>{ar ? c.question_ar : c.question_en}</strong>
-                  <div className="flex flex-wrap gap-2">{c.options.map((o: any) => (
+                  <div className="flex flex-wrap gap-2">{c.options.map((o) => (
                     <button key={o.value} type="button" className="btn" title={ar ? o.effect_ar : o.effect_en}
                       onClick={() => setMessage(ar ? o.label_ar : o.label_en)}>{ar ? o.label_ar : o.label_en}</button>))}
                   </div></div>))}
@@ -76,17 +94,17 @@ export function ReportAiPanel({ reportKey, reportViewId }: { reportKey?: string;
           {data?.definition && <details data-testid="report-ai-definition"><summary>{ar ? 'تعريف التقرير المنظم' : 'Structured report definition'}</summary>
             <pre className="overflow-x-auto text-xs">{JSON.stringify(data.definition, null, 2)}</pre></details>}
           {!!data?.definition_diff?.length && <p data-testid="report-ai-diff" className="text-xs">
-            {data.definition_diff.map((d: any) => d.path).join(', ')}</p>}
+            {data.definition_diff.map((d) => d.path).join(', ')}</p>}
           {preview && <div data-testid="report-ai-preview" className="space-y-2">
             <p data-testid="report-ai-narrative">{preview.narrative}</p>
             <details><summary>{ar ? 'خطة الاستعلام المنفذة' : 'Executed query plan'}</summary>
               <p className="text-xs">{preview.plan?.intent} · {preview.plan?.query_id} · {preview.plan?.plan_hash}</p></details>
             <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="report-ai-mini-table">
-              <thead><tr>{preview.mobile?.columns?.map((c: any) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
-              <tbody>{preview.mobile?.rows?.map((r: any, i: number) => <tr key={i} className="border-t border-line">
-                {preview.mobile.columns.map((c: any) => <td key={c.code} className="p-2">{String(r[c.code] ?? '')}</td>)}</tr>)}</tbody>
+              <thead><tr>{preview.mobile?.columns?.map((c) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
+              <tbody>{preview.mobile?.rows?.map((r, i) => <tr key={i} className="border-t border-line">
+                {preview.mobile?.columns.map((c) => <td key={c.code} className="p-2">{String(r[c.code] ?? '')}</td>)}</tr>)}</tbody>
             </table></div>
-            <ul className="text-xs" data-testid="report-ai-citations">{preview.citations?.slice(0, 20).map((c: any) => (
+            <ul className="text-xs" data-testid="report-ai-citations">{preview.citations?.slice(0, 20).map((c) => (
               <li key={c.id}>[{c.id}] {ar ? c.label_ar : c.label_en}: {c.value} · {c.source} · {c.as_of} · {c.formula ?? ''}</li>))}</ul>
           </div>}
           {summary.data && <p data-testid="ai-summary">{summary.data.text}</p>}
