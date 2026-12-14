@@ -16063,6 +16063,7 @@
     "c_bytes": "Bytes out/in"
   },
   "ai": {
+    "record": { "button": "What AI may read", "title": "Record as AI reads it", "close": "Close", "loading": "Reading…", "denied": "AI may not read this record." },
     "title": "AI",
     "off": "AI is off. An admin turns it on in Settings > AI; until then this screen runs nothing.",
     "tab": {
