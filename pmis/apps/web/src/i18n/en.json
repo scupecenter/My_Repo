@@ -9530,6 +9530,27 @@
     "custom_events": "Events (comma separated)",
     "custom_max_text": "Maximum text length"
   },
+  "sms": {
+    "title": "SMS",
+    "note": "Direct SMS delivery from here. Off by default: nothing is sent until the master switch is on, the channel is on, and a provider key is saved. The provider key is write-only and never shown back.",
+    "not_installed": "SMS settings appear once the channels foundation is installed.",
+    "not_installed_hint": "The channel table and settings doors arrive with the notification channels work; this card stays dormant until then and nothing is sent.",
+    "provider": "SMS provider",
+    "provider_hint": "The provider is a setting, not a build choice. The key format changes with the provider.",
+    "provider_default": "Default (account and token)",
+    "provider_twilio": "Twilio (account and token)",
+    "provider_vonage": "Vonage (key and secret)",
+    "key_hint_default": "The key as ACCOUNT:TOKEN.",
+    "key_hint_twilio": "The key as ACCOUNT:TOKEN.",
+    "key_hint_vonage": "The key as KEY:SECRET.",
+    "sender_hint": "A number in international form, or a sender name of 3 to 11 letters and digits.",
+    "test_title": "Test message",
+    "test_note": "Sends one test message through the real queue to an SMS destination.",
+    "test_no_destination": "No SMS destination yet. Add one below, in Destinations, with the kinds it listens to.",
+    "test_disabled": "Turn on the master switch and the SMS channel first.",
+    "dead_title": "Failed SMS deliveries",
+    "dead_none": "No failed SMS delivery."
+  },
   "curveSource": {
     "title": "Progress curve source",
     "note": "Where the progress curve (planned against actual, weekly velocity and forecast) reads its figures. Snapshots: the saved weekly Project Status snapshots (default). Task data: computed from the tasks, planned dates against approved dates. Task data and daily reports: the same, with the Site Daily Reports added once that register exists. Values typed by hand in Project Status stay there as an override and are not part of the curve unless the source is Snapshots.",
@@ -15608,7 +15629,7 @@
   },
   "pmoType": {
     "title": "PMO type",
-    "note": "The way the PMO works: Supportive, Controlling, Directive or Strategic. The type changes governance behavior only \u2014 who approves, whether compliance is mandatory, whether the office manages directly \u2014 and never the feature set: every feature and every setting stays available in every type. Switching the type loses nothing.",
+    "note": "The way the PMO works: Supportive, Controlling, Directive or Strategic. The type changes governance behavior only — who approves, whether compliance is mandatory, whether the office manages directly — and never the feature set: every feature and every setting stays available in every type. Switching the type loses nothing.",
     "col_type": "Type",
     "col_approval": "Who approves",
     "col_compliance": "Compliance mandatory",
@@ -15943,6 +15964,13 @@
     "memory_emergency_stop": "Emergency stop: refuse new memory sessions and turns (deletion stays available)"
   },
   "ai": {
+    "record": {
+      "button": "What AI may read",
+      "title": "Record as AI reads it",
+      "close": "Close",
+      "loading": "Reading…",
+      "denied": "AI may not read this record."
+    },
     "title": "AI",
     "off": "AI is off. An admin turns it on in Settings > AI; until then this screen runs nothing.",
     "tab": {
@@ -16288,5 +16316,9 @@
     "run_retention_days": "Run retention (days)",
     "saved": "Saved",
     "confirm": "A reason is required and the change is audited."
-  }
+  },
+  "ask.chat_private_note": "Private to you. Nothing is posted to this chat unless you share it.",
+  "ask.share_confirm": "Confirm share",
+  "ask.share_confirm_note": "This exact answer, with its citations, will be posted to this chat:",
+  "ask.chat_hint": "Private Ask in this chat - or type /ask <question> in the reply box."
 }

@@ -13278,154 +13278,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/ai/records/{kind}/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read one record for the AI features (0.15.9586, citations spec)
-         * @description The single AI record read path. kind is register-record, task, document, company or warehouse-item. The read runs as the caller (row security is the gate, no definer bypass); a record the caller may not see answers 404, the same shape as one that does not exist. Field codes listed in privacy.masked_fields (scope ai or both) are omitted from the answer. Needs the ai view right and a mode that is not off.
-         */
-        get: operations["getAiRecord"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/ask/sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List my ask sessions (0.15.9734, ask memory)
-         * @description The caller's own live sessions, newest first, at most 20; the expired are excluded. No region scope: a session is the caller's, region-independent; the records read inside each turn still pass the reader's own gates at read time.
-         */
-        get: operations["listAskSessions"];
-        put?: never;
-        /**
-         * Open an ask session (0.15.9734, ask memory)
-         * @description Opens a short multi-turn session for the free-form ask (ITEM-ASK-MEMORY, migration 9734). The session belongs to its owner alone - nobody else lists, reads, continues or deletes it, a System Admin included - and expires 24 hours after its last turn (the daily ai_ask_memory sweep removes the expired; a data reset wipes them). At most 20 live sessions per user: the 21st create expires the caller's own oldest, so starting a conversation never fails. Needs the ai view right, a mode that is not off, and the ask and ask_memory feature switches on (both default off; ask_memory needs ask - saving one without the other is refused at the config door).
-         */
-        post: operations["createAskSession"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/ask/sessions/{session_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read one of my ask sessions with its turns (0.15.9734, ask memory)
-         * @description The session and its turns in seq order. Owner only: anyone else - and an expired session - answers 404, the same shape as a session that does not exist, so existence is never leaked.
-         */
-        get: operations["getAskSession"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete one of my ask sessions (0.15.9734, ask memory)
-         * @description Deletes the caller's own session, one click, no reason - personal working data, like a draft. The turns go with it. Owner only, 404-shaped refusal otherwise.
-         */
-        delete: operations["deleteAskSession"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/ask": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ask a free-form question over records of the AI record reader (0.15.9588, citations spec)
-         * @description The free-form ask on the reader layer. With records (up to the record cap) the answer is about exactly those anchor records - the Ask about this record button sends them; without records the question's significant words (4+ letters, at most 5) are the text filter across the five kinds (a per-kind share of the cap). Every record is read as the caller through the reader: row security is the gate, masked field codes are omitted, a hidden or missing record is silently dropped, never revealed. The answer cites the records it read; an answer built on no records says so plainly. Audited as an ai_calls row (feature ask, its own switch in ai.config, default off). Needs the ai view right and a mode that is not off.
-         */
-        post: operations["postAiAsk"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/records/list": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * List records of one kind for the AI features (0.15.9587, citations spec)
-         * @description The multi-record read path over the same reader as GET /ai/records/{kind}/{id}: rows are listed as the caller (row security is the gate, no definer bypass), so the total and the items only ever cover records the caller may see. The page is at most the record cap kept in Settings (ai.reader.max_records); the answer carries the cap in force. Paginate with the returned next_cursor (an offset) until it is null. Needs the ai view right and a mode that is not off.
-         */
-        post: operations["aiRecordsList"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/records/open": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Open several records at once for the AI features (0.15.9587, citations spec)
-         * @description Reads up to the record cap (ai.reader.max_records) of records in one call through the same reader as GET /ai/records/{kind}/{id}: every read runs as the caller with masked fields omitted. A hidden or missing id is silently omitted from the answer, so the caller can never tell it apart from one that does not exist. More ids than the cap is 422 naming the cap. Needs the ai view right and a mode that is not off.
-         */
-        post: operations["aiRecordsOpen"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/records/aggregate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Count records of one kind for the AI features (0.15.9587, citations spec)
-         * @description The aggregate over the same reader: counts the records of one kind the caller may see, optionally narrowed by a text filter. The count runs as the caller (row security is the gate, no definer bypass). Needs the ai view right and a mode that is not off.
-         */
-        post: operations["aiRecordsAggregate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/ai/draft-text": {
         parameters: {
             query?: never;
@@ -13520,6 +13372,26 @@ export interface paths {
          * @description Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
          */
         post: operations["postAiDocReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one record for the AI as the caller (0.15.9586, citations spec)
+         * @description The one AI record read path. Needs a mode that is not off, the caller's `ai` view right and the kind's `ai_read.<scope>` scope (`ai_can_read`, migration 9592); a missing right or scope is 403. The read runs as the caller (row security), masked field codes are omitted, and a hidden or missing record answers the same 404. Read only; no model call.
+         */
+        get: operations["getAiRecord"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -18396,6 +18268,81 @@ export interface paths {
         get: operations["getMultiProjectSettings"];
         /** Save the full Multi Project settings (admin.settings, reason, If-Match, audited) */
         put: operations["setMultiProjectSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-portfolios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every portfolio with the codes of its projects (P-03, 0.15.9343)
+         * @description 0.15.9343. Every portfolio (`id`, `code`, `name_en`, `name_ar`, `is_active`) with the codes of its projects, ordered by
+         *     `code`. Reads need `portfolio.view` (403 `module_forbidden` otherwise). 404 `not_found` while the setting
+         *     `dashboard.portfolio` is off (default). Read only; nothing is stored.
+         */
+        get: operations["listProjectPortfolios"];
+        put?: never;
+        /**
+         * Make a portfolio (P-03, 0.15.9343)
+         * @description 0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
+         *     `validation_failed`): `required` (`code`, `name_en`), `invalid` (`code` is 2 to 32 characters, letters, digits, spaces, `-` and `_`),
+         *     `conflict` (a portfolio with this code already exists). One audit row `portfolio_create` with the reason.
+         */
+        post: operations["createProjectPortfolio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-portfolios/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a project in a portfolio, or take it out (P-03, 0.15.9343)
+         * @description 0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). `portfolio_code`
+         *     null takes the project out of its portfolio. Field errors (422 `validation_failed`): `not_found` (no project with this id, no portfolio
+         *     with this code). One audit row `portfolio_assign` with before and after values and the reason.
+         */
+        post: operations["assignProjectPortfolio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-portfolios/rollup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Progress of every portfolio, its projects and standout projects (P-03, 0.15.9343)
+         * @description 0.15.9343. The portfolio rollup: one entry per portfolio, each with its site count, weighted `progress_pct`, `planned_pct`, `spi`, its
+         *     projects (the rows of `GET /portfolio/rollup`, reused verbatim) and its `best_project` and `worst_project` by progress, plus `unassigned`
+         *     for the projects in no portfolio (and the sites not yet assigned to a project). The figures are the weighted math of the dashboard's
+         *     region rows over the same in-scope, not cancelled sites of the caller's `portfolio` view regions (403 `module_forbidden` without it).
+         *     `rag` (`green`, `amber`, `red`) comes from the unified RAG engine ENG-19, context `progress_spi`, and is null until an admin turns that
+         *     context on in Settings > RAG thresholds. 404 `not_found` while the setting `dashboard.portfolio` is off (default). Read only; nothing is stored.
+         */
+        get: operations["getProjectPortfoliosRollup"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -27237,6 +27184,134 @@ export interface paths {
         trace?: never;
     };
 }
+    "/ai/ask/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my ask sessions (0.15.9734, ask memory)
+         * @description The caller's own live sessions, newest first, at most 20; the expired are excluded. No region scope: a session is the caller's, region-independent; the records read inside each turn still pass the reader's own gates at read time.
+         */
+        get: operations["listAskSessions"];
+        put?: never;
+        /**
+         * Open an ask session (0.15.9734, ask memory)
+         * @description Opens a short multi-turn session for the free-form ask (ITEM-ASK-MEMORY, migration 9734). The session belongs to its owner alone - nobody else lists, reads, continues or deletes it, a System Admin included - and expires 24 hours after its last turn (the daily ai_ask_memory sweep removes the expired; a data reset wipes them). At most 20 live sessions per user: the 21st create expires the caller's own oldest, so starting a conversation never fails. Needs the ai view right, a mode that is not off, and the ask and ask_memory feature switches on (both default off; ask_memory needs ask - saving one without the other is refused at the config door).
+         */
+        post: operations["createAskSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/ask/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one of my ask sessions with its turns (0.15.9734, ask memory)
+         * @description The session and its turns in seq order. Owner only: anyone else - and an expired session - answers 404, the same shape as a session that does not exist, so existence is never leaked.
+         */
+        get: operations["getAskSession"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete one of my ask sessions (0.15.9734, ask memory)
+         * @description Deletes the caller's own session, one click, no reason - personal working data, like a draft. The turns go with it. Owner only, 404-shaped refusal otherwise.
+         */
+        delete: operations["deleteAskSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a free-form question over records of the AI record reader (0.15.9588, citations spec)
+         * @description The free-form ask on the reader layer. With records (up to the record cap) the answer is about exactly those anchor records - the Ask about this record button sends them; without records the question's significant words (4+ letters, at most 5) are the text filter across the five kinds (a per-kind share of the cap). Every record is read as the caller through the reader: row security is the gate, masked field codes are omitted, a hidden or missing record is silently dropped, never revealed. The answer cites the records it read; an answer built on no records says so plainly. Audited as an ai_calls row (feature ask, its own switch in ai.config, default off). Needs the ai view right and a mode that is not off.
+         */
+        post: operations["postAiAsk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List records of one kind for the AI features (0.15.9587, citations spec)
+         * @description The multi-record read path over the same reader as GET /ai/records/{kind}/{id}: rows are listed as the caller (row security is the gate, no definer bypass), so the total and the items only ever cover records the caller may see. The page is at most the record cap kept in Settings (ai.reader.max_records); the answer carries the cap in force. Paginate with the returned next_cursor (an offset) until it is null. Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open several records at once for the AI features (0.15.9587, citations spec)
+         * @description Reads up to the record cap (ai.reader.max_records) of records in one call through the same reader as GET /ai/records/{kind}/{id}: every read runs as the caller with masked fields omitted. A hidden or missing id is silently omitted from the answer, so the caller can never tell it apart from one that does not exist. More ids than the cap is 422 naming the cap. Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsOpen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/aggregate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count records of one kind for the AI features (0.15.9587, citations spec)
+         * @description The aggregate over the same reader: counts the records of one kind the caller may see, optionally narrowed by a text filter. The count runs as the caller (row security is the gate, no definer bypass). Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsAggregate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
@@ -30131,73 +30206,6 @@ export interface components {
              */
             last_active_at?: string | null;
         };
-        AiRecordView: {
-            /** @enum {string} */
-            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-            /** Format: uuid */
-            id: string;
-            display: string;
-            fields: components["schemas"]["AiRecordField"][];
-        };
-        AiRecordField: {
-            code: string;
-            value: string | number | boolean | null;
-        };
-        AiRecordListItem: {
-            /** Format: uuid */
-            id: string;
-            display: string;
-        };
-        /** @description One page of the AI record list (0.15.9587): ids and display labels, the caller-visible total, the next offset cursor (null at the end) and the record cap in force. */
-        AiRecordList: {
-            /** @enum {string} */
-            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-            items: components["schemas"]["AiRecordListItem"][];
-            total: number;
-            next_cursor: number | null;
-            max_records: number;
-        };
-        /** @description The records one open call could read (0.15.9587): hidden or missing ids are omitted, never revealed; the cap in force comes along. */
-        AiRecordOpenResult: {
-            records: components["schemas"]["AiRecordView"][];
-            max_records: number;
-        };
-        /** @description The caller-visible count of one record kind (0.15.9587) and the record cap in force. */
-        AiRecordAggregate: {
-            /** @enum {string} */
-            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-            total: number;
-            max_records: number;
-        };
-        /** @description One turn of an ask session (0.15.9734). */
-        AiAskTurn: {
-            seq: number;
-            question: string;
-            answer: string;
-            sources: components["schemas"]["AiSource"][];
-            /** Format: date-time */
-            created_at: string;
-        };
-        /** @description An ask session without its turns (0.15.9734). */
-        AiAskSessionSummary: {
-            /** Format: uuid */
-            id: string;
-            /** @description The first question, trimmed to 120 characters. */
-            title: string;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
-            /**
-             * Format: date-time
-             * @description 24 hours after the last turn.
-             */
-            expires_at: string;
-        };
-        AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
-            turns: components["schemas"]["AiAskTurn"][];
-        };
-        /** @description A feature answer: the audit row id, the draft text and the records it read. */
         AiProviderCfg: {
             /** @description provider-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address. */
             endpoint_url: string;
@@ -30252,6 +30260,18 @@ export interface components {
             id: string;
             text: string;
             sources: components["schemas"]["AiSource"][];
+        };
+        AiRecordField: {
+            code: string;
+            value: string | number | boolean | null;
+        };
+        AiRecordView: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            /** Format: uuid */
+            id: string;
+            display: string;
+            fields: components["schemas"]["AiRecordField"][];
         };
         AiCallRow: {
             /** Format: uuid */
@@ -41639,6 +41659,79 @@ export interface components {
                 site_count: number;
             }[];
         };
+        /** @description 0.15.9343 (P-03). A portfolio: a group of projects, with the codes of its projects. */
+        Portfolio: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            is_active: boolean;
+            project_codes: string[];
+        };
+        PortfolioCreateInput: {
+            reason: string;
+            code: string;
+            name_en: string;
+            name_ar?: string;
+        };
+        PortfolioCreateResult: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+        };
+        PortfolioAssignInput: {
+            reason: string;
+            /** Format: uuid */
+            project_id: string;
+            portfolio_code: string | null;
+        };
+        PortfolioAssignResult: {
+            /** Format: uuid */
+            project_id: string;
+            portfolio_code: string | null;
+        };
+        /** @description 0.15.9343 (P-03). The portfolio rollup: one entry per portfolio of the caller's portfolio regions. */
+        PortfoliosRollup: {
+            /** Format: date */
+            ref_date: string;
+            /** Format: uuid */
+            weight_set_id?: string | null;
+            portfolios: components["schemas"]["PortfolioEntry"][];
+            unassigned: components["schemas"]["PortfolioUnassigned"] | null;
+        };
+        PortfolioEntry: {
+            portfolio: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+            };
+            sites: number;
+            progress_pct: number | null;
+            planned_pct: number | null;
+            spi: number | null;
+            /** @enum {string|null} */
+            rag: "green" | "amber" | "red" | null;
+            projects: components["schemas"]["PortfolioProject"][];
+            best_project: components["schemas"]["PortfolioProjectRef"] | null;
+            worst_project: components["schemas"]["PortfolioProjectRef"] | null;
+        };
+        PortfolioUnassigned: {
+            sites: number;
+            progress_pct: number | null;
+            planned_pct: number | null;
+            spi: number | null;
+            projects: components["schemas"]["PortfolioProject"][];
+        };
+        PortfolioProjectRef: {
+            code: string | null;
+            progress_pct: number | null;
+        };
+        /** @description 0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller's dashboard regions. */
         PortfolioRollup: {
             /** Format: date */
             ref_date: string;
@@ -48044,6 +48137,53 @@ export interface components {
             remaining: number;
             lines: components["schemas"]["PmoScenarioLine"][];
         };
+        AiRecordListItem: {
+            /** Format: uuid */
+            id: string;
+            display: string;
+        };
+        AiRecordList: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            items: components["schemas"]["AiRecordListItem"][];
+            total: number;
+            next_cursor: number | null;
+            max_records: number;
+        };
+        AiRecordOpenResult: {
+            records: components["schemas"]["AiRecordView"][];
+            max_records: number;
+        };
+        AiRecordAggregate: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            total: number;
+            max_records: number;
+        };
+        AiAskTurn: {
+            seq: number;
+            question: string;
+            answer: string;
+            sources: components["schemas"]["AiSource"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        AiAskSessionSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @description The first question, trimmed to 120 characters. */
+            title: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /**
+             * Format: date-time
+             * @description 24 hours after the last turn.
+             */
+            expires_at: string;
+        };
+        AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
     };
     responses: {
         /** @description Malformed request. */
@@ -71539,270 +71679,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getAiRecord: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The record as the AI features may quote it: display label and the unmasked fields. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiRecordView"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    postAiAsk: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    question: string;
-                    /**
-                     * Format: uuid
-                     * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
-                     */
-                    session_id?: string;
-                    /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
-                    records?: {
-                        /** @enum {string} */
-                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                        id: string;
-                    }[];
-                };
-            };
-        };
-        responses: {
-            /** @description The answer and the records it read. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAnswer"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiRecordsAggregate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                    /** @description Optional text filter on the display columns. */
-                    q?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The caller-visible count and the cap in force. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiRecordAggregate"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiRecordsList: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                    /** @description Optional text filter on the display columns. */
-                    q?: string;
-                    /** @default 0 */
-                    cursor?: number;
-                    /** @description Requested page size; the answer is capped at the record cap in force. */
-                    limit?: number;
-                };
-            };
-        };
-        responses: {
-            /** @description One page of record ids and display labels, the caller-visible total and the cap in force. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiRecordList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiRecordsOpen: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    items: {
-                        /** @enum {string} */
-                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                        id: string;
-                    }[];
-                };
-            };
-        };
-        responses: {
-            /** @description The records the caller may see, in request order, and the cap in force. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiRecordOpenResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    createAskSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The new session (untitled until its first turn). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAskSessionSummary"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    deleteAskSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deleted. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        ok: boolean;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getAskSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The session with its turns. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAskSession"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    listAskSessions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The caller's live sessions. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAskSessionSummary"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     postAiDraftText: {
         parameters: {
             query?: never;
@@ -71971,6 +71847,34 @@ export interface operations {
                 };
                 content?: never;
             };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The record kind; each kind needs its own ai_read scope (registers, tasks, documents, companies, warehouse). */
+                kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record as addressable fields. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -80025,6 +79929,106 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listProjectPortfolios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portfolios. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portfolio"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createProjectPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioCreateInput"];
+            };
+        };
+        responses: {
+            /** @description The portfolio. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioCreateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assignProjectPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioAssignInput"];
+            };
+        };
+        responses: {
+            /** @description The assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioAssignResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getProjectPortfoliosRollup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rollup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfoliosRollup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getPortfolioRollup: {
@@ -95765,6 +95769,243 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    postAiAsk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    question: string;
+                    /**
+                     * Format: uuid
+                     * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
+                     */
+                    session_id?: string;
+                    /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
+                    records?: {
+                        /** @enum {string} */
+                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                        id: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer and the records it read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsAggregate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The caller-visible count and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordAggregate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                    /** @default 0 */
+                    cursor?: number;
+                    /** @description Requested page size; the answer is capped at the record cap in force. */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description One page of record ids and display labels, the caller-visible total and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** @enum {string} */
+                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                        id: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The records the caller may see, in request order, and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordOpenResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new session (untitled until its first turn). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSessionSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session with its turns. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAskSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's live sessions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSessionSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }
