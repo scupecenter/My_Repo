@@ -273,7 +273,7 @@ BEGIN
     RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found'; END IF;
 END $$;
 
-INSERT INTO public.job_registry (code, label_en, label_ar, cadence) VALUES
+INSERT INTO job_registry (code, label_en, label_ar, cadence) VALUES
   ('ai_ask_memory', 'Ask memory session sweep', 'مسح جلسات المحادثة المنتهية للسؤال الحر', 'daily')
 ON CONFLICT (code) DO NOTHING;
 
