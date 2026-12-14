@@ -52520,8 +52520,6 @@ components:
       properties:
         enabled: { type: boolean }
         checks: { type: array, items: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness] } }
-        checks: { type: array, items: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos] } }
-        checks: { type: array, items: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos] } }
         required_site_fields: { type: array, items: { type: string, enum: [name_ar, latitude, longitude, address, site_type, site_scenario, sub_region, cluster_id, rf_survey_date, acquisition_date, project_phase] } }
         max_rows: { type: integer, minimum: 10, maximum: 500 }
         updated_at: { type: [string, 'null'], format: date-time }
@@ -52553,8 +52551,6 @@ components:
             required: [check, count, truncated, rows]
             properties:
               check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness, register_stale] }
-              check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos] }
-              check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos] }
               count: { type: integer }
               truncated: { type: boolean }
               rows: { type: array, items: { type: object, additionalProperties: true } }
@@ -58206,16 +58202,10 @@ components:
           required: [database, migrations, storage, mail, integrity, jobs, pdf]
           properties:
             database: { type: string, enum: [ok, down] }
-            migrations: { type: string, enum: [ok, behind, unmanaged, unknown], description: 'The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).' }
-            storage: { type: string, enum: [ok, failing, unknown], description: 'The document store is writable (local disk) or the bucket answers (S3).' }
-            pdf: { type: string, enum: [ok, missing, unknown], description: 'A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.' }
             migrations: { type: string, enum: [ok, behind, unmanaged, unknown, disabled], description: 'The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).' }
             storage: { type: string, enum: [ok, failing, unknown, disabled], description: 'The document store is writable (local disk) or the bucket answers (S3).' }
             pdf: { type: string, enum: [ok, missing, unknown, disabled], description: 'A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.' }
             mail: { type: string, enum: [ok, disabled, unverified, failing, unknown] }
-            integrity: { type: string, enum: [ok, broken, unknown] }
-            integrity: { type: string, enum: [ok, broken, unknown] }
-            jobs: { type: string, enum: [ok, failing, unknown] }
             integrity: { type: string, enum: [ok, broken, unknown, disabled] }
             jobs: { type: string, enum: [ok, failing, unknown, disabled] }
     ActiveSession:
