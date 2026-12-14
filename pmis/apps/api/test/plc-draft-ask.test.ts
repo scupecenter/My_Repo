@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INITIATION_ASK_FORBIDDEN, INITIATION_TOPICS, INITIATION_TOPIC_DEFS, PLC_ASK_DEFAULTS, PLC_ASK_FORBIDDEN, initiationAskSettings, initiationProposalProblems, initiationReviewDecision, plcApplyPlan, plcAskSettings, plcAskSurface, plcContextProblems, plcInputProblems, plcProposalProblems, plcScopeAllowed, type InitiationProposal } from '../src/ai/plc-draft-ask.rules';
+import { INITIATION_ASK_FORBIDDEN, INITIATION_TOPICS, INITIATION_TOPIC_DEFS, PLC_ASK_DEFAULTS, PLC_ASK_FORBIDDEN, initiationAskSettings, initiationProposalProblems, initiationReviewDecision, plcApplyPlan, plcAskSettings, plcAskSurface, plcContextProblems, plcInputProblems, plcProposalProblems, plcScopeAllowed, type InitiationProposal } from '../src/ask/plc-draft-ask.rules';
 
 const ctx = { project_id: 'p1', project_state: 'draft', project_type: 'telecom', plc_version_id: 'v1', base_hash: 'h1', stage_id: 's1', wbs_id: 'w1', wbs_stage_id: 's1', draft_revision: 3 };
 const proposal = { id: 'a', kind: 'milestone' as const, target_field: 'milestones', before: null, after: { name: 'M' }, reason: 'gap', sources: [{ kind: 'internal' as const, ref: 'rec:1' }], confidence: 0.8, base_hash: 'h1', draft_revision: 3, expires_at: '2999-01-01T00:00:00Z', warnings: [] };
@@ -55,7 +55,7 @@ describe('project-initiation assistant (inside the one Ask, off by default)', ()
     claims: [{ text: 'copied', origin: 'copied', source_ref: 'doc:1' }, { text: 'guess', origin: 'inferred' }],
     diff: [{ field: 'benefit', from: null, to: 100, source: 'doc:1', confidence: 0.8 }],
     sources: [{ kind: 'internal', ref: 'doc:1' }], confidence: 0.8, base_hash: 'h1',
-    expires_at: '2999-01-01T00:00:00Z', idempotency_key: 'k1', status: 'draft',
+    expires_at: '2999-01-01T00:00:00Z', idempotency_key: 'k1', status: 'draft', created_by: 'user:creator',
   };
   const actor = { actor_roles: ['pmo'], actor_permissions: ['dashboard.create', 'dashboard.edit', 'dashboard.approve'] };
   it('defaults off; all initiation topics have an owner and required attributes', () => {
