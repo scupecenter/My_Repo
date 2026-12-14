@@ -173,3 +173,111 @@ export const pmoPathSettingsPutSchema = z
     }),
   })
   .strict();
+
+/* PLC-001..PLC-016 template/reference previews (carrier #3916).
+   Compute-only bodies: no scope, permission, tenant or user field is
+   accepted, so none can be forged; the caller right is read live. */
+const plcStageSchema = z.object({
+  code: z.string().trim().regex(/^[a-z][a-z0-9_]{1,60}$/),
+  nameEn: z.string().trim().min(1).max(200),
+  nameAr: z.string().trim().min(1).max(200),
+  entryEvidence: z.array(z.string().trim().min(1).max(100)).max(32),
+  exitEvidence: z.array(z.string().trim().min(1).max(100)).max(32),
+  gateKey: z.string().trim().min(1).max(100),
+  ownerRole: z.string().trim().min(1).max(100),
+  mandatory: z.boolean(),
+}).strict();
+
+export const plcTemplatePreviewSchema = z.object({
+  operation: z.enum(["preview", "copy", "import", "export"]),
+  checksum_verified: z.boolean(),
+  auto_publish: z.boolean(),
+  auto_activate: z.boolean(),
+  sections: z.record(z.string(), z.unknown()).optional(),
+  practice: z.object({
+    source: z.enum(["pmi_pmbok", "prince2", "telecom_template"]),
+    label: z.string().trim().min(1).max(200),
+    claims_compliance_or_certification: z.boolean(),
+    process_group_used_as_stage: z.boolean(),
+    telecom_template_attributed_to_source: z.boolean(),
+  }).strict().optional(),
+  concept_checks: z.array(z.object({
+    kind: z.string().trim().min(1).max(60),
+    used_as: z.string().trim().min(1).max(60),
+  }).strict()).max(16).optional(),
+  version_edit: z.object({
+    current_version: z.number().int().min(1),
+    current_state: z.enum(["draft", "in_review", "approved_unpublished", "published", "suspended_for_new", "archived"]),
+    proposed_version: z.number().int().min(1),
+    impact_class: z.enum(["editorial", "minor", "major"]),
+    change_description: z.string().trim().min(3).max(1000),
+    diff_previewed: z.boolean(),
+    payload: z.unknown(),
+  }).strict().optional(),
+  transition: z.object({
+    from: z.enum(["draft", "in_review", "approved_unpublished", "published", "suspended_for_new", "archived"]),
+    to: z.enum(["draft", "in_review", "approved_unpublished", "published", "suspended_for_new", "archived"]),
+  }).strict().optional(),
+  milestone_claim: z.object({
+    satisfied_milestone: z.string().trim().min(1).max(60),
+    claimed_milestone: z.string().trim().min(1).max(60),
+  }).strict().optional(),
+}).strict();
+
+export const plcProjectCopyPreviewSchema = z.object({
+  project_id: uuidSchema,
+  created_by: uuidSchema,
+  template: z.object({
+    code: z.string().trim().min(1).max(100),
+    version: z.number().int().min(1),
+    status: z.enum(["draft", "published", "retired"]),
+    stages: z.array(plcStageSchema).min(1).max(64),
+  }).strict(),
+  copy_stages: z.array(plcStageSchema).min(1).max(64).optional(),
+  customisation: z.object({
+    before_approval: z.boolean(),
+    explicitly_permitted: z.boolean(),
+    adds_optional: z.array(z.string().trim().min(1).max(100)).max(64),
+    disables_optional: z.array(z.string().trim().min(1).max(100)).max(64),
+    reorders: z.boolean(),
+    removes_mandatory: z.array(z.string().trim().min(1).max(100)).max(64),
+    quorum: z.number().min(0).max(1000),
+    quorum_floor: z.number().min(0).max(1000),
+    tolerance_cap: z.number().min(0),
+    tolerance_floor: z.number().min(0),
+    governance_floor_breached: z.boolean(),
+  }).strict(),
+  material_reasons: z.record(z.string(), z.string().trim().min(3).max(1000)),
+  settings: z.array(z.object({
+    category: z.string().trim().min(1).max(100),
+    values: z.array(z.object({
+      level: z.enum(["system", "organisation", "portfolio", "project_type", "project", "stage", "wbs_package", "record_type"]),
+      source: z.string().trim().min(1).max(200),
+      value: z.unknown(),
+      locked: z.boolean().optional(),
+      precedence: z.number().int().min(0).max(1000).optional(),
+    }).strict()).min(1).max(16),
+  }).strict()).max(32),
+  submitted_by: uuidSchema,
+  submitted_at: z.string().trim().min(10).max(40),
+  migration: z.object({
+    previewed_impact: z.boolean(),
+    approved: z.boolean(),
+    element_mapping: z.array(z.object({
+      from: z.string().trim().min(1).max(100),
+      to: z.string().trim().min(1).max(100),
+    }).strict()).max(256),
+    unmapped_elements: z.array(z.string().trim().min(1).max(100)).max(256),
+    previous_version_retained: z.boolean(),
+    revalidated: z.boolean(),
+  }).strict().optional(),
+  scope_units: z.array(z.object({
+    kind: z.enum(["site", "wave", "package"]),
+    project_id: uuidSchema,
+    plan_project_id: uuidSchema,
+    has_parallel_lifecycle: z.boolean(),
+    progress_differs_within_stage: z.boolean(),
+    settings_allow_divergent_progress: z.boolean(),
+    gates_respected: z.boolean(),
+  }).strict()).max(256).optional(),
+}).strict();

@@ -4,6 +4,7 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { parse, uuidSchema } from "../common/zod";
+import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
 import {
   automationEmitSchema,
@@ -15,11 +16,18 @@ import {
   executionCompleteSchema,
   gateDueSchema,
   maturityAssessSchema,
+  plcProjectCopyPreviewSchema,
+  plcTemplatePreviewSchema,
   pmoPathSettingsPutSchema,
   portfolioReviewDecideSchema,
   settlementSettleSchema,
   tickEnableSchema,
 } from "./pmo-path.schema";
+import {
+  plcProjectCopyPreview,
+  plcTemplateCatalogue,
+  plcTemplatePreview,
+} from "./plc-template-wiring";
 
 const dateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const subjectKindSchema = z.enum(["project", "site", "demand", "gate_decision", "allocation", "contract"]);
@@ -399,6 +407,114 @@ export class PmoPathService {
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT pmo_reconciliation_runs_json() AS j`,
     );
+  }
+
+
+  /** GET /pmo/plc/template — PLC-001..PLC-008 reference, read-only. */
+  async plcTemplateCatalogue(auth: AuthContext) {
+    await this.read(auth);
+    return plcTemplateCatalogue();
+  }
+
+  /** POST /pmo/plc/template/preview — PLC-009 preview, writes nothing. */
+  async plcTemplatePreview(auth: AuthContext, raw: unknown) {
+    await this.read(auth);
+    const b = parse(plcTemplatePreviewSchema, raw ?? {});
+    try {
+      return plcTemplatePreview({
+        operation: b.operation,
+        checksumVerified: b.checksum_verified,
+        autoPublish: b.auto_publish,
+        autoActivate: b.auto_activate,
+        sections: b.sections,
+        practice: b.practice
+          ? {
+              source: b.practice.source,
+              label: b.practice.label,
+              claimsComplianceOrCertification: b.practice.claims_compliance_or_certification,
+              processGroupUsedAsStage: b.practice.process_group_used_as_stage,
+              telecomTemplateAttributedToSource: b.practice.telecom_template_attributed_to_source,
+            }
+          : undefined,
+        conceptChecks: b.concept_checks?.map((c) => ({ kind: c.kind, usedAs: c.used_as })),
+        versionEdit: b.version_edit
+          ? {
+              currentVersion: b.version_edit.current_version,
+              currentState: b.version_edit.current_state,
+              proposedVersion: b.version_edit.proposed_version,
+              impactClass: b.version_edit.impact_class,
+              changeDescription: b.version_edit.change_description,
+              diffPreviewed: b.version_edit.diff_previewed,
+              payload: b.version_edit.payload,
+            }
+          : undefined,
+        transition: b.transition,
+        milestoneClaim: b.milestone_claim
+          ? {
+              satisfiedMilestone: b.milestone_claim.satisfied_milestone,
+              claimedMilestone: b.milestone_claim.claimed_milestone,
+            }
+          : undefined,
+      });
+    } catch (e) {
+      throw problems.validation([
+        { path: "/operation", code: "plc_template_preview", message: (e as Error).message },
+      ]);
+    }
+  }
+
+  /** POST /pmo/plc/project-copy/preview — PLC-010..PLC-016, no write. */
+  async plcProjectCopyPreview(auth: AuthContext, raw: unknown) {
+    await this.read(auth);
+    const b = parse(plcProjectCopyPreviewSchema, raw ?? {});
+    try {
+      return plcProjectCopyPreview({
+        projectId: b.project_id,
+        createdBy: b.created_by,
+        template: b.template,
+        copyStages: b.copy_stages,
+        customisation: {
+          beforeApproval: b.customisation.before_approval,
+          explicitlyPermitted: b.customisation.explicitly_permitted,
+          addsOptional: b.customisation.adds_optional,
+          disablesOptional: b.customisation.disables_optional,
+          reorders: b.customisation.reorders,
+          removesMandatory: b.customisation.removes_mandatory,
+          quorum: b.customisation.quorum,
+          quorumFloor: b.customisation.quorum_floor,
+          toleranceCap: b.customisation.tolerance_cap,
+          toleranceFloor: b.customisation.tolerance_floor,
+          governanceFloorBreached: b.customisation.governance_floor_breached,
+        },
+        materialReasons: b.material_reasons,
+        settings: b.settings,
+        submittedBy: b.submitted_by,
+        submittedAt: b.submitted_at,
+        migration: b.migration
+          ? {
+              previewedImpact: b.migration.previewed_impact,
+              approved: b.migration.approved,
+              elementMapping: b.migration.element_mapping,
+              unmappedElements: b.migration.unmapped_elements,
+              previousVersionRetained: b.migration.previous_version_retained,
+              revalidated: b.migration.revalidated,
+            }
+          : undefined,
+        scopeUnits: b.scope_units?.map((u) => ({
+          kind: u.kind,
+          projectId: u.project_id,
+          planProjectId: u.plan_project_id,
+          hasParallelLifecycle: u.has_parallel_lifecycle,
+          progressDiffersWithinStage: u.progress_differs_within_stage,
+          settingsAllowDivergentProgress: u.settings_allow_divergent_progress,
+          gatesRespected: u.gates_respected,
+        })),
+      });
+    } catch (e) {
+      throw problems.validation([
+        { path: "/template", code: "plc_project_copy_preview", message: (e as Error).message },
+      ]);
+    }
   }
 
   /** GET /pmo/path/metrics */

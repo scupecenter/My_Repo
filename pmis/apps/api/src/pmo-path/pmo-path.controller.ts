@@ -216,6 +216,24 @@ export class PmoPathController {
     return this.svc.reconciliationRuns(auth);
   }
 
+  /** PLC-001..PLC-016: the numbered template reference (read-only). */
+  @Get("plc/template")
+  async plcTemplate(@Auth() auth: AuthContext) {
+    return this.svc.plcTemplateCatalogue(auth);
+  }
+
+  /** PLC-009: preview the template before selection; writes nothing. */
+  @Post("plc/template/preview")
+  async plcTemplatePreview(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.plcTemplatePreview(auth, body);
+  }
+
+  /** PLC-010..PLC-016: preview the project copy, diff and freeze. */
+  @Post("plc/project-copy/preview")
+  async plcProjectCopyPreview(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.plcProjectCopyPreview(auth, body);
+  }
+
   @Get("path/metrics")
   async pathMetrics(@Auth() auth: AuthContext) {
     return this.svc.pathMetrics(auth);

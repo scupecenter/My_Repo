@@ -25399,6 +25399,86 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /pmo/plc/template:
+    get:
+      operationId: getPlcTemplate
+      summary: The numbered PLC template reference (PLC-001..PLC-008, carrier #3916).
+      description: Read-only catalogue of the default six-stage telecom template, separated concepts, distinct go-live and technical-acceptance milestones, template states and sections. Writes nothing.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The PLC template reference.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /pmo/plc/template/preview:
+    post:
+      operationId: previewPlcTemplate
+      summary: Preview the PLC template before selection (PLC-009, carrier #3916).
+      description: Compute-only list/timeline/tree preview. Copy/import/export is checksum-verified and never publishes or activates automatically; a published template edit builds the next version. Writes nothing.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [operation, checksum_verified, auto_publish, auto_activate]
+              properties:
+                operation: {type: string, enum: [preview, copy, import, export]}
+                checksum_verified: {type: boolean}
+                auto_publish: {type: boolean}
+                auto_activate: {type: boolean}
+                sections: {type: object, additionalProperties: true}
+                practice: {type: object, additionalProperties: true}
+                concept_checks: {type: array, items: {type: object, additionalProperties: true}}
+                version_edit: {type: object, additionalProperties: true}
+                transition: {type: object, additionalProperties: true}
+                milestone_claim: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The template preview.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc/project-copy/preview:
+    post:
+      operationId: previewPlcProjectCopy
+      summary: Preview the PLC project copy, diff and submit freeze (PLC-010..PLC-016, carrier #3916).
+      description: Compute-only. The copy is pinned to template source, version and fingerprint, customised inside locked floors, diffed with a reason per material customisation, and frozen at submit. Writes nothing.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [project_id, created_by, template, customisation, material_reasons, settings, submitted_by, submitted_at]
+              properties:
+                project_id: {type: string, format: uuid}
+                created_by: {type: string, format: uuid}
+                template: {type: object, additionalProperties: true}
+                copy_stages: {type: array, items: {type: object, additionalProperties: true}}
+                customisation: {type: object, additionalProperties: true}
+                material_reasons: {type: object, additionalProperties: {type: string}}
+                settings: {type: array, items: {type: object, additionalProperties: true}}
+                submitted_by: {type: string, format: uuid}
+                submitted_at: {type: string}
+                migration: {type: object, additionalProperties: true}
+                scope_units: {type: array, items: {type: object, additionalProperties: true}}
+      responses:
+        '200':
+          description: The project-copy preview with diff and frozen snapshot.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /pmo/path/metrics:
     get:
       operationId: getPmoPathMetrics
