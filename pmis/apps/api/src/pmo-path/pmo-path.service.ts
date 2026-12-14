@@ -16,6 +16,9 @@ import {
   executionCompleteSchema,
   gateDueSchema,
   maturityAssessSchema,
+  plcAutomationEventPreviewSchema,
+  plcAutomationPlanSchema,
+  plcAutomationTriggerPlanSchema,
   plcProjectCopyPreviewSchema,
   plcTemplatePreviewSchema,
   pmoPathSettingsPutSchema,
@@ -28,6 +31,12 @@ import {
   plcTemplateCatalogue,
   plcTemplatePreview,
 } from "./plc-template-wiring";
+import {
+  plcAutomationCatalogue,
+  plcAutomationEventPreview,
+  plcAutomationPlan,
+  plcAutomationTriggerPlan,
+} from "./plc-automation-wiring";
 
 const dateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const subjectKindSchema = z.enum(["project", "site", "demand", "gate_decision", "allocation", "contract"]);
@@ -513,6 +522,51 @@ export class PmoPathService {
     } catch (e) {
       throw problems.validation([
         { path: "/template", code: "plc_project_copy_preview", message: (e as Error).message },
+      ]);
+    }
+  }
+
+  /** GET /pmo/plc/automation — PLC-079..PLC-105 reference, read-only. */
+  async plcAutomationCatalogue(auth: AuthContext) {
+    await this.read(auth);
+    return plcAutomationCatalogue();
+  }
+
+  /** POST /pmo/plc/automation/event/preview — PLC-079/080/082/083/086/101, no write. */
+  async plcAutomationEventPreview(auth: AuthContext, raw: unknown) {
+    await this.read(auth);
+    const b = parse(plcAutomationEventPreviewSchema, raw ?? {});
+    try {
+      return plcAutomationEventPreview(b);
+    } catch (e) {
+      throw problems.validation([
+        { path: "/transition", code: "plc_automation_event_preview", message: (e as Error).message },
+      ]);
+    }
+  }
+
+  /** POST /pmo/plc/automation/trigger/plan — PLC-081/084/085/087..PLC-091, no write. */
+  async plcAutomationTriggerPlan(auth: AuthContext, raw: unknown) {
+    await this.read(auth);
+    const b = parse(plcAutomationTriggerPlanSchema, raw ?? {});
+    try {
+      return plcAutomationTriggerPlan(b);
+    } catch (e) {
+      throw problems.validation([
+        { path: "/operation", code: "plc_automation_trigger_plan", message: (e as Error).message },
+      ]);
+    }
+  }
+
+  /** POST /pmo/plc/automation/plan — PLC-092..PLC-100, PLC-102..PLC-105, no write. */
+  async plcAutomationPlan(auth: AuthContext, raw: unknown) {
+    await this.read(auth);
+    const b = parse(plcAutomationPlanSchema, raw ?? {});
+    try {
+      return plcAutomationPlan(b);
+    } catch (e) {
+      throw problems.validation([
+        { path: "/operation", code: "plc_automation_plan", message: (e as Error).message },
       ]);
     }
   }

@@ -25479,6 +25479,94 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc/automation:
+    get:
+      operationId: getPlcAutomation
+      summary: The numbered PLC trigger/automation reference (PLC-079..PLC-105, carrier #3916).
+      description: Read-only catalogue of the one confirmed transition event, refused kinds, generated kinds and guards (one root event, approval never activates, AI proposal-only, no impactful external write). Writes nothing.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The PLC trigger/automation reference.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /pmo/plc/automation/event/preview:
+    post:
+      operationId: previewPlcAutomationEvent
+      summary: Preview the one confirmed PLC transition event (PLC-079/080/082/083/086/101, carrier #3916).
+      description: Compute-only. Builds the full event envelope with deterministic occurrence key, decides duplicate vs apply-once, dry-run simulates matching flows with one notification per explicit recipient, and optionally builds a compensation record. Gate approval, activation, commitment and safety kinds are refused. Writes nothing.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [transition]
+              properties:
+                transition: {type: object, additionalProperties: true}
+                flows: {type: array, items: {type: object, additionalProperties: true}}
+                seenOccurrenceKeys: {type: array, items: {type: string}}
+                compensation: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The event preview with idempotency decision and dry-run simulation.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc/automation/trigger/plan:
+    post:
+      operationId: planPlcAutomationTrigger
+      summary: Plan a PLC trigger (PLC-081/084/085/087..PLC-091, carrier #3916).
+      description: Compute-only trigger plans - rule graph and coalescing, draft, submit/decision, milestone/task, tolerance hysteresis, version revocation, sync and AI guard. Approval never activates; AI never executes externally or approves automatically. Writes nothing.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [operation]
+              properties:
+                operation: {type: string, enum: [rule_graph, draft, submit_decision, milestone_task, tolerance, version_revocation, sync, ai]}
+      responses:
+        '200':
+          description: The trigger plan.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc/automation/plan:
+    post:
+      operationId: planPlcAutomation
+      summary: Plan PLC full automation (PLC-092..PLC-100, PLC-102..PLC-105, carrier #3916).
+      description: Compute-only automation plans - draft creation, fill proposal, generation, approval routing, gate readiness, follow-up, anomaly, reschedule, external sync, rule activation, high-risk approval request, limits and emergency stop. Drafts and proposals only; never a baseline change or silent decision. Writes nothing.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [operation]
+              properties:
+                operation: {type: string, enum: [draft_creation, fill_proposal, generation, approval_routing, gate_readiness, follow_up, anomaly, reschedule, external_sync, rule_activation, high_risk, limits, emergency_stop]}
+      responses:
+        '200':
+          description: The automation plan.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /pmo/path/metrics:
     get:
       operationId: getPmoPathMetrics

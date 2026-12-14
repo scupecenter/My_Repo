@@ -234,6 +234,30 @@ export class PmoPathController {
     return this.svc.plcProjectCopyPreview(auth, body);
   }
 
+  /** PLC-079..PLC-105: the numbered trigger/automation reference (read-only). */
+  @Get("plc/automation")
+  async plcAutomation(@Auth() auth: AuthContext) {
+    return this.svc.plcAutomationCatalogue(auth);
+  }
+
+  /** PLC-079/080/082/083/086/101: preview the one confirmed event; writes nothing. */
+  @Post("plc/automation/event/preview")
+  async plcAutomationEventPreview(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.plcAutomationEventPreview(auth, body);
+  }
+
+  /** PLC-081/084/085/087..PLC-091: trigger plans, compute-only. */
+  @Post("plc/automation/trigger/plan")
+  async plcAutomationTriggerPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.plcAutomationTriggerPlan(auth, body);
+  }
+
+  /** PLC-092..PLC-100, PLC-102..PLC-105: full-automation plans, compute-only. */
+  @Post("plc/automation/plan")
+  async plcAutomationPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.plcAutomationPlan(auth, body);
+  }
+
   @Get("path/metrics")
   async pathMetrics(@Auth() auth: AuthContext) {
     return this.svc.pathMetrics(auth);
