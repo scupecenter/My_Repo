@@ -18,7 +18,7 @@ info:
     - 0.15.9883 (2026-12-13): Connect additions completion (migration 8083, mirror `db/sql/8083_connect_advanced_complete.sql`; Master 8414-8421). Additive, same guarded `connect.features.advanced`, master and sub-switches OFF by default: moderation channel reports, warn/remove/suspend (suspension enforced on send), appeals and repeat-offender view; eDiscovery permissioned search and a chain-of-custody manifest chained to the previous export, DLP built-in ID/key/phone patterns with warn/quarantine enforced on the write path; meeting transcript speaker/timestamp segments, summary/decisions artifacts (extractive, `ai_written:false` until the AI carrier merges), participant search, redaction and retention sweep; project/site channel lifecycle (membership sync, rename, archive, reopen) with site auto-create/rename/archive-on-close triggers; contextual thread open with deep link and timeline lookup; meeting-to-action extraction into proposed items with human confirm/edit/reject; channel analytics first-response, unanswered, inactive/health and moderator overview; edit-history edited marker, legal-hold flag and retention sweep. No new permission key, role or grant.
     - 0.15.9882 (2026-12-13): Connect advanced points (migration 8082, mirror `db/sql/8082_connect_advanced.sql`). Additive, master and every sub-switch OFF by default behind `connect.features.advanced` (Settings > Connect > Advanced): moderation/reporting (`msg_report`, auto-hide threshold, resolve hide/restore/dismiss), eDiscovery export consuming the merged legal hold dynamically (`connect_ediscovery_export`, manifest hash, E2E metadata only), DLP + attachment security (keyword/extension/hash/oversize, block/warn/quarantine, enforced by triggers), meeting recording/transcription/notes/action items with consent, project-channel automation (idempotent ensure by site context), contextual collaboration links, meeting-to-action items with optional task link, channel analytics with a privacy group floor, edit-history read over `message_versions`, and the E2E boundary policy (thread marking, device public-key fingerprint registry, server-content boundary honoured by the other doors). Retention, DND, digest and offline already existed and are not rebuilt. Settings `GET`/`PUT /settings/connect-advanced` (reason, If-Match, step-up, audited `connect_advanced_update`). No new permission key, role or grant.
     - 0.15.9667 (2026-12-13): one more UI design, `primer` (migration 9667, mirror `db/sql/9667_ui_brand_primer.sql`). Additive. `UiBrand` gains `primer` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`). Visual only; the six existing designs, the light/dark theme, the status colours and the storage are unchanged.
-    - 0.15.11624 (2026-12-13, migration 11624, mirror `db/sql/11624_pmo_business_case_pir.sql`): business case completeness (options incl. do-nothing, recommendation, risks, rationale, option economics), benefits leakage by cause with warning threshold, and the post-implementation review clock with lessons/verdict closure; off-by-default `pmo.business_case` settings. No new path.
+    - 0.15.11624 (2026-12-13, completed 2026-12-14, migration 11624, mirror `db/sql/11624_pmo_business_case_pir.sql`): one unified business case per investment (options incl. do-nothing, recommendation, risks, rationale), value economics per option (ROI, NPV, IRR, simple and discounted payback, cost of delay) judged with the stored discount/hurdle settings, benefits leakage by cause with warning threshold plus the real benefits-register target/realized leakage per portfolio, and the post-implementation review clock with lessons/verdict closure; stored guarded off-by-default `pmo.business_case` settings (admin save, reason, If-Match, audited, never taken from a case request). New paths `GET`/`PUT /settings/pmo-business-case`, `GET`/`POST /pmo-business-cases`, `GET /pmo-business-cases/leakage-register`, `GET`/`PUT /pmo-business-cases/{id}`, `POST /pmo-business-cases/{id}/decide` (submit/approve/reject/pir_close; approver never the creator; writes step-up, reason, If-Match, audited; reads need `admin.settings` or `benefits_realization` view).
     - 0.15.9929 (2026-12-12): Benefit owner after closure (migration 9929, mirror `db/sql/9929_benefit_owner_after_closure.sql`): owner after closure, handover date and acceptance, post-closure review horizon and `benefits_post_closure_json`, behind `pmo.benefit_owner_after_closure_required` (off by default). Additive; no new path.
     - 0.15.9925 (2026-12-12): Negative benefits (migration 9925, mirror `db/sql/9925_negative_benefits.sql`): benefit direction Positive/Negative, disbenefit description, affected group, mitigation plan, signed net benefit value and `benefits_net_json`, behind `pmo.negative_benefits_enabled` (off by default). Additive; no new path.
     - 0.15.9628 (2026-12-11): Benefits Realization Management (PMO-11, migration 9628, mirror `db/sql/9628_benefits_realization.sql`). Additive. Two registers on the generic framework: `benefits_realization` (business owner, baseline, target, realization plan, status, portfolio code, closure and follow-up dates) and `benefit_reviews` (post-closure follow-up reviews with realized value, outcome and next review date). Declared links (the dependency map): a benefit depends on another benefit or on a deliverable of the same site; a review links to its benefit. Row triggers `benefits_realization_rules` and `benefit_reviews_rules`. New permission modules `benefits_realization` and `benefit_reviews` (no grant seeded), nav entries, templates `TPL-BENEFITS-REALIZATION` and `TPL-BENEFIT-REVIEWS`. New System values group `pmo` (BRM settings only; PMO type is owned solely by #3865/9629, no copy here). `SystemValuesInput` values now also accept a string; `SystemValueItem` gains kind `enum` and the listed `values`. The `pmo` group also carries the consumed BRM plan settings `pmo.benefit_review_cadence_months` (int 1 to 36, default 3) and `pmo.benefit_plan_required` (bool, default false); the benefit carries `plan_milestones` and `review_cadence_months`. Row-trigger integrity: the benefit code is unique per site and one review per benefit per review date among current, non-voided rows (`duplicate`), dependency cycles are refused (`link_cycle`), and post-closure follow-up needs its closure date and a next review date within one cadence before leaving entry. The `next_review_date` link trigger (`benefit_reviews.benefit_id`) is seeded disabled.
@@ -38104,6 +38104,187 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/pmo-business-case:
+    get:
+      tags: [settings]
+      operationId: getPmoBusinessCaseSettings
+      summary: The business-case, value-economics, leakage and PIR settings (11624)
+      description: |
+        0.15.11624. Stored guarded setting `pmo.business_case`, off by default; never taken from a case
+        request. Reads need `admin.settings` or `benefits_realization` view. Read only.
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBusinessCaseSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: savePmoBusinessCaseSettings
+      summary: Save the business-case settings (step-up, reason, If-Match, audited)
+      description: |
+        0.15.11624. System Admin, step-up, reason, If-Match; one audit row
+        `pmo_business_case_settings_update`.
+      x-step-up: true
+      x-db-path: admin_set_pmo_business_case_settings
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoBusinessCaseSettingsInput' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBusinessCaseSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo-business-cases:
+    get:
+      tags: [pmo]
+      operationId: listPmoBusinessCases
+      summary: List business cases with economics, leakage and PIR verdicts (11624)
+      description: |
+        0.15.11624. Optional `status` and `limit`. Economics, leakage and PIR are judged with the stored
+        settings only. Reads need `admin.settings` or `benefits_realization` view.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [draft, submitted, approved, rejected] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200':
+          description: The cases.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBusinessCaseList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [pmo]
+      operationId: createPmoBusinessCase
+      summary: Create a draft business case (step-up, reason, audited)
+      description: |
+        0.15.11624. System Admin, step-up, reason; refused while the stored setting is off.
+      x-step-up: true
+      x-db-path: pmo_business_case_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoBusinessCaseInput' }
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBusinessCase' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo-business-cases/leakage-register:
+    get:
+      tags: [pmo]
+      operationId: getPmoBenefitsLeakageRegister
+      summary: Benefits-register leakage per portfolio (11624)
+      description: |
+        0.15.11624. Planned (target) against realized from the one benefits register, per portfolio code,
+        with the stored warning threshold. Read only.
+      responses:
+        '200':
+          description: The register leakage.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBenefitsLeakageRegister' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /pmo-business-cases/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [pmo]
+      operationId: getPmoBusinessCase
+      summary: One business case with economics, leakage, PIR and completeness errors (11624)
+      responses:
+        '200':
+          description: The case.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBusinessCase' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [pmo]
+      operationId: updatePmoBusinessCase
+      summary: Edit a draft or rejected business case (step-up, reason, If-Match, audited)
+      x-step-up: true
+      x-db-path: pmo_business_case_save
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoBusinessCaseInput' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBusinessCase' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /pmo-business-cases/{id}/decide:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [pmo]
+      operationId: decidePmoBusinessCase
+      summary: Submit, approve, reject or close the PIR (step-up, reason, If-Match, audited)
+      description: |
+        0.15.11624. Completeness is enforced in the database on submit/approve; the approver is never
+        the creator; PIR closure needs lessons and a benefits verdict.
+      x-step-up: true
+      x-db-path: pmo_business_case_decide
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoBusinessCaseDecideInput' }
+      responses:
+        '200':
+          description: Decided.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoBusinessCase' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
   /pmo-demands:
     get:
       tags: [pmo]
@@ -60643,6 +60824,200 @@ components:
         label_en: { type: string, minLength: 1, maxLength: 80 }
         label_ar: { type: [string, 'null'], maxLength: 80 }
         weight: { type: integer, minimum: 1, maximum: 100 }
+    PmoBusinessCaseSettings:
+      type: object
+      required: [enabled, pir_due_days_after_go_live, leakage_warn_pct, require_options, require_do_nothing_option, discount_rate_pct, hurdle_rate_pct, cost_of_delay_months, require_economics_clear_hurdle, version, can_edit]
+      description: '0.15.11624. Stored guarded `pmo.business_case`, off by default.'
+      properties:
+        enabled: { type: boolean }
+        pir_due_days_after_go_live: { type: integer, minimum: 1, maximum: 1095 }
+        leakage_warn_pct: { type: number, minimum: 0, maximum: 100 }
+        require_options: { type: boolean }
+        require_do_nothing_option: { type: boolean }
+        discount_rate_pct: { type: number, minimum: 0, maximum: 100 }
+        hurdle_rate_pct: { type: number, minimum: 0, maximum: 100 }
+        cost_of_delay_months: { type: integer, minimum: 0, maximum: 60 }
+        require_economics_clear_hurdle: { type: boolean }
+        labels:
+          type: object
+          properties:
+            en: { type: string }
+            ar: { type: string }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    PmoBusinessCaseSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, pir_due_days_after_go_live, leakage_warn_pct, require_options, require_do_nothing_option, discount_rate_pct, hurdle_rate_pct, cost_of_delay_months, require_economics_clear_hurdle, reason]
+      properties:
+        enabled: { type: boolean }
+        pir_due_days_after_go_live: { type: integer, minimum: 1, maximum: 1095 }
+        leakage_warn_pct: { type: number, minimum: 0, maximum: 100 }
+        require_options: { type: boolean }
+        require_do_nothing_option: { type: boolean }
+        discount_rate_pct: { type: number, minimum: 0, maximum: 100 }
+        hurdle_rate_pct: { type: number, minimum: 0, maximum: 100 }
+        cost_of_delay_months: { type: integer, minimum: 0, maximum: 60 }
+        require_economics_clear_hurdle: { type: boolean }
+        reason: { $ref: '#/components/schemas/Reason' }
+    PmoBusinessCaseOption:
+      type: object
+      required: [key, is_do_nothing, cost, benefit]
+      properties:
+        key: { type: string, minLength: 1, maxLength: 60 }
+        is_do_nothing: { type: boolean }
+        cost: { type: number, minimum: 0 }
+        benefit: { type: number, minimum: 0 }
+        cash_flows:
+          type: array
+          maxItems: 31
+          items:
+            type: object
+            additionalProperties: false
+            required: [year_offset, cost, benefit]
+            properties:
+              year_offset: { type: number, minimum: 0, maximum: 30 }
+              cost: { type: number, minimum: 0 }
+              benefit: { type: number, minimum: 0 }
+    PmoBusinessCaseBenefitLine:
+      type: object
+      required: [key, planned, realised, cause]
+      properties:
+        key: { type: string, minLength: 1, maxLength: 120 }
+        planned: { type: number }
+        realised: { type: number }
+        cause: { type: [string, 'null'], enum: [delay, scope_cut, adoption, measurement, other, null] }
+    PmoBusinessCaseInput:
+      type: object
+      additionalProperties: false
+      required: [title_en, options, risks, rationale, reason]
+      properties:
+        project_id: { type: [string, 'null'], format: uuid }
+        portfolio_code: { type: [string, 'null'], pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$' }
+        title_en: { type: string, minLength: 1, maxLength: 200 }
+        title_ar: { type: [string, 'null'], maxLength: 200 }
+        options: { type: array, maxItems: 12, items: { $ref: '#/components/schemas/PmoBusinessCaseOption' } }
+        recommended_key: { type: [string, 'null'], maxLength: 60 }
+        risks: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 500 } }
+        rationale: { type: string, maxLength: 4000 }
+        benefit_lines: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/PmoBusinessCaseBenefitLine' } }
+        go_live_date: { type: [string, 'null'], format: date }
+        reason: { $ref: '#/components/schemas/Reason' }
+    PmoBusinessCaseDecideInput:
+      type: object
+      additionalProperties: false
+      required: [action, reason]
+      properties:
+        action: { type: string, enum: [submit, approve, reject, pir_close] }
+        go_live_date: { type: [string, 'null'], format: date }
+        pir_closed_at: { type: [string, 'null'], format: date }
+        pir_lessons: { type: [string, 'null'], maxLength: 4000 }
+        pir_verdict: { type: [string, 'null'], enum: [realised, partially_realised, not_realised, null] }
+        reason: { $ref: '#/components/schemas/Reason' }
+    PmoOptionEconomics:
+      type: object
+      required: [key, total_cost, total_benefit, net, benefit_cost_ratio, roi_pct, npv, irr_pct, payback_years, discounted_payback_years, cost_of_delay, clears_hurdle]
+      properties:
+        key: { type: string }
+        total_cost: { type: number }
+        total_benefit: { type: number }
+        net: { type: number }
+        benefit_cost_ratio: { type: [number, 'null'] }
+        roi_pct: { type: [number, 'null'] }
+        npv: { type: number }
+        irr_pct: { type: [number, 'null'] }
+        payback_years: { type: [number, 'null'] }
+        discounted_payback_years: { type: [number, 'null'] }
+        cost_of_delay: { type: number }
+        clears_hurdle: { type: boolean }
+    PmoBusinessCase:
+      type: object
+      required: [id, title_en, options, risks, rationale, benefit_lines, status, version]
+      description: '0.15.11624. One unified business case with server-judged economics, leakage and PIR.'
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: [string, 'null'], format: uuid }
+        portfolio_code: { type: [string, 'null'] }
+        title_en: { type: string }
+        title_ar: { type: [string, 'null'] }
+        options: { type: array, items: { $ref: '#/components/schemas/PmoBusinessCaseOption' } }
+        recommended_key: { type: [string, 'null'] }
+        risks: { type: array, items: { type: string } }
+        rationale: { type: string }
+        benefit_lines: { type: array, items: { $ref: '#/components/schemas/PmoBusinessCaseBenefitLine' } }
+        status: { type: string, enum: [draft, submitted, approved, rejected] }
+        go_live_date: { type: [string, 'null'], format: date }
+        pir_closed_at: { type: [string, 'null'], format: date }
+        pir_lessons: { type: [string, 'null'] }
+        pir_verdict: { type: [string, 'null'], enum: [realised, partially_realised, not_realised, null] }
+        created_by: { type: [string, 'null'], format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+        updated_at: { type: string, format: date-time }
+        approved_by: { type: [string, 'null'], format: uuid }
+        approved_at: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+        errors: { type: array, items: { type: string } }
+        settings: { $ref: '#/components/schemas/PmoBusinessCaseSettings' }
+        economics:
+          type: object
+          required: [options, best_key, recommended_is_best]
+          properties:
+            options: { type: array, items: { $ref: '#/components/schemas/PmoOptionEconomics' } }
+            best_key: { type: [string, 'null'] }
+            recommended_is_best: { type: boolean }
+        leakage:
+          type: object
+          required: [total_planned, total_realised, leakage, leakage_pct, warning, by_cause]
+          properties:
+            total_planned: { type: number }
+            total_realised: { type: number }
+            leakage: { type: number }
+            leakage_pct: { type: [number, 'null'] }
+            warning: { type: boolean }
+            by_cause:
+              type: array
+              items:
+                type: object
+                required: [cause, amount]
+                properties:
+                  cause: { type: string }
+                  amount: { type: number }
+        pir:
+          type: object
+          required: [status, due_date, errors]
+          properties:
+            status: { type: string, enum: [not_due, due, overdue, closed] }
+            due_date: { type: [string, 'null'], format: date }
+            errors: { type: array, items: { type: string } }
+    PmoBusinessCaseList:
+      type: object
+      required: [enabled, settings, items]
+      properties:
+        enabled: { type: boolean }
+        settings: { $ref: '#/components/schemas/PmoBusinessCaseSettings' }
+        items: { type: array, items: { $ref: '#/components/schemas/PmoBusinessCase' } }
+    PmoBenefitsLeakageRegister:
+      type: object
+      required: [enabled, leakage_warn_pct, portfolios]
+      properties:
+        enabled: { type: boolean }
+        leakage_warn_pct: { type: number }
+        portfolios:
+          type: array
+          items:
+            type: object
+            required: [portfolio_code, benefits, total_planned, total_realised, leakage, leakage_pct, warning]
+            properties:
+              portfolio_code: { type: string }
+              benefits: { type: integer }
+              total_planned: { type: number }
+              total_realised: { type: number }
+              leakage: { type: number }
+              leakage_pct: { type: [number, 'null'] }
+              warning: { type: boolean }
     PmoDemandSettings:
       type: object
       required: [pmo_type, scoring_criteria, funding_ceiling, version]

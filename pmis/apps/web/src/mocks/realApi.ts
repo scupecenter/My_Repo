@@ -1730,6 +1730,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo-demands/:x/withdraw'],
   ['post', '/pmo-funding-scenarios'],
   ['put', '/settings/pmo-demand'],
+  // Business case/economics/leakage/PIR (migration 11624).
+  ['get', '/settings/pmo-business-case'],
+  ['put', '/settings/pmo-business-case'],
+  ['get', '/pmo-business-cases'],
+  ['post', '/pmo-business-cases'],
+  ['get', '/pmo-business-cases/leakage-register'],
+  ['get', '/pmo-business-cases/:x'],
+  ['put', '/pmo-business-cases/:x'],
+  ['post', '/pmo-business-cases/:x/decide'],
   // PMO-03 (migration 9795): stage gates, decision rights and maturity.
   ['get', '/pmo/stage-gates/decision-rights'],
   ['get', '/pmo/stage-gates/decisions'],

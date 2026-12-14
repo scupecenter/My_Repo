@@ -48702,6 +48702,146 @@ export interface components {
             weight: number;
         };
         /** @description 0.15.9612 (PMO-02). `pmo_type` is read live from the `pmo.type` setting (PMO-13) whenever that row exists. */
+        /** @description 0.15.11624. Stored guarded `pmo.business_case`, off by default. */
+        PmoBusinessCaseSettings: {
+            enabled: boolean;
+            pir_due_days_after_go_live: number;
+            leakage_warn_pct: number;
+            require_options: boolean;
+            require_do_nothing_option: boolean;
+            discount_rate_pct: number;
+            hurdle_rate_pct: number;
+            cost_of_delay_months: number;
+            require_economics_clear_hurdle: boolean;
+            labels?: { en?: string; ar?: string };
+            updated_at?: string | null;
+            updated_by?: string | null;
+            version: number;
+            can_edit: boolean;
+        };
+        PmoBusinessCaseSettingsInput: {
+            enabled: boolean;
+            pir_due_days_after_go_live: number;
+            leakage_warn_pct: number;
+            require_options: boolean;
+            require_do_nothing_option: boolean;
+            discount_rate_pct: number;
+            hurdle_rate_pct: number;
+            cost_of_delay_months: number;
+            require_economics_clear_hurdle: boolean;
+            reason: components["schemas"]["Reason"];
+        };
+        PmoBusinessCaseOption: {
+            key: string;
+            is_do_nothing: boolean;
+            cost: number;
+            benefit: number;
+            cash_flows?: { year_offset: number; cost: number; benefit: number }[];
+        };
+        PmoBusinessCaseBenefitLine: {
+            key: string;
+            planned: number;
+            realised: number;
+            cause: "delay" | "scope_cut" | "adoption" | "measurement" | "other" | null;
+        };
+        PmoBusinessCaseInput: {
+            project_id?: string | null;
+            portfolio_code?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            options: components["schemas"]["PmoBusinessCaseOption"][];
+            recommended_key?: string | null;
+            risks: string[];
+            rationale: string;
+            benefit_lines?: components["schemas"]["PmoBusinessCaseBenefitLine"][];
+            go_live_date?: string | null;
+            reason: components["schemas"]["Reason"];
+        };
+        PmoBusinessCaseDecideInput: {
+            action: "submit" | "approve" | "reject" | "pir_close";
+            go_live_date?: string | null;
+            pir_closed_at?: string | null;
+            pir_lessons?: string | null;
+            pir_verdict?: "realised" | "partially_realised" | "not_realised" | null;
+            reason: components["schemas"]["Reason"];
+        };
+        PmoOptionEconomics: {
+            key: string;
+            total_cost: number;
+            total_benefit: number;
+            net: number;
+            benefit_cost_ratio: number | null;
+            roi_pct: number | null;
+            npv: number;
+            irr_pct: number | null;
+            payback_years: number | null;
+            discounted_payback_years: number | null;
+            cost_of_delay: number;
+            clears_hurdle: boolean;
+        };
+        /** @description 0.15.11624. One unified business case with server-judged economics, leakage and PIR. */
+        PmoBusinessCase: {
+            id: string;
+            project_id?: string | null;
+            portfolio_code?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            options: components["schemas"]["PmoBusinessCaseOption"][];
+            recommended_key?: string | null;
+            risks: string[];
+            rationale: string;
+            benefit_lines: components["schemas"]["PmoBusinessCaseBenefitLine"][];
+            status: "draft" | "submitted" | "approved" | "rejected";
+            go_live_date?: string | null;
+            pir_closed_at?: string | null;
+            pir_lessons?: string | null;
+            pir_verdict?: "realised" | "partially_realised" | "not_realised" | null;
+            created_by?: string | null;
+            created_at?: string;
+            updated_by?: string | null;
+            updated_at?: string;
+            approved_by?: string | null;
+            approved_at?: string | null;
+            version: number;
+            errors?: string[];
+            settings?: components["schemas"]["PmoBusinessCaseSettings"];
+            economics?: {
+                options: components["schemas"]["PmoOptionEconomics"][];
+                best_key: string | null;
+                recommended_is_best: boolean;
+            };
+            leakage?: {
+                total_planned: number;
+                total_realised: number;
+                leakage: number;
+                leakage_pct: number | null;
+                warning: boolean;
+                by_cause: { cause: string; amount: number }[];
+            };
+            pir?: {
+                status: "not_due" | "due" | "overdue" | "closed";
+                due_date: string | null;
+                errors: string[];
+            };
+        };
+        PmoBusinessCaseList: {
+            enabled: boolean;
+            settings: components["schemas"]["PmoBusinessCaseSettings"];
+            items: components["schemas"]["PmoBusinessCase"][];
+        };
+        PmoBenefitsLeakageRegister: {
+            enabled: boolean;
+            leakage_warn_pct: number;
+            portfolios: {
+                portfolio_code: string;
+                benefits: number;
+                total_planned: number;
+                total_realised: number;
+                leakage: number;
+                leakage_pct: number | null;
+                warning: boolean;
+            }[];
+        };
         PmoDemandSettings: {
             /** @enum {string} */
             pmo_type: "supportive" | "controlling" | "directive" | "strategic";

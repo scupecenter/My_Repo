@@ -108,3 +108,31 @@ post-closure follow-up existed on main, and none of the studied platforms has a 
 
 
 One benefits model (P0): `benefits_realization` / `benefit_reviews` in this carrier are the survivor. The PMO foundation (#3913) keeps only the benefit-to-goal link, checks benefit existence against this register (`register_records`, current, non-voided), reads reviews through an adapter over `benefit_reviews`, and writes no parallel review table. `portfolio_code` names a portfolio of the one portfolio model (`pmo_portfolios`, #3913).
+
+## Business case, value economics, leakage and PIR (11624, completed 2026-12-14)
+
+One unified business case per investment in `pmo_business_cases` (no new table): options including
+do-nothing with dated cash flows, a recommendation, risks, rationale, benefit lines with leakage
+causes, portfolio code, go-live date and the PIR record. Stored guarded settings `pmo.business_case`
+(off by default; admin save with reason, If-Match and audit; never taken from a case request) carry
+the PIR clock, leakage warning threshold, completeness requirements and the economics rates
+(discount, hurdle, cost-of-delay months, optional hurdle gate on approval).
+
+- Doors (SECURITY DEFINER, owner pmis_definer): `pmo_business_case_settings_json`,
+  `admin_set_pmo_business_case_settings`, `pmo_business_cases_list`, `pmo_business_case_get`,
+  `pmo_business_case_save`, `pmo_business_case_decide` (submit/approve/reject/pir_close;
+  completeness enforced in the database on submit/approve; the approver is never the creator;
+  PIR closure needs lessons and a benefits verdict; every write audited) and
+  `pmo_benefits_leakage_register` (real register target vs realized per portfolio).
+- Economics are judged by the one rules module `pmo-benefits/business-case.rules.ts` from the
+  stored settings only: ROI, NPV, IRR, simple and discounted payback, cost of delay, hurdle verdict,
+  options ranked by NPV with the recommendation named, never silently changed.
+- API: `GET`/`PUT /settings/pmo-business-case`, `GET`/`POST /pmo-business-cases`,
+  `GET /pmo-business-cases/leakage-register`, `GET`/`PUT /pmo-business-cases/{id}`,
+  `POST /pmo-business-cases/{id}/decide`. Reads need `admin.settings` or `benefits_realization`
+  view; writes are System Admin with step-up, reason and If-Match. No new permission key or grant.
+- Web: the business-case panel in its place on the benefits portfolio page (`/pmo/benefits`),
+  Arabic/English, settings and typed case fields, server verdicts only.
+- Tests: rules economics in `pmo-business-case.test.ts`; full API flow in
+  `pmo-business-case-api.test.ts` (off by default, settings gate, economics/leakage/PIR,
+  self-approval refused, incomplete submit refused).

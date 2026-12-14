@@ -83,3 +83,394 @@ BEGIN
 END $$;
 
 GRANT SELECT, DELETE ON public.pmo_business_cases TO pmis_reset_owner;
+
+-- ---------------------------------------------------------------------------
+-- Completion (2026-12-14, P1 points 15 + 24): the register becomes a working
+-- surface. Stored guarded settings pmo.business_case (off by default, admin
+-- save with reason/If-Match/audit, never taken from a request body) now also
+-- carry the value-economics rates; definer doors list/read/save/decide one
+-- unified business case per investment (options incl. do-nothing, risks,
+-- recommendation, benefit lines with leakage causes, PIR clock and closure),
+-- with completeness enforced in the database on submit/approve, the approver
+-- never the creator, and an audit row for every write. Economics (ROI, NPV,
+-- IRR, payback, cost of delay) are computed by the one rules module
+-- pmo-benefits/business-case.rules.ts from these stored settings; leakage
+-- also reads the real benefits register (9628) target/realized totals.
+-- No new table.
+ALTER TABLE public.pmo_business_cases
+  ADD COLUMN IF NOT EXISTS benefit_lines jsonb NOT NULL DEFAULT '[]'::jsonb
+    CHECK (jsonb_typeof(benefit_lines) = 'array'),
+  ADD COLUMN IF NOT EXISTS portfolio_code text
+    CHECK (portfolio_code IS NULL OR portfolio_code ~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$'),
+  ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1 CHECK (version >= 1),
+  ADD COLUMN IF NOT EXISTS updated_by uuid REFERENCES public.users (id),
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS approved_by uuid REFERENCES public.users (id),
+  ADD COLUMN IF NOT EXISTS approved_at timestamptz;
+
+UPDATE public.settings
+SET value = '{"discount_rate_pct":8,"hurdle_rate_pct":10,"cost_of_delay_months":6,"require_economics_clear_hurdle":false}'::jsonb || value,
+    description = 'Business case, value economics, benefits leakage and PIR (migration 11624). Off by default.'
+WHERE key = 'pmo.business_case';
+
+CREATE OR REPLACE FUNCTION pmo_business_case_settings_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.settings%ROWTYPE; v jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO s FROM public.settings WHERE key = 'pmo.business_case';
+  v := coalesce(s.value, '{}'::jsonb);
+  RETURN jsonb_build_object(
+    'enabled', coalesce(v #>> '{enabled}' = 'true', false),
+    'pir_due_days_after_go_live', coalesce((v ->> 'pir_due_days_after_go_live')::int, 90),
+    'leakage_warn_pct', coalesce((v ->> 'leakage_warn_pct')::numeric, 20),
+    'require_options', coalesce(v #>> '{require_options}' <> 'false', true),
+    'require_do_nothing_option', coalesce(v #>> '{require_do_nothing_option}' <> 'false', true),
+    'discount_rate_pct', coalesce((v ->> 'discount_rate_pct')::numeric, 8),
+    'hurdle_rate_pct', coalesce((v ->> 'hurdle_rate_pct')::numeric, 10),
+    'cost_of_delay_months', coalesce((v ->> 'cost_of_delay_months')::int, 6),
+    'require_economics_clear_hurdle', coalesce(v #>> '{require_economics_clear_hurdle}' = 'true', false),
+    'labels', jsonb_build_object('en', 'Business case and post-implementation review',
+                                 'ar', 'دراسة الجدوى ومراجعة ما بعد التنفيذ'),
+    'updated_at', s.updated_at, 'updated_by', s.updated_by,
+    'version', public.settings_etag('pmo.business_case'),
+    'can_edit', (public.app_actor_is_admin('settings', 'edit')
+                 AND public.app_actor_region_filter('settings', 'edit') IS NULL));
+END $$;
+
+CREATE OR REPLACE FUNCTION admin_set_pmo_business_case_settings(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; res jsonb; pre integer; k text; errs jsonb := '[]'::jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF jsonb_typeof(p_body) IS DISTINCT FROM 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('', 'invalid', 'The body must be an object.')));
+  END IF;
+  FOR k IN SELECT jsonb_object_keys(p_body) LOOP
+    IF k NOT IN ('enabled', 'pir_due_days_after_go_live', 'leakage_warn_pct', 'require_options',
+                 'require_do_nothing_option', 'discount_rate_pct', 'hurdle_rate_pct',
+                 'cost_of_delay_months', 'require_economics_clear_hurdle') THEN
+      errs := errs || public.reg_err_item('/' || k, 'unknown_field', 'This field is not a business-case setting.');
+    END IF;
+  END LOOP;
+  FOREACH k IN ARRAY ARRAY['enabled', 'require_options', 'require_do_nothing_option', 'require_economics_clear_hurdle'] LOOP
+    IF NOT (p_body ? k) OR jsonb_typeof(p_body -> k) <> 'boolean' THEN
+      errs := errs || public.reg_err_item('/' || k, 'invalid', 'On or off.');
+    END IF;
+  END LOOP;
+  IF NOT (p_body ? 'pir_due_days_after_go_live') OR jsonb_typeof(p_body -> 'pir_due_days_after_go_live') <> 'number'
+     OR (p_body ->> 'pir_due_days_after_go_live')::numeric <> floor((p_body ->> 'pir_due_days_after_go_live')::numeric)
+     OR (p_body ->> 'pir_due_days_after_go_live')::int NOT BETWEEN 1 AND 1095 THEN
+    errs := errs || public.reg_err_item('/pir_due_days_after_go_live', 'invalid', 'Whole days, 1 to 1095.');
+  END IF;
+  IF NOT (p_body ? 'cost_of_delay_months') OR jsonb_typeof(p_body -> 'cost_of_delay_months') <> 'number'
+     OR (p_body ->> 'cost_of_delay_months')::numeric <> floor((p_body ->> 'cost_of_delay_months')::numeric)
+     OR (p_body ->> 'cost_of_delay_months')::int NOT BETWEEN 0 AND 60 THEN
+    errs := errs || public.reg_err_item('/cost_of_delay_months', 'invalid', 'Whole months, 0 to 60.');
+  END IF;
+  FOREACH k IN ARRAY ARRAY['leakage_warn_pct', 'discount_rate_pct', 'hurdle_rate_pct'] LOOP
+    IF NOT (p_body ? k) OR jsonb_typeof(p_body -> k) <> 'number'
+       OR (p_body ->> k)::numeric NOT BETWEEN 0 AND 100 THEN
+      errs := errs || public.reg_err_item('/' || k, 'invalid', 'A percent, 0 to 100.');
+    END IF;
+  END LOOP;
+  IF jsonb_array_length(errs) > 0 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
+  END IF;
+  pre := public.settings_etag('pmo.business_case');
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('pmo.business_case',
+          '{"enabled":false,"pir_due_days_after_go_live":90,"leakage_warn_pct":20,"require_options":true,"require_do_nothing_option":true,"discount_rate_pct":8,"hurdle_rate_pct":10,"cost_of_delay_months":6,"require_economics_clear_hurdle":false}'::jsonb,
+          'Business case, value economics, benefits leakage and PIR (migration 11624). Off by default.', now())
+  ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'pmo.business_case' FOR UPDATE;
+  cur := public.pmo_business_case_settings_json();
+  IF p_version IS NOT NULL AND p_version <> pre THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF (cur - 'labels' - 'updated_at' - 'updated_by' - 'version' - 'can_edit') = p_body THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Nothing changed.'));
+  END IF;
+  UPDATE public.settings SET value = p_body, updated_by = public.app_actor(), updated_at = clock_timestamp()
+  WHERE key = 'pmo.business_case';
+  res := public.pmo_business_case_settings_json();
+  PERFORM public.log_audit_write('pmo_business_case_settings_update', 'setting', 'pmo.business_case',
+    cur - 'labels' - 'version' - 'can_edit', res - 'labels' - 'version' - 'can_edit', btrim(p_reason));
+  RETURN res;
+END $$;
+
+CREATE OR REPLACE FUNCTION pmo_business_case_snapshot(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.pmo_business_cases%ROWTYPE;
+BEGIN
+  SELECT * INTO r FROM public.pmo_business_cases WHERE id = p_id;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  RETURN jsonb_build_object(
+    'id', r.id, 'project_id', r.project_id, 'portfolio_code', r.portfolio_code,
+    'title_en', r.title_en, 'title_ar', r.title_ar, 'options', r.options,
+    'recommended_key', r.recommended_key, 'risks', r.risks, 'rationale', r.rationale,
+    'benefit_lines', r.benefit_lines, 'status', r.status,
+    'go_live_date', r.go_live_date, 'pir_closed_at', r.pir_closed_at,
+    'pir_lessons', r.pir_lessons, 'pir_verdict', r.pir_verdict,
+    'created_by', r.created_by, 'created_at', r.created_at,
+    'updated_by', r.updated_by, 'updated_at', r.updated_at,
+    'approved_by', r.approved_by, 'approved_at', r.approved_at, 'version', r.version);
+END $$;
+
+-- Completeness from the stored settings: options, do-nothing, recommendation,
+-- risks and rationale. Returns named errors, empty when complete.
+CREATE OR REPLACE FUNCTION pmo_business_case_errors(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.pmo_business_cases%ROWTYPE; cfg jsonb; errs jsonb := '[]'::jsonb;
+BEGIN
+  SELECT * INTO r FROM public.pmo_business_cases WHERE id = p_id;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  cfg := public.pmo_business_case_settings_json();
+  IF (cfg ->> 'require_options')::boolean AND jsonb_array_length(r.options) < 2 THEN
+    errs := errs || '"options_required"'::jsonb; END IF;
+  IF (cfg ->> 'require_do_nothing_option')::boolean AND NOT EXISTS (
+       SELECT 1 FROM jsonb_array_elements(r.options) o WHERE o ->> 'is_do_nothing' = 'true') THEN
+    errs := errs || '"do_nothing_option_required"'::jsonb; END IF;
+  IF r.recommended_key IS NULL OR btrim(r.recommended_key) = '' THEN
+    errs := errs || '"recommendation_required"'::jsonb;
+  ELSIF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r.options) o WHERE o ->> 'key' = r.recommended_key) THEN
+    errs := errs || '"recommendation_not_an_option"'::jsonb; END IF;
+  IF jsonb_array_length(r.risks) < 1 THEN errs := errs || '"risks_required"'::jsonb; END IF;
+  IF char_length(btrim(r.rationale)) < 10 THEN errs := errs || '"rationale_required"'::jsonb; END IF;
+  RETURN errs;
+END $$;
+
+CREATE OR REPLACE FUNCTION pmo_business_cases_list(p_status text DEFAULT NULL, p_limit integer DEFAULT 100) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE items jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_status IS NOT NULL AND p_status NOT IN ('draft', 'submitted', 'approved', 'rejected') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/status', 'invalid', 'draft, submitted, approved or rejected.')));
+  END IF;
+  SELECT coalesce(jsonb_agg(s ORDER BY s ->> 'updated_at' DESC), '[]'::jsonb) INTO items
+  FROM (SELECT public.pmo_business_case_snapshot(id) AS s FROM public.pmo_business_cases
+        WHERE p_status IS NULL OR status = p_status
+        ORDER BY updated_at DESC LIMIT least(greatest(coalesce(p_limit, 100), 1), 200)) q;
+  RETURN jsonb_build_object(
+    'enabled', (public.pmo_business_case_settings_json() ->> 'enabled')::boolean,
+    'settings', public.pmo_business_case_settings_json(), 'items', items);
+END $$;
+
+CREATE OR REPLACE FUNCTION pmo_business_case_get(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  s := public.pmo_business_case_snapshot(p_id);
+  IF s IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  RETURN s || jsonb_build_object('errors', public.pmo_business_case_errors(p_id),
+                                 'settings', public.pmo_business_case_settings_json());
+END $$;
+
+-- Real benefits-register leakage: planned (target) against realized, per
+-- portfolio code, from the one benefits register (9628). Cause attribution
+-- lives on the business case benefit lines; the register names no cause.
+CREATE OR REPLACE FUNCTION pmo_benefits_leakage_register() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE items jsonb; cfg jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  cfg := public.pmo_business_case_settings_json();
+  SELECT coalesce(jsonb_agg(x ORDER BY x ->> 'portfolio_code'), '[]'::jsonb) INTO items FROM (
+    SELECT jsonb_build_object(
+      'portfolio_code', coalesce(nullif(btrim(data ->> 'portfolio_code'), ''), ''),
+      'benefits', count(*),
+      'total_planned', round(coalesce(sum(CASE WHEN data ->> 'target_value' ~ '^-?[0-9]+(\.[0-9]+)?$'
+        THEN (data ->> 'target_value')::numeric ELSE 0 END), 0), 2),
+      'total_realised', round(coalesce(sum(CASE WHEN data ->> 'realized_value' ~ '^-?[0-9]+(\.[0-9]+)?$'
+        THEN (data ->> 'realized_value')::numeric ELSE 0 END), 0), 2)) AS x
+    FROM public.register_records
+    WHERE register_key = 'benefits_realization' AND is_current AND state <> 'voided'
+    GROUP BY coalesce(nullif(btrim(data ->> 'portfolio_code'), ''), '')) q;
+  RETURN jsonb_build_object('enabled', (cfg ->> 'enabled')::boolean,
+    'leakage_warn_pct', (cfg ->> 'leakage_warn_pct')::numeric, 'portfolios', items);
+END $$;
+
+CREATE OR REPLACE FUNCTION pmo_business_case_save(p_id uuid, p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.pmo_business_cases%ROWTYPE; before jsonb; k text; errs jsonb := '[]'::jsonb; nid uuid;
+BEGIN
+  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT (public.pmo_business_case_settings_json() ->> 'enabled')::boolean THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Business case is off in settings.'));
+  END IF;
+  IF jsonb_typeof(p_body) IS DISTINCT FROM 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('', 'invalid', 'The body must be an object.')));
+  END IF;
+  FOR k IN SELECT jsonb_object_keys(p_body) LOOP
+    IF k NOT IN ('project_id', 'portfolio_code', 'title_en', 'title_ar', 'options', 'recommended_key',
+                 'risks', 'rationale', 'benefit_lines', 'go_live_date') THEN
+      errs := errs || public.reg_err_item('/' || k, 'unknown_field', 'This field is not part of a business case.');
+    END IF;
+  END LOOP;
+  IF jsonb_typeof(coalesce(p_body -> 'options', '[]'::jsonb)) <> 'array'
+     OR jsonb_array_length(coalesce(p_body -> 'options', '[]'::jsonb)) > 12 THEN
+    errs := errs || public.reg_err_item('/options', 'invalid', 'At most 12 options.');
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p_body -> 'options', '[]'::jsonb)) o
+             WHERE coalesce(btrim(o ->> 'key'), '') = ''
+                OR jsonb_typeof(o -> 'cost') IS DISTINCT FROM 'number'
+                OR jsonb_typeof(o -> 'benefit') IS DISTINCT FROM 'number'
+                OR (o ->> 'cost')::numeric < 0 OR (o ->> 'benefit')::numeric < 0) THEN
+    errs := errs || public.reg_err_item('/options', 'invalid', 'Every option has a key and non-negative cost and benefit.');
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p_body -> 'options', '[]'::jsonb)) o,
+                    jsonb_array_elements(coalesce(o -> 'cash_flows', '[]'::jsonb)) f
+             WHERE jsonb_typeof(f -> 'year_offset') IS DISTINCT FROM 'number'
+                OR (f ->> 'year_offset')::numeric NOT BETWEEN 0 AND 30
+                OR jsonb_typeof(f -> 'cost') IS DISTINCT FROM 'number'
+                OR jsonb_typeof(f -> 'benefit') IS DISTINCT FROM 'number') THEN
+    errs := errs || public.reg_err_item('/options', 'invalid', 'Cash flows carry year_offset 0 to 30, cost and benefit.');
+  END IF;
+  IF jsonb_typeof(coalesce(p_body -> 'benefit_lines', '[]'::jsonb)) <> 'array'
+     OR jsonb_array_length(coalesce(p_body -> 'benefit_lines', '[]'::jsonb)) > 100 THEN
+    errs := errs || public.reg_err_item('/benefit_lines', 'invalid', 'At most 100 benefit lines.');
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p_body -> 'benefit_lines', '[]'::jsonb)) l
+             WHERE coalesce(btrim(l ->> 'key'), '') = ''
+                OR jsonb_typeof(l -> 'planned') IS DISTINCT FROM 'number'
+                OR jsonb_typeof(l -> 'realised') IS DISTINCT FROM 'number'
+                OR coalesce(l ->> 'cause', 'other') NOT IN ('delay', 'scope_cut', 'adoption', 'measurement', 'other')) THEN
+    errs := errs || public.reg_err_item('/benefit_lines', 'invalid', 'Every line has a key, planned, realised and a named cause.');
+  END IF;
+  IF jsonb_array_length(errs) > 0 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
+  END IF;
+  IF p_id IS NULL THEN
+    INSERT INTO public.pmo_business_cases
+      (project_id, portfolio_code, title_en, title_ar, options, recommended_key, risks, rationale,
+       benefit_lines, go_live_date, created_by, updated_by)
+    VALUES (nullif(p_body ->> 'project_id', '')::uuid, nullif(btrim(p_body ->> 'portfolio_code'), ''),
+      btrim(p_body ->> 'title_en'), nullif(btrim(p_body ->> 'title_ar'), ''),
+      coalesce(p_body -> 'options', '[]'::jsonb), nullif(btrim(p_body ->> 'recommended_key'), ''),
+      coalesce(p_body -> 'risks', '[]'::jsonb), coalesce(p_body ->> 'rationale', ''),
+      coalesce(p_body -> 'benefit_lines', '[]'::jsonb), nullif(p_body ->> 'go_live_date', '')::date,
+      public.app_actor(), public.app_actor())
+    RETURNING id INTO nid;
+    PERFORM public.log_audit_write('pmo_business_case_create', 'pmo_business_case', nid::text,
+      NULL, public.pmo_business_case_snapshot(nid), btrim(p_reason));
+    RETURN public.pmo_business_case_get(nid);
+  END IF;
+  SELECT * INTO r FROM public.pmo_business_cases WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF p_version IS NOT NULL AND p_version <> r.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF r.status NOT IN ('draft', 'rejected') THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a draft or rejected business case is edited.'));
+  END IF;
+  before := public.pmo_business_case_snapshot(r.id);
+  UPDATE public.pmo_business_cases SET
+    project_id = CASE WHEN p_body ? 'project_id' THEN nullif(p_body ->> 'project_id', '')::uuid ELSE project_id END,
+    portfolio_code = CASE WHEN p_body ? 'portfolio_code' THEN nullif(btrim(p_body ->> 'portfolio_code'), '') ELSE portfolio_code END,
+    title_en = CASE WHEN p_body ? 'title_en' THEN btrim(p_body ->> 'title_en') ELSE title_en END,
+    title_ar = CASE WHEN p_body ? 'title_ar' THEN nullif(btrim(p_body ->> 'title_ar'), '') ELSE title_ar END,
+    options = CASE WHEN p_body ? 'options' THEN p_body -> 'options' ELSE options END,
+    recommended_key = CASE WHEN p_body ? 'recommended_key' THEN nullif(btrim(p_body ->> 'recommended_key'), '') ELSE recommended_key END,
+    risks = CASE WHEN p_body ? 'risks' THEN p_body -> 'risks' ELSE risks END,
+    rationale = CASE WHEN p_body ? 'rationale' THEN p_body ->> 'rationale' ELSE rationale END,
+    benefit_lines = CASE WHEN p_body ? 'benefit_lines' THEN p_body -> 'benefit_lines' ELSE benefit_lines END,
+    go_live_date = CASE WHEN p_body ? 'go_live_date' THEN nullif(p_body ->> 'go_live_date', '')::date ELSE go_live_date END,
+    status = 'draft', version = version + 1, updated_by = public.app_actor(), updated_at = clock_timestamp()
+  WHERE id = r.id;
+  PERFORM public.log_audit_write('pmo_business_case_update', 'pmo_business_case', r.id::text,
+    before, public.pmo_business_case_snapshot(r.id), btrim(p_reason));
+  RETURN public.pmo_business_case_get(r.id);
+END $$;
+
+CREATE OR REPLACE FUNCTION pmo_business_case_decide(p_id uuid, p_action text, p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.pmo_business_cases%ROWTYPE; before jsonb; errs jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT (public.pmo_business_case_settings_json() ->> 'enabled')::boolean THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Business case is off in settings.'));
+  END IF;
+  IF p_action NOT IN ('submit', 'approve', 'reject', 'pir_close') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/action', 'invalid', 'submit, approve, reject or pir_close.')));
+  END IF;
+  SELECT * INTO r FROM public.pmo_business_cases WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF p_version IS NOT NULL AND p_version <> r.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  before := public.pmo_business_case_snapshot(r.id);
+  IF p_action = 'submit' THEN
+    IF r.status NOT IN ('draft', 'rejected') THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a draft is submitted.')); END IF;
+    errs := public.pmo_business_case_errors(r.id);
+    IF jsonb_array_length(errs) > 0 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+    UPDATE public.pmo_business_cases SET status = 'submitted', version = version + 1,
+      updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE id = r.id;
+  ELSIF p_action = 'approve' THEN
+    IF r.status <> 'submitted' THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a submitted case is approved.')); END IF;
+    IF r.created_by = public.app_actor() THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The approver is not the creator.')); END IF;
+    errs := public.pmo_business_case_errors(r.id);
+    IF jsonb_array_length(errs) > 0 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+    UPDATE public.pmo_business_cases SET status = 'approved', approved_by = public.app_actor(),
+      approved_at = clock_timestamp(),
+      go_live_date = coalesce(nullif(p_body ->> 'go_live_date', '')::date, go_live_date),
+      version = version + 1, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE id = r.id;
+  ELSIF p_action = 'reject' THEN
+    IF r.status <> 'submitted' THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a submitted case is rejected.')); END IF;
+    UPDATE public.pmo_business_cases SET status = 'rejected', version = version + 1,
+      updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE id = r.id;
+  ELSE  -- pir_close
+    IF r.status <> 'approved' OR r.pir_closed_at IS NOT NULL THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only an approved case with an open PIR closes its PIR.')); END IF;
+    IF coalesce(r.go_live_date, nullif(p_body ->> 'go_live_date', '')::date) IS NULL THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/go_live_date', 'required', 'The PIR clock needs the go-live date.'))); END IF;
+    IF char_length(btrim(coalesce(p_body ->> 'pir_lessons', ''))) < 3
+       OR coalesce(p_body ->> 'pir_verdict', '') NOT IN ('realised', 'partially_realised', 'not_realised') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/pir_lessons', 'required', 'PIR closure needs lessons and a benefits verdict.'))); END IF;
+    UPDATE public.pmo_business_cases SET
+      go_live_date = coalesce(go_live_date, nullif(p_body ->> 'go_live_date', '')::date),
+      pir_closed_at = coalesce(nullif(p_body ->> 'pir_closed_at', '')::date, current_date),
+      pir_lessons = btrim(p_body ->> 'pir_lessons'), pir_verdict = p_body ->> 'pir_verdict',
+      version = version + 1, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE id = r.id;
+  END IF;
+  PERFORM public.log_audit_write('pmo_business_case_' || p_action, 'pmo_business_case', r.id::text,
+    before, public.pmo_business_case_snapshot(r.id), btrim(p_reason));
+  RETURN public.pmo_business_case_get(r.id);
+END $$;
+
+DROP TRIGGER IF EXISTS b_settings_pmo_bc ON settings;
+DROP TRIGGER IF EXISTS b_settings_pmo_bc_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_pmo_bc_delete ON settings;
+CREATE TRIGGER b_settings_pmo_bc BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'pmo.business_case') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_pmo_bc_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'pmo.business_case' OR NEW.key = 'pmo.business_case') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_pmo_bc_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'pmo.business_case') EXECUTE FUNCTION settings_guarded_keys();
+
+DO $$
+DECLARE f record;
+BEGIN
+  FOR f IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+           WHERE n.nspname = 'public' AND p.proname = ANY (ARRAY[
+             'pmo_business_case_settings_json', 'admin_set_pmo_business_case_settings',
+             'pmo_business_case_snapshot', 'pmo_business_case_errors', 'pmo_business_cases_list',
+             'pmo_business_case_get', 'pmo_benefits_leakage_register',
+             'pmo_business_case_save', 'pmo_business_case_decide'])
+  LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f.sig);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f.sig);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f.sig);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f.sig);
+    END IF;
+  END LOOP;
+END $$;

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useRegisterRecords } from '@/api/registers';
 import type { RegisterRecord } from '@/api/types';
 import { QueryFallback } from '@/components/States';
+import { PmoBusinessCasePanel } from './PmoBusinessCasePanel';
 
 type BenefitPortfolioGroup = {
   portfolioCode: string;
@@ -113,6 +114,7 @@ export function PmoBenefits() {
           </ul>
         </div>
       ))}
+      <PmoBusinessCasePanel />
       {q.hasNextPage && (
         <button type="button" className="btn" data-testid="pmo-benefits-more"
           disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>

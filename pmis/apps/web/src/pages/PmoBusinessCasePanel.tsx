@@ -1,0 +1,206 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  useBenefitsLeakageRegister, useBusinessCaseOps, useBusinessCaseSettings, useBusinessCases,
+  type PmoBusinessCase,
+} from '@/api/businessCase';
+import { errText } from '@/components/FormDialog';
+
+/**
+ * Unified business case per investment with value economics (ROI, NPV, IRR,
+ * payback, cost of delay), benefits leakage by cause and the PIR clock
+ * (migration 11624), in its place on the benefits page. Settings are stored
+ * and guarded, off by default; an admin only chooses, activates and adds
+ * data. Every verdict shown is the server's, from the stored settings.
+ */
+export function PmoBusinessCasePanel() {
+  const { t } = useTranslation();
+  const settingsQ = useBusinessCaseSettings();
+  const casesQ = useBusinessCases();
+  const leakageQ = useBenefitsLeakageRegister();
+  const ops = useBusinessCaseOps();
+  const [reason, setReason] = useState('');
+  const [title, setTitle] = useState('');
+  const [portfolio, setPortfolio] = useState('');
+  const [cost, setCost] = useState(1000);
+  const [annualBenefit, setAnnualBenefit] = useState(600);
+  const [years, setYears] = useState(3);
+  const [risks, setRisks] = useState('');
+  const [rationale, setRationale] = useState('');
+  const [planned, setPlanned] = useState(0);
+  const [realised, setRealised] = useState(0);
+  const [cause, setCause] = useState<'delay' | 'scope_cut' | 'adoption' | 'measurement' | 'other'>('delay');
+  const [lessons, setLessons] = useState('');
+  const [verdict, setVerdict] = useState<'realised' | 'partially_realised' | 'not_realised'>('partially_realised');
+  const [goLive, setGoLive] = useState('');
+  const s = settingsQ.data;
+  const busy = ops.create.isPending || ops.decide.isPending || ops.saveSettings.isPending;
+  const err = ops.create.error ?? ops.decide.error ?? ops.saveSettings.error;
+
+  if (settingsQ.isError || casesQ.isError) return null; // no grant: the register page stays as it was
+  if (!s || !casesQ.data) return null;
+
+  const create = () => ops.create.mutate({
+    reason, title_en: title, portfolio_code: portfolio || null,
+    options: [
+      { key: 'do_nothing', is_do_nothing: true, cost: 0, benefit: 0 },
+      { key: 'build', is_do_nothing: false, cost, benefit: annualBenefit * years,
+        cash_flows: [{ year_offset: 0, cost, benefit: 0 },
+          ...Array.from({ length: years }, (_, i) => ({ year_offset: i + 1, cost: 0, benefit: annualBenefit }))] },
+    ],
+    recommended_key: 'build',
+    risks: risks.split('\n').map((x) => x.trim()).filter(Boolean),
+    rationale,
+    benefit_lines: planned > 0 ? [{ key: 'benefits', planned, realised, cause }] : [],
+    go_live_date: goLive || null,
+  });
+  const decide = (c: PmoBusinessCase, action: 'submit' | 'approve' | 'reject' | 'pir_close') =>
+    ops.decide.mutate({ id: c.id, version: c.version, action, reason,
+      go_live_date: goLive || null,
+      ...(action === 'pir_close' ? { pir_lessons: lessons, pir_verdict: verdict } : {}) });
+  const saveSettings = (patch: Partial<typeof s>) => ops.saveSettings.mutate({
+    version: s.version, reason, enabled: s.enabled,
+    pir_due_days_after_go_live: s.pir_due_days_after_go_live, leakage_warn_pct: s.leakage_warn_pct,
+    require_options: s.require_options, require_do_nothing_option: s.require_do_nothing_option,
+    discount_rate_pct: s.discount_rate_pct, hurdle_rate_pct: s.hurdle_rate_pct,
+    cost_of_delay_months: s.cost_of_delay_months,
+    require_economics_clear_hurdle: s.require_economics_clear_hurdle, ...patch,
+  });
+
+  return (
+    <section className="border-t border-line pt-3 space-y-3" data-testid="pmo-business-case-panel">
+      <div>
+        <h2 className="text-sm font-semibold">{t('pmoBusinessCase.title')}</h2>
+        <p className="text-sm text-mute">{t('pmoBusinessCase.note')}</p>
+        <p className="text-xs text-mute" data-testid="pmo-business-case-state">
+          {s.enabled ? t('pmoBusinessCase.on') : t('pmoBusinessCase.off')}
+          {' · '}{t('pmoBusinessCase.rates', { discount: s.discount_rate_pct, hurdle: s.hurdle_rate_pct, delay: s.cost_of_delay_months })}
+        </p>
+      </div>
+      {err && <p role="alert" className="text-sm text-lateInk">{errText(err, t)}</p>}
+      <label className="block max-w-sm text-sm">{t('pmoBusinessCase.reason')}
+        <input className="input mt-1 w-full" data-testid="pmo-business-case-reason" value={reason}
+          onChange={(e) => setReason(e.target.value)} />
+      </label>
+      {s.can_edit && (
+        <div className="flex flex-wrap items-end gap-3 text-sm">
+          <label>{t('pmoBusinessCase.enabled')}
+            <input type="checkbox" className="ms-2" data-testid="pmo-business-case-enabled" checked={s.enabled}
+              disabled={busy || reason.trim().length < 3}
+              onChange={(e) => saveSettings({ enabled: e.target.checked })} />
+          </label>
+          <label>{t('pmoBusinessCase.discount')}
+            <input type="number" className="input mt-1 w-24" min={0} max={100} defaultValue={s.discount_rate_pct}
+              data-testid="pmo-business-case-discount"
+              onBlur={(e) => saveSettings({ discount_rate_pct: Number(e.target.value) })} />
+          </label>
+          <label>{t('pmoBusinessCase.hurdle')}
+            <input type="number" className="input mt-1 w-24" min={0} max={100} defaultValue={s.hurdle_rate_pct}
+              data-testid="pmo-business-case-hurdle"
+              onBlur={(e) => saveSettings({ hurdle_rate_pct: Number(e.target.value) })} />
+          </label>
+        </div>
+      )}
+      {s.enabled && (
+        <div className="grid gap-2 sm:grid-cols-2 text-sm">
+          <label>{t('pmoBusinessCase.case_title')}
+            <input className="input mt-1 w-full" data-testid="pmo-business-case-title" value={title}
+              onChange={(e) => setTitle(e.target.value)} /></label>
+          <label>{t('pmoBenefits.filter')}
+            <input className="input mt-1 w-full" data-testid="pmo-business-case-portfolio" value={portfolio}
+              onChange={(e) => setPortfolio(e.target.value)} /></label>
+          <label>{t('pmoBusinessCase.cost')}
+            <input type="number" className="input mt-1 w-full" min={0} value={cost}
+              onChange={(e) => setCost(Number(e.target.value))} /></label>
+          <label>{t('pmoBusinessCase.annual_benefit')}
+            <input type="number" className="input mt-1 w-full" min={0} value={annualBenefit}
+              onChange={(e) => setAnnualBenefit(Number(e.target.value))} /></label>
+          <label>{t('pmoBusinessCase.years')}
+            <input type="number" className="input mt-1 w-full" min={1} max={30} value={years}
+              onChange={(e) => setYears(Number(e.target.value))} /></label>
+          <label>{t('pmoBusinessCase.go_live')}
+            <input type="date" className="input mt-1 w-full" value={goLive}
+              onChange={(e) => setGoLive(e.target.value)} /></label>
+          <label>{t('pmoBusinessCase.risks')}
+            <textarea className="input mt-1 w-full" value={risks} onChange={(e) => setRisks(e.target.value)} /></label>
+          <label>{t('pmoBusinessCase.rationale')}
+            <textarea className="input mt-1 w-full" value={rationale} onChange={(e) => setRationale(e.target.value)} /></label>
+          <label>{t('pmoBusinessCase.planned')}
+            <input type="number" className="input mt-1 w-full" value={planned}
+              onChange={(e) => setPlanned(Number(e.target.value))} /></label>
+          <label>{t('pmoBusinessCase.realised')}
+            <input type="number" className="input mt-1 w-full" value={realised}
+              onChange={(e) => setRealised(Number(e.target.value))} /></label>
+          <label>{t('pmoBusinessCase.cause')}
+            <select className="input mt-1 w-full" value={cause}
+              onChange={(e) => setCause(e.target.value as typeof cause)}>
+              {(['delay', 'scope_cut', 'adoption', 'measurement', 'other'] as const).map((c) => (
+                <option key={c} value={c}>{t(`pmoBusinessCase.cause_${c}`)}</option>))}
+            </select></label>
+          <button type="button" className="btn btn-accent self-end" data-testid="pmo-business-case-create"
+            disabled={busy || !title.trim() || reason.trim().length < 3} onClick={create}>
+            {t('pmoBusinessCase.create')}
+          </button>
+        </div>
+      )}
+      {(casesQ.data.items ?? []).map((c) => (
+        <article key={c.id} className="border-t border-line pt-2 text-sm" data-testid={`pmo-business-case-${c.id}`}>
+          <h3 className="font-semibold">{c.title_en}
+            <span className="font-normal text-mute"> · {t(`pmoBusinessCase.status_${c.status}`)}
+              {c.portfolio_code ? ` · ${c.portfolio_code}` : ''}</span></h3>
+          {(c.economics?.options ?? []).map((o) => (
+            <p key={o.key} className="text-mute">
+              {o.key}: {t('pmoBusinessCase.economics', {
+                npv: o.npv, roi: o.roi_pct ?? '—', irr: o.irr_pct ?? '—',
+                payback: o.payback_years ?? '—', delay: o.cost_of_delay,
+              })}{o.clears_hurdle ? ` · ${t('pmoBusinessCase.clears_hurdle')}` : ''}
+            </p>
+          ))}
+          {c.leakage && c.leakage.total_planned > 0 && (
+            <p className="text-mute">{t('pmoBusinessCase.leakage', {
+              leakage: c.leakage.leakage, pct: c.leakage.leakage_pct ?? '—',
+            })}{c.leakage.warning ? ` · ${t('pmoBusinessCase.leakage_warning')}` : ''}
+              {(c.leakage.by_cause ?? []).map((x) => ` · ${t(`pmoBusinessCase.cause_${x.cause}`)} ${x.amount}`).join('')}
+            </p>
+          )}
+          {c.pir && <p className="text-mute">{t('pmoBusinessCase.pir', {
+            status: t(`pmoBusinessCase.pir_${c.pir.status}`), due: c.pir.due_date ?? '—',
+          })}</p>}
+          {s.enabled && (
+            <div className="mt-1 flex flex-wrap gap-2">
+              {(c.status === 'draft' || c.status === 'rejected') && (
+                <button type="button" className="btn" disabled={busy} onClick={() => decide(c, 'submit')}>
+                  {t('pmoBusinessCase.submit')}</button>)}
+              {c.status === 'submitted' && (<>
+                <button type="button" className="btn btn-accent" disabled={busy} onClick={() => decide(c, 'approve')}>
+                  {t('pmoBusinessCase.approve')}</button>
+                <button type="button" className="btn" disabled={busy} onClick={() => decide(c, 'reject')}>
+                  {t('pmoBusinessCase.reject')}</button></>)}
+              {c.status === 'approved' && !c.pir_closed_at && (<>
+                <input className="input" placeholder={t('pmoBusinessCase.lessons')} value={lessons}
+                  onChange={(e) => setLessons(e.target.value)} />
+                <select className="input" value={verdict} onChange={(e) => setVerdict(e.target.value as typeof verdict)}>
+                  {(['realised', 'partially_realised', 'not_realised'] as const).map((v) => (
+                    <option key={v} value={v}>{t(`pmoBusinessCase.verdict_${v}`)}</option>))}
+                </select>
+                <button type="button" className="btn" disabled={busy || lessons.trim().length < 3}
+                  onClick={() => decide(c, 'pir_close')}>{t('pmoBusinessCase.pir_close')}</button></>)}
+            </div>
+          )}
+        </article>
+      ))}
+      {leakageQ.data && (leakageQ.data.portfolios ?? []).length > 0 && (
+        <div className="text-sm" data-testid="pmo-benefits-leakage-register">
+          <h3 className="font-semibold">{t('pmoBusinessCase.register_leakage')}</h3>
+          {(leakageQ.data.portfolios ?? []).map((p) => (
+            <p key={p.portfolio_code || 'unassigned'} className="text-mute">
+              {p.portfolio_code || t('pmoBenefits.unassigned')}: {t('pmoBusinessCase.leakage', {
+                leakage: p.leakage, pct: p.leakage_pct ?? '—',
+              })}{p.warning ? ` · ${t('pmoBusinessCase.leakage_warning')}` : ''}
+            </p>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

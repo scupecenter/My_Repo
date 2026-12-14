@@ -13,6 +13,10 @@ export const BUSINESS_CASE_SETTINGS = {
   leakage_warn_pct: 20,
   require_options: true,
   require_do_nothing_option: true,
+  discount_rate_pct: 8,
+  hurdle_rate_pct: 10,
+  cost_of_delay_months: 6,
+  require_economics_clear_hurdle: false,
   labels: { en: "Business case and post-implementation review", ar: "دراسة الجدوى ومراجعة ما بعد التنفيذ" },
 } as const;
 
@@ -23,6 +27,7 @@ export interface BusinessCaseOption {
   is_do_nothing: boolean;
   cost: number;
   benefit: number;
+  cash_flows?: { year_offset: number; cost: number; benefit: number }[];
 }
 
 export interface BusinessCase {
@@ -114,4 +119,104 @@ export function pirState(input: {
     .toISOString().slice(0, 10);
   const today = input.today.slice(0, 10);
   return { status: today > due ? "overdue" : today === due ? "due" : "not_due", due_date: due, errors };
+}
+
+/** Value economics (P1 point 15): ROI, NPV, IRR, payback and cost of delay
+ * over dated cash flows, judged with the stored discount/hurdle settings. */
+export interface CashFlow { year_offset: number; cost: number; benefit: number }
+export interface EconomicsSettings {
+  discount_rate_pct: number; hurdle_rate_pct: number; cost_of_delay_months: number;
+}
+export const ECONOMICS_DEFAULTS: EconomicsSettings = {
+  discount_rate_pct: 8, hurdle_rate_pct: 10, cost_of_delay_months: 6,
+};
+
+/** Flows of an option: its dated cash_flows, else year-0 cost and year-1 benefit. */
+export function optionFlows(o: BusinessCaseOption & { cash_flows?: CashFlow[] }): CashFlow[] {
+  if (o.cash_flows?.length) return [...o.cash_flows].sort((a, b) => a.year_offset - b.year_offset);
+  return [
+    { year_offset: 0, cost: o.cost, benefit: 0 },
+    { year_offset: 1, cost: 0, benefit: o.benefit },
+  ];
+}
+
+export function npv(flows: CashFlow[], ratePct: number): number {
+  const r = ratePct / 100;
+  return round2(flows.reduce((s, f) => s + (f.benefit - f.cost) / Math.pow(1 + r, f.year_offset), 0));
+}
+
+/** Internal rate of return in percent by bisection; null when no sign change. */
+export function irr(flows: CashFlow[]): number | null {
+  const f = (ratePct: number) => flows.reduce(
+    (s, x) => s + (x.benefit - x.cost) / Math.pow(1 + ratePct / 100, x.year_offset), 0);
+  let lo = -99; let hi = 1000;
+  if (f(lo) * f(hi) > 0) return null;
+  for (let i = 0; i < 200; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (f(lo) * f(mid) <= 0) hi = mid; else lo = mid;
+  }
+  return round2((lo + hi) / 2);
+}
+
+/** Payback in years, interpolated inside the crossing year; null if never. */
+export function paybackYears(flows: CashFlow[], ratePct = 0): number | null {
+  const r = ratePct / 100;
+  let cum = 0; let prevOffset = 0;
+  for (const f of [...flows].sort((a, b) => a.year_offset - b.year_offset)) {
+    const net = (f.benefit - f.cost) / Math.pow(1 + r, f.year_offset);
+    if (cum < 0 && cum + net >= 0 && net > 0) {
+      return round2(prevOffset + ((f.year_offset - prevOffset) * -cum) / net);
+    }
+    cum += net; prevOffset = f.year_offset;
+    if (cum >= 0 && f.year_offset === 0) return 0;
+  }
+  return cum >= 0 ? round2(prevOffset) : null;
+}
+
+export interface OptionEconomics {
+  key: string; total_cost: number; total_benefit: number; net: number;
+  benefit_cost_ratio: number | null; roi_pct: number | null;
+  npv: number; irr_pct: number | null;
+  payback_years: number | null; discounted_payback_years: number | null;
+  cost_of_delay: number; clears_hurdle: boolean;
+}
+
+/** Full economics of one option; cost of delay is NPV lost by shifting every
+ * flow later by the configured months (never negative). */
+export function optionValueEconomics(
+  o: BusinessCaseOption & { cash_flows?: CashFlow[] },
+  cfg: EconomicsSettings = ECONOMICS_DEFAULTS,
+): OptionEconomics {
+  const flows = optionFlows(o);
+  const totalCost = round2(flows.reduce((s, f) => s + f.cost, 0));
+  const totalBenefit = round2(flows.reduce((s, f) => s + f.benefit, 0));
+  const value = npv(flows, cfg.discount_rate_pct);
+  const delayed = flows.map((f) => ({ ...f, year_offset: f.year_offset + cfg.cost_of_delay_months / 12 }));
+  const irrPct = irr(flows);
+  return {
+    key: o.key, total_cost: totalCost, total_benefit: totalBenefit,
+    net: round2(totalBenefit - totalCost),
+    benefit_cost_ratio: totalCost > 0 ? round2(totalBenefit / totalCost) : null,
+    roi_pct: totalCost > 0 ? round2((100 * (totalBenefit - totalCost)) / totalCost) : null,
+    npv: value, irr_pct: irrPct,
+    payback_years: paybackYears(flows),
+    discounted_payback_years: paybackYears(flows, cfg.discount_rate_pct),
+    cost_of_delay: round2(Math.max(0, value - npv(delayed, cfg.discount_rate_pct))),
+    clears_hurdle: value > 0 && (irrPct === null || irrPct >= cfg.hurdle_rate_pct),
+  };
+}
+
+/** Every option judged and ranked by NPV, best first; the recommendation and
+ * whether it is the NPV-best option are named, never silently changed. */
+export function businessCaseEconomics(
+  bc: BusinessCase & { options: (BusinessCaseOption & { cash_flows?: CashFlow[] })[] },
+  cfg: EconomicsSettings = ECONOMICS_DEFAULTS,
+): { options: OptionEconomics[]; best_key: string | null; recommended_is_best: boolean } {
+  const options = bc.options.map((o) => optionValueEconomics(o, cfg))
+    .sort((a, b) => b.npv - a.npv);
+  return {
+    options,
+    best_key: options[0]?.key ?? null,
+    recommended_is_best: !!bc.recommended_key && options[0]?.key === bc.recommended_key,
+  };
 }
