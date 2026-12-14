@@ -259,7 +259,8 @@ BEGIN
   FOREACH t IN ARRAY ARRAY['plc22_settings','plc22_settings_history','plc22_records',
     'plc22_events','plc22_outbox','plc22_initiation_packages',
     'plc22_initiation_assignments','plc22_steering_committees',
-    'plc22_steering_members','plc22_initiation_decisions','plc22_initiation_ai_drafts']
+    'plc22_steering_members','plc22_steering_meetings','plc22_steering_attendance',
+    'plc22_steering_votes','plc22_initiation_decisions','plc22_initiation_ai_drafts']
   LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
