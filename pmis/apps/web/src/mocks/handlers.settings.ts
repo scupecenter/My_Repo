@@ -38,6 +38,8 @@ const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start',
 /** One saved ui.features section (for the handlers of other screens that read a setting). */
 export const getUiFeaturesSection = (name: string): unknown => (UF().sections as unknown as Record<string, unknown>)[name];
 const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting);
+/** 0.15.9669 (migration 9669): the PMO allocation settings (the PMO type is a setting; it gates no feature). */
+const pmoAllocSettings = { pmo_type: null as string | null, default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, reallocation_enabled: false, reallocation_go_live_weight: 60, reallocation_capacity_weight: 40, reallocation_min_score: 50, reallocation_horizon_weeks: 8, qualification_guard_enabled: false, qualification_warn_only: false, qualification_mode: 'off', qualification_min_levels: {} as Record<string, string>, qualification_proof_required_skills: [] as string[], qualification_certificate_codes: {} as Record<string, string>, critical_skill_codes: [] as string[], critical_skill_requirements: [] as { skill_code: string; min_level?: string | null; mandatory_certificate?: boolean; certificate_code?: string | null; require_evidence?: boolean; require_expiry?: boolean }[], qualification_warn_days: 30, qualification_waiver_enabled: true, qualification_waiver_max_days: 366, qualification_notify_enabled: false, initiation_ai_draft_enabled: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 /** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
 const SM = () => (C().scopeMatch?.catalogue ? C().scopeMatch : (C().scopeMatch = initCfg().scopeMatch));
 interface PtmState { map: { source: string; party_type: string }[]; party_types: string[]; company_types: string[]; version: number; can_edit: boolean }
@@ -2185,6 +2187,105 @@ export const settingsHandlers = [
     return HttpResponse.json({ items: [...aiCalls()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 200) });
   }),
 
+  // ------------------------------------------------------------------ 0.15.2020: the AI write side (off by default; the model proposes, the asker approves, the existing doors run it as that person).
+  ...(() => {
+    const SC = ['draft_records', 'comments', 'status_moves', 'documents'];
+    type WReq = { id: string; scope: string; kind: string; status: string; approval_required: boolean; target: Record<string, unknown>; payload: Record<string, unknown>; dry_run: Record<string, unknown>; client_id: string; created_at: string; error_code: string | null; second_approved?: boolean; owner?: string };
+    type WState = { cfg: { enabled: boolean; scopes: Record<string, { enabled: boolean; approval_required: boolean }>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean }; keys: Record<string, boolean>; reqs: WReq[] };
+    const st = (): WState => {
+      const c = aiConfig() as unknown as { aiWrite?: WState };
+      return (c.aiWrite ??= { cfg: { enabled: false, scopes: Object.fromEntries(SC.map((k) => [k, { enabled: false, approval_required: true }])), per_user_daily_writes: 20, global_daily_writes: 500 }, keys: {}, reqs: [] });
+    };
+    const view = () => {
+      const c = aiConfig(), w = st();
+      const usable = c.access === 'read_write' && w.cfg.enabled;
+      const scopes = Object.fromEntries(SC.map((k) => [k, usable && w.cfg.scopes[k]!.enabled && !!w.keys[k]]));
+      const j: Record<string, unknown> = { can_write: usable && isAdmin(), scopes, can_edit: isAdmin(), second_approver: w.cfg.second_approver === true };
+      if (isAdmin()) Object.assign(j, { write: w.cfg, access: c.access, version: c.version, has_key: w.keys, usage: { today: w.reqs.length, mine_today: w.reqs.length } });
+      return j;
+    };
+    return [
+      http.get(`${B}/ai/write`, () => { const g = guard(); if (g) return g; return HttpResponse.json(view(), tag(aiConfig().version)); }),
+      http.put(`${B}/settings/ai/write`, async ({ request }) => {
+        const g = needAdmin(); if (g) return g;
+        const p = ver(request, aiConfig().version); if (p) return p;
+        const b = await body<{ enabled?: unknown; scopes?: Record<string, { enabled?: unknown; approval_required?: unknown }>; per_user_daily_writes?: unknown; global_daily_writes?: unknown; second_approver?: unknown; emergency_stop?: unknown; reason?: string }>(request);
+        const bad = typeof b.enabled !== 'boolean' || !b.scopes || SC.some((k) => typeof b.scopes![k]?.enabled !== 'boolean' || typeof b.scopes![k]?.approval_required !== 'boolean')
+          || typeof b.per_user_daily_writes !== 'number' || b.per_user_daily_writes < 1 || b.per_user_daily_writes > 500 || typeof b.global_daily_writes !== 'number' || b.global_daily_writes < 1 || b.global_daily_writes > 50000;
+        if (bad) return fields({ path: '/write', code: 'invalid' });
+        if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+        if (!stepUpValid()) return stepUp();
+        const w = st();
+        w.cfg = { enabled: b.enabled as boolean, scopes: Object.fromEntries(SC.map((k) => [k, { enabled: b.scopes![k]!.enabled as boolean, approval_required: b.scopes![k]!.approval_required as boolean }])), per_user_daily_writes: b.per_user_daily_writes as number, global_daily_writes: b.global_daily_writes as number, second_approver: b.second_approver === true };
+        aiConfig().version += 1; save();
+        return HttpResponse.json(view(), tag(aiConfig().version));
+      }),
+      http.put(`${B}/settings/ai/write/key`, async ({ request }) => {
+        const g = needAdmin(); if (g) return g;
+        const b = await body<{ scope?: string; key?: string; reason?: string }>(request);
+        if (!SC.includes(String(b.scope))) return fields({ path: '/scope', code: 'invalid' });
+        if (typeof b.key !== 'string' || b.key.length < 8 || b.key.length > 500) return fields({ path: '/key', code: 'invalid' });
+        if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+        if (!stepUpValid()) return stepUp();
+        st().keys[String(b.scope)] = true; save();
+        return HttpResponse.json(view());
+      }),
+      http.get(`${B}/ai/write/requests`, ({ request }) => {
+        const g = guard(); if (g) return g;
+        const pending = new URL(request.url).searchParams.get('pending') === '1';
+        const items = st().reqs.filter((x) => (pending ? x.status === 'proposed' && !x.second_approved && x.owner === 'other' && st().cfg.second_approver === true : x.owner !== 'other'));
+        return HttpResponse.json({ items: [...items].reverse() });
+      }),
+      http.post(`${B}/ai/write/requests/:id/second`, ({ params }) => {
+        const g = guard(); if (g) return g;
+        const r = st().reqs.find((x) => x.id === params.id);
+        if (!r || r.owner !== 'other') return problem(404, 'not_found', 'Not found');
+        if (!st().cfg.second_approver || r.status !== 'proposed' || r.second_approved) return problem(409, 'invalid_transition', 'Not possible now.');
+        r.second_approved = true; save();
+        return HttpResponse.json(r);
+      }),
+      http.post(`${B}/ai/write/qc`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { records?: unknown[] }; return HttpResponse.json({ enabled: true, decision: 'pass', findings: [], counts: { blocker: 0, warning: 0, note: 0 }, quarantined: [], auto_final_approval: false, human_decision_required: false, records_checked: b.records?.length ?? 0 }); }),
+      http.post(`${B}/ai/write/preview`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { scope: string; proposal: unknown }; return HttpResponse.json({ executed: false, stored: false, scope: b.scope, proposal: b.proposal, dry_run: { records_affected: 1, diff: [] }, qc: { decision: 'pass' }, approval_required: true, auto_final_approval: false, rollback_plan: { requires_approval: true, executed: false } }); }),
+      http.post(`${B}/ai/write/requests/:id/rollback-preview`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ id: params.id, executed: false, approval_required: true, rollback_plan: { requires_approval: true } }); }),
+      http.post(`${B}/ai/write/propose`, async ({ request }) => {
+        const g = guard(); if (g) return g;
+        const b = await body<{ scope?: string; client_id?: string; instruction?: string; target?: Record<string, string> }>(request);
+        const v = view() as { can_write: boolean; scopes: Record<string, boolean> };
+        if (!SC.includes(String(b.scope)) || typeof b.client_id !== 'string' || b.client_id.length < 8 || (b.instruction ?? '').trim().length < 3) return fields({ path: '/instruction', code: 'invalid' });
+        if (!v.can_write || !v.scopes[String(b.scope)]) return problem(409, 'invalid_transition', 'AI writing is switched off for this scope.');
+        const w = st();
+        const dup = w.reqs.find((r) => r.client_id === b.client_id); if (dup) return HttpResponse.json(dup, { status: 201 });
+        const scope = String(b.scope);
+        const r: WReq = { id: `00000000-0000-4000-8000-${String(w.reqs.length + 1).padStart(12, '0')}`, scope, kind: scope === 'comments' ? 'comment_task' : 'record_create', status: 'proposed', approval_required: scope === 'status_moves' || w.cfg.scopes[scope]!.approval_required,
+          target: b.target ?? {}, payload: { text: b.instruction }, dry_run: { would: scope === 'comments' ? 'post this comment as you' : 'create a draft record', text: b.instruction }, client_id: b.client_id, created_at: new Date().toISOString(), error_code: null, second_approved: false };
+        w.reqs.push(r);
+        if (!r.approval_required) r.status = 'applied';
+        save();
+        return HttpResponse.json(r, { status: 201 });
+      }),
+      http.post(`${B}/ai/write/requests/:id/approve`, ({ params }) => {
+        const g = guard(); if (g) return g;
+        const r = st().reqs.find((x) => x.id === params.id); if (!r) return problem(404, 'not_found', 'Not found');
+        if (r.status !== 'proposed') return problem(409, 'invalid_transition', 'This proposal is already settled.');
+        if (st().cfg.second_approver && !r.second_approved) return problem(409, 'invalid_transition', 'A second approver is needed first.');
+        r.status = 'applied'; save();
+        return HttpResponse.json(r);
+      }),
+      http.post(`${B}/settings/ai/write/confirm`, () => { const g = guard(); if (g) return g; return HttpResponse.json(view(), tag(aiConfig().version)); }),
+      http.post(`${B}/settings/ai/write/review`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { findings: string }; return HttpResponse.json({ id: 'mock-review', findings: b.findings }, { status: 201 }); }),
+      http.get(`${B}/ai/write/plc-external/settings`, () => { const g = guard(); if (g) return g; const w = st() as unknown as { cfg: { plc_external?: unknown } }; return HttpResponse.json({ plc_external: w.cfg.plc_external ?? { enabled: false, connectors: [] }, read_only: true, external_write: false, training_allowed: false }); }),
+      http.post(`${B}/ai/write/plc-external/assess`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { connector_key: string; source: string }; const w = st() as unknown as { cfg: { plc_external?: { enabled?: boolean; connectors?: { key: string; enabled: boolean; sources: Record<string, boolean> }[] } } }; const ext = w.cfg.plc_external; const conn = ext?.connectors?.find((x) => x.key === b.connector_key); if (!ext?.enabled || !conn?.enabled || conn.sources[b.source] !== true) return problem(422, 'validation_failed', 'PLC external read refused.'); return HttpResponse.json({ ok: true, executed: false, read_only: true, external_write: false, source_enabled: true, kill_switch_active: false, problems: [], egress: { ok: true, send: [], dropped: [], problems: [] }, facts: { state: 'unavailable', values: [], usable_count: 0 }, manual_fallback: true }); }),
+      http.post(`${B}/ai/write/ops-plan`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { instruction: string }; return HttpResponse.json({ status: 'draft', executed: false, instruction: b.instruction, steps: [{ step: 1, kind: 'trigger', detail: 'manual start' }, { step: 2, kind: 'simulate', detail: 'dry-run' }, { step: 3, kind: 'approval', detail: 'named approver' }], simulation: { records_affected: 0, note: 'estimate only' }, loops: [], impact: { risk: 'low', approval_required: true }, activation: 'automation centre' }); }),
+      http.post(`${B}/ai/write/requests/:id/reject`, ({ params }) => {
+        const g = guard(); if (g) return g;
+        const r = st().reqs.find((x) => x.id === params.id); if (!r) return problem(404, 'not_found', 'Not found');
+        if (r.status !== 'proposed') return problem(409, 'invalid_transition', 'This proposal is already settled.');
+        r.status = 'rejected'; save();
+        return HttpResponse.json(r);
+      }),
+    ];
+  })(),
+
   // ------------------------------------------------------------------ 0.15.1661+: POST /ai/draft-text (the draft feature: access read or read_write and the feature switch on; the answer cites the site it read)
   http.post(`${B}/ai/draft-text`, async ({ request }) => {
     const g = guard(); if (g) return g;
@@ -2296,6 +2397,39 @@ export const settingsHandlers = [
     Object.assign(cur, { ...nxt, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
     const j = { ...cur, can_edit: isAdmin() };
     return HttpResponse.json(j, tag(j.version));
+  }),
+  // ------------------------------------------------------------------ 0.15.9669 (migration 9669): PMO allocation settings. The PMO type is a setting; it gates no feature.
+  http.get(`${B}/settings/pmo-allocation`, () => { const g = guard(); if (g) return g; const j = { ...pmoAllocSettings, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/pmo-allocation`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ default_mode?: string; default_weekly_hours?: number; over_allocation_pct?: number; request_ttl_days?: number; simulation_weeks?: number; notify_decisions?: boolean; reallocation_enabled?: boolean; reallocation_go_live_weight?: number; reallocation_capacity_weight?: number; reallocation_min_score?: number; reallocation_horizon_weeks?: number; qualification_guard_enabled?: boolean; qualification_mode?: string; critical_skill_codes?: string[]; critical_skill_requirements?: { skill_code: string }[]; qualification_warn_days?: number; qualification_waiver_enabled?: boolean; qualification_waiver_max_days?: number; qualification_notify_enabled?: boolean; initiation_ai_draft_enabled?: boolean; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions', 'reallocation_enabled', 'reallocation_go_live_weight', 'reallocation_capacity_weight', 'reallocation_min_score', 'reallocation_horizon_weeks', 'qualification_guard_enabled', 'qualification_warn_only', 'qualification_mode', 'qualification_min_levels', 'qualification_proof_required_skills', 'qualification_certificate_codes', 'critical_skill_codes', 'critical_skill_requirements', 'qualification_warn_days', 'qualification_waiver_enabled', 'qualification_waiver_max_days', 'qualification_notify_enabled', 'initiation_ai_draft_enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+        if (!['hours', 'percentages'].includes(b.default_mode ?? '')) errs.push({ path: '/default_mode', code: 'invalid' });
+    if (!Number.isInteger(b.default_weekly_hours) || b.default_weekly_hours! < 1 || b.default_weekly_hours! > 168) errs.push({ path: '/default_weekly_hours', code: 'invalid' });
+    if (!Number.isInteger(b.over_allocation_pct) || b.over_allocation_pct! < 50 || b.over_allocation_pct! > 200) errs.push({ path: '/over_allocation_pct', code: 'invalid' });
+    if (!Number.isInteger(b.request_ttl_days) || b.request_ttl_days! < 1 || b.request_ttl_days! > 30) errs.push({ path: '/request_ttl_days', code: 'invalid' });
+    if (!Number.isInteger(b.simulation_weeks) || b.simulation_weeks! < 1 || b.simulation_weeks! > 26) errs.push({ path: '/simulation_weeks', code: 'invalid' });
+    if (!Number.isInteger(b.reallocation_go_live_weight) || b.reallocation_go_live_weight! < 0 || b.reallocation_go_live_weight! > 100) errs.push({ path: '/reallocation_go_live_weight', code: 'invalid' });
+    if (!Number.isInteger(b.reallocation_capacity_weight) || b.reallocation_capacity_weight! < 0 || b.reallocation_capacity_weight! > 100) errs.push({ path: '/reallocation_capacity_weight', code: 'invalid' });
+    if ((b.reallocation_go_live_weight ?? 0) + (b.reallocation_capacity_weight ?? 0) === 0) errs.push({ path: '/reallocation_capacity_weight', code: 'invalid' });
+    if (!Number.isInteger(b.reallocation_min_score) || b.reallocation_min_score! < 0 || b.reallocation_min_score! > 100) errs.push({ path: '/reallocation_min_score', code: 'invalid' });
+    if (!Number.isInteger(b.reallocation_horizon_weeks) || b.reallocation_horizon_weeks! < 1 || b.reallocation_horizon_weeks! > 26) errs.push({ path: '/reallocation_horizon_weeks', code: 'invalid' });
+    if (b.critical_skill_codes !== undefined && (!Array.isArray(b.critical_skill_codes) || b.critical_skill_codes.some((c) => !/^[a-z0-9_]{2,30}$/.test(c)))) errs.push({ path: '/critical_skill_codes', code: 'invalid' });
+    if (b.qualification_warn_days !== undefined && (!Number.isInteger(b.qualification_warn_days) || b.qualification_warn_days! < 0 || b.qualification_warn_days! > 365)) errs.push({ path: '/qualification_warn_days', code: 'invalid' });
+    if (b.qualification_mode !== undefined && !['off', 'warn', 'block'].includes(b.qualification_mode)) errs.push({ path: '/qualification_mode', code: 'invalid' });
+    if (b.critical_skill_requirements !== undefined && (!Array.isArray(b.critical_skill_requirements) || b.critical_skill_requirements.some((r) => !/^[a-z0-9_]{2,30}$/.test(r.skill_code ?? '')))) errs.push({ path: '/critical_skill_requirements', code: 'invalid' });
+    if (b.qualification_waiver_max_days !== undefined && (!Number.isInteger(b.qualification_waiver_max_days) || b.qualification_waiver_max_days! < 1 || b.qualification_waiver_max_days! > 730)) errs.push({ path: '/qualification_waiver_max_days', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, pmoAllocSettings.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const nxt = { default_mode: b.default_mode!, default_weekly_hours: b.default_weekly_hours!, over_allocation_pct: b.over_allocation_pct!, request_ttl_days: b.request_ttl_days!, simulation_weeks: b.simulation_weeks!, notify_decisions: b.notify_decisions ?? false, reallocation_enabled: b.reallocation_enabled ?? false, reallocation_go_live_weight: b.reallocation_go_live_weight!, reallocation_capacity_weight: b.reallocation_capacity_weight!, reallocation_min_score: b.reallocation_min_score!, reallocation_horizon_weeks: b.reallocation_horizon_weeks!, qualification_mode: b.qualification_mode ?? (b.qualification_guard_enabled !== undefined ? (b.qualification_guard_enabled ? 'block' : 'off') : pmoAllocSettings.qualification_mode), qualification_guard_enabled: (b.qualification_mode ?? (b.qualification_guard_enabled ? 'block' : pmoAllocSettings.qualification_mode)) !== 'off', critical_skill_codes: b.critical_skill_codes ?? pmoAllocSettings.critical_skill_codes, critical_skill_requirements: b.critical_skill_requirements ?? pmoAllocSettings.critical_skill_requirements, qualification_warn_days: b.qualification_warn_days ?? pmoAllocSettings.qualification_warn_days, qualification_waiver_enabled: b.qualification_waiver_enabled ?? pmoAllocSettings.qualification_waiver_enabled, qualification_waiver_max_days: b.qualification_waiver_max_days ?? pmoAllocSettings.qualification_waiver_max_days, qualification_notify_enabled: b.qualification_notify_enabled ?? pmoAllocSettings.qualification_notify_enabled, qualification_warn_only: (b as Record<string, unknown>).qualification_warn_only as boolean ?? (b.qualification_mode === 'warn'), qualification_min_levels: (b as Record<string, unknown>).qualification_min_levels as Record<string, string> ?? pmoAllocSettings.qualification_min_levels, qualification_proof_required_skills: (b as Record<string, unknown>).qualification_proof_required_skills as string[] ?? pmoAllocSettings.qualification_proof_required_skills, qualification_certificate_codes: (b as Record<string, unknown>).qualification_certificate_codes as Record<string, string> ?? pmoAllocSettings.qualification_certificate_codes, initiation_ai_draft_enabled: b.initiation_ai_draft_enabled ?? pmoAllocSettings.initiation_ai_draft_enabled };
+    if (JSON.stringify(nxt) === JSON.stringify({ default_mode: pmoAllocSettings.default_mode, default_weekly_hours: pmoAllocSettings.default_weekly_hours, over_allocation_pct: pmoAllocSettings.over_allocation_pct, request_ttl_days: pmoAllocSettings.request_ttl_days, simulation_weeks: pmoAllocSettings.simulation_weeks, notify_decisions: pmoAllocSettings.notify_decisions, reallocation_enabled: pmoAllocSettings.reallocation_enabled, reallocation_go_live_weight: pmoAllocSettings.reallocation_go_live_weight, reallocation_capacity_weight: pmoAllocSettings.reallocation_capacity_weight, reallocation_min_score: pmoAllocSettings.reallocation_min_score, reallocation_horizon_weeks: pmoAllocSettings.reallocation_horizon_weeks, qualification_mode: pmoAllocSettings.qualification_mode, qualification_guard_enabled: pmoAllocSettings.qualification_guard_enabled, critical_skill_codes: pmoAllocSettings.critical_skill_codes, critical_skill_requirements: pmoAllocSettings.critical_skill_requirements, qualification_warn_days: pmoAllocSettings.qualification_warn_days, qualification_waiver_enabled: pmoAllocSettings.qualification_waiver_enabled, qualification_waiver_max_days: pmoAllocSettings.qualification_waiver_max_days, qualification_notify_enabled: pmoAllocSettings.qualification_notify_enabled, qualification_warn_only: pmoAllocSettings.qualification_warn_only, qualification_min_levels: pmoAllocSettings.qualification_min_levels, qualification_proof_required_skills: pmoAllocSettings.qualification_proof_required_skills, qualification_certificate_codes: pmoAllocSettings.qualification_certificate_codes, initiation_ai_draft_enabled: pmoAllocSettings.initiation_ai_draft_enabled }))
+      return problem(409, 'invalid_transition', 'These are already the allocation settings.');
+    const v = viewer()!;
+    Object.assign(pmoAllocSettings, { ...nxt, version: pmoAllocSettings.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
+    return HttpResponse.json({ ...pmoAllocSettings, can_edit: isAdmin() }, tag(pmoAllocSettings.version));
   }),
   http.get(`${B}/capacity/plan`, ({ request }) => {
     const g = guard(); if (g) return g;

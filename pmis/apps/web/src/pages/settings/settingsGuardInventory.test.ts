@@ -15,7 +15,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'DeriveRules.tsx', 'DisplaySettings.tsx', 'DocumentMarksSettings.tsx', 'EmailIn.tsx',
   'FieldFormsSettings.tsx', 'FileLimitsSettings.tsx', 'FlowSettings.tsx', 'ForecastMethod.tsx',
   'ForecastWindow.tsx', 'GecolOrderWarnings.tsx', 'GoalsSettings.tsx', 'GuestAccess.tsx',
-  'HealthBands.tsx', 'Identity.tsx', 'Imports.tsx', 'InterfaceSettings.tsx', 'KanbanWip.tsx',
+  'HealthBands.tsx', 'Identity.tsx', 'Imports.tsx', 'InterfaceSettings.tsx', 'KanbanWip.tsx', 'KnowledgeBaseSettings.tsx',
   'LinkFills.tsx', 'LoginPage.tsx', 'MailKinds.tsx', 'MailPolicy.tsx', 'MediaGeoSettings.tsx',
   'MediaSettings.tsx', 'MeetingCarrySettings.tsx', 'NewDeviceCode.tsx', 'Notifications.tsx',
   'OpsLimits.tsx', 'PartyTypeMap.tsx', 'Passkeys.tsx', 'PmSchedulesSettings.tsx',
@@ -69,7 +69,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   // dirty-only: each saves through its own dialog or button, never through the guard
-  'ExpiryRadar.tsx', 'WarehouseLots.tsx', 'ApiPerfSettings.tsx', 'ClientErrorSettings.tsx',
+  'AiWriteSettings.tsx', 'ExpiryRadar.tsx', 'WarehouseLots.tsx', 'ApiPerfSettings.tsx', 'ClientErrorSettings.tsx',
   'SystemHealth.tsx', 'SettingsCoverage.tsx',
 ];
 const EXCLUDED: Record<string, string> = {

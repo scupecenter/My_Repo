@@ -92,10 +92,15 @@ const EXACT: Record<string, string> = {
   "Your proofing pin was approved": "t_your_proofing_pin_was_approved",
   "Your proofing pin was rejected": "t_your_proofing_pin_was_rejected",
   "Changes were requested on your proofing pin": "t_changes_were_requested_on_your_proofing_pin",
+  "Allocation committed": "t_allocation_committed",
+  "Allocation released": "t_allocation_released",
+  "Allocation cancelled": "t_allocation_cancelled",
+  "Allocation resolved": "t_allocation_resolved",
   "External channel": "t_external_channel"
 };
 
 const PATTERNS: [RegExp, string][] = [
+  [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
   [/^Marketplace: (.+)$/, 'p_marketplace'],
   [/^Escalated: (.+)$/, 'p_escalation_notice'],
