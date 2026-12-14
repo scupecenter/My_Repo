@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useAiAsk, useAiAskCreateSession, useAiAskDeleteSession, useAiAskRenameSession, useAiAskSessions, useAiState, type AiAnswer, type AiRecordKind } from '@/api/ai';
+import { useAiAsk, useAiAskConvert, useAiAskCreateSession, useAiAskDeleteSession, useAiAskRenameSession, useAiAskSessions, useAiState, type AiAnswer, type AiAskAnswer, type AiAskContext, type AiRecordKind } from '@/api/ai';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -14,18 +14,26 @@ import { useToast } from '@/components/Toast';
  * question opens it, every follow-up is answered with the conversation so far in view, and the per-turn citations are
  * unchanged. A session is the caller's alone, expires 24 hours after its last turn and can be deleted here in one
  * click. With the switch off the panel is exactly the stateless ask of 9588.
+ *
+ * AI-02 / ASK / INT-02 (same carrier): the panel sends the structured context envelope (this record as the
+ * server-verified selection), shows the visible dialogue state bar, renders the one unified bundle (answer,
+ * table, chart, openable citations, query plan, QC warnings, execution status), asks clarification options
+ * instead of guessing, and converts an answer to a proposed task / report / decision (proposal only).
  */
 export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind; id: string; testid?: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const state = useAiState();
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState<AiAnswer | null>(null);
+  const [lastQuestion, setLastQuestion] = useState('');
+  const [answer, setAnswer] = useState<AiAskAnswer | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [turns, setTurns] = useState(0);
   const [semantic, setSemantic] = useState(false);
+  const [contextOn, setContextOn] = useState(true);
   const run = useAiAsk();
+  const convert = useAiAskConvert();
   const createSession = useAiAskCreateSession();
   const deleteSession = useAiAskDeleteSession();
   const renameSession = useAiAskRenameSession();
@@ -36,15 +44,26 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
   const tid = testid ?? `ai-ask-${kind}`;
   if (!state.data?.enabled || !state.data.features?.ask) return null;
 
-  const ask = (sid: string | null) => {
-    run.mutate({ question: question.trim(), records: [{ kind, id }], ...(sid ? { session_id: sid } : {}), ...(semantic ? { semantic: true } : {}) }, {
-      onSuccess: (a) => { setAnswer(a); if (sid) setTurns((n) => n + 1); setQuestion(''); },
-      onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
-    });
+  const context: AiAskContext | undefined = contextOn
+    ? { surface: 'record', selection: [{ kind, id }], filters: {}, language: i18n.language?.startsWith('ar') ? 'ar' : 'en' }
+    : undefined;
+  const bundle = answer?.bundle;
+  const bundleContext = (bundle?.state?.context ?? context) as AiAskContext | undefined;
+  const ar = i18n.language?.startsWith('ar');
+
+  const ask = (sid: string | null, q: string, clarificationAnswer?: string) => {
+    setLastQuestion(q);
+    run.mutate(
+      { question: q, records: [{ kind, id }], ...(sid ? { session_id: sid } : {}), ...(context ? { context } : {}), ...(clarificationAnswer ? { clarification_answer: clarificationAnswer } : {}), ...(semantic ? { semantic: true } : {}) },
+      {
+        onSuccess: (a) => { setAnswer(a); if (sid && a.bundle.execution_status !== 'needs_clarification') setTurns((n) => n + 1); if (!clarificationAnswer) setQuestion(''); },
+        onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
+      },
+    );
   };
 
   const startSession = () => {
-    createSession.mutate(undefined, {
+    createSession.mutate(context ? { context } : undefined, {
       onSuccess: (s) => setSessionId(s.id),
       onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
     });
@@ -53,9 +72,20 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
   const dropSession = () => {
     if (!sessionId) return;
     deleteSession.mutate(sessionId, {
-      onSuccess: () => { setSessionId(null); setTurns(0); },
+      onSuccess: () => { setSessionId(null); setTurns(0); setAnswer(null); },
       onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
     });
+  };
+
+  const propose = (proposalKind: 'task' | 'report' | 'decision') => {
+    if (!sessionId) return;
+    convert.mutate(
+      { session_id: sessionId, kind: proposalKind, title: (lastQuestion || question).slice(0, 300) || t(`ai.ask.convert_${proposalKind}`), note: answer?.text.slice(0, 2000) },
+      {
+        onSuccess: (r) => toast(t('ai.ask.proposal_done', { title: r.proposal.title })),
+        onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err'),
+      },
+    );
   };
 
   return (
@@ -84,6 +114,17 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
               <button className="btn" data-testid={`${tid}-session-delete`} disabled={deleteSession.isPending} onClick={dropSession}>{t('ai.ask.session_delete')}</button>
             </div>
           )}
+          {contextOn && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-mute" data-testid={`${tid}-state`}>
+              <span className="font-medium">{t('ai.ask.state')}</span>
+              <span>{t('ai.ask.state_selection', { count: bundleContext?.selection?.length ?? 1 })}</span>
+              {bundleContext?.period && <span>{t('ai.ask.state_period', { from: bundleContext.period.from, to: bundleContext.period.to })}</span>}
+              {bundleContext && Object.keys(bundleContext.filters ?? {}).length > 0 && (
+                <span>{t('ai.ask.state_filters', { filters: JSON.stringify(bundleContext.filters) })}</span>
+              )}
+              <button className="btn" data-testid={`${tid}-clear-context`} onClick={() => setContextOn(false)}>{t('ai.ask.clear_context')}</button>
+            </div>
+          )}
           <textarea className="input w-full" rows={2} data-testid={`${tid}-question`}
             placeholder={sessionId ? t('ai.ask.followup_placeholder') : t('ai.ask.placeholder')}
             value={question} onChange={(e) => setQuestion(e.target.value)} />
@@ -94,20 +135,77 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
           )}
           <div className="flex gap-2">
             <button className="btn" data-testid={`${tid}-run`} disabled={!question.trim() || run.isPending}
-              onClick={() => ask(sessionId)}>{t('ai.ask.run')}</button>
+              onClick={() => ask(sessionId, question.trim())}>{t('ai.ask.run')}</button>
             <button className="btn" data-testid={`${tid}-close`} onClick={() => { setOpen(false); setAnswer(null); }}>{t('ai.ask.close')}</button>
           </div>
-          {answer && (
-            <div className="space-y-2" data-testid={`${tid}-answer`}>
-              <p className="whitespace-pre-wrap text-sm">{answer.text}</p>
-              <div className="flex flex-wrap gap-2" data-testid={`${tid}-sources`}>
-                <span className="text-xs text-mute">{t('ai.sources')}</span>
-                {answer.sources.map((s, i) => (
-                  s.entity === 'company'
-                    ? <Link key={`${s.entity}-${s.id}`} className="text-xs underline" data-testid={`${tid}-source-${i}`} to={`/companies/${s.id}`}>{s.display}</Link>
-                    : <span key={`${s.entity}-${s.id}`} className="text-xs" data-testid={`${tid}-source-${i}`}>{s.display}</span>
+          {bundle?.clarification && (
+            <div className="space-y-2" data-testid={`${tid}-clarification`}>
+              <p className="text-sm font-medium">{t('ai.ask.clarification')}</p>
+              <p className="text-sm">{ar ? bundle.clarification.question_ar : bundle.clarification.question_en}</p>
+              <div className="flex flex-wrap gap-2">
+                {bundle.clarification.options.map((o) => (
+                  <button key={o.id} className="btn" data-testid={`${tid}-clarify-${o.id}`} disabled={run.isPending}
+                    title={ar ? o.effect_ar : o.effect_en}
+                    onClick={() => ask(sessionId, lastQuestion, o.id)}>{ar ? o.label_ar : o.label_en}</button>
                 ))}
               </div>
+            </div>
+          )}
+          {answer && bundle && !bundle.clarification && (
+            <div className="space-y-2" data-testid={`${tid}-answer`}>
+              <p className="whitespace-pre-wrap text-sm">{answer.text}</p>
+              <p className="text-xs text-mute" data-testid={`${tid}-execution`}>{t('ai.ask.execution', { status: bundle.execution_status })}</p>
+              {bundle.qc_warnings.length > 0 && (
+                <div className="text-xs" data-testid={`${tid}-warnings`}>
+                  <span className="font-medium">{t('ai.ask.warnings')}</span>
+                  {bundle.qc_warnings.map((w) => <p key={w.code}>{ar ? w.detail_ar : w.detail_en}</p>)}
+                </div>
+              )}
+              {bundle.chart.series.length > 0 && (
+                <div data-testid={`${tid}-chart`}>
+                  <p className="text-xs font-medium">{ar ? bundle.chart.title_ar : bundle.chart.title_en}</p>
+                  {bundle.chart.series.map((s) => (
+                    <div key={s.label} className="flex items-center gap-2 text-xs">
+                      <span className="w-28">{s.label}</span>
+                      <span className="inline-block h-2 bg-accent" style={{ width: `${Math.max(4, s.value * 16)}px` }} />
+                      <span>{s.value}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {bundle.table.rows.length > 0 && (
+                <div className="overflow-x-auto" data-testid={`${tid}-table`}>
+                  <p className="text-xs font-medium">{t('ai.ask.table')}</p>
+                  <table className="w-full text-xs">
+                    <tbody>
+                      {bundle.table.rows.slice(0, 20).map((r, i) => (
+                        <tr key={`${r.citation_id}-${r.field}-${i}`}><td>{r.display}</td><td>{r.field}</td><td>{String(r.value ?? '')}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <details data-testid={`${tid}-plan`}>
+                <summary className="text-xs font-medium">{t('ai.ask.plan')}</summary>
+                <p className="text-xs text-mute">{t('ai.ask.plan_records', { count: bundle.plan.records_read, limit: bundle.plan.limit })} · {bundle.plan.as_of}</p>
+              </details>
+              <div className="flex flex-wrap gap-2" data-testid={`${tid}-sources`}>
+                <span className="text-xs text-mute">{t('ai.sources')}</span>
+                {bundle.citations.map((s, i) => (
+                  s.open.web
+                    ? <Link key={s.citation_id} className="text-xs underline" data-testid={`${tid}-source-${i}`} to={s.open.web}>{s.display}</Link>
+                    : <span key={s.citation_id} className="text-xs" data-testid={`${tid}-source-${i}`} title={s.open.api}>{s.display}</span>
+                ))}
+              </div>
+              {sessionId && bundle.proposed_actions.length > 0 && (
+                <div className="flex flex-wrap gap-2" data-testid={`${tid}-convert`}>
+                  {bundle.proposed_actions.map((a) => (
+                    <button key={a.kind} className="btn" data-testid={`${tid}-convert-${a.kind}`} disabled={convert.isPending} onClick={() => propose(a.kind)}>
+                      {t(`ai.ask.convert_${a.kind}`)}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </>

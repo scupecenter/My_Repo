@@ -48,4 +48,25 @@ describe('ask-about-record sessions (0.15.9734)', () => {
     expect(await screen.findByTestId('a-session-new')).toBeInTheDocument();
     expect(aiAskSessions()).toHaveLength(0);
   });
+
+  it('bundle state bar, clarification options and proposal conversion render from the bundle', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    aiConfig().access = 'read';
+    aiConfig().features.ask = true;
+    aiConfig().features.ask_memory = true;
+    save();
+    renderApp(<AskAboutRecordButton kind="company" id="c1" testid="a" />);
+    await u.click(await screen.findByTestId('a-open'));
+    expect(await screen.findByTestId('a-state')).toBeInTheDocument();
+    await u.click(await screen.findByTestId('a-session-new'));
+    await u.type(screen.getByTestId('a-question'), 'Please fix the number');
+    await u.click(screen.getByTestId('a-run'));
+    expect(await screen.findByTestId('a-clarification')).toBeInTheDocument();
+    await u.click(screen.getByTestId('a-clarify-report_definition'));
+    expect(await screen.findByTestId('a-answer')).toBeInTheDocument();
+    expect(screen.getByTestId('a-plan')).toBeInTheDocument();
+    await u.click(screen.getByTestId('a-convert-decision'));
+    expect((aiAskSessions()[0]?.state?.proposals as unknown[])?.length).toBe(1);
+  });
 });

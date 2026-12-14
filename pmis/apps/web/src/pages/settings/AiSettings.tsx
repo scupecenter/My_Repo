@@ -17,7 +17,7 @@ const trimCfg = (c: AiConfig): AiConfig => ({
   },
   redact: c.redact.map((r) => r.trim()).filter(Boolean),
 });
-const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days, memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, emergency_stop: false, ...(s.memory ?? {}) } });
+const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days, memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, emergency_stop: false, context_max_selection: 100, clarification_enabled: true, proposals_enabled: true, ...(s.memory ?? {}) } });
 
 /**
  * Settings > AI (migration 1661, contract 0.15.1661): the one place that connects the workspace to a model. The admin
@@ -142,12 +142,17 @@ export function AiSettings() {
       <fieldset className="space-y-2 rounded border border-line p-3" data-testid="aiset-memory">
         <legend className="px-1 text-sm font-medium">{t('aiset.memory')}</legend>
         <div className="grid gap-2 sm:grid-cols-3">
-          {(['session_ttl_hours', 'max_turns', 'max_sessions', 'context_turns', 'context_chars'] as const).map((k) => (
+          {(['session_ttl_hours', 'max_turns', 'max_sessions', 'context_turns', 'context_chars', 'context_max_selection'] as const).map((k) => (
             <label key={k} className="space-y-1 text-sm"><span>{t(`aiset.memory_${k}`)}</span>
               <input className="input" dir="ltr" type="number" data-testid={`aiset-memory-${k}`} value={cfg.memory?.[k] ?? 0} onChange={(e) => setC({ memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, emergency_stop: false, ...(cfg.memory ?? {}), [k]: Number(e.target.value) } })} />
             </label>
           ))}
         </div>
+        {(['clarification_enabled', 'proposals_enabled'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid={`aiset-memory-${k}`} checked={cfg.memory?.[k] !== false} onChange={(e) => setC({ memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, emergency_stop: false, context_max_selection: 100, clarification_enabled: true, proposals_enabled: true, ...(cfg.memory ?? {}), [k]: e.target.checked } })} />{t(`aiset.memory_${k}`)}
+          </label>
+        ))}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" data-testid="aiset-memory-emergency-stop" checked={!!cfg.memory?.emergency_stop} onChange={(e) => setC({ memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, ...(cfg.memory ?? {}), emergency_stop: e.target.checked } })} />{t('aiset.memory_emergency_stop')}
         </label>

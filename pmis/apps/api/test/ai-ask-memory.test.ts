@@ -24,7 +24,7 @@ let server: Server;
 
 const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
 
-interface SessionBody { id: string; title: string; expires_at: string; turns?: { seq: number; question: string; answer: string }[] }
+interface SessionBody { id: string; title: string; expires_at: string; state?: Record<string, unknown>; turns?: { seq: number; question: string; answer: string }[] }
 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
@@ -171,5 +171,44 @@ describe('ask sessions (0.15.9734)', () => {
     } finally {
       await db.query(`UPDATE settings SET value = jsonb_set(value, '{features,ask_memory}', 'true'::jsonb) WHERE key = 'ai.config'`);
     }
+  });
+
+  it('structured state, clarification, bundle and proposal conversion (AI-02/ASK/INT-02)', async () => {
+    const forged = '00000000-0000-4000-8000-000000000099';
+    const s = await aiUser.api.call('post', '/ai/ask/sessions', { context: { surface: 'record', selection: [{ kind: 'company', id: forged }], filters: { state: 'open' }, period: { from: '2026-01-01', to: '2026-01-31' }, language: 'en' } });
+    expect(s.status).toBe(200);
+    const id = (s.body as SessionBody).id;
+    // The forged/hidden selection never enters the visible state (server re-reads it as the caller).
+    expect(JSON.stringify((s.body as SessionBody).state)).not.toContain(forged);
+    expect((s.body as SessionBody).state).toMatchObject({ context: { surface: 'record', selection: [], filters: { state: 'open' } } });
+
+    const callsBefore = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM ai_calls WHERE feature = 'ask'`);
+    const clar = await ask(aiUser, { question: 'Please fix the number', session_id: id });
+    expect(clar.status).toBe(200);
+    const clarBody = clar.body as { id: string | null; bundle: { execution_status: string; clarification: { code: string; options: { id: string }[] } } };
+    expect(clarBody.id).toBeNull();
+    expect(clarBody.bundle.execution_status).toBe('needs_clarification');
+    expect(clarBody.bundle.clarification.options.map((o) => o.id)).toEqual(['report_definition', 'source_data']);
+    const callsAfterClar = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM ai_calls WHERE feature = 'ask'`);
+    expect(callsAfterClar[0]!.n).toBe(callsBefore[0]!.n); // no model call for a clarification
+
+    const r = await ask(aiUser, { question: 'What is in scope?', session_id: id, clarification_answer: 'report_definition' });
+    expect(r.status).toBe(200);
+    const body = r.body as { bundle: { version: number; execution_status: string; plan: { filters: unknown; period: unknown }; proposed_actions: { kind: string }[]; state: Record<string, unknown> } };
+    expect(body.bundle.version).toBe(1);
+    expect(body.bundle.plan.filters).toEqual({ state: 'open' });
+    expect(body.bundle.plan.period).toEqual({ from: '2026-01-01', to: '2026-01-31' });
+    expect(body.bundle.proposed_actions.map((a) => a.kind)).toEqual(['task', 'report', 'decision']);
+    // Context survived the turn append (state union, never overwritten).
+    expect(body.bundle.state).toMatchObject({ context: { surface: 'record' }, clarification_answer: 'report_definition' });
+
+    const conv = await aiUser.api.call('post', '/ai/ask/convert', { session_id: id, kind: 'decision', title: 'Decide the scope', note: 'From the ask answer' });
+    expect(conv.status).toBe(200);
+    expect(conv.body).toMatchObject({ execution_status: 'proposed', proposal: { kind: 'decision', title: 'Decide the scope', status: 'proposed' } });
+    expect((await otherAi.api.call('post', '/ai/ask/convert', { session_id: id, kind: 'task', title: 'Hijack' })).status).toBe(404);
+    const g = await getSession(aiUser, id);
+    const proposals = ((g.body as SessionBody).state?.proposals ?? []) as { kind: string; status: string }[];
+    expect(proposals).toHaveLength(1);
+    expect(proposals[0]).toMatchObject({ kind: 'decision', status: 'proposed' });
   });
 });

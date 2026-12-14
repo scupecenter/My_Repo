@@ -2279,7 +2279,7 @@ export const settingsHandlers = [
     const c = aiConfig();
     if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
     if (!(c as { features?: Record<string, boolean> }).features?.ask) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
-    const b = (await request.json()) as { question: string; records?: { kind: string; id: string }[]; session_id?: string };
+    const b = (await request.json()) as { question: string; records?: { kind: string; id: string }[]; session_id?: string; context?: Record<string, unknown>; clarification_answer?: string };
     const cap = 20;
     if (b.records && b.records.length > cap) return problem(422, 'validation_failed', `One call reads at most ${cap} records.`);
     let session: AiAskSessionRec | undefined;
@@ -2287,6 +2287,14 @@ export const settingsHandlers = [
       if (!(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
       session = aiAskSessions().find((s) => s.id === b.session_id && s.expires_at > new Date().toISOString());
       if (!session) return problem(404, 'not_found', 'No such session.');
+    }
+    const state: Record<string, unknown> = { ...(session?.state ?? {}), ...(b.context ? { context: b.context } : {}), ...(b.clarification_answer ? { clarification_answer: b.clarification_answer } : {}) };
+    if (!b.clarification_answer && /(fix|correct)/i.test(b.question) && /(number|value)/i.test(b.question)) {
+      const clarification = { code: 'ambiguous_correction', question_en: 'Do you mean correcting the report definition, or the source data itself?', question_ar: 'هل تقصد تصحيح تعريف التقرير أم البيانات المصدر نفسها؟', options: [
+        { id: 'report_definition', label_en: 'Report definition', label_ar: 'تعريف التقرير', effect_en: 'No data changes.', effect_ar: 'لا تتغير أي بيانات.' },
+        { id: 'source_data', label_en: 'Source data', label_ar: 'البيانات المصدر', effect_en: 'Only a proposal is prepared.', effect_ar: 'يُجهَّز مقترح فقط.' } ] };
+      if (session) { session.state = state; save(); }
+      return HttpResponse.json({ id: null, text: clarification.question_en, sources: [], bundle: { version: 1, request_id: null, execution_status: 'needs_clarification', answer: clarification.question_en, table: { columns: [], rows: [], truncated: false }, chart: { type: 'bar', title_en: 'Records read by kind', title_ar: 'السجلات المقروءة حسب النوع', series: [] }, citations: [], plan: { intent: 'clarify', entities: [], filters: {}, period: null, grain: 'record', limit: 0, records_read: 0, semantic: false, as_of: new Date().toISOString() }, qc_warnings: [], clarification, proposed_actions: [], state } });
     }
     const sources = (b.records ?? [])
       .filter((it) => siteIndex(it.id) >= 0 && siteIndex(it.id) < SITE_COUNT)
@@ -2296,16 +2304,40 @@ export const settingsHandlers = [
     const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'ask', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: b.question.length, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
     aiCalls().push(rec);
     if (session) {
+      session.state = { ...state, turn_count: session.turns.length + 1, last_question: b.question.slice(0, 500), last_sources: sources };
       session.turns.push({ seq: session.turns.length + 1, question: b.question, answer: text, sources, created_at: now });
       if (session.title === '') session.title = b.question.slice(0, 120);
       session.updated_at = now;
       session.expires_at = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
       save();
     }
-    return HttpResponse.json({ id: rec.id, text, sources });
+    const citations = sources.map((s) => ({ ...s, citation_id: `${s.entity}:${s.id}`, open: { api: `/ai/records/${s.entity}/${s.id}`, web: s.entity === 'company' ? `/companies/${s.id}` : null }, as_of: now }));
+    const byKind = new Map<string, string[]>();
+    for (const c of citations) byKind.set(c.entity, [...(byKind.get(c.entity) ?? []), c.citation_id]);
+    const bundle = { version: 1, request_id: rec.id, execution_status: sources.length ? 'answered' : 'no_evidence', answer: text,
+      table: { columns: ['kind', 'display', 'field', 'value', 'citation_id'], rows: sources.map((s) => ({ kind: s.entity, display: s.display, field: 'display', value: s.display, citation_id: `${s.entity}:${s.id}` })), truncated: false },
+      chart: { type: 'bar', title_en: 'Records read by kind', title_ar: 'السجلات المقروءة حسب النوع', series: [...byKind.entries()].map(([label, ids]) => ({ label, value: ids.length, citation_ids: ids })) },
+      citations, plan: { intent: 'answer_from_permitted_records', entities: [...byKind.keys()], filters: ((b.context?.filters as Record<string, unknown>) ?? {}), period: (b.context?.period as { from: string; to: string } | undefined) ?? null, grain: 'record', limit: cap, records_read: sources.length, semantic: false, as_of: now },
+      qc_warnings: sources.length ? [] : [{ code: 'no_evidence', detail_en: 'No permitted records support an answer; nothing was invented.', detail_ar: 'لا سجلات مصرح بها تدعم إجابة؛ لم يُختلق شيء.' }],
+      clarification: null,
+      proposed_actions: session ? ['task', 'report', 'decision'].map((kind) => ({ kind, status: 'proposed', endpoint: '/ai/ask/convert', requires_session: true })) : [],
+      state: session?.state ?? state };
+    return HttpResponse.json({ id: rec.id, text, sources, bundle });
   }),
   // ------------------------------------------------------------------ 0.15.9734: ask memory sessions (ITEM-ASK-MEMORY; owner-only, 24-hour expiry, switch off by default)
-  http.post(`${B}/ai/ask/sessions`, () => {
+  http.post(`${B}/ai/ask/convert`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (!(c as { features?: Record<string, boolean> }).features?.ask_memory) return problem(403, 'action_forbidden', 'This AI feature is switched off.');
+    const b = (await request.json()) as { session_id: string; kind: string; title: string; note?: string };
+    const session = aiAskSessions().find((s) => s.id === b.session_id && s.expires_at > new Date().toISOString());
+    if (!session) return problem(404, 'not_found', 'No such session.');
+    const proposal = { id: `a3000000-0000-4000-8000-${String(((session.state?.proposals as unknown[]) ?? []).length + 1).padStart(12, '0')}`, kind: b.kind, title: b.title, note: b.note ?? '', status: 'proposed', created_at: new Date().toISOString() };
+    session.state = { ...(session.state ?? {}), proposals: [...(((session.state?.proposals as unknown[]) ?? [])), proposal] };
+    save();
+    return HttpResponse.json({ proposal, execution_status: 'proposed' });
+  }),
+  http.post(`${B}/ai/ask/sessions`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const c = aiConfig();
     if (c.access === 'off') return problem(403, 'action_forbidden', 'AI access is off.');
@@ -2313,7 +2345,8 @@ export const settingsHandlers = [
     const now = new Date().toISOString();
     const live = aiAskSessions().filter((s) => s.expires_at > now);
     if (live.length >= 20) { const oldest = live[0]; if (oldest) oldest.expires_at = now; }
-    const s: AiAskSessionRec = { id: `a2000000-0000-4000-8000-${String(aiAskSessions().length + 1).padStart(12, '0')}`, title: '', created_at: now, updated_at: now, expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(), turns: [] };
+    const reqBody = (await request.json().catch(() => ({}))) as { context?: Record<string, unknown> };
+    const s: AiAskSessionRec = { id: `a2000000-0000-4000-8000-${String(aiAskSessions().length + 1).padStart(12, '0')}`, title: '', created_at: now, updated_at: now, expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(), state: reqBody.context ? { context: reqBody.context } : {}, turns: [] };
     aiAskSessions().push(s); save();
     const pub = { ...s, turns: undefined };
     return HttpResponse.json(pub);

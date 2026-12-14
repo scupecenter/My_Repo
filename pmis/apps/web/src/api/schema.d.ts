@@ -27203,6 +27203,17 @@ export interface paths {
         trace?: never;
     };
 }
+    "/ai/ask/convert": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        put?: never;
+        post: operations["convertAiAsk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/ask/sessions": {
         parameters: {
             query?: never;
@@ -48207,37 +48218,25 @@ export interface components {
              * @description 24 hours after the last turn.
              */
             expires_at: string;
+            state?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description INT-02 unified result bundle: version, request_id, execution_status, answer, deterministic table/chart, openable citations, query plan, QC warnings, clarification, proposed actions, visible state. */
+        AiAskBundle: {
+            [key: string]: unknown;
+        };
+        /** @description The free-form ask answer with its unified bundle; id is null on a clarification. */
+        AiAskAnswer: {
+            /** Format: uuid */
+            id: string | null;
+            text: string;
+            sources: components["schemas"]["AiSource"][];
+            bundle: components["schemas"]["AiAskBundle"];
         };
         AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
-        AiSemanticSettings: {
-            sources: components["schemas"]["AiSemanticSources"];
-            /** @description The embeddings dimension; a change invalidates every stored vector (reindex_required). */
-            embedding_dim: number;
-            chunk_chars: number;
-            /** @description Stays below chunk_chars. */
-            chunk_overlap: number;
-            /** @description The most index hits one ask may re-read. */
-            max_candidates: number;
+            turns: components["schemas"]["AiAskTurn"][];
         };
-        AiSemanticSourceState: {
-            indexed_count?: number;
-            /** Format: date-time */
-            last_seen_at?: string | null;
-            /** Format: date-time */
-            last_run_at?: string | null;
-            /** @enum {string} */
-            last_status?: "never" | "ok" | "not_configured" | "error";
-        };
-        AiSemanticState: {
-            settings?: components["schemas"]["AiSemanticSettings"];
-            version?: number;
-            sources?: {
-                [key: string]: components["schemas"]["AiSemanticSourceState"];
-            };
-            /** @description Present on the save answer: true when the vector size changed and the index rebuilds on the next ticks. */
-            reindex_required?: boolean;
-        };
-    };
     responses: {
         /** @description Malformed request. */
         BadRequest: {
@@ -48361,6 +48360,34 @@ export interface components {
         /** @description 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds. */
         /** @description Rate limited or account locked (`rate_limited`, `account_locked`). */
         /** @description Transition applied; the task after the transition and what happened. */
+        AiSemanticSettings: {
+            sources: components["schemas"]["AiSemanticSources"];
+            /** @description The embeddings dimension; a change invalidates every stored vector (reindex_required). */
+            embedding_dim: number;
+            chunk_chars: number;
+            /** @description Stays below chunk_chars. */
+            chunk_overlap: number;
+            /** @description The most index hits one ask may re-read. */
+            max_candidates: number;
+        };
+        AiSemanticSourceState: {
+            indexed_count?: number;
+            /** Format: date-time */
+            last_seen_at?: string | null;
+            /** Format: date-time */
+            last_run_at?: string | null;
+            /** @enum {string} */
+            last_status?: "never" | "ok" | "not_configured" | "error";
+        };
+        AiSemanticState: {
+            settings?: components["schemas"]["AiSemanticSettings"];
+            version?: number;
+            sources?: {
+                [key: string]: components["schemas"]["AiSemanticSourceState"];
+            };
+            /** @description Present on the save answer: true when the vector size changed and the index rebuilds on the next ticks. */
+            reindex_required?: boolean;
+        };
     };
     parameters: {
         /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
@@ -95873,6 +95900,10 @@ export interface operations {
                      * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
                      */
                     session_id?: string;
+                    context?: {
+                        [key: string]: unknown;
+                    };
+                    clarification_answer?: string;
                     /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
                     records?: {
                         /** @enum {string} */
@@ -95883,17 +95914,129 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The answer and the records it read. */
+            /** @description The answer, the records it read and the unified INT-02 bundle. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiAnswer"];
+                    "application/json": components["schemas"]["AiAskAnswer"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsAggregate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The caller-visible count and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordAggregate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                    /** @default 0 */
+                    cursor?: number;
+                    /** @description Requested page size; the answer is capped at the record cap in force. */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description One page of record ids and display labels, the caller-visible total and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** @enum {string} */
+                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                        id: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The records the caller may see, in request order, and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordOpenResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    convertAiAsk: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { session_id: string; kind: "task" | "report" | "decision"; title: string; note?: string } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { proposal: { [key: string]: unknown }; execution_status: "proposed" } } };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
