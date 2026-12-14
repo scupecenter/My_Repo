@@ -37878,59 +37878,6 @@ components:
       description: Notification.
       schema: {type: string, format: uuid}
 
-    AiWriteScope:
-      type: object
-      required: [enabled, approval_required]
-      properties: { enabled: { type: boolean }, approval_required: { type: boolean } }
-    AiWriteConfig:
-      type: object
-      required: [enabled, scopes, per_user_daily_writes, global_daily_writes]
-      properties:
-        enabled: { type: boolean }
-        scopes: { type: object, required: [draft_records, comments, status_moves, documents], properties: { draft_records: { $ref: '#/components/schemas/AiWriteScope' }, comments: { $ref: '#/components/schemas/AiWriteScope' }, status_moves: { $ref: '#/components/schemas/AiWriteScope' }, documents: { $ref: '#/components/schemas/AiWriteScope' } } }
-        per_user_daily_writes: { type: integer, minimum: 1, maximum: 500 }
-        global_daily_writes: { type: integer, minimum: 1, maximum: 50000 }
-        second_approver: { type: boolean, description: 'Optional, off by default. When on, another holder of ai.write confirms a proposal before its asker can approve it.' }
-    AiWriteConfigPut:
-      allOf:
-        - $ref: '#/components/schemas/AiWriteConfig'
-        - type: object
-          required: [reason]
-          properties: { reason: { type: string, minLength: 3, maxLength: 1000 } }
-    AiWriteState:
-      type: object
-      required: [can_write, scopes, can_edit]
-      properties:
-        can_write: { type: boolean }
-        scopes: { type: object, additionalProperties: { type: boolean } }
-        can_edit: { type: boolean }
-        second_approver: { type: boolean }
-        write: { $ref: '#/components/schemas/AiWriteConfig' }
-        access: { type: string, enum: [off, read, read_write] }
-        version: { type: integer }
-        has_key: { type: object, additionalProperties: { type: boolean } }
-        usage: { type: object, properties: { today: { type: integer }, mine_today: { type: integer } } }
-    AiWriteRequest:
-      type: object
-      required: [id, scope, kind, status, approval_required]
-      properties:
-        id: { type: string, format: uuid }
-        scope: { type: string, enum: [draft_records, comments, status_moves, documents] }
-        kind: { type: string }
-        target: { type: object, additionalProperties: true }
-        payload: { type: object, additionalProperties: true }
-        dry_run: { type: object, additionalProperties: true }
-        status: { type: string, enum: [proposed, running, applied, failed, rejected] }
-        approval_required: { type: boolean }
-        error_code: { type: [string, 'null'] }
-        result: { type: [object, 'null'], additionalProperties: true }
-        created_at: { type: string, format: date-time }
-        decided_at: { type: [string, 'null'], format: date-time }
-        finished_at: { type: [string, 'null'], format: date-time }
-        requested_by: { type: [object, 'null'], additionalProperties: true }
-        mine: { type: boolean }
-        second_approved: { type: boolean }
-
   responses:
     BadRequest:
       description: Malformed request.
@@ -38011,6 +37958,59 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    AiWriteScope:
+      type: object
+      required: [enabled, approval_required]
+      properties: { enabled: { type: boolean }, approval_required: { type: boolean } }
+    AiWriteConfig:
+      type: object
+      required: [enabled, scopes, per_user_daily_writes, global_daily_writes]
+      properties:
+        enabled: { type: boolean }
+        scopes: { type: object, required: [draft_records, comments, status_moves, documents], properties: { draft_records: { $ref: '#/components/schemas/AiWriteScope' }, comments: { $ref: '#/components/schemas/AiWriteScope' }, status_moves: { $ref: '#/components/schemas/AiWriteScope' }, documents: { $ref: '#/components/schemas/AiWriteScope' } } }
+        per_user_daily_writes: { type: integer, minimum: 1, maximum: 500 }
+        global_daily_writes: { type: integer, minimum: 1, maximum: 50000 }
+        second_approver: { type: boolean, description: 'Optional, off by default. When on, another holder of ai.write confirms a proposal before its asker can approve it.' }
+    AiWriteConfigPut:
+      allOf:
+        - $ref: '#/components/schemas/AiWriteConfig'
+        - type: object
+          required: [reason]
+          properties: { reason: { type: string, minLength: 3, maxLength: 1000 } }
+    AiWriteState:
+      type: object
+      required: [can_write, scopes, can_edit]
+      properties:
+        can_write: { type: boolean }
+        scopes: { type: object, additionalProperties: { type: boolean } }
+        can_edit: { type: boolean }
+        second_approver: { type: boolean }
+        write: { $ref: '#/components/schemas/AiWriteConfig' }
+        access: { type: string, enum: [off, read, read_write] }
+        version: { type: integer }
+        has_key: { type: object, additionalProperties: { type: boolean } }
+        usage: { type: object, properties: { today: { type: integer }, mine_today: { type: integer } } }
+    AiWriteRequest:
+      type: object
+      required: [id, scope, kind, status, approval_required]
+      properties:
+        id: { type: string, format: uuid }
+        scope: { type: string, enum: [draft_records, comments, status_moves, documents] }
+        kind: { type: string }
+        target: { type: object, additionalProperties: true }
+        payload: { type: object, additionalProperties: true }
+        dry_run: { type: object, additionalProperties: true }
+        status: { type: string, enum: [proposed, running, applied, failed, rejected] }
+        approval_required: { type: boolean }
+        error_code: { type: [string, 'null'] }
+        result: { type: [object, 'null'], additionalProperties: true }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: [string, 'null'], format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+        requested_by: { type: [object, 'null'], additionalProperties: true }
+        mine: { type: boolean }
+        second_approved: { type: boolean }
+
     EntityKind:
       type: object
       required: [kind, name_en, name_ar, module_key, has_related, is_active, sort_order, version, href_template]
