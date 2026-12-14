@@ -464,7 +464,7 @@ describe('hybrid mode list', () => {
       'POST /labels/:id/archive', 'POST /labels/:id/assign', 'POST /labels/:id/unassign',
       'GET /record-templates', 'POST /record-templates', 'POST /record-templates/:id/archive',
       'GET /me/drafts', 'GET /me/drafts/:key', 'PUT /me/drafts/:key',
-      'DELETE /me/drafts/:key', 'POST /registers/quality/records/:id/cancel-snag', 'GET /registers/meetings/records/:id/carry-state',
+      'DELETE /me/drafts/:key', 'POST /registers/quality/records/:id/cancel-snag', 'POST /registers/quality/records/:id/reinspect', 'GET /registers/quality/initiation-ai-drafts', 'GET /registers/quality/initiation-ai-drafts/:id', 'POST /registers/quality/initiation-ai-drafts', 'POST /registers/quality/initiation-ai-draft', 'POST /registers/quality/initiation-ai-drafts/:id/transition', 'POST /registers/quality/initiation-assessment', 'GET /registers/quality/ncr-report', 'POST /registers/quality/records/:id/ncr', 'POST /registers/quality/records/:id/capa-close', 'POST /registers/quality/roles', 'GET /registers/meetings/records/:id/carry-state',
       'POST /registers/meetings/records/:id/carry-actions', 'POST /sites', 'GET /site-drafts',
       'GET /site-drafts/:id', 'PATCH /site-drafts/:id', 'DELETE /site-drafts/:id',
       'POST /site-drafts/:id/submit', 'POST /site-drafts/:id/decide', 'GET /settings/calendar-confirmation',
