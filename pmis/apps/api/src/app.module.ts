@@ -12,6 +12,7 @@ import { MaskedFieldsService } from './common/masked-fields.service';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
 import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
+import { PMO_REPORTS_CONTROLLERS, PMO_REPORTS_PROVIDERS } from './pmo-reports/pmo-reports.providers';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessService } from './access/access.service';
 import { AnnouncementsController, MeAnnouncementsController } from './announcements/announcements.controller';
@@ -459,6 +460,7 @@ export function appModuleFor(config: AppConfig) {
       ...BI_CONTROLLERS,
       AiController, AiFeaturesController, MaskedFieldsController, // 1661/1843 (own line)
       ConnectMobileSettingsController, ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
+      ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
@@ -568,6 +570,7 @@ GuestAccessController,
     providers: [
       AiService, AiFeaturesService, MaskedFieldsService, // 1661/1843 (own line)
       ...BI_PROVIDERS,
+      ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
