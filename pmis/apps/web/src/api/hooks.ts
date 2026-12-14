@@ -24,6 +24,7 @@ export const useMe = (enabled: boolean) => useQuery({ queryKey: ['me'], enabled,
 /** W8 (0.15.64): `q` (one word or a pasted list of Site IDs) and `filter` (the + Filter tree, tasks-board whitelist) on the server; the answer has the counts. */
 export const useMyTasks = (bucket: 'late' | 'do_now' | 'waiting' | 'pool', f: { q?: string; filter?: string } = {}) =>
   useQuery({ queryKey: ['my-work', bucket, f.q ?? '', f.filter ?? ''], placeholderData: keepPreviousData,
+    // The signal aborts the stale search/filter request when a newer term supersedes it (Connect Mobile perf).
     queryFn: ({ signal }) => api.get<CountedPage<TaskSummary>>('/me/tasks', { signal, query: { bucket, limit: 200, ...(f.q?.trim() ? { q: f.q.trim() } : {}), ...(f.filter ? { filter: f.filter } : {}) } }) });
 
 /** F2 (0.15.30): `colours` and `stale` filter the inbox on the server (sla_colour, stale); W8 (0.15.64): `filter` (the + Filter tree) too, and the answer has the counts. */

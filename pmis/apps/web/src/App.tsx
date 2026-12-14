@@ -1,8 +1,8 @@
-import { AiDesign48Mobile } from '@/pages/AiDesign48Mobile';
+import { DESIGN48_FOUNDATION_ROUTE } from '@/api/aiDesign48Foundation';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { setPasswordChangeHandler } from '@/api/client';
 import { loadPerfSettingsOnce } from '@/api/perfSettings';
 import { useMe, useSession } from '@/api/hooks';
@@ -14,6 +14,7 @@ import { Home } from '@/components/Home';
 import { Portal, guestAssignment } from '@/pages/Portal';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
+import { ConnectExternalAccept } from '@/pages/ConnectExternalAccept';
 import { EmployeeId } from '@/pages/EmployeeId';
 import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
@@ -30,19 +31,24 @@ const StaffRegistry = lazy(() => import('@/pages/StaffRegistry').then((m) => ({ 
 const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default: m.Approvals })));
 const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field })));
 const PerfSettings = lazy(() => import('@/pages/PerfSettings').then((m) => ({ default: m.PerfSettings })));
+const AiDesign48Mobile = lazy(() => import('@/pages/AiDesign48Mobile').then((m) => ({ default: m.AiDesign48Mobile })));
+const AiDesign48Foundation = lazy(() => import('@/pages/AiDesign48Foundation').then((m) => ({ default: m.AiDesign48Foundation })));
 const Attendance = lazy(() => import('@/pages/Attendance').then((m) => ({ default: m.Attendance })));
 const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox })));
 const LinkProposals = lazy(() => import('@/pages/LinkProposals').then((m) => ({ default: m.LinkProposals })));
 const StatusUpdates = lazy(() => import('@/pages/StatusUpdates').then((m) => ({ default: m.StatusUpdates })));
 const Workload = lazy(() => import('@/pages/Workload').then((m) => ({ default: m.Workload })));
 const Capacity = lazy(() => import('@/pages/Capacity').then((m) => ({ default: m.Capacity })));
+const PmoDemands = lazy(() => import('@/pages/PmoDemands').then((m) => ({ default: m.PmoDemands })));
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })));
+const Ask = lazy(() => import('@/pages/Ask').then((m) => ({ default: m.Ask })));
 const Pmo = lazy(() => import('@/pages/Pmo').then((m) => ({ default: m.Pmo })));
 const PmoDashboard = lazy(() => import('@/pages/PmoDashboard').then((m) => ({ default: m.PmoDashboard })));
 const PmoProjectSites = lazy(() => import('@/pages/PmoProjectSites').then((m) => ({ default: m.PmoProjectSites })));
 const PmoRegionSites = lazy(() => import('@/pages/PmoRegionSites').then((m) => ({ default: m.PmoRegionSites })));
 const Portfolio = lazy(() => import('@/pages/Portfolio').then((m) => ({ default: m.Portfolio })));
 const ProjectPicker = lazy(() => import('@/pages/ProjectPicker').then((m) => ({ default: m.ProjectPicker })));
+const PmoGates = lazy(() => import('@/pages/PmoGates').then((m) => ({ default: m.PmoGates })));
 const SharedDashboard = lazy(() => import('@/components/DashboardShare').then((m) => ({ default: m.SharedDashboard })));
 const ManualItems = lazy(() => import('@/pages/ManualItems').then((m) => ({ default: m.ManualItems })));
 const PublicIntake = lazy(() => import('@/pages/PublicIntake').then((m) => ({ default: m.PublicIntake })));
@@ -59,6 +65,7 @@ const RegisterBatch = lazy(() => import('@/pages/RegisterBatch').then((m) => ({ 
 const DataHubPage = lazy(() => import('@/pages/DataHub').then((m) => ({ default: m.DataHubPage })));
 const ReportBuilderPage = lazy(() => import('@/pages/ReportBuilder').then((m) => ({ default: m.ReportBuilderPage })));
 const FinanceHubPage = lazy(() => import('@/pages/FinanceHub').then((m) => ({ default: m.FinanceHubPage })));
+const ContractLifecycle = lazy(() => import('@/pages/ContractLifecycle').then((m) => ({ default: m.ContractLifecycle })));
 const CustomRegistersHub = lazy(() => import('./pages/CustomRegistersHub').then((m) => ({ default: m.CustomRegistersHub })));
 const TemplatesPage = lazy(() => import('@/pages/Templates').then((m) => ({ default: m.TemplatesPage })));
 const DataHubMapping = lazy(() => import('@/pages/DataHubMapping').then((m) => ({ default: m.DataHubMapping })));
@@ -78,7 +85,7 @@ const NewSite = lazy(() => import('@/pages/NewSite').then((m) => ({ default: m.N
 const Absence = lazy(() => import('@/pages/Absence').then((m) => ({ default: m.Absence })));
 const AnnouncementResults = lazy(() => import('@/pages/AnnouncementResults').then((m) => ({ default: m.AnnouncementResults })));
 const Announcements = lazy(() => import('@/pages/Announcements').then((m) => ({ default: m.Announcements })));
-const Messages = lazy(() => import('@/pages/Messages').then((m) => ({ default: m.Messages })));
+const Connect = lazy(() => import('@/pages/Connect').then((m) => ({ default: m.Connect })));
 const Delegation = lazy(() => import('@/pages/Delegation').then((m) => ({ default: m.Delegation })));
 const Groups = lazy(() => import('@/pages/Groups').then((m) => ({ default: m.Groups })));
 const MyLabels = lazy(() => import('@/pages/MyLabels').then((m) => ({ default: m.MyLabels })));
@@ -185,6 +192,7 @@ function staffRoutes() {
         <Route path="guide" element={<Guide />} />
             <Route path="ai/design48/mobile" element={<AiDesign48Mobile />} />
         <Route path="perf/settings" element={<PerfSettings />} />
+            <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={<AiDesign48Foundation />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
@@ -198,17 +206,21 @@ function staffRoutes() {
         <Route path="attendance" element={<Attendance />} />
         <Route path="workload" element={<Workload />} />
         <Route path="capacity" element={<Capacity />} />
+        <Route path="pmo-demands" element={<PmoDemands />} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:id" element={<CompanyPage />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="ask" element={<Ask />} />
+        <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
         <Route path="portfolio" element={<Portfolio />} />
         <Route path="projects" element={<ProjectPicker />} />
+        <Route path="pmo/gates" element={<PmoGates />} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
         <Route path="sites" element={<Sites />} />
@@ -224,6 +236,7 @@ function staffRoutes() {
         <Route path="data-hub" element={<DataHubPage />} />
         <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
+        <Route path="contract-lifecycle" element={<ContractLifecycle />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="data-hub/templates" element={<TemplatesPage />} />
         <Route path="data-hub/master-import" element={<ReconciliationPage />} />
@@ -242,8 +255,14 @@ function staffRoutes() {
         <Route path="templates/master-import" element={<LegacyDataHubRedirect to="/data-hub/master-import" />} />
         <Route path="templates/mapping" element={<MappingRedirect />} />
         <Route path="absence" element={<Absence />} />
-        <Route path="messages" element={<Messages />} />
-        <Route path="messages/:threadId" element={<Messages />} />
+        <Route path="connect" element={<Navigate to="/connect/chat" replace />} />
+        <Route path="connect/chat" element={<Connect />} />
+        <Route path="connect/chat/:threadId" element={<Connect />} />
+        <Route path="connect/meetings" element={<Connect />} />
+        <Route path="connect/meetings/:meetingId" element={<Connect />} />
+        {/* M1 (0.15.8056): the old addresses land on Connect > Chat. */}
+        <Route path="messages" element={<Navigate to="/connect/chat" replace />} />
+        <Route path="messages/:threadId" element={<MessagesRedirect />} />
         <Route path="admin/announcements" element={<Announcements />} />
         <Route path="admin/announcements/:id" element={<AnnouncementResults />} />
         <Route element={<PeopleAdminLayout />}>
@@ -279,6 +298,12 @@ function staffRoutes() {
   );
 }
 
+/** The old /messages/:threadId address keeps its thread when it lands on Connect > Chat. */
+function MessagesRedirect() {
+  const { threadId } = useParams();
+  return <Navigate to={threadId ? `/connect/chat/${threadId}` : '/connect/chat'} replace />;
+}
+
 export function App() {
   const qc = useQueryClient();
   // Any API call that answers 403 password_change_required sends the user to the change-password screen.
@@ -296,6 +321,7 @@ export function App() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/invite/:token" element={<InviteAccept />} />
+      <Route path="/connect/accept/:token" element={<ConnectExternalAccept />} />
       <Route path="/intake/:token" element={<PublicIntake />} />
       <Route path="/step-up-done" element={<StepUpDone />} />
       {USE_MOCKS && <Route path="/mock-m365" element={<MockM365 />} />}

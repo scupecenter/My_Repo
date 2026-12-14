@@ -5,11 +5,11 @@ import * as argon2 from 'argon2';
 
 /**
  * Test database setup (runs once before the suites):
- *   1. creates a fresh database (default sham_api_test) as the superuser,
- *   2. applies prisma/migrations/[0-9]*\/migration.sql in order,
- *   3. applies db/sql/app_grants.sql (the deployment step that narrows sham_app),
- *   4. bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
- *   5. hands the suites a DATABASE_URL that connects as sham_app, never as the superuser.
+ *   1. builds one template database (<TEST_DB_NAME>_tpl) as the superuser: prisma/migrations/[0-9]*\/migration.sql in order, then
+ *      db/sql/app_grants.sql (the deployment step that narrows sham_app) and the region seed,
+ *   2. copies it for every suite database (default sham_api_test and the _solo, _calc, ... ones) with CREATE DATABASE ... TEMPLATE,
+ *   3. in each copy bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
+ *   4. hands the suites a DATABASE_URL that connects as sham_app, never as the superuser.
  *
  * Needs, in the environment:
  *   TEST_PG_ADMIN_URL      superuser URL of the server (container-only credentials), e.g. postgresql://postgres:...@127.0.0.1:5432/postgres
@@ -30,12 +30,33 @@ export const TEST_CONTEXT_KEY = '5a1ec0de5e55105c0de7e57a11c0de5e55105c0de7e57a1
 const API_ROOT = resolve(__dirname, '..');
 const REPO_SHAM = resolve(API_ROOT, '..', '..');
 
-async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<{ appUrl: string; superUrl: string }> {
+type Built = { appUrl: string; superUrl: string };
+
+function urlFor(adminUrl: string, dbName: string, user?: { name: string; password: string }): string {
+  const u = new URL(adminUrl);
+  if (user) {
+    u.username = user.name;
+    u.password = user.password;
+  }
+  u.pathname = `/${dbName}`;
+  return u.toString();
+}
+
+function assertName(dbName: string): void {
   if (!/^[a-z][a-z0-9_]{2,40}$/.test(dbName)) throw new Error('TEST_DB_NAME must be a simple lower-case identifier');
+}
+
+/**
+ * The template database: every migration, app_grants.sql and the region seed, built once per run. Each suite database is a copy of it
+ * (CREATE DATABASE ... TEMPLATE), so the migrations are replayed once, not once per database. The per-database steps (document library
+ * switch, context key, bootstrap admin) stay in cloneDatabase, in their original order, so a clone equals what the old per-database build made.
+ */
+async function buildTemplate(adminUrl: string, tplName: string, appPassword: string): Promise<void> {
+  assertName(tplName);
   const admin = new Client({ connectionString: adminUrl });
   await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
-  await admin.query(`CREATE DATABASE ${dbName}`);
+  await admin.query(`DROP DATABASE IF EXISTS ${tplName} WITH (FORCE)`);
+  await admin.query(`CREATE DATABASE ${tplName}`);
   const role = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'");
   if (role.rowCount === 0) {
     await admin.query(`CREATE ROLE sham_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}'`);
@@ -48,13 +69,9 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
   }
   await admin.end();
 
-  const u = new URL(adminUrl);
-  u.pathname = `/${dbName}`;
-  const superUrl = u.toString();
-  const db = new Client({ connectionString: superUrl });
+  const db = new Client({ connectionString: urlFor(adminUrl, tplName) });
   await db.connect();
   try {
-
     const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
     const dirs = readdirSync(migrationsDir, { withFileTypes: true })
       .filter((d) => d.isDirectory() && /^\d/.test(d.name))
@@ -68,12 +85,62 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
       }
     }
     await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));
-    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
-    await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
-      (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
+    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds seven regions, 0948 gives them the generic
+    // names Region 1 to Region 7 (codes unchanged) and 5060 trims a fresh install to one placeholder; the suites use regions 1 to 7
+    // under the generic names, so this insert sets all seven exactly as 0013 + 0948 leave them.
+    await db.query(`INSERT INTO regions (id, code, name_en, name_ar, sort_order, is_active) VALUES (1,'TRIPOLI','Region 1','منطقة 1',10,true),(2,'MIDDLE','Region 2','منطقة 2',20,true),(3,'WM','Region 3','منطقة 3',30,true),(4,'ZAWIA','Region 4','منطقة 4',40,true),
+      (5,'BENGHAZI','Region 5','منطقة 5',50,true),(6,'GM','Region 6','منطقة 6',60,true),(7,'SEBHA','Region 7','منطقة 7',70,true)
+      ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar, sort_order = EXCLUDED.sort_order, is_active = true`);
+    // Migration 0060 derives the region aliases from the regions it finds (neutral seed: only the placeholder), so the suites seed the
+    // aliases of the seven test regions the same way (name, code and the Master "Area" names), idempotently.
+    await db.query(`INSERT INTO region_aliases (alias, label, region_id, note)
+      SELECT lower(x.alias), x.alias, r.id, x.note
+      FROM regions r CROSS JOIN LATERAL (VALUES (r.code, 'region code'), (r.name_en, 'English name'), (r.name_ar, 'Arabic name')) AS x(alias, note)
+      WHERE x.alias IS NOT NULL
+      ON CONFLICT (alias) DO UPDATE SET label = EXCLUDED.label, region_id = EXCLUDED.region_id, is_active = true`);
+    await db.query(`INSERT INTO region_aliases (alias, label, region_id, note)
+      SELECT lower(v.alias), v.alias, r.id, 'Master Setting list Region'
+      FROM (VALUES ('Tripoli Area', 'TRIPOLI'), ('Middle Area', 'MIDDLE'), ('WM Area', 'WM'), ('Zawia Area', 'ZAWIA'), ('Benghazi Area', 'BENGHAZI'), ('GM Area', 'GM'), ('Sebha Area', 'SEBHA'),
+        ('Tripoli', 'TRIPOLI'), ('Middle', 'MIDDLE'), ('Zawia', 'ZAWIA'), ('Benghazi', 'BENGHAZI'), ('Sebha', 'SEBHA'),
+        ('طرابلس', 'TRIPOLI'), ('الوسطى', 'MIDDLE'), ('الجبل الغربي', 'WM'), ('الزاوية', 'ZAWIA'), ('بنغازي', 'BENGHAZI'), ('الجبل الأخضر', 'GM'), ('سبها', 'SEBHA')) AS v(alias, code)
+      JOIN regions r ON upper(r.code) = v.code
+      ON CONFLICT (alias) DO UPDATE SET label = EXCLUDED.label, region_id = EXCLUDED.region_id, is_active = true`);
+  } finally {
+    // CREATE DATABASE ... TEMPLATE refuses a source that still has a connection.
+    await db.end();
+  }
+}
 
+let templatePromise: Promise<void> | undefined;
+// CREATE DATABASE from one template takes a lock on it: clones run one after the other (each takes a moment; the migrations are not replayed).
+let cloneQueue: Promise<unknown> = Promise.resolve();
+let bootstrapHash: Promise<string> | undefined;
+let templateName = '';
+
+async function cloneDatabase(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<Built> {
+  assertName(dbName);
+  templatePromise ??= buildTemplate(adminUrl, templateName, appPassword);
+  await templatePromise;
+  const step = cloneQueue.then(async () => {
+    const admin = new Client({ connectionString: adminUrl });
+    await admin.connect();
+    try {
+      await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+      await admin.query(`CREATE DATABASE ${dbName} TEMPLATE ${templateName}`);
+    } finally {
+      await admin.end();
+    }
+  });
+  cloneQueue = step.catch(() => undefined);
+  await step;
+
+  const superUrl = urlFor(adminUrl, dbName);
+  const db = new Client({ connectionString: superUrl });
+  await db.connect();
+  try {
     // Cheap parameters: the test hashes only have to be valid argon2id PHC strings (the API verifies whatever the string says).
-    const hash = await argon2.hash(BOOTSTRAP_ADMIN.password, { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });
+    bootstrapHash ??= argon2.hash(BOOTSTRAP_ADMIN.password, { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });
+    const hash = await bootstrapHash;
     // Migration 0038 seeds the Document Library with mandatory documents on stages 1 to 3. The workflow suites of the other databases submit tasks without
     // documents, so the seeded library is switched off there (is_active false: no slot is built and nothing blocks Submit). The documents suites run on
     // their own database (TEST_DATABASE_URL_DOCS) with the library as the migration seeded it.
@@ -83,24 +150,20 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
   } finally {
     await db.end();
   }
-
-  const app = new URL(adminUrl);
-  app.username = 'sham_app';
-  app.password = appPassword;
-  app.pathname = `/${dbName}`;
-  return { appUrl: app.toString(), superUrl };
+  return { appUrl: urlFor(adminUrl, dbName, { name: 'sham_app', password: appPassword }), superUrl };
 }
 
 /**
- * The databases are built in parallel on one server, and the migration replay of several of them can meet a deadlock on a shared catalog (roles, grants, extensions).
- * That is the server choosing a victim, not a broken migration: build the whole database again (it is dropped and created fresh) up to 4 times, and fail loudly with
- * the original message when it keeps happening or when the error is anything else.
+ * Kept under its old name: every suite database below is still requested with buildDatabase(...), now as a copy of the template.
+ * The databases are built in parallel on one server, and the build of several of them can meet a deadlock on a shared catalog (roles,
+ * grants, the template lock). That is the server choosing a victim, not a broken build: build the whole database again (it is dropped
+ * and created fresh) up to 4 times, and fail loudly with the original message when it keeps happening or when the error is anything else.
  */
 const RETRYABLE = /deadlock detected|tuple concurrently updated/i;
-async function buildDatabase(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<{ appUrl: string; superUrl: string }> {
+async function buildDatabase(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<Built> {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await buildDatabaseOnce(adminUrl, dbName, appPassword, withLibrary);
+      return await cloneDatabase(adminUrl, dbName, appPassword, withLibrary);
     } catch (e) {
       const message = (e as Error).message ?? '';
       if (attempt >= 4 || !RETRYABLE.test(message)) throw e;
@@ -110,15 +173,22 @@ async function buildDatabase(adminUrl: string, dbName: string, appPassword: stri
   }
 }
 
-export default async function setup(): Promise<() => Promise<void>> {
+async function setupInner(): Promise<() => Promise<void>> {
   const adminUrl = process.env.TEST_PG_ADMIN_URL;
   const appPassword = process.env.TEST_PG_APP_PASSWORD;
   if (!adminUrl || !appPassword) {
+    // The reporter loses a global-setup throw (see the setup wrapper below), so the reason goes to stderr first, where no reporter can swallow it.
+    const missing = [!adminUrl && 'TEST_PG_ADMIN_URL', !appPassword && 'TEST_PG_APP_PASSWORD'].filter(Boolean).join(' and ');
+    console.error(`API test setup cannot start: ${missing} not set. The suites need a local PostgreSQL 16; see the header of test/global-setup.ts.`);
     throw new Error(
       'Set TEST_PG_ADMIN_URL (superuser URL of a local PostgreSQL 16) and TEST_PG_APP_PASSWORD (password of the role sham_app) to run the tests.',
     );
   }
   const dbName = process.env.TEST_DB_NAME ?? 'sham_api_test';
+  templatePromise = undefined;
+  bootstrapHash = undefined;
+  cloneQueue = Promise.resolve();
+  templateName = `${dbName}_tpl`;
   // The second database holds exactly one System Admin, for the last-admin rule (the shared one has several).
   const solo = `${dbName}_solo`;
   const main = await buildDatabase(adminUrl, dbName, appPassword);
@@ -243,6 +313,18 @@ export default async function setup(): Promise<() => Promise<void>> {
   const hmmDb = await buildDatabase(adminUrl, hmm, appPassword);
   process.env.TEST_DATABASE_URL_HMM = hmmDb.appUrl;
   process.env.TEST_SUPER_URL_HMM = hmmDb.superUrl;
+  // The portfolio database (migration 2640, N-133): the suite rolls every site of its database into the one seeded project and
+  // checks that a region-restricted caller sees only the sites and region rows of their own regions, so it shares no database.
+  const pf = `${dbName}_pf`;
+  const pfDb = await buildDatabase(adminUrl, pf, appPassword);
+  process.env.TEST_DATABASE_URL_PF = pfDb.appUrl;
+  process.env.TEST_SUPER_URL_PF = pfDb.superUrl;
+  // The portfolios database (migration 9343, P-03): the suite rolls every site of its database one layer up into portfolios
+  // and moves projects between portfolios, so it shares no database.
+  const pf2 = `${dbName}_pf2`;
+  const pf2Db = await buildDatabase(adminUrl, pf2, appPassword);
+  process.env.TEST_DATABASE_URL_PF2 = pf2Db.appUrl;
+  process.env.TEST_SUPER_URL_PF2 = pf2Db.superUrl;
   // The shared calendar engine database (migration 3150, ENG-28): the suite switches the setting calendar.engine and adds a holiday to the default calendar,
   // which every other suite reads, so it shares no database.
   const cale = `${dbName}_cale`;
@@ -344,8 +426,38 @@ export default async function setup(): Promise<() => Promise<void>> {
   // (the rate-limiter-db reds of 2026-12-08; nine suites call the reset on the shared database). It shares no database.
   const rl = `${dbName}_rl`;
   const rlDb = await buildDatabase(adminUrl, rl, appPassword);
+  // The audit-retention database (migrations 1844/1845): the suite advances purged_through, seals backdated audit rows,
+  // changes the retention and runs the purge; on the shared database parallel suites seal younger audit rows into the
+  // expired prefix (the append-only guard then refuses the purge) and rotate the session-context key mid-test.
+  const audret = `${dbName}_audret`;
+  const audretDb = await buildDatabase(adminUrl, audret, appPassword);
+  process.env.TEST_DATABASE_URL_AUDRET = audretDb.appUrl;
+  process.env.TEST_SUPER_URL_AUDRET = audretDb.superUrl;
   process.env.TEST_DATABASE_URL_RL = rlDb.appUrl;
   process.env.TEST_SUPER_URL_RL = rlDb.superUrl;
+  // The AI databases (migrations 1661/1843): the foundation and features suites each rewrite ai.config (and the features
+  // suite the masking list) and delete ai_calls; on the shared database they switch each other's features off mid-test,
+  // and the session-context suite rotates the context key under their beginAs calls. Each shares no database.
+  const ai = `${dbName}_ai`;
+  const aiDb = await buildDatabase(adminUrl, ai, appPassword);
+  process.env.TEST_DATABASE_URL_AI = aiDb.appUrl;
+  process.env.TEST_SUPER_URL_AI = aiDb.superUrl;
+  const aif = `${dbName}_aif`;
+  const aifDb = await buildDatabase(adminUrl, aif, appPassword);
+  process.env.TEST_DATABASE_URL_AIF = aifDb.appUrl;
+  process.env.TEST_SUPER_URL_AIF = aifDb.superUrl;
+  // The Connect databases: each Connect suite toggles global settings switches (messaging/meetings/channels/search/
+  // presence/pins/drafts/external/ask/advanced...). On the shared database they switch each other on/off mid-test
+  // (open messaging leaking into the manager-rule suite, pins changing list cursors), so each gets its own clone,
+  // like the AI suites above. The plain messages suite stays on the main database, where messaging stays off.
+  const connectDbs: string[] = [];
+  for (const suffix of ['CASK', 'CADV', 'CMIN', 'CMTG', 'CCHN', 'COPEN', 'CATT', 'CCTH', 'CMEN', 'CDRF', 'CEXT', 'CLPR', 'CPIN', 'CPRE', 'CREA', 'CSRC']) {
+    const name = `${dbName}_${suffix.toLowerCase()}`;
+    connectDbs.push(name);
+    const built = await buildDatabase(adminUrl, name, appPassword);
+    process.env[`TEST_DATABASE_URL_${suffix}`] = built.appUrl;
+    process.env[`TEST_SUPER_URL_${suffix}`] = built.superUrl;
+  }
   process.env.TEST_DATABASE_URL = main.appUrl;
   process.env.TEST_SUPER_URL = main.superUrl;
   process.env.TEST_DATABASE_URL_SOLO = one.appUrl;
@@ -407,7 +519,24 @@ export default async function setup(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${f20k} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${drst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${mcs} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${templateName} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${ai} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${aif} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${audret} WITH (FORCE)`);
+    for (const name of connectDbs) await a.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await a.end();
   };
+}
+
+// vitest 5.0.5's reporter loses a global-setup throw: printing its stack crashes in vite's module-runner ("code.charCodeAt is not a
+// function") and the log shows only "No test files found" and that TypeError. The reason goes to stderr first, where no reporter can
+// swallow it; the throw still aborts the run and still carries the message where the reporter works.
+export default async function setup(): Promise<() => Promise<void>> {
+  try {
+    return await setupInner();
+  } catch (e) {
+    console.error('API test setup failed:', (e as Error)?.message ?? e);
+    throw e;
+  }
 }

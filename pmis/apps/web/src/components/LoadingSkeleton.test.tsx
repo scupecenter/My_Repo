@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import { LoadingSkeleton } from './States';
+import { perfSettings } from '@/lib/perf';
 
 describe('LoadingSkeleton', () => {
   it('reserves the loaded height of its section when given one', () => {
@@ -27,7 +28,7 @@ describe('ScreenSkeleton and state heights', () => {
   it('cards/table variants keep their fixed block heights', () => {
     const { container } = render(<LoadingSkeleton variant="table" rows={2} testid="tbl-sk" />);
     expect(screen.getByTestId('tbl-sk').getAttribute('data-variant')).toBe('table');
-    expect(container.querySelectorAll('.h-12')).toHaveLength(2);
+    expect([...container.querySelectorAll('div[aria-hidden]')].filter((el) => (el as HTMLElement).style.height === '48px')).toHaveLength(2);
   });
 
   it('empty and error states can reserve the same height as the skeleton', async () => {
