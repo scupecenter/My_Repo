@@ -1,4 +1,4 @@
--- 9689_report_custom_registry: register the Report Center guarded settings keys
+-- 9702_report_custom_registry: register the Report Center guarded settings keys
 -- (reports.advanced 11710, reports.board_pack 11619, reports.custom 11720,
 -- reports.from_saved_view 10980) in the central settings registry (9639).
 -- Runs after 9639 in lexicographic migration order. On a fresh database
@@ -9,7 +9,7 @@
 -- must overwrite the registry metadata with the complete declaration.
 -- Defaults are the seeded values; owner doors are the guarded writers;
 -- actual setting values are not stored here and are never touched.
--- Mirror: db/sql/9689_report_custom_registry.sql (kept byte-identical).
+-- Mirror: db/sql/9702_report_custom_registry.sql (kept byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
