@@ -1,6 +1,6 @@
--- 9944_pmi_communications_registry_guard (contract 0.15.9944): the PMI/PRINCE2
+-- 9954_pmi_communications_registry_guard (contract 0.15.9944): the PMI/PRINCE2
 -- communications settings key registered in the central registry.
--- Mirror: db/sql/9944_pmi_communications_registry_guard.sql (kept byte-identical).
+-- Mirror: db/sql/9954_pmi_communications_registry_guard.sql (kept byte-identical).
 --
 -- Migration 12112 seeds notifications.pmi_communications with its own
 -- cfg/state/admin setter and guard triggers, but carries no settings_registry
