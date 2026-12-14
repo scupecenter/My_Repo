@@ -116,7 +116,7 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION ai_reader_max_records(), ai_reader_state(), admin_set_ai_reader(integer, text, integer), admin_set_ai_platform(jsonb, text, integer) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION ai_reader_cfg(), ai_reader_max_records(), ai_reader_state(), admin_set_ai_reader(integer, text, integer), admin_set_ai_platform(jsonb, text, integer) TO pmis_app;
   END IF;
 END $$;
 
