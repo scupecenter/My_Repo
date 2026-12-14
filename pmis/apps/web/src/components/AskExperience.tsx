@@ -9,6 +9,7 @@ import {
 import { useAiSaveAnswer, useAiState, type AiSavedAnswer } from '@/api/ai';
 import { API_BASE } from '@/api/client';
 import { errText } from '@/components/FormDialog';
+import { useVoiceConfig } from '@/api/voice';
 
 /**
  * The ONE Ask experience (9939, ASK/QAL/MOB): multi-turn conversation with a
@@ -26,8 +27,9 @@ interface Turn { question: string; answer: AskAnswerBundle }
 type SpeechRecognitionLike = {
   lang: string;
   interimResults: boolean;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string; confidence?: number }> & { isFinal?: boolean }> }) => void) | null;
   onend: (() => void) | null;
+  onerror: (() => void) | null;
   start: () => void;
   stop: () => void;
 };
@@ -58,6 +60,9 @@ export function AskExperience({
   const [mode, setMode] = useState<'ask' | 'draft' | 'rewrite' | 'summarize' | 'translate'>('ask');
   const [writingText, setWritingText] = useState('');
   const [listening, setListening] = useState(false);
+  const [interim, setInterim] = useState('');
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const voiceCfg = useVoiceConfig();
   const [speaking, setSpeaking] = useState(false);
   const [feedbackDone, setFeedbackDone] = useState<string | null>(null);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
@@ -120,16 +125,45 @@ export function AskExperience({
     } else if (a.action === 'writing') setMode('draft');
   };
 
+  // AI-14: one voice configuration (voice.config) governs dictation and read-aloud here too.
+  // Fail-closed: while the config is off, the emergency stop is on, the capability flag is off, or
+  // the configured provider is not the browser recogniser, nothing is recognised, stored or sent;
+  // the browser recogniser may send audio to the browser vendor's service, and the raw-retention
+  // note under the composer says so. Dictated text stays editable and is never sent by itself.
+  const vc = voiceCfg.data;
+  const voiceLang = vc?.language === 'ar' ? (vc.dialect || 'ar-LY') : vc?.language === 'en' ? 'en-GB' : i18n.language === 'ar' ? (vc?.dialect || 'ar-LY') : 'en-GB';
+  const dictationOn = extensions.voice.enabled && extensions.voice.input
+    && vc?.enabled === true && vc.dictation_enabled && !vc.emergency_stop && vc.provider === 'browser';
+  const dictationBlocked = extensions.voice.enabled && extensions.voice.input
+    && vc?.enabled === true && vc.dictation_enabled && !vc.emergency_stop && vc.provider !== 'browser';
+  const readAloudOn = extensions.voice.enabled && extensions.voice.output
+    && vc?.enabled === true && vc.tts_enabled && !vc.emergency_stop;
   const startListening = () => {
     const rec = recognition();
-    if (!rec) return;
-    rec.lang = i18n.language === 'ar' ? 'ar' : 'en';
-    rec.interimResults = false;
+    if (!rec) { setVoiceNote(t('voice.dictation_unsupported')); return; }
+    setVoiceNote(null);
+    setInterim('');
+    rec.lang = voiceLang;
+    rec.interimResults = true;
     rec.onresult = (e) => {
-      const text = e.results[0]?.[0]?.transcript ?? '';
-      if (text) setQ((prev) => (prev ? `${prev} ${text}` : text));
+      let interimText = '';
+      for (let i = 0; i < e.results.length; i += 1) {
+        const alt = e.results[i]?.[0];
+        if (!alt?.transcript) continue;
+        if (e.results[i]?.isFinal) {
+          const text = alt.transcript;
+          setQ((prev) => (prev ? `${prev} ${text}` : text));
+          if (typeof alt.confidence === 'number' && alt.confidence > 0 && alt.confidence < 0.6) {
+            setVoiceNote(t('voice.low_confidence'));
+          }
+        } else {
+          interimText += alt.transcript;
+        }
+      }
+      setInterim(interimText);
     };
-    rec.onend = () => setListening(false);
+    rec.onend = () => { setListening(false); setInterim(''); };
+    rec.onerror = () => { setListening(false); setInterim(''); setVoiceNote(t('voice.mic_denied')); };
     recRef.current = rec;
     setListening(true);
     rec.start();
@@ -139,8 +173,10 @@ export function AskExperience({
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = i18n.language === 'ar' ? 'ar' : 'en';
+    u.lang = voiceLang;
+    u.rate = Math.min(1.5, Math.max(0.75, vc?.tts_rate ?? 1));
     u.onend = () => setSpeaking(false);
+    u.onerror = () => setSpeaking(false);
     setSpeaking(true);
     window.speechSynthesis.speak(u);
   };
@@ -156,7 +192,6 @@ export function AskExperience({
     );
   }
 
-  const voiceOn = extensions.voice.enabled;
   const writingOn = extensions.writing.enabled;
 
   return (
@@ -308,7 +343,7 @@ export function AskExperience({
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); send(q); } }}
             />
           </label>
-          {voiceOn && extensions.voice.input && (
+          {dictationOn && (
             <button
               type="button"
               className="btn min-h-11 min-w-11"
@@ -321,7 +356,7 @@ export function AskExperience({
               {listening ? <Square size={14} aria-hidden /> : <Mic size={14} aria-hidden />}
             </button>
           )}
-          {voiceOn && extensions.voice.output && last?.text && (
+          {readAloudOn && last?.text && (
             <button
               type="button"
               className="btn min-h-11 min-w-11"
@@ -345,6 +380,18 @@ export function AskExperience({
           </button>
         </div>
       )}
+      {listening && (
+        <p role="status" className="text-xs text-mute" data-testid="ask-voice-listening">
+          {t('voice.recording')}{interim ? ` - ${interim}` : ''}
+        </p>
+      )}
+      {dictationOn && (
+        <p className="text-xs text-mute" data-testid="ask-voice-raw-note">
+          {(vc?.raw_retention_days ?? 0) === 0 ? t('voice.raw_zero_note') : t('voice.raw_kept_note', { n: vc?.raw_retention_days ?? 0 })}
+        </p>
+      )}
+      {dictationBlocked && <p role="status" className="text-xs text-mute" data-testid="ask-voice-provider-unavailable">{t('voice.provider_unavailable')}</p>}
+      {voiceNote && <p role="alert" className="text-xs text-lateInk" data-testid="ask-voice-note">{voiceNote}</p>}
       {ask.isError && <p role="alert" className="text-sm text-lateInk" data-testid="ask-error">{errText(ask.error, t)}</p>}
       {extOut && (
         <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-panel p-2 text-xs" data-testid="ask-ext-output">{extOut}</pre>
