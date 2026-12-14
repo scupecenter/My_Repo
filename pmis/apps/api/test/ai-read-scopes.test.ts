@@ -19,6 +19,16 @@ const setMode = async (mode: string): Promise<void> => {
   await db.query(`UPDATE settings SET value = jsonb_set(value, '{access}', to_jsonb($1::text)) WHERE key = 'ai.config'`, [mode]);
 };
 
+const asActor = async <T>(a: Actor, fn: () => Promise<T>): Promise<T> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, a.user.id);
+    return await fn();
+  } finally {
+    await db.query('ROLLBACK');
+  }
+};
+
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
@@ -42,24 +52,23 @@ describe('AI read scopes', () => {
   it('mode off: nobody reads anything', async () => {
     await setMode('off');
     for (const a of [none, aiOnly, scoped, wholeModule]) {
-      await beginAs(db, a.user.id);
-      expect((await db.query(`SELECT ai_read_scopes() AS s`)).rows[0]!.s).toEqual([]);
-      expect((await db.query(`SELECT ai_can_read('sites') AS ok`)).rows[0]!.ok).toBe(false);
+      await asActor(a, async () => {
+        expect((await db.query(`SELECT ai_read_scopes() AS s`)).rows[0]!.s).toEqual([]);
+        expect((await db.query(`SELECT ai_can_read('sites') AS ok`)).rows[0]!.ok).toBe(false);
+      });
     }
   });
 
   it('mode on: only the granted scopes, and only with the ai view right', async () => {
     await setMode('read');
-    await beginAs(db, none.user.id);
-    expect((await db.query(`SELECT ai_read_scopes() AS s`)).rows[0]!.s).toEqual([]);
-    await beginAs(db, aiOnly.user.id);
-    expect((await db.query(`SELECT ai_read_scopes() AS s`)).rows[0]!.s).toEqual([]);
-    await beginAs(db, scoped.user.id);
+    await asActor(none, async () => { expect((await db.query(`SELECT ai_read_scopes() AS s`)).rows[0]!.s).toEqual([]); });
+    await asActor(aiOnly, async () => { expect((await db.query(`SELECT ai_read_scopes() AS s`)).rows[0]!.s).toEqual([]); });
+    await asActor(scoped, async () => {
     expect((await db.query(`SELECT ai_read_scopes() AS s`)).rows[0]!.s).toEqual(['documents', 'sites']);
     expect((await db.query(`SELECT ai_can_read('documents') AS ok`)).rows[0]!.ok).toBe(true);
     expect((await db.query(`SELECT ai_can_read('companies') AS ok`)).rows[0]!.ok).toBe(false);
     expect((await db.query(`SELECT ai_can_read('nonsense') AS ok`)).rows[0]!.ok).toBe(false);
-    await beginAs(db, wholeModule.user.id);
-    expect(((await db.query(`SELECT ai_read_scopes() AS s`)).rows[0]!.s as string[]).length).toBe(8);
+    });
+    await asActor(wholeModule, async () => { expect(((await db.query(`SELECT ai_read_scopes() AS s`)).rows[0]!.s as string[]).length).toBe(8); });
   });
 });
