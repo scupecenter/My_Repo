@@ -238,3 +238,4 @@ DO $$ BEGIN
   EXECUTE 'REVOKE ALL ON public.pmo_portfolio_sites FROM sham_app, pmis_app';
   EXECUTE 'REVOKE ALL ON public.pmo_project_membership FROM sham_app, pmis_app';
 END $$;
+REVOKE ALL ON pmo_demands, pmo_demand_scores, pmo_funding_scenarios FROM sham_app, pmis_app;  -- 9612: PMO demand intake, scoring and funding scenarios only through the pmo_demand_* / pmo_funding_* definer doors (owner pmis_definer)
