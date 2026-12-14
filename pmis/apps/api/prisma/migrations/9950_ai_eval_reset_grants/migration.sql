@@ -1,5 +1,5 @@
--- 9942_ai_eval_reset_grants: the reset role may clear the AI evaluation tables.
--- Mirror: db/sql/9942_ai_eval_reset_grants.sql (kept byte-identical).
+-- 9950_ai_eval_reset_grants: the reset role may clear the AI evaluation tables.
+-- Mirror: db/sql/9950_ai_eval_reset_grants.sql (kept byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 DO $$
 DECLARE t text;

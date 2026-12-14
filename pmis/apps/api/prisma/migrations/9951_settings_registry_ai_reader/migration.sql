@@ -1,7 +1,7 @@
--- 9945_settings_registry_ai_reader (contract 0.15.9940): the ONE Ask entry,
+-- 9951_settings_registry_ai_reader (contract 0.15.9940): the ONE Ask entry,
 -- panel and shortcut, governed once by ask.features.experience.visibility,
 -- plus the ai.reader key (9587) registered in the central registry (9639).
--- Mirror: db/sql/9945_settings_registry_ai_reader.sql (kept byte-identical).
+-- Mirror: db/sql/9951_settings_registry_ai_reader.sql (kept byte-identical).
 --
 -- Ahmed's visibility criterion, unified with the Ask experience already on
 -- main (9939): there is exactly one Ask entry and one Ask panel. Wide
