@@ -91,20 +91,20 @@ export class PmoBiSource implements BiDatasetSource {
       return { as_of: asOf, truncated: false, columns: COLUMNS.pmo_metrics as BiColumn[], rows };
     }
     if (key === 'pmo_portfolio') {
-      const pf = await this.one<{ sites: { site_id: string; site_code: string; site_name: string; site_name_ar: string | null; region_id: number; project_phase: string | null; progress_pct: number | null; planned_pct: number | null; measured: boolean }[]; as_of: string }>(
+      const pf = await this.one<{ sites: { site_id: string; site_code: string; site_name: string; site_name_ar: string | null; region_id: number; project_phase: string | null; progress_pct: number | null; planned_pct: number | null; measured: boolean }[]; as_of: string; site_count: number; truncated?: boolean }>(
         Prisma.sql`SELECT pmo_reports_portfolio_json(${region}::int, ${asOf}::date) AS r`,
       );
       return {
-        as_of: pf.as_of, truncated: false, columns: COLUMNS.pmo_portfolio as BiColumn[],
+        as_of: pf.as_of, truncated: pf.truncated ?? pf.site_count > pf.sites.length, columns: COLUMNS.pmo_portfolio as BiColumn[],
         rows: pf.sites.map((s) => ({ site_id: s.site_id, site_code: s.site_code, site_name: s.site_name, site_name_ar: s.site_name_ar, region_id: s.region_id, project_phase: s.project_phase, progress_pct: s.progress_pct, planned_pct: s.planned_pct, measured: s.measured ? 1 : 0 })),
       };
     }
     if (key === 'pmo_report_runs') {
-      const runs = await this.one<{ items: { id: string; schedule_id: string | null; owner_id: string; report_key: string; status: string; started_at: string; finished_at: string | null; error: string | null }[] }>(
+      const runs = await this.one<{ items: { id: string; schedule_id: string | null; owner_id: string; report_key: string; status: string; started_at: string; finished_at: string | null; error: string | null }[]; total_count?: number; truncated?: boolean }>(
         Prisma.sql`SELECT pmo_report_runs_json() AS r`,
       );
       return {
-        as_of: asOf, truncated: false, columns: COLUMNS.pmo_report_runs as BiColumn[],
+        as_of: asOf, truncated: runs.truncated ?? (runs.total_count ?? runs.items.length) > runs.items.length, columns: COLUMNS.pmo_report_runs as BiColumn[],
         rows: runs.items.map((r) => ({ id: r.id, schedule_id: r.schedule_id, owner_id: r.owner_id, report_key: r.report_key, status: r.status, started_at: r.started_at, finished_at: r.finished_at, error: r.error })),
       };
     }

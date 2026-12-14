@@ -9,6 +9,7 @@ import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
+import { AccessService } from '../access/access.service';
 import { gated } from '../jobs/job-gate';
 
 const itemSchema = z.object({
@@ -32,7 +33,7 @@ const itemSchema = z.object({
 interface ScheduleSpec { report_key?: 'portfolio'; metrics?: string[]; regions?: number[]; from?: string; to?: string; recipients?: string[] }
 interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; unattended?: boolean }
 interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; next_due_at: string }
-interface RunRow { id: string; schedule_id: string | null; owner_id: string; report_key: string; scope: Record<string, unknown>; status: string; result: Record<string, unknown> | null; error: string | null; idempotency_key: string; started_at: string; finished_at: string | null }
+interface RunRow { created?: boolean; id: string; schedule_id: string | null; owner_id: string; report_key: string; scope: Record<string, unknown>; status: string; result: Record<string, unknown> | null; error: string | null; idempotency_key: string; started_at: string; finished_at: string | null }
 const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
 
 /**
@@ -49,7 +50,7 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
   private timer: NodeJS.Timeout | undefined;
   private inflight: Promise<number> | null = null;
 
-  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly jobRuns: JobRunsService) {}
+  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly jobRuns: JobRunsService, private readonly access: AccessService) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
@@ -66,6 +67,8 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
   }
 
   async save(raw: unknown): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions('dashboard', 'view');
+    await this.requireScheduled();
     const b = parse(itemSchema, raw);
     return this.one(Prisma.sql`SELECT pmo_report_schedule_save(${JSON.stringify(b)}::jsonb) AS r`);
   }
@@ -86,6 +89,8 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
 
   /** Runs one of the caller's own schedules now, as the owner, and records the run. */
   async runNow(auth: AuthContext, id: string): Promise<RunRow> {
+    await this.access.requireRegions('dashboard', 'view');
+    await this.requireScheduled();
     const u = parse(z.string().uuid(), id);
     const item = ((await this.list()).items as ScheduleRow[]).find((i) => i.id === u);
     if (!item) throw problems.notFound('Schedule');
@@ -98,6 +103,10 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
 
   /** Starts the due schedules of the caller. Never throws: a failure is recorded on the schedule. */
   async runDue(auth: AuthContext): Promise<void> {
+    try {
+      await this.access.requireRegions('dashboard', 'view');
+      await this.requireScheduled();
+    } catch { return; }
     let items: ScheduleRow[];
     try { items = ((await this.list()).items as ScheduleRow[]).filter((i) => i.due); } catch { return; }
     if (!items.length) return;
@@ -172,10 +181,14 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
     const region = item.spec?.regions?.[0] ?? null;
     const asOf = item.spec?.to ?? new Date().toISOString().slice(0, 10);
     const scope = { report_key: 'portfolio', regions: item.spec?.regions ?? null, metrics: item.spec?.metrics ?? [], from: item.spec?.from ?? null, to: item.spec?.to ?? null, recipients: item.spec?.recipients ?? [], as_of: asOf };
-    const run = await this.one<RunRow>(
+    const recorded = await this.one<RunRow>(
       Prisma.sql`SELECT pmo_report_run_record(${item.id}::uuid, ${ownerId}::uuid, 'portfolio'::text, ${JSON.stringify(scope)}::jsonb, ${key}::text) AS r`,
     );
-    if (run.status !== 'running') return { run, fresh: false };
+    const { created, ...run } = recorded;
+    // Only the creator computes, finishes and notifies. A concurrent replay of
+    // the same due instant returns the existing row untouched, even while it
+    // is still running, instead of recomputing and colliding on finish.
+    if (!created || run.status !== 'running') return { run, fresh: false };
     try {
       const result = await this.compute(item, region, asOf);
       const done = await this.one<RunRow>(
@@ -242,6 +255,11 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
     } catch (e) {
       this.log.warn(`report schedule mark ${id}: ${e instanceof Error ? e.message : String(e)}`);
     }
+  }
+
+  /** The enabled + scheduled_enabled switches, enforced by the database door. */
+  private async requireScheduled(): Promise<void> {
+    await this.one<unknown>(Prisma.sql`SELECT pmo_reports_require('scheduled_enabled') AS r`);
   }
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {

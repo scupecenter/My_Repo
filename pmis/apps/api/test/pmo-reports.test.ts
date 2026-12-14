@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { ScheduledReportsService } from '../src/pmo-reports/scheduled-reports.service';
-import { makeSite, plainAdmin } from './wf-helpers';
+import { actor, makeSite, plainAdmin } from './wf-helpers';
 
 /** Contract 0.15.9649 (migration 9649): the PMO metrics dictionary, the portfolio aggregation, the PMO BI datasets (served by the one OData door of the BI carrier) and the scheduled reports. */
 let app: NestExpressApplication;
@@ -274,5 +274,146 @@ describe('unified value door + admin dictionary', () => {
     expect(span).toBe(window?.days);
     expect((run.body as Run).result?.metrics).toHaveLength(1);
     await a.api.call('delete', `/pmo-reports/schedules/${id}`);
+  });
+});
+
+describe('switches, scope, retention and concurrency (audit fixes)', () => {
+  const FULL = {
+    enabled: true, odata_enabled: true, scheduled_enabled: true, unattended: false,
+    default_window_days: 30, max_rows: 100, drill_limit: 100, max_schedules_per_owner: 20,
+    run_retention_days: 365, notify_on_run: false, notify_on_failure: true,
+  };
+  const setReports = async (over: Record<string, unknown>): Promise<void> => {
+    await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'pmo.reports'`, [JSON.stringify({ ...FULL, ...over })]);
+  };
+
+  it('enabled off stops portfolio, drill, value, schedule save and run; scheduled_enabled off stops save and run only', async () => {
+    const a = await plainAdmin(app, db);
+    const made = await a.api.call('put', '/pmo-reports/schedules', { name: 'Switch probe', cadence: 'daily', spec: { metrics: ['sites_active'] } });
+    expect(made.status).toBe(200);
+    const id = (made.body.items as Item[]).find((i) => i.name === 'Switch probe')?.id as string;
+    try {
+      await setReports({ enabled: false });
+      expect((await a.api.call('get', '/pmo-reports/portfolio')).status).toBe(409);
+      expect((await a.api.call('get', '/pmo-reports/metrics/sites_active/drill')).status).toBe(409);
+      expect((await a.api.call('get', '/pmo-reports/metrics/sites_active/value')).status).toBe(409);
+      expect((await a.api.call('put', '/pmo-reports/schedules', { name: 'While off', cadence: 'daily' })).status).toBe(409);
+      expect((await a.api.call('post', `/pmo-reports/schedules/${id}/run`)).status).toBe(409);
+      // due-on-open does not run while off, and opening the list still answers
+      await db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - interval '3 days')::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'pmo.report_schedules'`, [id]);
+      const opened = await a.api.call('get', '/pmo-reports/schedules');
+      expect(opened.status).toBe(200);
+      expect(((opened.body.items as Item[]).find((i) => i.id === id))?.last_error ?? null).toBeNull();
+      expect(((await a.api.call('get', '/pmo-reports/runs')).body.items as Run[]).filter((r) => r.schedule_id === id)).toHaveLength(0);
+
+      await setReports({ scheduled_enabled: false });
+      expect((await a.api.call('get', '/pmo-reports/portfolio')).status).toBe(200);
+      expect((await a.api.call('put', '/pmo-reports/schedules', { name: 'While scheduled off', cadence: 'daily' })).status).toBe(409);
+      expect((await a.api.call('post', `/pmo-reports/schedules/${id}/run`)).status).toBe(409);
+    } finally {
+      await setReports({});
+      await a.api.call('delete', `/pmo-reports/schedules/${id}`);
+    }
+  });
+
+  it('a user without the dashboard view right is refused, and a region-restricted user cannot reach another region', async () => {
+    const noRight = await actor(app, db, { grants: [['sites', 'view']], regions: [5] });
+    expect((await noRight.api.call('get', '/pmo-reports/metrics')).status).toBe(403);
+    expect((await noRight.api.call('put', '/pmo-reports/schedules', { name: 'No right', cadence: 'daily' })).status).toBe(403);
+
+    const restricted = await actor(app, db, { grants: [['dashboard', 'view'], ['sites', 'view']], regions: [5] });
+    expect((await restricted.api.call('put', '/pmo-reports/schedules', { name: 'Other region', cadence: 'daily', spec: { regions: [6] } })).status).toBe(422);
+    const own = await restricted.api.call('put', '/pmo-reports/schedules', { name: 'Own region', cadence: 'daily', spec: { regions: [5], metrics: ['sites_active'] } });
+    expect(own.status).toBe(200);
+    const ownId = (own.body.items as Item[]).find((i) => i.name === 'Own region')?.id as string;
+    const site6 = await makeSite(db, 6);
+    const onlySite6 = `?region_id=6&filter=${encodeURIComponent(JSON.stringify({ op: 'and', items: [{ field: 'site_code', operator: 'is', value: site6.code }] }))}`;
+    const value = await restricted.api.call('get', `/pmo-reports/metrics/sites_active/value${onlySite6}`);
+    expect(value.status).toBe(200);
+    expect(value.body.value).toBe(0);
+    await restricted.api.call('delete', `/pmo-reports/schedules/${ownId}`);
+  });
+
+  it('a schedule refuses an inactive metric, and a scheduled metric cannot be switched off', async () => {
+    const a = await plainAdmin(app, db);
+    const body = (active: boolean, reason: string) => ({
+      title_en: 'Schedule probe', title_ar: 'مقياس جدول', definition_en: 'A schedule probe.',
+      definition_ar: 'مقياس للجدول.', kind: 'derived', formula: 'recorded by a contributor',
+      inputs: [{ name: 'probe', source: 'dictionary' }], source: 'dictionary', drill: 'values',
+      unit: 'score', active, reason,
+    });
+    let v = await dictVersion(a.api);
+    expect((await a.api.call('put', '/pmo-reports/metrics/sched_probe', body(true, 'Schedule probe'), { 'If-Match': `"${v}"` })).status).toBe(200);
+    const made = await a.api.call('put', '/pmo-reports/schedules', { name: 'Probe schedule', cadence: 'daily', spec: { metrics: ['sched_probe'] } });
+    expect(made.status).toBe(200);
+    const id = (made.body.items as Item[]).find((i) => i.name === 'Probe schedule')?.id as string;
+    v = await dictVersion(a.api);
+    expect((await a.api.call('put', '/pmo-reports/metrics/sched_probe', body(false, 'Switch off'), { 'If-Match': `"${v}"` })).status).toBe(409);
+    expect((await a.api.call('delete', `/pmo-reports/schedules/${id}`)).status).toBe(200);
+    v = await dictVersion(a.api);
+    expect((await a.api.call('put', '/pmo-reports/metrics/sched_probe', body(false, 'Switch off now'), { 'If-Match': `"${v}"` })).status).toBe(200);
+    expect((await a.api.call('put', '/pmo-reports/schedules', { name: 'Inactive metric', cadence: 'daily', spec: { metrics: ['sched_probe'] } })).status).toBe(422);
+    v = await dictVersion(a.api);
+    await a.api.call('delete', `/pmo-reports/metrics/sched_probe?reason=${encodeURIComponent('Remove probe')}`, undefined, { 'If-Match': `"${v}"` });
+  });
+
+  it('the retention purge deletes old runs and keeps recent ones', async () => {
+    const a = await plainAdmin(app, db);
+    const svc = app.get(ScheduledReportsService);
+    await setReports({});
+    const oldKey = `purge-old-${Date.now()}`;
+    const newKey = `purge-new-${Date.now()}`;
+    await db.query(
+      `INSERT INTO pmo_report_runs (owner_id, report_key, status, idempotency_key, started_at, finished_at)
+       VALUES ($1, 'portfolio', 'succeeded', $2, now() - interval '400 days', now() - interval '400 days'),
+              ($1, 'portfolio', 'succeeded', $3, now(), now())`,
+      [a.user.id, oldKey, newKey],
+    );
+    await svc.purgeRuns();
+    const left = await db.query(`SELECT idempotency_key FROM pmo_report_runs WHERE idempotency_key IN ($1, $2)`, [oldKey, newKey]);
+    expect(left.rows.map((r: { idempotency_key: string }) => r.idempotency_key)).toEqual([newKey]);
+    await db.query(`DELETE FROM pmo_report_runs WHERE idempotency_key = $1`, [newKey]);
+  });
+
+  it('two concurrent opens of a due schedule record exactly one run', async () => {
+    const a = await plainAdmin(app, db);
+    const made = await a.api.call('put', '/pmo-reports/schedules', { name: 'Concurrent probe', cadence: 'daily', spec: { metrics: ['sites_active'] } });
+    const id = (made.body.items as Item[]).find((i) => i.name === 'Concurrent probe')?.id as string;
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - interval '3 days')::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'pmo.report_schedules'`, [id]);
+    const [one, two] = await Promise.all([a.api.call('get', '/pmo-reports/schedules'), a.api.call('get', '/pmo-reports/schedules')]);
+    expect(one.status).toBe(200);
+    expect(two.status).toBe(200);
+    const runs = ((await a.api.call('get', '/pmo-reports/runs')).body.items as Run[]).filter((r) => r.schedule_id === id);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.status).toBe('succeeded');
+    const item = ((await a.api.call('get', '/pmo-reports/schedules')).body.items as Item[]).find((i) => i.id === id);
+    expect(item?.last_error ?? null).toBeNull();
+    await a.api.call('delete', `/pmo-reports/schedules/${id}`);
+  });
+
+  it('the OData door actually serves the PMO portfolio, and truncation is reported, never silent', async () => {
+    const a = await plainAdmin(app, db);
+    for (let i = 0; i < 11; i += 1) await makeSite(db, 5);
+    await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'integrations.bi_feed'`,
+      [JSON.stringify({ enabled: true, row_cap: 1000, owner_ids: [a.user.id] })]);
+    try {
+      await setReports({ max_rows: 10 });
+      const portfolio = await a.api.call('get', '/pmo-reports/portfolio');
+      expect(portfolio.status).toBe(200);
+      expect(portfolio.body.site_count).toBeGreaterThan(10);
+      expect((portfolio.body.sites as unknown[]).length).toBe(10);
+      expect(portfolio.body.truncated).toBe(true);
+      const odata = await a.api.call('get', '/bi/odata/pmo_portfolio?$top=2&$count=true');
+      expect(odata.status).toBe(200);
+      expect(Array.isArray(odata.body.value)).toBe(true);
+      expect((odata.body.value as unknown[]).length).toBeLessThanOrEqual(2);
+      expect(typeof odata.body['@odata.count']).toBe('number');
+      const meta = await a.api.call('get', '/bi/odata/$metadata');
+      expect(meta.status).toBe(200);
+      expect(meta.text).toContain('pmo_portfolio');
+    } finally {
+      await setReports({});
+      await db.query(`UPDATE settings SET value = '{"enabled": false, "row_cap": 1000, "owner_ids": []}'::jsonb WHERE key = 'integrations.bi_feed'`);
+    }
   });
 });

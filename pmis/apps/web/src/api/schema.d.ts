@@ -26674,7 +26674,7 @@ export interface paths {
         };
         /**
          * The metrics dictionary (0.15.9649)
-         * @description 0.15.9649. The metrics of the dictionary, each with its definition, formula, inputs and coverage inputs, with the dictionary version for If-Match. Every signed-in user.
+         * @description 0.15.9649. The metrics of the dictionary, each with its definition, formula, inputs and coverage inputs, with the dictionary version for If-Match. A signed-in user with the dashboard view right.
          */
         get: operations["getPmoMetrics"];
         put?: never;
@@ -34646,6 +34646,8 @@ export interface components {
             progress_pct: number | null;
             planned_pct: number | null;
             ahead_pct: number | null;
+            truncated?: boolean;
+            max_rows?: number;
             sites: {
                 /** Format: uuid */
                 site_id: string;

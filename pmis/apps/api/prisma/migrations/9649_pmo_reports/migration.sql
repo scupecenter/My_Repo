@@ -272,6 +272,12 @@ BEGIN
   IF old IS NOT NULL AND (old - 'row_version') = nxt THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This is already the metric definition in force.'));
   END IF;
+  -- A metric a schedule names may not be switched off either: every run of
+  -- that schedule would then fail on a metric the value door refuses.
+  IF NOT (p_body ->> 'active')::boolean AND EXISTS (SELECT 1 FROM public.settings s, jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
+             WHERE s.key = 'pmo.report_schedules' AND (x -> 'spec' -> 'metrics') ? p_key) THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'A schedule uses this metric. Remove it from the schedule first.'));
+  END IF;
   -- TABLES FIRST (architecture priority 2, binding order #3913 before #3874):
   -- the dictionary tables of 9645 are the single source. The definition and its
   -- inputs are written there first; the pmo.metrics_dictionary setting is then
@@ -394,9 +400,13 @@ END $$;
 
 CREATE OR REPLACE FUNCTION pmo_report_schedule_save(p_item jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE me uuid := public.app_actor(); k text; id uuid; old jsonb; nw jsonb; items jsonb; nm text; cad text; spec jsonb; n int; el jsonb; dict jsonb; bad text;
+DECLARE me uuid := public.app_actor(); k text; id uuid; old jsonb; nw jsonb; items jsonb; nm text; cad text; spec jsonb; n int; el jsonb; dict jsonb; bad text; regs int[];
 BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.pmo_reports_require('scheduled_enabled');
+  IF NOT coalesce(public.app_has_permission(me, 'dashboard', 'view'::"PermissionAction"), false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'A report schedule needs the dashboard view right.'));
+  END IF;
   IF p_item IS NULL OR jsonb_typeof(p_item) <> 'object' THEN
     PERFORM public.wfe_err1('/', 'invalid', 'A schedule must be an object.');
   END IF;
@@ -436,8 +446,10 @@ BEGIN
     dict := coalesce(public.pmo_dictionary_items(), '[]'::jsonb)
          || coalesce(public.pmo_dictionary_stored_items(), '[]'::jsonb);
     FOR el IN SELECT value FROM jsonb_array_elements(spec -> 'metrics') LOOP
-      IF jsonb_typeof(el) <> 'string' OR (el #>> '{}') !~ '^[a-z][a-z0-9_]{0,59}$' OR NOT (dict @> jsonb_build_array(jsonb_build_object('key', el #>> '{}'))) THEN
-        PERFORM public.wfe_err1('/spec/metrics', 'invalid', 'Each metric is a key of the metrics dictionary.');
+      IF jsonb_typeof(el) <> 'string' OR (el #>> '{}') !~ '^[a-z][a-z0-9_]{0,59}$'
+         OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(dict) d
+                         WHERE d ->> 'key' = (el #>> '{}') AND coalesce((d ->> 'active')::boolean, false)) THEN
+        PERFORM public.wfe_err1('/spec/metrics', 'invalid', 'Each metric is an active key of the metrics dictionary.');
       END IF;
     END LOOP;
   END IF;
@@ -450,6 +462,13 @@ BEGIN
         PERFORM public.wfe_err1('/spec/regions', 'invalid', 'A region is 1 to 99.');
       END IF;
     END LOOP;
+  END IF;
+  -- the named region must be one of the caller's own dashboard regions
+  IF spec ? 'regions' AND jsonb_array_length(spec -> 'regions') > 0 THEN
+    regs := public.wf_actor_regions('dashboard', 'view'::"PermissionAction");
+    IF regs IS NOT NULL AND NOT ((spec -> 'regions' ->> 0)::int = ANY(regs)) THEN
+      PERFORM public.wfe_err1('/spec/regions', 'invalid', 'The region is outside the regions you may view.');
+    END IF;
   END IF;
   -- recipients are restricted to report readers: a named recipient must hold the dashboard view right
   -- (the same right every report read needs), checked live at save time; delivery itself is the export item
@@ -585,9 +604,10 @@ CREATE POLICY rls_update ON pmo_report_runs FOR UPDATE
   WITH CHECK (public.app_is_seeding() OR owner_id = public.app_actor());
 DROP POLICY IF EXISTS rls_delete ON pmo_report_runs;
 CREATE POLICY rls_delete ON pmo_report_runs FOR DELETE
-  USING (public.app_is_seeding() OR owner_id = public.app_actor());
+  USING (public.app_is_seeding() OR owner_id = public.app_actor()
+         OR public.app_ctx() ->> 'via' = 'job');
 
-GRANT SELECT, INSERT, UPDATE ON public.pmo_report_runs TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_report_runs TO pmis_definer;
 
 -- The hourly unattended pass is a registered loop (Report2 A2): its code joins the job registry so the registry list,
 -- the run history and the gate name the same thing; the pass itself is gated by jobEnabled and fails open.
@@ -627,9 +647,13 @@ GRANT SELECT, DELETE ON public.pmo_report_runs TO pmis_reset_owner;
 -- returns the row that is already there. The run starts as running; pmo_report_run_finish closes it.
 CREATE OR REPLACE FUNCTION pmo_report_run_record(p_schedule uuid, p_owner uuid, p_report_key text, p_scope jsonb, p_key text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE me uuid := public.app_actor(); r jsonb;
+DECLARE me uuid := public.app_actor(); r jsonb; v_created boolean := false;
 BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.pmo_reports_require('scheduled_enabled');
+  IF NOT coalesce(public.app_has_permission(me, 'dashboard', 'view'::"PermissionAction"), false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'A report run needs the dashboard view right.'));
+  END IF;
   IF p_key IS NULL OR p_key !~ '^sched-[0-9a-f-]{36}-[0-9T:.+Z-]+$' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/key', 'invalid', 'An idempotency key of one schedule and one due instant.')));
   END IF;
@@ -644,10 +668,14 @@ BEGIN
   VALUES (p_schedule, p_owner, p_report_key, coalesce(p_scope, '{}'::jsonb), p_key)
   ON CONFLICT (idempotency_key) DO NOTHING
   RETURNING to_jsonb(pmo_report_runs) INTO r;
-  IF r IS NULL THEN
+  IF r IS NOT NULL THEN
+    v_created := true;
+  ELSE
     SELECT to_jsonb(pmo_report_runs) INTO r FROM public.pmo_report_runs WHERE idempotency_key = p_key;
   END IF;
-  RETURN r;
+  -- created tells the caller whether THIS call owns the run: only the creator
+  -- computes, finishes and notifies; a concurrent replay returns the row as-is.
+  RETURN r || jsonb_build_object('created', v_created);
 END $$;
 
 CREATE OR REPLACE FUNCTION pmo_report_run_finish(p_id uuid, p_status text, p_result jsonb, p_error text) RETURNS jsonb
@@ -676,7 +704,9 @@ BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN jsonb_build_object('items', coalesce((
     SELECT jsonb_agg(to_jsonb(r) ORDER BY r.started_at DESC)
-    FROM (SELECT * FROM public.pmo_report_runs WHERE admin OR owner_id = me ORDER BY started_at DESC LIMIT 100) r), '[]'::jsonb));
+    FROM (SELECT * FROM public.pmo_report_runs WHERE admin OR owner_id = me ORDER BY started_at DESC LIMIT 100) r), '[]'::jsonb),
+    'total_count', (SELECT count(*) FROM public.pmo_report_runs WHERE admin OR owner_id = me),
+    'truncated', (SELECT count(*) FROM public.pmo_report_runs WHERE admin OR owner_id = me) > 100);
 END $$;
 
 CREATE OR REPLACE FUNCTION pmo_report_run_get(p_id uuid) RETURNS jsonb
@@ -774,6 +804,7 @@ DECLARE v_as_of date := coalesce(p_as_of, CURRENT_DATE); v_max int; v_rows jsonb
   v_n int := 0; v_m int := 0; v_psum numeric := 0; v_plsum numeric := 0; v_pln int := 0; v_ahead int := 0;
   v_p jsonb;
 BEGIN
+  PERFORM public.pmo_reports_require('enabled');
   v_max := coalesce((public.pmo_reports_cfg() ->> 'max_rows')::int, 100);
   FOR v_p IN SELECT value FROM jsonb_array_elements(public.pmo_progress_rows(p_region, v_as_of)) LOOP
     v_n := v_n + 1;
@@ -793,7 +824,7 @@ BEGIN
     'progress_pct', CASE WHEN v_m > 0 THEN round(v_psum / v_m, 3) ELSE NULL END,
     'planned_pct', CASE WHEN v_pln > 0 THEN round(v_plsum / v_pln, 3) ELSE NULL END,
     'ahead_pct', CASE WHEN v_pln > 0 THEN round(v_ahead::numeric / v_pln, 6) ELSE NULL END,
-    'sites', v_rows,
+    'sites', v_rows, 'truncated', v_n > jsonb_array_length(v_rows), 'max_rows', v_max,
     'progress_sum', round(v_psum, 3), 'planned_sum', round(v_plsum, 3), 'planned_count', v_pln, 'ahead_count', v_ahead);
 END $$;
 
@@ -869,6 +900,7 @@ DECLARE v_as_of date := coalesce(p_as_of, CURRENT_DATE); v_entry jsonb; v_kind t
   v_lim int := least(greatest(coalesce(p_limit, coalesce((public.pmo_reports_cfg() ->> 'drill_limit')::int, 100)), 1), 500);
   regs int[]; ds text; v_count int; v_rows jsonb;
 BEGIN
+  PERFORM public.pmo_reports_require('enabled');
   SELECT x INTO v_entry FROM jsonb_array_elements(public.pmo_dictionary_items()) x
    WHERE x ->> 'key' = p_key AND coalesce((x ->> 'active')::boolean, false);
   IF v_entry IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
@@ -1192,7 +1224,7 @@ BEGIN
 END $$;
 CREATE OR REPLACE FUNCTION public.pmo_metric_value_unified(p_key text, p_region integer, p_as_of date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_as_of date := coalesce(p_as_of, CURRENT_DATE); v_entry jsonb; v_live jsonb; v_def jsonb; v_row jsonb;
+DECLARE v_as_of date := coalesce(p_as_of, CURRENT_DATE); v_entry jsonb; v_live jsonb; v_def jsonb; v_row jsonb; regs int[];
 BEGIN
   PERFORM public.pmo_reports_require('enabled');
   IF p_key IN ('sites_active','sites_cancelled','sites_with_phase','sites_without_progress',
@@ -1208,7 +1240,12 @@ BEGIN
   SELECT x INTO v_entry FROM jsonb_array_elements(public.pmo_dictionary_items()) x
    WHERE x ->> 'key' = p_key AND coalesce((x ->> 'active')::boolean, false);
   IF to_regclass('public.pmo_metric_definitions') IS NOT NULL
-     AND to_regclass('public.pmo_metric_values') IS NOT NULL THEN
+     AND to_regclass('public.pmo_metric_values') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'pmo_metric_values'
+                    AND column_name IN ('region_id', 'status')
+                  GROUP BY table_name HAVING count(*) = 2) THEN
+    regs := public.wf_actor_regions('dashboard', 'view'::"PermissionAction");
     EXECUTE $q$ SELECT to_jsonb(d) FROM public.pmo_metric_definitions d WHERE d.key = $1 $q$
       INTO v_def USING p_key;
     IF v_def IS NOT NULL AND NOT coalesce((v_def ->> 'active')::boolean, true) AND v_entry IS NULL THEN
@@ -1223,9 +1260,10 @@ BEGIN
                  'contributor', mv.contributor, 'definition_version', mv.definition_version)
           FROM public.pmo_metric_values mv
          WHERE mv.scope_key = 'all' AND mv.metric_key = $1 AND mv.ref_date <= $2
-           AND (mv.region_id IS NULL OR mv.region_id = $3)
+           AND (($4::int[] IS NULL AND (mv.region_id IS NULL OR mv.region_id = $3))
+                OR ($4::int[] IS NOT NULL AND mv.region_id = $3 AND $3 = ANY($4)))
          ORDER BY mv.ref_date DESC, (mv.region_id IS NOT NULL) DESC, mv.computed_at DESC
-         LIMIT 1 $q$ INTO v_row USING p_key, v_as_of, p_region;
+         LIMIT 1 $q$ INTO v_row USING p_key, v_as_of, p_region, regs;
       RETURN jsonb_build_object(
         'key', p_key, 'kind', coalesce(v_def ->> 'kind', 'derived'),
         'value', CASE WHEN v_row IS NULL OR v_row ->> 'status' = 'unavailable' THEN NULL

@@ -33,7 +33,6 @@ A metrics dictionary, a portfolio aggregation over the shared report scope, thre
 - The portfolio aggregation (`pmo_reports_portfolio_json`, `pmo_site_progress`, `pmo_in_scope_site`) and the metric value and drill-down functions.
 - The runs table `pmo_report_runs` with its row security and the record/finish/list/read functions.
 - The schedule functions (`pmo_report_schedule_save`, `pmo_report_schedule_delete`, `pmo_report_schedule_mark`, `pmo_report_schedules_due_unattended`) and the unattended hourly pass.
-- The OData endpoint (`GET /bi/odata`, `GET /bi/odata/$metadata`, `GET /bi/odata/:key`) over the same source and gate as the JSON feed.
 - The API surface `GET/PUT/DELETE /pmo-reports/metrics…`, `GET /pmo-reports/portfolio`, `GET/PUT /pmo-reports/settings`, `GET/PUT/DELETE /pmo-reports/schedules…`, `POST /pmo-reports/schedules/:id/run`, `GET /pmo-reports/runs…`, and the web client `apps/web/src/api/pmoReports.ts` (hooks only; no page yet).
 - The Prisma model `PmoReportRun`.
 
@@ -44,7 +43,7 @@ The PMO reports are one removable stack: the folder `apps/api/src/pmo-reports`, 
 ## Steps
 
 1. Migration 9649: settings, dictionary, portfolio, runs table, schedule functions, audit rows (this PR).
-2. API: the dictionary service and controller, the scheduled reports service and controller, the PMO BI source, the OData controller (this PR).
+2. API: the dictionary service and controller, the scheduled reports service and controller, and the PMO BI source over the existing BI OData door (this PR).
 3. Web client hooks (this PR); the reports page itself is a separate step.
 4. Tests on PostgreSQL in CI (`pmo-reports.test.ts`): dictionary, admin doors, settings switch, schedules, run-now, unattended, OData (this PR).
 5. OpenAPI: 18 routes, 12 schemas, version entry 0.15.9649 (this PR).
@@ -52,7 +51,6 @@ The PMO reports are one removable stack: the folder `apps/api/src/pmo-reports`, 
 ## Known gaps
 
 - The reports page is not built; only the web client hooks are here.
-- The generated API types (`schema.d.ts`) are regenerated after this PR lands (`npm run gen:api`); the web client uses local types until then.
 - The Report Center send hookup (mail, file) waits for #3474 and #1994; the `odata.datasets` allowlist waits for #3849.
 - A schedule names only the `portfolio` report; other reports are added by seeding their metrics and their computation.
 
@@ -70,7 +68,7 @@ response names which source served the items.
 
 ## Full settings + integrity (engine completeness)
 
-`pmo.reports` complete settings (admin chooses/activates only, reason + If-Match + audit): `enabled` (true), `odata_enabled` (true), `scheduled_enabled` (true), `unattended` (false), `default_window_days` (30, 1-90), `max_rows` (100, 10-500), `drill_limit` (100, 1-500), `max_schedules_per_owner` (20, 1-100), `run_retention_days` (365, 30-3650, job-only purge `pmo_report_runs_purge()` hourly), `notify_on_run` (false), `notify_on_failure` (true; central `notify()` pipeline governs channels/policy, recipients = owner + schedule recipients). Switches are enforced in `pmo_metric_value`/`pmo_odata_allowed`/due-unattended; a partial settings save merges omitted fields from current values, never resets them.
+`pmo.reports` complete settings (admin chooses/activates only, reason + If-Match + audit): `enabled` (true), `odata_enabled` (true), `scheduled_enabled` (true), `unattended` (false), `default_window_days` (30, 1-90), `max_rows` (100, 10-500), `drill_limit` (100, 1-500), `max_schedules_per_owner` (20, 1-100), `run_retention_days` (365, 30-3650, job-only purge `pmo_report_runs_purge()` hourly), `notify_on_run` (false), `notify_on_failure` (true; central `notify()` pipeline governs channels/policy, recipients = owner + schedule recipients). Switches are enforced in `pmo_metric_value`/`pmo_metric_value_unified`/`pmo_reports_portfolio_json`/`pmo_metric_drill`/`pmo_odata_allowed`, in schedule save and every run path (manual, due-on-open, unattended) through `pmo_reports_require('scheduled_enabled')`, and in the due-unattended read; a partial settings save merges omitted fields from current values, never resets them.
 Metric integrity: unit is an enum matching the dictionary tables; input names are unique; an active metric needs at least one input and a computation (only the 8 seeded keys may be active until a new computation lands — an active metric without one would break BI/Report Center/scheduled consumers). Value and coverage are `null`, never a fake 0, when the denominator is 0. Write-through sync touches only the edited key, so table-side edits to other metrics are never overwritten by a setting save. Admin page: Settings > Data > PMO metrics (System Admin) lists the whole
 dictionary (`items` = the live-computable subset, `stored_items` = the
 stored-value definitions of the dictionary tables, `source` names the single
