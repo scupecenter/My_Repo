@@ -11,6 +11,8 @@ export const TOKEN_SCOPE_PREFIXES: Record<string, readonly string[]> = {
   'as_built:read': ['/as-built'],
   /** The BI feed (migration 1701): paged JSON datasets; the scope is held alone and only by a named owner while the feed is on. */
   'reports:bi_read': ['/bi'],
+  /** The Integration feeds (migration 9575): the delta feed and the tombstones, GET-only like every token read. */
+  'integrations:read': ['/integration/feeds'],
 };
 
 /** Parts of a read prefix that stay closed: file downloads, exports and anything that hands out a file. */
