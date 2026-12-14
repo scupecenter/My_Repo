@@ -39571,6 +39571,8 @@ export interface components {
         DataQualityReport: {
             enabled: boolean;
             max_rows: number;
+            /** @description The anomalies of this board run (C5-8 snapshots scanned by C5-9); empty when the setting is off or there is nothing to flag. */
+            anomalies?: components["schemas"]["DataQualityAnomaly"][];
             checks: {
                 /** @enum {string} */
                 check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
