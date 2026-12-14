@@ -42,6 +42,8 @@ const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.
     observability: { ...AI_GOVERNANCE_DEFAULTS.observability, ...(s.governance?.observability ?? {}) },
     knowledge: { ...AI_GOVERNANCE_DEFAULTS.knowledge, ...(s.governance?.knowledge ?? {}), allowed_source_kinds: [...(s.governance?.knowledge?.allowed_source_kinds ?? [])], blocked_source_kinds: [...(s.governance?.knowledge?.blocked_source_kinds ?? [])], sources: [...(s.governance?.knowledge?.sources ?? [])] },
     routing: { ...AI_GOVERNANCE_DEFAULTS.routing, ...(s.governance?.routing ?? {}), fallback_chain: [...(s.governance?.routing?.fallback_chain ?? [])], rules: [...(s.governance?.routing?.rules ?? [])] },
+    capabilities: { ...AI_GOVERNANCE_DEFAULTS.capabilities, ...(s.governance?.capabilities ?? {}), switches: { ...AI_GOVERNANCE_DEFAULTS.capabilities.switches, ...(s.governance?.capabilities?.switches ?? {}) } },
+    automation: { ...AI_GOVERNANCE_DEFAULTS.automation, ...(s.governance?.automation ?? {}) },
   } });
 
 /** JSON list editor for the governance registries (golden sets, model entries, prompt versions,
@@ -248,7 +250,7 @@ export function AiSettings() {
       <fieldset className="space-y-2 rounded border p-3" data-testid="aiset-governance">
         <legend className="px-1 text-sm font-medium">{t('aiset.gov_title')}</legend>
         <p className="text-xs text-mute">{t('aiset.gov_note')}</p>
-        {(['evaluation', 'registry', 'versioning', 'analytics', 'feedback', 'observability', 'knowledge', 'routing'] as const).map((k) => (
+        {(['evaluation', 'registry', 'versioning', 'analytics', 'feedback', 'observability', 'knowledge', 'routing', 'capabilities', 'automation'] as const).map((k) => (
           <label key={k} className="flex items-center gap-2 text-sm">
             <input type="checkbox" data-testid={`aiset-gov-${k}`} checked={cfg.governance[k].enabled} onChange={(e) => setGov(k, { enabled: e.target.checked })} />{t(`aiset.gov_${k}`)}
           </label>
@@ -290,6 +292,8 @@ export function AiSettings() {
             ['routing', 'sensitive_local_only', 'aiset-gov-sensitive-local'],
             ['feedback', 'allow_correction', 'aiset-gov-allow-correction'],
             ['feedback', 'feed_eval', 'aiset-gov-feed-eval'],
+            ['capabilities', 'enforced', 'aiset-gov-cap-enforced'],
+            ['automation', 'require_approval_high_impact', 'aiset-gov-auto-approval'],
           ] as const).map(([section, field, testid]) => (
             <label key={testid} className="flex items-center gap-2">
               <input type="checkbox" data-testid={testid}

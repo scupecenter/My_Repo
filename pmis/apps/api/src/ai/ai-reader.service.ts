@@ -278,7 +278,7 @@ export class AiReaderService {
     }
     const records: AiRecordView[] = [];
     // The question's significant words (4+ letters, at most 5) are the text filter; a record matching any word is a candidate.
-    const words = (q ?? "").split(/[^A-Za-z0-9]+/).filter((w) => w.length >= 4).slice(0, 5);
+    const words = (q ?? "").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3).slice(0, 5);
     if (words.length) {
       const share = Math.max(1, Math.floor(cap / AI_RECORD_KINDS.length));
       const seen = new Set<string>();

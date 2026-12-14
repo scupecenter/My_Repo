@@ -111,7 +111,7 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
     window.addEventListener('ask:open', h);
     return () => window.removeEventListener('ask:open', h);
   }, [owner]);
-  useEffect(() => { if (!visible) setOpen(false); }, [visible]);
+  const panelOpen = open && visible;
   useEffect(() => {
     if (!owner || !visible || visibility.shortcut === 'none') return;
     const h = (e: KeyboardEvent) => {
@@ -132,11 +132,11 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
     return () => window.removeEventListener('keydown', h);
   }, [owner, visible, visibility.shortcut, surface, loc.pathname]);
   useEffect(() => {
-    if (!open) return;
+    if (!panelOpen) return;
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [open ]);
+  }, [panelOpen]);
   if (!owner || !visible) return null;
   const shortcut = SHORTCUT_LABEL[visibility.shortcut];
   return (
@@ -149,7 +149,7 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
           data-testid="topbar-ask"
           data-position={visibility.position}
           aria-label={t('ask.title')}
-          aria-expanded={open}
+          aria-expanded={panelOpen}
           title={shortcut ? `${t('ask.title')} (${shortcut})` : t('ask.title')}
           onClick={() => { setContext(null); setOpen((v) => !v); }}
         >
@@ -157,7 +157,7 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
           {shortcut && <kbd className="mono px-1 text-xs">{shortcut}</kbd>}
         </button>
       )}
-      {open && (
+      {panelOpen && (
         <div
           role="dialog"
           aria-modal="false"

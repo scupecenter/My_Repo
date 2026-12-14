@@ -135,3 +135,34 @@ describe('AI governance (9937, off by default)', () => {
     expect(off.order).toEqual(['external', 'local']);
   });
 });
+
+describe('AI capability + automation policy (AI-04..AI-13, off by default)', () => {
+  it('capability gate refuses only while enforcement is on; automation never deletes or pays', async () => {
+    const { automationDecision, capabilityRefusal, imageMagicOk } = await import('../src/ai/ai-governance');
+    const off = normalizeGovernance(undefined);
+    expect(capabilityRefusal(off, 'draft_text')).toBeNull();
+    const caps = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { writing: { enabled: true, approval: 'human', allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } } });
+    expect(capabilityRefusal(caps, 'draft_text')).toBeNull();
+    expect(capabilityRefusal(caps, 'data_quality')).toContain('capability qc is off');
+    expect(automationDecision(off, 'delete').decision).toBe('deny');
+    expect(automationDecision(off, 'financial').decision).toBe('deny');
+    const auto = normalizeGovernance({ automation: { enabled: true, mode: 'auto_limited', max_actions_per_hour: 5, require_approval_high_impact: true, idempotency_required: true } });
+    expect(automationDecision(auto, 'external_send').decision).toBe('approve');
+    expect(automationDecision(auto, 'draft').decision).toBe('allow');
+    const sim = normalizeGovernance({ automation: { enabled: true, mode: 'simulate', max_actions_per_hour: 5, require_approval_high_impact: true, idempotency_required: true } });
+    expect(automationDecision(sim, 'data_write').decision).toBe('simulate');
+    expect(imageMagicOk('image/png', new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]))).toBe(true);
+    expect(imageMagicOk('image/png', new TextEncoder().encode('not an image!'))).toBe(false);
+  });
+  it('validation refuses auto-publish, delete and financial approval', () => {
+    const bad = normalizeGovernance({ capabilities: { enabled: true, enforced: true, switches: { finance: { enabled: true, approval: 'human', allow_auto_publish: true, allow_delete: true, allow_financial_approval: true } } } });
+    const errs = validateGovernance(bad).join(' ');
+    expect(errs).toContain('auto-publish'); expect(errs).toContain('never deletes');
+    expect(errs).toContain('never approves payments');
+  });
+  it('sensitive stays local even while routing is off', () => {
+    const off = normalizeGovernance(undefined);
+    expect(routingDecision(off, { configured: 'external', legacyFallback: true, feature: 'ask', language: 'en', sensitivity: 'sensitive' }).order).toEqual(['local']);
+    expect(routingDecision(off, { configured: 'external', legacyFallback: true, feature: 'ask', language: 'en', sensitivity: 'internal' }).order).toEqual(['external', 'local']);
+  });
+});

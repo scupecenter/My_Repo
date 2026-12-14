@@ -41,6 +41,20 @@ export interface AiRoutingRule {
   max_cost_per_1k: number; max_latency_ms: number;
 }
 
+/** The AI capability families (AI-04..AI-13): one switch each, all off by default. A capability
+ * never deletes, never publishes and never approves money on its own -- those three are not
+ * settings an admin can switch on, validateGovernance refuses them outright. */
+export const AI_CAPABILITIES = ["qc", "automation", "operations_manager", "contracts", "meetings",
+  "images", "scheduling", "finance", "training", "monitoring", "writing"] as const;
+export type AiCapability = (typeof AI_CAPABILITIES)[number];
+export interface AiCapabilitySwitch {
+  enabled: boolean; approval: "human" | "maker_checker";
+  allow_auto_publish: boolean; allow_delete: boolean; allow_financial_approval: boolean;
+}
+export type AiCapabilityMap = Record<AiCapability, AiCapabilitySwitch>;
+const capOff = (): AiCapabilitySwitch => ({ enabled: false, approval: "human",
+  allow_auto_publish: false, allow_delete: false, allow_financial_approval: false });
+
 export interface AiGovernance {
   evaluation: {
     enabled: boolean; min_pass_rate: number; max_cases: number; block_on_fail: boolean;
@@ -65,6 +79,15 @@ export interface AiGovernance {
     fallback_chain: AiProviderKindName[]; max_attempts: number;
     sensitive_local_only: boolean; rules: AiRoutingRule[];
   };
+  /** Capability enforcement (AI-04..AI-13): inert until enforced is on, then every feature's
+   * capability must be enabled too. Closed by default. */
+  capabilities: { enabled: boolean; enforced: boolean; switches: AiCapabilityMap };
+  /** Automation + operations manager policy (AI-05): simulate first; high-impact actions always
+   * wait for a human; delete and financial approval are never automated. */
+  automation: {
+    enabled: boolean; mode: "simulate" | "approve_each" | "auto_limited";
+    max_actions_per_hour: number; require_approval_high_impact: boolean; idempotency_required: boolean;
+  };
 }
 
 export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
@@ -76,16 +99,22 @@ export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
   observability: { enabled: false, sample_rate: 1, include_prompt_hash: false },
   knowledge: { enabled: false, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false, require_approved_source: false, block_stale: false, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
   routing: { enabled: false, strategy: "configured", fallback_chain: [], max_attempts: 2, sensitive_local_only: true, rules: [] },
+  capabilities: { enabled: false, enforced: false, switches: Object.fromEntries(AI_CAPABILITIES.map((c) => [c, capOff()])) as AiCapabilityMap },
+  automation: { enabled: false, mode: "simulate", max_actions_per_hour: 20, require_approval_high_impact: true, idempotency_required: true },
 };
 
 /** Deep-merge a stored (possibly partial / absent) governance object over the off-by-default defaults. */
 export function normalizeGovernance(raw: unknown): AiGovernance {
   const g = (raw && typeof raw === "object" ? raw : {}) as Record<string, Record<string, unknown> | undefined>;
   const pick = <T extends object>(key: keyof AiGovernance): T => ({ ...AI_GOVERNANCE_DEFAULTS[key], ...(g[key] ?? {}) }) as T;
+  const caps = pick<AiGovernance["capabilities"]>("capabilities");
+  const switches = Object.fromEntries(AI_CAPABILITIES.map((c) => [c,
+    { ...capOff(), ...((caps.switches as Record<string, unknown> | undefined)?.[c] as object | undefined ?? {}) }])) as AiCapabilityMap;
   return {
     evaluation: pick("evaluation"), registry: pick("registry"), versioning: pick("versioning"),
     analytics: pick("analytics"), feedback: pick("feedback"), observability: pick("observability"),
     knowledge: pick("knowledge"), routing: pick("routing"),
+    capabilities: { ...caps, switches }, automation: pick("automation"),
   };
 }
 
@@ -104,6 +133,16 @@ export function validateGovernance(gov: AiGovernance): string[] {
     errs.push("prompt_version must name the active prompt version (rollback = activate an approved version)");
   if (gov.evaluation.borderline_margin < 0 || gov.evaluation.borderline_margin > 0.5)
     errs.push("borderline_margin must be between 0 and 0.5");
+  for (const c of AI_CAPABILITIES) {
+    const sw = gov.capabilities.switches[c];
+    if (sw.allow_auto_publish) errs.push(`capability ${c}: auto-publish is never allowed; a human publishes`);
+    if (sw.allow_delete) errs.push(`capability ${c}: AI never deletes records`);
+    if (sw.allow_financial_approval) errs.push(`capability ${c}: AI never approves payments or purchases`);
+  }
+  if (gov.automation.mode === "auto_limited" && !gov.automation.require_approval_high_impact)
+    errs.push("auto_limited automation must keep human approval for high-impact actions");
+  if (gov.automation.mode === "auto_limited" && !gov.automation.idempotency_required)
+    errs.push("auto_limited automation must require idempotency keys");
   return errs;
 }
 
@@ -192,8 +231,12 @@ export function routingDecision(
   gov: AiGovernance,
   input: { configured: AiProviderKindName; legacyFallback: boolean; feature: string; language: "ar" | "en"; sensitivity: AiSensitivity; models?: Partial<Record<AiProviderKindName, string>> },
 ): AiRoutingDecision {
-  if (!gov.routing.enabled)
+  if (!gov.routing.enabled) {
+    // Sensitive data never leaves to an external provider, routing switch or not (AI-01.04).
+    if (input.sensitivity === "sensitive")
+      return { order: ["local"], reason: "sensitive: local only", rule_id: null };
     return { order: routingOrder(gov, input.configured, input.legacyFallback), reason: "routing off: configured provider" + (input.legacyFallback ? " with legacy fallback" : ""), rule_id: null };
+  }
   const rule = gov.routing.rules.find((r) =>
     (r.feature === "*" || r.feature === input.feature)
     && (r.language === "any" || r.language === input.language)
@@ -414,4 +457,47 @@ export function feedbackEvalCandidates(rows: { call_id: string; feature?: string
     category: "custom" as const,
     expect: { contains: [r.correction!.trim().slice(0, 200)] },
   }));
+}
+
+/** Which capability family each built-in feature belongs to (AI-04..AI-13 classification). */
+export const FEATURE_CAPABILITY: Record<string, AiCapability> = {
+  draft_text: "writing", summarize: "writing", nl_search: "monitoring",
+  data_quality: "qc", doc_reading: "contracts", ask: "writing",
+};
+
+/** Capability gate: inert until enforcement is switched on; then the feature's capability must
+ * be enabled as well (closed by default). */
+export function capabilityRefusal(gov: AiGovernance, feature: string): string | null {
+  if (!gov.capabilities.enabled || !gov.capabilities.enforced) return null;
+  const cap = FEATURE_CAPABILITY[feature];
+  if (!cap) return `AI feature ${feature} has no capability classification`;
+  return gov.capabilities.switches[cap].enabled ? null
+    : `AI capability ${cap} is off (Settings > AI > governance)`;
+}
+
+export type AiAutomationAction = "read" | "draft" | "task_create" | "data_write" | "external_send" | "publish" | "delete" | "financial";
+const HIGH_IMPACT: AiAutomationAction[] = ["data_write", "external_send", "publish"];
+
+/** Automation / operations-manager decision (AI-05): simulate first, approve each, or limited
+ * auto for low-impact actions only. Delete and financial actions are denied at every mode;
+ * high-impact actions always wait for a human. */
+export function automationDecision(gov: AiGovernance, action: AiAutomationAction):
+  { decision: "simulate" | "approve" | "allow" | "deny"; reason: string } {
+  if (action === "delete") return { decision: "deny", reason: "AI never deletes records" };
+  if (action === "financial") return { decision: "deny", reason: "AI never approves payments or purchases" };
+  if (!gov.automation.enabled) return { decision: "deny", reason: "automation is off" };
+  if (gov.automation.mode === "simulate") return { decision: "simulate", reason: "dry-run: nothing executes" };
+  if (HIGH_IMPACT.includes(action)) return { decision: "approve", reason: "high-impact action needs human approval" };
+  if (gov.automation.mode === "approve_each") return { decision: "approve", reason: "approve-each mode" };
+  return { decision: "allow", reason: "low-impact action inside the approved limits" };
+}
+
+/** Upload sniff (SEC-05): the decoded bytes must really be the declared image type. */
+export function imageMagicOk(mime: string, bytes: Uint8Array): boolean {
+  if (bytes.length < 12) return false;
+  if (mime === "image/jpeg") return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (mime === "image/png") return [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((b, i) => bytes[i] === b);
+  if (mime === "image/webp")
+    return String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  return false;
 }

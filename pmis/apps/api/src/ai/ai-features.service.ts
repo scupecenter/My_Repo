@@ -5,6 +5,7 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { AiService } from "./ai.service";
+import { imageMagicOk } from "./ai-governance";
 
 /** One record an answer used, per the citations spec (docs/spec/ai-answer-citations.md): every feature answer names the records it read. */
 export interface AiSource {
@@ -247,6 +248,8 @@ export class AiFeaturesService {
     const b = parse(docBody, body);
     const decoded = Buffer.from(b.content_base64, "base64");
     if (decoded.length < 8 || decoded.length > DOC_MAX_BYTES) throw problems.badRequest("The file is empty or over 10 MB.");
+    // SEC-05: the bytes must really be the declared image type; a disguised file never reaches a model.
+    if (!imageMagicOk(b.mime, decoded)) throw problems.badRequest("The file content does not match its declared image type.");
     const prompt = [
       "Read the attached image (a delivery note, form or label) and extract its fields, one `key: value` per line. Use only what is visible; write `unclear` for anything unreadable.",
       `File name: ${b.filename}`,

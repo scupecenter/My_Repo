@@ -78,6 +78,12 @@ export class AiController {
     return this.svc.promptVersionDiff(body);
   }
 
+  @Post("settings/ai/automation/simulate")
+  @HttpCode(200)
+  async automationSimulate(@Body() body: unknown) {
+    return this.svc.automationSimulate(body);
+  }
+
   @Post("ai/feedback")
   @HttpCode(200)
   async feedback(@Body() body: unknown) {

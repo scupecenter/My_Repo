@@ -16,7 +16,7 @@ import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
   evalByCategory, evalGate, feedbackEvalCandidates, feedbackSummary, knowledgeRefusal, knowledgeStatus,
-  normalizeGovernance, promptDiff, registryRefusal, routingDecision, traceFor, usageAnalytics,
+  automationDecision, capabilityRefusal, normalizeGovernance, promptDiff, registryRefusal, routingDecision, traceFor, usageAnalytics,
   validateGovernance, type AiGovernance, type AiSensitivity, type AiTrace,
 } from "./ai-governance";
 import {
@@ -135,6 +135,15 @@ const configBody = z.object({
         max_cost_per_1k: z.number().min(0).max(1000), max_latency_ms: z.number().int().min(0).max(600000),
       }).strict()).max(50),
     }).strict(),
+    capabilities: z.object({
+      enabled: z.boolean(), enforced: z.boolean(),
+      switches: z.record(z.enum(["qc", "automation", "operations_manager", "contracts", "meetings", "images", "scheduling", "finance", "training", "monitoring", "writing"]),
+        z.object({ enabled: z.boolean(), approval: z.enum(["human", "maker_checker"]),
+          allow_auto_publish: z.boolean(), allow_delete: z.boolean(), allow_financial_approval: z.boolean() }).strict()),
+    }).strict(),
+    automation: z.object({ enabled: z.boolean(), mode: z.enum(["simulate", "approve_each", "auto_limited"]),
+      max_actions_per_hour: z.number().int().min(1).max(10000),
+      require_approval_high_impact: z.boolean(), idempotency_required: z.boolean() }).strict(),
   }).strict().optional(),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
@@ -406,6 +415,12 @@ export class AiService {
   }
 
   /** Borderline human-review queue (admin). */
+  /** Automation decision preview (AI-05): what the policy would do with one action kind. */
+  async automationSimulate(raw: unknown) {
+    const b = parse(z.object({ action: z.enum(["read", "draft", "task_create", "data_write", "external_send", "publish", "delete", "financial"]) }).strict(), raw);
+    return automationDecision(await this.governanceSettings(), b.action);
+  }
+
   async evalReviews() {
     await this.access.requireAdmin("ai", "edit");
     return { items: await this.one<unknown[]>(Prisma.sql`SELECT ai_eval_reviews() AS r`) };
@@ -469,6 +484,8 @@ export class AiService {
     if (!gate.allowed) throw new ProblemException(403, "action_forbidden", { detail: gate.reason ?? "AI platform gate refused the call." });
     const knowledge = knowledgeRefusal(gov, sourceKinds);
     if (knowledge) throw new ProblemException(403, "action_forbidden", { detail: knowledge });
+    const capRefused = capabilityRefusal(gov, feature);
+    if (capRefused) throw new ProblemException(403, "action_forbidden", { detail: capRefused });
     const language = opts.language ?? detectLanguage(prompt);
     const sensitivity: AiSensitivity = opts.sensitivity ?? "internal";
     const decision = opts.forceProvider
