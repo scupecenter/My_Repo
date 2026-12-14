@@ -64,3 +64,19 @@ export const useBenefitDashboard = () => useQuery({
   queryKey: [...BC_KEY, 'benefit-dashboard'], retry: false,
   queryFn: () => api.get<{ items: Record<string, unknown>[] }>('/pmo-business-cases/benefit-dashboard'),
 });
+
+export function useAiDraftOps() {
+  const qc = useQueryClient();
+  const opts = { onSettled: () => void qc.invalidateQueries({ queryKey: BC_KEY }) };
+  return {
+    create: useMutation<Record<string, unknown>, ApiError, PmoAiDraftInput>({
+      mutationFn: (body) => api.post('/pmo-business-cases/ai-drafts', { body }), ...opts }),
+    decide: useMutation<Record<string, unknown>, ApiError, {
+      id: string; version: number;
+      action: 'submit_review' | 'approve' | 'reject' | 'apply' | 'undo';
+      reason: string;
+    }>({
+      mutationFn: ({ id, version, ...body }) =>
+        api.post(`/pmo-business-cases/ai-drafts/${id}/decide`, { version, body }), ...opts }),
+  };
+}

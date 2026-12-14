@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  useBenefitsLeakageRegister, useBusinessCaseOps, useBusinessCaseSettings, useBusinessCases,
-  type PmoBusinessCase,
+  useAiDraftOps, useAiDrafts, useBenefitDashboard, useBenefitsLeakageRegister,
+  useBusinessCaseOps, useBusinessCaseSettings, useBusinessCases,
+  type PmoAiDraftInput, type PmoBusinessCase,
 } from '@/api/businessCase';
 import { errText } from '@/components/FormDialog';
 
@@ -151,6 +152,9 @@ export function PmoBusinessCasePanel() {
   const settingsQ = useBusinessCaseSettings();
   const casesQ = useBusinessCases();
   const leakageQ = useBenefitsLeakageRegister();
+  const aiDraftsQ = useAiDrafts();
+  const benefitDashboardQ = useBenefitDashboard();
+  const aiDraftOps = useAiDraftOps();
   const ops = useBusinessCaseOps();
   const [reason, setReason] = useState('');
   const [title, setTitle] = useState('');
@@ -590,6 +594,62 @@ export function PmoBusinessCasePanel() {
         return d ? <p className="text-sm text-mute" data-testid="pmo-business-case-dashboard">
           {t('pmoBusinessCase.dashboard', { total: d.total, leakage: d.leakage_warnings,
             breaches: d.sustainability_breaches, pir: d.pir_overdue })}</p> : null; })()}
+      {(benefitDashboardQ.data?.items ?? []).length > 0 && (
+        <div className="text-sm" data-testid="pmo-benefit-dashboard">
+          {(benefitDashboardQ.data?.items ?? []).map((d, i) => (
+            <p key={String(d.id ?? i)} className="text-mute">
+              {String(d.portfolio_code ?? d.id ?? i)}: {t('pmoBusinessCase.benefit_dashboard', {
+                expected: Number((d.benefit_dashboard as { totals?: Record<string, unknown> } | undefined)?.totals?.expected ?? 0),
+                realised: Number((d.benefit_dashboard as { totals?: Record<string, unknown> } | undefined)?.totals?.realised ?? 0),
+                deviation: Number((d.benefit_dashboard as { totals?: Record<string, unknown> } | undefined)?.totals?.deviation ?? 0),
+                pct: (d.benefit_dashboard as { totals?: Record<string, unknown> } | undefined)?.totals?.deviation_pct == null
+                  ? '—' : Number((d.benefit_dashboard as { totals?: Record<string, unknown> }).totals?.deviation_pct),
+              })}
+            </p>
+          ))}
+        </div>
+      )}
+      <div className="text-sm" data-testid="pmo-ai-drafts">
+        <p className="text-xs text-mute">{t('pmoBusinessCase.ai_draft_note')}</p>
+        {(aiDraftsQ.data?.items ?? []).map((d) => {
+          const status = String(d.status ?? 'draft');
+          const next: Record<string, Array<'submit_review' | 'approve' | 'reject' | 'apply' | 'undo'>> = {
+            draft: ['submit_review', 'reject'], in_review: ['approve', 'reject'],
+            approved: ['apply'], applied: ['undo'], rejected: [], undone: [],
+          };
+          return (
+            <p key={String(d.id)} className="text-mute" data-testid={`pmo-ai-draft-${String(d.id)}`}>
+              {String(d.kind ?? 'business_case')} · {String(d.place ?? '')} · {status}
+              {(next[status] ?? []).map((to) => (
+                <button key={to} type="button" className="btn ms-2"
+                  data-testid={`pmo-ai-draft-${to}-${String(d.id)}`}
+                  disabled={aiDraftOps.decide.isPending || reason.trim().length < 3}
+                  onClick={() => aiDraftOps.decide.mutate({
+                    id: String(d.id), version: Number(d.version ?? 1), action: to, reason })}>
+                  {to}
+                </button>
+              ))}
+            </p>
+          );
+        })}
+        {s.enabled && (
+          <button type="button" className="btn" data-testid="pmo-ai-draft-create"
+            disabled={aiDraftOps.create.isPending || !title.trim() || !ini.sponsorId.trim()
+              || reason.trim().length < 3}
+            onClick={() => {
+              const input: PmoAiDraftInput = {
+                reason, kind: 'business_case', place: 'pmo-business-case',
+                values: { title_en: title, portfolio_code: portfolio || null },
+                owner_id: ini.sponsorId.trim(),
+                sources: [{ ref: 'pmo-business-case-panel' }], context_refs: [],
+                idempotency_key: crypto.randomUUID(),
+              };
+              aiDraftOps.create.mutate(input);
+            }}>
+            {t('pmoBusinessCase.create')}
+          </button>
+        )}
+      </div>
       {leakageQ.data && (leakageQ.data.portfolios ?? []).length > 0 && (
         <div className="text-sm" data-testid="pmo-benefits-leakage-register">
           <h3 className="font-semibold">{t('pmoBusinessCase.register_leakage')}</h3>

@@ -196,6 +196,16 @@ export const pmoHandlers = [
     return HttpResponse.json(bcSettings, tag(bcSettings.version));
   }),
   http.get(`${B}/pmo-business-cases`, () => HttpResponse.json({ enabled: bcSettings.enabled, settings: bcSettings, items: bcCases.map(bcEnrich) })),
+  http.get(`${B}/pmo-business-cases/ai-drafts`, () => HttpResponse.json({ items: [] })),
+  http.post(`${B}/pmo-business-cases/ai-drafts`, async ({ request }) => {
+    const b = await request.json() as Record<string, unknown>;
+    return HttpResponse.json({ id: crypto.randomUUID(), version: 1, status: 'draft', ...b }, { status: 201 });
+  }),
+  http.post(`${B}/pmo-business-cases/ai-drafts/:id/decide`, async ({ params, request }) => {
+    const b = await request.json() as { action?: string };
+    return HttpResponse.json({ id: params.id, version: 2, status: b.action ?? 'in_review' });
+  }),
+  http.get(`${B}/pmo-business-cases/benefit-dashboard`, () => HttpResponse.json({ items: [] })),
   http.get(`${B}/pmo-business-cases/leakage-register`, () => HttpResponse.json({ enabled: bcSettings.enabled, leakage_warn_pct: bcSettings.leakage_warn_pct, portfolios: [] })),
   http.post(`${B}/pmo-business-cases`, async ({ request }) => {
     if (!bcSettings.enabled) return problem(422, "invalid_transition", "Business case is off in settings.");
