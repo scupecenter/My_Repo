@@ -11,6 +11,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'status_updates', to: '/status-updates', icon: 'weekly', group: 'work' },
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', group: 'home' },
   { key: 'pmo', to: '/pmo', icon: 'dashboard', group: 'home' },
+  // Ask (3210/9939): drawn while ask.features is on (Shell filters it while off); one entry beside Connect
+  { key: 'ask', to: '/ask', icon: 'ask', group: 'work' },
   { key: 'messages', to: '/messages', icon: 'message', group: 'work' },
   // 0.15.1661: the AI screen (one tab per feature); opens for anyone with the ai module view right
   { key: 'ai', to: '/ai', icon: 'message', group: 'work' },
