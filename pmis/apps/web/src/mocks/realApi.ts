@@ -897,6 +897,18 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/data-quality'],
   ['post', '/ai/doc-reading'],
   ['post', '/ai/summarize'],
+  // Contract 0.15.9586/0.15.9587 (apps/api: ai reader): the AI record reader and its multi-record paths.
+  ['get', '/ai/records/:kind/:id'],
+  ['post', '/ai/records/list'],
+  ['post', '/ai/records/open'],
+  ['post', '/ai/records/aggregate'],
+  // Contract 0.15.9588 (apps/api: ai ask): the free-form ask over the reader.
+  ['post', '/ai/ask'],
+  // Contract 0.15.9734 (migration 9734; apps/api: ai ask memory): the ask sessions (owner-only, 24-hour expiry).
+  ['post', '/ai/ask/sessions'],
+  ['get', '/ai/ask/sessions'],
+  ['get', '/ai/ask/sessions/:session_id'],
+  ['delete', '/ai/ask/sessions/:session_id'],
   ['get', '/settings/login-page/public'],
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
@@ -1614,38 +1626,18 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/odata/:x/$count'],
   ['get', '/settings/due-date-escalation'],
   ['put', '/settings/due-date-escalation'],
-  // Contract 0.15.1702 (migration 1701; apps/api: bi-feed): the BI feed datasets and its setting (Report Center, BI feed).
-  ['get', '/bi/datasets'],
-  ['get', '/bi/datasets/:key'],
-  ['get', '/settings/bi-feed'],
-  ['put', '/settings/bi-feed'],
-  ['get', '/bi/dictionary'],
-  // BI OData feed (apps/api: bi/odata): the service document, an entity set and its count.
-  ['get', '/bi/odata'],
-  ['get', '/bi/odata/:set'],
-  ['get', '/bi/odata/:set/$count'],
-  // Contract 0.15.1661 (migration 1661; apps/api: ai): the AI connection, provider key and per-use audit.
-  ['get', '/settings/ai'],
-  ['put', '/settings/ai'],
-  ['put', '/settings/ai/key'],
-  ['get', '/settings/ai/calls'],
-  ['post', '/ai/draft-text'],
-  ['post', '/ai/search'],
-  ['post', '/ai/data-quality'],
-  ['post', '/ai/doc-reading'],
-  ['post', '/ai/summarize'],
-  // Contract 0.15.9586/0.15.9587 (apps/api: ai reader): the AI record reader and its multi-record paths.
-  ['get', '/ai/records/:kind/:id'],
-  ['post', '/ai/records/list'],
-  ['post', '/ai/records/open'],
-  ['post', '/ai/records/aggregate'],
-  // Contract 0.15.9588 (apps/api: ai ask): the free-form ask over the reader.
-  ['post', '/ai/ask'],
-  // Contract 0.15.9734 (migration 9734; apps/api: ai ask memory): the ask sessions (owner-only, 24-hour expiry).
-  ['post', '/ai/ask/sessions'],
-  ['get', '/ai/ask/sessions'],
-  ['get', '/ai/ask/sessions/:session_id'],
-  ['delete', '/ai/ask/sessions/:session_id'],
+  // PMO-02 (migration 9612): demand intake and scoring, funding scenarios.
+  ['get', '/pmo-demands'],
+  ['get', '/pmo-demands/:x'],
+  ['get', '/pmo-funding-scenarios'],
+  ['get', '/pmo-funding-scenarios/:x'],
+  ['get', '/settings/pmo-demand'],
+  ['post', '/pmo-demands'],
+  ['post', '/pmo-demands/:x/decide'],
+  ['post', '/pmo-demands/:x/score'],
+  ['post', '/pmo-demands/:x/withdraw'],
+  ['post', '/pmo-funding-scenarios'],
+  ['put', '/settings/pmo-demand'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

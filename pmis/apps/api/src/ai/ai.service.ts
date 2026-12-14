@@ -13,7 +13,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
 
-const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask"] as const;
+const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "ask_memory"] as const;
 export type AiFeature = (typeof FEATURES)[number];
 
 const providerBody = z.object({
@@ -34,8 +34,23 @@ const configBody = z.object({
   keep_text: z.boolean(),
   redact: z.array(z.string().min(1).max(100)).max(50),
   retention_days: z.number().int().min(7).max(3650),
+  memory: z.object({
+    session_ttl_hours: z.number().int().min(1).max(720),
+    max_turns: z.number().int().min(1).max(50),
+    max_sessions: z.number().int().min(1).max(100),
+    context_turns: z.number().int().min(0).max(50),
+    context_chars: z.number().int().min(0).max(60000),
+    emergency_stop: z.boolean(),
+  }).strict().optional(),
 }).strict();
-const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
+// The state document carries read-only fields (usage, enabled, has_key, version, can_edit, updated_*); a client may
+// round-trip the whole state back, so they are accepted here and stripped before the config door - never stored.
+const putBody = configBody.extend({
+  reason: z.string().trim().min(3).max(1000),
+  usage: z.unknown().optional(), enabled: z.unknown().optional(), has_key: z.unknown().optional(),
+  version: z.unknown().optional(), can_edit: z.unknown().optional(),
+  updated_at: z.unknown().optional(), updated_by: z.unknown().optional(),
+}).strict();
 const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
 
 export interface AiState extends Record<string, unknown> {
@@ -70,7 +85,7 @@ export class AiService {
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<AiState> {
-    const { reason, ...body } = parse(putBody, raw);
+    const { reason, usage: _usage, enabled: _enabled, has_key: _hasKey, version: _version, can_edit: _canEdit, updated_at: _updatedAt, updated_by: _updatedBy, ...body } = parse(putBody, raw);
     await this.access.requireAdmin("ai", "edit");
     for (const kind of ["local", "external"] as const) {
       const p = body.providers[kind];
