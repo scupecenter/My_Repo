@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, HttpCode } from '@nestjs/common';
 import { AiAskService } from "./ai-ask.service";
 import type { AiSource } from "./ai-features.service";
 import type { AskSession, AskSessionSummary } from "./ai-ask.service";
@@ -10,11 +10,13 @@ export class AiAskController {
   constructor(private readonly svc: AiAskService) {}
 
   @Post("ai/ask")
+  @HttpCode(200)
   async ask(@Body() body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
     return this.svc.ask(body);
   }
 
   @Post("ai/ask/sessions")
+  @HttpCode(200)
   async createSession(): Promise<AskSessionSummary> {
     return this.svc.createSession();
   }
