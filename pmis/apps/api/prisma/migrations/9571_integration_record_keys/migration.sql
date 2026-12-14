@@ -43,8 +43,8 @@ GRANT SELECT, INSERT, UPDATE ON integration_record_refs, integration_field_prove
 GRANT SELECT, UPDATE, DELETE ON integration_record_refs, integration_field_provenance TO pmis_reset_owner;
 REVOKE ALL ON integration_record_refs, integration_field_provenance FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_record_refs, integration_field_provenance FROM sham_app'; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_record_refs, integration_field_provenance FROM pmis_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_record_refs, integration_field_provenance FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_record_refs, integration_field_provenance FROM sham_app'; END IF;
 END $$;
 
 -- The match-mode lookup of ingest: the record of this register and external ref under this link, or null.

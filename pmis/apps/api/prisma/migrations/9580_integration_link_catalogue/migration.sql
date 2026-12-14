@@ -152,8 +152,8 @@ GRANT SELECT, INSERT, UPDATE ON integration_connectors TO pmis_definer;
 GRANT SELECT, UPDATE ON integration_connectors TO pmis_reset_owner;
 REVOKE ALL ON integration_connectors FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_connectors FROM pmis_app'; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_connectors FROM sham_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_connectors FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_connectors FROM sham_app'; END IF;
 END $$;
 INSERT INTO integration_connectors (kind, label_en, label_ar, category, capabilities, settings_key, owner_engine, sort_order) VALUES
   ('erp','ERP','نظام تخطيط الموارد','erp','["sync","outbox","ingest","recon"]','integrations.global','integration',10),

@@ -63,8 +63,8 @@ GRANT SELECT, INSERT, UPDATE ON integration_conflicts, integration_runs TO pmis_
 GRANT SELECT, UPDATE ON integration_value_maps, integration_conflicts, integration_runs TO pmis_reset_owner;
 REVOKE ALL ON integration_value_maps, integration_conflicts, integration_runs FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_value_maps, integration_conflicts, integration_runs FROM sham_app'; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_value_maps, integration_conflicts, integration_runs FROM pmis_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_value_maps, integration_conflicts, integration_runs FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_value_maps, integration_conflicts, integration_runs FROM sham_app'; END IF;
 END $$;
 
 -- Whole-set save of the value maps of one link (If-Match on the link's row_version, as register-links saves its list).

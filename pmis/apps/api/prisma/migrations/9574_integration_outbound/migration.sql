@@ -54,8 +54,8 @@ GRANT SELECT, INSERT, UPDATE ON integration_deliveries TO pmis_definer;
 GRANT SELECT, UPDATE ON integration_deliveries TO pmis_reset_owner;
 REVOKE ALL ON integration_deliveries FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_deliveries FROM sham_app'; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_deliveries FROM pmis_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_deliveries FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_deliveries FROM sham_app'; END IF;
 END $$;
 
 -- link_changed rows: a change of an ERP-relevant catalogue rule is an event of its own (item: link_changed).

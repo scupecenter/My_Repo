@@ -36,8 +36,8 @@ GRANT SELECT, INSERT, UPDATE ON integration_field_ownership TO pmis_definer;
 GRANT SELECT, UPDATE ON integration_field_ownership TO pmis_reset_owner;
 REVOKE ALL ON integration_field_ownership FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_field_ownership FROM sham_app'; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_field_ownership FROM pmis_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_field_ownership FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_field_ownership FROM sham_app'; END IF;
 END $$;
 
 -- 3b/4. New columns: silenced_until on the link, masked_fields on the subscription (ERP-SET-Persourc-012).

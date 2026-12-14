@@ -66,8 +66,8 @@ GRANT SELECT, INSERT, UPDATE ON integration_links, integration_identities TO pmi
 GRANT SELECT, UPDATE ON integration_links, integration_identities TO pmis_reset_owner;
 REVOKE ALL ON integration_links, integration_identities FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_links, integration_identities FROM sham_app'; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_links, integration_identities FROM pmis_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_links, integration_identities FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_links, integration_identities FROM sham_app'; END IF;
 END $$;
 
 -- The tab-level defaults (Settings matrix of the spec): one settings row; a link overrides per field, a field not set
