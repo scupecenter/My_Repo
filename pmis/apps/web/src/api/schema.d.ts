@@ -99496,6 +99496,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     aiWritePreview: {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         requestBody: { content: { "application/json": { scope: "draft_records" | "comments" | "status_moves" | "documents"; proposal: { [key: string]: unknown } } } };
@@ -99505,6 +99506,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     aiWriteRollbackPreview: {
         parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
         requestBody?: never;
@@ -99514,4 +99516,5 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
+    };
 }
