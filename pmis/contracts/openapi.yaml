@@ -1493,7 +1493,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /pmo-baseline/evm/save/{kind}:
+  /pmo-baseline/evm-records/{kind}:
     post:
       tags: [settings]
       operationId: pmoEvmSave
