@@ -167,6 +167,60 @@ describe('project initiation package and Steering Committee (INIT-01/07/08)', ()
     expect(merged.vetoInterests).toContain('executive');
     expect(merged.deputyMayVote).toBe(false);
   });
+  it('role layer carries no governance and cadence/authority/enabled/PMO/AI tighten only', () => {
+    const merged: any = mergeInitiationLayers([
+      { scope: 'global', value: { initiation: { enabled: true, pmoMode: 'strategic',
+        meetingCadence: 'monthly_and_exception',
+        authorityLimits: { costPct: 5, scheduleDays: 14, scopeChange: 'board',
+          qualityWaiver: 'board', benefitShortfallPct: 5 },
+        ai: { enabled: true, requireSources: true, surfaces: ['steering_committee', 'gate'],
+          forbidden: ['approve'] } } } },
+      { scope: 'tenant', value: { initiation: { enabled: true, pmoMode: 'supportive',
+        meetingCadence: 'exception_only',
+        authorityLimits: { costPct: 50, scheduleDays: 90, scopeChange: 'project_manager',
+          qualityWaiver: 'pmo', benefitShortfallPct: 40 },
+        ai: { enabled: true, requireSources: false,
+          surfaces: ['steering_committee', 'gate', 'closure'], forbidden: [] } } } },
+      { scope: 'project', value: { initiation: { pmoMode: 'directive',
+        meetingCadence: 'quarterly' } } },
+      { scope: 'role', value: { initiation: { enabled: false, pmoMode: 'supportive',
+        meetingCadence: 'exception_only', quorumPercent: 1,
+        authorityLimits: { costPct: 99 }, ai: { enabled: true, surfaces: ['closure'] } } } },
+      { scope: 'user', value: { initiation: { quorumPercent: 1 } } },
+    ]);
+    // Lower layers relax nothing the global layer set.
+    expect(merged.enabled).toBe(true);
+    expect(merged.pmoMode).toBe('strategic'); // unactivated directive cannot weaken it
+    expect(merged.meetingCadence).toBe('monthly_and_exception');
+    expect(merged.authorityLimits).toEqual({ costPct: 5, scheduleDays: 14,
+      scopeChange: 'board', qualityWaiver: 'board', benefitShortfallPct: 5 });
+    expect(merged.ai.enabled).toBe(true);
+    expect(merged.ai.requireSources).toBe(true);
+    expect(merged.ai.surfaces).toEqual(['steering_committee', 'gate']);
+    expect(merged.ai.forbidden).toContain('approve');
+    expect(merged.quorumPercent).toBe(50);
+    // Tightening below still works, and switching off below stays off.
+    const tightened: any = mergeInitiationLayers([
+      { scope: 'global', value: { initiation: { enabled: false, pmoMode: 'controlling',
+        meetingCadence: 'monthly',
+        authorityLimits: { costPct: 5, scopeChange: 'sponsor' },
+        ai: { enabled: false, surfaces: ['gate'] } } } },
+      { scope: 'project', value: { initiation: { enabled: true, pmoMode: 'strategic',
+        meetingCadence: 'weekly',
+        authorityLimits: { costPct: 2, scopeChange: 'board' },
+        ai: { enabled: true, surfaces: [] } } } },
+    ]);
+    expect(tightened.enabled).toBe(false);
+    expect(tightened.pmoMode).toBe('strategic');
+    expect(tightened.meetingCadence).toBe('weekly');
+    expect(tightened.authorityLimits.costPct).toBe(2);
+    expect(tightened.authorityLimits.scopeChange).toBe('board');
+    expect(tightened.ai.enabled).toBe(false);
+    expect(tightened.ai.surfaces).toEqual([]);
+    expect(validateInitiationPolicy({ initiation: { pmoMode: 'coin_flip' } })).not.toEqual([]);
+    expect(validateInitiationPolicy({ initiation: {
+      authorityLimits: { scopeChange: 'anyone' } } })).not.toEqual([]);
+  });
   it('PMO/Admin/secretary seats never vote and majority rule is honoured', () => {
     const p: any = completePayload();
     p.assignments.push(assignment(u(4), 'steering_member'));
