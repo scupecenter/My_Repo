@@ -21,6 +21,7 @@ import {
   plcAutomationTriggerPlanSchema,
   plcProjectCopyPreviewSchema,
   plcRelationsPlanSchema,
+  plcTracePlanSchema,
   plcTemplatePreviewSchema,
   pmoPathSettingsPutSchema,
   portfolioReviewDecideSchema,
@@ -42,6 +43,16 @@ import {
   plcRelationsCatalogue,
   plcRelationsPlan,
 } from "./plc-relations-wiring";
+import {
+  assessPlcHandoverClosure,
+  assessPlcRequirementTrace,
+  buildPlcGeneratedCharter,
+  planPlcRequirementVersionChange,
+  plcTraceCatalogue,
+  plcTraceSettingsFromStored,
+} from "./plc-requirement-trace";
+import { Plc28Store } from "./plc-foundation28/persisted";
+import { PLC28_DEFAULTS, PLC28_SETTINGS_KEY } from "./plc-foundation28/foundation28.service";
 
 const dateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const subjectKindSchema = z.enum(["project", "site", "demand", "gate_decision", "allocation", "contract"]);
@@ -593,6 +604,89 @@ export class PmoPathService {
         { path: "/operation", code: "plc_relations_plan", message: (e as Error).message },
       ]);
     }
+  }
+
+  /** GET /pmo/plc/trace — topics 1/3/4/5/6/10 reference, read-only. */
+  async plcTraceCatalogue(auth: AuthContext) {
+    await this.read(auth);
+    return plcTraceCatalogue();
+  }
+
+  /**
+   * POST /pmo/plc/trace/plan — requirement trace chain (topic 1),
+   * version change preserving the prior decision, generated charter
+   * (topic 4) and handover/closure readiness (topic 3). Settings come
+   * from the stored plc28 hierarchy (global -> tenant -> project -> role
+   * -> user); locked guards cannot be relaxed. With persist=true the run
+   * is saved through the existing plc28 record doors (scoped record with
+   * links/events/audit) under the real module.action grid, and an
+   * optional recipient is notified through the unified centre. WBS stays
+   * in #3873 and change/closure decisions stay in #3915.
+   */
+  async plcTracePlan(auth: AuthContext, raw: unknown) {
+    await this.read(auth);
+    const b = parse(plcTracePlanSchema, raw ?? {});
+    const store = new Plc28Store(this.db, this.access);
+    const stored = await store.effectiveSettings(PLC28_SETTINGS_KEY, PLC28_DEFAULTS, b.project ?? null);
+    const settings = plcTraceSettingsFromStored(
+      (stored.trace ?? {}) as Record<string, unknown>,
+    );
+    let result: Record<string, unknown>;
+    try {
+      if (b.operation === "assess_trace") {
+        if (!b.trace) throw new Error("trace is required for assess_trace");
+        result = { ...assessPlcRequirementTrace(b.trace, settings) };
+      } else if (b.operation === "version_change") {
+        if (!b.trace || !b.newVersion || !b.changeRequestId) {
+          throw new Error("trace, newVersion and changeRequestId are required for version_change");
+        }
+        result = { ...planPlcRequirementVersionChange({
+          previous: b.trace, newVersion: b.newVersion,
+          changeRequestId: b.changeRequestId, changeApproved: b.changeApproved === true, settings,
+        }) };
+      } else if (b.operation === "generated_charter") {
+        if (!b.charter) throw new Error("charter is required for generated_charter");
+        result = buildPlcGeneratedCharter(b.charter);
+      } else {
+        if (!b.projectId || !b.traces) throw new Error("projectId and traces are required for handover_closure");
+        result = assessPlcHandoverClosure({
+          projectId: b.projectId, traces: b.traces,
+          operationalGoLive: b.operationalGoLive ?? null,
+          technicalAcceptance: b.technicalAcceptance ?? null,
+          openConditions: b.openConditions, liveExceptions: b.liveExceptions,
+          benefitsFollowUp: b.benefitsFollowUp ?? null, settings,
+        });
+      }
+    } catch (e) {
+      throw problems.validation([
+        { path: "/operation", code: "plc_trace_plan", message: (e as Error).message },
+      ]);
+    }
+    if (!b.persist) return { operation: b.operation, persisted: false, result };
+    const item = b.operation === "handover_closure" ? "PLC-005" : "PLC-023";
+    const ctx = await store.context(auth, [item]);
+    store.require(ctx, item, "edit");
+    const traces = b.traces ?? (b.trace ? [b.trace] : []);
+    const links = traces.flatMap((t) => [
+      { type: "requirement", id: t.requirementId },
+      ...(t.wbsPackageCode ? [{ type: "wbs_package", id: t.wbsPackageCode }] : []),
+      ...(t.taskIds ?? []).map((id) => ({ type: "task", id })),
+      ...(t.evidence ?? []).map((e) => ({ type: "evidence", id: e.id })),
+      ...(t.acceptanceDecision ? [{ type: "acceptance_decision", id: t.acceptanceDecision.id }] : []),
+      ...(t.changeRequestId ? [{ type: "change_request", id: t.changeRequestId }] : []),
+    ]);
+    const record = await store.saveRecord({
+      item, kind: `plc_trace_${b.operation}`,
+      title: `${item} plc trace ${b.operation}`,
+      payload: { operation: b.operation, input: b, result },
+      links, project: b.project ?? null, status: "done",
+    });
+    if (b.notifyRecipientId) {
+      await store.notify(record.id, b.notifyRecipientId,
+        `PLC trace ${b.operation}`, "Requirement trace assessment recorded.",
+        "/pmo/plc-foundation");
+    }
+    return { operation: b.operation, persisted: true, recordId: record.id, item, result };
   }
 
   /** GET /pmo/path/metrics */

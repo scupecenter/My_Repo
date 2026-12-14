@@ -270,6 +270,18 @@ export class PmoPathController {
     return this.svc.plcRelationsPlan(auth, body);
   }
 
+  /** Topics 1/3/4/5/6/10: trace, charter, handover/closure reference. */
+  @Get("plc/trace")
+  async plcTrace(@Auth() auth: AuthContext) {
+    return this.svc.plcTraceCatalogue(auth);
+  }
+
+  /** Topics 1/3/4: trace chain, version change, charter, handover plan. */
+  @Post("plc/trace/plan")
+  async plcTracePlan(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.plcTracePlan(auth, body);
+  }
+
   @Get("path/metrics")
   async pathMetrics(@Auth() auth: AuthContext) {
     return this.svc.pathMetrics(auth);

@@ -517,3 +517,56 @@ export const plcRelationsPlanSchema = z.object({
   expectedRowVersion: z.number().int().min(0).max(100000).optional(),
   currentRowVersion: z.number().int().min(0).max(100000).optional(),
 }).strict();
+
+/* Requirement trace / generated charter / handover-closure (carrier
+   #3916, topics 1/3/4; PLC-005/022/023/025/029/044/048/072/073/076/077).
+   Strict body: chain subjects only, never authority; scope and the caller
+   right are read live by the service, settings from the plc28 hierarchy. */
+const plcTraceEvidenceSchema = z.object({
+  id: plcStr, kind: z.enum(["test", "document", "inspection", "record"]),
+  requirementVersion: z.number().int().min(1).max(100000),
+  pinnedVersion: z.number().int().min(1).max(100000),
+  status: z.enum(["verified", "pending", "failed", "expired"]),
+}).strict();
+const plcRequirementTraceSchema = z.object({
+  projectId: plcStr, requirementId: plcStr, requirementCode: plcStr,
+  version: z.number().int().min(1).max(100000), approved: z.boolean(),
+  approvalDecisionId: plcStr.optional(), stageCode: plcStr.optional(),
+  gateKey: plcStr.optional(), wbsPackageCode: plcStr.optional(),
+  taskIds: plcStrs.optional(), evidence: z.array(plcTraceEvidenceSchema).max(512).optional(),
+  acceptanceDecision: z.object({
+    id: plcStr, requirementVersion: z.number().int().min(1).max(100000),
+    verdict: z.enum(["accepted", "accepted_with_conditions", "rejected"]),
+    deciderId: plcStr, decidedAt: plcStr,
+  }).strict().nullable().optional(),
+  changeRequestId: plcStr.optional(),
+  configurationBaseline: z.record(z.string(), z.union([z.number(), z.string()])).optional(),
+}).strict();
+export const plcTracePlanSchema = z.object({
+  operation: z.enum(["assess_trace", "version_change", "generated_charter", "handover_closure"]),
+  trace: plcRequirementTraceSchema.optional(),
+  traces: z.array(plcRequirementTraceSchema).max(512).optional(),
+  newVersion: z.number().int().min(1).max(100000).optional(),
+  changeRequestId: plcStr.optional(), changeApproved: z.boolean().optional(),
+  charter: z.object({
+    projectId: plcStr, projectCode: plcStr, title: z.string().trim().min(1).max(300),
+    ownerId: plcStr.optional(), scopeIn: plcStrs.optional(), scopeOut: plcStrs.optional(),
+    stageCode: plcStr, lifecycleVersion: z.number().int().min(1).max(100000),
+    decisionPackFingerprint: plcStr,
+    feasibilityVerdict: z.enum(["continue", "modify", "stop"]).optional(),
+    feasibilityJustification: z.string().trim().min(1).max(2000).optional(),
+    budgetRef: plcStr.optional(), contractRef: plcStr.optional(),
+    targetDates: z.record(z.string(), z.string()).optional(), requirementCodes: plcStrs.optional(),
+  }).strict().optional(),
+  projectId: plcStr.optional(),
+  operationalGoLive: z.object({ evidenceId: plcStr, date: plcStr, operationsOwnerId: plcStr.optional() }).strict().nullable().optional(),
+  technicalAcceptance: z.object({ evidenceId: plcStr, date: plcStr, decisionId: plcStr }).strict().nullable().optional(),
+  openConditions: z.array(z.object({ id: plcStr, ownerId: plcStr, dueAt: plcStr }).strict()).max(512).optional(),
+  liveExceptions: z.array(z.object({ id: plcStr, kind: plcStr, expiresAt: plcStr }).strict()).max(512).optional(),
+  benefitsFollowUp: z.object({ ownerId: plcStr, reviewDate: plcStr }).strict().nullable().optional(),
+  /** Persist the run through the existing plc28 record doors (links,
+   * events, audit); requires the real edit grant, checked server-side. */
+  persist: z.boolean().optional(),
+  project: z.string().trim().min(2).max(32).optional(),
+  notifyRecipientId: uuidSchema.optional(),
+}).strict();
