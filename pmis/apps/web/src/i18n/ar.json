@@ -16759,7 +16759,7 @@
     "channel_in_app": "داخل التطبيق",
     "channel_email": "البريد",
     "channel_sms": "رسالة نصية",
-    "channel_whatsapp": "واتساب",
+    "channel_whatsapp": "المراسلة",
     "excluded_routes": "المسارات المستثناة",
     "excluded_hint": "قوالب مسارات مفصولة بفواصل؛ لا تُقاس أبداً.",
     "window_hours": "نافذة الملخص (ساعات)",

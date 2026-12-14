@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast';
 import { useHealthCheckSettings, useSaveHealthCheckSettings, type HealthCheckSettings } from '@/api/settingsCoverage';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const TONE: Record<string, string> = { ok: 'bg-okSoft text-okText', degraded: 'bg-warnSoft text-warnText', down: 'bg-dangerSoft text-dangerText' };
 const toneOf = (v: string): string => (v === 'ok' ? TONE.ok : v === 'down' || v === 'failing' || v === 'broken' ? TONE.down : v === 'unknown' || v === 'disabled' ? 'bg-card2 text-mute' : TONE.degraded);
@@ -108,6 +109,7 @@ function HealthCheckSettingsSlice() {
   const save = useSaveHealthCheckSettings();
   const [draft, setDraft] = useState<HealthCheckSettings | null>(null);
   const [open, setOpen] = useState(false);
+  useUnsavedGuard({ scope: 'inline', dirty: draft !== null, label: t('health.settings_title') });
   if (!q.data) return <div data-testid="health-settings"><QueryFallback queries={[q]} testid="health-settings-loading" /></div>;
   const row = draft ?? q.data;
   const set = (patch: Partial<HealthCheckSettings>) => setDraft({ ...row, ...patch });

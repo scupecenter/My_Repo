@@ -8,6 +8,7 @@ import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
+import { StandardTable } from '@/components/StandardTable';
 
 const EMPTY: BackendDoorInput = { door: '', kind: 'sql', ui_route: '', label_en: '', label_ar: '', reason: '' };
 
@@ -70,51 +71,45 @@ export function SettingsCoverage() {
       <div>
         <h3 className="mb-1 font-semibold">{t('coverage.switches')}</h3>
         {switches.length === 0 ? <p className="text-sm text-mute" data-testid="coverage-switches-empty">{t('coverage.empty')}</p> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="coverage-switches">
-            <thead><tr className="text-start text-xs text-mute"><th className="p-1 text-start">{t('coverage.key')}</th><th className="p-1 text-start">{t('coverage.description')}</th><th className="p-1 text-start">{t('coverage.status')}</th><th className="p-1 text-start">{t('coverage.default')}</th></tr></thead>
-            <tbody>{switches.map((s) => (
-              <tr key={s.key} className="border-t border-line" data-testid={`coverage-switch-${s.key}`}>
-                <td className="p-1 font-mono text-xs" dir="ltr">{s.key}</td>
-                <td className="p-1">{s.description ?? ''}</td>
-                <td className="p-1"><span className={`chip ${s.on ? 'bg-okSoft text-okText' : 'bg-card2 text-mute'}`}>{ar ? s.badge_ar : s.badge_en}</span></td>
-                <td className="p-1">{t('coverage.default_off')}</td>
-              </tr>))}
-            </tbody></table></div>
+          <StandardTable screen="coverage-switches" testid="coverage-switches" rows={switches} rowId={(s) => s.key}
+            rowTestId={(s) => `coverage-switch-${s.key}`}
+            cols={[
+              { id: 'key', label: t('coverage.key'), w: 280, cell: (s) => <span className="font-mono text-xs" dir="ltr">{s.key}</span>, text: (s) => s.key },
+              { id: 'description', label: t('coverage.description'), w: 320, cell: (s) => s.description ?? '', text: (s) => s.description ?? '' },
+              { id: 'status', label: t('coverage.status'), w: 120, cell: (s) => <span className={`chip ${s.on ? 'bg-okSoft text-okText' : 'bg-card2 text-mute'}`}>{ar ? s.badge_ar : s.badge_en}</span>, text: (s) => (ar ? s.badge_ar : s.badge_en) },
+              { id: 'default', label: t('coverage.default'), w: 120, cell: () => t('coverage.default_off'), text: () => t('coverage.default_off') },
+            ]} />
         )}
       </div>
 
       <div>
         <h3 className="mb-1 font-semibold">{t('coverage.settings')}</h3>
         {settings.length === 0 ? <p className="text-sm text-mute" data-testid="coverage-settings-empty">{t('coverage.empty')}</p> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="coverage-settings">
-            <thead><tr className="text-start text-xs text-mute"><th className="p-1 text-start">{t('coverage.key')}</th><th className="p-1 text-start">{t('coverage.description')}</th><th className="p-1 text-start">{t('coverage.page')}</th></tr></thead>
-            <tbody>{settings.map((s) => (
-              <tr key={s.key} className="border-t border-line" data-testid={`coverage-setting-${s.key}`}>
-                <td className="p-1 font-mono text-xs" dir="ltr">{s.key}</td>
-                <td className="p-1">{s.description ?? ''}</td>
-                <td className="p-1">{s.sql_only || !s.page_route
-                  ? <span className="chip bg-warnSoft text-warnText">{t('coverage.sql_only')}</span>
-                  : <Link className="underline" to={s.page_route} dir="ltr">{s.page_route}</Link>}</td>
-              </tr>))}
-            </tbody></table></div>
+          <StandardTable screen="coverage-settings" testid="coverage-settings" rows={settings} rowId={(s) => s.key}
+            rowTestId={(s) => `coverage-setting-${s.key}`}
+            cols={[
+              { id: 'key', label: t('coverage.key'), w: 280, cell: (s) => <span className="font-mono text-xs" dir="ltr">{s.key}</span>, text: (s) => s.key },
+              { id: 'description', label: t('coverage.description'), w: 320, cell: (s) => s.description ?? '', text: (s) => s.description ?? '' },
+              { id: 'page', label: t('coverage.page'), w: 260, cell: (s) => (s.sql_only || !s.page_route
+                ? <span className="chip bg-warnSoft text-warnText">{t('coverage.sql_only')}</span>
+                : <Link className="underline" to={s.page_route} dir="ltr">{s.page_route}</Link>), text: (s) => s.page_route ?? t('coverage.sql_only') },
+            ]} />
         )}
       </div>
 
       <div>
         <h3 className="mb-1 font-semibold">{t('coverage.backend')}</h3>
         {doors.length === 0 ? <p className="text-sm text-mute" data-testid="coverage-backend-empty">{t('coverage.empty')}</p> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="coverage-backend">
-            <thead><tr className="text-start text-xs text-mute"><th className="p-1 text-start">{t('coverage.door')}</th><th className="p-1 text-start">{t('coverage.kind')}</th><th className="p-1 text-start">{t('coverage.label')}</th><th className="p-1 text-start">{t('coverage.ui')}</th></tr></thead>
-            <tbody>{doors.map((b) => (
-              <tr key={b.door} className="border-t border-line" data-testid={`coverage-door-${b.door}`}>
-                <td className="p-1 font-mono text-xs" dir="ltr">{b.door}</td>
-                <td className="p-1">{t(`coverage.kind_${b.kind}`)}</td>
-                <td className="p-1">{ar ? b.label_ar : b.label_en}</td>
-                <td className="p-1">{b.ui_route
-                  ? <Link className="underline" to={b.ui_route} dir="ltr">{b.ui_route}</Link>
-                  : <span className="chip bg-warnSoft text-warnText">{t('coverage.no_ui')}</span>}</td>
-              </tr>))}
-            </tbody></table></div>
+          <StandardTable screen="coverage-backend" testid="coverage-backend" rows={doors} rowId={(b) => b.door}
+            rowTestId={(b) => `coverage-door-${b.door}`}
+            cols={[
+              { id: 'door', label: t('coverage.door'), w: 280, cell: (b) => <span className="font-mono text-xs" dir="ltr">{b.door}</span>, text: (b) => b.door },
+              { id: 'kind', label: t('coverage.kind'), w: 110, cell: (b) => t(`coverage.kind_${b.kind}`), text: (b) => t(`coverage.kind_${b.kind}`) },
+              { id: 'label', label: t('coverage.label'), w: 260, cell: (b) => (ar ? b.label_ar : b.label_en), text: (b) => (ar ? b.label_ar : b.label_en) },
+              { id: 'ui', label: t('coverage.ui'), w: 260, cell: (b) => (b.ui_route
+                ? <Link className="underline" to={b.ui_route} dir="ltr">{b.ui_route}</Link>
+                : <span className="chip bg-warnSoft text-warnText">{t('coverage.no_ui')}</span>), text: (b) => b.ui_route ?? t('coverage.no_ui') },
+            ]} />
         )}
       </div>
 

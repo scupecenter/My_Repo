@@ -16625,7 +16625,7 @@
     "channel_in_app": "In app",
     "channel_email": "Email",
     "channel_sms": "SMS",
-    "channel_whatsapp": "WhatsApp",
+    "channel_whatsapp": "Messaging",
     "excluded_routes": "Excluded routes",
     "excluded_hint": "Route templates separated by commas; they are never measured.",
     "window_hours": "Summary window (hours)",

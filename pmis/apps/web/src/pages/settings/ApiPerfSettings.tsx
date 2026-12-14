@@ -6,6 +6,8 @@ import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Perf57Surface } from '@/components/Perf57Surface';
 import { perf57Client } from '@/api/perf57';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
+import { StandardTable } from '@/components/StandardTable';
 
 const BOOLS = ['enabled', 'nplus1_enabled', 'alerts_enabled', 'regression_enabled'] as const;
 // Ranges are the door's own (migration 11987): the admin only chooses, nothing out of range is offered.
@@ -37,6 +39,7 @@ export function ApiPerfSettings() {
   const [excludedText, setExcludedText] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [ackId, setAckId] = useState<string | null>(null);
+  useUnsavedGuard({ scope: 'inline', dirty: draft !== null || excludedText !== null, label: t('apiPerf.title') });
   if (!q.data) return <section className="card p-4" data-testid="page-api-perf-settings"><QueryFallback queries={[q]} testid="api-perf-loading" /></section>;
   const row = draft ?? q.data.settings;
   const ro = !row.can_edit;
@@ -97,29 +100,21 @@ export function ApiPerfSettings() {
       </div>
       <h3 className="font-bold">{t('apiPerf.routes')}</h3>
       {q.data.routes.length === 0 ? <EmptyState title={t('apiPerf.no_routes')} testid="api-perf-no-routes" /> : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="api-perf-routes">
-            <thead><tr className="text-start text-xs text-mute">
-              <th className="p-1 text-start">{t('apiPerf.route')}</th><th className="p-1 text-start">{t('apiPerf.samples')}</th>
-              <th className="p-1 text-start">{t('apiPerf.p50')}</th><th className="p-1 text-start">{t('apiPerf.p95')}</th>
-              <th className="p-1 text-start">{t('apiPerf.p99')}</th><th className="p-1 text-start">{t('apiPerf.db_p95')}</th>
-              <th className="p-1 text-start">{t('apiPerf.app_p95')}</th><th className="p-1 text-start">{t('apiPerf.avg_queries')}</th>
-              <th className="p-1 text-start">{t('apiPerf.max_queries')}</th><th className="p-1 text-start">{t('apiPerf.nplus1_requests')}</th>
-              <th className="p-1 text-start">{t('apiPerf.budget_breaches')}</th>
-            </tr></thead>
-            <tbody>
-              {q.data.routes.map((r, i) => (
-                <tr key={`${r.method} ${r.route}`} data-testid={`api-perf-route-${i}`}>
-                  <td className="p-1">{r.method} {r.route}</td><td className="p-1">{r.samples}</td>
-                  <td className="p-1">{r.p50_ms}</td><td className="p-1">{r.p95_ms}</td><td className="p-1">{r.p99_ms}</td>
-                  <td className="p-1">{r.db_p95_ms}</td><td className="p-1">{r.app_p95_ms}</td>
-                  <td className="p-1">{r.avg_queries}</td><td className="p-1">{r.max_queries}</td>
-                  <td className="p-1">{r.nplus1_requests}</td><td className="p-1">{r.budget_breaches}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <StandardTable screen="api-perf-routes" testid="api-perf-routes" rows={q.data.routes}
+          rowId={(r) => `${r.method} ${r.route}`} rowTestId={(r) => `api-perf-route-${q.data.routes.indexOf(r)}`}
+          cols={[
+            { id: 'route', label: t('apiPerf.route'), w: 260, cell: (r) => `${r.method} ${r.route}`, text: (r) => `${r.method} ${r.route}` },
+            { id: 'samples', label: t('apiPerf.samples'), w: 90, cell: (r) => r.samples, text: (r) => String(r.samples) },
+            { id: 'p50', label: t('apiPerf.p50'), w: 80, cell: (r) => r.p50_ms, text: (r) => String(r.p50_ms) },
+            { id: 'p95', label: t('apiPerf.p95'), w: 80, cell: (r) => r.p95_ms, text: (r) => String(r.p95_ms) },
+            { id: 'p99', label: t('apiPerf.p99'), w: 80, cell: (r) => r.p99_ms, text: (r) => String(r.p99_ms) },
+            { id: 'db_p95', label: t('apiPerf.db_p95'), w: 90, cell: (r) => r.db_p95_ms, text: (r) => String(r.db_p95_ms) },
+            { id: 'app_p95', label: t('apiPerf.app_p95'), w: 90, cell: (r) => r.app_p95_ms, text: (r) => String(r.app_p95_ms) },
+            { id: 'avg_queries', label: t('apiPerf.avg_queries'), w: 110, cell: (r) => r.avg_queries, text: (r) => String(r.avg_queries) },
+            { id: 'max_queries', label: t('apiPerf.max_queries'), w: 110, cell: (r) => r.max_queries, text: (r) => String(r.max_queries) },
+            { id: 'nplus1_requests', label: t('apiPerf.nplus1_requests'), w: 130, cell: (r) => r.nplus1_requests, text: (r) => String(r.nplus1_requests) },
+            { id: 'budget_breaches', label: t('apiPerf.budget_breaches'), w: 130, cell: (r) => r.budget_breaches, text: (r) => String(r.budget_breaches) },
+          ]} />
       )}
       <h3 className="font-bold">{t('apiPerf.alerts')}</h3>
       {q.data.alerts.length === 0 ? <EmptyState title={t('apiPerf.no_alerts')} testid="api-perf-no-alerts" /> : (

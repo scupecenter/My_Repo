@@ -4,6 +4,7 @@ import { useAckClientErrorAlert, useClientErrorAlerts, useClientErrorSettings, u
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const NUMS = ['alert_threshold', 'alert_window_minutes', 'daily_quota', 'per_user_per_minute', 'per_ip_per_minute', 'escalation_after_minutes', 'escalation_repeat_minutes', 'escalation_max_repeats'] as const;
 
@@ -18,6 +19,7 @@ export function ClientErrorSettings() {
   const [draft, setDraft] = useState<Cfg | null>(null);
   const [open, setOpen] = useState(false);
   const [ackId, setAckId] = useState<string | null>(null);
+  useUnsavedGuard({ scope: 'inline', dirty: draft !== null, label: t('clientErrors.title') });
   if (!q.data) return <section className="card p-4" data-testid="page-client-error-settings"><QueryFallback queries={[q]} testid="client-errors-loading" /></section>;
   const row = draft ?? q.data;
   const set = (patch: Partial<Cfg>) => setDraft({ ...row, ...patch });
