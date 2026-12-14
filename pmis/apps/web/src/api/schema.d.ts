@@ -48231,6 +48231,7 @@ export interface components {
         AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
             turns: components["schemas"]["AiAskTurn"][];
         };
+    };
     responses: {
         /** @description Malformed request. */
         BadRequest: {
