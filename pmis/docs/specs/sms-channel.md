@@ -155,24 +155,17 @@ The **trigger** is the notification write itself (policy step, job tick, or reco
 the outbound engine (0613/4038); the channel sends only when the master switch is on AND the SMS
 channel is enabled AND the channel has a key, and only to destinations of kind `sms`.
 
-## Merge steps (after #2819, then #3881)
+## Merge steps (done in the union with current main)
 
-1. Rebase this PR; re-check migration 9650 against the merged 4038 text (the save-door body must
-   still match except the provider rule, custom included) and re-verify 9650 is free.
-2. Delete the local `classifySms`/`postSmsJson`/`renderSmsText` copies in `sms.adapter.ts` and use
-   the registry's `classify`/`postJson`/`renderMessage`; delete the local `SmsProviderAdapter` /
-   `SmsSendInput` / `SmsSendResult` types and import them from `channel-registry.ts`.
-3. In the notification module setup, call `registerSmsAdapter(channelRegistry)` once at startup.
-4. In #2819's `integrations/channels.ts`, replace the Twilio-only `smsAdapter` with
-   `createSmsAdapter` from this PR (same request shape for `default`/`twilio`, plus `vonage`).
-5. In #2819's `outbound.service.ts`: `sendOne` passes the full channel config
-   (`{ provider, sender, templates, max_attempts, backoff_minutes }`) instead of `{ sender }`
-   only; `saveChannel` calls `validateSmsConfig` for `sms` in addition to the key-shape check.
-6. In #2819's `outbound.schema.ts`: `provider` becomes `z.enum(["default", "twilio", "vonage", "custom"])` with the per-channel rule (sms: default/twilio/vonage; custom_*: custom; others: default)
-   (the database door stays the authority).
-7. In `OutboundSettings.tsx`: delete the placeholder channels section (the generic channels card
-   of #2819 replaces it) and keep both the generic card and `SmsChannelCard`.
-8. Resolve the `HANDOVER.md` append (both #3881 and this PR append at the end; keep both rows).
+#2819 and #3881 are merged. The union with main: migration 9650 re-checked free and rewritten as an
+asserted in-place patch of the save door (the 9626/9627 pattern) so the WhatsApp approved-template keys
+and the custom auth-none rule stay; `sms.adapter.ts` uses the registry `classify`/`postJson`/`renderMessage`
+and registry types (the `*Sms*` names are aliases for its tests); `integrations/channels.ts` `smsAdapter`
+delegates to `createSmsAdapter`, so the one adapter set registers it into the central registry at startup;
+`outbound.service.ts` `sendOne` passes the stored provider and `saveChannel` validates the SMS config and
+the per-provider key shape; `outbound.schema.ts` provider is `z.enum(["default", "twilio", "vonage",
+"custom"])` with the per-channel rule (the database door stays the authority); `OutboundSettings.tsx` keeps
+both the generic channels card and `SmsChannelCard`; the `HANDOVER.md` append keeps both rows.
 
 ## Not in this work
 

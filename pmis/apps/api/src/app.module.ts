@@ -6,12 +6,15 @@ import { DashboardFlowController, DashboardFlowSettingsController } from './dash
 import { AiController } from './ai/ai.controller';
 import { AiFeaturesController } from './ai/ai-features.controller';
 import { AiFeaturesService } from './ai/ai-features.service';
+import { AiReaderController } from './ai/ai-reader.controller';
+import { AiReaderService } from './ai/ai-reader.service';
 import { AiService } from './ai/ai.service';
 import { MaskedFieldsController } from './common/masked-fields.controller';
 import { MaskedFieldsService } from './common/masked-fields.service';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
 import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
+import { PMO_REPORTS_CONTROLLERS, PMO_REPORTS_PROVIDERS } from './pmo-reports/pmo-reports.providers';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessService } from './access/access.service';
 import { AnnouncementsController, MeAnnouncementsController } from './announcements/announcements.controller';
@@ -72,6 +75,8 @@ import { RecordTemplatesService } from './record-templates/record-templates.serv
 import { WikiController, WikiSettingsController } from './wiki/wiki.controller';
 import { WikiService } from './wiki/wiki.service';
 import { SavedViewsController } from './views/saved-views.controller';
+import { AskController } from './ask/ask.controller';
+import { AskService } from './ask/ask.service';
 import { SavedViewsService } from './views/saved-views.service';
 import { ReportLibraryController } from './reports/report-library.controller';
 import { ReportLibraryService } from './reports/report-library.service';
@@ -174,6 +179,7 @@ import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController } from './integrations/external-integrations.controller';
+import { TeamsSettingsController, TeamsWebhookController } from './integrations/external-integrations.controller';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
@@ -196,6 +202,8 @@ import { ScopedSettingsController } from './settings/scoped-settings.controller'
 import { SettingsEngineController } from './settings/settings-engine.controller';
 import { SettingsEngineService } from './settings/settings-engine.service';
 import { ScopedSettingsService } from './settings/scoped-settings.service';
+import { PmoTypeController } from './settings/pmo-type.controller';
+import { PmoTypeService } from './settings/pmo-type.service';
 import { WeatherController } from './weather/weather.controller';
 import { WeatherService } from './weather/weather.service';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
@@ -452,8 +460,9 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       ...BI_CONTROLLERS,
-      AiController, AiFeaturesController, MaskedFieldsController, // 1661/1843 (own line)
+      AiController, AiFeaturesController, AiReaderController, MaskedFieldsController, // 1661/1843/9586 (own line)
       ConnectMobileSettingsController, ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
+      ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
@@ -466,7 +475,7 @@ export function appModuleFor(config: AppConfig) {
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController, MessagingSettingsController, ConnectAskController, ConnectAdvancedController, ConnectAdvancedSettingsController, ChannelsSettingsController, MeetingsController, MeetingsSettingsController,
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
       DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, TaskSourceRulesController, RegisterLinksController,
-      NotificationsController, NotificationPersonalController, AttendanceController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
+      NotificationsController, NotificationPersonalController, AttendanceController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController, AskController,
 TrainingModeController, DashboardController, DashboardSharesController, DashboardSettingsController, PortfolioInsightController, DashboardUserWidgetsController, PmoSettingsController, PmoFoundationController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, AutomationFlowsController, EntityRelatedController, EnginesCatalogueController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController,
 OpsLimitsController, 
 StartChecklistController,
@@ -507,6 +516,7 @@ GuestAccessController,
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
+      TeamsSettingsController, TeamsWebhookController, // teams (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,
@@ -517,6 +527,7 @@ GuestAccessController,
       SystemValuesController, // 0.15.2785 (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
+      PmoTypeController, // PMO-13 (own line)
       WeatherController, // 0.15.2770 (own line)
       SchedulesController, // 0.15.2772 (own line)
       PasskeySettingController, PasskeyController, // S4
@@ -559,8 +570,9 @@ GuestAccessController,
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
     providers: [
-      AiService, AiFeaturesService, MaskedFieldsService, // 1661/1843 (own line)
+      AiService, AiFeaturesService, AiReaderService, MaskedFieldsService, // 1661/1843/9586 (own line)
       ...BI_PROVIDERS,
+      ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
@@ -619,6 +631,7 @@ GuestAccessService,
       SystemValuesService, // 0.15.2785 (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
       SettingsEngineService, // 0.15.9640 (own line)
+      PmoTypeService, // PMO-13 (own line)
       WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
@@ -638,7 +651,7 @@ GuestAccessService,
       CompanyScoreService,
       AdvancedOpsService, // 9120 GAP2-06..09
       PmoStageGatesService, // 0.15.9795 (PMO-03 stage gates)
-      SavedViewsService, FilterCatalogService,
+      SavedViewsService, FilterCatalogService, AskService,
       ReportLibraryService, // C1-1 (migration 10260)
       ReportTemplatesService, // C1-2 (migration 10261)
       LabelsService, // 0.15.620

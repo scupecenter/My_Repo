@@ -20,6 +20,7 @@ import { gated } from "../jobs/job-gate";
 import { AdapterRegistry, createAdapters, CUSTOM_KEY, registerAdaptersIntoCenter } from "./channels";
 import { classify, recipientOk, renderMessage, type MessengerChannelKey } from "../notifications/channel-registry";
 import { buildCustomRequest, validateCustomChannel, type CustomChannelDefinition } from "../notifications/custom-channel";
+import { validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapter";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
@@ -469,12 +470,17 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     await this.access.requireAdmin("admin.settings", "edit");
     const ck = parse(outboundChannelKeySchema, key);
     const b = parse(outboundChannelSchema, raw);
+    if (CUSTOM_KEY.test(ck) && b.provider !== "custom") throw problems.validation([{ path: "/provider", code: "invalid", message: "custom." }]);
+    if (ck === "sms" && !["default", "twilio", "vonage"].includes(b.provider)) throw problems.validation([{ path: "/provider", code: "invalid", message: "default, twilio or vonage." }]);
+    if (!CUSTOM_KEY.test(ck) && ck !== "sms" && b.provider !== "default") throw problems.validation([{ path: "/provider", code: "invalid", message: "default." }]);
+    if (ck === "sms") {
+      const badCfg = validateSmsConfig({ provider: b.provider, sender: b.sender, templates: b.templates, max_attempts: b.max_attempts, backoff_minutes: b.backoff_minutes });
+      if (badCfg) throw problems.validation([{ path: "/provider", code: "invalid", message: badCfg }]);
+    }
     if (b.secret && !CUSTOM_KEY.test(ck)) {
-      const bad = this.adapters[ck as MessengerChannelKey].validateSecret(b.secret);
+      const bad = ck === "sms" ? validateSmsSecret(b.provider, b.secret) : this.adapters[ck as MessengerChannelKey].validateSecret(b.secret);
       if (bad) throw problems.validation([{ path: "/secret", code: "invalid", message: bad }]);
     }
-    if (CUSTOM_KEY.test(ck) && b.provider !== "custom") throw problems.validation([{ path: "/provider", code: "invalid", message: "custom." }]);
-    if (!CUSTOM_KEY.test(ck) && b.provider !== "default") throw problems.validation([{ path: "/provider", code: "invalid", message: "default." }]);
     const enc = b.secret ? encryptSecret(this.key(), `outbound-channel:${ck}`, Buffer.from(b.secret, "utf8")) : null;
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT admin_save_outbound_channel(${ck}::text, ${b.enabled}::boolean, ${b.provider}::text, ${b.sender}::text, ${enc}::text, ${b.clear_key}::boolean,
@@ -553,7 +559,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** One attempt through the adapter of the channel. Never throws; the key is read here and goes nowhere but the adapter. */
-  private async sendOne(d: { id: string; channel: string; target: string; payload: Record<string, unknown>; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition?: Record<string, unknown> | null }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string }> {
+  private async sendOne(d: { id: string; channel: string; target: string; payload: Record<string, unknown>; provider?: string; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition?: Record<string, unknown> | null }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string }> {
     try {
       if (CUSTOM_KEY.test(d.channel)) return await this.sendCustom(d);
       const adapter = this.adapters[d.channel as MessengerChannelKey];
@@ -568,7 +574,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const templates: Record<string, string> = {};
       for (const [k, v] of Object.entries(d.templates ?? {})) if (typeof v === "string") templates[k] = v;
       return await adapter.send({ to: d.target, text, key: d.id },
-        { provider: "default", sender: d.sender, templates, max_attempts: 3, backoff_minutes: [1, 5, 30] }, secret);
+        { provider: d.provider ?? "default", sender: d.sender, templates, max_attempts: 3, backoff_minutes: [1, 5, 30] }, secret);
     } catch (e) {
       return { ok: false, retry: true, error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "send failed" };
     }

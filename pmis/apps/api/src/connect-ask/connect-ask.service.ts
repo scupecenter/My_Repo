@@ -152,7 +152,7 @@ export class ConnectAskService {
       Prisma.sql`SELECT id FROM ask_threads WHERE id = ${id}::uuid AND user_id = ${auth.user.id}::uuid`);
     if (mine.length === 0) throw problems.notFound();
     return this.db.tx.$queryRaw<AskMessageDto[]>(
-      Prisma.sql`SELECT id, role, body, citations, created_at FROM ask_messages WHERE thread_id = ${id}::uuid ORDER BY created_at, id`);
+      Prisma.sql`SELECT id, role, body, citations, created_at FROM ask_messages WHERE thread_id = ${id}::uuid ORDER BY created_at, CASE role WHEN 'question' THEN 0 ELSE 1 END, id`);
   }
 
   /** Delete one of the caller's own conversations (8080). */

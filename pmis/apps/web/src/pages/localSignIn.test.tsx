@@ -403,7 +403,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode', 'GET /settings/masked-fields',
       'PUT /settings/masked-fields', 'GET /settings/bi-feed', 'PUT /settings/bi-feed', 'GET /bi/dictionary', 'GET /bi/datasets', 'GET /bi/datasets/:key', 'GET /bi/odata',
       'GET /bi/odata/:set', 'GET /bi/odata/:set/$count', 'GET /settings/ai', 'PUT /settings/ai', 'PUT /settings/ai/key', 'GET /settings/ai/calls', 'POST /ai/draft-text',
-      'POST /ai/search', 'POST /ai/data-quality', 'POST /ai/doc-reading', 'POST /ai/summarize', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot',
+      'POST /ai/search', 'POST /ai/data-quality', 'POST /ai/doc-reading', 'POST /ai/summarize', 'GET /ai/records/:kind/:id', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot',
       'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot', 'GET /settings/signin-block', 'PUT /settings/signin-block',
       'GET /settings/signin-block/public', 'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan', 'GET /photo-slots/daily-plan',
       'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid', 'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files',
@@ -452,7 +452,7 @@ describe('hybrid mode list', () => {
       'GET /site-master/:menu/rows', 'PATCH /site-master/columns/:ord/sections', 'GET /site-master/columns', 'POST /site-master/columns', 'GET /site-master/columns/:ord',
       'PATCH /site-master/columns/:ord', 'DELETE /site-master/columns/:ord', 'POST /site-master/columns/:ord/type-preview', 'POST /site-master/columns/:ord/deactivate',
       'POST /site-master/columns/:ord/reactivate', 'GET /custom-fields', 'GET /custom-fields/:id', 'POST /custom-fields', 'PATCH /custom-fields/:id',
-      'GET /site-master/sites/:siteId/sources', 'POST /sites/:id/admin-edits', 'GET /sites/:id/admin-edits', 'GET /settings/sla-rules', 'GET /settings/sla-tasks',
+      'GET /site-master/sites/:siteId/sources', 'POST /sites/:id/admin-edits', 'GET /sites/:id/admin-edits', 'GET /settings/sla-rules', 'PUT /settings/ask-features', 'GET /settings/ask-features', 'GET /ask/shared/:token', 'POST /ask/extensions', 'POST /ask', 'GET /ask/features', 'GET /settings/sla-tasks',
       'PUT /settings/sla-tasks/:task_code/no-sla', 'GET /issues/stopped-rows', 'GET /settings/issue-task-map', 'PUT /settings/issue-task-map/:task_code',
       'GET /settings/sla-rule-sets', 'POST /settings/sla-rule-sets', 'GET /settings/sla-rule-sets/:id', 'PATCH /settings/sla-rule-sets/:id',
       'POST /settings/sla-rule-sets/:id/preview', 'POST /settings/sla-rule-sets/:id/publish', 'POST /users/:id/purge', 'GET /workflow/versions', 'POST /workflow/versions',
@@ -487,7 +487,8 @@ describe('hybrid mode list', () => {
       'GET /settings/integrations/inbound/sources/:id/files', 'POST /settings/integrations/inbound/files/:id/attach', 'POST /settings/integrations/inbound/files/:id/discard',
       'POST /inbound/:code/files', 'POST /inbound/:code', 'GET /settings/integrations/external', 'PUT /settings/integrations/external/:kind',
       'POST /settings/integrations/external/:kind/sync/links', 'GET /settings/integrations/external/:kind/sync/links',
-      'POST /settings/integrations/external/:kind/sync/links/:id/push', 'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id', 'GET /scim/v2/Users/:id',
+      'POST /settings/integrations/external/:kind/sync/links/:id/push', 'POST /settings/integrations/external/teams/notify',
+      'GET /settings/integrations/external/teams/messages', 'POST /integrations/teams/webhook', 'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id', 'GET /scim/v2/Users/:id',
       'GET /scim/v2/Users', 'DELETE /scim/v2/Users/:id', 'GET /scim/v2/Groups', 'POST /integrations/esign/envelopes', 'GET /integrations/esign/envelopes',
       'GET /integrations/esign/envelopes/:id', 'POST /integrations/esign/envelopes/:id/send', 'POST /integrations/esign/callback', 'POST /integrations/sync/:kind/webhook',
       'GET /releases', 'GET /releases/hub', 'POST /releases', 'PUT /releases/:id', 'POST /releases/:id/items', 'GET /settings/dashboard/forecast-window',
@@ -564,6 +565,10 @@ describe('hybrid mode list', () => {
       'GET /pmo/stage-gates/decision-rights', 'GET /pmo/stage-gates/decisions', 'GET /pmo/stage-gates/maturity', 'GET /pmo/stage-gates/settings',
       'GET /pmo/stage-gates/state', 'POST /pmo/stage-gates/decisions', 'POST /pmo/stage-gates/definitions', 'POST /pmo/stage-gates/maturity/assessments',
       'PUT /pmo/stage-gates/settings/maturity',
+      'GET /pmo-reports/metrics', 'GET /pmo-reports/metrics/:x', 'PUT /pmo-reports/metrics/:x', 'DELETE /pmo-reports/metrics/:x',
+      'GET /pmo-reports/metrics/:x/value', 'GET /pmo-reports/metrics/:x/drill', 'GET /pmo-reports/portfolio', 'GET /pmo-reports/settings',
+      'PUT /pmo-reports/settings', 'GET /pmo-reports/schedules', 'PUT /pmo-reports/schedules', 'DELETE /pmo-reports/schedules/:x',
+      'POST /pmo-reports/schedules/:x/run', 'GET /pmo-reports/runs', 'GET /pmo-reports/runs/:x', 'GET /bi/odata/$metadata',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

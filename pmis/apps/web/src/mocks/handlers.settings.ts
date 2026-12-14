@@ -246,6 +246,21 @@ const regItems: RegItem[] = regSeed();
 export const resetRegItems = () => { regItems.splice(0, regItems.length, ...regSeed()); };
 const regBody = () => ({ items: regItems, version: 1, total: regItems.length, no_screen: 0, unverified: 0 });
 const scOwner = (scope: string, project?: string | null, user?: string | null, device?: string | null) => (scope === 'project' ? project || null : scope === 'user' ? user || null : scope === 'device' ? device || null : null);
+/** PMO-13 (decision PMO-D01): the PMO type, starting in controlling, with the governance of each type. */
+const PMO_TYPE_VALUES = ['supportive', 'controlling', 'directive', 'strategic'];
+type PmoType = 'supportive' | 'controlling' | 'directive' | 'strategic';
+const PMO_TYPE_GOV: Record<PmoType, { type: PmoType; approval_routing: string; compliance_mandatory: boolean; direct_management: boolean; decision_rights: string; gates_features: boolean; gates_settings: boolean }> = {
+  supportive: { type: 'supportive', approval_routing: 'project', compliance_mandatory: false, direct_management: false, decision_rights: 'project', gates_features: false, gates_settings: false },
+  controlling: { type: 'controlling', approval_routing: 'pmo_approval', compliance_mandatory: true, direct_management: false, decision_rights: 'pmo', gates_features: false, gates_settings: false },
+  directive: { type: 'directive', approval_routing: 'pmo_decides', compliance_mandatory: true, direct_management: true, decision_rights: 'pmo', gates_features: false, gates_settings: false },
+  strategic: { type: 'strategic', approval_routing: 'portfolio_board', compliance_mandatory: true, direct_management: false, decision_rights: 'portfolio_board', gates_features: false, gates_settings: false },
+};
+let pmoTypeState: { type: PmoType; version: number; source: 'global' | 'default' } = { type: 'controlling', version: 0, source: 'default' };
+let pmoLimitsState = { version: 0, enabled: false,
+  financial_delegation: { enabled: false, currency: 'LYD', bands: { project_manager: 0, programme_manager: 0, pmo: 0, portfolio_board: 0 }, require_second_approver_above: null as number | null },
+  tolerances: { enabled: false, cost_pct: 10, schedule_days: 30, scope_pct: 5, benefit_pct: 10, escalate_to: 'pmo' },
+  risk: { enabled: false, appetite: 'low', max_single_exposure: 0, reserve_pct: 0, reserve_release_requires: 'pmo' } };
+const pmoTypeView = () => ({ type: pmoTypeState.type, governance: PMO_TYPE_GOV[pmoTypeState.type], source: pmoTypeState.source, types: PMO_TYPE_VALUES.map((v) => PMO_TYPE_GOV[v as PmoType]), can_edit: isAdmin(), governance_limits: pmoLimitsState });
 const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employee_id: e });
 const me = () => ref(viewer()!.employee_id!);
 const day = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -810,18 +825,12 @@ const wxDays = (i: number) => Array.from({ length: wxState.days }, (_, k) => {
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
 let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
 const csView = () => ({ ...csState });
+/** N-140 Ask (migration 3210, contract 0.15.3210): off by default; the door needs If-Match and a reason, like the API. */
+let askState = { version: 0, enabled: false, tier: 'deterministic' as 'deterministic' | 'local_model', audit_all: true, confirm_query: true, max_question_chars: 2000, daily_questions_per_user: 100, require_citations: true, answer_language: 'auto' as 'auto' | 'ar' | 'en', extensions: { multi_step: { enabled: false, max_steps: 5, pause_after_steps: 0, require_confirm_before_write: true }, compare: { enabled: false, max_items: 4, allow_export: true, delta_threshold_pct: 0 }, report_from_chat: { enabled: false, formats: ['markdown'] as ('markdown' | 'text')[] }, convert: { enabled: false, targets: ['task', 'issue', 'decision'] as ('task' | 'issue' | 'decision')[], duplicate_check: true, default_due_days: 7 }, glossary: { enabled: false, version: 1, custom_terms: [] as { term: string; ar: string; en: string; synonyms?: string[] }[] }, save_share: { enabled: false, allow_share: false, allow_external_share: false, retention_days: 90, share_expiry_days: 30, max_shares_per_chat: 20 }, research: { enabled: false, max_subquestions: 5, require_sources: true, allow_external: false, max_sources: 20 }, writing: { enabled: false, modes: ['draft', 'rewrite', 'summarize', 'translate'] as ('draft' | 'rewrite' | 'summarize' | 'translate')[], max_chars: 20000 }, voice: { enabled: false, input: true, output: true } }, experience: { header: true, command_palette: true, contextual: true, connect: true, reports: true, records: true, tables: true, centres: true, mobile_entry: true, quick_actions: true, feedback: true }, updated_at: null as string | null };
+const askPublic = () => ({ enabled: askState.enabled, tier: askState.tier, confirm_query: askState.confirm_query, max_question_chars: askState.max_question_chars, daily_questions_per_user: askState.daily_questions_per_user, require_citations: askState.require_citations, answer_language: askState.answer_language, extensions: askState.extensions, experience: askState.experience });
+const askView = () => ({ ...askPublic(), audit_all: askState.audit_all, updated_at: askState.updated_at, updated_by: null, version: askState.version, can_edit: isAdmin() });
 let fmState = { version: 0, method: 'mean', updated_at: null as string | null, updated_by: null as null };
 const fmView = () => ({ ...fmState });
-/** The PMO type (PMO-01 reads PMO-13 #3865: GET/PUT /settings/pmo-type). The type starts in controlling; the governance table is #3865's pmo_governance, field for field. */
-type PmoTypeName = 'supportive' | 'controlling' | 'directive' | 'strategic';
-const PMO_GOVERNANCE: Record<PmoTypeName, { type: PmoTypeName; approval_routing: string; compliance_mandatory: boolean; direct_management: boolean; decision_rights: string; gates_features: boolean; gates_settings: boolean }> = {
-  supportive: { type: 'supportive', approval_routing: 'project', compliance_mandatory: false, direct_management: false, decision_rights: 'project', gates_features: false, gates_settings: false },
-  controlling: { type: 'controlling', approval_routing: 'pmo_approval', compliance_mandatory: true, direct_management: false, decision_rights: 'pmo', gates_features: false, gates_settings: false },
-  directive: { type: 'directive', approval_routing: 'pmo_decides', compliance_mandatory: true, direct_management: true, decision_rights: 'pmo', gates_features: false, gates_settings: false },
-  strategic: { type: 'strategic', approval_routing: 'portfolio_board', compliance_mandatory: true, direct_management: false, decision_rights: 'portfolio_board', gates_features: false, gates_settings: false },
-};
-let pmoTypeState = { type: 'controlling' as PmoTypeName, source: 'default' as 'global' | 'default' };
-const pmoTypeView = () => ({ type: pmoTypeState.type, governance: PMO_GOVERNANCE[pmoTypeState.type], source: pmoTypeState.source, types: (Object.keys(PMO_GOVERNANCE) as PmoTypeName[]).map((k) => PMO_GOVERNANCE[k]), can_edit: isAdmin() });
 /** The portfolio rollup (PMO-01, reusing the portfolio layer of #1938/#1945/#2488/#3488/#3096): the setting dashboard.portfolio, off until an admin saves it on; the rollup is the two demo projects below, whose best/worst sites are real mock site codes (TR101, BG105, TR108, TR115). */
 const portfolioSettingsView = () => ({ ...portfolioState });
 /** Exception-first settings (dashboard.portfolio_exceptions): same audited pattern as dashboard.portfolio — admin PUT, reason, If-Match version, updated_at/updated_by. Defaults match PMO_EXCEPTION_DEFAULTS in api/pmo.ts. */
@@ -1546,17 +1555,6 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     ragState = { version: ragState.version + 1, saved, updated_at: new Date().toISOString() };
     return HttpResponse.json(ragView(), tag(ragState.version));
-  }),
-  // ------------------------------------------------------------------ PMO type (PMO-01 reads PMO-13 #3865: GET/PUT /settings/pmo-type)
-  http.get(`${B}/settings/pmo-type`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoTypeView()); }),
-  http.put(`${B}/settings/pmo-type`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { type?: string; reason?: string };
-    const r = reasonErr(b.reason); if (r) return r;
-    if (b.type !== 'supportive' && b.type !== 'controlling' && b.type !== 'directive' && b.type !== 'strategic') return fields({ path: '/type', code: 'invalid' });
-    const previous = pmoTypeState.type;
-    pmoTypeState = { type: b.type, source: 'global' };
-    return HttpResponse.json({ type: pmoTypeState.type, governance: PMO_GOVERNANCE[pmoTypeState.type], previous_type: previous, source: 'global' });
   }),
   // ------------------------------------------------------------------ portfolio rollup (PMO-01, reusing #1938/#1945/#2488/#3488/#3096)
   http.get(`${B}/settings/dashboard/portfolio`, () => { const g = guard(); if (g) return g; return HttpResponse.json(portfolioSettingsView(), tag(portfolioState.version)); }),
@@ -3004,6 +3002,23 @@ export const settingsHandlers = [
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (item && b.scope === 'global') { item.current_value = item.default; item.is_set = false; item.value_version = 0; }
     return HttpResponse.json({ key: b.key, scope: b.scope, deleted: true });
+  }),
+  // ------------------------------------------------------------------ PMO type (PMO-13, decision PMO-D01)
+  http.get(`${B}/settings/pmo-type`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json(pmoTypeView());
+  }),
+  http.put(`${B}/settings/pmo-type`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string; type?: string; governance_limits?: Partial<typeof pmoLimitsState> };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!PMO_TYPE_VALUES.includes(b.type ?? '')) errs.push({ path: '/type', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const prev = pmoTypeState.type;
+    pmoTypeState = { type: b.type as PmoType, version: pmoTypeState.version + 1, source: 'global' };
+    if (b.governance_limits) pmoLimitsState = { ...pmoLimitsState, ...b.governance_limits, version: pmoLimitsState.version + 1 };
+    return HttpResponse.json({ type: pmoTypeState.type, governance: PMO_TYPE_GOV[pmoTypeState.type], previous_type: prev, source: 'global', governance_limits: pmoLimitsState });
   }),
   // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
   // ------------------------------------------------------------------ Connect Mobile full settings contract (contract 0.15.9732)
@@ -4588,6 +4603,108 @@ export const settingsHandlers = [
     const r = reasonErr((await body<{ reason?: string }>(request)).reason); if (r) return r;
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
+  }),
+  // ------------------------------------------------------------------ N-140 Ask (migration 3210, contract 0.15.3210): the guarded ask.features, off by default
+  http.get(`${B}/ask/features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(askPublic()); }),
+  http.post(`${B}/ask`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
+    const b = (await request.json()) as { question?: string; confirmed?: { screen: string; filter: unknown; note?: string } };
+    const q = (b.question ?? '').trim();
+    if (q.length < 2) return fields({ path: '/question', code: 'too_short' });
+    if (q.length > askState.max_question_chars) return fields({ path: '/question', code: 'too_long' });
+    const bundle = (engine: string, narrative: string | null) => ({
+      narrative,
+      table: engine === 'search' ? { columns: ['group', 'title', 'href'], rows: [['site', 'GM117', '/sites/00000000-0000-4000-8000-000000000117']] } : null,
+      chart: engine === 'digest' ? { kind: 'bar', series: [{ label: 'Weekly status missing', value: 2 }] } : null,
+      query_plan: { engine, understood: q, filters: {}, selection_count: 0, surface: null, screen: null, period: null, requires_confirmation: false, steps: ['understand', 'execute_as_caller', 'cite_sources'] },
+      preview: { kind: 'answer', requires_confirmation: false },
+      quick_actions: [
+        { key: 'compare_period', label_en: 'Compare with last period', label_ar: 'قارن بالفترة الماضية', kind: 'follow_up', question: 'what about last period?' },
+        { key: 'digest', label_en: 'What happened this week', label_ar: 'ماذا حدث هذا الأسبوع', kind: 'follow_up', question: 'what happened this week' },
+      ],
+      followups: [],
+      context: (b as { context?: unknown }).context ?? null,
+      state: { engine, term: null, period: null, filters: {}, selection_count: 0, surface: null },
+    });
+    if (/^(how many|count|كم|عدد)\??$/i.test(q))
+      return HttpResponse.json({
+        engine: 'clarification', resolved: { engine: 'clarification' }, confirm_query: askState.confirm_query,
+        clarification: { needed: true, reason: 'count_without_object', options: [
+          { key: 'sites', label_en: 'Sites', label_ar: 'المواقع', question: 'how many sites' },
+          { key: 'kpi', label_en: 'Indicators', label_ar: 'المؤشرات', question: 'progress this week' },
+        ] },
+        ...bundle('clarification', null),
+      });
+    // 3230: the anomaly digest (the caller's own alert-rule notifications, grouped; flags from the strip)
+    if (/digest|summary|what happened|ملخص|موجز/i.test(q))
+      return HttpResponse.json({
+        engine: 'digest', resolved: { engine: 'digest', days: 7 }, confirm_query: askState.confirm_query,
+        digest: { days: 7, total: 2, items: [{ title: 'Weekly status missing', fires: 2, last_fired_at: new Date().toISOString(), link: '/dashboard' }] },
+        checks: [], hints: ['checks_clear'], text: 'Alerts in the last 7 days: 2.', ...bundle('digest', 'Alerts in the last 7 days: 2.'),
+      });
+    // 3220: the local-model tier - a generated query waits for the caller to echo it back as `confirmed`
+    if (askState.tier === 'local_model') {
+      if (b.confirmed)
+        return HttpResponse.json({
+          engine: 'model', resolved: { engine: 'model', screen: b.confirmed.screen, note: b.confirmed.note ?? null }, confirm_query: askState.confirm_query,
+          count: { screen: 'sites', total: 3, sample: [{ title: 'GM117 - GM117 Tripoli', href: '/sites/00000000-0000-4000-8000-000000000117' }] },
+          links: [{ key: 'sites', href: '/sites' }], text: 'Matching sites: 3.', ...bundle('model', 'Matching sites: 3.'),
+        });
+      return HttpResponse.json({
+        engine: 'model', resolved: { engine: 'model', screen: 'sites', note: 'Sites in progress' }, confirm_query: true, pending: true,
+        generated: { screen: 'sites', filter: { op: 'and', items: [{ field: 'overall_status', operator: 'is', value: 'in_progress' }] }, note: 'Sites in progress' },
+      });
+    }
+    return HttpResponse.json({
+      engine: 'search', resolved: { term: q }, confirm_query: askState.confirm_query,
+      groups: [{ type: 'site', total: 1, items: [{ title: 'GM117', subtitle: 'Tripoli', href: '/sites/00000000-0000-4000-8000-000000000117' }] }],
+      links: [{ key: 'dashboard', href: '/dashboard' }], text: 'GM117', ...bundle('search', 'GM117'),
+    });
+  }),
+  http.post(`${B}/ask/extensions`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
+    const b = (await request.json()) as { action?: string; mode?: string; text?: string; rating?: string; target?: string };
+    if (b.action === 'feedback') return HttpResponse.json({ action: 'feedback', recorded: true });
+    const ext = askState.extensions as unknown as Record<string, { enabled?: boolean }>;
+    if (!ext[b.action ?? '']?.enabled) return problem(403, 'action_forbidden', 'Extension is off');
+    if (b.action === 'writing') return HttpResponse.json({ action: 'writing', mode: b.mode ?? 'draft', status: 'draft', draft: b.text ?? '', is_draft: true });
+    if (b.action === 'report_from_chat') return HttpResponse.json({ action: 'report_from_chat', format: 'markdown', report: '# Ask report' });
+    if (b.action === 'convert') return HttpResponse.json({ action: 'convert', proposal: { target: b.target ?? 'task' }, wiring: { status: 'proposal_only', door: null } });
+    if (b.action === 'save_share') return HttpResponse.json({ action: 'save_share', op: 'save', saved: { id: '00000000-0000-4000-8000-000000000901', shared: false } });
+    return HttpResponse.json({ action: b.action });
+  }),
+  http.get(`${B}/ask/shared/:token`, () => {
+    const g = guard(); if (g) return g;
+    return problem(404, 'not_found', 'This shared Ask chat does not exist, has expired, or is not shared with you.');
+  }),
+  http.get(`${B}/settings/ask-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(askView(), tag(askState.version)); }),
+  http.put(`${B}/settings/ask-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, askState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; tier?: string; audit_all?: boolean; confirm_query?: boolean; max_question_chars?: number; daily_questions_per_user?: number; require_citations?: boolean; answer_language?: 'auto' | 'ar' | 'en'; extensions?: typeof askState.extensions; experience?: typeof askState.experience; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (b.tier !== undefined && b.tier !== 'deterministic' && b.tier !== 'local_model') errs.push({ path: '/tier', code: 'invalid' });
+    // 3240: local_model runs through AI only; no Ask-side endpoint is required or stored.
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    askState = {
+      version: askState.version + 1,
+      enabled: b.enabled ?? askState.enabled,
+      tier: (b.tier ?? askState.tier) as 'deterministic' | 'local_model',
+      audit_all: b.audit_all ?? askState.audit_all,
+      confirm_query: b.confirm_query ?? askState.confirm_query,
+      extensions: b.extensions ?? askState.extensions,
+      experience: b.experience ?? askState.experience,
+      max_question_chars: b.max_question_chars ?? askState.max_question_chars,
+      daily_questions_per_user: b.daily_questions_per_user ?? askState.daily_questions_per_user,
+      require_citations: b.require_citations ?? askState.require_citations,
+      answer_language: b.answer_language ?? askState.answer_language,
+      updated_at: new Date().toISOString(),
+    };
+    return HttpResponse.json(askView(), tag(askState.version));
   }),
 ];
 

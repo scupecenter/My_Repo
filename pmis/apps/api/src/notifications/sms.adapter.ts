@@ -16,20 +16,27 @@
  * provider's own per-message status is mapped the same way for `vonage` (throttled / internal / quota errors retry).
  *
  * Where this plugs in: the adapter implements the provider-adapter interface of the central channel registry
- * (open PR #3881, `notifications/channel-registry.ts`) and is registered there with `registerSmsAdapter`. It also
- * replaces the Twilio-only adapter of open PR #2819 (`integrations/channels.ts`) at merge time: the worker then
- * passes the full channel config (provider included) instead of `{ sender }` only, and the settings door calls
- * `validateSmsConfig` for `sms` in addition to the key-shape check. The two small helpers below (`classify`,
- * `postSmsJson`) duplicate the registry's `classify`/`postJson` on purpose, so this file compiles on main before
- * #3881 merges; the merge keeps the registry copy and deletes the local one. The template rendering
- * (`renderSmsText`) likewise mirrors the registry's `renderMessage` with the SMS limit of 480 characters.
+ * (`notifications/channel-registry.ts`, #3881) and is the one SMS adapter of `integrations/channels.ts`
+ * (`createAdapters`), registered into the registry at startup. The worker passes the full channel config
+ * (provider included) and the settings door calls `validateSmsConfig`/`validateSmsSecret` for `sms`.
+ * Answer mapping, the POST helper and template rendering are the registry's (`classify`, `postJson`,
+ * `renderMessage`); the `*Sms*` names below are thin aliases kept for this module's tests.
  *
- * The table and the settings doors come from #2819 (migration 4038, `outbound_channels`); the provider choice
- * itself needs migration 9650 in this PR, which widens the provider check of that table to
- * ('default', 'twilio', 'vonage') and the save door to accept a provider per channel. Merge order: #2819, then
- * #3881, then this PR. The quiet-time hold is not decided here: the worker claim (`outbound_claim_channels`,
+ * The table and the settings doors come from #2819 (migration 4038, `outbound_channels`); migration 9650
+ * widens the provider check of that table to ('default', 'twilio', 'vonage') and the save door to accept a
+ * provider per channel. The quiet-time hold is not decided here: the worker claim (`outbound_claim_channels`,
  * 4038) holds a delivery whose person is in quiet time, so the adapter never sees a held delivery.
  */
+import {
+  classify,
+  postJson,
+  renderMessage,
+  type ChannelConfig,
+  type FetchLike,
+  type ProviderAdapter,
+  type SendInput,
+  type SendResult,
+} from "./channel-registry";
 export type SmsProvider = "default" | "twilio" | "vonage";
 export const SMS_PROVIDERS: readonly SmsProvider[] = ["twilio", "vonage"];
 export const SMS_CHANNEL = "sms" as const;
@@ -41,45 +48,16 @@ export const SMS_DEFAULT_TEMPLATE = "{title}\n{link}";
 export const SMS_TEMPLATE_PLACEHOLDERS = ["title", "event", "link", "at"] as const;
 
 /** The channel config as the registry passes it (provider, sender, templates, retry). */
-export interface SmsChannelConfig {
-  provider: string;
-  sender: string;
-  templates: Record<string, string>;
-  max_attempts: number;
-  backoff_minutes: number[];
-}
+export type SmsChannelConfig = ChannelConfig;
 
-export interface SmsSendInput {
-  /** the recipient number in international form */
-  to: string;
-  text: string;
-  /** the delivery id, usable as an idempotency key by a provider that supports one */
-  key: string;
-}
+export type SmsSendInput = SendInput;
 
-export interface SmsSendResult {
-  ok: boolean;
-  /** the message id the provider gave */
-  id?: string;
-  /** false for a permanent answer (a wrong key or number): the delivery ends dead at once */
-  retry: boolean;
-  http?: number;
-  error?: string;
-}
+export type SmsSendResult = SendResult;
 
-/** The provider-adapter shape of the central registry (channel-registry.ts of #3881). */
-export interface SmsProviderAdapter {
-  readonly channel: "sms";
-  readonly maxText: number;
-  validate(cfg: SmsChannelConfig): string | null;
-  validateSecret(secret: string): string | null;
-  send(m: SmsSendInput, cfg: SmsChannelConfig, secret: string): Promise<SmsSendResult>;
-}
+/** The provider-adapter shape of the central registry (channel-registry.ts). */
+export type SmsProviderAdapter = ProviderAdapter;
 
-export type SmsFetchLike = (
-  url: string,
-  init: { method: string; headers: Record<string, string>; body: string; redirect: "manual"; signal: AbortSignal },
-) => Promise<{ status: number; json(): Promise<unknown> }>;
+export type SmsFetchLike = FetchLike;
 
 export const SMS_ADAPTER_TIMEOUT_MS = 10_000;
 
@@ -92,34 +70,11 @@ export const SMS_CHANNEL_DEFAULTS: SmsChannelConfig = {
   backoff_minutes: [1, 5, 30],
 };
 
-/** 2xx ok; 408, 429 and 5xx are tried again; any other answer is permanent. */
-export function classifySms(status: number): { ok: boolean; retry: boolean } {
-  if (status >= 200 && status < 300) return { ok: true, retry: false };
-  return { ok: false, retry: status === 408 || status === 429 || status >= 500 };
-}
+/** 2xx ok; 408, 429 and 5xx are tried again; any other answer is permanent (the registry mapping). */
+export const classifySms = classify;
 
-/** One POST over fetch: https only, a host fixed per adapter, no redirects, 10 s timeout, the key never in an error text. */
-export async function postSmsJson(
-  fetchFn: SmsFetchLike,
-  url: string,
-  headers: Record<string, string>,
-  body: string,
-): Promise<{ http: number; json: Record<string, unknown> } | { error: string }> {
-  if (!url.startsWith("https://")) return { error: "https only" };
-  try {
-    const res = await fetchFn(url, { method: "POST", headers, body, redirect: "manual", signal: AbortSignal.timeout(SMS_ADAPTER_TIMEOUT_MS) });
-    let json: Record<string, unknown> = {};
-    try {
-      const j = await res.json();
-      if (j && typeof j === "object") json = j as Record<string, unknown>;
-    } catch {
-      json = {};
-    }
-    return { http: res.status, json };
-  } catch (e) {
-    return { error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "request failed" };
-  }
-}
+/** One POST over fetch: https only, a host fixed per adapter, no redirects, 10 s timeout, the key never in an error text (the registry helper). */
+export const postSmsJson = postJson;
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
 const cut = (s: string, n: number): string => (s.length > n ? s.slice(0, n) : s);
@@ -178,31 +133,14 @@ export function validateSmsConfig(cfg: SmsChannelConfig): string | null {
 
 /**
  * The words of the message: the template of the event, else the default of the channel, else the built-in one.
- * No recipient, no body of the notice. Cut to the SMS limit of 480 characters.
+ * No recipient, no body of the notice. Cut to the SMS limit of 480 characters (the registry rendering).
  */
 export function renderSmsText(
   templates: Record<string, unknown> | null | undefined,
   payload: Record<string, unknown>,
   appBaseUrl?: string,
 ): string {
-  const event = typeof payload.event === "string" ? payload.event : "";
-  const pick = (k: string): string | undefined =>
-    typeof templates?.[k] === "string" && (templates[k] as string) ? (templates[k] as string) : undefined;
-  const tpl = pick(event) ?? pick("default") ?? SMS_DEFAULT_TEMPLATE;
-  const title =
-    typeof payload.title === "string" && payload.title
-      ? payload.title
-      : [payload.register_key, event].filter((x) => typeof x === "string" && x).join(": ");
-  const raw = typeof payload.link === "string" ? payload.link : "";
-  const link = raw && raw.startsWith("/") && appBaseUrl ? appBaseUrl.replace(/\/+$/, "") + raw : raw;
-  const at = typeof payload.at === "string" ? payload.at : "";
-  const vals: Record<string, string> = { title, event, link, at };
-  const text = tpl
-    .replace(/\{(title|event|link|at)\}/g, (_m, k: string) => vals[k] ?? "")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  return text.length > SMS_MAX_TEXT ? text.slice(0, SMS_MAX_TEXT - 1) + "…" : text;
+  return renderMessage(templates, payload, appBaseUrl, SMS_MAX_TEXT);
 }
 
 /** Whether the channel can send right now: on and with a key. When this is false the channel is inert — no fetch, no send, no error. */
