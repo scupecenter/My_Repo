@@ -174,7 +174,10 @@ DECLARE def text; anchor text := '''settings'', ''nav_item_catalogue'', ''master
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''pmo_person_rates''' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the configuration keep list anchor was not found'; END IF;
+    IF position(anchor IN def) = 0 THEN
+      anchor := '''settings'',';
+      IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the configuration keep list anchor was not found'; END IF;
+    END IF;
     def := replace(def, anchor, anchor || ' ''pmo_person_rates'',');
     EXECUTE def;
   END IF;
