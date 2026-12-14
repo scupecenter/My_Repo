@@ -54,6 +54,7 @@ describe('Report Center', () => {
     fireEvent.click(screen.getByTestId('rc-join-add'));
     expect(screen.getByTestId('rc-join-active')).toHaveTextContent('site_code = site_code');
     fireEvent.click(screen.getByTestId('rc-view'));
+    await screen.findByTestId('rc-asof');
     fireEvent.click(await screen.findByTestId('rc-mode-table'));
     await waitFor(() => expect(screen.getByTestId('rc-table')).toHaveTextContent('Joined: State'));
     fireEvent.click(screen.getByTestId('rc-join-remove'));
