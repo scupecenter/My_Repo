@@ -4,6 +4,7 @@
 import type { TFunction } from 'i18next';
 
 const EXACT: Record<string, string> = {
+  "Report quality alert": "t_report_quality_alert",
   "A new site was approved": "t_a_new_site_was_approved",
   "Your structure proposal was rejected": "t_your_structure_proposal_was_rejected",
   "Your structure proposal was applied": "t_your_structure_proposal_was_applied",

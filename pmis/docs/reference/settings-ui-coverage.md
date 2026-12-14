@@ -94,3 +94,5 @@ Label undo: ticking or unticking a label in `LabelPicker` toasts what happened w
 - The save bar (`SettingsSaveBar`) lists every dirty Settings page and saves through each page's own `onSave`. The two dirty-only pages above (ExpiryRadar, WarehouseLots) are shown as "cannot be saved from here". The Security tab keeps its own controls and never gets the bar.
 - Every Settings page's Save button carries `data-sui-save`, hidden while the save bar is on screen (CSS rule in `styles/settingsUi.css`).
 - The star toggle (`settings-star`) on every section stores the starred sections in the person's server draft `form.viewpref.settings-stars` (max 12).
+
+- `ReportCatalogueSettings.tsx` — registered with onSave (report catalogue settings).

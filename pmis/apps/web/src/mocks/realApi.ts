@@ -1438,6 +1438,9 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/reports/ready/:key/run'],
   // Contract 0.15.11710: advanced settings, comparison, custom packs, performance.
   ['get', '/reports/advanced/settings'],
+  ['get', '/reports/quality'],
+  ['post', '/reports/cache/invalidate'],
+  ['post', '/reports/ready/:key/consistency-check'],
   ['put', '/reports/advanced/settings'],
   ['post', '/reports/ready/:key/compare'],
   ['get', '/reports/packs'],

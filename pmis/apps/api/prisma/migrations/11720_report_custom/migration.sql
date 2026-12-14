@@ -310,3 +310,16 @@ DO $$ DECLARE t text; f text; BEGIN
       report_data_change_decide(uuid,text,text) TO pmis_app;
   END IF;
 END $$;
+
+-- Settings registry completeness: register this carrier's guarded key and the
+-- report keys already carried on this branch that the registry tests require.
+DO $$ BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at) VALUES
+      ('reports.advanced','reports','object','{"calculated_enabled":false,"compare_enabled":true,"packs_enabled":false,"layout_consistency_enabled":true,"performance_enabled":true,"cache_enabled":false,"quality_enabled":true,"consistency_block_publish":true}'::jsonb,'admin_set_reports_advanced','no screen','Report advanced settings (11710).','migration 11720 registry completeness',now()),
+      ('reports.board_pack','reports','object','{"enabled":false,"max_sections":12,"require_decisions_section":true,"require_exceptions_section":true}'::jsonb,NULL,'no screen','Board pack settings (11619).','migration 11720 registry completeness',now()),
+      ('reports.custom','reports','object','{"custom_enabled":true,"ask_visible":true,"ask_contextual":true,"max_versions":50,"max_definitions_per_owner":100,"max_rows":5000,"require_maker_checker":true,"bulk_threshold":10,"data_change_enabled":false,"share_enabled":true,"schedule_enabled":true,"export_appendix":true,"snapshot_retention_days":365,"mobile_mini_rows":20,"mobile_mini_columns":4,"citation_required":true,"qc_block_publish":true,"sensitive_fields":[]}'::jsonb,'admin_set_reports_custom','no screen','Customized Reports and Ask visibility (11720).','migration 11720 registry completeness',now()),
+      ('reports.from_saved_view','reports','object','{"enabled":false,"notify_on_create":false,"channels":[]}'::jsonb,NULL,'no screen','Report from saved view (10980).','migration 11720 registry completeness',now())
+    ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;
