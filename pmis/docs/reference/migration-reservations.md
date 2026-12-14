@@ -180,6 +180,8 @@ registry/tree mismatches all fail).
 | 11712 | report_calendar_subscriptions | main |
 | 11720 | pmo_governance_wiring | #3916 |
 | 11986 | ask_additions | main |
+| 11987 | api_perf_measurement | main |
+| 12041 | ai48_foundation_persisted | main |
 | 12075 | plc_surfaces15_persisted | #3916 |
 | 12080 | plc_foundation28_persisted | #3916 |
 | 12081 | plc32_persisted | #3916 |
@@ -217,3 +219,5 @@ by pull requests outside that set are not recorded here yet rather than
 recording a partial inventory as complete; the CI check still prevents
 any such collision from merging, because a migration whose number is
 reserved above for a different name, or that has no reservation row, fails.
+
+| 12084 | perf57_measure_persisted | main |
