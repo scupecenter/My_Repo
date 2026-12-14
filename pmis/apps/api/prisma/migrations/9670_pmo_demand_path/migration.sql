@@ -121,6 +121,19 @@ BEGIN
   EXECUTE 'GRANT SELECT, DELETE ON public.pmo_demand_project_queue TO pmis_reset_owner';
 END $$;
 
+
+-- Row security for the exactly-one link and its queue, stated explicitly per table (the same
+-- definer-only pattern as the neighbouring demand tables above: RLS enabled and forced, the
+-- seed-write policy, no app-role access; the SECURITY DEFINER functions are the only doors).
+ALTER TABLE public.pmo_demand_projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pmo_demand_projects FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_seed_write ON public.pmo_demand_projects;
+CREATE POLICY rls_seed_write ON public.pmo_demand_projects FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+ALTER TABLE public.pmo_demand_project_queue ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pmo_demand_project_queue FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_seed_write ON public.pmo_demand_project_queue;
+CREATE POLICY rls_seed_write ON public.pmo_demand_project_queue FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+
 -- The minimum weighted score an acceptance needs (item 2f; the enforcement trigger is migration 9675).
 -- Default 3.00 out of 5; 0 disables the minimum (a score is still required to accept). A stored value
 -- that cannot be read is never allowed to break an accept: it reads as the default.
