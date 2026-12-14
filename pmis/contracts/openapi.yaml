@@ -4,13 +4,13 @@ info:
   version: 0.15.11986
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9920 (2026-12-12): engine F state/approval + time/scheduler/calendar/locks (migration 9920, mirror `db/sql/9920_engine_f_state_time_locks.sql`). Additive, off by default: `GET`/`PUT /approval-engine`, `GET /approval-engine/decisions`, `GET /approval-engine/inbox`, `POST /approval-engine/escalation-tick`; scheduler codes task_due/pmo_ticks/client_setup_overdue/pmo_report_schedules/ext_sync/jira_sync/approval_escalation registered once. `GET /approval-engine` needs `settings` view (it carries the separation-of-duties configuration); `escalate_workdays` (1-365, default 3) is editable in the same state; unknown separation-of-duties scopes are refused 422. Decision bodies that separation of duties guards (task/register review and approve, site-draft decide) accept `break_glass_reason` (10-1000) and answer 403 `self_approval_forbidden` for the creator/submitter without an allowed break-glass reason and step-up.
     - 0.15.9949 (2026-12-14): offline conflict inbox completion (migration 9949, mirror `db/sql/9949_offline_conflict_inbox.sql`). Additive, off by default: `UiFieldPwa` gains optional `conflict_enabled`, `conflict_auto_merge`, `conflict_manual_fields`, `conflict_attachment_fields`, `conflict_keep_both`, `conflict_notify_owner`, `conflict_max_retries`, `conflict_backoff_base_seconds`, `conflict_backoff_cap_seconds` (Settings > Screens > Field mode). While `conflict_enabled` is off the Field queue offers no conflict resolution and nothing is overwritten; while on, per-field keep-mine/keep-server/merge rebases onto the current server version with the resolution audit and owner-notify flag in the queued edit. No new path, permission, role or grant.
     - 0.15.9942 (2026-12-14): the Data quality trends settings key registered in the central registry (migration 9942, mirror `db/sql/9942_data_quality_trends_registry.sql`). Additive, no new path. `data_quality.trends` (seeded by migration 10521, which replays before 9639 creates `settings_registry`, so the declaration lives here after 9640) is declared once with its exact seed default (freshness off, 30 days, thresholds empty, warn at 80%, weekly summary, notify off, 365-day snapshot retention), global scope, owner door `admin_set_data_quality_trends`, its Data quality screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty. No default changes; admin-set values are untouched. No permission, role or grant change.
     - 0.15.10948 (2026-12-13): Site ESG and asset lifecycle (migration 10948, mirror `db/sql/10948_site_esg_asset_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`site.esg_asset`): site ESG assessments with CO2e and score, and asset lifecycle with warranty and maintenance due flags. New paths `GET`/`PUT /site-esg-asset/settings` (the pack settings; save needs `contract_lifecycle` edit plus `admin.settings` edit in SQL, a reason, and is audited), `GET /site-esg-asset` (settings plus assessments and assets; 404 `not_found` while the pack is off), `GET /site-esg-asset/esg` (the ESG picture, optional `period`), `GET /site-esg-asset/assets` (the warranty/maintenance picture) and `POST /site-esg-asset/{kind}` (kind `site_esg_assessment` or `asset_lifecycle`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships through its site; an unresolvable site reference is visible only to a System Admin. Settings are edited in Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle, and the records are shown and added on the contract lifecycle page.
     - 0.15.9927 (2026-12-12): Construction pack (migration 9927, mirror `db/sql/9927_construction_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`construction.pack`): delay recovery, claims, extension-of-time notices with deadlines, HSE safety with LTIFR, and final account with handover checklist. New paths `GET`/`PUT /construction/settings` (the pack settings; save needs `admin.settings` edit, a reason, and is audited), `GET /construction` (settings plus delay recovery, claims, EOT notices, HSE events and final accounts; 404 `not_found` while the pack is off), `GET /construction/deadlines` (overdue notices, responses, recovery and HSE actions, final accounts due, LTIFR against target) and `POST /construction/{kind}` (kind `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Settings are edited in Settings > Screens > Contract lifecycle > Construction pack. Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin.
     - 0.15.9636 (2026-12-11, PMO-12): the contract lifecycle (migration 9636, mirror `db/sql/9636_pmo_contract_lifecycle.sql`). Additive. `ui.features` gains the section `contract_lifecycle` (`UiContractLifecycle`: enabled, expiry and renewal warning days, the critical window, the default currency, the amendment approval levels, reason required; Settings > Screens > Contract lifecycle — while `enabled` is off every contract lifecycle door answers 403 `module_forbidden`) (PMO type owned solely by #3865; no copy here). A stored value without a section takes the seed.
     - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
-    - 0.15.9920 (2026-12-12): engine F state/approval + time/scheduler/calendar/locks (migration 9920, mirror `db/sql/9920_engine_f_state_time_locks.sql`). Additive, off by default: `GET`/`PUT /approval-engine`, `GET /approval-engine/decisions`, `GET /approval-engine/inbox`, `POST /approval-engine/escalation-tick`; scheduler codes task_due/pmo_ticks/client_setup_overdue/pmo_report_schedules/ext_sync/jira_sync/approval_escalation registered once. `GET /approval-engine` needs `settings` view (it carries the separation-of-duties configuration); `escalate_workdays` (1-365, default 3) is editable in the same state; unknown separation-of-duties scopes are refused 422. Decision bodies that separation of duties guards (task/register review and approve, site-draft decide) accept `break_glass_reason` (10-1000) and answer 403 `self_approval_forbidden` for the creator/submitter without an allowed break-glass reason and step-up.
     - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change. AI platform layer (AI-01/AI-02/AI-12/SYS/SEC, same migration): ai.reader.platform settings (hierarchy, multi-level emergency stop, classification/no-training/residency, citations, orchestrator/tool registry/semantic layer, drift/incidents, SEC controls; all off by default) behind GET/PUT /settings/ai/platform and POST /settings/ai/platform/simulate; list/open/aggregate also return citation and query_plan for every number.
     - 0.15.9940 (2026-12-14): the data quality settings keys (`data_quality.trends` from migration 10521, `data_quality.anomaly` from migration 10522) registered in the central registry (migration 9940, mirror `db/sql/9940_data_quality_registry_guard.sql`), so the completeness check stays empty. Additive, both switches stay off by default, no route or shape change.
     - 0.15.9939 (2026-12-14): Ask complete (migration 9939, mirror `db/sql/9939_ask_complete.sql`; Master 8447-8653, carrier #1986). Additive. One Ask experience clearly present on every suitable surface (header button and anchored panel, command palette Ctrl/Cmd+K, Ctrl/Cmd+Shift+K direct, contextual bar on Connect/reports/records/tables/centres, one mobile entry with bottom sheet), governed by the single ask.features settings set including per-surface experience visibility (all on by default once Ask is on). POST /ask accepts a visible context envelope (surface/screen/entity/selection/filters/period/locale), multi-turn history and state, and returns one answer bundle: narrative, table, chart, query/operation plan, preview, quick actions, follow-ups, context, state, and clarification options when the question is ambiguous (nothing executes before clarification). Writing (draft/rewrite/summarize/translate, always a human-reviewed draft) and voice (editable transcript in, read-aloud out) are extensions off by default; answer feedback is audited. The one integration point stays AskService.answerQuestion/answerConnectThread behind the one AiInterface; no parallel answer path and no second Ask settings set. Ask itself stays off by default.
@@ -10482,6 +10482,7 @@ paths:
               properties:
                 actual_start: { type: string, format: date, description: 'Default today (TE MOS date for D6).' }
                 via: { $ref: '#/components/schemas/WorkflowVia' }
+                break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
       responses:
         '200': { $ref: '#/components/responses/TaskTransition' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -29370,7 +29371,7 @@ paths:
       tags: [registers]
       operationId: submitRegisterRecord
       summary: Submit for review (Entry holder)
-      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004).
+      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004). Separation of duties — the record creator approving their own record answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up. Separation of duties — the record creator reviewing their own record answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
       x-db-path: reg_transition_record
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -29401,7 +29402,7 @@ paths:
       tags: [registers]
       operationId: reviewRegisterRecord
       summary: Review (level 2 holder); moves to approval, or finishes at a 2-level register
-      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004). Separation of duties — the record creator reviewing their own record answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
+      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004).
       x-db-path: reg_transition_record
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -29432,7 +29433,7 @@ paths:
       tags: [registers]
       operationId: approveRegisterRecord
       summary: Approve (final level)
-      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004). Separation of duties — the record creator approving their own record answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
+      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004).
       x-step-up: true
       x-db-path: reg_transition_record
       parameters:
@@ -38734,72 +38735,178 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /pmo-reports/metrics/{key}:
+    get:
+      tags: [reports]
       operationId: getPmoMetric
       summary: One metric of the dictionary (0.15.9649)
       description: 0.15.9649. One metric with its definition, formula, inputs and coverage inputs. Unknown key is 404.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      responses:
+        '200':
           description: The metric.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/PmoMetric'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
     put:
+      tags: [reports]
       operationId: putPmoMetric
       summary: Save one metric (0.15.9649)
       description: 0.15.9649. Saves one metric of the dictionary (System Admin, reason, If-Match version, audited as pmo_metric_save). A save that changes nothing is 409.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
         required: true
         content:
           application/json:
             schema: {$ref: '#/components/schemas/PmoMetricInput'}
+      responses:
+        '200':
           description: The dictionary after the save.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDictionary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
     delete:
+      tags: [reports]
       operationId: deletePmoMetric
       summary: Delete one metric (0.15.9649)
       description: 0.15.9649. Deletes one metric of the dictionary (System Admin, reason, If-Match version, audited as pmo_metric_delete). A metric used by a schedule is 409.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
       - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 500}}
+      responses:
+        '200':
           description: The dictionary after the delete.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDictionary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /pmo-reports/metrics/{key}/value:
+    get:
+      tags: [reports]
       operationId: getPmoReportMetricValue
       summary: The value of one metric (0.15.9649)
       description: 0.15.9649. The value of one metric for a region and an as-of date, with its formula, inputs, numerator, denominator and coverage ratio. A weighted indicator shows its formula, inputs and coverage ratio; a direct count matches its drill-down count. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: as_of, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
           description: The value.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/PmoReportMetricValue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-reports/metrics/{key}/drill:
+    get:
+      tags: [reports]
       operationId: getPmoMetricDrill
       summary: The drill-down of one metric (0.15.9649)
       description: 0.15.9649. The records behind one metric, under the same predicates as its value, so the count matches the value of a direct metric. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: as_of, in: query, required: false, schema: {type: string, format: date}}
       - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
           description: The drill-down.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/PmoDrill'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-reports/portfolio:
+    get:
+      tags: [reports]
       operationId: getPmoReportPortfolio
       summary: The portfolio aggregation (0.15.9649)
       description: 0.15.9649. One row per site in scope with progress and planned percentages, and the totals (site count, measured count, coverage ratio, progress, planned, ahead). The region, the as-of date and the row security of the caller are applied before aggregation.
+      parameters:
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: as_of, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
           description: The portfolio.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/PmoReportPortfolio'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-reports/settings:
+    get:
+      tags: [reports]
       operationId: getPmoReportSettings
       summary: The PMO reports setting (0.15.9649)
       description: 0.15.9649. The switch that lets schedules marked unattended run without their owner, the default window and the row cap. Every signed-in user.
+      responses:
+        '200':
           description: The setting.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/PmoReportSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [reports]
       operationId: putPmoReportSettings
       summary: Save the PMO reports setting (0.15.9649)
       description: 0.15.9649. Saves the switch, the default window and the row cap (System Admin, reason, If-Match version, audited as pmo_reports_update). A save that changes nothing is 409.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/PmoReportSettingsInput'}
+      responses:
+        '200':
           description: The setting after the save.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /pmo-reports/schedules:
+    get:
+      tags: [reports]
       operationId: getPmoReportSchedules
       summary: The caller's report schedules (0.15.9649)
       description: 0.15.9649. The caller's own schedules. Opening the schedules also runs the caller's due schedules in that same request.
+      responses:
+        '200':
           description: The schedules.
+          content:
+            application/json:
               schema:
                 type: object
                 required: [items]
@@ -38807,53 +38914,154 @@ paths:
                   items:
                     type: array
                     items: {$ref: '#/components/schemas/PmoReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [reports]
       operationId: putPmoReportSchedule
       summary: Save a report schedule (0.15.9649)
       description: 0.15.9649. Saves one of the caller's own schedules (at most 20 per owner; the dashboard view right and the enabled + scheduled_enabled switches are required). A schedule names one report, at most 20 active metrics, at most one region inside the caller's regions, an optional from/to window, and at most 20 recipients restricted to report readers.
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/PmoReportScheduleInput'}
+      responses:
+        '200':
           description: The schedules after the save.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/PmoReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-reports/schedules/{id}:
+    delete:
+      tags: [reports]
       operationId: deletePmoReportSchedule
       summary: Delete a report schedule (0.15.9649)
       description: 0.15.9649. Deletes one of the caller's own schedules. Another person's schedule is 404.
+      parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
           description: The schedules after the delete.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/PmoReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-reports/schedules/{id}/run:
     post:
+      tags: [reports]
       operationId: runPmoReportSchedule
       summary: Run a report schedule now (0.15.9649)
       description: 0.15.9649. Runs one of the caller's own schedules now, as the owner, and records the run (the dashboard view right and the enabled + scheduled_enabled switches are required). A replay of the same due instant returns the run that is already there.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
           description: The run.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/PmoReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-reports/runs:
+    get:
+      tags: [reports]
       operationId: getPmoReportRuns
       summary: The report runs (0.15.9649)
       description: 0.15.9649. The runs of the caller's own schedules, newest first; a System Admin sees all.
+      responses:
+        '200':
           description: The runs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
                     items: {$ref: '#/components/schemas/PmoReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo-reports/runs/{id}:
+    get:
+      tags: [reports]
       operationId: getPmoReportRun
       summary: One report run (0.15.9649)
       description: 0.15.9649. One run of the caller's own schedules, with the computed snapshot. Another person's run is 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /contract-lifecycle/summary:
+    get:
       tags: [contract-lifecycle]
       operationId: getContractLifecycleSummary
       summary: Contract lifecycle summary by state (0.15.9636)
       description: |
         0.15.9636 (migration 9636). Counts by lifecycle state, live contract value totals per currency, expiring/expired/renewal-due counts and the read-only PMO type, region-scoped to the caller. Needs the contract_lifecycle view grant; while the ui.features contract_lifecycle section is off, answers 403 `module_forbidden`.
+      responses:
+        '200':
           description: The summary.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/ContractLifecycleSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /contract-lifecycle/expiry:
+    get:
+      tags: [contract-lifecycle]
       operationId: getContractLifecycleExpiry
       summary: Contract expiry and renewal alerts (0.15.9636)
+      description: |
         0.15.9636. Live contracts with days to expiry/renewal classified expired/critical/warning/ok against the contract_lifecycle settings windows. Region-scoped; view grant; 403 `module_forbidden` while off.
+      parameters:
       - {name: level, in: query, required: false, schema: {type: string, enum: [all, expired, critical, warning, ok]}}
+      responses:
+        '200':
           description: The expiry alerts with the windows used.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/ContractExpiryAlerts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /contract-lifecycle:
+    get:
+      tags: [contract-lifecycle]
       operationId: listContracts
       summary: List contracts (0.15.9636)
+      description: |
         0.15.9636. Region-scoped contract list with contractor/site names resolved and days to expiry/renewal. View grant; 403 `module_forbidden` while off.
+      parameters:
       - {name: state, in: query, required: false, schema: {$ref: '#/components/schemas/ContractState'}}
       - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
       - {name: contractor_record_id, in: query, required: false, schema: {type: string, format: uuid}}
@@ -38861,31 +39069,98 @@ paths:
       - {name: expiring, in: query, required: false, schema: {type: boolean}}
       - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
       - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0}}
+      responses:
+        '200':
           description: The contracts page.
+          content:
+            application/json:
+              schema:
+                type: object
                 required: [items, total]
+                properties:
+                  items:
+                    type: array
                     items: {$ref: '#/components/schemas/ContractListItem'}
                   total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [contract-lifecycle]
       operationId: createContract
       summary: Create a contract in draft (0.15.9636)
+      description: |
         0.15.9636. Creates a draft contract; the contractor is a contractors-register record, the site must be in the caller's regions (403 otherwise). Needs the contract_lifecycle create grant. Answers the contract detail with an ETag of its version.
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/ContractCreateInput'}
+      responses:
         '201':
           description: The created contract detail.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /contract-lifecycle/{id}:
+    get:
+      tags: [contract-lifecycle]
       operationId: getContract
       summary: One contract with amendments and history (0.15.9636)
+      description: |
         0.15.9636. The contract detail: resolved contractor/site/advance links, amendments, append-only event history and days to expiry/renewal. View grant, region-scoped (404 outside the caller's regions).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
           description: The contract detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [contract-lifecycle]
       operationId: updateContract
       summary: Update a contract (If-Match) (0.15.9636)
+      description: |
         0.15.9636. Partial update under If-Match on the row version (412 on a stale tag). Closed and terminated contracts take no edits at all (422). Needs the edit grant; moving to a site outside the caller's regions answers 403.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/ContractUpdateInput'}
+      responses:
+        '200':
           description: The updated contract detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /contract-lifecycle/{id}/transition:
+    post:
+      tags: [contract-lifecycle]
       operationId: transitionContract
       summary: Move a contract through its lifecycle (0.15.9636)
+      description: |
         0.15.9636. draft -> awarded -> active -> suspended/expired/renewal_pending -> closed/terminated; allowed moves are enforced in the API and by a database trigger (422 otherwise). Awarding stamps the award date when none was given. Needs the edit grant, approve for closure above one approval level.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema:
               type: object
               required: [to_state]
@@ -38894,366 +39169,1068 @@ paths:
                 to_state: {$ref: '#/components/schemas/ContractState'}
                 reason: {type: string, minLength: 3, maxLength: 1000}
                 closure_reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
           description: The contract detail after the move.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /contract-lifecycle/{id}/amendments:
+    post:
+      tags: [contract-lifecycle]
       operationId: addContractAmendment
       summary: Add a contract amendment (0.15.9636)
+      description: |
         0.15.9636. Adds a draft amendment (scope, value, time, parties, renewal or other). Needs the edit grant. Amendment decisions record through the one approval engine (area contract_amendment) once it is merged.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/ContractAmendmentInput'}
+      responses:
+        '201':
           description: The amendment.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/ContractAmendment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /contract-lifecycle/{id}/amendments/{amendmentId}:
+    put:
+      tags: [contract-lifecycle]
       operationId: updateContractAmendment
       summary: Update a draft amendment (0.15.9636)
+      description: |
         0.15.9636. Partial update of a draft amendment; decided amendments do not change. Needs the edit grant.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/ContractAmendmentUpdateInput'}
+      responses:
+        '200':
+          description: The amendment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractAmendment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /contract-lifecycle/{id}/amendments/{amendmentId}/approve:
+    post:
+      tags: [contract-lifecycle]
       operationId: approveContractAmendment
       summary: Approve an amendment (0.15.9636)
+      description: |
         0.15.9636. Approves a draft amendment; above one approval level in the contract_lifecycle settings the approve grant is required. The decision records through the one approval engine (area contract_amendment) once merged.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
           description: The approved amendment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractAmendment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /contract-lifecycle/{id}/amendments/{amendmentId}/reject:
+    post:
+      tags: [contract-lifecycle]
       operationId: rejectContractAmendment
       summary: Reject an amendment (0.15.9636)
+      description: |
         0.15.9636. Rejects a draft amendment with an optional reason; needs the approve grant above one approval level.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
         required: false
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/ContractReasonInput'}
+      responses:
+        '200':
           description: The rejected amendment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractAmendment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /contract-lifecycle/{id}/amendments/{amendmentId}/apply:
+    post:
+      tags: [contract-lifecycle]
       operationId: applyContractAmendment
       summary: Apply an approved amendment (0.15.9636)
+      description: |
         0.15.9636. Applies an approved amendment once, in order: the value delta and new end date move onto the contract, never below zero and never ending before an explicit renewal date; a renewal amendment must extend the term. Needs the edit grant.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
           description: The contract detail after applying.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /contract-lifecycle/{id}/renewal/start:
+    post:
+      tags: [contract-lifecycle]
       operationId: startContractRenewal
       summary: Start a contract renewal (0.15.9636)
+      description: |
         0.15.9636. Moves an active contract to renewal_pending. Needs the edit grant.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractReasonInput'}
+      responses:
+        '200':
+          description: The contract detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /contract-lifecycle/{id}/renewal/complete:
+    post:
+      tags: [contract-lifecycle]
       operationId: completeContractRenewal
       summary: Complete a contract renewal (0.15.9636)
+      description: |
         0.15.9636. Completes the renewal with a new end date (and optional value delta), returning the contract to active; above one approval level the approve grant is required.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
               required: [new_end_date]
+              additionalProperties: false
+              properties:
                 new_end_date: {type: string, format: date}
                 value_delta: {type: number}
                 reason: {type: string, minLength: 3, maxLength: 2000}
+      responses:
+        '200':
           description: The contract detail after renewal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /construction/settings:
+    get:
+      tags: [contract-lifecycle]
       operationId: getConstructionPackSettings
       summary: The construction pack settings (0.15.9927)
+      description: |
         0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `construction.pack` setting: `enabled` (false by default), the EOT notice and response days, the claim notice days, the delay-recovery trigger days, the HSE LTIFR target, the final-account days, whether a handover checklist is required before agreement, and whether admins are notified centrally. `version` is the settings etag.
+      responses:
+        '200':
           description: The settings state.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/ConstructionPackSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [contract-lifecycle]
       operationId: setConstructionPackSettings
       summary: Save the construction pack settings (reason, audited) (0.15.9927)
+      description: |
         0.15.9927. Needs `admin.settings` edit (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `construction_pack_settings_update` with the reason.
       x-db-path: admin_set_construction_pack_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/ConstructionPackSettingsInput'}
+      responses:
+        '200':
           description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConstructionPackSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /construction:
+    get:
+      tags: [contract-lifecycle]
       operationId: getConstructionPack
       summary: The construction pack records (0.15.9927)
+      description: |
         0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The settings plus delay recovery, claims, extension-of-time notices, HSE events and final accounts (with the balance due), filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin, so nothing outside scope leaks. While the pack is off it answers 404 `not_found`.
+      responses:
+        '200':
           description: The pack.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/ConstructionPack'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /construction/deadlines:
+    get:
+      tags: [contract-lifecycle]
       operationId: getConstructionDeadlines
       summary: Construction deadlines and LTIFR (0.15.9927)
+      description: |
         0.15.9927. Counts of overdue EOT and claim notices and responses, overdue recovery and HSE actions and final accounts due, and the LTIFR against the configured target. While the pack is off it answers 404 `not_found`.
+      responses:
+        '200':
           description: The deadlines picture.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/ConstructionDeadlines'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /construction/{kind}:
+    post:
+      tags: [contract-lifecycle]
       operationId: saveConstructionRecord
       summary: Save one construction record by code (0.15.9927)
+      description: |
         0.15.9927. Needs `admin.settings` edit and a reason; audited, and admins are notified through the central notification engine when `notify_admins` is on. `kind` is `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account` (422 `validation_failed` otherwise, and while the pack is off 404 `not_found`). The record carries its bilingual titles and the fields of its kind; saving an existing code updates that record and moves its version. Notice and response deadlines default from the settings; a final account cannot be agreed, certified, paid or closed without a handover checklist while `require_handover_checklist` is on.
       x-db-path: construction_pack_save
+      parameters:
         - {name: kind, in: path, required: true, schema: {type: string, enum: [delay_recovery, claim, eot_notice, hse_event, final_account]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/ConstructionRecordInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/ConstructionSaveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /site-esg-asset/settings:
+    get:
+      tags: [contract-lifecycle]
       operationId: getSiteEsgAssetSettings
       summary: The site ESG / asset lifecycle settings (0.15.10948)
+      description: |
         0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `site.esg_asset` setting: `enabled` (false by default), the diesel and grid CO2e factors, the ESG target score, the warranty and maintenance alert days, and whether admins are notified centrally. `version` is the settings etag.
+      responses:
+        '200':
+          description: The settings state.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/SiteEsgAssetSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [contract-lifecycle]
       operationId: setSiteEsgAssetSettings
       summary: Save the site ESG / asset lifecycle settings (reason, audited) (0.15.10948)
+      description: |
         0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `site_esg_asset_settings_update` with the reason.
       x-db-path: admin_set_site_esg_asset_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/SiteEsgAssetSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteEsgAssetSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /site-esg-asset:
+    get:
+      tags: [contract-lifecycle]
       operationId: getSiteEsgAsset
       summary: The site ESG / asset lifecycle records (0.15.10948)
+      description: |
         0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The settings plus site ESG assessments and asset lifecycles, filtered in SQL to the caller regions and project memberships through each record site; a record whose site reference does not resolve into that scope is visible only to a System Admin, so nothing outside scope leaks. While the pack is off it answers 404 `not_found`.
+      responses:
+        '200':
+          description: The pack.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/SiteEsgAssetPack'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /site-esg-asset/esg:
+    get:
+      tags: [contract-lifecycle]
       operationId: getSiteEsg
       summary: The site ESG picture (0.15.10948)
+      description: |
         0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per site and period: CO2e from the configured factors, renewable and recycling shares, and the ESG score against the configured target, over only the sites inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
+      parameters:
         - {name: period, in: query, required: false, schema: {type: string, maxLength: 32}}
+      responses:
+        '200':
           description: The ESG picture.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/SiteEsgPicture'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /site-esg-asset/assets:
+    get:
+      tags: [contract-lifecycle]
       operationId: getAssetLifecycle
       summary: The asset warranty / maintenance picture (0.15.10948)
+      description: |
         0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per asset: next maintenance from the interval, warranty days left, and the warranty-expiring / maintenance-due flags banded by the configured alert days, over only the assets inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
+      responses:
+        '200':
           description: The asset picture.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/AssetLifecyclePicture'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /site-esg-asset/{kind}:
+    post:
+      tags: [contract-lifecycle]
       operationId: saveSiteEsgAssetRecord
       summary: Save one site ESG / asset record by code (0.15.10948)
+      description: |
         0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL and a reason; audited, and admins are notified through the central notification engine when `notify_admins` is on. `kind` is `site_esg_assessment` or `asset_lifecycle` (422 `validation_failed` otherwise, and while the pack is off 404 `not_found`). The record carries its bilingual titles and the fields of its kind, including the `site_ref` that scopes it to a region and project the caller holds (403 outside that scope); saving an existing code updates that record and moves its version.
       x-db-path: site_esg_asset_save
+      parameters:
         - {name: kind, in: path, required: true, schema: {type: string, enum: [site_esg_assessment, asset_lifecycle]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema: {$ref: '#/components/schemas/SiteEsgAssetRecordInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/SiteEsgAssetSaveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integration/global:
+    get:
       tags: [settings]
       operationId: getIntegrationGlobal
       summary: The Integration global settings (0.15.9569)
       description: 0.15.9569. `admin.integrations` view. The ETag is the settings version.
+      responses:
         '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
       operationId: putIntegrationGlobal
       summary: Save the Integration global settings
       description: 0.15.9569. `admin.integrations` edit, reason, If-Match. Ranges validated in the database.
+      parameters:
         - { name: If-Match, in: header, required: true, schema: { type: string } }
       requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Version conflict.}
   /settings/integration/connectors:
+    get:
+      tags: [settings]
       operationId: getIntegrationConnectors
       summary: The connector registry (0.15.9580)
       description: 0.15.9580. `admin.integrations` view. Every connector registers once in the one registry; all start disabled.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
       operationId: registerIntegrationConnector
       summary: Register or update a connector (0.15.9580)
       description: 0.15.9580. `admin.integrations` edit, reason, If-Match on the connector row_version, audited `integration_connector_registered`.
+      parameters:
         - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integration/links:
+    get:
+      tags: [settings]
       operationId: listIntegrationLinks
       summary: Every Integration link (0.15.9569)
       description: 0.15.9569. `admin.integrations` view.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
       operationId: createIntegrationLink
       summary: Add a link (off, mode test)
       description: 0.15.9569. `admin.integrations` edit, reason, audited `integration_link_saved`.
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integration/links/{id}:
+    put:
+      tags: [settings]
       operationId: updateIntegrationLink
       summary: Save a link (If-Match is the row_version)
       description: 0.15.9569. `admin.integrations` edit, reason, If-Match, audited `integration_link_saved`.
+      parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict.}
   /settings/integration/links/{id}/archive:
+    post:
+      tags: [settings]
       operationId: archiveIntegrationLink
       summary: Archive or restore a link
       description: 0.15.9569. `admin.integrations` edit, reason, audited `integration_link_archived`. Archiving stops every schedule and fanout of the link.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integration/identities:
+    get:
+      tags: [settings]
       operationId: listIntegrationIdentities
       summary: The machine identities, metadata only (0.15.9917)
       description: 0.15.9917. `admin.integrations` view. Filter by link. The token hash never leaves the database.
+      parameters:
         - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
       operationId: createIntegrationIdentity
       summary: Add a machine identity (the token is shown once)
       description: 0.15.9569. `admin.integrations` edit, reason, audited `integration_identity_saved`. The answer carries the token this once; the database keeps the hash only.
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integration/identities/{id}/revoke:
+    post:
+      tags: [settings]
       operationId: revokeIntegrationIdentity
       summary: Revoke an identity
       description: 0.15.9569. `admin.integrations` edit, reason, audited `integration_identity_revoked`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integration/links/{id}/value-maps:
+    put:
+      tags: [settings]
       operationId: putIntegrationValueMaps
       summary: Replace the value maps of a link (whole set)
       description: 0.15.9570. `admin.integrations` edit, reason, If-Match on the link row_version, audited `integration_value_maps_saved`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict.}
   /settings/integration/subscriptions:
+    get:
+      tags: [settings]
       operationId: listIntegrationSubscriptions
       summary: The subscriptions (outbound targets) of a link
       description: 0.15.9579. `admin.integrations` view. A secret is never returned, only has_secret.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
       operationId: createIntegrationSubscription
       summary: Add a subscription
       description: 0.15.9579. `admin.integrations` edit, reason, audited `integration_subscription_saved`. The target is https; events must be known kinds.
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integration/subscriptions/{id}:
+    put:
+      tags: [settings]
       operationId: updateIntegrationSubscription
       summary: Save a subscription (If-Match is the row_version)
       description: 0.15.9579. `admin.integrations` edit, reason, If-Match. A new secret replaces the old; leaving it out keeps it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict.}
   /settings/integration/subscriptions/{id}/archive:
+    post:
+      tags: [settings]
       operationId: archiveIntegrationSubscription
       summary: Archive or restore a subscription
       description: 0.15.9579. `admin.integrations` edit, reason, audited `integration_subscription_archived`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integration/templates:
+    get:
+      tags: [settings]
       operationId: listIntegrationEdiTemplates
       summary: The EDI templates (0.15.9578)
       description: 0.15.9578. `admin.integrations` view. Includes the seeded generic_rest_json.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
       operationId: createIntegrationEdiTemplate
       summary: Add an EDI template (data, not code)
       description: 0.15.9578. `admin.integrations` edit, reason, audited `integration_edi_template_saved`.
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integration/templates/{id}:
+    put:
+      tags: [settings]
       operationId: updateIntegrationEdiTemplate
       summary: Save an EDI template (If-Match is the row_version)
       description: 0.15.9578. `admin.integrations` edit, reason, If-Match.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict.}
   /settings/integration/templates/{id}/archive:
+    post:
+      tags: [settings]
       operationId: archiveIntegrationEdiTemplate
       summary: Archive or restore an EDI template
       description: 0.15.9578. `admin.integrations` edit, reason. Archiving is refused while a live link names the template.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Template in use.}
   /settings/integration/inbound-sources/{id}/link:
+    put:
+      tags: [settings]
       operationId: putInboundSourceLink
       summary: Bind an inbound source to a link (match mode, match key, ops)
       description: 0.15.9573. `admin.integrations` edit, reason, audited `inbound_source_link_saved`. match and upsert need a link and a match key.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/links:
+    get:
       tags: [integration]
       operationId: listIntegrationLinksOps
       summary: The links (operations view)
       description: 0.15.9569. `admin.integrations` view. The same list as the settings tab.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/runs:
+    get:
+      tags: [integration]
       operationId: listIntegrationRuns
       summary: The runs of a link (0.15.9570)
       description: 0.15.9570. `admin.integrations` view.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/links/{id}/run-now:
+    post:
+      tags: [integration]
       operationId: integrationRunNow
       summary: Queue a run now
       description: 0.15.9570. `admin.integrations` edit, reason, audited. Kinds pull, push, reconciliation, health.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/journal:
+    get:
+      tags: [integration]
       operationId: integrationJournal
       summary: One feed of runs, deliveries and conflicts (0.15.9579)
       description: 0.15.9579. `admin.integrations` view. Newest first, capped.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/dead-letter:
+    get:
+      tags: [integration]
       operationId: integrationDeadLetter
       summary: The dead deliveries (0.15.9574)
       description: 0.15.9574. `admin.integrations` view.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/deliveries/{id}/requeue:
+    post:
+      tags: [integration]
       operationId: integrationRequeue
       summary: Requeue a dead delivery
       description: 0.15.9574. `admin.integrations` edit, reason, audited `integration_delivery_requeued`. Counts against the link's dlq cap.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Not dead.}
   /integration/deliveries/{id}/discard:
+    post:
+      tags: [integration]
       operationId: integrationDiscard
       summary: Discard a dead delivery (0.15.9922)
       description: 0.15.9922. `admin.integrations` edit, reason, audited `integration_delivery_discarded`. The row is closed (status `discarded`) without another attempt.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Not dead.}
   /integration/links/{id}/pause:
+    post:
+      tags: [integration]
       operationId: integrationPauseLink
       summary: Pause a link (0.15.9924)
       description: 0.15.9924. `admin.integrations` edit, reason, audited `integration_link_paused`. Scheduled runs stop (enabled false) until the link is saved enabled again.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Archived.}
   /integration/links/{id}/silence:
+    post:
+      tags: [integration]
       operationId: integrationSilenceLink
       summary: Silence a link's health alerts (0.15.9925)
       description: 0.15.9925. `admin.integrations` edit, reason, audited `integration_link_silenced`. The `until` timestamp must be in the future.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {description: Until missing or not in the future.}
   /integration/links/{id}/policies:
+    get:
+      tags: [integration]
       operationId: integrationLinkPolicies
       summary: The operating policies of a link (0.15.9926)
       description: 0.15.9926. `admin.integrations` view. The ETag is the link's row_version.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [integration]
       operationId: integrationSaveLinkPolicies
       summary: Save the operating policies of a link (0.15.9926)
       description: 0.15.9926. `admin.integrations` edit, reason, If-Match on the link's row_version, audited `integration_link_policies_saved`. Whole-set per named policy (schedule, dlq, idempotency_required, provenance_enabled, conflict_policy, mask_list, mask_mode drop|hash); omitted keys stay.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Version conflict.}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
   /integration/reconciliation:
+    get:
+      tags: [integration]
       operationId: listIntegrationReconciliation
       summary: The reconciliation rows of a link (0.15.9918)
       description: 0.15.9918. `admin.integrations` view. Keyset-paged; pass `cursor` = the `next_cursor` of the previous page.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: cursor, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/graph:
+    get:
+      tags: [integration]
       operationId: integrationGraph
       summary: The register/ERP relation graph (0.15.9919, G8)
       description: 0.15.9919. `admin.integrations` view. Nodes are registers and ERP entities; edges are the catalogue's enabled links with relation, direction and integrity_mode.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/ownership:
+    get:
+      tags: [integration]
       operationId: listIntegrationOwnership
       summary: The field ownership rows (0.15.9920)
       description: 0.15.9920. `admin.integrations` view. Filter by register.
+      parameters:
         - { name: register, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [integration]
       operationId: saveIntegrationOwnership
       summary: Set the owner of a register field (0.15.9921)
       description: 0.15.9921. System Admin or `admin.integrations` edit, reason, audited `integration_ownership_saved`. Upsert per register+field; `owner` `this_system`|`erp`|`shared`, `owner_warn_on_edit` default true.
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {description: Invalid owner.}
   /integration/conflicts:
+    get:
+      tags: [integration]
       operationId: listIntegrationConflicts
       summary: The conflicts of a link (0.15.9570)
       description: 0.15.9570. `admin.integrations` view. Filter by state open or resolved.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: state, in: query, required: false, schema: { type: string, enum: [open, resolved] } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/conflicts/{id}/resolve:
+    post:
+      tags: [integration]
       operationId: resolveIntegrationConflict
       summary: Resolve a conflict; erp_wins and newest_wins apply through the record's own doors
       description: 0.15.9573. `admin.integrations` edit, reason, audited `integration_conflict_resolved`. The answer reports applied and, when the record refused, apply_error - the pick is recorded either way.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Already resolved.}
   /integration/health:
+    get:
+      tags: [integration]
       operationId: integrationHealth
       summary: The health of every live link, with the credential-expiry radar (0.15.9575)
       description: 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/links/{id}/health:
+    get:
+      tags: [integration]
       operationId: integrationLinkHealth
       summary: The health of one link
       description: 0.15.9575. `admin.integrations` view.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/runs/{id}/rollback-preview:
+    get:
+      tags: [integration]
       operationId: integrationRollbackPreview
       summary: What a rollback of this run would cancel (0.15.9577)
       description: 0.15.9577. `admin.integrations` view. Pending deliveries and queued runs of the run's batch.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/runs/{id}/rollback:
+    post:
+      tags: [integration]
       operationId: integrationRollback
       summary: Roll back a run (compensating, never time travel)
       description: 0.15.9577. `admin.integrations` edit, reason, audited `integration_run_rolled_back`. Blocks the pending deliveries of the batch, fails its queued runs, marks the run rolled_back. Applied record changes are never silently reversed.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Already rolled back.}
   /integration/record-refs:
+    get:
+      tags: [integration]
       operationId: integrationRecordRefs
       summary: The external keys of the records under a link (0.15.9571)
       description: 0.15.9571. `admin.integrations` view.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: register, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/records/{id}/provenance:
+    get:
+      tags: [integration]
       operationId: integrationProvenance
       summary: Which source wrote which field of the record (0.15.9571)
       description: 0.15.9571. `admin.integrations` view at the door; the record badge reads it through the API after the API's own register-rights check.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/attachments:
+    get:
+      tags: [integration]
       operationId: integrationAttachments
       summary: The attachment crossing log (0.15.9578)
       description: 0.15.9578. `admin.integrations` view.
+      parameters:
+        - { name: link, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: record, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/links/{id}/reconcile:
+    post:
+      tags: [integration]
       operationId: integrationReconcile
       summary: Reconcile a register against an ERP snapshot (0.15.9577)
       description: "0.15.9577. `admin.integrations` edit, reason. Body: register_key, rows (ref, fields). Answers missing_here, missing_there and the conflicts queued per differing value (source reconciliation). Runs as a reconciliation run."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: {type: object, additionalProperties: true} } } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /integration/feeds/delta:
+    get:
+      tags: [integration]
       operationId: integrationFeedDelta
       summary: The delta feed (0.15.9575)
       description: 0.15.9575. Token scope `integrations:read` (GET-only) or a signed-in admin. Rows of the outbox after the cursor, oldest first; the answer carries the next cursor. Query register, cursor, limit.
+      parameters:
+        - { name: register, in: query, required: false, schema: { type: string } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
         - { name: limit, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /integration/feeds/tombstones:
+    get:
+      tags: [integration]
       operationId: integrationFeedTombstones
       summary: The tombstone feed (0.15.9575)
       description: 0.15.9575. Token scope `integrations:read`. The delete ops of the outbox after the cursor.
+      parameters:
+        - { name: register, in: query, required: false, schema: { type: string } }
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
 
   /approval-engine:
+    get:
       tags: [approvals]
       summary: Approval engine state (switch, escalate_workdays, areas, stages, separation of duties, version; settings view)
       operationId: getApprovalEngine
+      responses:
+        '200':
           description: Engine state; ETag carries the quoted integer version
           headers:
             ETag: {description: Quoted integer version, schema: {type: string}}
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/ApprovalEngineState'}
         '401': {description: Not signed in}
         '403': {description: No settings view}
+    put:
+      tags: [approvals]
       summary: Set approval engine switch and stages (all-regions settings admin, reason, step-up, If-Match)
       operationId: putApprovalEngine
+      parameters:
         - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
               required: [enabled, stages, reason]
+              properties:
                 enabled: {type: boolean}
                 escalate_workdays: {type: integer, minimum: 1, maximum: 365, description: 'Working days a decision may wait before the holder is notified once per day; kept when omitted.'}
                 stages: {type: array, maxItems: 200, items: {type: object, additionalProperties: true, description: 'Stage {area, register_key (null = every register), seq, name_en, name_ar, rule, is_active}.'}}
                 separation_of_duties: {$ref: '#/components/schemas/SeparationOfDuties'}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
         '200': {description: Updated state, content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalEngineState'}}}}
         '403': {description: Not an all-regions settings admin}
         '412': {description: Stale If-Match}
         '422': {description: Validation failed}
         '428': {description: If-Match missing}
   /approval-engine/decisions:
+    get:
+      tags: [approvals]
       summary: One decision record, newest first (approvals view, region-filtered)
       operationId: getApprovalDecisions
+      parameters:
         - {name: area, in: query, schema: {type: string}}
         - {name: register_key, in: query, schema: {type: string}}
         - {name: subject_id, in: query, schema: {type: string}}
         - {name: before, in: query, schema: {type: string, format: date-time}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
         '200': {description: Decision rows, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {description: No approvals view}
   /approval-engine/inbox:
+    get:
+      tags: [approvals]
       summary: One approvals inbox (workflow tasks and quorum subjects waiting on the caller)
       operationId: getApprovalInbox
+      responses:
         '200': {description: Inbox items, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
   /approval-engine/escalation-tick:
+    post:
+      tags: [approvals]
       summary: Run the approval escalation tick now (settings admin, step-up)
       operationId: postApprovalEscalationTick
+      responses:
+        '200':
           description: Notices written
+          content:
+            application/json:
+              schema:
+                type: object
                 required: [notified]
+                properties:
                   notified: {type: integer}
         '403': {description: Not a settings admin}
 components:
