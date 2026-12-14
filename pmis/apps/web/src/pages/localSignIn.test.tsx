@@ -552,10 +552,15 @@ describe('hybrid mode list', () => {
       'GET /structure-proposals/:id', 'GET /structure-proposals/:id/differences', 'POST /structure-proposals/:id/decision', 'POST /structure-proposals/:id/revert',
       'GET /settings/party-type-map', 'PUT /settings/party-type-map', 'GET /settings/company-document-types', 'PUT /settings/company-document-types',
       'GET /companies/compliance', 'GET /companies/:id/compliance', 'GET /companies/:id/contacts', 'POST /companies/:id/contacts', 'PATCH /companies/:id/contacts/:contact_id',
-      'GET /companies/:id/documents', 'POST /companies/:id/documents', 'PATCH /companies/:id/documents/:doc_id', 'GET /companies/:id/documents/:doc_id/file', 'GET /settings/company-onboarding-items',
-      'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import', 'GET /companies/:id/onboarding',
-      'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets/:x', 'GET /bi/odata/:x', 'GET /bi/odata/:x/$count', 'GET /settings/due-date-escalation',
-      'PUT /settings/due-date-escalation', 'GET /pmo-demands', 'GET /pmo-demands/:x', 'GET /pmo-funding-scenarios', 'GET /pmo-funding-scenarios/:x', 'GET /settings/pmo-demand', 'POST /pmo-demands', 'POST /pmo-demands/:x/decide', 'POST /pmo-demands/:x/score', 'POST /pmo-demands/:x/withdraw', 'POST /pmo-funding-scenarios', 'PUT /settings/pmo-demand',
+      'GET /companies/:id/documents', 'POST /companies/:id/documents', 'PATCH /companies/:id/documents/:doc_id', 'GET /companies/:id/documents/:doc_id/file',
+      'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk',
+      'POST /companies/import', 'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets/:x', 'GET /bi/odata/:x', 'GET /bi/odata/:x/$count',
+      'GET /settings/due-date-escalation', 'PUT /settings/due-date-escalation', 'GET /settings/pmo-finance', 'PUT /settings/pmo-finance',
+      'GET /pmo-finance/funding', 'POST /pmo-finance/funding', 'PUT /pmo-finance/funding/:id', 'POST /pmo-finance/funding/:id/disbursements',
+      'GET /pmo-finance/fx-rates', 'POST /pmo-finance/fx-rates', 'GET /pmo-finance/cost-classes', 'POST /pmo-finance/cost-classes',
+      'GET /pmo-finance/ledger', 'POST /pmo-finance/ledger/entries', 'POST /pmo-finance/ledger/entries/:entryId/matches',
+      'POST /pmo-finance/ledger/matches/:matchId/unmatch', 'GET /pmo-finance/ledger/reconciliation',
+      'GET /pmo-demands', 'GET /pmo-demands/:x', 'GET /pmo-funding-scenarios', 'GET /pmo-funding-scenarios/:x', 'GET /settings/pmo-demand', 'POST /pmo-demands', 'POST /pmo-demands/:x/decide', 'POST /pmo-demands/:x/score', 'POST /pmo-demands/:x/withdraw', 'POST /pmo-funding-scenarios', 'PUT /settings/pmo-demand',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
