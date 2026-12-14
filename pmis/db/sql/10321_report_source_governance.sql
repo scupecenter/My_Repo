@@ -488,13 +488,9 @@ VALUES ('report_source_governance_applied', 'workflow', NULL,
           'audit', jsonb_build_array('report_source_index_update', 'report_source_quality_update', 'report_certification_request', 'report_certification_grant', 'report_certification_revoke')),
         'C1-14: source index governance (freshness, quality, certified reports, lineage) — migration 10321.');
 
--- Central settings registry (9639): declare reports.source_index once, with its seed default,
--- owner door and screen, so the registry completeness check stays empty.
-INSERT INTO public.settings_registry
-  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('reports.source_index', 'reports', 'object', '{"show_row_count": true, "show_last_updated": true, "show_quality": true, "stale_days": 30, "certification_duration_days": 180, "certification_review_warning_days": 14, "certifier_role": "reports_certifier"}'::jsonb, 'admin_set_report_source_index', '/settings/data/report-library', 'Report source index governance (migration 10321): freshness, quality, certification term and certifier role.',
-   'report source governance (10321): key seeded by this migration, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["show_row_count","stale_days","certification_duration_days"]}'::jsonb, '{"control":"json","section":"data/report-library","label_en":"Report source index","label_ar":"فهرس مصادر التقارير","order":110}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/report-library","en":"Report library settings","ar":"إعدادات مكتبة التقارير"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
+-- Central settings registry (9639): reports.source_index is declared in
+-- 9943_report_governance_registry_guard, because 10321 sorts before 9639 in lexical
+-- migration order and settings_registry does not exist yet when this file runs.
 
 -- Mail kind catalogue: the two kinds this migration writes join mail_kind_catalogue() (1070 pattern).
 DO $$

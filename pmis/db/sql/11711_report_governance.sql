@@ -466,10 +466,6 @@ BEGIN
   END IF;
 END $$;
 
--- Central settings registry (9639): declare reports.governance once, with its seed default,
--- owner door and screen, so the registry completeness check stays empty.
-INSERT INTO public.settings_registry
-  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('reports.governance', 'reports', 'object', '{"versioning_enabled":true,"approval_required":false,"separation_of_duties":false,"require_approved_for_certification":false,"max_versions_per_report":50,"quality_monitor_enabled":true,"quality_history_days":365,"quality_flap_changes":3,"quality_stale_warning_days":30}'::jsonb, 'admin_set_reports_governance', '/settings/data/report-library', 'Report governance (migration 11711): definition versioning, approval workflow, certification gate and quality monitor.',
-   'report governance (11711): key seeded by this migration, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["versioning_enabled","approval_required","quality_monitor_enabled"]}'::jsonb, '{"control":"json","section":"data/report-library","label_en":"Report governance","label_ar":"حوكمة التقارير","order":111}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/report-library","en":"Report library settings","ar":"إعدادات مكتبة التقارير"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
+-- Central settings registry (9639): reports.governance is declared in
+-- 9943_report_governance_registry_guard, because 11711 sorts before 9639 in lexical
+-- migration order and settings_registry does not exist yet when this file runs.

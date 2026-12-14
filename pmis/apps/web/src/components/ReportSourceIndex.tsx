@@ -57,7 +57,7 @@ function SourceCard({ source, staleDays }: { source: SourceStat; staleDays: numb
 }
 
 /** The certified badge + the certified-only filter state for the library. */
-function CertifiedBadge({ reportKey }: { reportKey: string }) {
+export function CertifiedBadge({ reportKey }: { reportKey: string }) {
   const { data } = useCertification(reportKey);
   if (!data || !data.certified) return null;
   return (
@@ -177,7 +177,7 @@ const GOV_LABELS = {
  * draft), the quality monitor over source history, and the full governance
  * settings. Certification itself stays the panel above.
  */
-function ReportGovernancePanel({ reportKey, definition, lang = 'en' }: {
+export function ReportGovernancePanel({ reportKey, definition, lang = 'en' }: {
   reportKey: string; definition: Record<string, unknown>; lang?: 'en' | 'ar';
 }) {
   const L = GOV_LABELS[lang];

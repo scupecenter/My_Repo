@@ -134,20 +134,20 @@ export const useReportVersions = (reportKey: string, enabled = true) => useQuery
   queryFn: () => api.get<{ report_key: string; approved_version: number | null; published_version: number | null; certified_version: number | null; certification_stale: boolean; items: ReportVersion[]; log: { action: string; created_at: string; note: string | null }[] }>(
     `/reports/source-index/versions/${reportKey}`),
 });
-const versionMutation = <T,>(reportKey: string, fn: (body: T) => Promise<ReportVersion>) => {
+const useVersionMutation = <T,>(reportKey: string, fn: (body: T) => Promise<ReportVersion>) => {
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-versions', reportKey] }) });
 };
 export const useCreateReportVersion = (reportKey: string) =>
-  versionMutation(reportKey, (body: { definition: Record<string, unknown>; note?: string }) =>
+  useVersionMutation(reportKey, (body: { definition: Record<string, unknown>; note?: string }) =>
     api.post<ReportVersion>(`/reports/source-index/versions/${reportKey}`, { body }));
 export const useSubmitReportVersion = (reportKey: string) =>
-  versionMutation(reportKey, (id: string) => api.post<ReportVersion>(`/reports/source-index/version/${id}/submit`, { body: {} }));
+  useVersionMutation(reportKey, (id: string) => api.post<ReportVersion>(`/reports/source-index/version/${id}/submit`, { body: {} }));
 export const useDecideReportVersion = (reportKey: string) =>
-  versionMutation(reportKey, (body: { id: string; approve: boolean; note?: string; reason: string }) =>
+  useVersionMutation(reportKey, (body: { id: string; approve: boolean; note?: string; reason: string }) =>
     api.post<ReportVersion>(`/reports/source-index/version/${body.id}/${body.approve ? 'approve' : 'reject'}`, { body: { note: body.note, reason: body.reason } }));
 export const useRollbackReportVersion = (reportKey: string) =>
-  versionMutation(reportKey, (body: { version: number; reason: string }) =>
+  useVersionMutation(reportKey, (body: { version: number; reason: string }) =>
     api.post<ReportVersion>(`/reports/source-index/versions/${reportKey}/rollback`, { body }));
 interface QualityMonitorSource {
   source_key: string; register_key: string; current_status: 'ok' | 'warning' | 'critical';
