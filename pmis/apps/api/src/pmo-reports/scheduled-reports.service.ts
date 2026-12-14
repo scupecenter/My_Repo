@@ -257,9 +257,21 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
     }
   }
 
-  /** The enabled + scheduled_enabled switches, enforced by the database door. */
+  /** The enabled + scheduled_enabled switches, enforced by the database door.
+   * The door returns void, so it runs through $executeRaw: a $queryRaw over a
+   * void column cannot be deserialized and would answer 500. */
   private async requireScheduled(): Promise<void> {
-    await this.one<unknown>(Prisma.sql`SELECT pmo_reports_require('scheduled_enabled') AS r`);
+    await this.db.tx.$executeRaw`SAVEPOINT pmo_report_sched_call`;
+    try {
+      await this.db.tx.$executeRaw`SELECT pmo_reports_require('scheduled_enabled')`;
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmo_report_sched_call`;
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmo_report_sched_call`;
+      throw p;
+    }
   }
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
