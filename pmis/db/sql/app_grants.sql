@@ -214,6 +214,8 @@ REVOKE ALL ON ai_provider, ai_calls FROM sham_app, pmis_app;  -- 1661: the AI fo
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_annotations, annotation_rounds FROM sham_app, pmis_app;  -- 4266: pins and approval rounds are written only through media_annotation_add / _decide / _resolve / _link_task (owner pmis_definer); reads stay row-scoped
 REVOKE ALL ON legal_holds FROM sham_app, pmis_app;  -- 1370: legal holds only through legal_hold_place, legal_hold_release and legal_holds_list (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON audit_log_archive FROM sham_app, pmis_app;  -- 1844: append-only archive, written only by log_purge_audit_log (signed log_purge job); reads through audit_archive_read (System Admin, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON client_error_reports, client_error_alerts FROM sham_app, pmis_app;  -- 9113: client error reports and alerts only through client_error_report and the settings and reset doors (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON api_perf_samples, api_perf_alerts FROM sham_app, pmis_app;  -- 9612: API perf samples and aggregated alerts only through the perf doors (owner pmis_definer)
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON external_channel_invites FROM sham_app, pmis_app;  -- 8078: only through the msg_external_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ask_threads, ask_messages FROM sham_app, pmis_app;  -- 8080: only through the ask_* doors
@@ -250,3 +252,5 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON pmo_contracts, pmo_contract_amendments T
 GRANT SELECT, INSERT ON pmo_contract_events TO sham_app;  -- 9636: contract lifecycle history is append-only for the app role
 REVOKE ALL ON construction_delay_recovery, construction_claims, construction_eot_notices, construction_hse_events, construction_final_accounts FROM sham_app, pmis_app;  -- 9927: construction pack only through the construction definer doors (owner pmis_definer)
 REVOKE ALL ON site_esg_assessments, asset_lifecycle FROM sham_app, pmis_app;  -- 10948: site ESG / asset lifecycle only through the site-esg-asset definer doors (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON report_source_stats, report_certifications, report_certification_log, report_lineage_snapshots FROM sham_app, pmis_app;  -- 10321: source index governance only through the report_* definer doors; SELECT stays (RLS)
+REVOKE ALL ON report_definition_versions, report_definition_version_log, report_source_quality_history FROM sham_app, pmis_app;  -- 11711: report governance door tables only through the report_version_* / report_quality_* definer doors
