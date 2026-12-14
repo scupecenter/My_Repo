@@ -274,19 +274,21 @@ BEGIN
   END IF;
 END $$;
 DO $$
-DECLARE r record; def text; hit int := 0;
+DECLARE r record; def text; marker text := '''team_scope_checks'', ''comment_mentions'', '; hit int := 0;
 BEGIN
+  -- Only the overload carrying the cascaded delete list is patched (9648 style): a legacy
+  -- overload without the marker is not the delete order and must not fail the migration.
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
-    def := pg_get_functiondef(r.oid); hit := hit + 1;
-    IF position('''launch_waves''' IN def) = 0 THEN
-      IF position('''team_scope_checks'', ''comment_mentions'', ' IN def) = 0 THEN
-        RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found';
+    def := pg_get_functiondef(r.oid);
+    IF position(marker IN def) > 0 THEN
+      hit := hit + 1;
+      IF position('''launch_waves''' IN def) = 0 THEN
+        EXECUTE replace(def, marker,
+          marker || '''launch_wave_sites'', ''material_readiness'', ''plan_scenarios'', ''launch_waves'', ');
       END IF;
-      EXECUTE replace(def, '''team_scope_checks'', ''comment_mentions'', ',
-        '''team_scope_checks'', ''comment_mentions'', ''launch_wave_sites'', ''material_readiness'', ''plan_scenarios'', ''launch_waves'', ');
     END IF;
   END LOOP;
-  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: function not found'; END IF;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found'; END IF;
 END $$;
 
 -- Settings registry (9639): declare launch.scenario once with its seed default so the

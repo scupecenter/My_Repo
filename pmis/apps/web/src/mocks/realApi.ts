@@ -1621,25 +1621,6 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/odata/:x/$count'],
   ['get', '/settings/due-date-escalation'],
   ['put', '/settings/due-date-escalation'],
-  // PMO-06 (migration 9648): the WBS tree, dependencies, critical path, simulation and level preview.
-  ['get', '/pmo-wbs/:site/wbs'],
-  ['post', '/pmo-wbs/:site/wbs/nodes'],
-  ['put', '/pmo-wbs/:site/wbs/nodes/:id'],
-  ['delete', '/pmo-wbs/:site/wbs/nodes/:id'],
-  ['post', '/pmo-wbs/:site/wbs/dependencies'],
-  ['delete', '/pmo-wbs/:site/wbs/dependencies/:id'],
-  ['get', '/pmo-wbs/:site/cpm'],
-  ['post', '/pmo-wbs/:site/simulate'],
-  ['post', '/pmo-wbs/:site/level'],
-  // WBS structures (migration 9921): dictionary, coding, OBS/CBS/RBS/WPS, control accounts, RACI, one workflow definition.
-  ['get', '/pmo-wbs/:site/structures/settings'],
-  ['put', '/pmo-wbs/:site/structures/settings'],
-  ['get', '/pmo-wbs/:site/structures'],
-  ['post', '/pmo-wbs/:site/structures/nodes'],
-  ['get', '/pmo-wbs/:site/dictionary'],
-  ['put', '/pmo-wbs/:site/wbs/nodes/:id/structure'],
-  ['post', '/pmo-wbs/:site/control-accounts'],
-  ['get', '/pmo-wbs/:site/coding/next'],
   // PMO-07 (migration 9613; apps/api: finance-hub): PMO finance routes.
   ['get', '/settings/pmo-finance'],
   ['put', '/settings/pmo-finance'],
@@ -1678,6 +1659,25 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/stage-gates/definitions'],
   ['post', '/pmo/stage-gates/maturity/assessments'],
   ['put', '/pmo/stage-gates/settings/maturity'],
+  // PMO-06 (migration 9648): the WBS tree, dependencies, critical path, simulation and level preview.
+  ['get', '/pmo-wbs/:site/wbs'],
+  ['post', '/pmo-wbs/:site/wbs/nodes'],
+  ['put', '/pmo-wbs/:site/wbs/nodes/:id'],
+  ['delete', '/pmo-wbs/:site/wbs/nodes/:id'],
+  ['post', '/pmo-wbs/:site/wbs/dependencies'],
+  ['delete', '/pmo-wbs/:site/wbs/dependencies/:id'],
+  ['get', '/pmo-wbs/:site/cpm'],
+  ['post', '/pmo-wbs/:site/simulate'],
+  ['post', '/pmo-wbs/:site/level'],
+  // WBS structures (migration 9921): dictionary, coding, OBS/CBS/RBS/WPS, control accounts, RACI, one workflow definition.
+  ['get', '/pmo-wbs/:site/structures/settings'],
+  ['put', '/pmo-wbs/:site/structures/settings'],
+  ['get', '/pmo-wbs/:site/structures'],
+  ['post', '/pmo-wbs/:site/structures/nodes'],
+  ['get', '/pmo-wbs/:site/dictionary'],
+  ['put', '/pmo-wbs/:site/wbs/nodes/:id/structure'],
+  ['post', '/pmo-wbs/:site/control-accounts'],
+  ['get', '/pmo-wbs/:site/coding/next'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

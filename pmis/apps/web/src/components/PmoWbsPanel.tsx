@@ -6,9 +6,10 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import {
   useHidePmoWbsDependency, useHidePmoWbsNode, usePmoWbsCpm, usePmoWbsLevel, usePmoWbsSimulate, usePmoWbsTree,
   useSavePmoWbsDependency, useSavePmoWbsNode,
-  type PmoWbsAdjustment, type PmoWbsLevel, type PmoWbsNode, type PmoWbsSimulateResult,
+  type PmoWbsAdjustment, type PmoWbsCpm, type PmoWbsLevel, type PmoWbsNode, type PmoWbsSimulateResult,
 } from '@/api/pmoWbs';
 import { errText } from './FormDialog';
+import { StandardTable } from './StandardTable';
 import { PmoWbsStructures } from './PmoWbsStructures';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
@@ -156,24 +157,24 @@ function PmoWbsBody({ region }: { region: string }) {
       {siteId && tree.isError && <ErrorState onRetry={() => void tree.refetch()} />}
       {siteId && tree.data && (
         <div className="space-y-4">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="pmo-wbs-tree">
-              <thead><tr className="text-start text-mute"><th className="text-start">{t('pmo_wbs.code')}</th><th className="text-start">{t('pmo_wbs.name')}</th><th>{t('pmo_wbs.start')}</th><th>{t('pmo_wbs.finish')}</th><th>{t('pmo_wbs.duration')}</th><th>{t('pmo_wbs.effort')}</th><th>{t('pmo_wbs.skill')}</th><th>{t('pmo_wbs.status')}</th><th>{t('pmo_wbs.baseline_date')}</th>{canWrite && <th><span className="sr-only">{t('pmo_wbs.edit')}</span></th>}</tr></thead>
-              <tbody>{nodes.map((n) => (
-                <tr key={n.id} data-testid={`pmo-wbs-node-${n.code}`}>
-                  <td style={{ paddingInlineStart: `${(n.level - 1) * 16}px` }}>{n.code}</td>
-                  <td>{n.name}</td><td className="text-center">{n.planned_start ?? '-'}</td><td className="text-center">{n.planned_finish ?? '-'}</td>
-                  <td className="text-center">{n.duration_days}</td><td className="text-center">{n.effort_days}</td><td>{n.skill_code ?? '-'}</td>
-                  <td>{t(`pmo_wbs.status_${n.status}`)}</td><td className="text-center">{n.baseline_date ?? '-'}</td>
-                  {canWrite && <td className="flex gap-1">
-                    <button type="button" className="btn btn-ghost" data-testid={`pmo-wbs-edit-${n.code}`} onClick={() => startEdit(n)}>{t('pmo_wbs.edit')}</button>
-                    <button type="button" className="btn btn-ghost" aria-label={t('pmo_wbs.hide')} data-testid={`pmo-wbs-hide-${n.code}`} disabled={hideNode.isPending} onClick={() => hideNode.mutate(n.id)}><Trash2 size={14} /></button>
-                  </td>}
-                </tr>
-              ))}</tbody>
-            </table>
-            {nodes.length === 0 && <EmptyState title={t('pmo_wbs.empty')} />}
-          </div>
+          <StandardTable<PmoWbsNode> screen="pmo-wbs-tree" testid="pmo-wbs-tree" exportName="pmo-wbs-tree" empty={t('pmo_wbs.empty')}
+            rows={nodes} rowId={(n) => n.id} rowTestId={(n) => `pmo-wbs-node-${n.code}`}
+            cols={[
+              { id: 'code', label: t('pmo_wbs.code'), w: 150, pinned: true, cell: (n) => <span style={{ paddingInlineStart: `${(n.level - 1) * 16}px` }}>{n.code}</span>, text: (n) => n.code },
+              { id: 'name', label: t('pmo_wbs.name'), w: 230, cell: (n) => n.name, text: (n) => n.name },
+              { id: 'start', label: t('pmo_wbs.start'), w: 120, cell: (n) => n.planned_start ?? '-', text: (n) => n.planned_start ?? '' },
+              { id: 'finish', label: t('pmo_wbs.finish'), w: 120, cell: (n) => n.planned_finish ?? '-', text: (n) => n.planned_finish ?? '' },
+              { id: 'duration', label: t('pmo_wbs.duration'), w: 130, cell: (n) => n.duration_days, text: (n) => String(n.duration_days) },
+              { id: 'effort', label: t('pmo_wbs.effort'), w: 130, cell: (n) => n.effort_days, text: (n) => String(n.effort_days) },
+              { id: 'skill', label: t('pmo_wbs.skill'), w: 120, cell: (n) => n.skill_code ?? '-', text: (n) => n.skill_code ?? '' },
+              { id: 'status', label: t('pmo_wbs.status'), w: 120, cell: (n) => t(`pmo_wbs.status_${n.status}`), text: (n) => t(`pmo_wbs.status_${n.status}`) },
+              { id: 'baseline', label: t('pmo_wbs.baseline_date'), w: 130, cell: (n) => n.baseline_date ?? '-', text: (n) => n.baseline_date ?? '' },
+              ...(canWrite ? [{ id: 'actions', label: t('pmo_wbs.edit'), w: 150, action: true, text: () => '', cell: (n: PmoWbsNode) => (
+                <span className="flex gap-1">
+                  <button type="button" className="btn btn-ghost" data-testid={`pmo-wbs-edit-${n.code}`} onClick={() => startEdit(n)}>{t('pmo_wbs.edit')}</button>
+                  <button type="button" className="btn btn-ghost" aria-label={t('pmo_wbs.hide')} data-testid={`pmo-wbs-hide-${n.code}`} disabled={hideNode.isPending} onClick={() => hideNode.mutate(n.id)}><Trash2 size={14} /></button>
+                </span>) }] : []),
+            ]} />
 
           {canWrite && (
             <fieldset className="space-y-2 rounded-lg border border-line p-2 sm:p-3">
@@ -256,12 +257,15 @@ function PmoWbsBody({ region }: { region: string }) {
                 <div className="rounded-lg border border-line p-2"><dt className="text-xs text-mute">{t('pmo_wbs.variance')}</dt><dd className={`font-semibold ${tone(cpm.data.variance_days)}`} data-testid="pmo-wbs-variance">{days(cpm.data.variance_days)}</dd></div>
                 <div className="rounded-lg border border-line p-2"><dt className="text-xs text-mute">{t('pmo_wbs.critical_path')}</dt><dd className="font-semibold" data-testid="pmo-wbs-critical">{cpm.data.critical_path.join(' → ') || '-'}</dd></div>
               </dl>
-              <table className="w-full text-sm" data-testid="pmo-wbs-float">
-                <thead><tr className="text-mute"><th className="text-start">{t('pmo_wbs.code')}</th><th>{t('pmo_wbs.start')}</th><th>{t('pmo_wbs.finish')}</th><th>{t('pmo_wbs.float')}</th><th>{t('pmo_wbs.state')}</th></tr></thead>
-                <tbody>{cpm.data.nodes.map((n) => (
-                  <tr key={n.id} data-testid={`pmo-wbs-cpm-${n.code}`}><td>{n.code}</td><td className="text-center">{n.es ?? '-'}</td><td className="text-center">{n.ef ?? '-'}</td><td className="text-center">{n.float_days ?? '-'}</td><td>{t(`pmo_wbs.state_${n.state}`)}</td></tr>
-                ))}</tbody>
-              </table>
+              <StandardTable<PmoWbsCpm['nodes'][number]> screen="pmo-wbs-float" testid="pmo-wbs-float" exportName="pmo-wbs-float"
+                rows={cpm.data.nodes} rowId={(n) => n.id} rowTestId={(n) => `pmo-wbs-cpm-${n.code}`}
+                cols={[
+                  { id: 'code', label: t('pmo_wbs.code'), w: 150, pinned: true, cell: (n) => n.code, text: (n) => n.code },
+                  { id: 'start', label: t('pmo_wbs.start'), w: 120, cell: (n) => n.es ?? '-', text: (n) => n.es ?? '' },
+                  { id: 'finish', label: t('pmo_wbs.finish'), w: 120, cell: (n) => n.ef ?? '-', text: (n) => n.ef ?? '' },
+                  { id: 'float', label: t('pmo_wbs.float'), w: 110, cell: (n) => n.float_days ?? '-', text: (n) => String(n.float_days ?? '') },
+                  { id: 'state', label: t('pmo_wbs.state'), w: 140, cell: (n) => t(`pmo_wbs.state_${n.state}`), text: (n) => t(`pmo_wbs.state_${n.state}`) },
+                ]} />
             </div>
           )}
 
@@ -330,21 +334,24 @@ function PmoWbsBody({ region }: { region: string }) {
                 {levelResult.skills.map((s) => (
                   <div key={s.skill}>
                     <h4 className="text-sm font-semibold">{s.name_en} · {t('pmo_wbs.capacity')}: {s.capacity_days}</h4>
-                    <table className="w-full text-sm" data-testid={`pmo-wbs-skill-${s.skill}`}>
-                      <thead><tr className="text-mute"><th className="text-start">{t('pmo_wbs.week')}</th><th>{t('pmo_wbs.demand')}</th><th>{t('pmo_wbs.state')}</th></tr></thead>
-                      <tbody>{(s.cells ?? []).map((c) => (
-                        <tr key={c.week}><td>{c.week}</td><td className="text-center">{c.demand_days}</td><td>{t(`pmo_wbs.cell_${c.status}`)}</td></tr>
-                      ))}</tbody>
-                    </table>
+                    <StandardTable<NonNullable<PmoWbsLevel['skills'][number]['cells']>[number]> screen={`pmo-wbs-skill-${s.skill}`} testid={`pmo-wbs-skill-${s.skill}`} exportName={`pmo-wbs-skill-${s.skill}`}
+                      rows={s.cells ?? []} rowId={(c) => c.week ?? ''}
+                      cols={[
+                        { id: 'week', label: t('pmo_wbs.week'), w: 140, pinned: true, cell: (c) => c.week ?? '-', text: (c) => c.week ?? '' },
+                        { id: 'demand', label: t('pmo_wbs.demand'), w: 160, cell: (c) => c.demand_days ?? '-', text: (c) => String(c.demand_days ?? '') },
+                        { id: 'state', label: t('pmo_wbs.state'), w: 150, cell: (c) => t(`pmo_wbs.cell_${c.status ?? 'none'}`), text: (c) => t(`pmo_wbs.cell_${c.status ?? 'none'}`) },
+                      ]} />
                   </div>
                 ))}
                 {levelResult.moves.length > 0 && (
-                  <table className="w-full text-sm" data-testid="pmo-wbs-moves">
-                    <thead><tr className="text-mute"><th className="text-start">{t('pmo_wbs.code')}</th><th>{t('pmo_wbs.from_week')}</th><th>{t('pmo_wbs.to_week')}</th><th>{t('pmo_wbs.days')}</th></tr></thead>
-                    <tbody>{levelResult.moves.map((m) => (
-                      <tr key={m.node_id}><td>{m.code}</td><td className="text-center">{m.from_week}</td><td className="text-center">{m.to_week}</td><td className="text-center">{m.days}</td></tr>
-                    ))}</tbody>
-                  </table>
+                  <StandardTable<PmoWbsLevel['moves'][number]> screen="pmo-wbs-moves" testid="pmo-wbs-moves" exportName="pmo-wbs-moves"
+                    rows={levelResult.moves} rowId={(m) => m.node_id}
+                    cols={[
+                      { id: 'code', label: t('pmo_wbs.code'), w: 150, pinned: true, cell: (m) => m.code, text: (m) => m.code },
+                      { id: 'from_week', label: t('pmo_wbs.from_week'), w: 120, cell: (m) => m.from_week, text: (m) => String(m.from_week) },
+                      { id: 'to_week', label: t('pmo_wbs.to_week'), w: 120, cell: (m) => m.to_week, text: (m) => String(m.to_week) },
+                      { id: 'days', label: t('pmo_wbs.days'), w: 100, cell: (m) => m.days, text: (m) => String(m.days) },
+                    ]} />
                 )}
               </div>
             )}

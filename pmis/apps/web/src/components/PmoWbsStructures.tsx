@@ -7,6 +7,8 @@ import {
   type WbsStructuresSettings, type WbsWorkflowEntry,
 } from '@/api/pmoWbs';
 import { errText } from './FormDialog';
+import { StandardTable } from './StandardTable';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 const LISTS = ['sequence', 'phases', 'gates', 'milestones', 'tasks'] as const;
 const KINDS = ['obs', 'cbs', 'rbs', 'wps'] as const;
@@ -32,6 +34,16 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
   const saveStructure = useSaveWbsStructureNode(siteId);
   const saveNodeStructure = useSaveWbsNodeStructure(siteId);
   const saveAccount = useSaveWbsControlAccount(siteId);
+  // Decision 11: the structures settings draft is an inline edit; leaving with unsaved edits asks first.
+  useUnsavedGuard({ scope: 'inline', dirty: () => edited !== null, label: t('pmo_wbs.structures_title'),
+    onSave: () => {
+      if (edited && reason.trim().length >= 3) {
+        saveSettings.mutate({ settings: edited, reason: reason.trim(),
+          ...(settingsQ.data?.version != null ? { version: settingsQ.data.version } : {}) },
+          { onSuccess: (r) => setEdited(structuredClone(r.settings)) });
+      }
+      return 'stay';
+    } });
 
   const [sKind, setSKind] = useState('obs');
   const [sCode, setSCode] = useState('');
@@ -231,25 +243,18 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
       {enabled && dictionary.data && (
         <fieldset className="space-y-3 rounded-lg border border-line p-2 sm:p-3">
           <legend className="px-1 text-sm font-semibold">{t('pmo_wbs.dictionary')}</legend>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="pmo-wbs-dictionary">
-              <thead><tr className="text-start text-mute">
-                <th className="text-start">{t('pmo_wbs.code')}</th><th className="text-start">{t('pmo_wbs.name')}</th>
-                <th className="text-start">{t('pmo_wbs.node_kind')}</th><th className="text-start">{t('pmo_wbs.dictionary_description')}</th>
-                <th className="text-start">OBS/CBS/RBS/WPS</th><th className="text-start">{t('pmo_wbs.control_account')}</th>
-                <th className="text-start">{t('pmo_wbs.workflow_step')}</th><th className="text-start">RACI</th>
-              </tr></thead>
-              <tbody>{dictionary.data.dictionary.map((d) => (
-                <tr key={d.id} data-testid={`pmo-wbs-dict-${d.code}`}>
-                  <td>{d.code}</td><td>{d.name}</td><td>{t(`pmo_wbs.node_kind_${d.node_kind}`)}</td>
-                  <td>{d.dictionary_description ?? '-'}</td>
-                  <td>{[d.obs_code, d.cbs_code, d.rbs_code, d.wps_code].filter(Boolean).join(' / ') || '-'}</td>
-                  <td>{d.control_account_code ?? '-'}</td><td>{d.workflow_step_code ?? '-'}</td>
-                  <td>{d.raci.map((r) => r.role).join(' ') || '-'}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
+          <StandardTable<NonNullable<typeof dictionary.data>['dictionary'][number]> screen="pmo-wbs-dictionary" testid="pmo-wbs-dictionary" exportName="pmo-wbs-dictionary"
+            rows={dictionary.data.dictionary} rowId={(d) => d.id} rowTestId={(d) => `pmo-wbs-dict-${d.code}`}
+            cols={[
+              { id: 'code', label: t('pmo_wbs.code'), w: 140, pinned: true, cell: (d) => d.code, text: (d) => d.code },
+              { id: 'name', label: t('pmo_wbs.name'), w: 220, cell: (d) => d.name, text: (d) => d.name },
+              { id: 'kind', label: t('pmo_wbs.node_kind'), w: 140, cell: (d) => t(`pmo_wbs.node_kind_${d.node_kind}`), text: (d) => t(`pmo_wbs.node_kind_${d.node_kind}`) },
+              { id: 'description', label: t('pmo_wbs.dictionary_description'), w: 260, multi: true, cell: (d) => d.dictionary_description ?? '-', text: (d) => d.dictionary_description ?? '' },
+              { id: 'structures', label: 'OBS/CBS/RBS/WPS', w: 200, cell: (d) => [d.obs_code, d.cbs_code, d.rbs_code, d.wps_code].filter(Boolean).join(' / ') || '-', text: (d) => [d.obs_code, d.cbs_code, d.rbs_code, d.wps_code].filter(Boolean).join(' / ') },
+              { id: 'control_account', label: t('pmo_wbs.control_account'), w: 160, cell: (d) => d.control_account_code ?? '-', text: (d) => d.control_account_code ?? '' },
+              { id: 'workflow_step', label: t('pmo_wbs.workflow_step'), w: 150, cell: (d) => d.workflow_step_code ?? '-', text: (d) => d.workflow_step_code ?? '' },
+              { id: 'raci', label: 'RACI', w: 140, cell: (d) => d.raci.map((r) => r.role).join(' ') || '-', text: (d) => d.raci.map((r) => r.role).join(' ') },
+            ]} />
           {canWrite && (
             <div className="space-y-2">
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
