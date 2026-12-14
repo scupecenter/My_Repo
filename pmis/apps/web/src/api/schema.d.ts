@@ -8801,7 +8801,7 @@ export interface paths {
         };
         /**
          * Planned versus actual cost per site and per contractor (0.15.673)
-         * @description 0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only.
+         * @description 0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only. 0.15.9613 adds `cost_class` per line (CapEx or OpEx, null when unclassified) and `cost_class_totals` (planned CapEx, OpEx and unclassified).
          */
         get: operations["getFinanceBudget"];
         put?: never;
@@ -11111,6 +11111,218 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo-finance/cost-classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The CapEx/OpEx class of every budget line (0.15.9613)
+         * @description 0.15.9613 (migration 9613). Every signed-in user may read it. A line with no row is unclassified.
+         */
+        get: operations["listPmoCostClasses"];
+        put?: never;
+        /**
+         * Set the CapEx/OpEx class of one budget line (reason, audited)
+         * @description 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. `scope` is `site` or `party`, `ref` the site or contractor id, `cost_class` `capex` or `opex`. Audited as `pmo_budget_cost_class_set`. Changing the class never touches the budget itself.
+         */
+        post: operations["setPmoCostClass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/funding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The external funding sources with their totals (0.15.9613)
+         * @description 0.15.9613 (migration 9613). Every signed-in user may read it. Converted totals are null when a rate they need is missing (`rates_missing` says so).
+         */
+        get: operations["listPmoFunding"];
+        put?: never;
+        /**
+         * Record an external funding source (reason, audited)
+         * @description 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. A funder from `external_parties`, a site, a contract register entity id as `contract_ref`, a currency and a committed amount. Audited as `pmo_funding_source_created`.
+         */
+        post: operations["createPmoFunding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/funding/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Close or reopen a funding source, or change its notes (reason, audited)
+         * @description 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. A source is never removed — closing is the way it stops receiving money. Audited as `pmo_funding_source_updated`.
+         */
+        put: operations["updatePmoFunding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/funding/{id}/disbursements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record money received against a funding source (reason, audited)
+         * @description 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. Only an active source takes money, and never dated in the future. Audited as `pmo_funding_disbursement_added`. Returns the source with its new totals.
+         */
+        post: operations["addPmoDisbursement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/fx-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The FX rates, newest first (0.15.9613)
+         * @description 0.15.9613 (migration 9613). Every signed-in user may read them. A superseded rate stays as history.
+         */
+        get: operations["listPmoFxRates"];
+        put?: never;
+        /**
+         * Add or replace the rate of one pair on one day (reason, audited)
+         * @description 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. Replacing a rate touches only that day's row. Audited as `pmo_fx_rate_upserted`.
+         */
+        post: operations["upsertPmoFxRate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ledger entries with their derived match status (0.15.9613)
+         * @description 0.15.9613 (migration 9613). Rows follow the caller's regions of the Invoices register; `available` is false (no entries) when the caller reads none. `status` filters to `matched`, `partial` or `unmatched`. A zero entry counts as matched.
+         */
+        get: operations["listPmoLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/ledger/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a ledger entry (reason, audited)
+         * @description 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. One entry per source and reference; the amount is signed and never zero. Audited as `pmo_ledger_entry_added`.
+         */
+        post: operations["addPmoLedgerEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/ledger/entries/{entryId}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Match a ledger entry to an invoice (reason, audited)
+         * @description 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. The matched amount is in the entry currency. The invoice must be current and not Cancelled; the matched amount follows the sign of the entry and the matched total never passes the entry amount; when matching is required the matched amount must equal the invoice amount converted to the entry currency within the tolerance, and a missing rate refuses the match (`missing_rate`). Audited as `pmo_ledger_match_created`. Returns the entry with its new status.
+         */
+        post: operations["matchPmoLedgerEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/ledger/matches/{matchId}/unmatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a ledger match (reason, audited)
+         * @description 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. Only the match row goes — the entry and the invoice stay exactly as they were. Audited as `pmo_ledger_match_removed`.
+         */
+        post: operations["unmatchPmoLedgerMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-finance/ledger/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ledger reconciliation as of a date (0.15.9613)
+         * @description 0.15.9613 (migration 9613). Counts and amounts per currency, the totals, and the unmatched entries (at most 50). The caller needs a region of the Invoices register; `available` is false when the caller reads none. Read only.
+         */
+        get: operations["getPmoLedgerReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/finance-budgets": {
         parameters: {
             query?: never;
@@ -11128,6 +11340,30 @@ export interface paths {
          * @description 0.15.673 (migration 0673). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one line per site or contractor), `out_of_range`, `too_long`. Audited as `finance_budgets_update` with before and after.
          */
         put: operations["setFinanceBudgets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/pmo-finance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO finance settings (0.15.9613)
+         * @description 0.15.9613 (migration 9613). Every signed-in user may read it. `pmo_type` is the PMO-13 setting `pmo.type`, reported here for display only and never written here. `can_edit` is true for a System Admin or an all-regions settings delegate.
+         */
+        get: operations["getPmoFinanceSettings"];
+        /**
+         * Save the PMO finance settings (reason, If-Match, audited)
+         * @description 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `out_of_range`. Saving the values in force is 409 `invalid_transition`. Audited as `pmo_finance_update` with before and after.
+         */
+        put: operations["setPmoFinanceSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -15914,6 +16150,214 @@ export interface paths {
          */
         put: operations["setHealthBands"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/portfolio-exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The exception-first portfolio dashboard settings (0.15.11614)
+         * @description 0.15.11614. The setting `dashboard.portfolio_exceptions`: enabled (default false), SPI and lag thresholds, decision window, max items, ordering, region/unassigned inclusion, freshness warning and performance budget. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+         */
+        get: operations["getPortfolioExceptions"];
+        /**
+         * Save the exception-first portfolio dashboard settings (reason, If-Match, audited)
+         * @description 0.15.11614. System Admin, or a delegation of `admin.settings` edit for all regions. The full document plus `reason`; ranges as on the GET. One audit row `portfolio_exceptions_update` with before and after.
+         */
+        put: operations["setPortfolioExceptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/portfolio-insight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolio insight settings (0.15.10947)
+         * @description 0.15.10947. The setting `portfolio.insight`: enabled (default false, preserved exactly), benchmark minimum sample, capability target maturity, coverage default radius, engagement overdue days, contractor-360 minimum sample and notify-admins. `version` is the ETag. Reads need `dashboard.view`.
+         */
+        get: operations["getPortfolioInsightSettings"];
+        /**
+         * Save the portfolio insight settings (reason, If-Match, audited)
+         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. The settings keys plus `reason`; unknown keys are refused. One audit row `portfolio_insight_settings_update` with before and after.
+         */
+        put: operations["setPortfolioInsightSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolio insight records in one document (0.15.10947)
+         * @description 0.15.10947. Stakeholder engagements, benchmark metrics, telecom capabilities, site coverage profiles and lesson project links, with the settings. The records carry no region and the aggregations span every region, so data reads need `dashboard.view` in all regions plus the pmo dashboard tab; a region-scoped caller is 403. While `portfolio.insight` is off (the default) the answer is 404 `not_found` from the database gate.
+         */
+        get: operations["getPortfolioInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/stakeholder-engagement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stakeholder engagement picture (0.15.10947)
+         * @description 0.15.10947. Overdue next actions, sentiment counts and influence/interest quadrants. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getStakeholderEngagement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/benchmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Internal benchmarking for one metric and period (0.15.10947)
+         * @description 0.15.10947. Own scopes only, ranked above the configured minimum sample with median, best and gaps. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when metric or period is missing.
+         */
+        get: operations["getPortfolioBenchmark"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/capability-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telecom capability map by domain (0.15.10947)
+         * @description 0.15.10947. Average maturity against target and below-target counts per domain. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getCapabilityMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/contractor-360": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contractor 360 aggregation (0.15.10947)
+         * @description 0.15.10947. Computed on read from the existing sources only, with the 0-100 score or null below the minimum sample. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getContractor360"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/coverage-layer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Coverage layer for the existing site map (0.15.10947)
+         * @description 0.15.10947. One row per coverage profile joined to the site coordinates the existing map draws. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getCoverageLayer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lessons linked to a new project (0.15.10947)
+         * @description 0.15.10947. Approved Lessons Learned with the link state for the project, optionally filtered by category. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when project is missing.
+         */
+        get: operations["getLessonsForNewProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save one portfolio insight record (reason, audited)
+         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. `kind` is one of stakeholder_engagement, benchmark_metric, telecom_capability, site_coverage_profile, lesson_project_link. The record plus `reason`; a code and an English title are required and the Arabic title is stored beside it. Each kind also requires its own fields (benchmark_metric: metric_code, scope_ref, period, value; telecom_capability: domain; site_coverage_profile: site_ref; lesson_project_link: lesson_ref, project_ref) and a status of that kind; a missing or invalid field is 422 `validation_failed` with field-level errors. Audited `portfolio_insight_<kind>_save`; admins are notified through the central notification engine when `notify_admins` is on. While off the answer is 404 `not_found`.
+         */
+        post: operations["savePortfolioInsight"];
         delete?: never;
         options?: never;
         head?: never;
@@ -32720,6 +33164,8 @@ export interface components {
             eac: number | null;
             /** @description 0.15.594. Variance at completion = planned minus EAC. */
             vac: number | null;
+            /** @description 0.15.9613. CapEx or OpEx from pmo_budget_cost_class; null when the line has no class. */
+            cost_class: ("capex" | "opex") | null;
             /** @enum {string} */
             scope: "site" | "party";
             /** Format: uuid */
@@ -32748,6 +33194,270 @@ export interface components {
                 site: components["schemas"]["FinanceBudgetTotals"];
                 party: components["schemas"]["FinanceBudgetTotals"];
             } | null;
+            cost_class_totals: components["schemas"]["PmoCostClassTotals"] | null;
+        };
+        PmoFinanceSetting: {
+            /** @description 0.15.9613. The base currency for converted totals. */
+            base_currency: string;
+            /** @description 0.15.9613. The ledger match tolerance in percent, 0 to 100. */
+            match_tolerance_pct: number;
+            /** @description 0.15.9613. Whether a ledger entry needs an invoice match. */
+            require_invoice_match: boolean;
+            /**
+             * @description 0.15.9613. The PMO type, read from the PMO-13 setting `pmo.type` for display only; the finance setting never writes it.
+             * @enum {string}
+             */
+            pmo_type: "supportive" | "controlling" | "directive" | "strategic";
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        PmoFinanceSettingInput: {
+            reason: string;
+            base_currency: string;
+            match_tolerance_pct: number;
+            require_invoice_match: boolean;
+        };
+        PmoFundingSource: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            funder_party_id?: string | null;
+            funder_name?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            site_code?: string | null;
+            site_name?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.9613. The PMO contract id (PMO-12), a solid uuid reference, never free text.
+             */
+            contract_ref?: string | null;
+            /**
+             * @description How contract_ref resolved when it was recorded.
+             * @enum {string|null}
+             */
+            contract_ref_basis?: "pmo_contract" | "contracts_register" | "unresolved_until_3867" | null;
+            currency: string;
+            committed_amount: number;
+            /** @description 0.15.9613. Null when the rate it needs is missing. */
+            committed_base: number | null;
+            /** @description 0.15.9613. In the source currency; null when a rate it needs is missing. */
+            disbursed: number | null;
+            disbursed_base: number | null;
+            remaining: number | null;
+            remaining_base: number | null;
+            rates_missing: boolean;
+            disbursements: number;
+            /** @enum {string} */
+            status: "active" | "closed";
+            notes?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        PmoFundingList: {
+            base_currency: string;
+            can_edit: boolean;
+            sources: components["schemas"]["PmoFundingSource"][];
+        };
+        PmoFundingInput: {
+            reason: string;
+            name: string;
+            /** Format: uuid */
+            funder_party_id?: string;
+            /** Format: uuid */
+            site_id?: string;
+            /**
+             * Format: uuid
+             * @description A PMO contract id; refused when it does not resolve once the contract carrier is merged.
+             */
+            contract_ref?: string;
+            currency: string;
+            committed_amount: number;
+            notes?: string;
+        };
+        PmoFundingUpdateInput: {
+            reason: string;
+            /** @enum {string} */
+            status: "active" | "closed";
+            notes?: string | null;
+        };
+        PmoDisbursementInput: {
+            reason: string;
+            amount: number;
+            currency: string;
+            /** Format: date */
+            received_date: string;
+            note?: string;
+        };
+        PmoFxRate: {
+            /** Format: uuid */
+            id: string;
+            from_currency: string;
+            to_currency: string;
+            rate: number;
+            /** Format: date */
+            effective_date: string;
+            source?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        PmoFxRateList: {
+            rates: components["schemas"]["PmoFxRate"][];
+            can_edit: boolean;
+        };
+        PmoFxRateInput: {
+            reason: string;
+            from_currency: string;
+            to_currency: string;
+            rate: number;
+            /** Format: date */
+            effective_date: string;
+            source?: string;
+        };
+        PmoCostClass: {
+            /** @enum {string} */
+            scope: "site" | "party";
+            /** Format: uuid */
+            ref: string;
+            /** @enum {string} */
+            cost_class: "capex" | "opex";
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        PmoCostClassList: {
+            classes: components["schemas"]["PmoCostClass"][];
+            can_edit: boolean;
+        };
+        PmoCostClassInput: {
+            reason: string;
+            /** @enum {string} */
+            scope: "site" | "party";
+            /** Format: uuid */
+            ref: string;
+            /** @enum {string} */
+            cost_class: "capex" | "opex";
+        };
+        PmoCostClassTotals: {
+            /** @description 0.15.9613. Planned CapEx. */
+            capex: number;
+            /** @description 0.15.9613. Planned OpEx. */
+            opex: number;
+            /** @description 0.15.9613. Planned, with no class. */
+            unclassified: number;
+        };
+        PmoLedgerMatch: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoice_entity_id: string;
+            /** @description 0.15.9613. In the entry currency. */
+            matched_amount: number;
+            currency: string;
+            note?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        PmoLedgerEntry: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            source: "invoice" | "advance" | "manual";
+            entry_ref: string;
+            /** Format: date */
+            entry_date: string;
+            /** @description 0.15.9613. Signed; never zero. */
+            amount: number;
+            currency: string;
+            description?: string | null;
+            matched_total: number;
+            matched_count: number;
+            /** @enum {string} */
+            status: "matched" | "partial" | "unmatched";
+            matches: components["schemas"]["PmoLedgerMatch"][];
+            /** Format: date-time */
+            created_at?: string;
+        };
+        PmoLedgerList: {
+            /** @description 0.15.9613. False when the caller reads no region of the Invoices register. */
+            available: boolean;
+            base_currency: string;
+            match_tolerance_pct: number;
+            require_invoice_match: boolean;
+            can_edit: boolean;
+            count: number;
+            entries: components["schemas"]["PmoLedgerEntry"][];
+        };
+        PmoLedgerEntryInput: {
+            reason: string;
+            /** @enum {string} */
+            source: "invoice" | "advance" | "manual";
+            entry_ref: string;
+            /** Format: date */
+            entry_date: string;
+            /** @description 0.15.9613. Signed; never zero. */
+            amount: number;
+            currency: string;
+            description?: string;
+        };
+        PmoLedgerMatchInput: {
+            reason: string;
+            /** Format: uuid */
+            invoice_entity_id: string;
+            /** @description 0.15.9613. In the entry currency; follows the sign of the entry. */
+            amount: number;
+            note?: string;
+        };
+        PmoLedgerUnmatchInput: {
+            reason: string;
+        };
+        PmoLedgerUnmatchResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            entry_id: string;
+            removed: boolean;
+        };
+        PmoReconciliationCurrency: {
+            currency: string;
+            entries: number;
+            matched: number;
+            partial: number;
+            unmatched: number;
+            total_amount: number;
+            matched_amount: number;
+            unmatched_amount: number;
+        };
+        PmoFinanceReconciliation: {
+            /** @description 0.15.9613. False when the caller reads no region of the Invoices register. */
+            available: boolean;
+            /** Format: date */
+            as_of: string | null;
+            base_currency: string;
+            match_tolerance_pct: number;
+            require_invoice_match: boolean;
+            by_currency: components["schemas"]["PmoReconciliationCurrency"][];
+            totals: {
+                entries: number;
+                matched: number;
+                partial: number;
+                unmatched: number;
+            };
+            unmatched_entries: {
+                /** Format: uuid */
+                id: string;
+                entry_ref: string;
+                /** Format: date */
+                entry_date: string;
+                amount: number;
+                currency: string;
+            }[];
         };
         ContractorPerformanceThresholds: {
             thresholds: components["schemas"]["ContractorPerformanceSettings"];
@@ -64824,6 +65534,344 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listPmoCostClasses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The classes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCostClassList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoCostClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoCostClassInput"];
+            };
+        };
+        responses: {
+            /** @description The saved class. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCostClass"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoFunding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The funding sources. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoFundingList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoFunding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoFundingInput"];
+            };
+        };
+        responses: {
+            /** @description The created source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoFundingSource"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updatePmoFunding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoFundingUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The source after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoFundingSource"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    addPmoDisbursement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoDisbursementInput"];
+            };
+        };
+        responses: {
+            /** @description The source with its new totals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoFundingSource"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoFxRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoFxRateList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    upsertPmoFxRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoFxRateInput"];
+            };
+        };
+        responses: {
+            /** @description The saved rate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoFxRate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoLedger: {
+        parameters: {
+            query?: {
+                status?: "matched" | "partial" | "unmatched";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ledger. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoLedgerList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    addPmoLedgerEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoLedgerEntryInput"];
+            };
+        };
+        responses: {
+            /** @description The created entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoLedgerEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    matchPmoLedgerEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoLedgerMatchInput"];
+            };
+        };
+        responses: {
+            /** @description The entry with its new status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoLedgerEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unmatchPmoLedgerMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoLedgerUnmatchInput"];
+            };
+        };
+        responses: {
+            /** @description The removed match. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoLedgerUnmatchResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoLedgerReconciliation: {
+        parameters: {
+            query?: {
+                as_of?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reconciliation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoReconciliation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getFinanceBudgets: {
         parameters: {
             query?: never;
@@ -64877,6 +65925,61 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoFinanceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoFinanceSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoFinanceSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoFinanceSettingInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoFinanceSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getCompanyScoreCustomFactors: {
@@ -73273,6 +74376,407 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getPortfolioExceptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings document. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        spi_threshold: number;
+                        lag_pp_threshold: number;
+                        site_lag_pp_threshold: number;
+                        decision_window_days: number;
+                        max_items: number;
+                        /** @enum {string} */
+                        ordering: "severity" | "next_date" | "lag";
+                        include_regions: boolean;
+                        include_unassigned: boolean;
+                        freshness_warn_days: number;
+                        perf_p95_budget_ms: number;
+                        version: number;
+                        /** Format: date-time */
+                        updated_at: string | null;
+                        updated_by: {
+                            /** Format: uuid */
+                            id?: string;
+                            display_name?: string;
+                            employee_id?: string | null;
+                        } | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPortfolioExceptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    enabled: boolean;
+                    spi_threshold: number;
+                    lag_pp_threshold: number;
+                    site_lag_pp_threshold: number;
+                    decision_window_days: number;
+                    max_items: number;
+                    /** @enum {string} */
+                    ordering: "severity" | "next_date" | "lag";
+                    include_regions: boolean;
+                    include_unassigned: boolean;
+                    freshness_warn_days: number;
+                    perf_p95_budget_ms: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPortfolioInsightSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings: {
+                            enabled: boolean;
+                            benchmark_min_sample: number;
+                            capability_target_maturity: number;
+                            coverage_default_radius_km: number;
+                            engagement_overdue_days: number;
+                            contractor360_min_sample: number;
+                            notify_admins: boolean;
+                        };
+                        version: number;
+                        /** Format: date-time */
+                        updated_at: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPortfolioInsightSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    enabled: boolean;
+                    benchmark_min_sample?: number;
+                    capability_target_maturity?: number;
+                    coverage_default_radius_km?: number;
+                    engagement_overdue_days?: number;
+                    contractor360_min_sample?: number;
+                    notify_admins?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPortfolioInsight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The insight document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getStakeholderEngagement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The engagement picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPortfolioBenchmark: {
+        parameters: {
+            query: {
+                metric: string;
+                period: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The benchmark ranking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCapabilityMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The capability map. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getContractor360: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contractor 360 rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCoverageLayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The coverage layer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getLessonsForNewProject: {
+        parameters: {
+            query: {
+                project: string;
+                category?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lessons with link states. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePortfolioInsight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "stakeholder_engagement" | "benchmark_metric" | "telecom_capability" | "site_coverage_profile" | "lesson_project_link";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    code: string;
+                    title_en: string;
+                    title_ar?: string | null;
+                    /** @description benchmark_metric: required. */
+                    metric_code?: string | null;
+                    /** @enum {string} */
+                    scope_kind?: "region" | "project" | "contractor" | "site_type" | "wave";
+                    /** @description benchmark_metric: required. */
+                    scope_ref?: string | null;
+                    /** @description benchmark_metric: required. */
+                    period?: string | null;
+                    /** @description benchmark_metric: required. */
+                    value?: number | null;
+                    /**
+                     * @description telecom_capability: required.
+                     * @enum {string}
+                     */
+                    domain?: "radio_access" | "core_network" | "transmission" | "optical_fiber" | "grid_power" | "civil_works" | "site_acquisition" | "operations" | "digital";
+                    /** @description site_coverage_profile: required. */
+                    site_ref?: string | null;
+                    /** @description lesson_project_link: required. */
+                    lesson_ref?: string | null;
+                    /** @description lesson_project_link: required. */
+                    project_ref?: string | null;
+                    /** @description A status of the kind; benchmark_metric has none. */
+                    status?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved, with the record id and version. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getCustomWidgets: {
         parameters: {
             query?: never;
@@ -76487,7 +77991,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PmoReconciliation"];
+                    "application/json": components["schemas"]["PmoFinanceReconciliation"];
                 };
             };
             401: components["responses"]["Unauthorized"];
