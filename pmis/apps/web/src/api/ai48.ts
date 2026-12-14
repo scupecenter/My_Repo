@@ -3,6 +3,8 @@ import { api, type ApiError } from './client';
 
 export interface Ai48Field { name: string; label_en: string; label_ar: string; type: string; options?: string[] }
 export interface Ai48Op { op: string; item: string; write: boolean; fields: Ai48Field[] }
+interface Ai48Field { name: string; label_en: string; label_ar: string; type: string; options?: string[] }
+interface Ai48Op { op: string; item: string; write: boolean; fields: Ai48Field[] }
 export interface Ai48Record {
   id: string; item_code: string; kind: string; owner_id: string; status: string; title: string;
   payload: Record<string, unknown>; links: Array<Record<string, unknown>>; version: number;
