@@ -1,7 +1,8 @@
 /**
- * Migration 9629 / PMO-13 (decision PMO-D01): the PMO type setting. The suite runs in the default test
- * database and touches only its own key (`pmo.type`), which no other suite reads, and leaves it on
- * `controlling` when it finishes.
+ * Migration 9629 / PMO-13 (decision PMO-D01): the PMO type setting. The suite runs in the shared
+ * test database; `pmo.type` / `pmo.governance_limits` are also written by the pmo-stage-gates and
+ * pmo-demand suites, so all three serialize on one advisory lock and each restores the seeded
+ * `controlling` / OFF state when it finishes.
  *
  * What it proves:
  *   - the migration and its mirror are identical, and the three doors are SECURITY DEFINER, owned by
@@ -36,14 +37,19 @@ describe('PMO type setting (PMO-13)', () => {
   beforeAll(async () => {
     app = await startApp();
     db = await superDb();
+    await db.query('SELECT pg_advisory_lock(386501)');
     admin = await plainAdmin(app, db);
     plain = await actor(app, db, { grants: [['sites', 'view']] });
-  }, 300000);
+  }, 600000);
 
   afterAll(async () => {
-    await admin.api.call('put', '/settings/pmo-type', { reason: 'PMO-13 test: leave the type on controlling', type: 'controlling' });
-    await db.end();
-    await app.close();
+    try {
+      await admin.api.call('put', '/settings/pmo-type', { reason: 'PMO-13 test: leave the type on controlling', type: 'controlling' });
+    } finally {
+      await db.query('SELECT pg_advisory_unlock(386501)');
+      await db.end();
+      await app.close();
+    }
   });
 
   it('the migration and its mirror are identical, and the doors are definer-owned with PUBLIC revoked', async () => {

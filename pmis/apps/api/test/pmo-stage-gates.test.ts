@@ -16,8 +16,12 @@ let db: PgClient;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-});
+  // pmo.type / pmo.governance_limits are shared settings keys in the one test database:
+  // serialize with the other suites that write them (pmo-type, pmo-demand).
+  await db.query('SELECT pg_advisory_lock(386501)');
+}, 600000);
 afterAll(async () => {
+  await db.query('SELECT pg_advisory_unlock(386501)');
   await db.end();
   await app.close();
 });
@@ -33,7 +37,7 @@ describe('pmo stage gates (migration 9795)', () => {
     const { admin, api } = await adminApi(app, db);
     const settings = await api.call('get', '/pmo/stage-gates/settings');
     expect(settings.status).toBe(200);
-    expect(settings.body.type).toBeNull(); // #3865 owns seed; consumer invents no default
+    expect(settings.body.type).toBe('controlling'); // #3865 seed (migration 9629); consumer reads it live
     expect(settings.body.maturity_target_level).toBeGreaterThanOrEqual(1);
     expect(settings.body.maturity_target_level).toBeLessThanOrEqual(5);
     expect(settings.body.definitions.map((d: { gate_key: string }) => d.gate_key)).toEqual(
@@ -421,7 +425,7 @@ describe('pmo stage gates (migration 9795)', () => {
       const tDecisions = await api.call('get', `/pmo/stage-gates/decisions?subject_kind=site&subject_id=${tSite.id}`);
       expect(tDecisions.body.map((d: { decision: string }) => d.decision)).toEqual(['go', 'hold', 'go', 'go']);
     } finally {
-      await db.query(`DELETE FROM public.settings WHERE key = 'pmo.type'`);
+      await db.query(`INSERT INTO public.settings (key, value, updated_at) VALUES ('pmo.type', '"controlling"'::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`); // restore the #3865 seed, never delete it
       const cur = await api.call('get', '/pmo/stage-gates/settings');
       if (cur.status === 200 && cur.body.maturity_target_level !== originalTarget) {
         await api.call('put', '/pmo/stage-gates/settings/maturity',
@@ -468,8 +472,12 @@ describe('pmo stage gates (migration 9795)', () => {
       });
       expect(within.status, JSON.stringify(within.body)).toBe(200);
     } finally {
-      await db.query(`UPDATE public.settings SET value = value || '{"enabled": false}'::jsonb,
-        updated_at = now() WHERE key = 'pmo.governance_limits'`);
+      // restore the seeded OFF document whole: leaving sub-switches enabled would leak
+      // enforcement into every suite that reads the shared key after this one
+      await db.query(`INSERT INTO public.settings (key, value, description, updated_at)
+        VALUES ('pmo.governance_limits', $1::jsonb, 'PMO governance limits (P5): financial delegation, exception tolerances, risk appetite/reserve. All enforcement OFF by default.', now())
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+        [JSON.stringify({"version": 0, "enabled": false, "financial_delegation": {"enabled": false, "currency": "LYD", "bands": {"project_manager": 0, "programme_manager": 0, "pmo": 0, "portfolio_board": 0}, "require_second_approver_above": null}, "tolerances": {"enabled": false, "cost_pct": 10, "schedule_days": 30, "scope_pct": 5, "benefit_pct": 10, "escalate_to": "pmo"}, "risk": {"enabled": false, "appetite": "low", "max_single_exposure": 0, "reserve_pct": 0, "reserve_release_requires": "pmo"}, "compliance": {"enabled": false, "required_checks": []}})]);
     }
   });
 
