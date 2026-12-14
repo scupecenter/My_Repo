@@ -795,3 +795,4 @@ The approval does not open the run at once. Settings > Data > Data reset has a s
 ## Custom registers (migration 0592)
 
 The records of the custom registers (keys `custom_...`) are one part, `custom_registers`. Their definitions and columns are settings and stay.
+- pmo_business_cases, pmo_readiness_assessments, pmo_workforce_plan and pmo_reprioritization_proposals (11720) are records: DELETE with project data; pmo.governance setting KEEP.

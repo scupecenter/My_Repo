@@ -90,6 +90,11 @@ function ProjectCard({ compact, p, lang, testid }: { compact: boolean; p: Portfo
           <div className="text-xs text-mute">{t("portfolio.spi")}</div>
         </div>
       </div>
+      <p className="mb-2 flex flex-wrap gap-2 text-xs" data-testid={`${testid}-accountability`}>
+        <span className="chip">{t("portfolio.owner")}: {p.owner?.display_name ?? t("portfolio.unassigned_owner")}</span>
+        <span className="chip">{t("portfolio.team")}: {p.team_code ?? "—"}</span>
+        <span className="chip">{t("portfolio.go_live")}: {p.go_live_date ?? "—"}</span>
+      </p>
       {(p.best_site || p.worst_site) && (
         <p className="mb-2 flex flex-wrap gap-2 text-xs" data-testid={`${testid}-standouts`}>
           {p.best_site && (

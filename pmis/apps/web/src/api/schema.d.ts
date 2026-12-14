@@ -43053,6 +43053,9 @@ export interface components {
             spi: number | null;
             /** @enum {string|null} */
             rag: "green" | "amber" | "red" | null;
+            owner?: { id: string; display_name: string } | null;
+            team_code?: string | null;
+            go_live_date?: string | null;
             regions: components["schemas"]["PortfolioRegion"][];
             best_site: components["schemas"]["PortfolioSiteRef"] | null;
             worst_site: components["schemas"]["PortfolioSiteRef"] | null;

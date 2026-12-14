@@ -39152,6 +39152,254 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/pmo-governance:
+    get:
+      operationId: getPmoGovernanceSettings
+      summary: PMO governance settings (11720)
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    put:
+      operationId: setPmoGovernanceSettings
+      summary: Save PMO governance settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /pmo/governance/business-cases:
+    get:
+      operationId: listPmoBusinessCases
+      summary: Business cases with ROI/NPV/IRR appraisal
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    post:
+      operationId: savePmoBusinessCase
+      summary: Save a business case
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /pmo/governance/appraise:
+    post:
+      operationId: appraisePmoCashflows
+      summary: Appraise cashflows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /pmo/governance/readiness:
+    get:
+      operationId: listPmoReadiness
+      summary: Readiness gate assessments
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    post:
+      operationId: savePmoReadiness
+      summary: Save a readiness assessment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /pmo/governance/gate-assurance:
+    get:
+      operationId: listPmoGateAssurance
+      summary: Gate assurance register and coverage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    post:
+      operationId: savePmoGateAssurance
+      summary: Save gate assurance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /pmo/governance/decisions:
+    get:
+      operationId: listPmoDecisions
+      summary: Decision register, analytics and evidence pack
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    post:
+      operationId: savePmoDecision
+      summary: Save a decision
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /pmo/governance/workforce:
+    get:
+      operationId: getPmoWorkforce
+      summary: Workforce gaps and scenarios
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    post:
+      operationId: savePmoWorkforce
+      summary: Save workforce plan rows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /pmo/governance/goals-alignment:
+    get:
+      operationId: getPmoGoalsAlignment
+      summary: Goals alignment with investment, funding and benefits
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /pmo/governance/reprioritization:
+    get:
+      operationId: listPmoReprioritization
+      summary: Reprioritization proposals
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    post:
+      operationId: proposePmoReprioritization
+      summary: Propose reprioritization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /pmo/governance/reprioritization/{id}/decide:
+    post:
+      operationId: decidePmoReprioritization
+      summary: Human decision on a reprioritization proposal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
 components:
   securitySchemes:
     cookieAuth:
@@ -55311,6 +55559,16 @@ components:
         planned_pct: { type: [number, 'null'] }
         spi: { type: [number, 'null'] }
         rag: { type: [string, 'null'], enum: [green, amber, red, null] }
+        owner:
+          anyOf:
+          - type: object
+            required: [id, display_name]
+            properties:
+              id: { type: string, format: uuid }
+              display_name: { type: string }
+          - type: 'null'
+        team_code: { type: [string, 'null'] }
+        go_live_date: { type: [string, 'null'], format: date }
         regions:
           type: array
           items: { $ref: '#/components/schemas/PortfolioRegion' }
