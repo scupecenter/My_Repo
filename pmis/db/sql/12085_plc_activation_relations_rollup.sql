@@ -635,3 +635,16 @@ DO $$ DECLARE f text; BEGIN
 END $$;
 
 SET check_function_bodies = on;
+
+-- Settings registry declaration for pmo.governance (11720 seeds the key;
+-- the registry table is created by a later-numbered migration, so the
+-- declaration lives here, guarded, and completeness stays empty).
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    INSERT INTO public.settings_registry
+      (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+      ('pmo.governance', 'pmo', 'object', '{"enabled":false,"discount_rate_pct":10,"cost_of_delay_per_week_pct":1,"readiness_require_all":true,"workforce":{"horizon_periods":6,"target_utilisation_pct":85,"overload_pct":100,"contractor_share_cap_pct":40,"succession_cover_min":1},"reprioritization":{"require_human_approval":true,"min_score_delta":5},"business_case":{"leakage_warn_pct":20,"pir_due_days":180}}'::jsonb, 'admin_save_pmo_governance_settings', '/settings/data/pmo-path', 'PMO governance and value wiring (migration 11720): business-case appraisal, readiness gate, workforce gaps, goals alignment and reprioritization. Off by default.', 'settings registry PMO governance key (12085): key seeded by 11720, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["enabled","discount_rate_pct","cost_of_delay_per_week_pct","readiness_require_all","workforce","reprioritization","business_case"]}'::jsonb, '{"control":"json","section":"data/pmo-path","label_en":"PMO governance settings","label_ar":"إعدادات حوكمة مكتب إدارة المشاريع","order":103}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/data/pmo-path","en":"PMO governance settings","ar":"إعدادات حوكمة مكتب إدارة المشاريع"}]'::jsonb)
+    ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;
