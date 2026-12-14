@@ -371,7 +371,7 @@ export class AiReaderService {
     const items = await this.db.tx.$queryRaw<{ id: string; display: string }[]>(Prisma.sql`
       SELECT r.id::text AS id, (r.register_key || ' v' || r.version_no) AS display
       FROM register_records r
-      WHERE (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})
+      WHERE app_region_read(r.is_global, r.region_id) AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})
       ORDER BY r.register_key, r.id
       LIMIT ${take} OFFSET ${skip}`);
     return { items, total: await this.countRegisterRecords(pat) };
@@ -380,7 +380,7 @@ export class AiReaderService {
   private async countRegisterRecords(pat: string | null): Promise<number> {
     const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
       SELECT count(*) AS n FROM register_records r
-      WHERE (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})`);
+      WHERE app_region_read(r.is_global, r.region_id) AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})`);
     return Number(rows[0]?.n ?? 0);
   }
 
