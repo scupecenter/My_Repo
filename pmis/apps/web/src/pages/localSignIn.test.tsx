@@ -487,7 +487,8 @@ describe('hybrid mode list', () => {
       'GET /settings/integrations/inbound/sources/:id/files', 'POST /settings/integrations/inbound/files/:id/attach', 'POST /settings/integrations/inbound/files/:id/discard',
       'POST /inbound/:code/files', 'POST /inbound/:code', 'GET /settings/integrations/external', 'PUT /settings/integrations/external/:kind',
       'POST /settings/integrations/external/:kind/sync/links', 'GET /settings/integrations/external/:kind/sync/links',
-      'POST /settings/integrations/external/:kind/sync/links/:id/push', 'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id', 'GET /scim/v2/Users/:id',
+      'POST /settings/integrations/external/:kind/sync/links/:id/push', 'POST /settings/integrations/external/teams/notify',
+      'GET /settings/integrations/external/teams/messages', 'POST /integrations/teams/webhook', 'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id', 'GET /scim/v2/Users/:id',
       'GET /scim/v2/Users', 'DELETE /scim/v2/Users/:id', 'GET /scim/v2/Groups', 'POST /integrations/esign/envelopes', 'GET /integrations/esign/envelopes',
       'GET /integrations/esign/envelopes/:id', 'POST /integrations/esign/envelopes/:id/send', 'POST /integrations/esign/callback', 'POST /integrations/sync/:kind/webhook',
       'GET /releases', 'GET /releases/hub', 'POST /releases', 'PUT /releases/:id', 'POST /releases/:id/items', 'GET /settings/dashboard/forecast-window',
@@ -566,6 +567,10 @@ describe('hybrid mode list', () => {
       'GET /pmo/stage-gates/decision-rights', 'GET /pmo/stage-gates/decisions', 'GET /pmo/stage-gates/maturity', 'GET /pmo/stage-gates/settings',
       'GET /pmo/stage-gates/state', 'POST /pmo/stage-gates/decisions', 'POST /pmo/stage-gates/definitions', 'POST /pmo/stage-gates/maturity/assessments',
       'PUT /pmo/stage-gates/settings/maturity',
+      'GET /pmo-reports/metrics', 'GET /pmo-reports/metrics/:x', 'PUT /pmo-reports/metrics/:x', 'DELETE /pmo-reports/metrics/:x',
+      'GET /pmo-reports/metrics/:x/value', 'GET /pmo-reports/metrics/:x/drill', 'GET /pmo-reports/portfolio', 'GET /pmo-reports/settings',
+      'PUT /pmo-reports/settings', 'GET /pmo-reports/schedules', 'PUT /pmo-reports/schedules', 'DELETE /pmo-reports/schedules/:x',
+      'POST /pmo-reports/schedules/:x/run', 'GET /pmo-reports/runs', 'GET /pmo-reports/runs/:x', 'GET /bi/odata/$metadata',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
