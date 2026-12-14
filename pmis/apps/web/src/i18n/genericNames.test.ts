@@ -24,6 +24,8 @@ const ALLOW = new Set([
   'np.ch_chat',
   'outbound.whatsapp_template_note',
   'npp.note',
+  'sms.provider_twilio',
+  'sms.provider_vonage',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }
