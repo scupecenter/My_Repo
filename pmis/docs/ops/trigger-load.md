@@ -20,6 +20,11 @@ slowest five.
 save may spend in triggers. The test fails when a migration adds a trigger past the cap. To add one, fold its rule into an existing trigger function (the links and the
 state rules are the usual homes), or raise the cap in the same PR and say why. The cap only goes down by itself: when a PR removes triggers, lower the numbers.
 
+## Raises
+
+- 9572 (ERP linkage, PMO-08 #3862): `integration_outbox_trg` (AFTER INSERT OR UPDATE OR DELETE, FOR EACH ROW on `register_records`) writes the
+  outbox row for every register save, so the ERP links see it. Total 51 to 52, insert 32 to 33, update 44 to 45, data_save 33 to 34, delete 2 to 3 (on current main).
+  The trigger returns early while the outbox switch is off, so a save with no ERP link pays one function call and no write.
 Raised 2026-12-12 for #2101 (record links, migration 0922): `z_record_links_sync` (insert/update of data, state, is_current) and `z_record_links_gone` (delete) keep the derived record_links mirror in step with register_records; total 49 -> 51, insert 31 -> 32, update 43 -> 44, data_save 32 -> 33, delete 1 -> 2.
 
 The replay does not see triggers made by a loop with `format()` (the `custom_validate_<key>` family and the audit trigger); the database test allows for them.

@@ -186,6 +186,8 @@ import { OutboundService } from './integrations/outbound.service';
 import { GithubService } from './integrations/github.service'; // FT-14 (4263: GitHub inbound)
 import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
+import { ErpAdminController, ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
+import { ErpIntegrationService } from './integrations/erp.service'; // 0.15.9569 (own line)
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
 import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)
 import { CurveSourceController } from './dashboard/curve-source.controller';
@@ -448,6 +450,8 @@ import { FinanceHubController } from './finance-hub/finance-hub.controller';
 import { DataHubService } from './data-hub/data-hub.service';
 import { FinanceHubService } from './finance-hub/finance-hub.service';
 import { FinanceControlsService } from './finance-hub/finance-controls.service';
+import { ContractLifecycleController } from './contract-lifecycle/contract-lifecycle.controller';
+import { ContractLifecycleService } from './contract-lifecycle/contract-lifecycle.service';
 import { ReassignmentService } from './reassignment/reassignment.service';
 import { StaffRegistryController } from './staff-registry/staff-registry.controller';
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
@@ -520,6 +524,9 @@ GuestAccessController,
       GithubController, // FT-14 (4263: GitHub inbound, own line)
       GithubAdminController, // FT-14 (4263: GitHub inbound, own line)
       InboundAdminController, // 0.15.4084 (own line)
+      ErpAdminController, // 0.15.9569 (own line)
+      ErpOpsController, // 0.15.9569 (own line)
+      ErpFeedController, // 0.15.9569 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
@@ -576,6 +583,7 @@ GuestAccessController,
       EntityKindsController,
       LinkTypesController,
       FileSourcesController,
+      ContractLifecycleController, // PMO-12 (9636): contract lifecycle
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
     providers: [
@@ -628,6 +636,7 @@ GuestAccessService,
       OutboundService, // 0.15.475 (own line)
       GithubService, // FT-14 (4263: GitHub inbound, own line)
       InboundService, // 0.15.4084 (own line)
+      ErpIntegrationService, // 0.15.9569 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
       ExternalIntegrationsService, // 4296 (own line)
       ForecastMethodService, // 0.15.474 (own line)
@@ -679,6 +688,7 @@ GuestAccessService,
       FinanceHubService, // 0.15.361 (0406)
       FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceBudgetService, // 0.15.673 (0673)
+      ContractLifecycleService, // PMO-12 (9636)
       PmoFinanceService, // 0.15.9613 (9613)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       { provide: APP_GUARD, useClass: SessionGuard },

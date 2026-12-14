@@ -42,6 +42,7 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 | `gecol`, `hlc`, `permits`, `warehouse`, `quality`, `issues`, `risks`, `change_control`, `readiness`, `as_built`, `meetings`, `rf_design`, `acquisition`, `dismantle`, `deliverables` | One register each | sites | the register records of that register (permits: all four Permits & HSE registers; quality: Quality and Quality TE) with their steps, holders, locks, documents, comments and drafts, and its typed tables: gecol_records; hlc_records, hlc_legacy_migrations, hlc_pr_links; permit_records; wh_movements, wh_movement_lines, wh_movement_lots, warehouse_serials, warehouse_site_qty; quality_inspections, snags, snag_photos, snag_level_voters; issues; risks; change_requests, site_scope_exceptions; readiness_handover; as_built_records; meetings, meeting_actions; rf_design_records; acquisition_candidates. |
 | `car_dispatcher` | Car Dispatcher bookings (the vehicles stay) | sites, procurement | booking records, vehicle_reservations. |
 | `financial_advances` | Financial Advances | sites, procurement | advance, expense and settlement records. |
+| `contracts` | Contracts (lifecycle, amendments and events) | sites | pmo_contracts with its amendments and events. |
 | `users` | Users: deactivate every account except the System Admins | none (optional, never in everything) | `users` rows stay; status `disabled`. |
 | `roles` | Roles, groups and delegations | none (optional) | user_role_assignments with their regions, modules and profiles; delegations with their grants and regions; groups but the System Admins group, with their members. |
 | `staff` | Staff registry and absences | none (optional) | staff_registry, absences. |
@@ -315,7 +316,6 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | auth_device_pass | KEEP | New-device email code (0292): one-time passes. |
 | auth_device_bypass | KEEP | New-device email code (0292): per-user bypass flags. |
 | auth_pending | KEEP | Pending sign-ins (5 minutes, single use); identity, expires by itself. |
-| rate_limit_events | KEEP | Rate-limit windows and failed sign-in counts (migration 1380): transient request state with no site data, expires by itself and is swept by rl_sweep; written only through the rl_* definer functions. |
 | idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
 | user_sessions | KEEP | Rows stay; every open session is ended (revoked, reason `project_data_reset`). Safer: nobody keeps a page of deleted data open. |
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
@@ -365,6 +365,19 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | workflow_definitions | KEEP | Workflow versions. |
 | marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
+| integration_links, integration_connectors | KEEP | ERP linkage (9569): the links and their policies are configuration. |
+| integration_identities | KEEP | ERP linkage (9569): machine identities (hashes only, never secrets) are configuration; a reset revokes nothing. |
+| integration_value_maps | KEEP | ERP linkage (9570): value, currency and unit translations are configuration of the link. |
+| integration_conflicts | KEEP | ERP linkage (9570): the conflict ledger (pick, who, when) is audit evidence. |
+| integration_runs | KEEP | ERP linkage (9570): run history (started, finished, counters, error) is audit evidence. |
+| integration_record_refs | MIXED with its record | ERP linkage (9571): the external key of a record goes with the part of that record. |
+| integration_field_provenance | MIXED with its record | ERP linkage (9571): field provenance goes with the part of its record. |
+| integration_outbox | DELETE with imports | ERP linkage (9572): the outbox is operational queue state, emptied with the imports part. |
+| integration_deliveries | KEEP | ERP linkage (9574): delivery history (what went where, when, with which result) is audit evidence. |
+| integration_edi_templates | KEEP | ERP linkage (9578): the data-defined templates are configuration. |
+| integration_attachments | MIXED with its record | ERP linkage (9578): the attachment crossing log goes with the part of its record. |
+| integration_subscriptions | KEEP | ERP linkage (9579): event subscriptions are configuration of the link. |
+| integration_field_ownership | KEEP | ERP linkage (9780): which side owns a field (owner, warn-on-edit) is configuration of the link. |
 | field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
 | mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
 | mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
@@ -466,6 +479,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_gate_assurance | DELETE | PMO gate assurance register (11620): operational records. |
 | pmo_decision_register | DELETE | PMO unified decision register (11620): operational records. |
 | project_members | KEEP | Who belongs to which project and each user's default project (7226): configuration, row-level security on and forced. The reset role holds SELECT and UPDATE on it for the `LOCK ... IN SHARE MODE` of the plan. |
+| project_portfolios | KEEP | Portfolios (9343): named groups of projects. Configuration, seeded empty; the rollup one layer up reads them. |
+| project_portfolio_projects | KEEP | Which project is in which portfolio (9343). Configuration with its portfolio. |
 | region_aliases | KEEP | Region aliases (reference). |
 | register_definitions | KEEP | Registers. |
 | register_fields | KEEP | Register columns. |
@@ -496,8 +511,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_meta | KEEP | Team scope rules version. |
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
-| inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
-| inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
 | search_corpora | KEEP | Search corpus registry (engine package H): configuration. |
 | score_profiles | KEEP | Score profiles and bands (engine package H): configuration. |
@@ -507,6 +520,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | label_catalogue | KEEP | Label catalogue (engine package H): configuration. |
 | attachment_profiles | KEEP | Attachment profiles (engine package H): configuration. |
 | settings_registry | KEEP | The central settings catalogue (group, kind, default, owner door, screen), migration 9639: configuration, kept by a reset. |
+| projects | KEEP | Projects (2640): reference data, the same kind as regions; written by the migration role and the seed path only; kept in the keep list of data_reset_plan(). |
+| project_members | KEEP | Project membership (7226): which user belongs to which project; kept with projects. |
+| project_portfolios | KEEP | Portfolios (9343): configuration; kept in the keep list of data_reset_plan(). |
+| project_portfolio_projects | KEEP | The projects of a portfolio (9343): kept with project_portfolios. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -563,9 +580,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
-| github_repos | KEEP | GitHub repositories (4263): the webhook configuration and the PR link history survive a data reset; the link history is the audit trail of what changed a task or a record. |
-| github_links | KEEP | GitHub PR links (4263): kept with github_repos. |
-| github_events | KEEP | GitHub webhook deliveries (4263): kept with github_repos. |
 
 ### Logs (KEEP, append-only)
 
@@ -716,6 +730,16 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_review_stamps | Multi-reviewer document stamps (migration 9120), deleted with the documents part, before the reviews and files they point at. |
 | incident_capa_actions | CAPA actions of an incident investigation (migration 9120), deleted with the incidents part, before their investigation. |
 | incident_investigations | Structured incident investigations (migration 9120), deleted with the incidents part. |
+| pmo_contracts | Contracts (lifecycle); deleted with the contracts part, before the sites they name (migration 9636). |
+| pmo_contract_amendments | Amendments of a contract; they follow their contract (ON DELETE CASCADE). |
+| pmo_contract_events | Lifecycle events of a contract; they follow their contract (ON DELETE CASCADE). |
+| construction_delay_recovery | Delay recovery plans (migration 9927), deleted with the sites part. |
+| construction_claims | Construction claims (migration 9927), deleted with the sites part. |
+| construction_eot_notices | Extension-of-time notices (migration 9927), deleted with the sites part. |
+| construction_hse_events | HSE safety events (migration 9927), deleted with the sites part. |
+| construction_final_accounts | Final accounts and handover checklists (migration 9927), deleted with the sites part. |
+| site_esg_assessments | Site ESG assessments (migration 10948), deleted with the sites part. |
+| asset_lifecycle | Asset lifecycle warranty/maintenance records (migration 10948), deleted with the sites part. |
 | pmo_funding_sources | Funding sources of PMO finance (migration 9613): the external funding of a site or project, deleted with the sites part. |
 | pmo_funding_disbursements | Money received against a funding source (migration 9613), deleted with the sites part, before its source. |
 | pmo_budget_cost_class | The CapEx/OpEx class of a budget line (migration 9613), deleted with the sites part. |

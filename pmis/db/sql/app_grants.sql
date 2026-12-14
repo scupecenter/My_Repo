@@ -238,7 +238,14 @@ DO $$ BEGIN
   -- 9643: the portfolio-site view is a view, so the blanket grant on all tables would reach it on every deploy; it is read only through the pmo_* definer functions.
   EXECUTE 'REVOKE ALL ON public.pmo_portfolio_sites FROM sham_app, pmis_app';
   EXECUTE 'REVOKE ALL ON public.pmo_project_membership FROM sham_app, pmis_app';
+  -- 9343/9643: project_portfolios / project_portfolio_projects are adapter views over pmo_portfolios; written only through the definer doors.
+  EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.project_portfolios, public.project_portfolio_projects FROM sham_app, pmis_app';
 END $$;
 REVOKE ALL ON pmo_funding_sources, pmo_funding_disbursements, pmo_fx_rates, pmo_budget_cost_class, pmo_ledger_entries, pmo_ledger_matches FROM sham_app, pmis_app;  -- 9613: PMO finance only through the pmo_finance_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_demands, pmo_demand_scores, pmo_funding_scenarios FROM sham_app, pmis_app;  -- 9612: PMO demand intake, scoring and funding scenarios only through the pmo_demand_* / pmo_funding_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_stage_gate_definitions, pmo_stage_gate_decisions, pmo_maturity_levels, pmo_maturity_assessments, pmo_gate_assurance, pmo_decision_register FROM sham_app, pmis_app;  -- 9795: PMO stage gates only through the stage-gate definer doors (owner pmis_definer)
+REVOKE ALL ON pmo_contracts, pmo_contract_amendments, pmo_contract_events FROM sham_app, pmis_app;  -- 9636: reset the blanket grant; the contract service then gets back exactly its direct access under RLS
+GRANT SELECT, INSERT, UPDATE, DELETE ON pmo_contracts, pmo_contract_amendments TO sham_app;  -- 9636: contract service direct access (RLS policies pmo_contracts_app / pmo_contract_amendments_app)
+GRANT SELECT, INSERT ON pmo_contract_events TO sham_app;  -- 9636: contract lifecycle history is append-only for the app role
+REVOKE ALL ON construction_delay_recovery, construction_claims, construction_eot_notices, construction_hse_events, construction_final_accounts FROM sham_app, pmis_app;  -- 9927: construction pack only through the construction definer doors (owner pmis_definer)
+REVOKE ALL ON site_esg_assessments, asset_lifecycle FROM sham_app, pmis_app;  -- 10948: site ESG / asset lifecycle only through the site-esg-asset definer doors (owner pmis_definer)
