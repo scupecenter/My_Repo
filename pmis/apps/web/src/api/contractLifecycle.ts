@@ -37,10 +37,10 @@ export function useContractLifecycleSettings(): { lifecycle: ContractLifecycleSe
 
 export type ContractState = 'draft' | 'awarded' | 'active' | 'suspended' | 'expired' | 'renewal_pending' | 'closed' | 'terminated';
 export const CONTRACT_STATES: readonly ContractState[] = ['draft', 'awarded', 'active', 'suspended', 'expired', 'renewal_pending', 'closed', 'terminated'];
-export type AmendmentType = 'scope' | 'value' | 'time' | 'parties' | 'renewal' | 'other';
-export type AmendmentStatus = 'draft' | 'approved' | 'rejected' | 'applied';
+type AmendmentType = 'scope' | 'value' | 'time' | 'parties' | 'renewal' | 'other';
+type AmendmentStatus = 'draft' | 'approved' | 'rejected' | 'applied';
 
-export interface ContractListItem {
+interface ContractListItem {
   id: string; contract_ref: string; title_en: string; title_ar: string | null; project_label: string | null;
   site_id: string | null; site_code: string | null; site_name: string | null;
   contractor_record_id: string | null; contractor_name: string | null;
@@ -51,17 +51,17 @@ export interface ContractListItem {
   created_at: string; updated_at: string;
 }
 
-export interface ContractAmendment {
+interface ContractAmendment {
   id: string; contract_id: string; amendment_no: number; amendment_type: AmendmentType; title: string;
   value_delta: number; new_end_date: string | null; status: AmendmentStatus; effective_date: string | null;
   reason: string | null; created_at: string; updated_at: string;
 }
 
-export interface ContractEvent {
+interface ContractEvent {
   id: string; event_type: string; actor_id: string | null; detail: Record<string, unknown>; created_at: string;
 }
 
-export interface ContractDetail extends Omit<ContractListItem, 'site_code' | 'site_name' | 'contractor_name'> {
+interface ContractDetail extends Omit<ContractListItem, 'site_code' | 'site_name' | 'contractor_name'> {
   signed_date: string | null; award_date: string | null;
   renewal_notice_days: number | null; renewal_terms: string | null;
   closed_at: string | null; closure_reason: string | null; created_by?: string | null; updated_by?: string | null;
@@ -72,13 +72,13 @@ export interface ContractDetail extends Omit<ContractListItem, 'site_code' | 'si
   events: ContractEvent[];
 }
 
-export interface ContractSummary {
+interface ContractSummary {
   by_state: Record<ContractState, number>;
   totals: { currency: string; total_value: number; n: number }[];
   expiring: number; expired: number; renewal_due: number; total: number; pmo_type: string | null;
 }
 
-export interface ExpiryItem {
+interface ExpiryItem {
   contract_id: string; contract_ref: string; title_en: string; site_id: string | null; contractor_record_id: string | null;
   state: ContractState; end_date: string | null; renewal_due_date: string | null;
   contract_value: number; currency: string; days_to_expiry: number | null; days_to_renewal: number | null;
@@ -93,7 +93,6 @@ export interface ContractCreateBody {
   renewal_notice_days?: number; renewal_terms?: string;
 }
 
-export type ContractUpdateBody = Partial<Omit<ContractCreateBody, 'contract_ref'>>;
 
 export interface AmendmentBody {
   amendment_type: AmendmentType; title: string; value_delta?: number;
@@ -133,11 +132,6 @@ function useContractMutation<T, V>(fn: (v: V) => Promise<T>) {
 export const useCreateContract = () =>
   useContractMutation<ContractDetail, ContractCreateBody>((b) => api.post('/contract-lifecycle', { body: b }));
 
-export const useUpdateContract = () =>
-  useContractMutation<ContractDetail, { id: string; version: number; body: ContractUpdateBody }>(
-    ({ id, version, body }) => api.put(`/contract-lifecycle/${id}`, { version, body }),
-  );
-
 export const useTransitionContract = () =>
   useContractMutation<ContractDetail, { id: string; body: { to_state: ContractState; reason?: string; closure_reason?: string } }>(
     ({ id, body }) => api.post(`/contract-lifecycle/${id}/transition`, { body }),
@@ -146,11 +140,6 @@ export const useTransitionContract = () =>
 export const useAddAmendment = () =>
   useContractMutation<ContractAmendment, { id: string; body: AmendmentBody }>(
     ({ id, body }) => api.post(`/contract-lifecycle/${id}/amendments`, { body }),
-  );
-
-export const useUpdateAmendment = () =>
-  useContractMutation<ContractAmendment, { id: string; amendmentId: string; body: Partial<AmendmentBody> }>(
-    ({ id, amendmentId, body }) => api.put(`/contract-lifecycle/${id}/amendments/${amendmentId}`, { body }),
   );
 
 export const useApproveAmendment = () =>
@@ -198,7 +187,7 @@ export const CONSTRUCTION_PACK_SEED: ConstructionPackSettings = {
   require_handover_checklist: true, notify_admins: true,
 };
 
-export interface ConstructionPackSettingsState {
+interface ConstructionPackSettingsState {
   settings: ConstructionPackSettings;
   version: number;
   updated_at?: string | null;
