@@ -79,3 +79,40 @@ export function qualificationEligibility(input: {
   return { skill_code: input.skill_code, critical, eligible: true,
     status: soon ? "expiring_soon" : "eligible", valid_until: validUntil, errors: [] };
 }
+
+export interface AlternativeCandidate {
+  person_id: string | null;
+  person_name: string | null;
+  level: string | null;
+  valid_until: string | null;
+}
+const LEVEL_RANK: Record<string, number> = { Awareness: 1, Practitioner: 2, Advanced: 3, Trainer: 4 };
+
+/** Eligible alternatives for a critical skill: other holders whose
+ * qualification is valid through the span end (no expiry recorded counts
+ * as valid), best level first, then longest validity. An expired holder
+ * never appears as an alternative. */
+export function eligibleAlternatives(input: {
+  candidates: AlternativeCandidate[];
+  exclude_person_id?: string | null;
+  end_date: string;
+  limit?: number;
+}): AlternativeCandidate[] {
+  return input.candidates
+    .filter((c) => !input.exclude_person_id || c.person_id !== input.exclude_person_id)
+    .filter((c) => {
+      const exp = day(c.valid_until);
+      return exp === null || exp >= input.end_date;
+    })
+    .sort((a, b) =>
+      (LEVEL_RANK[b.level ?? ""] ?? 0) - (LEVEL_RANK[a.level ?? ""] ?? 0) ||
+      String(b.valid_until ?? "9999-12-31").localeCompare(String(a.valid_until ?? "9999-12-31")) ||
+      String(a.person_name ?? "").localeCompare(String(b.person_name ?? "")))
+    .slice(0, input.limit ?? 10);
+}
+
+/** Pre-expiry warning: eligible today, but the qualification ends inside
+ * the warn window after the span end, so renewal is due before it lapses. */
+export function expiryWarning(v: Eligibility): boolean {
+  return v.eligible && v.status === "expiring_soon";
+}

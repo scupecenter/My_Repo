@@ -58,8 +58,8 @@ export class PmoAllocationController {
   }
 
   @Get('skills/:person_id/:skill')
-  skills(@Param('person_id') personId: string, @Param('skill') skill: string) {
-    return this.svc.skills(personId, skill);
+  skills(@Param('person_id') personId: string, @Param('skill') skill: string, @Query('end_date') endDate?: string) {
+    return this.svc.skills(personId, skill, endDate);
   }
 
   @Post()

@@ -25,7 +25,7 @@ const PMO_WEEK_CAP = 40;
 const pmoMonday = (d: string) => { const dt = new Date(`${d}T00:00:00Z`); dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7)); return dt.toISOString().slice(0, 10); };
 const pmoWeeks = (a: string, b: string) => { const out: string[] = []; const d = new Date(`${pmoMonday(a)}T00:00:00Z`); const end = new Date(`${pmoMonday(b)}T00:00:00Z`); while (d <= end) { out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 7); } return out; };
 const pmoWeekly = (x: { mode: string; hours?: number | null; pct?: number | null; start_date: string; end_date: string }) => x.mode === 'percentages' ? Math.round(((x.pct ?? 0) * PMO_WEEK_CAP) / 100 * 100) / 100 : Math.round(((x.hours ?? 0) / Math.max(1, pmoWeeks(x.start_date, x.end_date).length)) * 100) / 100;
-const pmoAllocSettingsView = () => ({ pmo_type: null, default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, reallocation_enabled: false, reallocation_go_live_weight: 60, reallocation_capacity_weight: 40, reallocation_min_score: 50, reallocation_horizon_weeks: 8, updated_at: null, updated_by: null, version: 1, can_edit: isLead() });
+const pmoAllocSettingsView = () => ({ pmo_type: null, default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, reallocation_enabled: false, reallocation_go_live_weight: 60, reallocation_capacity_weight: 40, reallocation_min_score: 50, reallocation_horizon_weeks: 8, qualification_guard_enabled: false, critical_skill_codes: [], qualification_warn_days: 30, updated_at: null, updated_by: null, version: 1, can_edit: isLead() });
 const pmoWorkforce = { enabled: false, horizon_periods: 6, target_utilisation_pct: 85, overload_pct: 100, contractor_share_cap_pct: 40, version: 1, updated_at: null as string | null, updated_by: null };
 const pmoWorkforceRows: { id: string; skill: string; period: string; scenario: string; demand_fte: number; supply_fte: number; contractor_fte: number; succession_ready_fte: number; updated_at: string; updated_by: null }[] = [];
 const pmoWorkforceView = () => {
@@ -716,7 +716,7 @@ export const xHandlers = [
     const skill = String(params.skill);
     const codes = capacityPlan().skills.map((x) => x.code);
     const name = capacityPlan().skills.find((x) => x.code === skill)?.name_en ?? null;
-    return HttpResponse.json({ person_id: params.person_id, person_name: null, employee_no: null, skill_code: skill, skill_name: name, in_plan: codes.includes(skill), competencies: [], direct_match: false, best_level: null });
+    return HttpResponse.json({ person_id: params.person_id, person_name: null, employee_no: null, skill_code: skill, skill_name: name, in_plan: codes.includes(skill), competencies: [], direct_match: false, best_level: null, eligibility: { skill_code: skill, critical: false, eligible: true, status: 'guard_off', valid_until: null, errors: [] }, expiry_warning: false, alternatives: [] });
   }),
   http.post(`${B}/pmo/allocations`, async ({ request }) => {
     const g = guard(); if (g) return g;

@@ -18,7 +18,7 @@ import {
 import {
   REPRIORITIZATION_SETTINGS, decideReprioritization, proposeReprioritization,
 } from './reprioritization.rules';
-import { qualificationEligibility, type CompetencyRow } from './qualification.rules';
+import { eligibleAlternatives, expiryWarning, qualificationEligibility, type AlternativeCandidate, type CompetencyRow } from './qualification.rules';
 
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 const date = z.string().regex(dateRe);
@@ -316,21 +316,30 @@ export class PmoAllocationService {
     return this.call(Prisma.sql`SELECT pmo_alloc_conflicts(${region}::integer, ${from}::date, ${to}::date) AS j`);
   }
 
-  async skills(personId: string, skill: string): Promise<unknown> {
+  async skills(personId: string, skill: string, endDate?: string): Promise<unknown> {
     if (!/^[a-z0-9_]{2,30}$/.test(skill)) throw problems.notFound();
+    if (endDate !== undefined && !dateRe.test(endDate)) {
+      throw problems.validation([{ path: '/end_date', code: 'invalid', message: 'A date the qualification must stay valid through.' }]);
+    }
     const r = await this.call(Prisma.sql`SELECT pmo_alloc_skills(${this.id(personId)}::uuid, ${skill}::text) AS j`) as Record<string, unknown>;
     const cfg = await this.getSettings();
     const today = new Date().toISOString().slice(0, 10);
-    return { ...r, eligibility: qualificationEligibility({
+    const end = endDate ?? today;
+    const eligibility = qualificationEligibility({
       skill_code: skill,
       competencies: (r.competencies ?? []) as CompetencyRow[],
-      start_date: today, end_date: today,
+      start_date: today, end_date: end,
       settings: {
         qualification_guard_enabled: cfg.qualification_guard_enabled ?? false,
         critical_skill_codes: cfg.critical_skill_codes ?? [],
         qualification_warn_days: cfg.qualification_warn_days ?? 30,
       },
-    }) };
+    });
+    return { ...r, eligibility, expiry_warning: expiryWarning(eligibility),
+      alternatives: eligibleAlternatives({
+        candidates: (r.alternatives ?? []) as AlternativeCandidate[],
+        exclude_person_id: personId, end_date: end,
+      }) };
   }
 
   /** Stored reprioritization settings and the decision register (migration 11621). */

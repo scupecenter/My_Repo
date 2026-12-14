@@ -49679,6 +49679,10 @@ export interface components {
             reallocation_min_score: number;
             reallocation_horizon_weeks: number;
             /** Format: date-time */
+            /** @description Qualification guard for critical skills (off by default). */
+            qualification_guard_enabled: boolean;
+            critical_skill_codes: string[];
+            qualification_warn_days: number;
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
             /** @description The ETag value. */
@@ -49820,6 +49824,22 @@ export interface components {
             direct_match: boolean;
             /** @enum {string|null} */
             best_level?: "Awareness" | "Practitioner" | "Advanced" | "Trainer" | null;
+            eligibility?: {
+                skill_code: string;
+                critical: boolean;
+                eligible: boolean;
+                status: "eligible" | "expiring_soon" | "expired" | "missing" | "not_critical" | "guard_off";
+                valid_until: string | null;
+                errors: string[];
+            };
+            expiry_warning?: boolean;
+            alternatives?: {
+                person_id: string | null;
+                person_name: string | null;
+                level: string | null;
+                valid_until: string | null;
+            }[];
+
         };
         PmoAllocationSimulationRow: {
             /** Format: uuid */
@@ -99504,7 +99524,9 @@ export interface operations {
     };
     getPmoAllocationSkills: {
         parameters: {
-            query?: never;
+            query?: {
+                end_date?: string;
+            };
             header?: never;
             path: {
                 person_id: string;

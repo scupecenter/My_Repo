@@ -173,3 +173,18 @@ expired / missing / not_critical / guard_off) from
 `qualification.rules.ts`, the one verdict reports, notifications
 (decision notices unchanged), Ask/AI and mobile read. No new table, no
 parallel register: competencies stay in 8616, capacity in #1550.
+
+Completion (2026-12-14): the three guard keys are editable on the
+allocation settings screen (Settings > Screens > Allocation, EN/AR,
+reason, If-Match, audited through the same door; mocks mirror the
+contract). The skills door accepts `?end_date=` (the allocation end the
+qualification must stay valid through, default today) and also returns
+`expiry_warning` (eligible, but expiry falls inside
+`qualification_warn_days` after the end — renewal is flagged before it
+lapses) and `alternatives`: other holders of the competency whose
+qualification is valid through that end, best level first; an expired
+holder never appears. Acceptance, covered in
+`apps/api/test/pmo-qualification.test.ts`: an expired mandatory holder
+is refused for critical work, a qualified alternative appears, and a
+near expiry warns before it lapses. The carrier was merged with current
+main (conflicts resolved by union; catalogue/nav counts combined).

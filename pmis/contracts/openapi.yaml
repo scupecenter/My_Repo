@@ -23614,7 +23614,7 @@ paths:
       tags: [pmo]
       operationId: getPmoAllocationSkills
       summary: The skill match of one person (0.15.9669)
-      description: 'Whether the skill is in the capacity plan, the competencies the person holds for it, and the best level held. Reads need `sites` view on the region.'
+      description: 'Whether the skill is in the capacity plan, the competencies the person holds for it, the best level held, the qualification eligibility verdict for critical skills, a pre-expiry warning, and eligible alternatives valid through the allocation end. Reads need `sites` view on the region.'
       x-db-path: pmo_alloc_skills
       parameters:
       - name: person_id
@@ -23625,6 +23625,11 @@ paths:
         in: path
         required: true
         schema: { type: string }
+      - name: end_date
+        in: query
+        required: false
+        description: 'The allocation end the qualification must stay valid through; defaults to today.'
+        schema: { type: string, format: date }
       responses:
         '200':
           description: The skill match.
@@ -53624,7 +53629,7 @@ components:
     PmoAllocationSettings:
       type: object
       description: '0.15.9669. Setting `pmo.allocation` (migration 9669). The PMO type is a setting; it gates no feature.'
-      required: [default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, reallocation_enabled, reallocation_go_live_weight, reallocation_capacity_weight, reallocation_min_score, reallocation_horizon_weeks, version, can_edit]
+      required: [default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, reallocation_enabled, reallocation_go_live_weight, reallocation_capacity_weight, reallocation_min_score, reallocation_horizon_weeks, qualification_guard_enabled, critical_skill_codes, qualification_warn_days, version, can_edit]
       properties:
         pmo_type: { type: [string, 'null'], description: 'Read-only PMO type from #3865 (null until it merges); never written here.' }
         default_mode: { type: string, enum: [hours, percentages] }
@@ -53638,6 +53643,9 @@ components:
         reallocation_capacity_weight: { type: integer, minimum: 0, maximum: 100, description: 'At least one ranking weight is above zero.' }
         reallocation_min_score: { type: integer, minimum: 0, maximum: 100 }
         reallocation_horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
+        qualification_guard_enabled: { type: boolean, description: 'Qualification guard for critical skills (off by default). While on, a critical skill needs a competency valid through the allocation end at request, commit and reassign; expired or missing qualifications are refused.' }
+        critical_skill_codes: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z0-9_]{2,30}$' }, description: 'The skill codes the qualification guard protects.' }
+        qualification_warn_days: { type: integer, minimum: 0, maximum: 365, description: 'Pre-expiry warning window in days after the allocation end.' }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
@@ -53659,6 +53667,9 @@ components:
             reallocation_capacity_weight: { type: integer, minimum: 0, maximum: 100 }
             reallocation_min_score: { type: integer, minimum: 0, maximum: 100 }
             reallocation_horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
+            qualification_guard_enabled: { type: boolean, description: 'Optional; absent keeps the stored guard.' }
+            critical_skill_codes: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z0-9_]{2,30}$' } }
+            qualification_warn_days: { type: integer, minimum: 0, maximum: 365 }
     PmoAllocation:
       type: object
       description: '0.15.9669. A dated allocation (migration 9669).'
@@ -53776,6 +53787,28 @@ components:
               level: { type: string, enum: [Awareness, Practitioner, Advanced, Trainer] }
         direct_match: { type: boolean }
         best_level: { type: [string, 'null'], enum: [Awareness, Practitioner, Advanced, Trainer, null] }
+        eligibility:
+          type: object
+          required: [skill_code, critical, eligible, status, valid_until, errors]
+          properties:
+            skill_code: { type: string }
+            critical: { type: boolean }
+            eligible: { type: boolean }
+            status: { type: string, enum: [eligible, expiring_soon, expired, missing, not_critical, guard_off] }
+            valid_until: { type: [string, 'null'], format: date }
+            errors: { type: array, items: { type: string } }
+        expiry_warning: { type: boolean, description: 'Eligible, but the qualification ends inside the warning window after the allocation end.' }
+        alternatives:
+          type: array
+          description: 'Other holders whose qualification is valid through the allocation end, best level first; an expired holder never appears.'
+          items:
+            type: object
+            required: [person_id, person_name, level, valid_until]
+            properties:
+              person_id: { type: [string, 'null'], format: uuid }
+              person_name: { type: [string, 'null'] }
+              level: { type: [string, 'null'] }
+              valid_until: { type: [string, 'null'], format: date }
     PmoAllocationSimulationRow:
       type: object
       required: [week, capacity_hours, allocated_hours, load_pct, status, allocation_ids]

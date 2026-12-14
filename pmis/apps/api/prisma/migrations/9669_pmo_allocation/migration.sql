@@ -676,7 +676,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.pmo_alloc_skills(p_person uuid, p_skill text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  regs int[]; u public.users%ROWTYPE; emp text; in_plan boolean; skill_name text; comps jsonb; direct boolean := false; best text;
+  regs int[]; u public.users%ROWTYPE; emp text; in_plan boolean; skill_name text; comps jsonb; direct boolean := false; best text; alts jsonb;
 BEGIN
   regs := public.pmo_alloc_scope(false);
   SELECT * INTO u FROM public.users WHERE id = p_person;
@@ -696,9 +696,32 @@ BEGIN
    WHERE lower(c ->> 'competency') = lower(p_skill) AND NOT coalesce((c ->> 'expired')::boolean, false)
      AND (c ->> 'level') IN ('Trainer', 'Advanced', 'Practitioner', 'Awareness')
    ORDER BY CASE c ->> 'level' WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3 WHEN 'Practitioner' THEN 2 ELSE 1 END DESC LIMIT 1;
+  -- Eligible alternatives: other holders of this competency whose
+  -- qualification has not expired (the service re-checks validity through
+  -- the allocation end), best level first. An expired holder never appears.
+  SELECT coalesce(jsonb_agg(jsonb_build_object('person_id', x.person_id, 'person_name', x.person_name,
+           'level', x.level, 'valid_until', x.valid_until)
+         ORDER BY CASE x.level WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3 WHEN 'Practitioner' THEN 2 ELSE 1 END DESC,
+                  x.valid_until DESC NULLS FIRST, x.person_name), '[]'::jsonb) INTO alts
+    FROM (SELECT DISTINCT ON (coalesce(hu.id, eu.id)) coalesce(hu.id, eu.id) AS person_id,
+                 coalesce(hu.display_name, eu.display_name) AS person_name,
+                 r.data ->> 'competency_level' AS level,
+                 CASE WHEN (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$' THEN r.data ->> 'expiry_date' END AS valid_until
+            FROM public.register_records r
+            LEFT JOIN public.users hu ON (r.data ->> 'holder_user') ~ '^[0-9a-fA-F-]{36}$' AND hu.id = (r.data ->> 'holder_user')::uuid
+            LEFT JOIN public.users eu ON eu.employee_id IS NOT NULL AND eu.employee_id = (r.data ->> 'employee_no')
+           WHERE r.register_key = 'staff_competencies' AND r.is_current AND r.state = 'approved'
+             AND lower(coalesce(r.data ->> 'competency', '')) = lower(p_skill)
+             AND coalesce(hu.id, eu.id) IS NOT NULL AND coalesce(hu.id, eu.id) <> p_person
+             AND ((r.data ->> 'expiry_date') !~ '^\d{4}-\d{2}-\d{2}$'
+                  OR (r.data ->> 'expiry_date')::date >= public.cal_today())
+           ORDER BY coalesce(hu.id, eu.id),
+                    CASE r.data ->> 'competency_level' WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3 WHEN 'Practitioner' THEN 2 ELSE 1 END DESC,
+                    (r.data ->> 'expiry_date') DESC NULLS FIRST
+           LIMIT 50) x;
   RETURN jsonb_build_object('person_id', p_person, 'person_name', u.display_name, 'employee_no', emp,
     'skill_code', p_skill, 'skill_name', skill_name, 'in_plan', in_plan,
-    'competencies', comps, 'direct_match', direct, 'best_level', best);
+    'competencies', comps, 'direct_match', direct, 'best_level', best, 'alternatives', alts);
 END $$;
 
 -- The allocation simulation. Read only. Committed allocations plus the proposals, per person and week, against the person's weekly capacity.

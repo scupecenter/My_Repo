@@ -16822,7 +16822,13 @@
     "reallocation_min_score": "الحد الأدنى لنتيجة التوصية",
     "reallocation_min_score_hint": "من 0 إلى 100. دونها يُؤجَّل الموقع أو يُجدوَل بعد غيره.",
     "reallocation_horizon_weeks": "أفق إعادة التخصيص (أسابيع)",
-    "reallocation_horizon_weeks_hint": "من 1 إلى 26 أسبوعاً قادماً."
+    "reallocation_horizon_weeks_hint": "من 1 إلى 26 أسبوعاً قادماً.",
+    "qualification_guard_enabled": "حارس المؤهلات للمهارات الحرجة",
+    "qualification_guard_enabled_hint": "مغلق افتراضياً. عند التفعيل تحتاج المهارة الحرجة مؤهلاً صالحاً حتى نهاية التخصيص، ويُرفض المؤهل المنتهي أو المفقود عند الطلب والالتزام وإعادة الإسناد.",
+    "critical_skill_codes": "رموز المهارات الحرجة",
+    "critical_skill_codes_hint": "رموز مهارات مفصولة بفواصل، مثل rf_rigging وtower_climbing. هذه المهارات فقط هي المحروسة.",
+    "qualification_warn_days": "تنبيه قبل انتهاء المؤهل (أيام)",
+    "qualification_warn_days_hint": "من 0 إلى 365 يوماً. المؤهل المنتهي داخل هذه المدة بعد نهاية التخصيص يُنبَّه عليه للتجديد قبل انتهائه."
   },
   "pmoMetrics": {
     "title": "مقاييس وتقارير PMO",
