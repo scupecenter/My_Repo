@@ -83,7 +83,7 @@ describe('plc wbs: tasks', () => {
 
 describe('plc sequence', () => {
   it('PLC-034 link types, lag/lead, calendar and stage attribution', () => {
-    assertPlcSequenceLink(links[0], nodes,
+    assertPlcSequenceLink(links[0]!, nodes,
       { timezone: 'Africa/Tripoli', workingWeekdays: [0, 1, 2, 3, 4], holidays: [] }, []);
     expect(plcSequenceEarliestStart(
       { fromId: 'a', toId: 'b', type: 'FS', lagDays: 2 },
@@ -114,10 +114,10 @@ describe('plc sequence', () => {
   it('PLC-036 critical path and float with a stated reason', () => {
     const path = plcCriticalPath(nodes, links);
     const byId = Object.fromEntries(path.map((entry) => [entry.id, entry]));
-    expect(byId.a.critical).toBe(true);
-    expect(byId.b.critical).toBe(true);
-    expect(byId.c.totalFloat).toBe(0);
-    expect(byId.a.criticalReason).toMatch(/zero total float/);
+    expect(byId.a!.critical).toBe(true);
+    expect(byId.b!.critical).toBe(true);
+    expect(byId.c!.totalFloat).toBe(0);
+    expect(byId.a!.criticalReason).toMatch(/zero total float/);
   });
   it('PLC-037 governing date change previews impact and gates approval', () => {
     expect(assessPlcGoverningDateChange({

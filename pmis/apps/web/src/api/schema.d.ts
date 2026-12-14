@@ -49506,6 +49506,7 @@ export interface components {
             remaining: number;
             lines: components["schemas"]["PmoScenarioLine"][];
         };
+    };
     responses: {
         /** @description Malformed request. */
         BadRequest: {
@@ -49516,6 +49517,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Not signed in, session expired, `mfa_required`, or `step_up_required` (with `step_up_url`). Carries the `WWW-Authenticate: Bearer` challenge (RFC 9110). */
         Unauthorized: {
             headers: {
                 /** @description The challenge; always `Bearer`. */
@@ -49526,6 +49528,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Signed in but not allowed (`pending_assignment`, `module_forbidden`, `action_forbidden`, `field_read_only`, `self_beneficiary`, `delegate_forbidden`, `not_eligible_holder`). */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
@@ -49534,6 +49537,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Not found, or outside the caller's visibility. */
         NotFound: {
             headers: {
                 [name: string]: unknown;
@@ -49542,6 +49546,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `legal_hold`). */
         Conflict: {
             headers: {
                 [name: string]: unknown;
@@ -49550,6 +49555,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The resource existed but has expired (`export_expired`). */
         Gone: {
             headers: {
                 [name: string]: unknown;
@@ -49558,6 +49564,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description `If-Match` does not match the current version (`precondition_failed`). Re-read and retry. */
         PreconditionFailed: {
             headers: {
                 [name: string]: unknown;
@@ -49566,6 +49573,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description `If-Match` is missing (`precondition_required`). */
         PreconditionRequired: {
             headers: {
                 [name: string]: unknown;
@@ -49574,6 +49582,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description File larger than the slot allows (`file_too_large`). */
         PayloadTooLarge: {
             headers: {
                 [name: string]: unknown;
@@ -49582,6 +49591,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Validation failed (`validation_failed`, `list_parent_mismatch`, `note_required`, `mandatory_slots_missing`, `mandatory_fields_missing`, `open_snags`, `empty_cell`, `workflow_invalid`, `master_impact_unconfirmed`, `file_rejected`, `template_rejected`, `insufficient_stock`, `confirmation_mismatch`). */
         Unprocessable: {
             headers: {
                 [name: string]: unknown;
@@ -49590,6 +49600,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds. */
         ServiceUnavailable: {
             headers: {
                 "Retry-After"?: number;
@@ -49599,6 +49610,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Rate limited or account locked (`rate_limited`, `account_locked`). */
         TooManyRequests: {
             headers: {
                 "Retry-After"?: number;
@@ -49608,6 +49620,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Transition applied; the task after the transition and what happened. */
         TaskTransition: {
             headers: {
                 ETag: components["headers"]["ETag"];
@@ -49617,18 +49630,7 @@ export interface components {
                 "application/json": components["schemas"]["TransitionResult"];
             };
         };
-        /** @description Not signed in, session expired, `mfa_required`, or `step_up_required` (with `step_up_url`). Carries the `WWW-Authenticate: Bearer` challenge (RFC 9110). */
-        /** @description Signed in but not allowed (`pending_assignment`, `module_forbidden`, `action_forbidden`, `field_read_only`, `self_beneficiary`, `delegate_forbidden`, `not_eligible_holder`). */
-        /** @description Not found, or outside the caller's visibility. */
-        /** @description State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `legal_hold`). */
-        /** @description The resource existed but has expired (`export_expired`). */
-        /** @description `If-Match` does not match the current version (`precondition_failed`). Re-read and retry. */
-        /** @description `If-Match` is missing (`precondition_required`). */
-        /** @description File larger than the slot allows (`file_too_large`). */
-        /** @description Validation failed (`validation_failed`, `list_parent_mismatch`, `note_required`, `mandatory_slots_missing`, `mandatory_fields_missing`, `open_snags`, `empty_cell`, `workflow_invalid`, `master_impact_unconfirmed`, `file_rejected`, `template_rejected`, `insufficient_stock`, `confirmation_mismatch`). */
-        /** @description 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds. */
-        /** @description Rate limited or account locked (`rate_limited`, `account_locked`). */
-        /** @description Transition applied; the task after the transition and what happened. */
+    };
     parameters: {
         /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
         SiteSearch: string;
