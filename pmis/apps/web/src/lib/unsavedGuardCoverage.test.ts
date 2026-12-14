@@ -10,6 +10,7 @@ const EXCLUDED: Record<string, string> = {
   'components/AnnotatePhoto.tsx': 'arrows and circles drawn on a photo in a short in-memory step with explicit Use and Cancel buttons; nothing typed, redrawn in seconds (follow-up if wanted)',
   'pages/settings/SiteMasterColumns.tsx': 'row selector for a FormDialog',
   'components/FieldRegistersPanel.tsx': 'the Field mode entry form: a short step on a narrow screen with explicit Queue and Cancel buttons; the entry is queued on the device, nothing is typed into a long-lived draft',
+  'pages/Field.tsx': 'the Field mode register entry/edit form: a short step on a narrow screen with explicit Queue and Cancel buttons; the entry is queued on the device, nothing is typed into a long-lived draft',
   'pages/DailyPlan.tsx': 'row selector for a FormDialog',
   'pages/TemplateMapping.tsx': 'row selector for a FormDialog',
   'pages/StaffRegistry.tsx': 'row selector and filters for FormDialogs (add, edit); the form drafts live inside the dialogs, which are guarded',
