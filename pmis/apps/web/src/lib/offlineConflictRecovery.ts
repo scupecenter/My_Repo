@@ -15,7 +15,7 @@
  * Complete settings (stored with the field/mobile settings): an admin only
  * chooses, activates and adds data; no coding is ever needed.
  */
-// Settings key: mobile.offline_conflict_recovery (see changelog fragment).
+// Settings: ui.features section field_pwa, conflict_* keys (migration 9949, Settings > Screens > Field mode).
 
 export interface OfflineConflictRecoverySettings {
   /** Master switch. Default off: every conflict is manual review, as before. */
@@ -97,6 +97,8 @@ export interface OfflineRecoveryPlan {
   recoveredFields: string[];
   keepBothVersions: boolean;
   reason: string;
+  /** Local values of recoveredFields, kept even when the plan is manual review. */
+  recovered: FieldValues;
 }
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -145,6 +147,7 @@ export function planOfflineConflictRecovery(
       conflicts,
       recoveredFields,
       keepBothVersions: settings.keepBothVersions,
+      recovered: Object.fromEntries(recoveredFields.map((f) => [f, merged[f]])),
       reason: 'Local and server values already agree.',
     };
   if (!settings.enabled || !settings.autoMergeNonOverlapping || conflicts.length > 0)
@@ -154,6 +157,7 @@ export function planOfflineConflictRecovery(
       conflicts,
       recoveredFields,
       keepBothVersions: settings.keepBothVersions,
+      recovered: Object.fromEntries(recoveredFields.map((f) => [f, merged[f]])),
       reason: !settings.enabled
         ? 'Offline conflict recovery is off: manual review, as before.'
         : conflicts.length > 0
@@ -190,12 +194,15 @@ export interface ConflictInboxItem {
   fields: ConflictField[];
   /** Attachment fields in conflict: both versions kept, never overwritten. */
   attachmentFields: string[];
+  /** Non-conflicting local values recovered onto the server version (never dropped). */
+  recovered: FieldValues;
+  keepBothVersions: boolean;
 }
 export interface ConflictResolution {
   decision: 'resolved' | 'manual_review';
   /** Values to send as a fresh edit on the server version; null while unresolved. */
   merged: FieldValues | null;
-  audit: { action: 'offline_conflict_resolved' | 'offline_conflict_held'; recordId: string; serverVersion: number; choices: Record<string, ConflictChoice> };
+  audit: { action: 'offline_conflict_resolved' | 'offline_conflict_held'; recordId: string; serverVersion: number; choices: Record<string, ConflictChoice>; recoveredFields: string[]; attachmentFields: string[]; keepBothVersions: boolean };
   notifyOwner: boolean;
   reason: string;
 }
@@ -215,6 +222,8 @@ export function conflictInboxItem(
     serverVersion,
     fields: plan.conflicts,
     attachmentFields: plan.conflicts.map((c) => c.field).filter((x) => settings.attachmentFields.includes(x)),
+    recovered: { ...plan.recovered },
+    keepBothVersions: settings.keepBothVersions,
   };
 }
 
@@ -232,12 +241,12 @@ export function resolveConflictInboxItem(
   const held = (reason: string): ConflictResolution => ({
     decision: 'manual_review',
     merged: null,
-    audit: { action: 'offline_conflict_held', recordId: item.recordId, serverVersion: item.serverVersion, choices },
+    audit: { action: 'offline_conflict_held', recordId: item.recordId, serverVersion: item.serverVersion, choices, recoveredFields: Object.keys(item.recovered ?? {}), attachmentFields: item.attachmentFields, keepBothVersions: item.keepBothVersions },
     notifyOwner: false,
     reason,
   });
   if (!settings.enabled) return held('Offline conflict recovery is off: manual review, as before.');
-  const merged: FieldValues = { ...server };
+  const merged: FieldValues = { ...server, ...(item.recovered ?? {}) };
   for (const c of item.fields) {
     const choice = choices[c.field];
     if (!choice) return held(`Field ${c.field} has no keep-mine/theirs/merge choice yet.`);
@@ -251,7 +260,7 @@ export function resolveConflictInboxItem(
   return {
     decision: 'resolved',
     merged,
-    audit: { action: 'offline_conflict_resolved', recordId: item.recordId, serverVersion: item.serverVersion, choices },
+    audit: { action: 'offline_conflict_resolved', recordId: item.recordId, serverVersion: item.serverVersion, choices, recoveredFields: Object.keys(item.recovered ?? {}), attachmentFields: item.attachmentFields, keepBothVersions: item.keepBothVersions },
     notifyOwner: settings.notifyOnResolve,
     reason: 'Every conflict field resolved by an explicit choice on the current server version.',
   };

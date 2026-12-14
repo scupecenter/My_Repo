@@ -88,4 +88,20 @@ describe('horizontal completion: conflict inbox', () => {
     expect(resolveConflictInboxItem(on, item, server, { title: 'merge', tags: 'merge', photos: 'mine' }).decision).toBe('manual_review');
     expect(resolveConflictInboxItem(null, item, server, { title: 'mine', tags: 'merge', photos: 'mine' }).decision).toBe('manual_review');
   });
+  it('keeps recovered non-conflicting local fields in the resolution (no silent drop)', () => {
+    const plan = planOfflineConflictRecovery(on, { title: 'A' }, { title: 'mine', note: 'new' }, { title: 'theirs' });
+    const item = conflictInboxItem(on, 'c2', 'rec1', 8, plan);
+    expect(item.recovered).toEqual({ note: 'new' });
+    const r = resolveConflictInboxItem(on, item, { title: 'theirs' }, { title: 'theirs' });
+    expect(r.decision).toBe('resolved');
+    expect(r.merged).toEqual({ title: 'theirs', note: 'new' });
+    expect(r.audit.recoveredFields).toEqual(['note']);
+  });
+  it('attachment merge keeps both versions; notify follows the setting', () => {
+    const item = conflictInboxItem(on, 'c3', 'rec1', 7, planOfflineConflictRecovery(on, base, local, server));
+    const r = resolveConflictInboxItem({ ...on, notifyOnResolve: false }, item, server, { title: 'mine', tags: 'theirs', photos: 'merge' });
+    expect(r.merged?.photos).toEqual(['p1', 'p3', 'p2']);
+    expect(r.notifyOwner).toBe(false);
+    expect(r.audit.attachmentFields).toEqual(['photos']);
+  });
 });

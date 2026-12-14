@@ -641,7 +641,8 @@
     "conflict_held": "The conflict is held: every field needs a choice.",
     "conflict_loading": "Reading the current server record…",
     "conflict_error": "The current server record could not be read.",
-    "conflict_none": "No field differs from the server now; retry to send."
+    "conflict_none": "No field differs from the server now; retry to send.",
+    "conflict_attachment": "Attachment"
   },
   "fps": {
     "show_distance": "Show the distance to each site and offer Nearest first",
@@ -658,7 +659,18 @@
     "registers": "Registers open for offline entry",
     "registers_note": "Only registers whose required fields are simple (text, number, date, yes/no, list) can be filled offline; the others stay online only.",
     "registers_none": "No registers.",
-    "reg_online_only": "online only"
+    "reg_online_only": "online only",
+    "conflict_title": "Offline conflict inbox",
+    "conflict_note": "When a record edited offline changed on the server, the Field queue offers per-field keep-mine / keep-server / merge. Off by default; nothing is overwritten silently.",
+    "conflict_enabled": "Turn the conflict inbox on",
+    "conflict_auto_merge": "Auto-merge fields only one side changed",
+    "conflict_keep_both": "Keep both versions in the resolution record",
+    "conflict_notify_owner": "Notify the record owner when a conflict is resolved",
+    "conflict_manual_fields": "Fields that always need a manual choice (comma-separated)",
+    "conflict_attachment_fields": "Attachment fields, both versions kept (comma-separated)",
+    "conflict_max_retries": "Most send retries before attention",
+    "conflict_backoff_base_seconds": "First retry delay (seconds)",
+    "conflict_backoff_cap_seconds": "Retry delay cap (seconds)"
   },
   "cmset": {
     "title": "Connect Mobile",

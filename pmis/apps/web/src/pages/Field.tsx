@@ -3,7 +3,7 @@ import { Camera, Check, ClipboardList, CloudOff, FileSignature, Image as ImageIc
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useFieldPwaSettings, useFieldWorker, useOnline } from '@/api/fieldPwa';
+import { conflictSettingsOf, useFieldPwaSettings, useFieldWorker, useOnline } from '@/api/fieldPwa';
 import { useMe } from '@/api/hooks';
 import { useMapSettings } from '@/api/mapSettings';
 import { api } from '@/api/client';
@@ -229,19 +229,21 @@ export function Field() {
   /** 8431: per-field conflict inbox for a queued record edit whose server version moved on.
    *  The person chooses keep-mine / keep-theirs / merge per field on the CURRENT server
    *  version; nothing is overwritten silently and a missing choice holds the whole edit.
-   *  The resolution audit rides in the fresh edit payload. Auto-merge stays off. */
+   *  The resolution audit and the owner-notify flag ride in the fresh edit payload; the
+   *  server PATCH writes its own audit row. Settings come from ui.features field_pwa
+   *  conflict_* (9949): off by default, and while off nothing here resolves. */
   async function resolveConflict(a: FieldAction, choices: Record<string, ConflictChoice>, server: { version: number; data: Record<string, unknown> }) {
     if (!store) return;
     const payload = (a.payload ?? {}) as { registerKey?: string; recordId?: string; patch?: { data?: Record<string, unknown> } };
     const local = payload.patch?.data ?? {};
-    const settings = { enabled: true, autoMerge: false };
+    const settings = conflictSettingsOf(cfg);
     const plan = planOfflineConflictRecovery(settings, {}, local, server.data);
     const item = conflictInboxItem(settings, a.id, payload.recordId ?? '', server.version, plan);
     const r = resolveConflictInboxItem(settings, item, server.data, choices);
     if (r.decision !== 'resolved' || !r.merged) { toast(t('field.conflict_held'), 'err'); return; }
     const data: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(r.merged)) if (JSON.stringify(v) !== JSON.stringify(server.data[k])) data[k] = v;
-    const enq = await enqueue(store, { kind: 'record_edit', groupId: a.groupId, label: labelOf(a), payload: { registerKey: payload.registerKey, recordId: payload.recordId, version: server.version, patch: { data }, conflictAudit: r.audit } }, cfg);
+    const enq = await enqueue(store, { kind: 'record_edit', groupId: a.groupId, label: labelOf(a), payload: { registerKey: payload.registerKey, recordId: payload.recordId, version: server.version, patch: { data }, conflictAudit: r.audit, conflictNotifyOwner: r.notifyOwner } }, cfg);
     if (!enq.ok) { toast(t('field.conflict_held'), 'err'); return; }
     await store.remove(a.id);
     setConflictId(null);
@@ -318,10 +320,10 @@ export function Field() {
             <span className="text-mute">{labelOf(a)}</span>
             <span className={`chip ${a.state === 'attention' ? 'bg-lateBg text-lateInk' : 'bg-waitBg text-waitInk'}`}>{t(`field.s_${a.state}`)}</span>
             {a.state === 'attention' && <span className="text-lateInk" data-testid="field-reason">{t(`field.r_${a.reason}`, { defaultValue: a.message || a.reason || '' })}{a.message && a.reason && !['earlier_failed', 'retries_exhausted'].includes(a.reason) ? `: ${a.message}` : ''}</span>}
-            {a.state === 'attention' && a.kind === 'record_edit' && <button type="button" className="btn ms-auto" onClick={() => setConflictId(conflictId === a.id ? null : a.id)} data-testid="field-conflict-open">{t('field.conflict_open')}</button>}
+            {a.state === 'attention' && a.kind === 'record_edit' && cfg.conflict_enabled && <button type="button" className="btn ms-auto" onClick={() => setConflictId(conflictId === a.id ? null : a.id)} data-testid="field-conflict-open">{t('field.conflict_open')}</button>}
             {a.state === 'attention' && <button type="button" className={`btn ${a.kind === 'record_edit' ? '' : 'ms-auto'}`} onClick={() => void retryAction(a)} data-testid="field-retry"><RotateCcw size={14} aria-hidden />{t('field.retry')}</button>}
             {a.state === 'attention' && <button type="button" className="btn" onClick={() => void discard(a)} data-testid="field-discard"><Trash2 size={14} aria-hidden />{t('field.discard')}</button>}
-            {conflictId === a.id && a.kind === 'record_edit' && <ConflictInboxPanel action={a} onResolve={(choices, server) => void resolveConflict(a, choices, server)} />}
+            {conflictId === a.id && a.kind === 'record_edit' && cfg.conflict_enabled && <ConflictInboxPanel action={a} attachmentFields={cfg.conflict_attachment_fields ?? []} onResolve={(choices, server) => void resolveConflict(a, choices, server)} />}
           </div>
         ))}
       </section>}
@@ -494,7 +496,7 @@ export function Field() {
 
 /** 8431: the conflict inbox panel — current server values beside the queued local
  *  values, one explicit keep-mine / keep-theirs / merge choice per conflict field. */
-function ConflictInboxPanel({ action, onResolve }: { action: FieldAction; onResolve: (choices: Record<string, ConflictChoice>, server: { version: number; data: Record<string, unknown> }) => void }) {
+function ConflictInboxPanel({ action, attachmentFields, onResolve }: { action: FieldAction; attachmentFields: string[]; onResolve: (choices: Record<string, ConflictChoice>, server: { version: number; data: Record<string, unknown> }) => void }) {
   const { t } = useTranslation();
   const payload = (action.payload ?? {}) as { registerKey?: string; recordId?: string; patch?: { data?: Record<string, unknown> } };
   const local = payload.patch?.data ?? {};
@@ -516,7 +518,7 @@ function ConflictInboxPanel({ action, onResolve }: { action: FieldAction; onReso
       {fields.length === 0 && <p className="text-sm">{t('field.conflict_none')}</p>}
       {fields.map((f) => (
         <div key={f} className="flex flex-wrap items-center gap-2 border-t border-line pt-2" data-testid={`field-conflict-${f}`}>
-          <span className="font-mono">{f}</span>
+          <span className="font-mono">{f}</span>{attachmentFields.includes(f) && <span className="chip" data-testid={`field-conflict-${f}-attachment`}>{t('field.conflict_attachment')}</span>}
           <span>{t('field.conflict_mine')}: {show(local[f])}</span>
           <span>{t('field.conflict_theirs')}: {show(server.data[f])}</span>
           {(['mine', 'theirs', 'merge'] as ConflictChoice[]).map((c) => (
