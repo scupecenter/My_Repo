@@ -518,3 +518,14 @@ BEGIN
     EXECUTE def;
   END IF;
 END $$;
+
+-- Data reset (0152): the reset role reads and stamps the KEEP tables above
+-- (SELECT + UPDATE for keep/log); without it data_reset_core refuses the reset.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.report_source_stats TO pmis_reset_owner;
+    GRANT SELECT, UPDATE ON public.report_certifications TO pmis_reset_owner;
+    GRANT SELECT, UPDATE ON public.report_certification_log TO pmis_reset_owner;
+    GRANT SELECT, UPDATE ON public.report_lineage_snapshots TO pmis_reset_owner;
+  END IF;
+END $$;
