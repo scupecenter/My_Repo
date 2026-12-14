@@ -263,7 +263,7 @@ export class PortfoliosService {
     const version = parseIfMatch(ifMatch);
     const b = parse(updateSchema, raw);
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    await this.db.tx.$queryRaw(Prisma.sql`
+    await this.db.tx.$executeRaw(Prisma.sql`
       SELECT portfolio_update(${id}::uuid, ${b.name}::text, ${b.description ?? null}::text, ${b.owner_id}::uuid, ${version}::int)`);
     return this.get(auth, id);
   }
@@ -272,7 +272,7 @@ export class PortfoliosService {
   async remove(auth: AuthContext, id: string): Promise<void> {
     await this.access.requireAdmin('dashboard', 'edit');
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    await this.db.tx.$queryRaw`SELECT portfolio_delete(${id}::uuid)`;
+    await this.db.tx.$executeRaw`SELECT portfolio_delete(${id}::uuid)`;
   }
 
   /** POST /portfolios/{id}/sites */
@@ -280,7 +280,7 @@ export class PortfoliosService {
     await this.access.requireAdmin('dashboard', 'edit');
     const b = parse(siteSchema, raw);
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    await this.db.tx.$queryRaw(Prisma.sql`
+    await this.db.tx.$executeRaw(Prisma.sql`
       SELECT portfolio_add_site(${id}::uuid, ${b.site_id}::uuid, ${b.priority ?? null}::text, ${b.owner_id ?? null}::uuid)`);
     return this.get(auth, id);
   }
@@ -294,7 +294,7 @@ export class PortfoliosService {
     const cur = await this.db.tx.$queryRaw<{ owner_id: string | null; priority: string }[]>`
       SELECT owner_id::text AS owner_id, priority FROM portfolio_sites WHERE portfolio_id = ${id}::uuid AND site_id = ${siteId}::uuid`;
     if (!cur[0]) throw problems.notFound();
-    await this.db.tx.$queryRaw(Prisma.sql`
+    await this.db.tx.$executeRaw(Prisma.sql`
       SELECT portfolio_set_site(${id}::uuid, ${siteId}::uuid, ${b.priority ?? cur[0].priority}::text, ${(b.owner_id === undefined ? cur[0].owner_id : b.owner_id) ?? null}::uuid)`);
     return this.get(auth, id);
   }
@@ -303,7 +303,7 @@ export class PortfoliosService {
   async removeSite(auth: AuthContext, id: string, siteId: string): Promise<void> {
     await this.access.requireAdmin('dashboard', 'edit');
     if (!uuidSchema.safeParse(id).success || !uuidSchema.safeParse(siteId).success) throw problems.notFound();
-    await this.db.tx.$queryRaw`SELECT portfolio_remove_site(${id}::uuid, ${siteId}::uuid)`;
+    await this.db.tx.$executeRaw`SELECT portfolio_remove_site(${id}::uuid, ${siteId}::uuid)`;
   }
 
   /** POST /portfolios/{id}/status-updates */
