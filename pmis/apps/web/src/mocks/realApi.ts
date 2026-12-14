@@ -1676,6 +1676,22 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/odata/:x/$count'],
   ['get', '/settings/due-date-escalation'],
   ['put', '/settings/due-date-escalation'],
+  // PMO-07 (migration 9613; apps/api: finance-hub): PMO finance routes.
+  ['get', '/settings/pmo-finance'],
+  ['put', '/settings/pmo-finance'],
+  ['get', '/pmo-finance/funding'],
+  ['post', '/pmo-finance/funding'],
+  ['put', '/pmo-finance/funding/:id'],
+  ['post', '/pmo-finance/funding/:id/disbursements'],
+  ['get', '/pmo-finance/fx-rates'],
+  ['post', '/pmo-finance/fx-rates'],
+  ['get', '/pmo-finance/cost-classes'],
+  ['post', '/pmo-finance/cost-classes'],
+  ['get', '/pmo-finance/ledger'],
+  ['post', '/pmo-finance/ledger/entries'],
+  ['post', '/pmo-finance/ledger/entries/:entryId/matches'],
+  ['post', '/pmo-finance/ledger/matches/:matchId/unmatch'],
+  ['get', '/pmo-finance/ledger/reconciliation'],
   // PMO-02 (migration 9612): demand intake and scoring, funding scenarios.
   ['get', '/pmo-demands'],
   ['get', '/pmo-demands/:x'],
@@ -1688,6 +1704,16 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo-demands/:x/withdraw'],
   ['post', '/pmo-funding-scenarios'],
   ['put', '/settings/pmo-demand'],
+  // PMO-03 (migration 9795): stage gates, decision rights and maturity.
+  ['get', '/pmo/stage-gates/decision-rights'],
+  ['get', '/pmo/stage-gates/decisions'],
+  ['get', '/pmo/stage-gates/maturity'],
+  ['get', '/pmo/stage-gates/settings'],
+  ['get', '/pmo/stage-gates/state'],
+  ['post', '/pmo/stage-gates/decisions'],
+  ['post', '/pmo/stage-gates/definitions'],
+  ['post', '/pmo/stage-gates/maturity/assessments'],
+  ['put', '/pmo/stage-gates/settings/maturity'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
