@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiWriteState, useConfirmAiWrite, useSetAiWrite, useSetAiWriteKey, WRITE_SCOPES, type AiWriteConfig, type AiWriteScope } from '@/api/ai';
+import { useAiGovernanceReview, useAiOpsPlan, useAiWriteState, useConfirmAiWrite, useSetAiWrite, useSetAiWriteKey, WRITE_SCOPES, type AiOpsPlan, type AiWriteConfig, type AiWriteScope, type AiWriteScopeConfig } from '@/api/ai';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
@@ -24,7 +24,7 @@ export function AiWriteSettings() {
   const cfg = draft ?? cur.write;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(cur.write);
   const setC = (p: Partial<AiWriteConfig>) => setDraft({ ...cfg, ...p });
-  const setS = (s: AiWriteScope, p: Partial<AiWriteConfig['scopes'][AiWriteScope]>) => setC({ scopes: { ...cfg.scopes, [s]: { ...cfg.scopes[s], ...p } } });
+  const setS = (s: AiWriteScope, p: Partial<AiWriteScopeConfig>) => setC({ scopes: { ...cfg.scopes, [s]: { ...cfg.scopes[s], ...p } } });
   const ok = cfg.per_user_daily_writes >= 1 && cfg.per_user_daily_writes <= 500 && cfg.global_daily_writes >= 1 && cfg.global_daily_writes <= 50000;
   return (
     <div className="card space-y-3 p-3" data-testid="aiwset">
@@ -58,6 +58,7 @@ export function AiWriteSettings() {
       <button className="btn" data-testid="aiwset-confirm" onClick={() => setConfirmOpen(true)}>{t('aiwrite.set_confirm')}</button>
       <FormDialog open={confirmOpen} onClose={() => setConfirmOpen(false)} title={t('aiwrite.set_confirm')} testid="aiwset-confirm-dialog" busy={confirm.isPending} error={confirm.isError ? errText(confirm.error, t) : null} submitLabel={t('aiwrite.set_confirm')}
         onSubmit={(reason) => confirm.mutate({ version: cur.version ?? 0, reason }, { onSuccess: () => { toast(t('settings.audited')); setConfirmOpen(false); } })} />
+      <OpsPlanSection />
       <button className="btn btn-primary" data-testid="aiwset-save" disabled={!dirty || !ok} onClick={() => setSaveOpen(true)}>{t('aiwrite.set_save')}</button>
       <FormDialog open={saveOpen} onClose={() => setSaveOpen(false)} title={t('aiwrite.set_title')} testid="aiwset-dialog" busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t('aiwrite.set_save')}
         onSubmit={(reason) => set.mutate({ version: cur.version ?? 0, config: cfg, reason }, { onSuccess: () => { toast(t('settings.audited')); setSaveOpen(false); setDraft(null); } })} />
@@ -67,6 +68,40 @@ export function AiWriteSettings() {
         <input className="input" dir="ltr" type="password" autoComplete="off" maxLength={500} aria-label={t('aiwrite.set_key')} data-testid="aiwset-key-input" value={key} onChange={(e) => setKeyText(e.target.value)} />
         <p className="text-sm text-mute">{t('aiwrite.set_key_note')}</p>
       </FormDialog>
+    </div>
+  );
+}
+function OpsPlanSection() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const ops = useAiOpsPlan();
+  const review = useAiGovernanceReview();
+  const [instruction, setInstruction] = useState('');
+  const [plan, setPlan] = useState<AiOpsPlan | null>(null);
+  const [findings, setFindings] = useState('');
+  return (
+    <div className="space-y-2 rounded border border-line p-3" data-testid="aiwset-ops">
+      <h4 className="font-medium">{t('aiwrite.ops_title')}</h4>
+      <p className="text-sm text-mute">{t('aiwrite.ops_note')}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input className="input min-w-64 flex-1" data-testid="aiwset-ops-input" maxLength={2000} placeholder={t('aiwrite.ops_placeholder')} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
+        <button type="button" className="btn" data-testid="aiwset-ops-run" disabled={instruction.trim().length < 3 || ops.isPending}
+          onClick={() => ops.mutate({ instruction: instruction.trim() }, { onSuccess: (r) => setPlan(r) })}>{t('aiwrite.ops_run')}</button>
+      </div>
+      {ops.isError && <p role="alert" className="text-sm text-lateInk">{errText(ops.error, t)}</p>}
+      {plan && (
+        <div className="space-y-1 text-sm" data-testid="aiwset-ops-plan">
+          <p>{t('aiwrite.ops_status', { status: plan.status, n: plan.simulation.records_affected, risk: plan.impact.risk })}</p>
+          <ol className="list-decimal ps-5">{plan.plan.map((s) => <li key={s.step}>{s.kind}: {s.detail}</li>)}</ol>
+          {plan.loops.length > 0 && <p className="text-lateInk">{plan.loops.join(' ')}</p>}
+          <p className="text-mute">{plan.simulation.note} {plan.activation}</p>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <input className="input min-w-64 flex-1" data-testid="aiwset-review-input" maxLength={1000} placeholder={t('aiwrite.review_placeholder')} value={findings} onChange={(e) => setFindings(e.target.value)} />
+        <button type="button" className="btn" data-testid="aiwset-review-run" disabled={findings.trim().length < 3 || review.isPending}
+          onClick={() => review.mutate({ checked: ['write_governance'], findings: findings.trim(), reason: findings.trim() }, { onSuccess: () => { toast(t('settings.audited')); setFindings(''); } })}>{t('aiwrite.review_run')}</button>
+      </div>
     </div>
   );
 }

@@ -15981,6 +15981,13 @@
     "phase_pilot": "Pilot",
     "phase_general": "General",
     "set_anomaly": "Anomaly stop on: more than {{n}} refusals in an hour switches writing off and notifies the admins.",
-    "set_confirm": "Confirm staged change (second admin)"
+    "set_confirm": "Confirm staged change (second admin)",
+    "ops_title": "Operations manager (draft plan)",
+    "ops_note": "Describe an automation in plain language. You get a draft plan with a simulation, loop check and impact - nothing runs.",
+    "ops_placeholder": "When a site is approved, create a task…",
+    "ops_run": "Draft plan",
+    "ops_status": "Status {{status}}; simulation affects {{n}} records; risk {{risk}}.",
+    "review_placeholder": "Governance review findings…",
+    "review_run": "Record review"
   }
 }
