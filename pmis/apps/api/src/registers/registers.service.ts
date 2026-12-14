@@ -24,6 +24,7 @@ import { DocumentsService } from '../documents/documents.service';
 import { FinanceControlsService } from '../finance-hub/finance-controls.service';
 import { WorkflowService } from '../workflow/workflow.service';
 import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCode } from '../workflow/task-view.service';
+import { assertSeparationOfDuties } from '../approvals-engine/sod';
 
 export type RegisterTransition = 'submit' | 'review' | 'approve' | 'reject';
 
@@ -1042,26 +1043,11 @@ export class RegistersService {
     const { row } = await this.rowFor(auth, key, id);
     await setVia(this.db.tx, body.via);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
-    // Separation of duties (approvals.separation_of_duties, seeded by 9920): the creator may not review/approve
-    // their own record on the configured registers (every register by default; empty list = every register, an admin may narrow it in Settings).
-    // Applies to System Admins too unless apply_to_admins is off. Break-glass needs an explicit reason + step-up
-    // and is written into the decision note, so history/audit show it was a self-approval.
-    if ((action === 'approve' || action === 'review') && row.created_by === auth.user.id) {
-      const cfgRows = await this.db.tx.$queryRaw<{ value: Record<string, unknown> }[]>(
-        Prisma.sql`SELECT value FROM settings WHERE key = 'approvals.separation_of_duties'`);
-      const cfg = cfgRows[0]?.value ?? { enabled: true, registers: [], apply_to_admins: true, break_glass_allowed: true };
-      const regs = Array.isArray(cfg.registers) ? cfg.registers : [];
-      const applies = cfg.enabled === true && (regs.length === 0 || regs.includes(key))
-        && !(auth.state.isAdmin && cfg.apply_to_admins === false);
-      if (applies) {
-        if (!(cfg.break_glass_allowed === true && body.break_glass_reason && stepOk)) {
-          throw new ProblemException(403, 'self_approval_forbidden', {
-            detail: 'Separation of duties: the person who created this record cannot approve it. Another approver must decide, or use break-glass with a reason and re-authentication.',
-            extra: { register_key: key, break_glass_allowed: cfg.break_glass_allowed === true },
-          });
-        }
-        body.note = `[break-glass self-approval] ${body.break_glass_reason}${body.note ? ` — ${body.note}` : ''}`.slice(0, 2000);
-      }
+    // Separation of duties (approvals.separation_of_duties, seeded by 9920): the one shared helper
+    // (approvals-engine/sod.ts) — a missing setting falls back to SOD_DEFAULT (off, as seeded), never on.
+    // Break-glass needs an explicit reason + step-up and is written into the decision note.
+    if (action === 'approve' || action === 'review') {
+      body.note = (await assertSeparationOfDuties(this.db, auth, key, row.created_by, body.break_glass_reason, stepOk, body.note ?? null)) ?? undefined;
     }
     if (body.rejected_slots && action !== 'reject') {
       throw problems.validation([{ path: '/rejected_slots', code: 'invalid', message: 'Slots are named only with a rejection.' }]);

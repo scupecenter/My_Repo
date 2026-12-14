@@ -219,7 +219,7 @@ END $$;
 -- Body: {enabled, stages: [{area, register_key|null, seq, name_en, name_ar, rule, is_active}]}. The stage list replaces the stored one.
 CREATE OR REPLACE FUNCTION admin_set_approval_engine(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; nxt jsonb; res jsonb; k text; st jsonb; keys text[]; seen text[] := ARRAY[]::text[]; sk text; reg text; sq int;
+DECLARE cur jsonb; nxt jsonb; res jsonb; sod_cur jsonb; k text; st jsonb; keys text[]; seen text[] := ARRAY[]::text[]; sk text; reg text; sq int;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('settings', true);
@@ -276,6 +276,13 @@ BEGIN
   PERFORM 1 FROM public.settings WHERE key = 'approvals.engine' FOR UPDATE;
   cur := public.approval_engine_cfg() || jsonb_build_object('stages', coalesce((SELECT jsonb_agg(jsonb_build_object('area', d.area, 'register_key', d.register_key, 'seq', d.seq,
          'name_en', d.name_en, 'name_ar', d.name_ar, 'rule', d.rule, 'is_active', d.is_active) ORDER BY d.area, d.register_key, d.seq) FROM public.approval_stage_defs d), '[]'::jsonb));
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('approvals.separation_of_duties',
+          '{"enabled": false, "registers": [], "apply_to_admins": true, "break_glass_allowed": true}'::jsonb,
+          'Separation of duties. Changed only through admin_set_approval_engine.', now())
+  ON CONFLICT (key) DO NOTHING;
+  SELECT value INTO sod_cur FROM public.settings WHERE key = 'approvals.separation_of_duties' FOR UPDATE;
+  cur := cur || jsonb_build_object('separation_of_duties', sod_cur);
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('approvals.engine') THEN PERFORM public.wf_err('precondition_failed'); END IF;
   DELETE FROM public.approval_stage_defs;
   FOR st IN SELECT jsonb_array_elements(p_body -> 'stages') LOOP
@@ -295,7 +302,7 @@ BEGIN
   END IF;
   res := public.approval_engine_state();
   PERFORM public.log_audit_write('approval_engine_update', 'setting', 'approvals.engine', cur,
-    public.approval_engine_cfg() || jsonb_build_object('stages', res -> 'stages'), btrim(p_reason));
+    public.approval_engine_cfg() || jsonb_build_object('stages', res -> 'stages', 'separation_of_duties', res -> 'separation_of_duties'), btrim(p_reason));
   RETURN res;
 END $$;
 
