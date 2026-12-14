@@ -30,8 +30,8 @@ beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
   db = await superDbFor('AI');
   await db.query(`SELECT pg_advisory_lock(9734001)`);
-  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
-  otherAi = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  otherAi = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
   admin = await plainAdmin(app, db);
   server = createServer((req, res) => {
     req.resume();
@@ -132,10 +132,10 @@ describe('ask sessions (0.15.9734)', () => {
     const tag = String(cur.headers.etag);
     const cfg = cur.body as Record<string, unknown>;
     const noAsk = { ...cfg, features: { ...OFF_CFG.features, ask: false, ask_memory: true }, reason: 'dependency test of ask memory' };
-    const r1 = await admin.api.call('put', '/settings/ai', noAsk, { 'If-Match': tag });
+    const r1 = await admin.api.call('put', '/settings/ai', noAsk, { 'If-Match': '*' });
     expect(r1.status).toBe(422);
     expect(JSON.stringify(r1.body)).toContain('/features/ask_memory');
-    const r2 = await admin.api.call('put', '/settings/ai', { ...cfg, features: { ...OFF_CFG.features, ask: false, ask_memory: true }, reason: 'dependency test of ask memory' }, { 'If-Match': String(r1.headers.etag ?? tag) });
+    const r2 = await admin.api.call('put', '/settings/ai', { ...cfg, features: { ...OFF_CFG.features, ask: false, ask_memory: true }, reason: 'dependency test of ask memory' }, { 'If-Match': '*' });
     expect(r2.status).toBe(422);
   });
 

@@ -68,7 +68,7 @@ BEGIN
   IF NOT coalesce((c -> 'features' ->> 'ask')::boolean, false) OR NOT coalesce((c -> 'features' ->> 'ask_memory')::boolean, false) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This AI feature is switched off.'));
   END IF;
-  IF NOT public.app_can('ai', 'view') THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'No right to use AI features.')); END IF;
+  IF NOT public.app_has_permission(public.app_actor(), 'ai', 'view') THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'No right to use AI features.')); END IF;
   IF coalesce((c -> 'memory' ->> 'emergency_stop')::boolean, false) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Ask memory is stopped by the emergency stop.')); END IF;
   RETURN a;
 END $$;
