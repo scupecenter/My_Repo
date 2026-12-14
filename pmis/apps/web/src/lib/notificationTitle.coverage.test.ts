@@ -47,6 +47,8 @@ const CALLER_SUPPLIED = new Set([
   'btrim(p_subject)', 'subj', 't.subject',
   // 2120_meetings: the RSVP notice carries the meeting title the organizer wrote (caller-supplied, like p_title).
   'm.title',
+  // 12060/12072/12074 AI governance/design48 persisted records: the notice carries the record title its creator wrote (caller-supplied, like p_title).
+  'o.title',
 ]);
 
 describe('every fixed server notification title has a translation', () => {
