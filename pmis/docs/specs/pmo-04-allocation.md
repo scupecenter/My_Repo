@@ -188,3 +188,32 @@ holder never appears. Acceptance, covered in
 is refused for critical work, a qualified alternative appears, and a
 near expiry warns before it lapses. The carrier was merged with current
 main (conflicts resolved by union; catalogue/nav counts combined).
+
+## Project-initiation Resource/Team/Competence plan (2026-12-14)
+
+`initiation-resource.rules.ts` (same pmo-allocation home, no parallel
+team store): completeness verdict for the resource plan on the
+initiation card — plan owner and team lead, roles owned with dated FTE
+demand, every critical role naming its skill and either a holder whose
+competence is eligible through the span (verdict from the existing
+`qualificationEligibility`, expiry warned, never silent) or a dated,
+owned hiring/contracting fill action; next competence-review date for
+ongoing competence. Mandatory vs optional is settings-driven
+(`plan_required`, `require_critical_role_holder`,
+`require_competence_evidence`, review cadence; unknown keys refuse).
+Relations are by reference: initiation card, project, PLC stage/gate;
+the verdict projects one PMO/Dashboard row and deterministic triggers
+(ready/blocked, competence review due, critical-role fill due) with
+audit events — sending stays with the centralized notifications unit,
+assignment with this carrier's allocation doors. Permissions:
+`pmo.allocation.initiation.view/edit/review/approve`, settings under
+`admin.settings`.
+
+AI draft for the plan or a team/competence record: target place/ref,
+values, attributes, relations, owner, dates, dependencies, evidence,
+per-field sources (or labelled inference) and a diff; deterministic
+idempotency key; review/approve re-check current permission, AI can
+never decide, approver differs from proposer, stale base version
+refuses, no official record/request-commit commitment/sending before
+approval (`assertInitiationResourceDraftApproved`), undo returns the
+revert patch with its audit event. AI drafts are off by default.
