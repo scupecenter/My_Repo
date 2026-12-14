@@ -237,7 +237,6 @@ function initAi() {
 /** 0.15.1661: the AI connection and its per-use audit (older saved mock states have none). */
 export const aiConfig = () => { const c = (db().aiConfig ??= initAi()); (c.features as Record<string, boolean>).ask ??= false; (c.features as Record<string, boolean>).ask_memory ??= false; (c.features as Record<string, boolean>).semantic_index ??= false; for (const k of ['local', 'external'] as const) ((c.providers[k] as Record<string, unknown>).embeddings_model ??= ''); return c; };
 export const aiCalls = () => (db().aiCalls ??= [] as AiCallRec[]);
-export const aiConfig = () => { const c = (db().aiConfig ??= initAi()); (c.features as Record<string, boolean>).ask ??= false; (c.features as Record<string, boolean>).ask_memory ??= false; return c; };
 /** 0.15.9734: one mock ask session (ITEM-ASK-MEMORY; owner-only working memory, 24-hour expiry). */
 type AiAskTurnRec = { seq: number; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; created_at: string };
 export type AiAskSessionRec = { id: string; title: string; created_at: string; updated_at: string; expires_at: string; state?: Record<string, unknown>; turns: AiAskTurnRec[] };
