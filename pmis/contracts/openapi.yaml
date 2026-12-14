@@ -41103,7 +41103,7 @@ paths:
       responses: { '200': { description: Frozen package in review } }
   /pmo/plc-creation/initiation/packages/{id}/decide:
     post:
-      summary: Quorate Steering Committee decision from live votes when stored policy requires a committee (Sponsor alone cannot bypass it), with live evidence/Business Case/Charter record links and owned follow-ups; approval is separate from activation
+      summary: Quorate Steering Committee decision from live votes when stored policy requires a committee (Sponsor alone cannot bypass it), binding a named active quorum policy (quorumPolicyId) or the stored active default evaluated live on the quorum engine (neither is refused), with live evidence/Business Case/Charter record links and owned follow-ups; approval is separate from activation
       responses: { '200': { description: Decided package } }
   /pmo/plc-creation/initiation/packages/{id}/activate:
     post:
@@ -41123,7 +41123,7 @@ paths:
       responses: { '200': { description: Recorded escalation } }
   /pmo/plc-creation/initiation/packages/{id}/steering-decide:
     post:
-      summary: Record a steering decision by kind from live votes with a pinned decision pack, live gate decision for stage_gate, named or stored-default quorum policy evaluated live, live evidence/Business Case/Charter records, owned follow-ups and tolerance pack for exception
+      summary: Record a steering decision by kind from live votes with a pinned decision pack, live gate decision for stage_gate, a required named active or stored active-default quorum policy evaluated live on the quorum engine (neither is refused, no snapshot fallback), live evidence/Business Case/Charter records, owned follow-ups and tolerance pack for exception whose prior escalation record by any authorized actor is read before commitment
       responses: { '200': { description: Package with recorded decision } }
   /pmo/plc-creation/initiation/packages/{id}/ai-drafts:
     post:
