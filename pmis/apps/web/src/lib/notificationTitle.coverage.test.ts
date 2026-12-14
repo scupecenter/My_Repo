@@ -47,7 +47,7 @@ const CALLER_SUPPLIED = new Set([
   'btrim(p_subject)', 'subj', 't.subject',
   // 2120_meetings: the RSVP notice carries the meeting title the organizer wrote (caller-supplied, like p_title).
   'm.title',
-  // 12073_wbs21_persisted: ai48 outbox notices carry the record title the caller wrote (caller-supplied, like p_title).
+  // 12041/12084 ai48/perf57 persisted: the notify door stores the caller title in the outbox; the drain copies o.title (same caller-supplied class as p_title).
   'o.title',
 ]);
 
