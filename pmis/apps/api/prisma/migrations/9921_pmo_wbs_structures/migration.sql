@@ -554,3 +554,18 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_wbs_structures_applied', 'workflow', NULL, jsonb_build_object('migration', 9921, 'note', 'WBS dictionary, coding, work packages, control accounts, OBS/CBS/RBS/WPS/RACI and the one workflow sequence definition, off by default.'),
         'Global-comparison gaps (migration 9921): WBS dictionary, coding, work packages, control accounts, OBS/CBS/RBS/WPS/RACI and the one workflow sequence definition, off by default.');
 
+-- Project isolation (9183/9432/9887): pmo_structure_nodes and pmo_control_accounts
+-- carry a site_id, so they take the same restrictive policy the 9887 sweep adds to
+-- site-bound tables; added here too because 9887 runs before 9921 in lexical order
+-- and its sweep cannot see tables this migration creates. Guarded so this carrier
+-- also applies before the isolation functions merge.
+DO 13423 BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
+     AND to_regprocedure('public.app_site_project_visible(uuid)') IS NOT NULL
+     AND to_regprocedure('public.app_is_seeding()') IS NOT NULL THEN
+    EXECUTE 'DROP POLICY IF EXISTS project_isolation ON public.pmo_structure_nodes';
+    EXECUTE 'CREATE POLICY project_isolation ON public.pmo_structure_nodes AS RESTRICTIVE FOR ALL USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))';
+    EXECUTE 'DROP POLICY IF EXISTS project_isolation ON public.pmo_control_accounts';
+    EXECUTE 'CREATE POLICY project_isolation ON public.pmo_control_accounts AS RESTRICTIVE FOR ALL USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))';
+  END IF;
+END 13423;

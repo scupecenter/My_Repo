@@ -29,7 +29,7 @@ afterAll(async () => {
     await db.query(`DELETE FROM notifications WHERE kind = 'wbs_assignment'`);
     await db.query(`DELETE FROM pmo_wbs_dependencies WHERE from_node_id IN (SELECT id FROM pmo_wbs_nodes WHERE site_id IN (SELECT id FROM sites WHERE region_id = 8))`);
     await db.query(`DELETE FROM pmo_wbs_nodes WHERE site_id IN (SELECT id FROM sites WHERE region_id = 8)`);
-    await db.query(`DELETE FROM procurement_records WHERE region_id = 8`);
+    // procurement_records was retired with the legacy registers: nothing to clean there.
     await db.query(`DELETE FROM baseline_entries WHERE region_id = 8`);
     await db.query(`DELETE FROM task_instances WHERE region_id = 8`);
     await db.query(`DELETE FROM notifications WHERE region_id = 8`);

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
@@ -91,6 +92,14 @@ vi.mock('@/api/pmoWbs', () => ({
   useSaveWbsControlAccount: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }),
 }));
 
+// StandardTable reads the session through react-query (useTablePrefs -> useSession),
+// so the panel needs a QueryClient, as in the app shell.
+const renderPanel = () => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <PmoWbsPanel region="" />
+  </QueryClientProvider>,
+);
+
 const pickSite = () => {
   fireEvent.change(screen.getByTestId('pmo-wbs-site-q'), { target: { value: 'TRP' } });
   fireEvent.change(screen.getByTestId('pmo-wbs-site'), { target: { value: 's1' } });
@@ -100,11 +109,11 @@ describe('PmoWbsPanel (PMO-06)', () => {
   beforeEach(() => { saveNode.mockReset(); hideNode.mockReset(); saveDep.mockReset(); hideDep.mockReset(); sim.mockReset(); lvl.mockReset(); saveSettings.mockReset(); enabled = true; canWrite = true; });
   it('renders nothing while the switch is off', () => {
     enabled = false;
-    const { container } = render(<PmoWbsPanel region="" />);
+    const { container } = renderPanel();
     expect(container.firstChild).toBeNull();
   });
   it('picks a site, shows the tree and the critical path, and adds a node', () => {
-    render(<PmoWbsPanel region="" />);
+    renderPanel();
     pickSite();
     expect(screen.getByTestId('pmo-wbs-node-A.1').textContent).toContain('Child');
     expect(screen.getByTestId('pmo-wbs-finish').textContent).toBe('2099-01-22');
@@ -117,7 +126,7 @@ describe('PmoWbsPanel (PMO-06)', () => {
     expect(saveNode.mock.calls[0]?.[0]).toEqual({ body: expect.objectContaining({ code: 'B', name: 'New work', duration_days: 3, parent_id: null }) });
   });
   it('adds a dependency and rejects an out-of-range lag before calling the server', () => {
-    render(<PmoWbsPanel region="" />);
+    renderPanel();
     pickSite();
     fireEvent.change(screen.getByTestId('pmo-wbs-dep-from'), { target: { value: 'n1' } });
     fireEvent.change(screen.getByTestId('pmo-wbs-dep-to'), { target: { value: 'n2' } });
@@ -130,7 +139,7 @@ describe('PmoWbsPanel (PMO-06)', () => {
     expect(saveDep.mock.calls[0]?.[0]).toEqual({ from_node_id: 'n1', to_node_id: 'n2', kind: 'FS', lag_days: 2 });
   });
   it('adds a supply delay, simulates and shows the effect on the finish', () => {
-    render(<PmoWbsPanel region="" />);
+    renderPanel();
     pickSite();
     expect((screen.getByTestId('pmo-wbs-run') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByTestId('pmo-wbs-add'));
@@ -142,7 +151,7 @@ describe('PmoWbsPanel (PMO-06)', () => {
     expect(screen.getByTestId('pmo-wbs-sim-affected').textContent).toContain('2 / 2');
   });
   it('runs the level preview and shows the suggested moves', () => {
-    render(<PmoWbsPanel region="" />);
+    renderPanel();
     pickSite();
     fireEvent.click(screen.getByTestId('pmo-wbs-level-run'));
     expect(lvl.mock.calls[0]?.[0]).toEqual({});
@@ -150,7 +159,7 @@ describe('PmoWbsPanel (PMO-06)', () => {
     expect(screen.getByTestId('pmo-wbs-skill-carpentry').textContent).toContain('2026-12-07');
   });
   it('shows the dictionary, OBS and control account, and saves the one workflow definition from settings', () => {
-    render(<PmoWbsPanel region="" />);
+    renderPanel();
     pickSite();
     expect(screen.getByTestId('pmo-wbs-dict-A').textContent).toContain('Root work');
     expect(screen.getByTestId('pmo-wbs-structure-obs-OBS1')).toBeTruthy();
@@ -169,7 +178,7 @@ describe('PmoWbsPanel (PMO-06)', () => {
   });
   it('hides the save and hide controls for a reader', () => {
     canWrite = false;
-    render(<PmoWbsPanel region="" />);
+    renderPanel();
     pickSite();
     expect(screen.queryByTestId('pmo-wbs-save')).toBeNull();
     expect(screen.queryByTestId('pmo-wbs-hide-A')).toBeNull();
