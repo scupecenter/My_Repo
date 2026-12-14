@@ -16,6 +16,7 @@ import {
   assessPlcChangeFeasibility,
   plcChangeSettingsFromStored,
 } from "./plc-change-feasibility-rules";
+import { assessInitiationContext } from "./initiation-stakeholder-configuration-rules";
 import {
   aiAssistLinkSchema,
   aiAssistantSchema,
@@ -52,6 +53,7 @@ import {
   lessonSuggestionStatusSchema,
   monteCarloRunSchema,
   optimizationStoreSchema,
+  initiationContextAssessSchema,
   plcChangeAssessSchema,
   pmoFeaturesSettingsPutSchema,
   portalGrantSchema,
@@ -215,6 +217,59 @@ export class PmoFeaturesService {
     } catch (e) {
       throw problems.validation([
         { path: "/plc-change", code: "invalid", message: e instanceof Error ? e.message : String(e) },
+      ]);
+    }
+  }
+
+  /**
+   * POST /pmo-features/initiation/context-assess: compute-only
+   * initiation stakeholder/communications + configuration/change
+   * context check. The stored plc_* settings alone gate it (the body
+   * cannot supply or widen them); nothing is written and nothing is
+   * sent, and a disabled block or the kill switch refuses closed.
+   */
+  async assessInitiationContext(auth: AuthContext, raw: unknown) {
+    const b = parse(initiationContextAssessSchema, raw);
+    const doc = await this.settings(auth);
+    const stored = (doc.change_control ?? {}) as Record<string, unknown>;
+    const settings = plcChangeSettingsFromStored(stored);
+    try {
+      if (!settings.plc_change_enabled || settings.plc_kill_switch) {
+        throw new Error("initiation context assessment is disabled in the stored settings");
+      }
+      return assessInitiationContext({
+        stakeholders: b.stakeholders.map((x) => ({
+          id: x.id, projectCode: x.project_code, phaseCode: x.phase_code,
+          name: x.name, role: x.role, influence: x.influence, interest: x.interest,
+          ownerId: x.owner_id, channel: x.channel, cadence: x.cadence,
+          decisionRights: x.decision_rights,
+        })),
+        communications: b.communications.map((x) => ({
+          id: x.id, projectCode: x.project_code, stakeholderIds: x.stakeholder_ids,
+          subject: x.subject, channel: x.channel, state: x.state,
+          releasedBy: x.released_by,
+        })),
+        configurationItems: b.configuration_items.map((x) => ({
+          id: x.id, projectCode: x.project_code, name: x.name, kind: x.kind,
+          version: x.version, state: x.state, ownerId: x.owner_id,
+          baselineVersion: x.baseline_version, relations: x.relations,
+          approvedBy: x.approved_by,
+        })),
+        change: b.change
+          ? {
+              id: b.change.id, projectCode: b.change.project_code, title: b.change.title,
+              justification: b.change.justification, scopeIn: b.change.scope_in,
+              scopeOut: b.change.scope_out, impacts: b.change.impacts,
+              configurationItemIds: b.change.configuration_item_ids,
+              notifyStakeholderIds: b.change.notify_stakeholder_ids,
+              requestedBy: b.change.requested_by,
+              currentBaselineVersion: b.change.current_baseline_version,
+            }
+          : null,
+      });
+    } catch (e) {
+      throw problems.validation([
+        { path: "/initiation", code: "invalid", message: e instanceof Error ? e.message : String(e) },
       ]);
     }
   }
