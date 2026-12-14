@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { Ai48Ctx, Ai48Op, Ai48Store } from '../ai-design48/persisted';
+import {
+  approveAiDraft, approveInitiationScope, assertInitiationScopeStatement,
+  editAiDraft, proposeAiDraft, publishAiWorkflowDraft, rejectAiDraft,
+  reviewAiDraft, undoAiDraftEdit,
+  type AiDraftKind, type AiDraftProposal, type AiDraftRole,
+} from '../pmo-wbs/initiation-scope-ai-draft-rules';
 
 /**
  * WBS-21 persisted completion on carrier #3873 (feat/pmo-06-wbs-scheduling):
@@ -117,6 +123,31 @@ export const WBS21_OPS: Ai48Op[] = [
   { op: 'risk-early-warning', item: 'AI-09.04', write: true, fields: [
     F('signals', 'Signals kind|detail|citation|severity1-5 (one per line)', 'الإشارات نوع|تفصيل|استشهاد|شدة', 'textarea'),
     F('mitigationDraft', 'Mitigation draft', 'مسودة المعالجة', 'textarea')] },
+  { op: 'initiation-scope', item: 'PLC-029', write: true, fields: [
+    F('project', 'Project code', 'رمز المشروع'), F('version', 'Scope version', 'إصدار النطاق', 'number'),
+    F('statement', 'Scope statement', 'بيان النطاق', 'textarea'),
+    F('scopeIn', 'Scope in (one per line)', 'داخل النطاق', 'textarea'),
+    F('exclusions', 'Exclusions (one per line)', 'الاستبعادات', 'textarea'),
+    F('requirements', 'Requirements id|text|source|acceptance|package|phase (one per line)', 'المتطلبات', 'textarea'),
+    F('assumptions', 'Assumptions (one per line)', 'الافتراضات', 'textarea'),
+    F('constraints', 'Constraints (one per line)', 'القيود', 'textarea'),
+    F('author', 'Author', 'المؤلف'), F('approver', 'Approver (blank = stays draft)', 'المعتمد')] },
+  { op: 'ai-creation-draft', item: 'PLC-031', write: true, fields: [
+    F('action', 'Action', 'الإجراء', 'select', ['propose', 'review', 'edit', 'undo', 'approve', 'reject', 'publish']),
+    F('kind', 'Draft kind', 'نوع المسودة', 'select', ['task', 'milestone', 'workflow', 'sequence']),
+    F('request', 'User request', 'طلب المستخدم', 'textarea'), F('title', 'Proposed title', 'العنوان المقترح'),
+    F('project', 'Project code', 'رمز المشروع'), F('phase', 'Phase', 'المرحلة'),
+    F('packageCode', 'WBS package', 'حزمة WBS'), F('owner', 'Owner', 'المالك'),
+    F('start', 'Start date', 'تاريخ البدء'), F('finish', 'Finish date', 'تاريخ الانتهاء'),
+    F('dependencies', 'Dependencies (comma separated)', 'الاعتماديات'),
+    F('evidence', 'Evidence (one per line)', 'الأدلة', 'textarea'),
+    F('sources', 'Sources (one per line)', 'المصادر', 'textarea'),
+    F('attributes', 'Attributes key=value (one per line)', 'الخصائص', 'textarea'),
+    F('current', 'Current project values key=value (one per line)', 'القيم الحالية', 'textarea'),
+    F('actor', 'Actor', 'الفاعل'),
+    F('role', 'Actor role', 'دور الفاعل', 'select', ['requester', 'reviewer', 'approver', 'publisher', 'viewer']),
+    F('requestedBy', 'Requested by', 'طلبها'),
+    F('reason', 'Reason (reject)', 'السبب'), F('idempotencyKey', 'Idempotency key', 'مفتاح عدم التكرار')] },
 ];
 export const WBS21_KIND: Record<string, string> = Object.fromEntries(WBS21_OPS.map((o) => [o.op, o.op]));
 
@@ -418,6 +449,72 @@ export function wbs21Decide(kind: string, body: Body, settings: Record<string, u
         falsePrecisionNumber: false, mitigationDraft: str(body, 'mitigationDraft'),
         mitigationNeedsHumanApproval: true, autoApplied: false };
     }
+    case 'initiation-scope': {
+      const scope = {
+        projectCode: str(body, 'project'), version: num(body, 'version'),
+        statement: str(body, 'statement'), scopeIn: lines(str(body, 'scopeIn')),
+        exclusions: lines(str(body, 'exclusions')),
+        requirements: rows(str(body, 'requirements')).map((r) => ({
+          id: r[0] ?? '', text: r[1] ?? '', source: r[2] ?? '',
+          acceptance: r[3] ?? '', wbsPackageCode: r[4] ?? '', phaseCode: r[5] ?? '',
+        })),
+        assumptions: lines(str(body, 'assumptions')), constraints: lines(str(body, 'constraints')),
+        authorId: str(body, 'author'), status: 'draft' as const,
+      };
+      const approver = opt(body, 'approver');
+      const result = approver
+        ? approveInitiationScope(scope, approver)
+        : assertInitiationScopeStatement(scope);
+      return { decision: approver ? 'initiation-scope-approved' : 'initiation-scope-draft',
+        ...result, requirementsTraced: result.requirements.length,
+        frozen: result.status === 'approved' };
+    }
+    case 'ai-creation-draft': {
+      const kv = (raw: string) => Object.fromEntries(lines(raw).map((l) => {
+        const i = l.indexOf('='); return [l.slice(0, i).trim(), l.slice(i + 1).trim()];
+      }).filter(([k]) => k));
+      const proposal: AiDraftProposal = {
+        kind: str(body, 'kind') as AiDraftKind, requestText: str(body, 'request'),
+        title: str(body, 'title'),
+        placement: { projectCode: str(body, 'project'), phaseCode: str(body, 'phase'),
+          wbsPackageCode: str(body, 'packageCode') },
+        attributes: kv(opt(body, 'attributes')), relations: [],
+        ownerId: str(body, 'owner'), startDate: str(body, 'start'), finishDate: str(body, 'finish'),
+        dependencies: csv(opt(body, 'dependencies')), evidence: lines(str(body, 'evidence')),
+        sources: lines(str(body, 'sources')),
+      };
+      const current = kv(opt(body, 'current'));
+      const at = new Date().toISOString();
+      const actor = str(body, 'actor'); const role = str(body, 'role') as AiDraftRole;
+      let draft = proposeAiDraft({
+        id: hash(str(body, 'idempotencyKey')).slice(0, 32),
+        idempotencyKey: str(body, 'idempotencyKey'),
+        payloadHash: hash(JSON.stringify(proposal)),
+        proposal, current, requestedBy: str(body, 'requestedBy'), at,
+      });
+      const action = str(body, 'action');
+      if (action === 'edit') {
+        draft = editAiDraft(draft, actor, role, proposal, current, at);
+      } else if (action === 'undo') {
+        draft = editAiDraft(draft, actor, role === 'viewer' ? 'reviewer' : role, proposal, current, at);
+        draft = undoAiDraftEdit(draft, actor, role, current, at);
+      } else if (action === 'review') {
+        draft = reviewAiDraft(draft, actor, role, at);
+      } else if (action === 'approve' || action === 'reject' || action === 'publish') {
+        draft = reviewAiDraft(draft, actor === draft.requestedBy ? `${actor}-reviewer` : actor, 'reviewer', at);
+        if (action === 'approve') draft = approveAiDraft(draft, actor, role, grants, at);
+        else if (action === 'reject') draft = rejectAiDraft(draft, actor, role, str(body, 'reason'), at);
+        else {
+          draft = approveAiDraft(draft, actor === draft.requestedBy ? `${actor}-approver` : actor,
+            'approver', [...grants, 'workflow_versions.approve'], at);
+          draft = publishAiWorkflowDraft(draft, actor, role, grants, at);
+        }
+      } else if (action !== 'propose') {
+        throw new Error(`unknown ai-creation-draft action ${action}`);
+      }
+      return { decision: `ai-draft-${draft.state}`, ...draft,
+        entersProjectOnlyOnApproval: true, parallelWorkflowEngine: false };
+    }
     default:
       throw new Error(`unknown wbs21 kind ${kind}`);
   }
@@ -431,6 +528,7 @@ export async function runWbs21(store: Ai48Store, ctx: Ai48Ctx, op: string, body:
   const record = await store.saveRecord({
     item: def.item, kind: op, title: `${def.item} ${op}`,
     payload: { op, input: body, result }, links: [], status: 'done',
+    idempotencyKey: typeof body.idempotencyKey === 'string' && body.idempotencyKey ? body.idempotencyKey : null,
     project: typeof body.project === 'string' ? body.project : null,
   });
   return { ...result, recordId: record.id, item: def.item };
