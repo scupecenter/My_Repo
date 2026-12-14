@@ -905,6 +905,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/data-quality'],
   ['post', '/ai/doc-reading'],
   ['post', '/ai/summarize'],
+  ['get', '/ai/records/:kind/:id'], // 0.15.9586: the AI record reader (ai right + ai_read scope 9592, caller RLS)
   ['get', '/settings/login-page/public'],
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
@@ -1689,6 +1690,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo-reports/runs/:x'],
   ['get', '/bi/odata/$metadata'],
   // PMO-13 (migration 9629; apps/api: settings): PMO type setting routes.
+  ['post', '/project-portfolios'],
+  ['post', '/project-portfolios/assign'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

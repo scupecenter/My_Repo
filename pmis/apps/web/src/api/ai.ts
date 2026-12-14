@@ -89,3 +89,12 @@ export const useAiWriteDecide = (action: 'approve' | 'reject' | 'second') => {
     mutationFn: ({ id, reason }) => api.post(`/ai/write/requests/${id}/${action}`, { body: reason ? { reason } : {} }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-write-requests'] }); },
   });
 };
+/** Contract 0.15.9586: GET /ai/records/{kind}/{id} - the AI record reader: one record of any of the five kinds, read as the caller behind the ai right and the kind's ai_read scope (9592); masked field codes omitted; a hidden record is a 404. */
+export type AiRecordKind = 'register-record' | 'task' | 'document' | 'company' | 'warehouse-item';
+export interface AiRecordField { code: string; value: string | number | boolean | null }
+export interface AiRecordView { kind: AiRecordKind; id: string; display: string; fields: AiRecordField[] }
+export const useAiRecord = (kind: AiRecordKind | null, id: string | null) => useQuery({
+  queryKey: ['ai-record', kind, id],
+  enabled: !!kind && !!id,
+  queryFn: () => api.get<AiRecordView>(`/ai/records/${kind}/${id}`),
+});

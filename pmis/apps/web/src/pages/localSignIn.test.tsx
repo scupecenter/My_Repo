@@ -402,8 +402,8 @@ describe('hybrid mode list', () => {
       'POST /engines/attachments', 'GET /engines/attachments', 'POST /engines/attachments/:id/download-audit', 'POST /engines/attachments/:id/status', 'GET /settings/schedules',
       'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode', 'GET /settings/masked-fields',
       'PUT /settings/masked-fields', 'GET /settings/bi-feed', 'PUT /settings/bi-feed', 'GET /bi/dictionary', 'GET /bi/datasets', 'GET /bi/datasets/:key', 'GET /bi/odata',
-      'GET /bi/odata/:set', 'GET /bi/odata/:set/$count', 'GET /settings/ai', 'PUT /settings/ai', 'PUT /settings/ai/key', 'GET /settings/ai/calls', 'GET /ai/write', 'PUT /settings/ai/write', 'PUT /settings/ai/write/key', 'GET /ai/write/requests', 'POST /ai/write/propose', 'POST /ai/write/requests/:id/approve', 'POST /ai/write/requests/:id/second', 'POST /ai/write/requests/:id/reject', 'POST /ai/draft-text',
-      'POST /ai/search', 'POST /ai/data-quality', 'POST /ai/doc-reading', 'POST /ai/summarize', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot',
+      'GET /bi/odata/:set', 'GET /bi/odata/:set/$count', 'GET /settings/ai', 'PUT /settings/ai', 'PUT /settings/ai/key', 'GET /settings/ai/calls', 'GET /ai/write', 'PUT /settings/ai/write', 'PUT /settings/ai/write/key', 'GET /ai/write/requests', 'POST /ai/write/propose', 'POST /ai/write/requests/:id/approve', 'POST /ai/write/requests/:id/second', 'POST /ai/write/requests/:id/reject', 'POST /ai/draft-text'
+      'POST /ai/search', 'POST /ai/data-quality', 'POST /ai/doc-reading', 'POST /ai/summarize', 'GET /ai/records/:kind/:id', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot'
       'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot', 'GET /settings/signin-block', 'PUT /settings/signin-block',
       'GET /settings/signin-block/public', 'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan', 'GET /photo-slots/daily-plan',
       'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid', 'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files',
@@ -569,6 +569,7 @@ describe('hybrid mode list', () => {
       'GET /pmo-reports/metrics/:x/value', 'GET /pmo-reports/metrics/:x/drill', 'GET /pmo-reports/portfolio', 'GET /pmo-reports/settings',
       'PUT /pmo-reports/settings', 'GET /pmo-reports/schedules', 'PUT /pmo-reports/schedules', 'DELETE /pmo-reports/schedules/:x',
       'POST /pmo-reports/schedules/:x/run', 'GET /pmo-reports/runs', 'GET /pmo-reports/runs/:x', 'GET /bi/odata/$metadata',
+      'POST /project-portfolios', 'POST /project-portfolios/assign',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

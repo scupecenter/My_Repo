@@ -7,6 +7,7 @@ import {
   type MessengerChannelKey,
   type ProviderAdapter,
 } from "../notifications/channel-registry";
+import { createSmsAdapter } from "../notifications/sms.adapter";
 /**
  * N-063: the provider adapters of the notification channels (WhatsApp, SMS, Telegram) and the mock.
  * The one central notifications unit (`notifications/channel-registry.ts`) owns the channel keys,
@@ -75,28 +76,10 @@ export function whatsappAdapter(fetchFn: FetchLike): ProviderAdapter {
   };
 }
 
-/** SMS over an account REST API with basic authentication. The key is `ACCOUNT:TOKEN`; the sender is a number in international form or a short sender name. */
+/** SMS: the one provider-aware adapter (`notifications/sms.adapter.ts`); the provider is a setting
+ * (`default`/`twilio` form post, `vonage` JSON post), off until the admin enables the channel. */
 export function smsAdapter(fetchFn: FetchLike): ProviderAdapter {
-  return {
-    channel: "sms",
-    maxText: 480,
-    validate: (cfg) => (cfg.sender ? null : "The sender is required."),
-    validateSecret: (s) => (/^[A-Za-z0-9]{8,64}:[A-Za-z0-9]{8,128}$/.test(s) ? null : "The key as ACCOUNT:TOKEN."),
-    async send(m, cfg, secret) {
-      if (!cfg.sender) return { ok: false, retry: false, error: "sender not set" };
-      const account = secret.split(":")[0] ?? "";
-      const body = new URLSearchParams({ To: m.to, From: cfg.sender, Body: m.text }).toString();
-      const r = await postJson(
-        fetchFn,
-        `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(account)}/Messages.json`,
-        { "content-type": "application/x-www-form-urlencoded", authorization: `Basic ${Buffer.from(secret, "utf8").toString("base64")}` },
-        body,
-      );
-      if ("error" in r) return { ok: false, retry: true, error: r.error };
-      const c = classify(r.http);
-      return c.ok ? { ok: true, retry: false, http: r.http, id: str(r.json.sid) } : { ok: false, retry: c.retry, http: r.http, error: `HTTP ${r.http}` };
-    },
-  };
+  return createSmsAdapter(fetchFn);
 }
 
 export type AdapterRegistry = Record<MessengerChannelKey, ProviderAdapter>;
