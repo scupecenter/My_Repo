@@ -360,6 +360,7 @@ DO $$ DECLARE f text; BEGIN
     'public.ai48_item_module(text)','public.ai48_require(text,text)','public.ai48_scope()',
     'public.ai48_settings_resolve(text,text)','public.ai48_settings_save(text,text,text,jsonb,text)',
     'public.ai48_settings_rollback(text,text,text,integer,text)',
+    'public.ai48_record_json(public.ai48_records)',
     'public.ai48_record_save(text,text,uuid,text,jsonb,jsonb,text,integer,text,text,timestamptz)',
     'public.ai48_record_list(text,text,text,integer)','public.ai48_record_transition(uuid,text,text,jsonb)',
     'public.ai48_notify(uuid,uuid,text,text,text)','public.ai48_outbox_dispatch(integer)','public.ai48_trigger_tick()'] LOOP
