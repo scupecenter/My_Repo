@@ -132,8 +132,6 @@ describe('the call doors', () => {
         throw e;
       }
     };
-    const begin = (userId: string, feature: string, provider: string) =>
-      asUser(userId, `SELECT ai_call_begin($1::text, $2::text, 'm', 10, 'hello')`, [feature, provider]);
     await put(admin, { ...OFF, reason: REASON }, etag(await read(admin)));
     // beginAs signs for one transaction: the context and every door call it covers share that transaction,
     // and a refused call rolls back to its savepoint so the transaction can continue.

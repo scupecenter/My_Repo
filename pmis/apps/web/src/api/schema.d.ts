@@ -13260,6 +13260,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/records/open": {
         parameters: {
             query?: never;
@@ -13279,6 +13280,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/records/aggregate": {
         parameters: {
             query?: never;
@@ -13298,6 +13300,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/ask": {
         parameters: {
             query?: never;
@@ -13317,6 +13320,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/ask/connect-thread": {
         parameters: {
             query?: never;
@@ -13336,6 +13340,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     };
     "/settings/identity": {
         parameters: {
@@ -29550,6 +29555,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             display: string;
+        };
         AiRecordList: {
             /** @enum {string} */
             kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
@@ -29557,14 +29563,17 @@ export interface components {
             total: number;
             next_cursor: number | null;
             max_records: number;
+        };
         AiRecordOpenResult: {
             records: components["schemas"]["AiRecordView"][];
             max_records: number;
+        };
         AiRecordAggregate: {
             /** @enum {string} */
             kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
             total: number;
             max_records: number;
+        };
         };
         AiCallRow: {
             /** Format: uuid */
@@ -70238,6 +70247,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     aiRecordsOpen: {
         parameters: {
             query?: never;
@@ -70270,6 +70280,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     aiRecordsAggregate: {
         parameters: {
             query?: never;
@@ -70301,6 +70312,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     postAiAsk: {
         parameters: {
             query?: never;
@@ -70335,6 +70347,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     postAiAskConnectThread: {
         parameters: {
             query?: never;
@@ -70371,6 +70384,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     };
     getUiIdentity: {
         parameters: {

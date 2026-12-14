@@ -4,6 +4,7 @@ apps/web/src/api/admin.ts:EffectiveAccess
 apps/web/src/api/adminEdit.ts:AdminOverride
 apps/web/src/api/advancedOps.ts:AdvancedOpsArea
 apps/web/src/api/advancedOps.ts:QuorumPolicyInput
+apps/web/src/api/ai.ts:AiTestResult
 apps/web/src/api/ai.ts:useAiRecordAggregate
 apps/web/src/api/ai.ts:useAiRecordList
 apps/web/src/api/ai.ts:useAiRecordOpen
@@ -159,6 +160,12 @@ apps/web/src/api/timeTracking.ts:RunningTimer
 apps/web/src/api/timeTracking.ts:TIME_TRACKING_KEYS
 apps/web/src/api/timeTracking.ts:TeamWeek
 apps/web/src/api/timeTracking.ts:WeekState
+apps/web/src/api/types.ts:AiGoldenCase
+apps/web/src/api/types.ts:AiGoldenSet
+apps/web/src/api/types.ts:AiKnowledgeSource
+apps/web/src/api/types.ts:AiPromptVersion
+apps/web/src/api/types.ts:AiRegistryEntry
+apps/web/src/api/types.ts:AiRoutingRule
 apps/web/src/api/types.ts:NavHeadingT
 apps/web/src/api/types.ts:NavSubHeadingT
 apps/web/src/api/types.ts:PastedSearchResult

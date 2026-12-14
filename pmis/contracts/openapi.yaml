@@ -19984,7 +19984,7 @@ paths:
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [call_id, rating], properties: { call_id: { type: string, format: uuid }, rating: { type: string, enum: [up, down] }, reason: { type: string, maxLength: 1000 }, correction: { type: string, maxLength: 2000 } } } } } }
       responses:
-        '200': { description: Saved, with the feedback summary., content: { application/json: { schema: { type: object, required: [ok, summary], properties: { ok: { type: boolean }, summary: { type: object, properties: { total: { type: integer }, up: { type: integer }, down: { type: integer }, positive_rate: { type: [number, 'null'] }, enough: { type: boolean } } } } } } } }
+        '200': { description: 'Saved, with the feedback summary.', content: { application/json: { schema: { type: object, required: [ok, summary], properties: { ok: { type: boolean }, summary: { type: object, properties: { total: { type: integer }, up: { type: integer }, down: { type: integer }, positive_rate: { type: [number, 'null'] }, enough: { type: boolean } } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
