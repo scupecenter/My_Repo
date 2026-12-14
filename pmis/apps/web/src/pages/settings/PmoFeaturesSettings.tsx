@@ -230,16 +230,14 @@ export function PmoFeaturesSettings() {
       <div className="rounded-lg border border-line bg-card p-4" data-testid="pmo-features-refs">
         <h3 className="font-semibold">{t("pmoFeatures.refs")}</h3>
         {refs ? (
-          <table className="mt-2 w-full text-sm">
-            <tbody>
-              {refs.dependencies.map((d) => (
-                <tr key={d.key} data-testid={`pmo-features-ref-${d.key}`}>
-                  <td className="py-1 pe-2">{d.carrier} — {d.note}</td>
-                  <td className="py-1">{d.present ? t("pmoFeatures.ref_present") : t("pmoFeatures.ref_missing")}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div role="table" className="mt-2 w-full text-sm">
+            {refs.dependencies.map((d) => (
+              <div role="row" key={d.key} data-testid={`pmo-features-ref-${d.key}`} className="grid grid-cols-[1fr_auto] gap-2">
+                <span role="cell" className="py-1 pe-2">{d.carrier} — {d.note}</span>
+                <span role="cell" className="py-1">{d.present ? t("pmoFeatures.ref_present") : t("pmoFeatures.ref_missing")}</span>
+              </div>
+            ))}
+          </div>
         ) : null}
       </div>
 
@@ -247,7 +245,7 @@ export function PmoFeaturesSettings() {
         <h3 className="font-semibold">{t("pmoFeatures.programmes")}</h3>
         <div data-testid="pmo-features-programmes">
           {programmes.length === 0 ? (
-            <p className="text-sm text-mute">{t("pmoFeatures.no_programmes")}</p>
+            <p className="text-sm text-mute" data-testid="pmo-features-no_programmes">{t("pmoFeatures.no_programmes")}</p>
           ) : (
             <ul className="mt-2 space-y-1 text-sm">
               {programmes.map((p) => (
