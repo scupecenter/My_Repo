@@ -392,7 +392,6 @@ export function SettingsRoutes() {
           <Route path="map" element={<MapSettings />} />
           <Route path="projects" element={<MultiProjectSettings />} />
           <Route path="weather" element={<WeatherSettings />} />
-          <Route path="rag" element={<RagThresholds />} />
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="rag" element={<RagThresholds />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
