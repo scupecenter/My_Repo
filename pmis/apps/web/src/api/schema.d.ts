@@ -1125,6 +1125,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a question (deterministic engine; the local-model tier takes what it cannot resolve)
+         * @description 0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), a scoped Sites count over the filter catalogue (`count`), the on-demand alert checks (`check`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on. 0.15.3220 (migration 3220): with tier `local_model`, a question the deterministic engine cannot resolve goes to the self-hosted endpoint of `ask.features.model_endpoint` (https only, 15 s timeout; unreachable answers 503 `ask_model_unavailable`); the model's JSON (a filter tree of one list screen, validated against the filter catalogue before anything runs, or an explicit "no reliable answer") is never executed raw. With `confirm_query` on, the answer is `engine: model, pending: true, generated`; the caller echoes it back as `confirmed` to run it. Every model prompt, generated query and executed row count is written to the system log, whatever `audit_all` says.
+         */
+        post: operations["askAsk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ask/extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["askExtension"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ask/shared/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAskShared"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ask/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The public Ask feature flags
+         * @description 0.15.3210 (migration 3210): any signed-in user reads whether Ask is on, the tier and the confirm-query switch; the full state is `GET /settings/ask-features`.
+         */
+        get: operations["getAskModuleFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -10197,6 +10269,30 @@ export interface paths {
          * @description 0.15.242 (migration 0342): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `kind` (closed), `params` (closed per kind, field errors at `/params/<key>`), `audience` (`{"type":"system_admin"}` or `{"type":"module","module":"<module key>"}`), `title_en`, `title_ar`, `body_en`, `body_ar`, optional `link`, `enabled` (default true). Audited (`alert_rule_create`). Notifications only: a rule never changes a record, a state or a holder.
          */
         post: operations["createAlertRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ask-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Ask settings and their state
+         * @description 0.15.3210 (migration 3210): the setting `ask.features` (`enabled` default off, `tier`, `audit_all`, `confirm_query`, `model_endpoint`) with `updated_at`, `updated_by`, `version` and `can_edit` (a System Admin or an all-regions delegate of admin.settings).
+         */
+        get: operations["getAskFeaturesState"];
+        /**
+         * Change the Ask settings
+         * @description 0.15.3210 (migration 3210): System Admin or an all-regions delegate of admin.settings, a reason and If-Match. The PUT merges the sent keys. Audited (`ask_features_update`). `tier` and `model_endpoint` are inert until stage B.
+         */
+        put: operations["putAskFeatures"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -35744,6 +35840,228 @@ export interface components {
                 target: string;
             }[];
         };
+        AskFeatures: {
+            enabled: boolean;
+            /** @enum {string} */
+            tier: "deterministic" | "local_model";
+            confirm_query: boolean;
+            max_question_chars: number;
+            daily_questions_per_user: number;
+            require_citations: boolean;
+            /** @enum {string} */
+            answer_language: "auto" | "ar" | "en";
+            extensions?: {
+                [key: string]: unknown;
+            };
+            experience?: {
+                header?: boolean;
+                command_palette?: boolean;
+                contextual?: boolean;
+                connect?: boolean;
+                reports?: boolean;
+                records?: boolean;
+                tables?: boolean;
+                centres?: boolean;
+                mobile_entry?: boolean;
+                quick_actions?: boolean;
+                feedback?: boolean;
+            };
+        };
+        AskFeaturesState: components["schemas"]["AskFeatures"] & {
+            audit_all: boolean;
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"];
+            version: number;
+            can_edit: boolean;
+        };
+        AskSaveInput: {
+            enabled?: boolean;
+            /** @enum {string} */
+            tier?: "deterministic" | "local_model";
+            audit_all?: boolean;
+            confirm_query?: boolean;
+            extensions?: {
+                [key: string]: unknown;
+            };
+            experience?: {
+                header?: boolean;
+                command_palette?: boolean;
+                contextual?: boolean;
+                connect?: boolean;
+                reports?: boolean;
+                records?: boolean;
+                tables?: boolean;
+                centres?: boolean;
+                mobile_entry?: boolean;
+                quick_actions?: boolean;
+                feedback?: boolean;
+            };
+            max_question_chars?: number;
+            daily_questions_per_user?: number;
+            require_citations?: boolean;
+            /** @enum {string} */
+            answer_language?: "auto" | "ar" | "en";
+            reason: string;
+        };
+        /** @description 0.15.3230: the scheduled alert-rules results of the last days, the caller's own notifications only, grouped per rule title. */
+        AskDigest: {
+            days: number;
+            total: number;
+            items: {
+                title: string;
+                fires: number;
+                /** Format: date-time */
+                last_fired_at: string;
+                link?: string | null;
+            }[];
+        };
+        /** @description 0.15.3220: the query the local model generated (or the caller confirmed): one filter tree of one list screen, validated through the filter catalogue. */
+        AskGenerated: {
+            /** @enum {string} */
+            screen: "sites";
+            filter: {
+                [key: string]: unknown;
+            };
+            note?: string | null;
+        };
+        AskAnswer: {
+            /** @enum {string} */
+            engine: "kpi" | "count" | "check" | "view" | "search" | "report" | "model" | "digest" | "ai" | "none" | "clarification";
+            /** @description Anchored/AI answer text with server-verified [kind:id] citations. */
+            text?: string;
+            sources?: {
+                entity: string;
+                id: string;
+                display: string;
+                /** @description The real record screen. */
+                href: string;
+            }[];
+            citations?: {
+                href: string;
+                label: string;
+            }[];
+            /** @description Anchored/AI answer id. */
+            id?: string;
+            caps?: {
+                max_question_chars: number;
+                daily_questions_per_user: number;
+            };
+            resolved: {
+                [key: string]: unknown;
+            };
+            confirm_query: boolean;
+            /** @description 0.15.3220: a generated query waits for the caller to echo it back as `confirmed`. */
+            pending?: boolean;
+            generated?: components["schemas"]["AskGenerated"];
+            digest?: components["schemas"]["AskDigest"];
+            kpis?: {
+                code: string;
+                unit: string;
+                value: number | null;
+                colour: string;
+            }[];
+            views?: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                screen_key: string;
+            }[];
+            groups?: {
+                type: string;
+                total: number;
+                items: {
+                    title: string;
+                    subtitle: string | null;
+                    href: string;
+                }[];
+            }[];
+            count?: {
+                /** @enum {string} */
+                screen: "sites";
+                total: number;
+                sample: {
+                    title: string;
+                    href: string;
+                }[];
+            };
+            checks?: {
+                /** @enum {string} */
+                kind: "expiry" | "failed_jobs" | "link_health" | "team_certs";
+                register_key?: string;
+                name_en?: string;
+                name_ar?: string | null;
+                expired?: number;
+                soon?: number;
+                lead_days?: number;
+                count?: number;
+                names?: string[];
+                href: string;
+            }[];
+            report?: {
+                term: string | null;
+                href: string;
+                matched: string | null;
+            };
+            links?: {
+                key: string;
+                href: string;
+            }[];
+            hints?: string[];
+            narrative?: string | null;
+            table?: {
+                columns?: string[];
+                rows?: (string | number | null)[][];
+            } | null;
+            chart?: {
+                /** @enum {string} */
+                kind?: "bar";
+                series?: {
+                    label: string;
+                    value: number;
+                }[];
+            } | null;
+            query_plan?: {
+                engine?: string;
+                understood?: string;
+                filters?: {
+                    [key: string]: unknown;
+                };
+                selection_count?: number;
+                surface?: string | null;
+                screen?: string | null;
+                period?: string | null;
+                requires_confirmation?: boolean;
+                steps?: string[];
+            };
+            preview?: {
+                [key: string]: unknown;
+            };
+            quick_actions?: {
+                key: string;
+                label_en: string;
+                label_ar: string;
+                kind: string;
+                question?: string;
+                href?: string;
+            }[];
+            followups?: string[];
+            context?: {
+                [key: string]: unknown;
+            } | null;
+            state?: {
+                [key: string]: unknown;
+            };
+            clarification?: {
+                needed: boolean;
+                reason: string;
+                options: {
+                    key: string;
+                    label_en: string;
+                    label_ar: string;
+                    question: string;
+                }[];
+            };
+        };
         IdleTaskAlertSetting: {
             enabled: boolean;
             /** @description Default 2. */
@@ -49475,6 +49793,193 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    askAsk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    question: string;
+                    records?: {
+                        kind: string;
+                        id: string;
+                    }[];
+                    confirmed?: components["schemas"]["AskGenerated"];
+                    context?: {
+                        surface?: string;
+                        screen?: string;
+                        entity?: {
+                            kind: string;
+                            id: string;
+                            label?: string;
+                        };
+                        selection?: {
+                            kind: string;
+                            id: string;
+                            label?: string;
+                        }[];
+                        filters?: {
+                            [key: string]: unknown;
+                        };
+                        period?: string | null;
+                        locale?: string;
+                    };
+                    history?: {
+                        /** @enum {string} */
+                        role: "question" | "answer";
+                        text: string;
+                    }[];
+                    state?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    askExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "multi_step" | "research" | "compare" | "report_from_chat" | "convert" | "glossary" | "save_share" | "writing" | "feedback";
+                    question?: string;
+                    answer?: string;
+                    title?: string;
+                    execute?: boolean;
+                    /** @enum {string} */
+                    format?: "markdown" | "text";
+                    /** @enum {string} */
+                    target?: "task" | "issue" | "decision";
+                    share?: boolean;
+                    /** @enum {string} */
+                    op?: "save" | "list" | "open" | "share" | "revoke" | "bookmark" | "export" | "import";
+                    /** Format: uuid */
+                    chat_id?: string;
+                    bookmarked?: boolean;
+                    grantee_user_ids?: string[];
+                    grantee_group_ids?: string[];
+                    resume_from?: number;
+                    confirm_write?: boolean;
+                    /** Format: uuid */
+                    owner_id?: string;
+                    due_days?: number;
+                    conversation_id?: string;
+                    existing_titles?: string[];
+                    import_text?: string;
+                    /** @enum {string} */
+                    mode?: "draft" | "rewrite" | "summarize" | "translate";
+                    text?: string;
+                    tone?: string;
+                    /** @enum {string} */
+                    target_language?: "ar" | "en";
+                    /** @enum {string} */
+                    rating?: "up" | "down";
+                    feedback_reason?: string;
+                    request_id?: string;
+                    items?: {
+                        label: string;
+                        fields: {
+                            [key: string]: unknown;
+                        };
+                    }[];
+                    sources?: {
+                        entity: string;
+                        id: string;
+                        display: string;
+                        href?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The extension result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAskShared: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved chat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAskModuleFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flags. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskFeatures"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     authLogin: {
@@ -65018,6 +65523,60 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAskFeaturesState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putAskFeatures: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskSaveInput"];
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };
     };
