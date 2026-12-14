@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Ai48Client, Ai48Field, Ai48Op, Ai48Record } from '@/api/ai48';
 
-export interface AiDraftDiffRow { field: string; before: string | null; after: string }
+interface AiDraftDiffRow { field: string; before: string | null; after: string }
 
 interface DraftSessionPayload {
   session?: {
