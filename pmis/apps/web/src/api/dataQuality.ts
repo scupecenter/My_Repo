@@ -14,6 +14,10 @@ export type DataQualityTrendsSettings = S['DataQualityTrendsSettings'];
 export type DataQualityTrendSeries = S['DataQualityTrendSeries'];
 export type DataQualityAlerts = S['DataQualityAlerts'];
 export type DataQualityTrendsInput = Omit<S['DataQualityTrendsSettingsInput'], 'reason'> & { reason: string };
+export type DataQualityAnomalySettings = S['DataQualityAnomalySettings'];
+export type DataQualityAnomaly = S['DataQualityAnomaly'];
+export type DataQualityAnomalies = S['DataQualityAnomalies'];
+export type DataQualityAnomalyInput = Omit<S['DataQualityAnomalySettingsInput'], 'reason'> & { reason: string };
 export const DQ_FIELDS = ['name_ar', 'latitude', 'longitude', 'address', 'site_type', 'site_scenario', 'sub_region', 'cluster_id', 'rf_survey_date', 'acquisition_date', 'project_phase'] as const;
 
 export const useDataQualitySettings = () => useQuery({ queryKey: ['dq-settings'], queryFn: () => api.get<DataQualitySettings>('/settings/data-quality') });
@@ -49,6 +53,28 @@ export const usePruneDataQualitySnapshots = () => {
   return useMutation<{ deleted: number; rolled_up: number }, ApiError, void>({
     mutationFn: () => api.post('/reports/data-quality/snapshots/prune', {}),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['dq-trend'] }); },
+  });
+};
+/** C5-9: GET/PUT /settings/data-quality/anomaly (the rolling-baseline settings). */
+export const useDataQualityAnomalySettings = () => useQuery({ queryKey: ['dq-anomaly-settings'], queryFn: () => api.get<DataQualityAnomalySettings>('/settings/data-quality/anomaly') });
+export const useSetDataQualityAnomalySettings = () => {
+  const qc = useQueryClient();
+  return useMutation<DataQualityAnomalySettings, ApiError, { version: number } & DataQualityAnomalyInput>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/data-quality/anomaly', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['dq-anomaly-settings'] }); void qc.invalidateQueries({ queryKey: ['dq-report'] }); },
+  });
+};
+/** C5-9: GET /reports/data-quality/anomalies (a settings viewer only). */
+export const useDataQualityAnomalies = (status: string, enabled: boolean) => useQuery({
+  queryKey: ['dq-anomalies', status], enabled,
+  queryFn: () => api.get<DataQualityAnomalies>('/reports/data-quality/anomalies', { query: { ...(status ? { status } : {}), limit: 20 } }),
+});
+/** C5-9: POST /reports/data-quality/anomalies/:id/acknowledge (a settings editor only, audited). */
+export const useAcknowledgeDataQualityAnomaly = () => {
+  const qc = useQueryClient();
+  return useMutation<DataQualityAnomaly, ApiError, string>({
+    mutationFn: (id) => api.post(`/reports/data-quality/anomalies/${id}/acknowledge`, {}),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['dq-anomalies'] }); void qc.invalidateQueries({ queryKey: ['dq-report'] }); },
   });
 };
 /** Read-only: GET /reports/data-quality (contract 0.15.538). `check` and `region` narrow it. */
