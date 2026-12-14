@@ -12,4 +12,4 @@ Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1
 Revert the PR. No migration is involved.
 
 ## Status
-Draft PR. This note does not merge anything.
+Ready PR. This note does not merge anything.

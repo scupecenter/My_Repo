@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: docs: security review package (ASVS 5.0.0 L3 map, WSTG plan, ZAP plan)
 - Base branch: `main`
-- Size: 8 files changed, 1377 insertions(+)
+- Size: 9 files changed, 1400 insertions(+)
 - Class: No runtime change beyond strings and docs.
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
@@ -40,7 +40,10 @@ Tests:
 - none
 Docs:
 - `docs/changelog-fragments/2026-12-04-pr-1834.md`
-- `docs/security-review/README.md`
+- `docs/changelog-fragments/2026-12-13-end-of-merge-proof-plan.md`
+- `docs/plans/2026-12-04-pr-1834-docs-security-review-package-asvs-5-0-0-.md`
+- `docs/plans/specs/pr-1834-docs-security-review-package-asvs-5-0-0-.md`
 - `docs/security-review/asvs-5.0.0-l3-map.md`
+- `docs/security-review/end-of-merge-proof-plan.md`
 - `docs/security-review/wstg-test-plan.md`
 - `docs/security-review/zap-scan-plan.md`
