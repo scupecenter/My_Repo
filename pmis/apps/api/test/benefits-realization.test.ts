@@ -97,7 +97,7 @@ describe("benefits_realization register", () => {
       ]),
     );
     const denied = await actor(app, db, {
-      grants: G("gecol", "view"),
+      grants: G("procurement", "view"),
       regions: [R],
       modules: null,
     });
