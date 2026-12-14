@@ -871,8 +871,20 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.plc22_initiation_visible(p_package uuid, p_actor uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE member boolean := false;
+BEGIN
+  -- Lexical-order guard (isolated-test repair 2): project_members is created
+  -- by 7226, which sorts after 12083, so a LANGUAGE sql body joining it fails
+  -- at creation on a fresh database. The membership branch is dynamic and
+  -- guarded; by the time any package exists the table is there.
+  IF to_regclass('public.project_members') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.plc22_initiation_packages p'
+         || ' JOIN public.project_members pm ON pm.project_id = p.project_id'
+         || ' WHERE p.id = $1 AND pm.user_id = $2)'
+      INTO member USING p_package, p_actor;
+  END IF;
+  RETURN (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
     OR public.app_has_permission(p_actor, 'deliverables', 'view_audit'::"PermissionAction")
     OR EXISTS (SELECT 1 FROM public.plc22_initiation_packages p
                WHERE p.id = p_package AND (p.created_by = p_actor OR p.submitted_by = p_actor))
@@ -883,9 +895,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     OR EXISTS (SELECT 1 FROM public.plc22_steering_committees c
                JOIN public.plc22_steering_members m ON m.committee_id = c.id
                WHERE c.package_id = p_package AND m.user_id = p_actor AND m.status = 'active')
-    OR EXISTS (SELECT 1 FROM public.plc22_initiation_packages p
-               JOIN public.project_members pm ON pm.project_id = p.project_id
-               WHERE p.id = p_package AND pm.user_id = p_actor)
+    OR member
   ) AND (
     public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
     OR NOT EXISTS (SELECT 1 FROM public.plc22_initiation_packages p WHERE p.id = p_package
@@ -894,8 +904,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     OR EXISTS (SELECT 1 FROM public.plc22_initiation_packages p WHERE p.id = p_package
                AND (p.payload #>> '{identity,regionId}')::int =
                    ANY (public.wf_actor_regions('deliverables', 'view'::"PermissionAction")))
-  )
-$$;
+  );
+END $$;
 
 CREATE OR REPLACE FUNCTION public.plc22_initiation_json(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -1276,7 +1286,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public 
 DECLARE actor uuid := public.plc22_initiation_actor('view');
   p public.plc22_initiation_packages; c public.plc22_steering_committees;
   m public.plc22_steering_members; seat uuid := coalesce(p_on_behalf, actor);
-  policy jsonb; pol public.approval_quorum_policies; policy_id uuid := p_quorum_policy;
+  policy jsonb; pol record; -- approval_quorum_policies (9124) sorts after 12083 lexically; record avoids a creation-time type lookup policy_id uuid := p_quorum_policy;
   evaluation jsonb; preview jsonb; vote_id uuid; subject_id text;
 BEGIN
   IF p_kind NOT IN ('initiation_package','business_case','charter','stage_gate',
@@ -1578,7 +1588,7 @@ CREATE OR REPLACE FUNCTION public.plc22_steering_quorum_policy_eval(
   p_named_policy uuid, p_policy jsonb, p_quorum jsonb, p_round int DEFAULT 1)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public AS $$
-DECLARE c public.plc22_steering_committees; pol public.approval_quorum_policies;
+DECLARE c public.plc22_steering_committees; pol record; -- approval_quorum_policies (9124) sorts after 12083 lexically; record avoids a creation-time type lookup
   policy_id uuid := p_named_policy; qeval jsonb; source text;
   verdict text; veto_counted boolean;
 BEGIN
@@ -2004,7 +2014,7 @@ CREATE OR REPLACE FUNCTION public.plc22_initiation_steering_decide(
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE actor uuid := public.plc22_initiation_actor('approve');
   p public.plc22_initiation_packages; committee public.plc22_steering_committees;
-  quorum jsonb; mt public.plc22_steering_meetings; gate public.pmo_stage_gate_decisions;
+  quorum jsonb; mt public.plc22_steering_meetings; gate record; -- pmo_stage_gate_decisions (9795) sorts after 12083 lexically; record avoids a creation-time type lookup
   present_seats int; policy jsonb; links jsonb; follow_ups jsonb;
   quorum_binding jsonb; checked_tolerance jsonb; escalation_event jsonb;
 BEGIN

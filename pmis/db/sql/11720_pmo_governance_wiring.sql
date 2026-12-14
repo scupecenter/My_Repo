@@ -55,6 +55,41 @@ CREATE TABLE IF NOT EXISTS public.pmo_reprioritization_proposals (
   decided_by uuid REFERENCES public.users (id), decided_at timestamptz, decision_note text,
   created_by uuid REFERENCES public.users (id), created_at timestamptz NOT NULL DEFAULT now()
 );
+-- Lexical-order guard (isolated-test repairs 2/3): 11624_pmo_business_case_pir
+-- and 11621_pmo_workforce_planning sort before 11720 and may already have
+-- created these tables with a different shape, in which case the CREATE TABLE
+-- IF NOT EXISTS above is a silent no-op and the doors below would reference
+-- columns that do not exist (pmo_business_cases_json orders by b.code). Add
+-- every column this migration relies on explicitly; on a fresh table created
+-- above each ADD COLUMN is a no-op. Columns added to a pre-existing table are
+-- nullable here (existing rows have no code yet); the save door always writes
+-- them, and the unique index keeps codes unique where present.
+ALTER TABLE public.pmo_business_cases
+  ADD COLUMN IF NOT EXISTS code text CHECK (code IS NULL OR char_length(btrim(code)) BETWEEN 1 AND 60),
+  ADD COLUMN IF NOT EXISTS title_en text CHECK (title_en IS NULL OR char_length(btrim(title_en)) BETWEEN 1 AND 200),
+  ADD COLUMN IF NOT EXISTS title_ar text CHECK (title_ar IS NULL OR char_length(title_ar) <= 200),
+  ADD COLUMN IF NOT EXISTS project_id uuid,
+  ADD COLUMN IF NOT EXISTS goal_id uuid,
+  ADD COLUMN IF NOT EXISTS funding_source_id uuid,
+  ADD COLUMN IF NOT EXISTS currency text NOT NULL DEFAULT 'LYD' CHECK (currency ~ '^[A-Z]{3}$'),
+  ADD COLUMN IF NOT EXISTS cashflows jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(cashflows) = 'array'),
+  ADD COLUMN IF NOT EXISTS planned_benefit numeric NOT NULL DEFAULT 0 CHECK (planned_benefit >= 0),
+  ADD COLUMN IF NOT EXISTS realized_benefit numeric NOT NULL DEFAULT 0 CHECK (realized_benefit >= 0),
+  ADD COLUMN IF NOT EXISTS planned_cost numeric NOT NULL DEFAULT 0 CHECK (planned_cost >= 0),
+  ADD COLUMN IF NOT EXISTS actual_cost numeric NOT NULL DEFAULT 0 CHECK (actual_cost >= 0),
+  ADD COLUMN IF NOT EXISTS weekly_benefit numeric NOT NULL DEFAULT 0 CHECK (weekly_benefit >= 0),
+  ADD COLUMN IF NOT EXISTS delay_weeks numeric NOT NULL DEFAULT 0 CHECK (delay_weeks >= 0),
+  ADD COLUMN IF NOT EXISTS completed_on date,
+  ADD COLUMN IF NOT EXISTS pir_completed_on date,
+  ADD COLUMN IF NOT EXISTS updated_by uuid REFERENCES public.users (id),
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+CREATE UNIQUE INDEX IF NOT EXISTS pmo_business_cases_code_key ON public.pmo_business_cases (code);
+ALTER TABLE public.pmo_workforce_plan
+  ADD COLUMN IF NOT EXISTS skill_level numeric CHECK (skill_level IS NULL OR skill_level BETWEEN 0 AND 5),
+  ADD COLUMN IF NOT EXISTS required_level numeric CHECK (required_level IS NULL OR required_level BETWEEN 0 AND 5),
+  ADD COLUMN IF NOT EXISTS successors integer CHECK (successors IS NULL OR successors >= 0),
+  ADD COLUMN IF NOT EXISTS critical_roles integer CHECK (critical_roles IS NULL OR critical_roles >= 0);
+
 INSERT INTO public.settings (key, value, description, updated_by, updated_at) VALUES
  ('pmo.governance', '{"enabled":false,"discount_rate_pct":10,"cost_of_delay_per_week_pct":1,"readiness_require_all":true,"workforce":{"horizon_periods":6,"target_utilisation_pct":85,"overload_pct":100,"contractor_share_cap_pct":40,"succession_cover_min":1},"reprioritization":{"require_human_approval":true,"min_score_delta":5},"business_case":{"leakage_warn_pct":20,"pir_due_days":180}}'::jsonb,
   'PMO governance and value wiring (migration 11720). Off by default.', NULL, now())

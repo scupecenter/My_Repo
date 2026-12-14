@@ -22,6 +22,18 @@ const ROOT = process.cwd();
 const MIG_DIR = join(ROOT, 'pmis/apps/api/prisma/migrations');
 const REGISTRY = join(ROOT, 'pmis/docs/reference/migration-reservations.md');
 const FIRST_RESERVED = 9600;
+// Historical exceptions (2026-12-14): numbers claimed twice by migrations
+// already applied on main. Applied migrations are never renumbered; the
+// duplicate names are removed by the renumbered copies in #3916
+// (9669_settings_registry_ai_reader -> 9689, 9943_observability_registry_guard
+// -> 9948, 9943_report_governance_registry_guard -> 9944) when it merges.
+// Until then these exact name sets are tolerated so the gate can run on any
+// tree; any other claimant of these numbers still fails. Delete this block
+// once no tree contains the duplicate names.
+const HISTORICAL_EXCEPTIONS = new Map([
+  [9669, new Set(['9669_pmo_allocation', '9669_settings_registry_ai_reader'])],
+  [9943, new Set(['9943_observability_registry_guard', '9943_report_calendar_registry_guard', '9943_report_governance_registry_guard'])],
+]);
 let fail = 0;
 const err = (m) => { console.error(m); fail = 1; };
 
@@ -37,7 +49,9 @@ for (const name of readdirSync(MIG_DIR)) {
 for (const [num, names] of [...byNumber].sort((a, b) => a[0] - b[0])) {
   // Numbers below the registry range predate it (8040 is claimed twice on
   // main); collisions fail only inside the reserved range.
-  if (num >= FIRST_RESERVED && names.length > 1) err(`migration number collision: ${num} claimed by ${names.join(', ')}`);
+  const exc = HISTORICAL_EXCEPTIONS.get(num);
+  if (num >= FIRST_RESERVED && names.length > 1 && !(exc && names.every((n) => exc.has(n))))
+    err(`migration number collision: ${num} claimed by ${names.join(', ')}`);
 }
 
 // --- registry rows ------------------------------------------------------------
@@ -46,7 +60,7 @@ if (!existsSync(REGISTRY)) {
 } else {
   const rows = new Map(); // number -> migration name in registry
   for (const line of readFileSync(REGISTRY, 'utf8').split('\n')) {
-    const m = line.match(/^\|\s*(\d{4,5})\s*\|\s*([a-z0-9_]+)\s*\|/);
+    const m = line.match(/^\|\s*(\d{4,5})\s*\|\s*([a-z0-9_-]+)\s*\|/);
     if (!m) continue;
     const num = Number(m[1]);
     if (rows.has(num) && rows.get(num) !== m[2]) {
@@ -58,7 +72,8 @@ if (!existsSync(REGISTRY)) {
     if (num < FIRST_RESERVED) continue;
     if (!rows.has(num)) {
       err(`unreserved migration: ${names[0]} has no row in migration-reservations.md`);
-    } else if (!names.some((n) => n === `${num}_${rows.get(num)}`)) {
+    } else if (!names.some((n) => n === `${num}_${rows.get(num)}`)
+               && !(HISTORICAL_EXCEPTIONS.get(num) && names.every((n) => HISTORICAL_EXCEPTIONS.get(num).has(n)))) {
       err(`registry mismatch: ${num} is reserved for ${rows.get(num)} but this tree has ${names.join(', ')}`);
     }
   }
