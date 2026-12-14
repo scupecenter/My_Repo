@@ -1,3 +1,4 @@
+import { AiDesign48Connect } from '@/pages/AiDesign48Connect';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -174,6 +175,7 @@ function staffRoutes() {
         <Route path="whats-new" element={<WhatsNew />} />
           <Route path="ai" element={<AiPage />} />
         <Route path="guide" element={<Guide />} />
+            <Route path="ai/design48/connect" element={<AiDesign48Connect />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
