@@ -41,7 +41,8 @@ import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
 import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
-import { AskButton, AskContextBar, openAsk } from './AskPanel';
+import { AskButton, AskContextBar, askSurfaceFor, openAsk } from './AskPanel';
+import { isAskExcluded, loadAskPresence } from '@/lib/askPresence';
 import { ProjectSwitcher } from './ProjectSwitcher';
 import { useProjectPickerRedirect } from '@/api/projects';
 import { ShortcutsHelp } from './ShortcutsHelp';
@@ -122,7 +123,7 @@ function ShellFrame() {
     const h = (e: KeyboardEvent) => {
       const prefs = loadShortcutPrefs();
       if (!prefs.enabled) return;
-      if (matchesModShortcut(e, prefs.askKey, true)) { e.preventDefault(); openAsk({ surface: 'web', screen: window.location.pathname }); }
+      if (matchesModShortcut(e, prefs.askKey, true)) { if (isAskExcluded(loadAskPresence(), askSurfaceFor(window.location.pathname))) return; e.preventDefault(); openAsk({ surface: askSurfaceFor(window.location.pathname), screen: window.location.pathname }); }
       else if (matchesModShortcut(e, prefs.paletteKey, false)) { e.preventDefault(); setPalette(true); }
     };
     window.addEventListener('keydown', h);

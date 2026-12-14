@@ -12,6 +12,7 @@ import { quickCreateItems, recordClaimOps, siteContext } from '@/lib/quickCreate
 import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
 import { loadShortcutPrefs, saveShortcutPrefs, validShortcutKey, type ShortcutPrefs } from '@/lib/shortcuts';
+import { ASK_SURFACES, loadAskPresence, saveAskPresence, type AskPresencePrefs, type AskShowMode } from '@/lib/askPresence';
 import { normalizeAskExperience, useAskFeatures } from '@/api/ask';
 
 const MAX_IDS = 500;
@@ -106,6 +107,8 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const [q, setQ] = useState('');
   const [shortcutPrefs, setShortcutPrefs] = useState<ShortcutPrefs>(() => loadShortcutPrefs());
   const [shortcutError, setShortcutError] = useState(false);
+  const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
+  const savePresence = (p: AskPresencePrefs) => setPresence(saveAskPresence(p));
   const [active, setActive] = useState(0);
   const term = q.trim();
   const ids = siteIdTokens(term);
@@ -302,6 +305,44 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
                 onChange={(e) => { const k = e.target.value.toLowerCase(); if (!validShortcutKey(k)) { setShortcutError(true); return; } setShortcutError(false); const p = { ...shortcutPrefs, askKey: k }; setShortcutPrefs(p); saveShortcutPrefs(p); }} />
             </label>
             {shortcutError && <span role="alert" className="text-lateInk" data-testid="palette-shortcut-error">{t('palette.shortcut_invalid')}</span>}
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2 text-xs text-mute" data-testid="palette-ask-presence">
+            <span className="font-semibold">{t('palette.ask_presence')}</span>
+            <label className="flex items-center gap-1">{t('palette.ask_show')}
+              <select className="input px-1 py-0" data-testid="palette-ask-show" value={presence.show}
+                onChange={(e) => savePresence({ ...presence, show: e.target.value as AskShowMode })}>
+                <option value="full">{t('palette.ask_show_full')}</option>
+                <option value="contextual">{t('palette.ask_show_contextual')}</option>
+                <option value="commands">{t('palette.ask_show_commands')}</option>
+                <option value="hidden">{t('palette.ask_show_hidden')}</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1">{t('palette.ask_side')}
+              <select className="input px-1 py-0" data-testid="palette-ask-side" value={presence.panelSide}
+                onChange={(e) => savePresence({ ...presence, panelSide: e.target.value as 'end' | 'start' })}>
+                <option value="end">{t('palette.ask_side_end')}</option>
+                <option value="start">{t('palette.ask_side_start')}</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1">{t('palette.ask_width')}
+              <input type="range" min={360} max={560} step={20} data-testid="palette-ask-width" value={presence.panelWidth}
+                onChange={(e) => savePresence({ ...presence, panelWidth: Number(e.target.value) })} />
+              <span className="mono">{presence.panelWidth}</span>
+            </label>
+            <label className="flex items-center gap-1">
+              <input type="checkbox" data-testid="palette-ask-mobile" checked={presence.mobileEntry === 'fab'}
+                onChange={(e) => savePresence({ ...presence, mobileEntry: e.target.checked ? 'fab' : 'hidden' })} />
+              {t('palette.ask_mobile_entry')}
+            </label>
+            <span>{t('palette.ask_excluded')}</span>
+            {ASK_SURFACES.map((surface) => (
+              <label key={surface} className="flex items-center gap-1">
+                <input type="checkbox" data-testid={`palette-ask-exclude-${surface}`} checked={presence.excludedSurfaces.includes(surface)}
+                  onChange={(e) => savePresence({ ...presence, excludedSurfaces: e.target.checked ? [...presence.excludedSurfaces, surface] : presence.excludedSurfaces.filter((x) => x !== surface) })} />
+                {t(`ask.surface_${surface}`)}
+              </label>
+            ))}
           </div>
           {!loading && flat.length === 0 && term.length > 0 && <p className="p-2 text-mute">{t('palette.empty')}</p>}
         </Dialog.Content>
