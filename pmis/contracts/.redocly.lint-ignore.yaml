@@ -34,7 +34,7 @@ openapi.yaml:
     - '#/paths/~1registers~1{register_key}~1duplicate-check'
     - '#/paths/~1registers~1{register_key}~1records'
     - '#/paths/~1registers~1{register_key}~1records~1{record_id}'
-    - '#/paths/~1exports~1schedules~1{id}'
+    - '#/paths/~1exports~1{id}~1download'
   operation-2xx-response:
     - '#/paths/~1auth~1login/get/responses'
     - '#/paths/~1auth~1callback/get/responses'
