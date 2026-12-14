@@ -186,3 +186,52 @@ Drafts under the caller's own permissions with server-side partial
 application of only the draft's paths after human Review/Approve; AI never
 votes, decides, approves, sends or activates. PRINCE2 governance order and
 PMI tools are integrated in one system with no compliance claim.
+
+## INIT-08 audit hardening (same carrier, migration 12083)
+
+Stored `plc22.creation` initiation policy is authoritative: the global Admin
+layer sets quorum percent, majority rule, veto interests, deputy voting,
+meeting cadence, required-for sets and tolerances; tenant/project/role
+layers may only tighten them, and the user settings layer (saved with
+`deliverables.view`) can never carry or relax governance policy. A package
+payload that disagrees with stored quorum/majority/cadence/deputy policy is
+a mandatory deficiency, and the committee snapshot is taken from stored
+settings in the database door, never from the payload. Veto belongs only to
+a policy-authorized interest on a voting seat. PMO, Admin, secretary,
+observer and Project Manager seats are stored non-voting and are refused at
+the vote door by role, however `voting: true` is written.
+
+Every committee decision binds live reads by kind: `stage_gate` must
+reference the live gate decision for the same project and match it; every
+kind binds a named quorum policy, the stored default policy id, or the
+stored committee policy snapshot evaluated live on live vote rows.
+Decision links must be live records of this package/project (evidence
+record; Business Case and Charter as this package's owned/signed sections
+or live records of that kind), and follow-ups are mandatory per stored
+policy (default every committee decision) with a live owner and future due
+date. The interface selects the decision kind, gate decision, quorum
+policy, held meeting, live link records, follow-up and tolerance pack; it
+never fabricates refs or sends empty follow-ups.
+
+A tolerance exception matches its limit to the package tolerance capped by
+stored policy, matches its forecast to a live forecast owner record for
+this package/project documented before escalation, and requires the
+escalation recorded by its actor before commitment through
+`exception-escalate`; the decide door re-reads that record. AI Draft
+Review/Approve always needs a different human, with no Admin maker
+exception. Meeting attendance is per seat: the attendee is the member or
+their named deputy, the seat is live at the meeting time, one person
+cannot present two seats, conflicts are recorded and never count toward
+quorum, and counted meeting votes need the voter present for that seat.
+
+Background automation runs the trigger tick and initiation tick in one
+signed job transaction and logs failures instead of swallowing them. Tick
+thresholds (review deadline, decision-pack lead, minutes due, cadence)
+come from stored policy; a held meeting sets the next cadence due date and
+the tick schedules the next meeting once. Database triggers on package
+status, recorded decisions and meetings enqueue deduplicated outbox
+notices (including follow-up owners) through `plc22_outbox.dedupe_key`, so
+replays do not duplicate notifications. No new tables are added; the
+dedupe column rides the already classified `plc22_outbox` (data-reset
+DELETE with project data, settings KEEP) and all doors remain definer-only
+under forced RLS.

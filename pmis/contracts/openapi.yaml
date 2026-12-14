@@ -41046,10 +41046,10 @@ paths:
       responses: { '200': { description: Surface with stored settings, scope, grants, typed operations and initiation catalogue } }
   /pmo/plc-creation/settings:
     get:
-      summary: Resolve stored hierarchical plc22.creation settings (incl. initiation)
+      summary: Resolve stored hierarchical plc22.creation settings (incl. initiation; user layer never carries governance policy, lower layers tighten only)
       responses: { '200': { description: Resolved layers and effective settings } }
     put:
-      summary: Save a plc22.creation settings layer with reason
+      summary: Save a plc22.creation settings layer with reason (initiation governance policy needs admin.settings.edit and cannot be saved in the user layer)
       responses: { '200': { description: Saved layer } }
   /pmo/plc-creation/settings/rollback:
     post:
@@ -41103,7 +41103,7 @@ paths:
       responses: { '200': { description: Frozen package in review } }
   /pmo/plc-creation/initiation/packages/{id}/decide:
     post:
-      summary: Sponsor or quorate Steering Committee decision from live votes; approval is separate from activation
+      summary: Quorate Steering Committee decision from live votes when stored policy requires a committee (Sponsor alone cannot bypass it), with live evidence/Business Case/Charter record links and owned follow-ups; approval is separate from activation
       responses: { '200': { description: Decided package } }
   /pmo/plc-creation/initiation/packages/{id}/activate:
     post:
@@ -41115,11 +41115,15 @@ paths:
       responses: { '200': { description: Live quorum state } }
   /pmo/plc-creation/initiation/packages/{id}/steering-meetings:
     post:
-      summary: Schedule or record a steering meeting with agenda, attendance and minutes (minutes are not a decision)
+      summary: Schedule or record a steering meeting with agenda, per-seat attendance (member or named deputy only, never bulk-present) and minutes (minutes are not a decision)
       responses: { '200': { description: Meeting with attendance } }
+  /pmo/plc-creation/initiation/packages/{id}/exception-escalate:
+    post:
+      summary: Record a tolerance exception escalation by its actor before commitment (limit matched to package/policy tolerance, forecast matched to a live owner record)
+      responses: { '200': { description: Recorded escalation } }
   /pmo/plc-creation/initiation/packages/{id}/steering-decide:
     post:
-      summary: Record a steering decision from live votes with a pinned decision pack and live gate/quorum reads
+      summary: Record a steering decision by kind from live votes with a pinned decision pack, live gate decision for stage_gate, named or stored-default quorum policy evaluated live, live evidence/Business Case/Charter records, owned follow-ups and tolerance pack for exception
       responses: { '200': { description: Package with recorded decision } }
   /pmo/plc-creation/initiation/packages/{id}/ai-drafts:
     post:
@@ -41127,7 +41131,7 @@ paths:
       responses: { '200': { description: AI Draft } }
   /pmo/plc-creation/initiation/ai-drafts/{id}/apply:
     post:
-      summary: Human Review/Approve, reject or undo an AI Draft; partial application is built server-side from draft paths only
+      summary: Human Review/Approve by a different human always (no Admin maker exception), reject or undo an AI Draft; partial application is built server-side from draft paths only
       responses: { '200': { description: Package after draft action } }
   /pmo/plc-creation/initiation/packages/{id}/dissolve:
     post:
@@ -41135,7 +41139,7 @@ paths:
       responses: { '200': { description: Package } }
   /pmo/plc-creation/initiation/tick:
     post:
-      summary: Escalate overdue initiation decisions, due meetings and overdue minutes (never auto-approve)
+      summary: Escalate overdue initiation decisions, due meetings and overdue minutes by stored-policy thresholds and schedule cadence next meetings (never auto-approve; background pass runs in the signed job transaction)
       responses: { '200': { description: Tick result } }
 components:
   securitySchemes:

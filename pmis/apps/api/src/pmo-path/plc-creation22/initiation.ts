@@ -87,8 +87,13 @@ export const INITIATION_DEFAULTS: Record<string, unknown> = {
   reviewDeadlineDays: 10,
   escalationAfterDays: 3,
   meetingCadence: 'monthly_and_exception',
+  meetingCadenceDays: 30,
   decisionPackLeadDays: 3,
   minutesDueDays: 2,
+  followUpsRequiredFor: ['initiation_package', 'business_case', 'charter',
+    'stage_gate', 'exception', 'closure', 'benefits', 'steering'],
+  defaultQuorumPolicyId: null,
+  exceptionEscalationRequired: true,
   authorityLimits: { costPct: 5, scheduleDays: 14, scopeChange: 'board', qualityWaiver: 'board', benefitShortfallPct: 5 },
   tolerances: {
     project: { costPct: 10, scheduleDays: 30, benefitShortfallPct: 10, riskExposure: 'high' },
@@ -111,12 +116,154 @@ const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const bool = (v: unknown): boolean => v === true;
 
+/** Roles that never vote by office, however the seat payload is written. */
+export const NON_VOTING_ROLE_CODES = ['admin', 'pmo', 'steering_secretary',
+  'observer', 'project_manager'] as const;
+export const MAJORITY_RULES = ['simple_majority_of_eligible_votes',
+  'simple_majority_of_quorum_base', 'two_thirds_of_eligible_votes',
+  'two_thirds_of_quorum_base', 'unanimous_of_eligible_votes'] as const;
+const majorityRank = (v: unknown): number =>
+  Math.max(0, (MAJORITY_RULES as readonly string[]).indexOf(str(v)));
+const strArr = (v: unknown): string[] =>
+  (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
+const unionArr = (a: unknown, b: unknown): string[] =>
+  [...new Set([...strArr(a), ...strArr(b)])];
+const requiredForUnion = (a: unknown, b: unknown): Json => {
+  const x = obj(a); const y = obj(b); const out: Json = { ...x, ...y };
+  for (const k of ['sizes', 'risks', 'types']) out[k] = unionArr(x[k], y[k]);
+  return out;
+};
+const toleranceMin = (a: unknown, b: unknown): Json => {
+  const x = obj(a); const y = obj(b); const out: Json = { ...x };
+  for (const level of ['project', 'stage', 'workPackage']) {
+    const xl = obj(x[level]); const yl = obj(y[level]); const merged: Json = { ...xl };
+    for (const k of ['costPct', 'scheduleDays', 'benefitShortfallPct']) {
+      if (typeof yl[k] === 'number') {
+        merged[k] = typeof xl[k] === 'number' ? Math.min(xl[k] as number, yl[k] as number) : yl[k];
+      }
+    }
+    if (Object.keys(yl).length) out[level] = merged;
+  }
+  return out;
+};
+
+/**
+ * Stored initiation policy is authoritative. The global (Admin) layer may
+ * set the policy; every lower layer (tenant/project/role) may only tighten
+ * it, and the user layer never carries governance policy at all, so a
+ * deliverables.view user preference cannot relax steeringRequiredFor,
+ * quorum, majority, veto, deputy or tolerance rules set above it.
+ */
+export function mergeInitiationLayers(
+  layers: Array<{ scope?: string; value?: Json }>): Json {
+  let policy: Json = { ...INITIATION_DEFAULTS };
+  let globalSeen = false;
+  for (const layer of layers) {
+    const scope = str(layer.scope) || 'global';
+    if (scope === 'user') continue; // governance is not a user preference
+    const overlay = obj(obj(layer.value).initiation);
+    if (!Object.keys(overlay).length) continue;
+    if (scope === 'global' && !globalSeen) {
+      policy = { ...policy, ...overlay };
+      globalSeen = true;
+      continue;
+    }
+    const next: Json = { ...policy, ...overlay };
+    // Tighten-only merge against everything accumulated from higher layers.
+    if (typeof overlay.quorumPercent === 'number') {
+      next.quorumPercent = Math.max(num(policy.quorumPercent) || 50, overlay.quorumPercent);
+    } else next.quorumPercent = policy.quorumPercent;
+    next.majorityRule = majorityRank(overlay.majorityRule) > majorityRank(policy.majorityRule)
+      ? overlay.majorityRule : policy.majorityRule;
+    next.vetoInterests = unionArr(policy.vetoInterests, overlay.vetoInterests);
+    next.deputyMayVote = policy.deputyMayVote === true && overlay.deputyMayVote !== false
+      ? true : policy.deputyMayVote === true && overlay.deputyMayVote === undefined
+        ? true : false;
+    if (policy.deputyMayVote !== true) next.deputyMayVote = false;
+    for (const k of ['steeringRequiredFor', 'businessCaseRequiredFor',
+      'assuranceRequiredFor', 'operationsRequiredFor']) {
+      if (overlay[k] !== undefined) next[k] = requiredForUnion(policy[k], overlay[k]);
+    }
+    for (const k of ['charterRequired', 'sponsorDeputyRequired',
+      'seniorUserRequiredWhenSteering', 'seniorSupplierRequiredWhenSteering',
+      'qualityRequired', 'financeRequired', 'acceptanceRequired',
+      'contractorRequiredWhenExternal', 'conflictRecusal',
+      'delegationLimitsRequired', 'secretaryRequiredWhenSteering',
+      'exceptionEscalationRequired']) {
+      if (policy[k] === true) next[k] = true;
+    }
+    for (const k of ['reviewDeadlineDays', 'escalationAfterDays',
+      'decisionPackLeadDays', 'minutesDueDays', 'meetingCadenceDays']) {
+      if (typeof overlay[k] === 'number' && typeof policy[k] === 'number') {
+        next[k] = Math.min(policy[k] as number, overlay[k] as number);
+      } else if (overlay[k] === undefined) next[k] = policy[k];
+    }
+    if (overlay.tolerances !== undefined) {
+      next.tolerances = toleranceMin(policy.tolerances, overlay.tolerances);
+    }
+    if (overlay.followUpsRequiredFor !== undefined) {
+      next.followUpsRequiredFor = unionArr(policy.followUpsRequiredFor, overlay.followUpsRequiredFor);
+    }
+    if (overlay.traceRequired !== undefined) {
+      next.traceRequired = unionArr(policy.traceRequired, overlay.traceRequired);
+    }
+    // Directive activation and the default quorum policy are Admin/global
+    // decisions; a lower layer cannot grant or swap them.
+    next.directiveAdminActivated = policy.directiveAdminActivated;
+    next.defaultQuorumPolicyId = policy.defaultQuorumPolicyId ?? null;
+    next.customRoles = policy.customRoles;
+    policy = next;
+  }
+  return initiationSettings({ initiation: policy });
+}
+
+/** Problems in a proposed stored initiation policy layer (Admin save). */
+export function validateInitiationPolicy(raw: Json): string[] {
+  const problems: string[] = [];
+  const p = obj(raw.initiation ?? raw);
+  if (p.quorumPercent !== undefined
+    && !(typeof p.quorumPercent === 'number' && p.quorumPercent >= 1 && p.quorumPercent <= 100)) {
+    problems.push('quorumPercent must be 1..100');
+  }
+  if (p.majorityRule !== undefined
+    && !(MAJORITY_RULES as readonly string[]).includes(str(p.majorityRule))) {
+    problems.push(`majorityRule must be one of ${MAJORITY_RULES.join(', ')}`);
+  }
+  const interests = ['executive', 'senior_user', 'senior_supplier', 'finance',
+    'risk', 'quality', 'operations', 'contractor', 'member'];
+  if (p.vetoInterests !== undefined
+    && (!Array.isArray(p.vetoInterests) || p.vetoInterests.some((x) => !interests.includes(String(x))))) {
+    problems.push('vetoInterests must be committee interests');
+  }
+  if (p.meetingCadence !== undefined && !['weekly', 'monthly', 'quarterly',
+    'monthly_and_exception', 'exception_only'].includes(str(p.meetingCadence))) {
+    problems.push('meetingCadence is not a known cadence');
+  }
+  for (const k of ['reviewDeadlineDays', 'escalationAfterDays',
+    'decisionPackLeadDays', 'minutesDueDays', 'meetingCadenceDays']) {
+    if (p[k] !== undefined && !(typeof p[k] === 'number' && p[k] > 0 && p[k] <= 365)) {
+      problems.push(`${k} must be 1..365`);
+    }
+  }
+  if (p.defaultQuorumPolicyId !== undefined && p.defaultQuorumPolicyId !== null
+    && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      .test(str(p.defaultQuorumPolicyId))) {
+    problems.push('defaultQuorumPolicyId must be a quorum policy id or null');
+  }
+  return problems;
+}
+
 export function initiationSettings(raw: Json): Json {
   const s = { ...INITIATION_DEFAULTS, ...obj(raw.initiation ?? raw) };
   // Locked safety rules cannot be relaxed by a lower settings layer.
   s.silenceIsApproval = false;
   s.minutesIsDecision = false;
   s.liveVotesOnly = true;
+  s.exceptionEscalationRequired = true;
+  if (!(MAJORITY_RULES as readonly string[]).includes(str(s.majorityRule))) {
+    s.majorityRule = 'simple_majority_of_eligible_votes';
+  }
+  s.quorumPercent = Math.max(1, Math.min(100, num(s.quorumPercent) || 50));
   s.ai = { ...obj(INITIATION_DEFAULTS.ai), ...obj(s.ai), draftOnly: true };
   if (s.pmoMode === 'directive' && s.directiveAdminActivated !== true) s.pmoMode = 'controlling';
   return s;
@@ -227,6 +374,43 @@ export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): 
       add('steering_executive_mismatch', 'steering', 'executive', 'executive_sponsor', 'Board Executive is the primary Sponsor.', 'Executive في اللجنة هو الراعي الرئيسي.');
     }
     if (members.length < 3) add('steering_too_small', 'steering', 'members', 'steering_chair', 'Steering Committee needs at least three actual members.', 'اللجنة تحتاج ثلاثة أعضاء فعليين على الأقل.');
+    // Stored policy governs: a payload cannot lower quorum, weaken the
+    // majority rule, change cadence, grant veto or enable deputy voting.
+    if (steering.quorumPercent !== undefined
+      && num(steering.quorumPercent) !== num(settings.quorumPercent)) {
+      add('steering_quorum_policy_mismatch', 'steering', 'quorumPercent', 'admin',
+        'Quorum percent comes from stored settings, not the package payload.',
+        'نسبة النصاب من الإعدادات المخزنة لا من حمولة الحزمة.');
+    }
+    if (steering.majorityRule !== undefined
+      && str(steering.majorityRule) !== str(settings.majorityRule)) {
+      add('steering_majority_policy_mismatch', 'steering', 'majorityRule', 'admin',
+        'Majority rule comes from stored settings, not the package payload.',
+        'قاعدة الأغلبية من الإعدادات المخزنة لا من حمولة الحزمة.');
+    }
+    if (steering.meetingCadence !== undefined
+      && str(steering.meetingCadence) !== str(settings.meetingCadence)) {
+      add('steering_cadence_policy_mismatch', 'steering', 'meetingCadence', 'admin',
+        'Meeting cadence comes from stored settings, not the package payload.',
+        'وتيرة الاجتماعات من الإعدادات المخزنة لا من حمولة الحزمة.');
+    }
+    if (steering.deputyMayVote !== undefined
+      && bool(steering.deputyMayVote) !== bool(settings.deputyMayVote)) {
+      add('steering_deputy_policy_mismatch', 'steering', 'deputyMayVote', 'admin',
+        'Deputy voting comes from stored settings, not the package payload.',
+        'تصويت البديل من الإعدادات المخزنة لا من حمولة الحزمة.');
+    }
+    const vetoInterests = strArr(settings.vetoInterests);
+    const rolesByUser = new Map<string, string[]>();
+    for (const a of assignments) {
+      if (!str(a.userId)) continue;
+      rolesByUser.set(str(a.userId),
+        [...(rolesByUser.get(str(a.userId)) ?? []), str(a.roleCode)]);
+    }
+    if (str(steering.secretaryUserId)) {
+      rolesByUser.set(str(steering.secretaryUserId),
+        [...(rolesByUser.get(str(steering.secretaryUserId)) ?? []), 'steering_secretary']);
+    }
     const seenUsers = new Set<string>();
     for (const m of members) {
       const uid = str(m.userId);
@@ -246,6 +430,27 @@ export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): 
       }
       if (uid && uid === pmId && m.voting !== false) {
         add('steering_pm_voting', 'steering', uid, 'executive_sponsor', 'Project Manager presents to the committee and does not vote on their own delivery.', 'مدير المشروع يعرض على اللجنة ولا يصوت على تنفيذه.');
+      }
+      const heldRoles = uid ? (rolesByUser.get(uid) ?? []) : [];
+      const nonVotingRole = heldRoles.find((r) =>
+        (NON_VOTING_ROLE_CODES as readonly string[]).includes(r));
+      if (uid && nonVotingRole && m.voting !== false) {
+        add('steering_non_voting_role_seated_voting', 'steering', uid, 'steering_chair',
+          `A ${nonVotingRole} seat does not vote by office (PMO, Admin, secretary, observer and PM never vote).`,
+          'مقعد PMO/Admin/السكرتير/المراقب/مدير المشروع لا يصوت بحكم الدور.');
+      }
+      if (bool(m.veto) && !vetoInterests.includes(str(m.interest))) {
+        add('steering_veto_not_authorized', 'steering', uid || str(m.interest), 'admin',
+          'Veto belongs only to an interest authorized in stored settings; a payload flag grants nothing.',
+          'النقض لمصلحة مخولة في الإعدادات المخزنة فقط؛ علم الحمولة لا يمنح شيئًا.');
+      }
+      if (str(m.deputyUserId)) {
+        const deputyRoles = rolesByUser.get(str(m.deputyUserId)) ?? [];
+        if (deputyRoles.some((r) => (NON_VOTING_ROLE_CODES as readonly string[]).includes(r))) {
+          add('steering_deputy_non_voting_role', 'steering', str(m.deputyUserId), 'steering_chair',
+            'A PMO, Admin, secretary, observer or PM deputy cannot cast a committee vote.',
+            'بديل PMO/Admin/سكرتير/مراقب/مدير مشروع لا يدلي بصوت لجنة.');
+        }
       }
       if (str(m.validFrom) && str(m.validTo) && str(m.validTo) < str(m.validFrom)) {
         add('steering_member_dates', 'steering', uid, 'steering_chair', 'Member validity end is before its start.', 'نهاية عضوية العضو قبل بدايتها.');
@@ -291,6 +496,18 @@ export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): 
     if (num(stageTol[key]) > num(projectTol[key])) add('stage_tolerance_wider', 'tolerances', `stage.${key}`, 'executive_sponsor', 'Stage Tolerance cannot exceed Project Tolerance.', 'سماح المرحلة لا يتجاوز سماح المشروع.');
     if (num(wpTol[key]) > num(stageTol[key])) add('work_package_tolerance_wider', 'tolerances', `workPackage.${key}`, 'project_manager', 'Work Package tolerance cannot exceed Stage Tolerance.', 'سماح حزمة العمل لا يتجاوز سماح المرحلة.');
   }
+  const policyTol = obj(settings.tolerances);
+  for (const [level, tol] of [['project', projectTol], ['stage', stageTol],
+    ['workPackage', wpTol]] as const) {
+    const cap = obj(policyTol[level]);
+    for (const key of ['costPct', 'scheduleDays', 'benefitShortfallPct']) {
+      if (typeof cap[key] === 'number' && num(tol[key]) > num(cap[key])) {
+        add('tolerance_wider_than_policy', 'tolerances', `${level}.${key}`, 'executive_sponsor',
+          'Package tolerance cannot widen the stored policy tolerance.',
+          'سماح الحزمة لا يوسع سماح السياسة المخزنة.');
+      }
+    }
+  }
   for (const kind of (Array.isArray(settings.traceRequired) ? settings.traceRequired.map(String) : [])) {
     if (!trace.some((t) => str(t.kind) === kind && str(t.ref))) {
       add('trace_missing', 'trace', kind, 'project_manager', `Trace link to ${kind} is required.`, `رابط تتبع إلى ${kind} مطلوب.`);
@@ -313,7 +530,20 @@ export function steeringDecision(input: Json, settingsRaw: Json): Json {
   const settings = initiationSettings(settingsRaw);
   const members = arr(input.members); const votes = arr(input.votes);
   const now = Date.now();
+  const assignmentRoles = new Map<string, string[]>();
+  for (const a of arr(input.assignments)) {
+    if (!str(a.userId)) continue;
+    assignmentRoles.set(str(a.userId),
+      [...(assignmentRoles.get(str(a.userId)) ?? []), str(a.roleCode)]);
+  }
+  const seatNonVoting = (m: Json): boolean => {
+    const held = [...(assignmentRoles.get(str(m.userId)) ?? []),
+      ...(Array.isArray(m.roleCodes) ? m.roleCodes.map(String) : []),
+      str(m.roleCode)].filter(Boolean);
+    return held.some((r) => (NON_VOTING_ROLE_CODES as readonly string[]).includes(r));
+  };
   const eligible = members.filter((m) => m.voting !== false && str(m.userId)
+    && !seatNonVoting(m)
     && (!str(m.validFrom) || Date.parse(str(m.validFrom)) <= now)
     && (!str(m.validTo) || Date.parse(str(m.validTo)) > now));
   const conflicted = new Set(eligible.filter((m) => bool(m.conflictDeclared)).map((m) => str(m.userId)));
@@ -323,8 +553,19 @@ export function steeringDecision(input: Json, settingsRaw: Json): Json {
     const member = eligible.find((m) => str(m.userId) === onBehalf);
     if (!member) { refused.push({ ...vote, reason: 'not_a_voting_member' }); continue; }
     if (conflicted.has(onBehalf)) { refused.push({ ...vote, reason: 'conflict_recused' }); continue; }
-    if (voter !== onBehalf && !(settings.deputyMayVote === true && str(member.deputyUserId) === voter)) {
+    if (voter !== onBehalf && settings.deputyMayVote !== true) {
+      refused.push({ ...vote, reason: 'deputy_voting_disabled_by_policy' }); continue;
+    }
+    if (voter !== onBehalf && str(member.deputyUserId) !== voter) {
       refused.push({ ...vote, reason: 'not_the_named_deputy' }); continue;
+    }
+    const voterRoles = assignmentRoles.get(voter) ?? [];
+    if (voterRoles.some((r) => (NON_VOTING_ROLE_CODES as readonly string[]).includes(r))) {
+      refused.push({ ...vote, reason: 'non_voting_role' }); continue;
+    }
+    if (str(vote.vote) === 'veto'
+      && !strArr(settings.vetoInterests).includes(str(member.interest))) {
+      refused.push({ ...vote, reason: 'veto_not_authorized_for_interest' }); continue;
     }
     if (voter !== onBehalf) {
       const d = obj(member.delegation);
@@ -347,12 +588,35 @@ export function steeringDecision(input: Json, settingsRaw: Json): Json {
   const approve = counted.filter((v) => str(v.vote) === 'approve').length;
   const reject = counted.filter((v) => str(v.vote) === 'reject').length;
   const abstain = counted.filter((v) => str(v.vote) === 'abstain').length;
-  const vetoInterests = Array.isArray(settings.vetoInterests) ? settings.vetoInterests.map(String) : ['executive'];
+  const vetoInterests = strArr(settings.vetoInterests).length
+    ? strArr(settings.vetoInterests) : ['executive'];
   const vetoed = counted.some((v) => str(v.vote) === 'veto' && vetoInterests.includes(str(v.interest)));
   const quorumMet = counted.length >= quorumNeeded;
+  const majorityRule = str(settings.majorityRule);
+  const eligibleVotes = approve + reject;
+  const majorityApproved = majorityRule === 'unanimous_of_eligible_votes'
+    ? eligibleVotes > 0 && reject === 0 && approve === quorumBase
+    : majorityRule === 'two_thirds_of_quorum_base'
+      ? approve * 3 >= quorumBase * 2 && approve > reject
+      : majorityRule === 'two_thirds_of_eligible_votes'
+        ? eligibleVotes > 0 && approve * 3 >= eligibleVotes * 2 && approve > reject
+        : majorityRule === 'simple_majority_of_quorum_base'
+          ? approve * 2 > quorumBase
+          : approve > reject;
+  const majorityRejected = majorityRule === 'unanimous_of_eligible_votes'
+    ? reject > 0
+    : majorityRule === 'two_thirds_of_quorum_base'
+      ? reject * 3 >= quorumBase * 2 && reject > approve
+      : majorityRule === 'two_thirds_of_eligible_votes'
+        ? eligibleVotes > 0 && reject * 3 >= eligibleVotes * 2 && reject > approve
+        : majorityRule === 'simple_majority_of_quorum_base'
+          ? reject * 2 > quorumBase
+          : reject > approve;
   const decision = !quorumMet ? 'no_quorum' : vetoed ? 'vetoed'
-    : approve > reject ? 'approved' : reject > approve ? 'rejected' : 'tied_no_decision';
+    : majorityApproved ? 'approved' : majorityRejected ? 'rejected' : 'tied_no_decision';
   return { decision, quorum_met: quorumMet, quorum_needed: quorumNeeded, quorum_base: quorumBase,
+    quorum_percent: num(settings.quorumPercent), majority_rule: majorityRule,
+    veto_interests: vetoInterests, deputy_may_vote: settings.deputyMayVote === true,
     approve, reject, abstain, vetoed, counted, refused, silence_is_approval: false,
     preview_only: true, live_votes_only: true, minutes_is_decision: false };
 }

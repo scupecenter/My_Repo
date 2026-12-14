@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { INITIATION_DEFAULTS, applyAiDraftChanges, initiationSettings, roleCatalogue,
-  steeringDecision, validateAiDraft, validateInitiationPackage } from '../src/pmo-path/plc-creation22/initiation';
+import { INITIATION_DEFAULTS, applyAiDraftChanges, initiationSettings,
+  mergeInitiationLayers, roleCatalogue, steeringDecision, validateAiDraft,
+  validateInitiationPackage, validateInitiationPolicy } from '../src/pmo-path/plc-creation22/initiation';
 
 const u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const assignment = (userId: string, roleCode: string, extra: Record<string, unknown> = {}) =>
@@ -136,6 +137,60 @@ describe('project initiation package and Steering Committee (INIT-01/07/08)', ()
       expect(roles.get(code)!.actions).not.toContain('approve');
     }
     expect(roles.get('pmo')!.scopes).toContain('portfolio');
+  });
+  it('stored policy governs: payload quorum/majority/veto cannot override settings', () => {
+    const p: any = completePayload();
+    p.steering.quorumPercent = 10;
+    p.steering.majorityRule = 'simple_majority_of_quorum_base';
+    p.steering.members[1].veto = true; // senior_user flag, policy veto is executive only
+    const codes = validateInitiationPackage(p, INITIATION_DEFAULTS).deficiencies.map((d) => d.code);
+    expect(codes).toContain('steering_quorum_policy_mismatch');
+    expect(codes).toContain('steering_majority_policy_mismatch');
+    expect(codes).toContain('steering_veto_not_authorized');
+    expect(validateInitiationPolicy({ initiation: { quorumPercent: 0 } })).not.toEqual([]);
+    expect(validateInitiationPolicy({ initiation: { majorityRule: 'coin_flip' } })).not.toEqual([]);
+  });
+  it('lower settings layers tighten only and the user layer never carries governance', () => {
+    const merged: any = mergeInitiationLayers([
+      { scope: 'global', value: { initiation: { quorumPercent: 60,
+        steeringRequiredFor: { sizes: ['large'], risks: ['high'], types: [] },
+        vetoInterests: ['executive'], deputyMayVote: false } } },
+      { scope: 'project', value: { initiation: { quorumPercent: 10,
+        steeringRequiredFor: { sizes: [], risks: [], types: [] },
+        vetoInterests: [], deputyMayVote: true } } },
+      { scope: 'user', value: { initiation: { quorumPercent: 1,
+        steeringRequiredFor: { sizes: [], risks: [], types: [] } } } },
+    ]);
+    expect(merged.quorumPercent).toBe(60);
+    expect(merged.steeringRequiredFor.sizes).toContain('large');
+    expect(merged.steeringRequiredFor.risks).toContain('high');
+    expect(merged.vetoInterests).toContain('executive');
+    expect(merged.deputyMayVote).toBe(false);
+  });
+  it('PMO/Admin/secretary seats never vote and majority rule is honoured', () => {
+    const p: any = completePayload();
+    p.assignments.push(assignment(u(4), 'steering_member'));
+    p.steering.members.push({ userId: u(4), interest: 'member', voting: true });
+    p.steering.members.push({ userId: u(17), interest: 'member', voting: true });
+    const codes = validateInitiationPackage(p, INITIATION_DEFAULTS).deficiencies.map((d) => d.code);
+    expect(codes).toContain('steering_non_voting_role_seated_voting');
+    const members = completePayload().steering.members;
+    const assignments = completePayload().assignments;
+    const twoThirds: any = steeringDecision({ members, assignments, votes: [
+      { userId: u(1), vote: 'approve' }, { userId: u(5), vote: 'approve' },
+      { userId: u(6), vote: 'reject' }, { userId: u(8), vote: 'reject' },
+    ] }, { initiation: { ...INITIATION_DEFAULTS, majorityRule: 'two_thirds_of_quorum_base' } });
+    expect(twoThirds.decision).toBe('tied_no_decision');
+    const deputyOff: any = steeringDecision({ members, assignments, votes: [
+      { userId: u(3), onBehalfOfUserId: u(1), vote: 'approve', kind: 'steering' },
+    ] }, { initiation: { ...INITIATION_DEFAULTS, deputyMayVote: false } });
+    expect(deputyOff.refused.map((x: any) => x.reason)).toContain('deputy_voting_disabled_by_policy');
+    const vetoFlag: any = steeringDecision({ members, assignments, votes: [
+      { userId: u(5), vote: 'veto' }, { userId: u(1), vote: 'approve' },
+      { userId: u(6), vote: 'approve' },
+    ] }, INITIATION_DEFAULTS);
+    expect(vetoFlag.refused.map((x: any) => x.reason)).toContain('veto_not_authorized_for_interest');
+    expect(vetoFlag.decision).toBe('approved');
   });
   it('AI Draft partial application changes only its own selected paths', () => {
     const base = { charter: { purpose: 'a', scopeIn: ['x'] }, identity: { code: 'P1' } };

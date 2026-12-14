@@ -322,6 +322,10 @@ export function assessSteeringCommittee(input: {
   const ids = input.members.map((m) => m.userId);
   if (new Set(ids).size !== ids.length) problems.push('a person holds one committee seat');
   for (const m of input.members) {
+    if (m.voting === true && ['admin', 'pmo', 'secretary', 'steering_secretary',
+      'observer', 'project_manager'].includes(m.role)) {
+      problems.push(`${m.role} does not vote by office`);
+    }
     if (m.delegateFor) {
       if (!delegateAllowed) problems.push('delegates are disabled by settings');
       if (!votingIds.has(m.delegateFor)) problems.push(`delegate ${m.userId} must name a voting member`);

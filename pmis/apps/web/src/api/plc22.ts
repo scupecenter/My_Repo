@@ -74,6 +74,7 @@ export interface InitiationPackage {
   steering_committee: Record<string, any> | null;
   decisions: Array<Record<string, any>>; ai_drafts: Array<Record<string, any>>;
   meetings?: Array<Record<string, any>>; votes?: Array<Record<string, any>>;
+  policy?: Record<string, any>; link_options?: Record<string, any>;
   validation?: Record<string, any>;
 }
 export function useInitiationDashboard() {
@@ -101,6 +102,8 @@ export const useInitiationDecide = () => initiationMutation<any>(
   (b) => `/pmo/plc-creation/initiation/packages/${b.id}/decide`);
 export const useInitiationActivate = () => initiationMutation<any>(
   (b) => `/pmo/plc-creation/initiation/packages/${b.id}/activate`);
+export const useInitiationExceptionEscalate = () => initiationMutation<any>(
+  (b) => `/pmo/plc-creation/initiation/packages/${b.id}/exception-escalate`);
 export const useInitiationSteeringDecide = () => initiationMutation<any>(
   (b) => `/pmo/plc-creation/initiation/packages/${b.id}/steering-decide`);
 export const useSteeringVote = () => initiationMutation<any>(

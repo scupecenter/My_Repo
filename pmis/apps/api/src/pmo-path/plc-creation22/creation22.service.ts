@@ -9,7 +9,7 @@ import { Plc22Store, plc22Module, rejectForgedScope } from './persisted';
 import { PLC22_OPS, runPlc22 } from './creation22.dispatch';
 import { INITIATION_ACTIONS, INITIATION_DEFAULTS, INITIATION_SCOPES, PMO_MODES,
   applyAiDraftChanges, initiationSettings, roleCatalogue, validateAiDraft,
-  validateInitiationPackage, type Json } from './initiation';
+  validateInitiationPackage, validateInitiationPolicy, type Json } from './initiation';
 import { INITIATION_ENTRY_POINTS, INITIATION_FORM_ROUTE, INITIATION_ITEMS, INITIATION_LOCKED,
   INITIATION_OPS, INITIATION_REQUIREMENTS, INITIATION_ROLE_MATRIX,
   INITIATION_SETTINGS_DEFAULTS } from './project-initiation';
@@ -35,15 +35,20 @@ const transitionBody = z.object({ to: z.string().min(1).max(32), reason: z.strin
   patch: z.record(z.string(), z.unknown()).default({}) }).strict();
 
 const uuid = z.string().uuid();
-const link = z.object({ kind: z.string().trim().min(1).max(64), ref: z.string().trim().min(1).max(300),
-  ownerId: uuid.optional() }).strict();
+const link = z.object({ kind: z.enum(['evidence', 'business_case', 'charter']),
+  ref: uuid, ownerId: uuid.optional() }).strict();
+const decisionLinks = z.array(link).min(3).max(100)
+  .refine((links) => ['evidence', 'business_case', 'charter']
+    .every((kind) => links.some((l) => l.kind === kind)),
+    { message: 'decision links need evidence, business_case and charter records' });
 const followUp = z.object({ title: z.string().trim().min(1).max(300), ownerId: uuid,
-  dueAt: z.string().datetime().optional(), link: z.string().max(300).optional() }).strict();
+  dueAt: z.string().datetime(), link: z.string().max(300).optional() }).strict();
+const decisionFollowUps = z.array(followUp).min(1).max(100);
 const initiationSave = z.object({ id: uuid.optional(),
   payload: z.record(z.string(), z.unknown()), idempotencyKey: z.string().max(128).optional() }).strict();
 const initiationDecide = z.object({ decision: z.enum(['approved','returned','rejected']),
   reason: z.string().trim().min(3).max(2000),
-  links: z.array(link).max(100).default([]), followUps: z.array(followUp).max(100).default([]),
+  links: decisionLinks, followUps: decisionFollowUps,
   idempotencyKey: z.string().max(128).optional() }).strict();
 const steeringVote = z.object({
   kind: z.enum(['initiation_package','business_case','charter','stage_gate','exception','closure','benefits','steering']),
@@ -59,18 +64,32 @@ const steeringMeeting = z.object({ meetingId: uuid.optional(),
   attendance: z.array(z.object({ seatUserId: uuid, userId: uuid.optional(),
     present: z.boolean().default(false), conflictDeclared: z.boolean().default(false) }).strict()).max(200).default([]),
   idempotencyKey: z.string().max(128).optional() }).strict();
+const tolerancePack = z.object({ level: z.enum(['project','stage','work_package']),
+  metric: z.enum(['costPct', 'scheduleDays', 'benefitShortfallPct']),
+  forecast: z.number(), limit: z.number(), commitmentAt: z.string().datetime(),
+  forecastRecordId: uuid,
+  escalation: z.object({ byUserId: uuid, at: z.string().datetime(),
+    reason: z.string().trim().min(3).max(2000) }).strict(),
+}).strict();
+const exceptionEscalate = z.object({
+  subjectRef: z.string().trim().min(1).max(300),
+  pack: z.object({ tolerance: tolerancePack }).strict(),
+}).strict();
 const steeringDecide = z.object({ kind: z.enum(['business_case','charter','stage_gate','exception','closure','benefits','steering']),
   subjectRef: z.string().trim().min(1).max(300),
   decision: z.enum(['approved','rejected','vetoed']), reason: z.string().trim().min(3).max(2000),
-  links: z.array(link).max(100).default([]),
-  followUps: z.array(followUp).max(100).default([]),
+  links: decisionLinks,
+  followUps: decisionFollowUps,
   pack: z.object({ version: z.number().int().min(1), fingerprint: z.string().trim().min(1).max(128),
     meetingId: uuid.optional(), gateDecisionId: uuid.optional(),
     quorumPolicyId: uuid.optional(), quorumRound: z.number().int().min(1).optional(),
-    tolerance: z.object({ level: z.enum(['project','stage','work_package']),
-      forecast: z.number(), limit: z.number(), commitmentAt: z.string().datetime() }).strict().optional(),
+    tolerance: tolerancePack.optional(),
   }).strict(),
-  idempotencyKey: z.string().max(128).optional() }).strict();
+  idempotencyKey: z.string().max(128).optional() }).strict()
+  .refine((b) => b.kind !== 'stage_gate' || Boolean(b.pack.gateDecisionId),
+    { message: 'stage_gate decision needs the live gateDecisionId' })
+  .refine((b) => b.kind !== 'exception' || Boolean(b.pack.tolerance),
+    { message: 'exception decision needs the tolerance pack with forecast record and escalation' });
 const reasonBody = z.object({ reason: z.string().trim().min(3).max(2000) }).strict();
 const aiDraftSave = z.object({ baseVersion: z.number().int().min(1),
   changes: z.array(z.object({ path: z.string().trim().min(1).max(300), before: z.unknown().optional(),
@@ -95,7 +114,13 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
   }
   onModuleInit(): void {
     if (process.env.PLC22_TICK_DISABLED === '1' || process.env.NODE_ENV === 'test') return;
-    this.timer = setInterval(() => { void this.store.backgroundTick().then(() => this.store.initiationTick()).catch(() => undefined); }, 5 * 60_000);
+    this.timer = setInterval(() => {
+      // One signed job transaction (trigger + initiation ticks). Failures
+      // are logged, never swallowed silently.
+      void this.store.backgroundTick().catch((error: unknown) => {
+        console.error('plc22 background tick failed', error);
+      });
+    }, 5 * 60_000);
     this.timer.unref?.();
   }
   onModuleDestroy(): void { if (this.timer) clearInterval(this.timer); }
@@ -141,11 +166,19 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
     const ctx = await this.ctx(auth);
     const b = parse(settingsSave, raw);
     const initiation = (b.value.initiation ?? {}) as Json;
-    if ((initiation.pmoMode === 'directive' || initiation.directiveAdminActivated === true
-        || initiation.customRoles !== undefined)
+    if (b.value.initiation !== undefined && b.scope === 'user') {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'Initiation governance policy is stored policy, not a user preference; the user layer cannot carry or relax it.' });
+    }
+    if (b.value.initiation !== undefined
         && !ctx.scope.is_admin && !ctx.grants.includes('admin.settings.edit')) {
       throw new ProblemException(403, 'action_forbidden',
-        { detail: 'Directive PMO activation and custom initiation roles need explicit Admin settings permission.' });
+        { detail: 'Initiation governance policy (quorum, majority, veto, deputy, steering requirement, tolerances) needs explicit Admin settings permission.' });
+    }
+    const policyProblems = validateInitiationPolicy(b.value as Json);
+    if (policyProblems.length) {
+      throw new ProblemException(422, 'validation_failed',
+        { detail: `Initiation policy refused: ${policyProblems.join('; ')}` });
     }
     return this.store.saveSettings(b.scope, b.scopeId, PLC22_SETTINGS_KEY, b.value, b.reason);
   }
@@ -245,6 +278,14 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
     const b = parse(reasonBody, raw);
     return this.store.initiationActivate(parse(uuid, id), b.reason);
   }
+  async initiationExceptionEscalate(auth: AuthContext, id: string, raw: unknown) {
+    await this.ctx(auth);
+    const b = parse(exceptionEscalate, raw);
+    // Records the escalation by its actor before commitment; the database
+    // door matches limit/forecast against package/policy and the live
+    // forecast owner record. Steering decide re-reads this record.
+    return this.store.initiationExceptionEscalate(parse(uuid, id), b.subjectRef, b.pack);
+  }
   async initiationSteeringDecide(auth: AuthContext, id: string, raw: unknown) {
     await this.ctx(auth);
     const b = parse(steeringDecide, raw);
@@ -286,9 +327,10 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
       checked.deficiencies, checked.fingerprint, b.action);
   }
   async initiationDashboard(auth: AuthContext) {
-    await this.ctx(auth);
+    const ctx = await this.ctx(auth);
     const settings = await this.initiationConfig(auth);
-    return { ...(await this.store.initiationDashboard()), settings,
+    return { ...(await this.store.initiationDashboard()),
+      current_user_id: ctx.scope.user_id, settings,
       roles: roleCatalogue(settings), aiDraftOnly: true };
   }
   async initiationDissolve(auth: AuthContext, id: string, raw: unknown) {

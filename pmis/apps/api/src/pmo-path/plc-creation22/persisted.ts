@@ -4,6 +4,7 @@ import type { AuthContext } from '../../auth/auth.types';
 import { ProblemException } from '../../common/problem';
 import type { DbService } from '../../db/db.service';
 import { beginContext } from '../../db/session-context';
+import { mergeInitiationLayers } from './initiation';
 
 /**
  * Persisted plc-creation22 core (PLC-041..PLC-062) (replaces the constants/JSON slice): hierarchical
@@ -85,12 +86,18 @@ export class Plc22Store {
     return this.one(Prisma.sql`SELECT plc22_settings_resolve(${key}::text, ${project ?? null}::text) AS r`);
   }
 
-  /** Effective settings object: stored layers merged global -> user over the code defaults. */
+  /** Effective settings: stored layers global -> user over code defaults.
+   * Initiation governance policy is the exception: it merges tighten-only
+   * (mergeInitiationLayers) and the user layer never carries it, so a lower
+   * layer cannot relax a higher policy constraint. */
   async effectiveSettings<T extends Record<string, unknown>>(key: string, defaults: T, project?: string | null): Promise<T> {
     const resolved = await this.settings(key, project);
-    const layers = (resolved.layers as Array<{ value: Record<string, unknown> }> | undefined) ?? [];
+    const layers = (resolved.layers as Array<{ scope?: string; value: Record<string, unknown> }> | undefined) ?? [];
     let out: Record<string, unknown> = { ...defaults };
     for (const layer of layers) out = { ...out, ...(layer.value ?? {}) };
+    if (key === 'plc22.creation') {
+      out = { ...out, initiation: mergeInitiationLayers(layers) };
+    }
     return out as T;
   }
 
@@ -133,11 +140,15 @@ export class Plc22Store {
     return this.one(Prisma.sql`SELECT plc22_trigger_tick() AS r`);
   }
 
-  /** Background trigger pass (SYS-09): signed job context, no UI needed. */
+  /** Background trigger pass (SYS-09): one signed job transaction runs the
+   * plc22 trigger tick and the initiation/steering tick together, so the
+   * initiation tick always has job_name context (never a bare call outside
+   * the job transaction) and either both commit or neither does. */
   async backgroundTick(): Promise<void> {
     await this.db.client.$transaction(async (tx) => {
       await beginContext(tx, { jobName: 'plc22_triggers', via: 'job' });
       await tx.$queryRaw`SELECT plc22_trigger_tick() AS r`;
+      await tx.$queryRaw`SELECT plc22_initiation_tick() AS r`;
     }, { maxWait: 10_000, timeout: 60_000 });
   }
 
@@ -180,6 +191,10 @@ export class Plc22Store {
   async steeringMeetingSave(id: string, meeting: unknown): Promise<any> {
     return this.one(Prisma.sql`SELECT plc22_steering_meeting_save(${id}::uuid,
       ${JSON.stringify(meeting)}::jsonb) AS r`);
+  }
+  async initiationExceptionEscalate(id: string, subjectRef: string, pack: unknown): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_exception_escalate(${id}::uuid, ${subjectRef}::text,
+      ${JSON.stringify(pack)}::jsonb) AS r`);
   }
   async initiationSteeringDecide(id: string, kind: string, subjectRef: string, decision: string,
     reason: string, links: unknown, followUps: unknown, pack: unknown, idempotency?: string): Promise<any> {

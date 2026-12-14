@@ -79,6 +79,10 @@ export class PlcCreation22Controller {
   @Post('pmo/plc-creation/initiation/packages/:id/steering-meetings')
   async steeringMeetingSave(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.steeringMeetingSave(auth, id, body); }
 
+  @Post('pmo/plc-creation/initiation/packages/:id/exception-escalate')
+  @HttpCode(200)
+  async initiationExceptionEscalate(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.initiationExceptionEscalate(auth, id, body); }
+
   @Post('pmo/plc-creation/initiation/packages/:id/steering-decide')
   @HttpCode(200)
   async initiationSteeringDecide(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.initiationSteeringDecide(auth, id, body); }

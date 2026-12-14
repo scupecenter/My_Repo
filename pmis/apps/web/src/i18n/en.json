@@ -16731,6 +16731,15 @@
     "queued": "Queued drafts",
     "draft_body": "Draft body",
     "queue_offline": "Queue offline draft",
-    "sync_now": "Sync now"
+    "sync_now": "Sync now",
+    "initiation_decision_kind": "Decision kind",
+    "initiation_gate_decision": "Gate decision (live)",
+    "initiation_quorum_policy": "Quorum policy (named or stored default)",
+    "initiation_follow_up": "Follow-up (owner and due date required)",
+    "initiation_tolerance": "Tolerance exception (matched limit and forecast record)",
+    "initiation_escalate": "Record escalation before commitment",
+    "initiation_attendance": "Attendance per seat (member or named deputy)",
+    "initiation_non_voting": "Non-voting by office",
+    "initiation_stored_policy": "Stored policy"
   }
 }

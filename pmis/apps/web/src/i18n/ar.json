@@ -16865,6 +16865,15 @@
     "queued": "مسودات بالطابور",
     "draft_body": "نص المسودة",
     "queue_offline": "إضافة للطابور دون اتصال",
-    "sync_now": "مزامنة الآن"
+    "sync_now": "مزامنة الآن",
+    "initiation_decision_kind": "نوع القرار",
+    "initiation_gate_decision": "قرار البوابة (حي)",
+    "initiation_quorum_policy": "سياسة النصاب (مسماة أو افتراضية مخزنة)",
+    "initiation_follow_up": "متابعة (مالك وموعد إلزاميان)",
+    "initiation_tolerance": "استثناء سماح (حد مطابق وسجل توقع)",
+    "initiation_escalate": "تسجيل التصعيد قبل الالتزام",
+    "initiation_attendance": "حضور لكل مقعد (عضو أو بديل مسمى)",
+    "initiation_non_voting": "غير مصوت بحكم الدور",
+    "initiation_stored_policy": "السياسة المخزنة"
   }
 }

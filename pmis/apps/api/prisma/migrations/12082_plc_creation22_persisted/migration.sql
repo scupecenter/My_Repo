@@ -171,7 +171,12 @@ BEGIN
       OR (s.scope = 'role' AND s.scope_id = ANY (roles))
       OR (s.scope = 'user' AND s.scope_id = actor::text))
     ORDER BY CASE s.scope WHEN 'global' THEN 1 WHEN 'tenant' THEN 2 WHEN 'project' THEN 3 WHEN 'role' THEN 4 ELSE 5 END
-  LOOP layers := layers || jsonb_build_object('scope', r.scope, 'scope_id', r.scope_id, 'value', r.value, 'version', r.version, 'updated_at', r.updated_at); END LOOP;
+  LOOP layers := layers || jsonb_build_object('scope', r.scope, 'scope_id', r.scope_id,
+      -- Governance policy is not a user preference: a legacy user layer
+      -- never carries initiation policy into the resolved stack.
+      'value', CASE WHEN r.scope = 'user' AND p_key = 'plc22.creation'
+                    THEN r.value - 'initiation' ELSE r.value END,
+      'version', r.version, 'updated_at', r.updated_at); END LOOP;
   RETURN jsonb_build_object('key', p_key, 'project', p_project, 'layers', layers,
     'found', jsonb_array_length(layers) > 0,
     'value', CASE WHEN jsonb_array_length(layers) > 0 THEN layers -> -1 -> 'value' ELSE NULL END,
@@ -193,6 +198,31 @@ BEGIN
     RAISE EXCEPTION 'plc22: edit on admin.settings required for shared layers' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_scope IN ('global','tenant') THEN sid := ''; END IF;
+  -- Initiation/Steering governance policy is stored policy set under
+  -- admin.settings.edit (shared layers above); the user layer, which only
+  -- needs deliverables.view, can never carry or relax it.
+  IF p_key = 'plc22.creation' AND p_value ? 'initiation' THEN
+    IF p_scope = 'user' THEN
+      RAISE EXCEPTION 'plc22: initiation governance policy cannot be saved in the user settings layer'
+        USING ERRCODE = 'insufficient_privilege'; END IF;
+    IF coalesce(p_value #>> '{initiation,quorumPercent}', '') <> ''
+       AND ((p_value #>> '{initiation,quorumPercent}')::numeric < 1
+         OR (p_value #>> '{initiation,quorumPercent}')::numeric > 100) THEN
+      RAISE EXCEPTION 'plc22: initiation quorumPercent must be 1..100' USING ERRCODE = 'raise_exception'; END IF;
+    IF coalesce(p_value #>> '{initiation,majorityRule}', '') NOT IN ('',
+        'simple_majority_of_eligible_votes','simple_majority_of_quorum_base',
+        'two_thirds_of_eligible_votes','two_thirds_of_quorum_base',
+        'unanimous_of_eligible_votes') THEN
+      RAISE EXCEPTION 'plc22: initiation majorityRule is not a known rule' USING ERRCODE = 'raise_exception'; END IF;
+    IF coalesce(p_value #>> '{initiation,meetingCadence}', '') NOT IN ('',
+        'weekly','monthly','quarterly','monthly_and_exception','exception_only') THEN
+      RAISE EXCEPTION 'plc22: initiation meetingCadence is not a known cadence' USING ERRCODE = 'raise_exception'; END IF;
+    IF jsonb_typeof(p_value #> '{initiation,vetoInterests}') = 'array'
+       AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(p_value #> '{initiation,vetoInterests}') x
+                   WHERE x NOT IN ('executive','senior_user','senior_supplier','finance',
+                                   'risk','quality','operations','contractor','member')) THEN
+      RAISE EXCEPTION 'plc22: initiation vetoInterests must be committee interests' USING ERRCODE = 'raise_exception'; END IF;
+  END IF;
   SELECT * INTO old FROM public.plc22_settings WHERE scope = p_scope AND scope_id = sid AND key = p_key FOR UPDATE;
   v := coalesce(old.version, 0) + 1;
   INSERT INTO public.plc22_settings (scope, scope_id, key, value, version, reason, updated_by, updated_at)
