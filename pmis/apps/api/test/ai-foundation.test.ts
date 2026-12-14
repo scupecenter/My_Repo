@@ -1,11 +1,11 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Client as PgClient } from 'pg';
+import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { callModel, checkAiEndpoint, providerModel, redactText, type AiProviderCfg } from '../src/ai/ai.client';
 import { q } from './calc-helpers';
-import { beginAs, delegate, startApp, superDb } from './helpers';
+import { beginAs, delegate, startApp } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -29,12 +29,14 @@ const CFG = {
 const OFF = { ...CFG, access: 'off' };
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  // Own database (TEST_DATABASE_URL_AI, see global-setup): this suite rewrites ai.config; the features suite does the same.
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
+  db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_AI });
+  await db.connect();
   admin = await plainAdmin(app, db);
   noStep = await plainAdmin(app, db, false);
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
-  aiUser = await actor(app, db, { level: 'view', grants: G('ai', 'view'), regions: [5], modules: null });
+  aiUser = await actor(app, db, { level: 'view', grants: G('ai', 'view'), regions: null, modules: null });
   regDelegate = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   await delegate(db, regDelegate.user.id, [['ai', 'edit']], [5]);
 });
@@ -116,21 +118,33 @@ describe('GET and PUT /settings/ai', () => {
 describe('the call doors', () => {
   it('a call needs the mode, the feature switch, the ai view right and the provider lock; the daily cap holds; text stays out while keep_text is off', async () => {
     await put(admin, { ...OFF, reason: REASON }, etag(await read(admin)));
+    // beginAs signs for one transaction: the context and every door call it covers share that transaction,
+    // and a refused call rolls back to its savepoint so the transaction can continue.
+    const refused = async (sql: string, pattern: RegExp) => {
+      await db.query('SAVEPOINT refused');
+      await expect(db.query(sql)).rejects.toThrow(pattern);
+      await db.query('ROLLBACK TO SAVEPOINT refused');
+    };
+    await db.query('BEGIN');
     await beginAs(db, aiUser.user.id);
-    await expect(db.query(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'hello')`)).rejects.toThrow(/switched off/);
+    await refused(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'hello')`, /switched off/);
+    await db.query('ROLLBACK');
     await put(admin, { ...CFG, per_user_daily: 1, reason: REASON }, etag(await read(admin)));
+    await db.query('BEGIN');
     await beginAs(db, viewer.user.id);
-    await expect(db.query(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'hello')`)).rejects.toThrow(/No right/);
+    await refused(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'hello')`, /No right/);
+    await db.query('ROLLBACK');
+    await db.query('BEGIN');
     await beginAs(db, aiUser.user.id);
-    await expect(db.query(`SELECT ai_call_begin('summarize', 'local', 'm', 10, 'hello')`)).rejects.toThrow(/feature is switched off/);
-    await expect(db.query(`SELECT ai_call_begin('draft_text', 'external', 'm', 10, 'hello')`)).rejects.toThrow(/external provider is locked/i);
+    await refused(`SELECT ai_call_begin('summarize', 'local', 'm', 10, 'hello')`, /feature is switched off/);
+    await refused(`SELECT ai_call_begin('draft_text', 'external', 'm', 10, 'hello')`, /external provider is locked/i);
     const first = await db.query(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'secret prompt') AS id`);
     const id = first.rows[0]!.id as string;
-    await expect(db.query(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'again')`)).rejects.toThrow(); // per_user_daily 1
+    await refused(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'again')`, /daily AI limit/); // per_user_daily 1
     await db.query(`SELECT ai_call_finish($1::uuid, 'local', 'm', 'ok', 42, NULL, 'the answer')`, [id]);
+    await db.query('COMMIT');
     const row = await q<{ status: string; provider: string; prompt_text: string | null; response_text: string | null; response_bytes: number }>(db, `SELECT status, provider, prompt_text, response_text, response_bytes FROM ai_calls WHERE id = $1`, [id]);
     expect(row[0]).toMatchObject({ status: 'ok', provider: 'local', prompt_text: null, response_text: null, response_bytes: 42 });
-    await beginAs(db, admin.user.id);
     const calls = await admin.api.call('get', '/settings/ai/calls');
     expect(calls.status).toBe(200);
     expect(calls.body.items).toMatchObject([{ id, feature: 'draft_text', provider: 'local', status: 'ok' }]);
@@ -140,11 +154,16 @@ describe('the call doors', () => {
 
 describe('the retention sweep (1662)', () => {
   it('ai_retention_tick deletes only the audit rows older than retention_days', async () => {
-    await put(admin, { ...CFG, retention_days: 30, reason: REASON }, etag(await read(admin)));
-    await beginAs(db, aiUser.user.id);
+    expect((await put(admin, { ...CFG, retention_days: 30, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+    // The sweep count is global to this suite's own database: start from an empty audit so only the two rows below count.
+    await db.query(`DELETE FROM ai_calls`);
     await db.query(`INSERT INTO ai_calls (user_id, feature, provider, model, status, created_at)
                     VALUES ($1, 'draft_text', 'local', 'm', 'ok', now() - interval '40 days'), ($1, 'draft_text', 'local', 'm', 'ok', now() - interval '2 days')`, [aiUser.user.id]);
+    // the sweep is a signed-job door (job_name ai_retention), in its own transaction
+    await db.query('BEGIN');
+    await beginAs(db, null, { jobName: 'ai_retention' });
     const n = await db.query(`SELECT ai_retention_tick() AS n`);
+    await db.query('COMMIT');
     expect(Number(n.rows[0]!.n)).toBe(1);
     const left = await q<{ created_at: string }>(db, `SELECT created_at FROM ai_calls WHERE user_id = $1 AND status = 'ok' AND model = 'm'`, [aiUser.user.id]);
     expect(left.length).toBe(1);
@@ -158,8 +177,7 @@ describe('the client against a fake model server', () => {
   let url: string;
   beforeAll(async () => {
     server = createServer((req, res) => {
-      let n = 0;
-      req.on('data', (c: Buffer) => { n += c.length; });
+      req.on('data', () => undefined);
       req.on('end', () => {
         expect(req.headers.authorization).toBe('Bearer sk-fake');
         res.setHeader('content-type', 'text/event-stream');

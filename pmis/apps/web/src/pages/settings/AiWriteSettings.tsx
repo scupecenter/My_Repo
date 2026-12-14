@@ -43,6 +43,7 @@ export function AiWriteSettings() {
         ))}
       </ul>
       <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-second" checked={cfg.second_approver === true} onChange={(e) => setC({ second_approver: e.target.checked })} />{t('aiwrite.set_second')}</label>
+      <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-emergency" checked={cfg.emergency_stop === true} onChange={(e) => setC({ emergency_stop: e.target.checked })} />{t('aiwrite.set_emergency')}</label>
       <p className="text-sm text-mute">{t('aiwrite.set_second_note')}</p>
       <div className="flex flex-wrap gap-4">
         <label>{t('aiwrite.set_user_cap')} <input className="input w-24" type="number" min={1} max={500} data-testid="aiwset-user-cap" value={cfg.per_user_daily_writes} onChange={(e) => setC({ per_user_daily_writes: Number(e.target.value) })} /></label>

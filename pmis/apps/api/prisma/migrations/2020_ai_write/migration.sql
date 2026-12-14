@@ -74,7 +74,7 @@ CREATE OR REPLACE FUNCTION ai_write_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE c jsonb := public.ai_cfg(); w jsonb; d jsonb;
 BEGIN
-  d := '{"enabled": false, "scopes": {"draft_records": {"enabled": false, "approval_required": true}, "comments": {"enabled": false, "approval_required": true}, "status_moves": {"enabled": false, "approval_required": true}, "documents": {"enabled": false, "approval_required": true}}, "per_user_daily_writes": 20, "global_daily_writes": 500, "second_approver": false}'::jsonb;
+  d := '{"enabled": false, "scopes": {"draft_records": {"enabled": false, "approval_required": true}, "comments": {"enabled": false, "approval_required": true}, "status_moves": {"enabled": false, "approval_required": true}, "documents": {"enabled": false, "approval_required": true}}, "per_user_daily_writes": 20, "global_daily_writes": 500, "second_approver": false, "emergency_stop": false}'::jsonb;
   w := c -> 'write';
   IF w IS NULL OR jsonb_typeof(w) <> 'object' THEN RETURN d; END IF;
   RETURN d || w;
@@ -87,7 +87,7 @@ DECLARE c jsonb := public.ai_cfg(); w jsonb := public.ai_write_cfg(); adm boolea
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   adm := public.app_actor_is_admin('ai', 'edit');
-  usable := (c ->> 'access') = 'read_write' AND (w ->> 'enabled')::boolean;
+  usable := (c ->> 'access') = 'read_write' AND (w ->> 'enabled')::boolean AND NOT coalesce((w ->> 'emergency_stop')::boolean, false);
   FOREACH sc IN ARRAY ARRAY['draft_records', 'comments', 'status_moves', 'documents'] LOOP
     sj := sj || jsonb_build_object(sc, usable AND (w -> 'scopes' -> sc ->> 'enabled')::boolean AND EXISTS (SELECT 1 FROM public.ai_write_keys k WHERE k.scope = sc));
   END LOOP;
@@ -112,16 +112,17 @@ BEGIN
   PERFORM public.calc_require_admin('ai', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled', 'scopes', 'per_user_daily_writes', 'global_daily_writes', 'second_approver'))
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled', 'scopes', 'per_user_daily_writes', 'global_daily_writes', 'second_approver', 'emergency_stop'))
      OR jsonb_typeof(p_body -> 'enabled') <> 'boolean'
      OR (p_body ? 'second_approver' AND jsonb_typeof(p_body -> 'second_approver') <> 'boolean')
+     OR (p_body ? 'emergency_stop' AND jsonb_typeof(p_body -> 'emergency_stop') <> 'boolean')
      OR jsonb_typeof(p_body -> 'scopes') <> 'object'
      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'scopes') x WHERE x <> ALL (scopes))
      OR jsonb_typeof(p_body -> 'per_user_daily_writes') <> 'number' OR (p_body ->> 'per_user_daily_writes')::numeric NOT BETWEEN 1 AND 500
      OR (p_body ->> 'per_user_daily_writes')::numeric <> trunc((p_body ->> 'per_user_daily_writes')::numeric)
      OR jsonb_typeof(p_body -> 'global_daily_writes') <> 'number' OR (p_body ->> 'global_daily_writes')::numeric NOT BETWEEN 1 AND 50000
      OR (p_body ->> 'global_daily_writes')::numeric <> trunc((p_body ->> 'global_daily_writes')::numeric) THEN
-    PERFORM public.wfe_err1('/write', 'invalid', 'The write block is {enabled, scopes {draft_records, comments, status_moves, documents} each {enabled, approval_required}, per_user_daily_writes 1..500, global_daily_writes 1..50000, second_approver (optional true or false)}.');
+    PERFORM public.wfe_err1('/write', 'invalid', 'The write block is {enabled, scopes {draft_records, comments, status_moves, documents} each {enabled, approval_required}, per_user_daily_writes 1..500, global_daily_writes 1..50000, second_approver, emergency_stop (optional true or false)}.');
   END IF;
   FOREACH sc IN ARRAY scopes LOOP
     IF jsonb_typeof(p_body -> 'scopes' -> sc) <> 'object'
@@ -179,6 +180,9 @@ BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_scope IS NULL OR p_scope NOT IN ('draft_records', 'comments', 'status_moves', 'documents') THEN
     PERFORM public.wfe_err1('/scope', 'invalid', 'The scope is draft_records, comments, status_moves or documents.');
+  END IF;
+  IF coalesce((w ->> 'emergency_stop')::boolean, false) THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'AI writing is stopped by the emergency stop.'));
   END IF;
   IF (c ->> 'access') <> 'read_write' OR NOT (w ->> 'enabled')::boolean OR NOT (w -> 'scopes' -> p_scope ->> 'enabled')::boolean THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'AI writing is switched off for this scope.'));

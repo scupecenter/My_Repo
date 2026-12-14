@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -24,6 +24,7 @@ const configBody = z.object({
   per_user_daily_writes: z.number().int().min(1).max(500),
   global_daily_writes: z.number().int().min(1).max(50000),
   second_approver: z.boolean().optional(),
+  emergency_stop: z.boolean().optional(),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 const keyBody = z.object({ scope: z.enum(WRITE_SCOPES), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
@@ -186,15 +187,15 @@ export class AiWriteService {
   /** Validates the target as the person (they can read it) and says what would change. Changes nothing. */
   private async dryRun(auth: AuthContext, p: Proposal): Promise<Record<string, unknown>> {
     switch (p.kind) {
-      case "record_create": return { would: "create a draft record", register_key: p.register_key, fields: Object.keys(p.body as object) };
+      case "record_create": return { would: "create a draft record", register_key: p.register_key, records_affected: 1, diff: Object.entries(p.body as object).map(([field, after]) => ({ field, before: null, after })), rollback: "withdraw or delete the created draft through its normal door" };
       case "comment_record": case "record_transition":
         await this.registers.get(auth, p.register_key as string, p.record_id as string);
-        return p.kind === "comment_record" ? { would: "post this comment as you", text: p.text } : { would: `move the record: ${String(p.action)}` };
+        return p.kind === "comment_record" ? { would: "post this comment as you", records_affected: 1, diff: [{ field: "comment", before: null, after: p.text }], rollback: "delete the comment through its normal door" } : { would: `move the record: ${String(p.action)}`, records_affected: 1, diff: [{ field: "state", before: "current", after: p.action }], rollback: "move it back through the workflow door if the workflow allows" };
       case "comment_task": case "task_transition": case "task_document":
         await this.workflow.comments(auth, p.task_id as string, {});
-        return p.kind === "comment_task" ? { would: "post this comment as you", text: p.text }
-          : p.kind === "task_transition" ? { would: `move the task: ${String(p.action)}` }
-          : { would: "attach this text document to the task slot", title: p.title, characters: String(p.text).length };
+        return p.kind === "comment_task" ? { would: "post this comment as you", records_affected: 1, diff: [{ field: "comment", before: null, after: p.text }], rollback: "delete the comment through its normal door" }
+          : p.kind === "task_transition" ? { would: `move the task: ${String(p.action)}`, records_affected: 1, diff: [{ field: "state", before: "current", after: p.action }], rollback: "move it back through the workflow door if the workflow allows" }
+          : { would: "attach this text document to the task slot", title: p.title, characters: String(p.text).length, records_affected: 1, diff: [{ field: "document", before: null, after: p.title }], rollback: "remove the document through its normal door" };
       default: throw problems.validation([{ path: "/kind", code: "invalid", message: "This kind of request is not allowed." }]);
     }
   }

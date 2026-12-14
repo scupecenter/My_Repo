@@ -184,16 +184,21 @@ export class ZipService implements OnApplicationBootstrap {
       tmp = join(tmpdir(), `pmis-zip-${jobId}.zip`);
       const result = await this.inContext(userId, admin, async () => {
         const regions = admin ? null : await this.access.regions(SITE_DOCS, 'download_documents');
-        const rows = await this.db.tx.$queryRaw<{
-          id: string; original_name: string; storage_key: string; ext: string | null; version: number; is_current: boolean; sha256: string; size_bytes: bigint; uploaded_at: Date; approved_date: string | null;
+        // Item 20 (1902): a restricted file goes into a zip only for the System Admin, its uploader or a holder of document_types view in its region; a task holder opens it one by one
+        const clsOk = await this.docs.classificationOkSql();
+        const allRows = await this.db.tx.$queryRaw<{
+          cls_ok: boolean; id: string; original_name: string; storage_key: string; ext: string | null; version: number; is_current: boolean; sha256: string; size_bytes: bigint; uploaded_at: Date; approved_date: string | null;
           site_code: string; task_code: string | null; doc_code: string; candidate_label: string | null; stage_code: string | null; slot_status: string; doc_number: string | null;
         }[]>(Prisma.sql`
-          SELECT f.id::text AS id, f.original_name, f.storage_key, f.ext, f.version, f.is_current, f.sha256, f.size_bytes, f.uploaded_at, f.approved_date::text AS approved_date,
+          SELECT ${clsOk} AS cls_ok,
+            f.id::text AS id, f.original_name, f.storage_key, f.ext, f.version, f.is_current, f.sha256, f.size_bytes, f.uploaded_at, f.approved_date::text AS approved_date,
             coalesce(si.site_code, 'GLOBAL') AS site_code, coalesce(td.code, upper(s.register_key)) AS task_code, dt.code AS doc_code, s.candidate_label, st.code AS stage_code, s.status::text AS slot_status,
             (SELECT g.number FROM library_generated_docs g WHERE s.task_id IS NOT NULL AND g.task_id = s.task_id AND g.doc_type_id = s.doc_type_id AND g.status = 'generated' ORDER BY g.generated_at DESC LIMIT 1) AS doc_number
           ${DocumentsService.LIST_FROM}
           WHERE ${Prisma.join(this.matchFilter(job.scope, regions, await this.docs.registerScopeSql(admin)), ' AND ')} ORDER BY si.site_code, st.code, td.code, dt.code, f.uploaded_at, f.id`);
-        if (rows.length === 0) throw new Error('no files');
+        if (allRows.length === 0) throw new Error('no files');
+        const rows = allRows.filter((r) => r.cls_ok);
+        const restrictedOut = allRows.filter((r) => !r.cls_ok);
         // Q195: a zip carries only uploaded files that passed the virus scan; a file in quarantine (pending_rescan or infected) is left out and listed
         const states = this.storage.meta.scanStates ? await this.storage.meta.scanStates(rows.map((r) => r.storage_key)) : new Map<string, string>();
         const skipped = rows.filter((r) => { const st = states.get(r.storage_key); return st !== undefined && st !== 'clean' && st !== 'legacy'; });
@@ -213,7 +218,7 @@ export class ZipService implements OnApplicationBootstrap {
           if (final) out.end();
         });
         // 0474: the signed and stamped markers (0555) of each file, as the last two columns of the index
-        const marks = (await this.db.tx.$queryRaw<{ j: Record<string, { signed?: boolean; stamped?: boolean }> }[]>(Prisma.sql`SELECT doc_file_marks(${rows.map((r) => r.id)}::uuid[]) AS j`))[0]?.j ?? {};
+        const marks = (await this.db.tx.$queryRaw<{ j: Record<string, { signed?: boolean; stamped?: boolean }> }[]>(Prisma.sql`SELECT doc_file_marks(${allRows.map((r) => r.id)}::uuid[]) AS j`))[0]?.j ?? {};
         const mk = (id: string): string => `${csvCell(marks[id]?.signed === true ? 'yes' : 'no')},${csvCell(marks[id]?.stamped === true ? 'yes' : 'no')}`;
         const used = new Set<string>();
         const manifest = [['path', 'original_name', 'sha256', 'version', 'is_current', 'slot_status', 'approved_date', 'uploaded_at', 'signed', 'stamped'].map(csvCell).join(',')];
@@ -233,6 +238,9 @@ export class ZipService implements OnApplicationBootstrap {
           manifest.push([path, r.original_name, r.sha256, r.version, r.is_current, r.slot_status, r.approved_date, r.uploaded_at.toISOString()].map(csvCell).join(',') + ',' + mk(r.id));
           i++;
           if (i % 20 === 0) await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'running', ${i / included.length}::numeric, NULL, NULL, NULL, NULL)`);
+        }
+        for (const r of restrictedOut) {
+          manifest.push(['', r.original_name, r.sha256, r.version, r.is_current, r.slot_status, r.approved_date, r.uploaded_at.toISOString()].map(csvCell).join(',') + ',' + mk(r.id) + ',' + csvCell('left out: restricted document, open it one by one if you hold its task'));
         }
         for (const r of skipped) {
           manifest.push(['', r.original_name, r.sha256, r.version, r.is_current, r.slot_status, r.approved_date, r.uploaded_at.toISOString()].map(csvCell).join(',') + ',' + mk(r.id) + ',' + csvCell('left out: waits for the virus scan'));

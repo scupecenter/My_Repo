@@ -36,7 +36,7 @@ export const useAiSummarize = () => useMutation<AiAnswer, ApiError, { site_id: s
 });
 
 /** POST /ai/search (natural-language site search: the model maps the question to a closed filter; the API applies it as the caller and cites a sample). */
-export interface AiSearchAnswer extends AiAnswer { filter: { overall_status: string | null; region_id: number | null; overdue: true | null; q: string | null }; total: number }
+interface AiSearchAnswer extends AiAnswer { filter: { overall_status: string | null; region_id: number | null; overdue: true | null; q: string | null }; total: number }
 export const useAiSearch = () => useMutation<AiSearchAnswer, ApiError, { question: string }>({
   mutationFn: (body) => api.post('/ai/search', { body }),
 });
@@ -54,7 +54,7 @@ export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename:
 /** 0.15.2020 (migration 2020): the AI write side. Off by default; the model only proposes, the asker approves, the existing services run it as that person. */
 export const WRITE_SCOPES = ['draft_records', 'comments', 'status_moves', 'documents'] as const;
 export type AiWriteScope = (typeof WRITE_SCOPES)[number];
-export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, { enabled: boolean; approval_required: boolean }>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean }
+export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, { enabled: boolean; approval_required: boolean }>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean; emergency_stop?: boolean }
 export interface AiWriteState {
   can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean;
   write?: AiWriteConfig; access?: 'off' | 'read' | 'read_write'; version?: number; has_key?: Record<string, boolean>; usage?: { today: number; mine_today: number };
