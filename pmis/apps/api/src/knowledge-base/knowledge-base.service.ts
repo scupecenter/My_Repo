@@ -6,7 +6,7 @@ import { parseIfMatch } from '../common/etag';
 import { oneParam, type Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { KNOWLEDGE_GOVERNANCE_SETTINGS, evaluateSources } from './knowledge-governance.rules';
+import { evaluateSources, type KnowledgeGovernanceSettings } from './knowledge-governance.rules';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const reason = z.string().trim().min(3).max(1000);
@@ -32,19 +32,29 @@ const governanceSource = z.object({
   expires_at: z.string().datetime({ offset: true }).nullable(),
   updated_at: z.string().datetime({ offset: true }),
   conflicts_with: z.array(z.string().trim().min(1).max(120)).max(100),
+  approved_version: z.number().int().min(1).nullable().optional(),
+  version: z.number().int().min(1).nullable().optional(),
+  review_at: z.string().datetime({ offset: true }).nullable().optional(),
+  revoked_at: z.string().datetime({ offset: true }).nullable().optional(),
+  slug: z.string().trim().max(120).nullable().optional(),
+  status: z.enum(['draft', 'published', 'archived']).nullable().optional(),
 }).strict();
-const governanceSchema = z.object({
-  sources: z.array(governanceSource).min(1).max(500),
-  settings: z.object({
-    enabled: z.boolean(),
-    stale_after_days: z.number().int().min(1).max(3650),
-    expiry_warning_days: z.number().int().min(0).max(365),
-    require_owner: z.boolean(),
-    require_approval: z.boolean(),
-    block_expired_citation: z.boolean(),
-    block_conflicted_citation: z.boolean(),
-    block_stale_citation: z.boolean(),
-  }).strict().optional(),
+/** Settings are never taken from the request: the stored knowledge_base.governance setting decides. */
+const governanceSchema = z.object({ sources: z.array(governanceSource).min(1).max(500).optional() }).strict();
+const governanceSettingsSchema = z.object({
+  reason, enabled: z.boolean(),
+  stale_after_days: z.number().int().min(1).max(3650),
+  expiry_warning_days: z.number().int().min(0).max(365),
+  require_owner: z.boolean(), require_approval: z.boolean(),
+  block_expired_citation: z.boolean(), block_conflicted_citation: z.boolean(), block_stale_citation: z.boolean(),
+}).strict();
+const governanceSetSchema = z.object({
+  reason,
+  owner_id: z.guid().nullable().optional(),
+  review_at: z.string().datetime({ offset: true }).nullable().optional(),
+  expires_at: z.string().datetime({ offset: true }).nullable().optional(),
+  conflicts_with: z.array(z.guid()).max(50).optional(),
+  action: z.enum(['approve', 'revoke', 'restore']).optional(),
 }).strict();
 const settingsSchema = z.object({ reason, enabled: z.boolean(), help_button: z.boolean() }).strict();
 const listSchema = z.object({
@@ -123,14 +133,45 @@ export class KnowledgeBaseService {
   }
 
   /**
-   * Knowledge governance evaluation (platform review point 4): owner,
-   * approval, expiry, staleness and conflict verdicts for AI-citable
-   * sources, with the citable subset. Evaluation only, writes nothing.
+   * Knowledge governance evaluation (platform review point 4) from the stored
+   * settings only: with no sources, the published pages the caller may read
+   * (kb_governance_evaluate); with sources, the same verdict shape for an
+   * external source list. Writes nothing.
    */
-  governance(raw: unknown) {
+  async governance(raw: unknown) {
     const b = parse(governanceSchema, raw ?? {});
-    const settings = { ...KNOWLEDGE_GOVERNANCE_SETTINGS, ...(b.settings ?? {}) };
-    return { ...evaluateSources(b.sources, settings), settings };
+    if (!b.sources) return this.one<unknown>(Prisma.sql`SELECT kb_governance_evaluate() AS j`);
+    const settings = await this.governanceSettings();
+    return { ...evaluateSources(b.sources, settings as KnowledgeGovernanceSettings), settings };
+  }
+
+  /** GET /knowledge-base/governance/citable: the indexing and citation gate. */
+  citable() {
+    return this.one<unknown>(Prisma.sql`SELECT kb_governance_citable() AS j`);
+  }
+
+  /** GET /knowledge-base/governance/deindex: every source an indexer must drop (editors). */
+  deindex() {
+    return this.one<unknown>(Prisma.sql`SELECT kb_governance_deindex() AS j`);
+  }
+
+  /** PUT /knowledge-base/articles/:id/governance: owner, dates, conflicts, approve/revoke/restore. */
+  setGovernance(id: string, ifMatch: string | undefined, raw: unknown) {
+    const version = parseIfMatch(ifMatch);
+    const { reason: why, ...body } = parse(governanceSetSchema, raw);
+    return this.one<{ version: number }>(Prisma.sql`SELECT kb_governance_set(${this.id(id)}::uuid, ${JSON.stringify(body)}::jsonb, ${why}::text, ${version}::int) AS j`);
+  }
+
+  /** GET /settings/knowledge-governance */
+  governanceSettings() {
+    return this.one<{ version: number }>(Prisma.sql`SELECT kb_governance_settings_json() AS j`);
+  }
+
+  /** PUT /settings/knowledge-governance */
+  putGovernanceSettings(ifMatch: string | undefined, raw: unknown) {
+    const version = parseIfMatch(ifMatch);
+    const { reason: why, ...body } = parse(governanceSettingsSchema, raw);
+    return this.one<{ version: number }>(Prisma.sql`SELECT admin_set_kb_governance_settings(${JSON.stringify(body)}::jsonb, ${why}::text, ${version}::int) AS j`);
   }
 
   /** GET /settings/knowledge-base */

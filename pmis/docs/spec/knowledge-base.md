@@ -23,8 +23,11 @@ Guarded setting `knowledge_base.settings`: `{enabled: false, help_button: true}`
 - Nav catalogue key `knowledge_base` (heading library). The menu entry is hidden while the module is off.
 - Global search group `knowledge` (`kb_search_rows`), filtered by the same read rule.
 
+## Knowledge governance for AI sources (platform review point 4, migration 2731)
+Stored guarded setting `knowledge_base.governance` (off by default; stale days, expiry warning, require owner/approval, block expired/conflicted/stale citation), read and saved with `GET`/`PUT /settings/knowledge-governance` (reason, If-Match, audit) and edited in Settings > Screens > Knowledge Base with the citable and de-index lists. The lifecycle lives on the article row: `gov_owner_id`, approval (`gov_approved_by/at/version`, bound to the exact published version — a content edit stales it), `gov_review_at`, `gov_expires_at`, `gov_conflicts`, revocation. `PUT /knowledge-base/articles/{id}/governance` (editors, reason, If-Match, revision `governance`, audit; approver is not the owner; owner change clears approval; approve/revoke/restore). `GET /knowledge-base/governance/citable` is the indexing/citation gate (published, readable, governed; citation names slug, exact version, age, freshness); `GET /knowledge-base/governance/deindex` (editors) names every source to drop with its reason; `POST /knowledge-base/governance/evaluate` judges readable pages or an external list from the stored settings only. No new table; the columns are kept by data reset with the article.
+
 ## API
-`GET/POST /knowledge-base/articles`, `GET/PUT /knowledge-base/articles/{id}`, `POST .../status`, `GET .../revisions`, `POST .../files`, `DELETE .../files/{file_id}?reason=`, `GET/PUT /settings/knowledge-base`.
+`GET/POST /knowledge-base/articles`, `GET/PUT /knowledge-base/articles/{id}`, `POST .../status`, `GET .../revisions`, `POST .../files`, `DELETE .../files/{file_id}?reason=`, `PUT .../governance`, `POST /knowledge-base/governance/evaluate`, `GET /knowledge-base/governance/citable`, `GET /knowledge-base/governance/deindex`, `GET/PUT /settings/knowledge-base`, `GET/PUT /settings/knowledge-governance`.
 
 ## Screen
 List with search, category and status filters; reader with a safe Markdown subset (no raw HTML; links only to app paths or https); editor with English/Arabic fields, audience roles, preview and reason; attach from a Document Library search. Works on phones (single column, 44 px touch targets in the top bar). English and Arabic (RTL).

@@ -12,6 +12,11 @@ export type KbRevision = S['KbRevision'];
 export type KbSettings = S['KbSettings'];
 export type KbSettingsInput = S['KbSettingsInput'];
 export type KbStatus = KbArticleSummary['status'];
+export type KbGovernanceSettings = S['KbGovernanceSettings'];
+export type KbGovernanceSettingsInput = S['KbGovernanceSettingsInput'];
+export type KbGovernanceVerdict = S['KbGovernanceVerdict'];
+export type KbGovernanceCitable = S['KbGovernanceCitable'];
+export type KbGovernanceDeindex = S['KbGovernanceDeindex'];
 
 export const KB_KEY = ['knowledge-base'] as const;
 export interface KbFilters { q?: string; route?: string; category?: string; status?: KbStatus }
@@ -49,6 +54,18 @@ export const useSetKbSettings = () => {
   const qc = useQueryClient();
   return useMutation<KbSettings, ApiError, KbSettingsInput & { version: number }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/knowledge-base', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KB_KEY }),
+  });
+};
+
+/** Knowledge governance for AI sources: stored settings, the citable gate and the de-index list. */
+export const useKbGovernanceSettings = () => useQuery({ queryKey: [...KB_KEY, 'governance-settings'], staleTime: 60_000, queryFn: () => api.get<KbGovernanceSettings>('/settings/knowledge-governance') });
+export const useKbCitable = () => useQuery({ queryKey: [...KB_KEY, 'governance-citable'], queryFn: () => api.get<KbGovernanceCitable>('/knowledge-base/governance/citable') });
+export const useKbDeindex = (enabled = true) => useQuery({ queryKey: [...KB_KEY, 'governance-deindex'], enabled, retry: false, queryFn: () => api.get<KbGovernanceDeindex>('/knowledge-base/governance/deindex') });
+export const useSetKbGovernanceSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<KbGovernanceSettings, ApiError, KbGovernanceSettingsInput & { version: number }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/knowledge-governance', { version, body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: KB_KEY }),
   });
 };

@@ -1274,6 +1274,86 @@ export interface paths {
         patch: operations["updateDepartment"];
         trace?: never;
     };
+    "/knowledge-base/governance/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["evaluateKnowledgeGovernance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-base/governance/citable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listKnowledgeGovernanceCitable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-base/governance/deindex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listKnowledgeGovernanceDeindex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/knowledge-governance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getKnowledgeGovernanceSettings"];
+        put: operations["setKnowledgeGovernanceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-base/articles/{id}/governance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setKnowledgeGovernance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/knowledge-base": {
         parameters: {
             query?: never;
@@ -19483,7 +19563,7 @@ export interface components {
             id: string;
             version: number;
             /** @enum {string} */
-            action: "create" | "edit" | "publish" | "unpublish" | "archive" | "restore" | "attach" | "detach";
+            action: "create" | "edit" | "publish" | "unpublish" | "archive" | "restore" | "attach" | "detach" | "governance";
             reason: string;
             by?: components["schemas"]["UserRef"];
             /** Format: date-time */
@@ -19513,6 +19593,91 @@ export interface components {
         KbSettingsInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
             help_button: boolean;
+        };
+
+        KbGovernanceSettings: {
+            enabled: boolean;
+            stale_after_days: number;
+            expiry_warning_days: number;
+            require_owner: boolean;
+            require_approval: boolean;
+            block_expired_citation: boolean;
+            block_conflicted_citation: boolean;
+            block_stale_citation: boolean;
+            labels?: { en: string; ar: string };
+            updated_at?: string | null;
+            updated_by?: string | null;
+            version: number;
+            can_edit: boolean;
+        };
+        KbGovernanceSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            stale_after_days: number;
+            expiry_warning_days: number;
+            require_owner: boolean;
+            require_approval: boolean;
+            block_expired_citation: boolean;
+            block_conflicted_citation: boolean;
+            block_stale_citation: boolean;
+        };
+        KbGovernanceInput: components["schemas"]["WithReason"] & {
+            owner_id?: string | null;
+            review_at?: string | null;
+            expires_at?: string | null;
+            conflicts_with?: string[];
+            action?: "approve" | "revoke" | "restore";
+        };
+        KbGovernanceCitation: {
+            id: string;
+            slug: string | null;
+            version: number | null;
+            updated_at: string;
+            age_days: number;
+            freshness: string;
+            expires_at: string | null;
+        };
+        KbGovernanceVerdict: {
+            id: string;
+            slug?: string | null;
+            title_en?: string;
+            title_ar?: string | null;
+            article_status?: "draft" | "published" | "archived";
+            status: "fresh" | "stale" | "expiring" | "expired" | "conflicted" | "unapproved" | "no_owner" | "revoked" | "review_due" | "unpublished";
+            citation_allowed: boolean;
+            age_days: number;
+            days_to_expiry: number | null;
+            reasons: string[];
+            owner_id?: string | null;
+            approved_by?: string | null;
+            approved_at?: string | null;
+            approved_version?: number | null;
+            version?: number;
+            review_at?: string | null;
+            expires_at?: string | null;
+            conflicts_with?: string[];
+            revoked_at?: string | null;
+            updated_at?: string;
+            citation: components["schemas"]["KbGovernanceCitation"] | null;
+        };
+        KbGovernanceEvaluate: {
+            enabled: boolean;
+            settings?: components["schemas"]["KbGovernanceSettings"];
+            verdicts: components["schemas"]["KbGovernanceVerdict"][];
+            citable_ids: string[];
+            deindex_ids: string[];
+        };
+        KbGovernanceCitable: {
+            enabled: boolean;
+            items: components["schemas"]["KbGovernanceVerdict"][];
+            citable_ids: string[];
+        };
+        KbGovernanceDeindex: {
+            enabled: boolean;
+            items: components["schemas"]["KbGovernanceVerdict"][];
+            deindex_ids: string[];
+        };
+        KbArticleGoverned: components["schemas"]["KbArticle"] & {
+            governance: components["schemas"]["KbGovernanceVerdict"];
         };
         KbStatusInput: components["schemas"]["WithReason"] & {
             /** @enum {string} */
@@ -37717,6 +37882,149 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    evaluateKnowledgeGovernance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbGovernanceEvaluate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listKnowledgeGovernanceCitable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbGovernanceCitable"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listKnowledgeGovernanceDeindex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbGovernanceDeindex"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setKnowledgeGovernance: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbGovernanceInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbArticleGoverned"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getKnowledgeGovernanceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbGovernanceSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setKnowledgeGovernanceSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbGovernanceSettingsInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbGovernanceSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getKnowledgeBaseSettings: {

@@ -126,6 +126,51 @@ describe('Knowledge Base (N-135)', () => {
     for (const t of ['kb_articles', 'kb_article_revisions', 'kb_article_files']) expect(plan[0]!.def).toContain(t);
   });
 
+  it('governance: stored settings, owner and version-bound approval gate citation and de-index', async () => {
+    const gov = await admin.api.call('get', '/settings/knowledge-governance');
+    expect(gov.status, JSON.stringify(gov.body)).toBe(200);
+    expect(gov.body).toMatchObject({ enabled: false, require_owner: true, require_approval: true });
+    expect((await reader.api.call('get', '/knowledge-base/governance/citable')).body.citable_ids).toEqual([]);
+    expect((await reader.api.call('get', '/knowledge-base/governance/deindex')).status).toBe(403);
+    expect((await admin.api.call('get', '/knowledge-base/governance/deindex')).body.deindex_ids).toContain(id);
+    let cur = (await admin.api.call('get', `/knowledge-base/articles/${id}`)).body;
+    const noOwner = await admin.api.call('put', `/knowledge-base/articles/${id}/governance`,
+      { action: 'approve', reason: 'approve without owner' }, { 'If-Match': `"${cur.version}"` });
+    expect(noOwner.status).toBe(422);
+    const approved = await admin.api.call('put', `/knowledge-base/articles/${id}/governance`,
+      { owner_id: reader.user.id, review_at: '2027-01-01T00:00:00Z', expires_at: '2027-06-01T00:00:00Z', conflicts_with: [], action: 'approve', reason: 'governed source' },
+      { 'If-Match': `"${cur.version}"` });
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    expect(approved.body.governance).toMatchObject({ owner_id: reader.user.id, approved_version: approved.body.version });
+    const on = await admin.api.call('put', '/settings/knowledge-governance',
+      { enabled: true, stale_after_days: 180, expiry_warning_days: 30, require_owner: true, require_approval: true,
+        block_expired_citation: true, block_conflicted_citation: true, block_stale_citation: false, reason: 'turn governance on' },
+      { 'If-Match': etag(gov) });
+    expect(on.status, JSON.stringify(on.body)).toBe(200);
+    const citable = await reader.api.call('get', '/knowledge-base/governance/citable');
+    expect(citable.body.citable_ids).toContain(id);
+    expect(citable.body.items[0].citation).toMatchObject({ slug, version: approved.body.version, freshness: 'fresh' });
+    const edited = await admin.api.call('put', `/knowledge-base/articles/${id}`, { title_en: 'How a site is received (v2)', reason: 'content change' },
+      { 'If-Match': `"${approved.body.version}"` });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    expect((await reader.api.call('get', '/knowledge-base/governance/citable')).body.citable_ids).toEqual([]); // approval stale
+    const reapproved = await admin.api.call('put', `/knowledge-base/articles/${id}/governance`,
+      { action: 'approve', reason: 'approve exact version' }, { 'If-Match': `"${edited.body.version}"` });
+    expect(reapproved.status, JSON.stringify(reapproved.body)).toBe(200);
+    expect((await reader.api.call('get', '/knowledge-base/governance/citable')).body.citable_ids).toContain(id);
+    const revoked = await admin.api.call('put', `/knowledge-base/articles/${id}/governance`,
+      { action: 'revoke', reason: 'withdrawn' }, { 'If-Match': `"${reapproved.body.version}"` });
+    expect(revoked.body.governance.status).toBe('revoked');
+    expect((await admin.api.call('get', '/knowledge-base/governance/deindex')).body.deindex_ids).toContain(id);
+    cur = revoked.body;
+    const restored = await admin.api.call('put', `/knowledge-base/articles/${id}/governance`,
+      { action: 'restore', reason: 'back in force' }, { 'If-Match': `"${cur.version}"` });
+    expect(restored.status, JSON.stringify(restored.body)).toBe(200);
+    expect((await reader.api.call('get', '/knowledge-base/governance/citable')).body.citable_ids).toContain(id);
+    const evald = await reader.api.call('post', '/knowledge-base/governance/evaluate', {});
+    expect(evald.body.citable_ids).toContain(id);
+  });
+
   it('switches the module off again', async () => {
     await setModule(false);
     expect((await reader.api.call('get', `/knowledge-base/articles/${id}`)).status).toBe(404);

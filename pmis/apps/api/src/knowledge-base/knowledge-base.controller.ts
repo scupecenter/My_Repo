@@ -43,6 +43,21 @@ export class KnowledgeBaseController {
     return this.svc.governance(body);
   }
 
+  @Get('governance/citable')
+  citable() {
+    return this.svc.citable();
+  }
+
+  @Get('governance/deindex')
+  deindex() {
+    return this.svc.deindex();
+  }
+
+  @Put('articles/:id/governance')
+  async setGovernance(@Param('id') id: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return tag(res, await this.svc.setGovernance(id, ifMatch, body));
+  }
+
   @Get('articles/:id/revisions')
   revisions(@Param('id') id: string) {
     return this.svc.revisions(id);
@@ -73,5 +88,15 @@ export class KnowledgeBaseSettingsController {
   @Put('knowledge-base')
   async put(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     return tag(res, await this.svc.putSettings(ifMatch, body));
+  }
+
+  @Get('knowledge-governance')
+  async getGovernance(@Res({ passthrough: true }) res: Response) {
+    return tag(res, await this.svc.governanceSettings());
+  }
+
+  @Put('knowledge-governance')
+  async putGovernance(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return tag(res, await this.svc.putGovernanceSettings(ifMatch, body));
   }
 }
