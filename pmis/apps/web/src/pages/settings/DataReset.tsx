@@ -1,6 +1,7 @@
 import { AlertOctagon, Archive, DatabaseBackup, Download, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { fmtDateTime } from '@/lib/time';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/api/client';
@@ -276,7 +277,7 @@ export function DataReset() {
   );
 }
 
-type TFn = (k: string, o?: Record<string, unknown>) => string;
+type TFn = TFunction<'translation', undefined>;
 /** The waiting period as words: immediately, or whole days, whole hours, else minutes. */
 function waitText(t: TFn, minutes: number): string {
   if (minutes <= 0) return t('dr.cooloff_now');
