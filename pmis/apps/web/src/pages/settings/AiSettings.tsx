@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { AiWriteSettings } from './AiWriteSettings';
 
 const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index'] as const;
 const trimCfg = (c: AiConfig): AiConfig => ({
@@ -271,6 +272,7 @@ export function AiSettings() {
         <input className="input" dir="ltr" type="password" autoComplete="off" maxLength={500} placeholder={t('aiset.key_ph')} aria-label={t('aiset.key_ph')} data-testid="aiset-key-input" value={key} onChange={(e) => setKeyText(e.target.value)} />
         <p className="text-sm text-mute">{t('aiset.key_note')}</p>
       </FormDialog>
+      <AiWriteSettings />
       {calls.data && (
         <div>
           <h3 className="font-medium">{t('aiset.calls_title')}</h3>
