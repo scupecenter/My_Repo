@@ -24,6 +24,7 @@ import { PmoDemands } from '@/pages/PmoDemands';
 import { Dashboard } from '@/pages/Dashboard';
 import { Ask } from '@/pages/Ask';
 import { Pmo } from '@/pages/Pmo';
+import { EnginesHubPage } from '@/pages/EnginesHubPage';
 import { PmoDashboard } from '@/pages/PmoDashboard';
 import { PmoProjectSites } from '@/pages/PmoProjectSites';
 import { PmoRegionSites } from '@/pages/PmoRegionSites';
@@ -197,6 +198,7 @@ function staffRoutes() {
         <Route path="ask" element={<Ask />} />
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
+        <Route path="settings/engines-hub" element={<EnginesHubPage />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />

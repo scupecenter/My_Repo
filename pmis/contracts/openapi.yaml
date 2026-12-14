@@ -39833,6 +39833,56 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
 
+  /settings/engines-hub/surface:
+    get:
+      tags: [settings]
+      operationId: getEnginesHubSurface
+      summary: Engines hub surface (APPROVED-12 unified calendar/comments/data-quality, PLATREV-26 integration-hub monitoring)
+      responses:
+        '200': {description: Items, grants, stored settings, operations and guardrails.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engines-hub/settings:
+    get:
+      tags: [settings]
+      operationId: getEnginesHubSettings
+      summary: Stored hierarchical engines.hub settings (resolved and effective)
+      responses:
+        '200': {description: The settings layers and effective value.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: saveEnginesHubSettings
+      summary: Save engines.hub settings at a scope (admin.settings administer, reason, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The saved settings layer.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engines-hub/run:
+    post:
+      tags: [settings]
+      operationId: runEnginesHubOperation
+      summary: Run a typed engines-hub operation (engine_registry, door_migration_plan, quality_gate, hub_health, retry_plan, replay_decision)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [op]
+              properties:
+                op: {type: string}
+                body: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The operation result.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
