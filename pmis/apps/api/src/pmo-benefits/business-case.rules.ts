@@ -408,7 +408,6 @@ export function ethicsRegisterAggregate(review: EthicsReview | null, cfg: Ethics
   const assessments = (review?.supplier_assessments ?? [])
     .filter((a) => a.verdict !== "not_assessed" && (!a.valid_until || a.valid_until >= today));
   const suppliers = new Set((review?.supplier_assessments ?? []).map((a) => a.supplier_id));
-  const assessedSuppliers = new Set(assessments.map((a) => a.supplier_id));
   const requiredKeys = criteria.filter((c) => c.required !== false).map((c) => c.key);
   const fullyAssessed = [...suppliers].filter((id) => requiredKeys.length > 0
     && requiredKeys.every((k) => assessments.some((a) => a.supplier_id === id && a.criterion_key === k)));
