@@ -67,7 +67,7 @@ describe('pmo stage gates (migration 9795)', () => {
       expect(st0.status).toBe(200);
       expect(st0.body.status).toBe('in_flight');
       expect(st0.body.current_gate_key).toBe('idea');
-      expect(st0.body.type).toBeNull();
+      expect(st0.body.type).toBe('controlling'); // live #3865 seed, read through the state door
       expect(st0.body.gates).toHaveLength(5);
       expect(st0.body.decisions).toEqual([]);
       expect(st0.body.maturity.target_level).toBe(4);
