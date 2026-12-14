@@ -76,7 +76,6 @@ export const useAiRecordOpen = () => useMutation<AiRecordOpenResult, ApiError, {
 export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiError, { kind: AiRecordKind; q?: string }>({
   mutationFn: (body) => api.post('/ai/records/aggregate', { body }),
 });
-export const useAiAsk = () => useMutation<AiAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[]; session_id?: string; semantic?: boolean }>({
 /** AI-02/ASK/QAL-03: the structured context envelope; the server validates it and re-reads the selection as the caller. */
 export interface AiAskContext {
   surface: 'record' | 'register' | 'task' | 'document' | 'company' | 'warehouse' | 'dashboard' | 'report' | 'connect' | 'mobile' | 'global';
@@ -101,7 +100,7 @@ export interface AiAskBundle {
   state: Record<string, unknown>;
 }
 export interface AiAskAnswer extends Omit<AiAnswer, 'id'> { id: string | null; bundle: AiAskBundle }
-export const useAiAsk = () => useMutation<AiAskAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[]; session_id?: string; context?: AiAskContext; clarification_answer?: string }>({
+export const useAiAsk = () => useMutation<AiAskAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[]; session_id?: string; semantic?: boolean; context?: AiAskContext; clarification_answer?: string }>({
   mutationFn: (body) => api.post('/ai/ask', { body }),
 });
 

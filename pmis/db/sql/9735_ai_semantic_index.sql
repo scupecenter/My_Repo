@@ -384,17 +384,17 @@ REVOKE ALL ON public.ai_semantic_chunks FROM PUBLIC;
 REVOKE ALL ON public.ai_semantic_state FROM PUBLIC;
 GRANT SELECT, DELETE ON public.ai_semantic_chunks, public.ai_semantic_state TO pmis_reset_owner;
 DO $$
-DECLARE f text;
+DECLARE f text; app_roles text;
 BEGIN
   FOR f IN SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN
     ('ai_semantic_cfg','admin_set_ai_semantic','ai_semantic_search','ai_semantic_upsert','ai_semantic_forget','ai_semantic_indexed_ids','ai_semantic_status','ai_semantic_mark') LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
   END LOOP;
-  IF to_regrole('pmis_app') IS NOT NULL THEN
-    REVOKE ALL ON public.ai_semantic_chunks, public.ai_semantic_state FROM pmis_app;
-  END IF;
-  IF to_regrole('sham_app') IS NOT NULL THEN
-    REVOKE ALL ON public.ai_semantic_chunks, public.ai_semantic_state FROM sham_app;
+  -- One dual REVOKE naming both app roles that exist (sham_app, pmis_app).
+  SELECT string_agg(rolname, ', ' ORDER BY rolname) INTO app_roles
+    FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
+  IF app_roles IS NOT NULL THEN
+    EXECUTE format('REVOKE ALL ON public.ai_semantic_chunks, public.ai_semantic_state FROM %s', app_roles);
   END IF;
 END $$;
 
