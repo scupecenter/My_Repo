@@ -24,6 +24,8 @@ export const MODULES: ModuleDef[] = [
   { key: 'library', name_en: 'Library', screens: [{ key: 'library.forms', name_en: 'Forms (Documents: generate)' }, { key: 'library.archive', name_en: 'Archive' }, { key: 'library.wiki', name_en: 'Wiki' }, { key: 'library.docs', name_en: 'Collaborative docs' }], actions: ['view', 'create'] },
   { key: 'approvals', name_en: 'Approvals', actions: ['view', 'approve', 'view_audit'] },
   { key: 'my_work', name_en: 'My Work', actions: ['view'] },
+  // 0.15.9416 (M4): attendance.read lets a person read the daily report and the payroll figures of the regions of the grant (approved by the owner 2026-12-02). Deciding and adjusting stay admin.settings.
+  { key: 'attendance', name_en: 'Attendance', actions: ['view'] },
   // 0.15.1452 (ENG-12): time.view lets a person see the submitted timesheets of the regions of the grant (approving still needs approvals.approve)
   { key: 'time', name_en: 'Time tracking', actions: ['view'] },
   // 0149 (W7): My Work > Daily Plan; who edits and who locks is the Matrix row daily_plan (L1, L2), the unlock is the override overrides.unlock
@@ -56,14 +58,36 @@ export const MODULES: ModuleDef[] = [
   { key: 'invoices', name_en: 'Invoices', actions: OPERATIONAL },
   { key: 'deliverables', name_en: 'Deliverables', actions: OPERATIONAL },
   { key: 'tools_equipment', name_en: 'Tools & Equipment', actions: OPERATIONAL },
+  { key: 'sms_connectors', name_en: 'SMS Connectors', actions: OPERATIONAL },
+  { key: 'calendar_connectors', name_en: 'Calendar Connectors', actions: OPERATIONAL },
   { key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', actions: OPERATIONAL },
   { key: 'acceptance_tests', name_en: 'Acceptance Tests & Commissioning', actions: OPERATIONAL },
   { key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', actions: OPERATIONAL },
+  { key: 'site_daily_reports', name_en: 'Site Daily Report', actions: OPERATIONAL },
   { key: 'tenders', name_en: 'Bids & Tenders', actions: OPERATIONAL },
   { key: 'absence', name_en: 'Absence', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'messages', name_en: 'Messages', actions: ['view', 'create'] },
+  { key: 'channels', name_en: 'Channels', actions: ['administer'] },
   { key: 'announcements', name_en: 'Announcements', actions: ['view', 'create'] },
   { key: 'audit', name_en: 'Audit Log', actions: ['view', 'view_audit', 'export'] },
+  // AI read scopes (9592): ai_read.<scope> view = the AI may read that kind of data for this person (on top of ai.view; off for every role until an admin grants it). Row security still decides which rows.
+  {
+    key: 'ai_read',
+    name_en: 'AI read scope',
+    screens: [
+      { key: 'ai_read.sites', name_en: 'AI reads: Sites' },
+      { key: 'ai_read.tasks', name_en: 'AI reads: Tasks' },
+      { key: 'ai_read.registers', name_en: 'AI reads: Register records' },
+      { key: 'ai_read.documents', name_en: 'AI reads: Library documents' },
+      { key: 'ai_read.companies', name_en: 'AI reads: Companies' },
+      { key: 'ai_read.warehouse', name_en: 'AI reads: Warehouse items' },
+      { key: 'ai_read.reports', name_en: 'AI reads: Reports' },
+      { key: 'ai_read.dashboards', name_en: 'AI reads: Dashboards' },
+    ],
+    actions: ['view'],
+  },
+  // AI foundation (1661): ai.view = use the AI features (advisory only; off for every role until an admin grants it), ai.edit = Settings > AI.
+  { key: 'ai', name_en: 'AI assistant', actions: ['view', 'edit'] },
   // P10 (Q117): views.share = (views, create) shares saved views; views.manage = (views, administer) manages other people's shared views.
   { key: 'views', name_en: 'Saved views', actions: ['create', 'administer'] },
   {
