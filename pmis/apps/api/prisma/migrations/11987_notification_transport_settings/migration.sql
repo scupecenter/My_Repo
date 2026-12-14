@@ -1,6 +1,6 @@
--- 9636_notification_transport_settings (contract 0.15.9636): the sealed dormant store for the SMTP and VAPID
+-- 11987_notification_transport_settings (contract 0.15.11987): the sealed dormant store for the SMTP and VAPID
 -- settings, plus the catalogue rows the matrix was missing (expiry_radar, daily_digest, weekly_digest,
--- approval_digest). Mirror: db/sql/9636_notification_transport_settings.sql (kept byte-identical).
+-- approval_digest). Mirror: db/sql/11987_notification_transport_settings.sql (kept byte-identical).
 --
 -- Everything is OFF after this migration and nothing is activated: both transport rows start disabled with an
 -- empty config and no secret, and the runtime still reads SMTP/VAPID only from the server environment (the
@@ -112,7 +112,7 @@ DO $do$
 DECLARE def text; anchor text; repl text;
 BEGIN
   def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
-  IF def IS NULL THEN RAISE EXCEPTION '9636: function notif_catalogue not found'; END IF;
+  IF def IS NULL THEN RAISE EXCEPTION '11987: function notif_catalogue not found'; END IF;
   IF position('expiry_radar' IN def) > 0 THEN RETURN; END IF;
   anchor := $a$) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)$a$;
   repl := $a$, (26, 'expiry_radar', 'registers', 'Expiry radar', 'رادار انتهاء الصلاحية', 'expiry_radar', ARRAY['holder'], false, false, false, false),
@@ -120,8 +120,8 @@ BEGIN
     (28, 'weekly_digest', 'system', 'Weekly digest', 'الملخص الأسبوعي', 'weekly_digest', ARRAY['affected_user'], false, false, false, false),
     (29, 'approval_digest', 'approvals', 'Approval digest', 'ملخص الاعتمادات', 'approval_digest', ARRAY['holder'], false, false, false, false)
   ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)$a$;
-  IF position(anchor IN def) = 0 THEN RAISE EXCEPTION '9636: anchor not found in notif_catalogue'; END IF;
-  IF (char_length(def) - char_length(replace(def, anchor, ''))) / char_length(anchor) <> 1 THEN RAISE EXCEPTION '9636: anchor not unique in notif_catalogue'; END IF;
+  IF position(anchor IN def) = 0 THEN RAISE EXCEPTION '11987: anchor not found in notif_catalogue'; END IF;
+  IF (char_length(def) - char_length(replace(def, anchor, ''))) / char_length(anchor) <> 1 THEN RAISE EXCEPTION '11987: anchor not unique in notif_catalogue'; END IF;
   EXECUTE replace(def, anchor, repl);
 END $do$;
 

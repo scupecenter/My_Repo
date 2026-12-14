@@ -8,7 +8,7 @@ import { QueryFallback } from '@/components/States';
 
 /**
  * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin. Says plainly whether Web Push is on. It is on only when the server
- * has its VAPID keys in the environment. Migrations 9623/9636 add the COMPLETE dormant VAPID settings surface
+ * has its VAPID keys in the environment. Migrations 9623/11987 add the COMPLETE dormant VAPID settings surface
  * below — public key, private key (sealed write-only in the dormant store), subject — all present and OFF.
  * Nothing is activated here: web push stays dormant until the activation gate is lifted.
  */

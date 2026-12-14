@@ -9,7 +9,7 @@ import { useToast } from '@/components/Toast';
 /**
  * Settings > Alerts > Mail: the COMPLETE email (SMTP) channel settings (migration 9623). Every field the activation
  * needs is present — host, port, TLS mode, username, password (write-only), from address, certificate check — and the
- * channel is OFF by default. The values are entered here and kept in the sealed dormant store (migration 9636:
+ * channel is OFF by default. The values are entered here and kept in the sealed dormant store (migration 11987:
  * the password is sealed write-only, has_secret only). Nothing is activated here:
  * with no SMTP configured mail is only logged, and the test-mail endpoint answers 422 mail_not_configured. When the
  * admin enters the values on the server, the page shows them, the test mail proves them, and the channel works at once.

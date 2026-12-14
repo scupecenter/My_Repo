@@ -27,6 +27,8 @@ const ALLOW = new Set([
   // messenger channels; the external systems keep their own names, not our product naming.
   'outbound.whatsapp_template_note',
   'npp.note',
+  'sms.provider_twilio',
+  'sms.provider_vonage',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }

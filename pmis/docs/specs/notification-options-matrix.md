@@ -57,7 +57,7 @@ values and flips the toggle. Nothing missing.
   pages then show them, and the channels work at once with no more building.
 - **Not a second channels table, not migration 1005.** The `outbound_channels` table is migration 4038 of
   open PR #2819. This PR creates no table.
-- **Stored SMTP/VAPID door (migration 9636).** The complete SMTP and VAPID values are entered in Settings and
+- **Stored SMTP/VAPID door (migration 11987).** The complete SMTP and VAPID values are entered in Settings and
   kept in the sealed dormant store `notification_transport_settings` (secret sealed AES-256-GCM, write-only,
   `has_secret` only, both rows OFF by default). The runtime still reads SMTP/VAPID only from the server
   environment: the activation gate is unchanged and saving never activates SMTP, VAPID or JOBS
@@ -66,7 +66,7 @@ values and flips the toggle. Nothing missing.
   six new channels are enforced by the routing decision (`NotificationCenterService.channelsFor` / `route()`
   of PR #3881) and the transports that fan out to them (mail trigger 0055, outbound engine/worker 0613/4038,
   web-push sender 0256), not by the insert gate. Widening the enum is a follow-up.
-- **Catalogue completed (migration 9636).** `expiry_radar`, `daily_digest`, `weekly_digest` and
+- **Catalogue completed (migration 11987).** `expiry_radar`, `daily_digest`, `weekly_digest` and
   `approval_digest` gain matrix rows (not mandatory, email and every extra channel off by default).
 
 ## Links / relations / triggers / input / output

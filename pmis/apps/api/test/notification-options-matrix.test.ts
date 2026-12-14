@@ -87,7 +87,7 @@ describe('the options matrix (migration 9623)', () => {
     expect(cat).toContain(`'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false`);
   });
 
-  it('the catalogue rows expiry_radar and the digests exist with every extra channel off (9636)', async () => {
+  it('the catalogue rows expiry_radar and the digests exist with every extra channel off (11987)', async () => {
     const rows = (await db.query(`SELECT notif_catalogue() AS c`)).rows[0].c as {
       code: string; kind: string; mandatory: boolean; default_channels: Record<string, boolean>;
     }[];
@@ -100,7 +100,7 @@ describe('the options matrix (migration 9623)', () => {
     }
   });
 
-  it('the sealed dormant transport store starts OFF with no secret and never reports effective (9636)', async () => {
+  it('the sealed dormant transport store starts OFF with no secret and never reports effective (11987)', async () => {
     const rows = (await db.query(
       `SELECT channel, enabled, config, secret_enc IS NOT NULL AS has_secret FROM notification_transport_settings ORDER BY channel`,
     )).rows as { channel: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean }[];
