@@ -41281,143 +41281,410 @@ paths:
 
   /pmo/plc-foundation/surface:
     get:
+      tags: [pmo]
+      operationId: getPlcFoundationSurface
       summary: PLC foundation28 surface (PLC-001..PLC-028)
-      responses: { '200': { description: Surface with stored settings, scope, grants and typed operations } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/plc-foundation/settings:
     get:
+      tags: [pmo]
+      operationId: getPlcFoundationSettings
       summary: Resolve stored hierarchical plc28 settings
-      responses: { '200': { description: Resolved layers and effective settings } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     put:
+      tags: [pmo]
+      operationId: putPlcFoundationSettings
       summary: Save a plc28 settings layer with reason
-      responses: { '200': { description: Saved layer } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-foundation/settings/rollback:
     post:
+      tags: [pmo]
+      operationId: postPlcFoundationSettingsRollback
       summary: Roll back a plc28 settings layer
-      responses: { '200': { description: Rolled-back layer } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-foundation/settings/export:
     get:
+      tags: [pmo]
+      operationId: getPlcFoundationSettingsExport
       summary: Export plc28 settings
-      responses: { '200': { description: Exported settings } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/plc-foundation/records:
     get:
+      tags: [pmo]
+      operationId: getPlcFoundationRecords
       summary: List scoped plc28 records for an item
-      responses: { '200': { description: Records } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     post:
+      tags: [pmo]
+      operationId: postPlcFoundationRecords
       summary: Create a scoped plc28 record with links
-      responses: { '200': { description: Record } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-foundation/records/{id}/transition:
     post:
+      tags: [pmo]
+      operationId: postPlcFoundationRecordsTransitionById
       summary: Transition a plc28 record with reason
-      responses: { '200': { description: Record } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-foundation/tick:
     post:
+      tags: [pmo]
+      operationId: postPlcFoundationTick
       summary: Run the plc28 background trigger tick
-      responses: { '200': { description: Tick result } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-foundation/run:
     post:
+      tags: [pmo]
+      operationId: postPlcFoundationRun
       summary: Run one typed plc28 operation
-      responses: { '200': { description: Operation result with persisted record id } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/surface:
     get:
+      tags: [pmo]
+      operationId: getPlcCreationSurface
       summary: PLC creation22 + project initiation surface (one form from projects list or PMO)
-      responses: { '200': { description: Surface with stored settings, scope, grants, typed operations and initiation catalogue } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/plc-creation/settings:
     get:
+      tags: [pmo]
+      operationId: getPlcCreationSettings
       summary: Resolve stored hierarchical plc22.creation settings (incl. initiation; user layer never carries governance policy, lower layers tighten only)
-      responses: { '200': { description: Resolved layers and effective settings } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     put:
+      tags: [pmo]
+      operationId: putPlcCreationSettings
       summary: Save a plc22.creation settings layer with reason (initiation governance policy needs admin.settings.edit and cannot be saved in the user layer)
-      responses: { '200': { description: Saved layer } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/settings/rollback:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationSettingsRollback
       summary: Roll back a plc22.creation settings layer
-      responses: { '200': { description: Rolled-back layer } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/settings/export:
     get:
+      tags: [pmo]
+      operationId: getPlcCreationSettingsExport
       summary: Export plc22.creation settings
-      responses: { '200': { description: Exported settings } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/plc-creation/records:
     get:
+      tags: [pmo]
+      operationId: getPlcCreationRecords
       summary: List scoped plc22 records for an item (drafts, initiation card, steering committee)
-      responses: { '200': { description: Records } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     post:
+      tags: [pmo]
+      operationId: postPlcCreationRecords
       summary: Create a scoped plc22 record with links
-      responses: { '200': { description: Record } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/records/{id}/transition:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationRecordsTransitionById
       summary: Transition a plc22 record with reason
-      responses: { '200': { description: Record } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/tick:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationTick
       summary: Run the plc22 background trigger tick
-      responses: { '200': { description: Tick result } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/run:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationRun
       summary: Run one typed plc22 / project-initiation operation (draft-open, initiation-card, generated Brief/Charter/PID, steering committee/decision on existing gate-quorum, role matrix, AI draft proposal, initiation context)
-      responses: { '200': { description: Operation result with persisted record id } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/initiation/users:
     get:
+      tags: [pmo]
+      operationId: getPlcCreationInitiationUsers
       summary: Actual active Users for initiation assignments and committee seats
-      responses: { '200': { description: Users with system roles } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/plc-creation/initiation/dashboard:
     get:
+      tags: [pmo]
+      operationId: getPlcCreationInitiationDashboard
       summary: PMO initiation dashboard (packages, steering formed, meetings and decisions due)
-      responses: { '200': { description: Dashboard with settings and role catalogue } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/plc-creation/initiation/packages:
     get:
+      tags: [pmo]
+      operationId: getPlcCreationInitiationPackages
       summary: List scoped initiation packages
-      responses: { '200': { description: Packages } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     post:
+      tags: [pmo]
+      operationId: postPlcCreationInitiationPackages
       summary: Save one initiation card/package with actual-User assignments and committee formation
-      responses: { '200': { description: Saved package with one deficiency list } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/initiation/packages/{id}:
     get:
+      tags: [pmo]
+      operationId: getPlcCreationInitiationPackagesById
       summary: One initiation package with assignments, committee, meetings, live votes, decisions and AI drafts
-      responses: { '200': { description: Package } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /pmo/plc-creation/initiation/packages/{id}/submit:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationInitiationPackagesSubmitById
       summary: Freeze and submit the initiation package (mandatory deficiencies block; silence is not approval)
-      responses: { '200': { description: Frozen package in review } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/initiation/packages/{id}/decide:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationInitiationPackagesDecideById
       summary: Quorate Steering Committee decision from live votes when stored policy requires a committee (Sponsor alone cannot bypass it), binding a named active quorum policy (quorumPolicyId) or the stored active default evaluated live on the quorum engine (neither is refused), with live evidence/Business Case/Charter record links and owned follow-ups; approval is separate from activation
-      responses: { '200': { description: Decided package } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/initiation/packages/{id}/activate:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationInitiationPackagesActivateById
       summary: Activate an approved-inactive package separately (Sponsor or PMO; no Admin bypass)
-      responses: { '200': { description: Active package } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/initiation/packages/{id}/steering-vote:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationInitiationPackagesSteeringVoteById
       summary: Cast my own live steering vote (or as named deputy inside a limited delegation)
-      responses: { '200': { description: Live quorum state } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/initiation/packages/{id}/steering-meetings:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationInitiationPackagesSteeringMeetingsById
       summary: Schedule or record a steering meeting with agenda, per-seat attendance (member or named deputy only, never bulk-present) and minutes (minutes are not a decision)
-      responses: { '200': { description: Meeting with attendance } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/initiation/packages/{id}/exception-escalate:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationInitiationPackagesExceptionEscalateById
       summary: Record a tolerance exception escalation by its actor before commitment (limit matched to package/policy tolerance, forecast matched to a live owner record)
-      responses: { '200': { description: Recorded escalation } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/initiation/packages/{id}/steering-decide:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationInitiationPackagesSteeringDecideById
       summary: Record a steering decision by kind from live votes with a pinned decision pack, live gate decision for stage_gate, a required named active or stored active-default quorum policy evaluated live on the quorum engine (neither is refused, no snapshot fallback), live evidence/Business Case/Charter records, owned follow-ups and tolerance pack for exception whose prior escalation record by any authorized actor is read before commitment
-      responses: { '200': { description: Package with recorded decision } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/initiation/packages/{id}/ai-drafts:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationInitiationPackagesAiDraftsById
       summary: Save an AI/Ask Draft with source, confidence and Diff (Draft only)
-      responses: { '200': { description: AI Draft } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/initiation/ai-drafts/{id}/apply:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationInitiationAiDraftsApplyById
       summary: Human Review/Approve by a different human always (no Admin maker exception), reject or undo an AI Draft; partial application is built server-side from draft paths only
-      responses: { '200': { description: Package after draft action } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/initiation/packages/{id}/dissolve:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationInitiationPackagesDissolveById
       summary: Dissolve the Steering Committee at closure; history is retained
-      responses: { '200': { description: Package } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/plc-creation/initiation/tick:
     post:
+      tags: [pmo]
+      operationId: postPlcCreationInitiationTick
       summary: Escalate overdue initiation decisions, due meetings and overdue minutes by stored-policy thresholds and schedule cadence next meetings (never auto-approve; background pass runs in the signed job transaction)
-      responses: { '200': { description: Tick result } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
