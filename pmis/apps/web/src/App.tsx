@@ -24,6 +24,7 @@ import { Workload } from '@/pages/Workload';
 import { PmoWbsPage } from '@/pages/PmoWbs';
 import { PmoWbsComplete } from '@/pages/PmoWbsComplete';
 import { Capacity } from '@/pages/Capacity';
+import { PmoAllocation } from '@/pages/PmoAllocation';
 import { PmoDemands } from '@/pages/PmoDemands';
 import { Dashboard } from '@/pages/Dashboard';
 import { Ask } from '@/pages/Ask';
@@ -195,6 +196,7 @@ function staffRoutes() {
         <Route path="pmo-wbs" element={<PmoWbsPage />} />
         <Route path="pmo-wbs/complete" element={<PmoWbsComplete />} />
         <Route path="capacity" element={<Capacity />} />
+        <Route path="pmo/allocation" element={<PmoAllocation />} />
         <Route path="pmo-demands" element={<PmoDemands />} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:id" element={<CompanyPage />} />

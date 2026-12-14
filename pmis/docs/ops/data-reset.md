@@ -422,6 +422,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | audit_log_archive | KEEP | Audit log retention (1844): the exported prefix of the audit log past its retention window (compliance archive); append-only, written only by log_purge_audit_log, read through audit_archive_read (System Admin, audited). |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
+| initiation_ai_drafts | LOG | Saved initiation AI drafts (migration 12222); they follow their project/initiation card and are never official records. |
 | report_alert_hits | LOG | Report and PMO alert hits (migration 0900): one row per fired alert mode, rule, target and period, with its channels, recipients and status. |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
 | sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
@@ -480,6 +481,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_metric_inputs | KEEP | PMO metric inputs (9645): dictionary configuration, kept with pmo_metric_definitions. |
 | pmo_metric_values | DELETE | PMO computed metric values (9645): snapshots, removed with the sites part. |
 | pmo_benefit_goal_links | DELETE | PMO benefit-to-goal links (9646): operational records. |
+| pmo_workforce_plan | DELETE | PMO workforce plan rows by skill and period (11621): operational records. |
+| pmo_reprioritization_decision | DELETE | PMO dynamic reprioritization decisions (11621): operational records. |
 | pmo_stage_gate_definitions | KEEP | PMO stage gate definitions (9795): governance configuration. |
 | pmo_stage_gate_decisions | KEEP | PMO stage gate decisions (9795): decision audit trail. |
 | pmo_maturity_levels | KEEP | PMO maturity ladder levels (9795): configuration. |
@@ -693,6 +696,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_wbs_dependencies | WBS dependencies between work packages. |
 | pmo_wbs_nodes | WBS work packages per site. |
 | pmo_schedule_runs | WBS schedule simulation runs (journal only). |
+| pmo_allocations | Dated allocations (migration 9669); they follow their site. |
+| pmo_allocation_simulations | Saved allocation simulations (migration 9669); they follow their region. |
+| pmo_allocation_simulation_items | The proposals of a saved allocation simulation (migration 9669); they follow their simulation. |
+| pmo_qualification_exemptions | Approved qualification waivers (migration 9669); they follow their person. |
 | change_requests | Change Control. |
 | rf_design_records | RF & Design register. |
 | acquisition_candidates | Acquisition register. |
