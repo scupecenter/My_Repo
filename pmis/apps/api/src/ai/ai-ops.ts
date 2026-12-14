@@ -25,8 +25,8 @@ export interface OpsPlan {
 const TRIGGERS: [string, string[]][] = [
   ["schedule_daily", ["daily", "every day", "يوميا", "كل يوم"]],
   ["schedule_weekly", ["weekly", "every week", "أسبوعيا", "كل أسبوع"]],
-  ["on_event", ["when", "whenever", "on creation", "عند", "عندما"]],
   ["on_threshold", ["exceeds", "above", "overdue", "يتجاوز", "متأخر"]],
+  ["on_event", ["when", "whenever", "on creation", "عند", "عندما"]],
 ];
 const ACTIONS: [string, string[], boolean][] = [
   ["create_record", ["create", "add record", "إنشاء", "أنشئ"], false],
