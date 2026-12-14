@@ -1,18 +1,26 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.12222
+  version: 0.15.12223
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - PMI/PRINCE2 report Ask context (2026-12-14, topic 9, no migration): `POST /ask/pmi-report-context` builds a sourced, proposal-only context over an exception/checkpoint/highlight report assembled in the Report Center — dedupe key, lineage and decision/tolerance/stage references carried, mismatched decision or unsourced claim refused, gated by the one Ask switch and dashboard view scope, same context on wide/mobile/connect/field. Ask never issues, approves or re-sends the report. Additive, no new permission key.
+    - 0.15.9940 (2026-12-14, migration 9940, mirror `db/sql/9940_settings_registry_ai_reader.sql`): the ONE Ask entry, panel and shortcut, unified with the Ask experience on main (9939), plus the ai.reader settings-registry declaration renumbered from the colliding 9659 (taken on main by the Connect registry keys). Wide screens: a fixed header entry with a contextual panel, never a floating button over tables, forms or maps; mobile, Connect and field: a restricted navigation entry (bottom tab bar, or the menu drawer while no tab bar shows) with a bottom panel. `ask.features.experience.visibility` (Settings > Ask, the single Ask settings set) holds show/hide, header position (header_start|header_end), panel size (sm|md|lg), the one shortcut (ctrl+shift+k|ctrl+.|ctrl+/|alt+a|none, default ctrl+shift+k) and excluded_surfaces (subset of tables|forms|maps|connect|field|reports|settings|records|centres), validated in admin_set_ask_features and governing the header entry, navigation entry, contextual bar, command palette, record entry, panel and shortcut alike; `ai.config.ask` holds model tuning only and refuses a visibility key. The entry also requires the caller's ai view role permission inside their membership (region) scope. `GET /ai/ask/availability` (`getAiAskAvailability`) answers 200 `{available}` whether or not the independent Ask module is present; while absent no Ask entry is shown. There is no parallel answer door: questions run through the one Ask panel and `POST /ask` with context, history and Connect threads. Additive.
+    - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
+    - 0.15.9937 (2026-12-12): AI Ask settings (migration 9937, mirror `db/sql/9937_ai_ask_settings.sql`): ai.config gains the ask object (max_records, question/answer lengths, require_citations, answer_language, allow_unanchored, scope_kinds, per_user_daily, temperature, system_prompt_extra), validated in admin_set_ai_config and enforced per call. Additive; ask stays off by default. The Connect Ask surface is a consumer of this one engine through `POST /ai/ask/connect-thread` (`postAiAskConnectThread`): it answers a queued Connect Ask thread through the ask engine and writes the answer through the surface's answer door with labelled citations; while that surface has not merged, or no record was read, it answers 200 `written: false` with a reason instead of failing. Governance (Master 8403-8407, every switch off by default): evaluation gate over versioned golden sets with recorded runs linked to ai_calls, borderline human-review queue and activation block on model/prompt/provider change; model registry entries and system-prompt versioning with diff/approve/rollback stamped on every call; usage/cost/latency analytics with alert thresholds and correction feedback feeding golden-set candidates; knowledge-source governance (owner, approval, review/expiry, stale/conflict, de-index, citation freshness); policy routing by feature/language/sensitivity/cost/latency with sensitive local-first, audited fallback reason and simulation. Capability switches for QC/automation/operations-manager/contracts/meetings/images/scheduling/finance/training/monitoring/writing (closed by default, enforced only while switched on; auto-publish, delete and financial approval refused outright) and an automation policy preview (POST /settings/ai/automation/simulate; simulate first, high-impact always human-approved, delete/financial denied). Sensitive data stays local even while routing is off; uploaded document images are sniffed against their declared type; the reader free-form search understands Arabic words.
+    - 0.15.9588 (2026-12-09): the free-form ask feature (BUILD-AI-01 lane D; migration 9588, mirror `db/sql/9588_ai_ask_feature.sql`; specs `docs/spec/ai-record-reader.md` and `docs/spec/ai-answer-citations.md`). The `ask` feature switch joins `ai.config` (default off like every feature) and `ai_calls` may name it; the question itself runs through the one Ask panel and `POST /ask` (anchored records, visible context, history, Connect threads) consuming the AI record reader through the one AiInterface — the "Ask about this record" button on every record page opens that panel with the record as its context. Every record is read as the caller through the reader (row security, masked fields omitted, hidden records never revealed), at most the record cap (`ai.reader.max_records`), and citations name only records actually read. The migration only widens the feature lists of 1661 (ai_cfg default, admin_set_ai_config, ai_call_begin, the ai_calls check) to include `ask`; no table, grant or permission change.
+    - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change. AI platform layer (AI-01/AI-02/AI-12/SYS/SEC, same migration): ai.reader.platform settings (hierarchy, multi-level emergency stop, classification/no-training/residency, citations, orchestrator/tool registry/semantic layer, drift/incidents, SEC controls; all off by default) behind GET/PUT /settings/ai/platform and POST /settings/ai/platform/simulate; list/open/aggregate also return citation and query_plan for every number.
     - 0.15.9949 (2026-12-14): offline conflict inbox completion (migration 9949, mirror `db/sql/9949_offline_conflict_inbox.sql`). Additive, off by default: `UiFieldPwa` gains optional `conflict_enabled`, `conflict_auto_merge`, `conflict_manual_fields`, `conflict_attachment_fields`, `conflict_keep_both`, `conflict_notify_owner`, `conflict_max_retries`, `conflict_backoff_base_seconds`, `conflict_backoff_cap_seconds` (Settings > Screens > Field mode). While `conflict_enabled` is off the Field queue offers no conflict resolution and nothing is overwritten; while on, per-field keep-mine/keep-server/merge rebases onto the current server version with the resolution audit and owner-notify flag in the queued edit. No new path, permission, role or grant.
+    - 0.15.11990 (2026-12-14, migration 11990, mirror `db/sql/11990_quality_ncr_capa.sql`): quality failure, NCR and CAPA effectiveness wired into the existing Quality register (record types qc/itp/snag/ncr; no parallel register or engine, PLC-022/078/132). Re-inspection of a failed approved QC/ITP record (`POST /registers/quality/records/{record_id}/reinspect`, 201, one open follow-up per failure event, 409 while pending or after a passed re-inspection) and bulk submit/approve/return through the per-record doors. New `POST /registers/quality/records/{record_id}/ncr` (201): the ONE non-conformance of a failed inspection (`<code>-NCR`, `linked_record` = failed code, `failure_event_key` idempotency key, severity/SLA due date/contractor carried; a repeat call answers the existing NCR). Root cause, corrective/preventive action, owner, evidence and effectiveness live on the NCR record (new Quality fields). New `POST /registers/quality/records/{record_id}/capa-close`: closure needs named evidence, a passed approved retest, an effectiveness check whose due date arrived and a reviewer independent of owner and raiser; a notification or an Ask answer never closes an NCR. A critical open NCR blocks acceptance/readiness approval for its site (409). Settings `ui.features.quality_capa` (`UiQualityCapa`: enabled, ncr_severities, sla_days, critical_blocks_acceptance, independent_reviewer, effectiveness_days, recheck_required). `RegisterRecord.allowed_actions` gains `reinspect`, `raise_ncr`, `close_capa`. Register transitions keep notifying holders; the same records read in reports, AI record reading and mobile through the register doors.
     - 0.15.9942 (2026-12-14): the Data quality trends settings key registered in the central registry (migration 9942, mirror `db/sql/9942_data_quality_trends_registry.sql`). Additive, no new path. `data_quality.trends` (seeded by migration 10521, which replays before 9639 creates `settings_registry`, so the declaration lives here after 9640) is declared once with its exact seed default (freshness off, 30 days, thresholds empty, warn at 80%, weekly summary, notify off, 365-day snapshot retention), global scope, owner door `admin_set_data_quality_trends`, its Data quality screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty. No default changes; admin-set values are untouched. No permission, role or grant change.
     - 0.15.10948 (2026-12-13): Site ESG and asset lifecycle (migration 10948, mirror `db/sql/10948_site_esg_asset_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`site.esg_asset`): site ESG assessments with CO2e and score, and asset lifecycle with warranty and maintenance due flags. New paths `GET`/`PUT /site-esg-asset/settings` (the pack settings; save needs `contract_lifecycle` edit plus `admin.settings` edit in SQL, a reason, and is audited), `GET /site-esg-asset` (settings plus assessments and assets; 404 `not_found` while the pack is off), `GET /site-esg-asset/esg` (the ESG picture, optional `period`), `GET /site-esg-asset/assets` (the warranty/maintenance picture) and `POST /site-esg-asset/{kind}` (kind `site_esg_assessment` or `asset_lifecycle`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships through its site; an unresolvable site reference is visible only to a System Admin. Settings are edited in Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle, and the records are shown and added on the contract lifecycle page.
     - 0.15.9927 (2026-12-12): Construction pack (migration 9927, mirror `db/sql/9927_construction_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`construction.pack`): delay recovery, claims, extension-of-time notices with deadlines, HSE safety with LTIFR, and final account with handover checklist. New paths `GET`/`PUT /construction/settings` (the pack settings; save needs `admin.settings` edit, a reason, and is audited), `GET /construction` (settings plus delay recovery, claims, EOT notices, HSE events and final accounts; 404 `not_found` while the pack is off), `GET /construction/deadlines` (overdue notices, responses, recovery and HSE actions, final accounts due, LTIFR against target) and `POST /construction/{kind}` (kind `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Settings are edited in Settings > Screens > Contract lifecycle > Construction pack. Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin.
     - 0.15.9636 (2026-12-11, PMO-12): the contract lifecycle (migration 9636, mirror `db/sql/9636_pmo_contract_lifecycle.sql`). Additive. `ui.features` gains the section `contract_lifecycle` (`UiContractLifecycle`: enabled, expiry and renewal warning days, the critical window, the default currency, the amendment approval levels, reason required; Settings > Screens > Contract lifecycle — while `enabled` is off every contract lifecycle door answers 403 `module_forbidden`) (PMO type owned solely by #3865; no copy here). A stored value without a section takes the seed.
     - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
-    - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change. AI platform layer (AI-01/AI-02/AI-12/SYS/SEC, same migration): ai.reader.platform settings (hierarchy, multi-level emergency stop, classification/no-training/residency, citations, orchestrator/tool registry/semantic layer, drift/incidents, SEC controls; all off by default) behind GET/PUT /settings/ai/platform and POST /settings/ai/platform/simulate; list/open/aggregate also return citation and query_plan for every number.
     - 0.15.9940 (2026-12-14): the data quality settings keys (`data_quality.trends` from migration 10521, `data_quality.anomaly` from migration 10522) registered in the central registry (migration 9940, mirror `db/sql/9940_data_quality_registry_guard.sql`), so the completeness check stays empty. Additive, both switches stay off by default, no route or shape change.
     - 0.15.9939 (2026-12-14): Ask complete (migration 9939, mirror `db/sql/9939_ask_complete.sql`; Master 8447-8653, carrier #1986). Additive. One Ask experience clearly present on every suitable surface (header button and anchored panel, command palette Ctrl/Cmd+K, Ctrl/Cmd+Shift+K direct, contextual bar on Connect/reports/records/tables/centres, one mobile entry with bottom sheet), governed by the single ask.features settings set including per-surface experience visibility (all on by default once Ask is on). POST /ask accepts a visible context envelope (surface/screen/entity/selection/filters/period/locale), multi-turn history and state, and returns one answer bundle: narrative, table, chart, query/operation plan, preview, quick actions, follow-ups, context, state, and clarification options when the question is ambiguous (nothing executes before clarification). Writing (draft/rewrite/summarize/translate, always a human-reviewed draft) and voice (editable transcript in, read-aloud out) are extensions off by default; answer feedback is audited. The one integration point stays AskService.answerQuestion/answerConnectThread behind the one AiInterface; no parallel answer path and no second Ask settings set. Ask itself stays off by default.
+    - 0.15.9648 (2026-12-11): PMO-06, the hierarchical WBS with what-if and resource-levelled scheduling (migration 9648, mirror `db/sql/9648_pmo_wbs_scheduling.sql`; spec `docs/specs/pmo-06-wbs-scheduling.md`). Additive. The interface features setting gains the section `pmo_wbs` (`enabled`, default false; `levelling_enabled`, default true; `near_days`, default 5; `max_moves`, default 20; `horizon_weeks`, default 12); while it is off every `/pmo-wbs/*` route answers 404. `GET /pmo-wbs/{site_id}/wbs`, `POST`/`PUT`/`DELETE /pmo-wbs/{site_id}/wbs/nodes`, `POST`/`DELETE /pmo-wbs/{site_id}/wbs/dependencies` keep the tree of work packages per site (levels, durations in working days on the default work calendar, effort, skill, optional milestone link) and its FS/SS/FF/SF dependencies with lag; `GET /pmo-wbs/{site_id}/cpm` runs the critical-path pass against the approved baseline version in force (the writer of #3179/#2958). `POST /pmo-wbs/{site_id}/simulate` applies the same three adjustment kinds as the what-if engine (`supply_delay`, `shift`, `extra_crew`) at WBS granularity, or the adjustments of a saved what-if scenario, and re-runs the path; the run itself is stored as a journal row and the plan is never written. `POST /pmo-wbs/{site_id}/level` previews the weekly demand per skill against the capacity plan (0666) with suggested moves only; nothing is applied. Reads need `view` on the dashboard module (caller's regions); saving and hiding need the existing `overrides.reassign` grant. Audit `pmo_wbs_node_create`, `pmo_wbs_node_update`, `pmo_wbs_node_hide`, `pmo_wbs_dependency_create`, `pmo_wbs_dependency_update`, `pmo_wbs_dependency_hide`. No new permission key. The PMO type is a setting owned by PMO-13; nothing here gates on it.
+    - 0.15.9921 (2026-12-12): WBS structures (migration 9921, mirror `db/sql/9921_pmo_wbs_structures.sql`): dictionary, coding, work-package kinds, control accounts, OBS/CBS/RBS/WPS trees and RACI on the WBS; assignment notifications go through the central notify_emit engine (kind wbs_assignment, settings notify flags off by default); the workflow sequence, phases, gates, milestones and tasks are defined once in the `pmo.wbs.structures` settings (off by default, PUT on the structures settings path). Additive.
     - 0.15.11620 (2026-12-13, migration 11620, mirror `db/sql/11620_pmo_gate_assurance.sql`): gate assurance register (independent assurer, separation of duties, expiry), unified decision register for gate/waiver/reprioritization/investment decisions with rationale and evidence links, gate analytics and evidence-pack completeness; off-by-default `pmo.gate_assurance` settings. No new path.
     - 0.15.9795 (2026-12-11): PMO-03, stage gates + decision rights + maturity ladder (migration 9795, mirror `db/sql/9795_pmo_stage_gates.sql`; spec `docs/spec/pmo-stage-gates.md`). Additive. Five seeded gates (idea, business case, plan, execution, closure) with entry and exit evidence; one documented decision (`go`, `kill`, `hold`, `recycle`) per gate moves a project or a site, and the latest decision per gate is the state. Decision rights read the live PMO type setting `pmo.type` (starts controlling; the editor is PMO-13): System Admins always decide; a gate with an attached quorum policy is decided by its voters through the existing quorum engine (area `pmo_stage_gate`); under Strategic the portfolio gates stay with System Admins; under Supportive the linked goal owner decides, or a settings admin, and exit evidence is guidance; under Controlling a settings admin approves, compliance evidence is mandatory and a passed gate is locked; under Directive a settings admin decides and manages directly and may hold or recycle a passed gate to reopen it. Quorum votes are scoped to the gate (`quorum_subject_id`), and a recorded decision is delivered through the unified notification engine to the System Admins, the linked goal owner and the attached quorum voters, except the decider. Decisions may link an existing goal (OKRs, 4245) and the state carries its health. Maturity ladder 1-5 with an editable target (default 3). `GET /pmo/stage-gates/settings` and `PUT /pmo/stage-gates/settings/maturity` (settings edit, reason, step-up, If-Match, audited `pmo_maturity_update`), `POST /pmo/stage-gates/definitions`, `GET /pmo/stage-gates/state`, `POST/GET /pmo/stage-gates/decisions`, `GET /pmo/stage-gates/decision-rights`, `GET /pmo/stage-gates/maturity`, `POST /pmo/stage-gates/maturity/assessments`. No new permission key, role or grant.
     - 0.15.9612 (2026-12-12): PMO-02, demand intake, weighted scoring, funding decisions and funding scenarios (migration 9612, mirror `db/sql/9612_pmo_demand_intake_scoring.sql`). Additive. Tables `pmo_demands`, `pmo_demand_scores`, `pmo_funding_scenarios` (RLS, no policy; SECURITY DEFINER doors, owner pmis_definer). Any signed-in user submits a project demand for a site (`POST /pmo-demands`, code `PMO-D-0001` and up) and withdraws an own demand while submitted or scored; the full list needs `admin.settings` view, `mine=1` lists the caller's own. Scoring and deciding are System Admin doors (step-up, reason, If-Match, audited): one score of 0 to 5 per criterion in force, weights from settings adding to 100, the weighted total stored with the weight in force; accept needs a score and funding within the requested amount and the cumulative funding ceiling when one is set, the requester never decides an own demand, and the requester is notified. Funding scenarios are named what-if levels whose allocation is computed on read (accepted = committed, then scored demands in total-score order until the level runs out; a scenario never moves money). Settings `GET`/`PUT /settings/pmo-demand` (key `pmo.demand`: scoring criteria and weights, funding ceiling). CG-07: the PMO type is read live from the `pmo.type` setting (PMO-13) whenever that row exists and a save carrying a different type is refused; the type gates nothing, every feature and setting stays available under every type. Accepting a demand creates no project here: the demand links an existing site, and the project object with the demand-to-project conversion belongs to the foundation and pipeline bundles.
@@ -158,6 +166,7 @@ info:
     - 0.15.4085 (2026-12-03): inbound integrations, extensions (migration 4085, mirror `db/sql/4085_inbound_extensions.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive. A source can stage a change to an existing record found by a match field (`POST .../sources/{id}/mode`, `GET .../sources/{id}/proposals`, `POST .../proposals/{id}/decide`); a person applies or declines it. User (by e-mail) and external team (by name) fields can be mapped. Overview items gain mode, match_field and pending_proposals.
     - 0.15.2000 (2026-12-02): overdue notifications for the date alert (m048, migration 2000, mirror `db/sql/2000_alert_date_overdue.sql`). Additive. `date_approaching` takes one more optional param `overdue_days` 0..365 (default 0, saved rules unchanged): the rule also fires for current approved records whose date passed up to that many days ago, once per record and date, and `{{days}}` is negative for them (422 `invalid` at `/params/overdue_days`). No new kind, table, grant or role.
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
+    - 0.15.2520 (2026-12-02): Voice notes (migration 2520, mirror `db/sql/2520_voice_notes.sql`; spec `docs/plans/specs/voice-notes.md`). Additive, default OFF. A short audio recording on a site, a task or a snag, stored in the existing encrypted store with the virus scan; an optional transcript typed by a person; no external service. New paths `/voice-notes` (config, list, add, audio, transcript, withdraw) and `/admin/voice-notes/purge`.
     - 0.15.3230 (2026-12-02): N-140 "Ask" stage C, the anomaly digest (migration 3230, mirror `db/sql/3230_ask_stage_c.sql`). Additive. `POST /ask` (`askAsk`) gains the engine `digest` and its answer the `digest` object (`AskDigest`): the scheduled alert-rules results of the last 7 days grouped per rule title, the caller's own notifications only (`ask_alert_digest(days)`), plus the current flags from the anomaly engine's own output; fixed phrasing renders the rows, never a model. No table, grant or permission change.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
@@ -804,12 +813,13 @@ tags:
   - name: workflow
     description: Versioned workflow definition and site migration (ADR 0010).
   - name: pmo
-    description: PMO stage gates, decision rights and the maturity ladder (PMO-03, migration 9795).
+    description: "PMO stage gates, decision rights and the maturity ladder (PMO-03, migration 9795); PMO demand intake, scoring, funding decisions and funding scenarios (PMO-02, 0.15.9612)."
   - name: audit
     description: Read-only Audit Log (ADR 0006). Append-only hash chain; `GET /audit-log/integrity` verifies it.
   - name: mailbox
     description: "M5 (migration 2200): the per-employee company mailbox and shared inboxes; the section sits behind the `mail.module` switch and the `mail.self` key."
   - name: integrations
+    description: External integrations and their settings.
   - name: settings
     description: |
       Read access to settings, SLA rules, weight sets, calendars and task definitions. Writes in 0.2, structural freeze, DLP months, idle-task alert, notification policy (0.2.5), log retention (0.2.5), SLA rule sets and weight sets (0.2.6, draft then publish).
@@ -872,16 +882,482 @@ tags:
     description: "Read-only System/Error Log, separate from the Audit Log."
   - name: dashboard
     description: "Dashboard KPIs (P3 shapes, refined against the legacy dashboard)."
+  - name: voice
+    description: "Voice notes: short audio recordings on a site, a task or a snag (0.15.2520). Off by default."
   - name: project-status
     description: "Project Status with the weight-set version, and weekly snapshots."
   - name: record-templates
     description: "Personal templates of register records: saved field values that fill a new form (0.15.621)."
   - name: saved-views
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
-  - name: pmo
-    description: "PMO demand intake, scoring, funding decisions and funding scenarios (PMO-02, 0.15.9612)."
+
+  - name: AI
+    description: "AI assistance doors (draft, summarize, search, data quality) behind the AI settings switches."
+  - name: Fleet
+    description: Field-trip (fleet) status and escalation doors.
+  - name: Settings
+    description: "Settings doors grouped under the capitalised tag (masked fields, AI settings); see also the settings tag."
+  - name: contract-lifecycle
+    description: Construction contract lifecycle, deadlines and its settings.
+  - name: finance
+    description: Finance hub controls.
+  - name: integration
+    description: Integration links, runs and journal.
+  - name: knowledge-base
+    description: Knowledge-base articles, files, revisions and status.
+  - name: media
+    description: Media and media-geo settings.
+  - name: media-annotations
+    description: Media annotations and their decisions.
+  - name: presence
+    description: Editing presence (who is editing what).
+  - name: reports
+    description: Report Center and BI datasets, dictionary and OData doors.
+  - name: wiki
+    description: Wiki pages.
 
 paths:
+  /pmo-wbs/{site_id}/structures/settings:
+    get:
+      tags: [settings]
+      operationId: pmoWbsStructuresSettings
+      summary: WBS structures settings
+      x-db-path: pmo_wbs_structures_settings_state
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: pmoWbsStructuresSettingsSave
+      summary: Save WBS structures settings (audited)
+      x-db-path: admin_set_pmo_wbs_structures_settings
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/{site_id}/structures:
+    get:
+      tags: [settings]
+      operationId: pmoWbsStructures
+      summary: OBS/CBS/RBS/WPS structures and control accounts of one site
+      x-db-path: pmo_structure_nodes_json
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/{site_id}/dictionary:
+    get:
+      tags: [settings]
+      operationId: pmoWbsDictionary
+      summary: The WBS dictionary of one site with RACI
+      x-db-path: pmo_wbs_dictionary_json
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/{site_id}/control-accounts:
+    post:
+      tags: [settings]
+      operationId: pmoControlAccountSave
+      summary: Save a control account (audited)
+      x-db-path: pmo_control_account_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/{site_id}/structures/nodes:
+    post:
+      tags: [settings]
+      operationId: pmoWbsStructureNodeSave
+      summary: Save an OBS/CBS/RBS/WPS structure node (audited)
+      x-db-path: pmo_structure_node_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/{site_id}/wbs/nodes/{node_id}/structure:
+    put:
+      tags: [settings]
+      operationId: pmoWbsNodeStructureSave
+      summary: Save the dictionary and structure assignment of one WBS node (audited)
+      x-db-path: pmo_wbs_node_structure_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: node_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/{site_id}/coding/next:
+    get:
+      tags: [settings]
+      operationId: pmoWbsCodingNext
+      summary: The next WBS child code by the coding settings
+      x-db-path: pmo_wbs_coding_next
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: parent_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/{site_id}/wbs:
+    get:
+      tags: [dashboard]
+      operationId: pmoWbsTree
+      summary: The WBS tree of one site, with its dependencies
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+        The live nodes with their level in the tree and the baseline date of the milestone they name, the live dependencies, and the approved
+        baseline version in force. Needs `view` on the dashboard module (caller's regions).
+      x-db-path: pmo_wbs_nodes_json
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The tree.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsTree'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-wbs/{site_id}/wbs/nodes:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsNodeCreate
+      summary: Add a WBS node (audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+        otherwise). The finish is derived from the start plus the duration in working days on the default work calendar. Audit `pmo_wbs_node_create`.
+      x-db-path: pmo_wbs_node_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsNodeWrite'}
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsNodeSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/{site_id}/wbs/nodes/{node_id}:
+    put:
+      tags: [dashboard]
+      operationId: pmoWbsNodeUpdate
+      summary: Update a WBS node (version required, audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+        (403 `action_forbidden` otherwise). `version` is required: send the version you read (422 `validation_failed` `required` without it, 409
+        `conflict` on a stale one). Audit `pmo_wbs_node_update`.
+      x-db-path: pmo_wbs_node_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: node_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsNodeWrite'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsNodeSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [dashboard]
+      operationId: pmoWbsNodeHide
+      summary: Hide a WBS node (audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+        (403 `action_forbidden` otherwise). The node is hidden, never deleted; refused while it has live children or live dependencies (409
+        `invalid_transition`). Audit `pmo_wbs_node_hide`.
+      x-db-path: pmo_wbs_node_hide
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: node_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /pmo-wbs/{site_id}/wbs/dependencies:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsDependencySave
+      summary: Add or update a WBS dependency (audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+        otherwise). A dependency that closes a cycle is refused (422 `validation_failed`). Audit `pmo_wbs_dependency_create` / `pmo_wbs_dependency_update`.
+      x-db-path: pmo_wbs_dependency_save
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsDependencyWrite'}
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsDependencySaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/{site_id}/wbs/dependencies/{dependency_id}:
+    delete:
+      tags: [dashboard]
+      operationId: pmoWbsDependencyHide
+      summary: Hide a WBS dependency (audited)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown dependency. Needs the existing `overrides.reassign`
+        grant (403 `action_forbidden` otherwise). The dependency is hidden, never deleted. Audit `pmo_wbs_dependency_hide`.
+      x-db-path: pmo_wbs_dependency_hide
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: dependency_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-wbs/{site_id}/cpm:
+    get:
+      tags: [dashboard]
+      operationId: pmoWbsCpm
+      summary: The critical path of one site's WBS
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+        The forward and backward pass over the live nodes and dependencies, in working days on the default work calendar, against the approved
+        baseline version in force (or `baseline_version`). Needs `view` on the dashboard module (caller's regions).
+      x-db-path: pmo_wbs_cpm
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: baseline_version, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The path.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsCpm'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-wbs/{site_id}/simulate:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsSimulate
+      summary: Simulate the WBS schedule with adjustments (computes, never stores the plan)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Computes, without writing the plan, the effect of the given
+        `adjustments` (at most 20: `supply_delay`, `shift`, `extra_crew`, the same kinds as the what-if engine) on the WBS dates and the critical
+        path, against the approved baseline version in force (or `baseline_version_id`); `scenario_id` reads the adjustments of a saved what-if
+        scenario instead. The run itself is stored as a journal row. Needs `view` on the dashboard module (caller's regions). Rate limited per
+        user (429 `rate_limited`).
+      x-db-path: pmo_wbs_simulate
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsSimulateRequest'}
+      responses:
+        '200':
+          description: The simulation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsSimulateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+  /pmo-wbs/{site_id}/level:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsLevel
+      summary: The resource-levelled schedule preview with suggested moves (suggests only)
+      description: |
+        0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. The weekly demand per skill from the critical-path dates against
+        the capacity plan, with the moves that would bring overloaded weeks back inside capacity. The moves are suggestions only: nothing is
+        applied, the person moves a node through the normal WBS save. Needs `view` on the dashboard module (caller's regions). Rate limited per
+        user (429 `rate_limited`).
+      x-db-path: pmo_wbs_level_preview
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWbsLevelRequest'}
+      responses:
+        '200':
+          description: The preview and the suggested moves.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWbsLevel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+  /pmo-wbs/{site_id}/plc/task-context-preview:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsPlcTaskContextPreview
+      summary: Preview the PLC context a task inherits from its origin (PLC-031, computes only)
+      description: |
+        PLC-031 on carrier #3873. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's
+        regions (the permission-filtered site tree read runs first). Resolves the project/stage/WBS-package context inherited from the task
+        origin (stage, WBS package, template, milestone or gate condition); a cross-project origin or package is refused and an explicit
+        stage/package that disagrees with the origin stops the save naming both values. Writes nothing. Rate limited per user
+        (429 `rate_limited`). No new permission key.
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PlcTaskContextPreviewRequest'}
+      responses:
+        '200':
+          description: The inherited context.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlcTaskContextPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+  /pmo-wbs/{site_id}/plc/sequence-preview:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsPlcSequencePreview
+      summary: Preview a PLC Sequence with critical path and float (PLC-034/035/036, computes only)
+      description: |
+        PLC-034/035/036 on carrier #3873. 404 while the interface feature `pmo_wbs` is off (the permission-filtered site tree read runs
+        first). Validates FS/SS/FF/SF links with lag/lead, the work calendar and timezone, date constraints and per-node stage attribution
+        across stages; cycles are refused and isolated, unreachable and ownerless nodes are reported before approval/publishing. Returns
+        the critical path with total float and the stated critical reason. Writes nothing: the plan is written only through the existing
+        dependency save. Rate limited per user (429 `rate_limited`). No new permission key.
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PlcSequencePreviewRequest'}
+      responses:
+        '200':
+          description: The publishability report and critical path.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlcSequencePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
   /entity-kinds:
     get:
       tags: [settings]
@@ -20598,6 +21074,125 @@ paths:
         '200': { description: The calls., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiCallRow' } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/test:
+    post:
+      operationId: testAiConnection
+      summary: Test one saved AI provider connection (local server or paid provider)
+      description: Admin and step-up. A fixed ping with no workspace data, using the saved endpoint, default model and sealed key. The external lock still applies. Wire style is detected from the endpoint host (Anthropic, Azure OpenAI, or chat-completions compatible).
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider], properties: { provider: { type: string, enum: [local, external] } } } } } }
+      responses:
+        '201': { description: Connection OK., content: { application/json: { schema: { type: object, required: [ok, provider, style, model, ms], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, style: { type: string, enum: [openai_compatible, anthropic, azure_openai] }, model: { type: string }, ms: { type: integer } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/analytics:
+    get:
+      operationId: getAiAnalytics
+      summary: AI usage analytics over the ai_calls audit (admin, governance.analytics)
+      description: Off by default; 403 while governance.analytics is off. Aggregates the day's audit rows by the configured group_by (feature/provider/model/status/user) with success rates, byte and estimated-token totals, estimated cost from registry entries, average/p95 latency and threshold alerts (error rate, daily cost, latency p95; 0 = off).
+      tags: [Settings]
+      parameters:
+        - name: day
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200': { description: The analytics., content: { application/json: { schema: { type: object, required: [group_by, total, buckets], properties: { group_by: { type: string }, total: { type: integer }, buckets: { type: array, items: { type: object, properties: { key: { type: string }, calls: { type: integer }, ok: { type: integer }, errors: { type: integer }, success_rate: { type: number }, request_bytes: { type: integer }, response_bytes: { type: integer }, est_input_tokens: { type: integer }, est_output_tokens: { type: integer }, est_cost: { type: number }, avg_latency_ms: { type: [number, 'null'] }, p95_latency_ms: { type: [number, 'null'] } } } }, est_cost: { type: number }, alerts: { type: array, items: { type: object, properties: { kind: { type: string, enum: [error_rate, daily_cost, latency_p95] }, threshold: { type: number }, value: { type: number } } } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/eval:
+    post:
+      operationId: runAiEval
+      summary: Run AI evaluation golden cases through the configured model (admin, governance.evaluation)
+      description: Off by default; 403 while governance.evaluation is off. Runs a versioned golden set (set_id; Arabic telecom Q&A, citations, refusal, RLS-leak, masking categories) or ad-hoc cases through the normal door, optionally against a candidate provider/model before activation. The run is recorded (ai_eval_runs) with each case linked to its ai_calls row; borderline failures queue for human review; block_on_fail turns a non-borderline failed gate into 422, and gate_on_change blocks activating a model/prompt/provider change without a passing run for that candidate fingerprint.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { set_id: { type: string }, candidate: { type: object, required: [provider, model], properties: { provider: { type: string, enum: [local, external] }, model: { type: string } } }, cases: { type: array, minItems: 1, maxItems: 100, items: { type: object, required: [id, feature, prompt, expect], properties: { id: { type: string }, feature: { type: string }, prompt: { type: string }, expect: { type: object, properties: { contains: { type: array, items: { type: string } }, not_contains: { type: array, items: { type: string } }, min_chars: { type: integer }, max_chars: { type: integer } } } } } } } } } } }
+      responses:
+        '200': { description: The gate and per-case results., content: { application/json: { schema: { type: object, required: [total, passed, pass_rate, min_pass_rate, gate, results], properties: { total: { type: integer }, passed: { type: integer }, pass_rate: { type: number }, min_pass_rate: { type: number }, gate: { type: string, enum: [pass, fail, disabled] }, borderline: { type: boolean }, run_id: { type: string, format: uuid }, fingerprint: { type: string }, set_id: { type: [string, 'null'] }, set_version: { type: [string, 'null'] }, review_queued: { type: integer }, by_category: { type: array, items: { type: object, properties: { category: { type: string }, total: { type: integer }, passed: { type: integer }, pass_rate: { type: number } } } }, results: { type: array, items: { type: object, properties: { id: { type: string }, category: { type: string }, pass: { type: boolean }, failures: { type: array, items: { type: string } }, call_id: { type: [string, 'null'], format: uuid } } } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/eval/reviews:
+    get:
+      operationId: getAiEvalReviews
+      summary: Borderline AI evaluation human-review queue (admin)
+      description: Recorded borderline evaluation failures awaiting a human decision, newest first, each linked to its run and ai_calls row.
+      tags: [Settings]
+      responses:
+        '200': { description: The queue., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/eval/reviews/{id}/decision:
+    post:
+      operationId: decideAiEvalReview
+      summary: Decide one borderline AI evaluation case (admin, step-up, audited)
+      tags: [Settings]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [decision, reason], properties: { decision: { type: string, enum: [approved, rejected] }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Decided., content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid }, status: { type: string }, case_id: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/knowledge:
+    get:
+      operationId: getAiKnowledgeStatus
+      summary: AI knowledge-source governance status (admin, governance.knowledge)
+      description: Off by default; 403 while governance.knowledge is off. Each source with its lifecycle state (approved, draft, stale, expired, revoked, conflict), stale/conflict detection and the de-indexed kinds.
+      tags: [Settings]
+      responses:
+        '200': { description: The status., content: { application/json: { schema: { type: object, required: [sources, conflicts, deindexed_kinds], properties: { sources: { type: array, items: { type: object } }, conflicts: { type: array, items: { type: object } }, deindexed_kinds: { type: array, items: { type: string } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/feedback/candidates:
+    get:
+      operationId: getAiFeedbackCandidates
+      summary: Correction feedback as draft golden cases (admin, governance.feedback)
+      description: Down-rated answers with a correction inside the retention window, shaped as draft evaluation cases for the golden sets.
+      tags: [Settings]
+      responses:
+        '200': { description: The draft cases., content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/routing/simulate:
+    post:
+      operationId: simulateAiRouting
+      summary: Simulate the AI policy-routing decision without calling a model (admin)
+      description: First matching rule by feature, language and sensitivity; cost/latency budget demotion from registry entries; sensitive work stays local while sensitive_local_only is on. Returns the provider order and the reason that would be stamped on ai_calls.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [feature], properties: { feature: { type: string }, language: { type: string, enum: [ar, en] }, sensitivity: { type: string, enum: [public, internal, sensitive] }, prompt: { type: string, maxLength: 4000 } } } } } }
+      responses:
+        '200': { description: The decision., content: { application/json: { schema: { type: object, required: [order, reason], properties: { order: { type: array, items: { type: string, enum: [local, external] } }, reason: { type: string }, rule_id: { type: [string, 'null'] }, language: { type: string }, sensitivity: { type: string }, external_allowed: { type: boolean } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/automation/simulate:
+    post:
+      operationId: simulateAiAutomation
+      summary: Preview the AI automation / operations-manager decision for one action kind (admin)
+      description: 'Delete and financial actions are denied at every mode; high-impact actions (data write, external send, publish) always wait for human approval; simulate mode executes nothing. Governance automation section of ai.config (9937), off by default.'
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [action], properties: { action: { type: string, enum: [read, draft, task_create, data_write, external_send, publish, delete, financial] } } } } } }
+      responses:
+        '200': { description: The decision., content: { application/json: { schema: { type: object, required: [decision, reason], properties: { decision: { type: string, enum: [simulate, approve, allow, deny] }, reason: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/prompt-diff:
+    post:
+      operationId: diffAiPromptVersions
+      summary: Diff two system-prompt versions for approve/rollback review (admin)
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [from, to], properties: { from: { type: string }, to: { type: string } } } } } }
+      responses:
+        '200': { description: The line diff., content: { application/json: { schema: { type: object, required: [from, to, added, removed, unchanged], properties: { from: { type: string }, to: { type: string }, added: { type: array, items: { type: string } }, removed: { type: array, items: { type: string } }, unchanged: { type: integer } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/draft-text:
     post:
       operationId: postAiDraftText
@@ -20749,6 +21344,74 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
         '200': { description: 'Gate, plan, drift, incident and status.', content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ask/pmi-report-context:
+    post:
+      tags: [ask]
+      operationId: pmiReportAskContext
+      summary: PMI/PRINCE2 report Ask context (topic 9)
+      description: Sourced, proposal-only context over an exception/checkpoint/highlight report; decision reference must match the report's own, unsourced claims are refused. Gated by the one Ask switch and dashboard view scope.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: 'Context with claims, lineage and suggested questions.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /ask/initiation-proposal:
+    post:
+      tags: [ask]
+      operationId: initiationProposal
+      summary: Project-initiation assistant proposal decision (12114)
+      description: Draft-only proposals in the initiation topics (business case, document, plan, task, milestone, workflow, WBS, sequence, risk, resource, quality, communications, finance, contracts, stakeholder, steering committee) with correct place, attributes, relations, owner, dates, dependencies, evidence, Diff/preview, sources and copied-vs-inferred separation. Propose/review/edit/approve/reject/undo under the role+permission matrix (server-derived dashboard grants/roles); official entry only on approval, through the record owner; idempotency and audit enforced; Ask never commits, sends, activates or changes evidence. Settings ask.features.initiation, off by default.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: 'Decision with next status, preview and (on approval) the record-owner entry instruction.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ask/supporting-draft:
+    post:
+      tags: [ask]
+      operationId: supportingDraft
+      summary: Fully Supporting Ask draft preview for any suitable surface (INIT-07)
+      description: One clear Ask in initiation/projects/tasks/milestones/workflow/WBS/sequence/risks/resources/quality/finance/contracts/documents/reports/tables/Dashboard/PMO/Connect/mobile, explanation-only in Settings (no draft there). Analysis and Draft creation only inside the requester permissions/membership/scope (server-derived dashboard regions); place, values, attributes, relations, owner, dates, dependencies, sources and Diff for Review. Approve only by an authorised human other than the creator, through the owning door; AI never approves, sends, activates or changes evidence.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Draft-only preview with placement and review state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/ask/availability:
+    get:
+      operationId: getAiAskAvailability
+      summary: Whether the independent Ask module is present in this installation (0.15.9940)
+      description: 'The one Ask entry gate: answers 200 {available} in both cases, never 503 for absence. While available is false the one Ask entry (header, mobile/Connect/field navigation, contextual bar, command palette, or Ask about this record) is not shown, so a shown entry never fails with the delegation 503. Needs a signed-in caller.'
+      tags: [AI]
+      responses:
+        '200': { description: 'Whether the Ask module is present.', content: { application/json: { schema: { type: object, required: [available], properties: { available: { type: boolean } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /ai/ask/connect-thread:
+    post:
+      operationId: postAiAskConnectThread
+      summary: Answer a queued Connect Ask thread through the one AI engine (0.15.9937)
+      description: 'The Connect Ask surface is a consumer of the one Ask answer path: the question is answered exactly as POST /ask (read as the caller, citations verified, audited, ask switch and settings enforced) and the answer is written through the surface answer door (ask_answer_write) with labelled citations. Guarded: while the Connect Ask surface has not merged the answer is 200 written false reason connect_ask_surface_not_merged, and an answer built on no record read is never written (written false reason no_citations, the door refuses citation-less answers by design); the queued question itself is never failed by this bridge. Needs the ai view right and a mode that is not off.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [thread_id, question], properties: { thread_id: { type: string, format: uuid }, question: { type: string, minLength: 1, maxLength: 2000 } } } } } }
+      responses:
+        '200': { description: 'Whether the answer was written into the Connect Ask thread; written false carries the reason (no_citations or connect_ask_surface_not_merged) and written true carries the answer message id.', content: { application/json: { schema: { type: object, required: [written], properties: { written: { type: boolean }, reason: { type: string, enum: [no_citations, connect_ask_surface_not_merged] }, id: { type: string, format: uuid } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/feedback:
+    post:
+      operationId: postAiFeedback
+      summary: Rate one of the caller's own AI calls (governance.feedback)
+      description: Off by default; 403 while governance.feedback is off. One up/down rating per user per call, with an optional correction; a negative rating needs a reason while require_reason_for_negative is on. Corrections feed golden-set candidates (GET /settings/ai/feedback/candidates) inside the retention window.
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [call_id, rating], properties: { call_id: { type: string, format: uuid }, rating: { type: string, enum: [up, down] }, reason: { type: string, maxLength: 1000 }, correction: { type: string, maxLength: 2000 } } } } } }
+      responses:
+        '200': { description: 'Saved, with the feedback summary.', content: { application/json: { schema: { type: object, required: [ok, summary], properties: { ok: { type: boolean }, summary: { type: object, properties: { total: { type: integer }, up: { type: integer }, down: { type: integer }, positive_rate: { type: [number, 'null'] }, enough: { type: boolean } } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -31296,6 +31959,180 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/quality/records/{record_id}/reinspect:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: reinspectQualityRecord
+      summary: Re-inspect a failed Quality inspection (0.15.11990)
+      description: |
+        Creates a new Quality record for an approved QC or ITP record whose result is Fail or Rejected: same type, site and party; stage, activity, point type,
+        description, severity and team copied; result Pending; `linked_record` = the failed record code; code `<old>-R<n>`; `failure_event_key` names the event.
+        The normal create door applies (rights, region, field rules, L1/L2 route, notifications). 409 while an earlier re-inspection is Pending or after one passed; 422 otherwise.
+      responses:
+        '201': {description: 'The new record, in entry.', headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterRecord'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/records/{record_id}/ncr:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: raiseQualityNcr
+      summary: Raise the one non-conformance of a failed inspection (0.15.11990)
+      description: |
+        Creates the Quality `ncr` record of a failed approved QC/ITP inspection when its severity opens an NCR under `ui.features.quality_capa`:
+        code `<code>-NCR`, `linked_record` and `failure_event_key` name the failure event, severity, description, stage, activity, contractor and the SLA due date are carried.
+        Idempotent: a repeat call answers the existing NCR of the same failure event instead of duplicating it. 422 when the record is not a failed approved
+        inspection or its severity does not open an NCR.
+      responses:
+        '201': {description: The non-conformance record (new or the existing one of this failure event)., headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterRecord'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/records/{record_id}/capa-close:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: closeQualityCapa
+      summary: Verify and close the corrective action of an NCR (0.15.11990)
+      description: |
+        The caller is the reviewer. Closure needs named evidence on the NCR record, a passed approved re-inspection of the failed record, an effectiveness
+        check whose due date has arrived, and a reviewer independent of the action owner and the raiser (settings may relax independence/recheck).
+        Sets `ncr_status` Verified with the closure date. A notification or an Ask answer never closes an NCR. 409 when already closed; 422 naming each missing piece.
+      responses:
+        '200': {description: The closed non-conformance record., headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterRecord'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/initiation-assessment:
+    post:
+      tags: [registers]
+      operationId: assessInitiationQuality
+      summary: Initiation Quality/Acceptance assessment (INIT-05/PMI-02)
+      description: 'Preview only under the caller quality view scope: measurable criteria, QC checkpoints, NCR/CAPA path, role holders 318-320, acceptance gate, PMO dashboard row and triggers.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/ncr-report:
+    get:
+      tags: [registers]
+      operationId: qualityNcrReport
+      summary: NCR open/overdue/repeat report (PMI-02)
+      description: 'Region-scoped report with overdue and recurrence escalation per quality_capa settings.'
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/initiation-ai-draft:
+    post:
+      tags: [registers]
+      operationId: draftInitiationQualityAi
+      summary: Governed initiation quality AI draft (INIT-AI)
+      description: 'Draft only under the caller own permission and scope, enabled by quality_capa ai_draft_enabled. AI never closes an NCR, accepts, approves, submits or sends.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/initiation-ai-drafts:
+    post:
+      tags: [registers]
+      operationId: createInitiationQualityDraft
+      summary: Save a governed initiation quality AI draft (INIT-AI, 12223)
+      description: 'Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The saved draft with its lifecycle status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [registers]
+      operationId: listInitiationQualityDrafts
+      summary: List saved initiation quality AI drafts (12223)
+      parameters:
+      - {name: initiation_card_ref, in: query, required: false, schema: {type: string}}
+      - {name: status, in: query, required: false, schema: {type: string, enum: [draft, in_review, approved, rejected, undone]}}
+      responses:
+        '200': {description: 'Drafts visible to the caller (own, or review/approve scope).', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /registers/quality/initiation-ai-drafts/{id}:
+    get:
+      tags: [registers]
+      operationId: getInitiationQualityDraft
+      summary: One saved initiation quality AI draft (12223)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The draft., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /registers/quality/initiation-ai-drafts/{id}/transition:
+    post:
+      tags: [registers]
+      operationId: transitionInitiationQualityDraft
+      summary: Review, approve, reject or undo an initiation quality AI draft (12223)
+      description: 'Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [submit_review, approve, reject, undo]}
+                current_version: {type: integer, minimum: 0}
+                reason: {type: string, maxLength: 1000}
+      responses:
+        '200': {description: 'The draft after the transition, with triggers.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/roles:
+    post:
+      tags: [registers]
+      operationId: initiationQualityRoles
+      summary: Project role matrix and authority verdict (318-320)
+      description: 'Senior User benefits/acceptance, Senior Supplier feasibility/resources/quality, independent Assurance and Acceptance, PMO Controlling without override.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records/{record_id}/triage:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -35126,6 +35963,186 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /voice-notes/config:
+    get:
+      tags: [voice]
+      operationId: getVoiceConfig
+      summary: The voice notes setting
+      description: 0.15.2520. Readable by every signed-in person. Voice notes are off by default.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoiceConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [voice]
+      operationId: setVoiceConfig
+      summary: Change the voice notes setting (audited, reason required)
+      description: 0.15.2520. Send `If-Match`. Only the fields sent change. `retention_days` null keeps every note for ever. admin.settings.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VoiceConfigInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoiceConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /voice-notes:
+    get:
+      tags: [voice]
+      operationId: listVoiceNotes
+      summary: The voice notes of a site, a task or a snag
+      description: 0.15.2520. Follows the read scope of the record. `can_add` says whether the caller has the edit right in its region. Withdrawn and purged notes are not listed.
+      parameters:
+        - { name: target_type, in: query, required: true, schema: { type: string, enum: [site, task, snag] } }
+        - { name: target_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The notes, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoiceNotes'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [voice]
+      operationId: addVoiceNote
+      summary: Add a voice note
+      description: 0.15.2520. Needs the switch on and the edit right in the region of the record (sites for a site or task, quality for a snag). The type is decided from the bytes (webm, m4a, ogg, wav, mp3). The file is virus scanned before it is stored; a refused file is 422 file_rejected and nothing is stored. Over the size limit is 413; longer than the limit is 422.
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, target_type, target_id, duration_ms]
+              properties:
+                file: {type: string, format: binary}
+                target_type: {type: string, enum: [site, task, snag]}
+                target_id: {type: string, format: uuid}
+                duration_ms: {type: integer, minimum: 500, maximum: 600000}
+      responses:
+        '201':
+          description: Stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoiceNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /voice-notes/{id}/audio:
+    parameters:
+    - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [voice]
+      operationId: getVoiceNoteAudio
+      summary: The audio of a note
+      description: 0.15.2520. Streams the stored audio; answers a single Range request (206) so a phone can seek. Follows the read scope of the record.
+      responses:
+        '200': { description: The audio., content: { 'audio/*': { schema: { type: string, format: binary } } } }
+        '206': { description: A part of the audio. }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '416': { description: The range cannot be served. }
+  /voice-notes/{id}/transcript:
+    parameters:
+    - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [voice]
+      operationId: setVoiceNoteTranscript
+      summary: Type or clear the transcript of a note
+      description: 0.15.2520. A person types it; nothing is sent to any service. Needs the edit right in the region of the record and the transcript option on. Empty or null clears it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              additionalProperties: false
+              properties:
+                text: { type: [string, 'null'], maxLength: 4000 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoiceNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /voice-notes/{id}/withdraw:
+    parameters:
+    - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [voice]
+      operationId: withdrawVoiceNote
+      summary: Withdraw a note (hide it)
+      description: 0.15.2520. The author, or admin.settings. The audio stays in the store; it is hidden. Audited with the reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '204': { description: Withdrawn. }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/voice-notes/purge:
+    post:
+      tags: [voice]
+      operationId: purgeVoiceNotes
+      summary: Remove the notes older than the retention (admin run)
+      description: 0.15.2520. admin.settings. Refused (422) while `retention_days` is null. Marks the old notes purged and removes their objects from the store. No background job runs this.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [purged, removed]
+                properties:
+                  purged: { type: integer }
+                  removed: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /snags/{snag_id}/photos:
     parameters:
     - {$ref: '#/components/parameters/SnagId'}
@@ -42006,6 +43023,109 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/wbs21/surface:
+    get:
+      operationId: pmoWbs21Surface
+      summary: WBS21 surface (PLC-029..040, APPROVED38-26..32, AI-09.02, AI-09.04)
+      responses:
+        '200': {description: 'Surface with stored settings, scope, grants and typed operations'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/wbs21/settings:
+    get:
+      operationId: pmoWbs21Settings
+      summary: Resolve stored hierarchical wbs21 settings
+      responses:
+        '200': {description: 'Resolved layers and effective settings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      operationId: pmoWbs21SaveSettings
+      summary: Save a wbs21 settings layer with reason
+      responses:
+        '200': {description: 'Saved layer'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/wbs21/settings/rollback:
+    post:
+      operationId: pmoWbs21SettingsRollback
+      summary: Roll back a wbs21 settings layer
+      responses:
+        '200': {description: 'Rolled-back layer'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/wbs21/settings/export:
+    get:
+      operationId: pmoWbs21SettingsExport
+      summary: Export wbs21 settings
+      responses:
+        '200': {description: 'Exported settings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/wbs21/records:
+    get:
+      operationId: pmoWbs21Records
+      summary: List scoped wbs21 records for an item
+      responses:
+        '200': {description: 'Records'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: pmoWbs21CreateRecord
+      summary: Create a scoped wbs21 record with links
+      responses:
+        '200': {description: 'Record'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/wbs21/records/{id}/transition:
+    post:
+      operationId: pmoWbs21RecordTransition
+      summary: Transition a wbs21 record with reason
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: 'Record'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/wbs21/tick:
+    post:
+      operationId: pmoWbs21Tick
+      summary: Run the wbs21 background trigger tick
+      responses:
+        '200': {description: 'Tick result'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/wbs21/run:
+    post:
+      operationId: pmoWbs21Run
+      summary: Run one typed wbs21 operation
+      description: |
+        Typed operations include `initiation-scope` (scope statement, requirements traced to a
+        WBS package/phase, approval freezes the version) and `ai-creation-draft` (AI drafts for
+        Task/Milestone/Workflow/WBS/Sequence with placement, values, attributes, relations,
+        owner, assignees, dates and dependencies). `ai-creation-draft` is a persisted
+        multi-step session: `propose` or `generate` opens one session record, later
+        `edit`/`undo`/`review`/`approve`/`reject`/`publish` steps name `sessionId` and
+        `expectedVersion` (optimistic concurrency, 409 on a moved version) with an
+        idempotency key per step. `generate` runs only through the one existing
+        AiInterface (the AI system's own switches, caps, redaction and audit) and cites
+        only supplied sources; while the AI system is absent or off it refuses plainly.
+        Review/Approve/Reject/Publish run under the role and permission matrix before
+        official entry; approval is the only official entry and the AI never approves,
+        sends or activates. The actor, role and approver are server-derived from the
+        signed-in user and their real grants; a request body never supplies them and no
+        reviewer/approver identity or grant is fabricated.
+      responses:
+        '200': {description: 'Operation result with persisted record id'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -43607,6 +44727,52 @@ components:
         subject: {type: string, maxLength: 500}
         from: {type: string, maxLength: 320}
         body_text: {type: string, maxLength: 100000}
+    VoiceConfig:
+      type: object
+      required: [version, enabled, max_seconds, max_mb, retention_days, transcript]
+      properties:
+        version: { type: integer }
+        enabled: { type: boolean }
+        max_seconds: { type: integer, minimum: 10, maximum: 600 }
+        max_mb: { type: integer, minimum: 1, maximum: 25 }
+        retention_days: { type: [integer, 'null'], minimum: 30, maximum: 3650, description: 'null = no auto-delete (the default).' }
+        transcript: { type: boolean }
+    VoiceConfigInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        enabled: { type: boolean }
+        max_seconds: { type: integer, minimum: 10, maximum: 600 }
+        max_mb: { type: integer, minimum: 1, maximum: 25 }
+        retention_days: { type: [integer, 'null'], minimum: 30, maximum: 3650 }
+        transcript: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    VoiceNote:
+      type: object
+      required: [id, target_type, target_id, mime_type, size_bytes, duration_ms, created_at, mine]
+      properties:
+        id: { type: string, format: uuid }
+        target_type: { type: string, enum: [site, task, snag] }
+        target_id: { type: string, format: uuid }
+        mime_type: { type: string }
+        size_bytes: { type: integer }
+        duration_ms: { type: integer }
+        transcript: { type: [string, 'null'] }
+        created_by: { type: string, format: uuid }
+        author_name: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        mine: { type: boolean }
+        purged: { type: boolean }
+    VoiceNotes:
+      type: object
+      required: [enabled, transcript, max_seconds, can_add, items]
+      properties:
+        enabled: { type: boolean }
+        transcript: { type: boolean }
+        max_seconds: { type: integer }
+        can_add: { type: boolean }
+        items: { type: array, items: {$ref: '#/components/schemas/VoiceNote'} }
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
@@ -45680,6 +46846,15 @@ components:
         deadline: { type: string, enum: [baseline, none], description: 'Float is measured against the finish the baselines give (baseline) or against the site own finish (none, default baseline).' }
         deadline_offset_days: { type: integer, minimum: -365, maximum: 365, description: 'Days added to the baseline finish (default 0).' }
         min_duration_days: { type: integer, minimum: 0, maximum: 30, description: 'No stage counts as shorter than this many days (default 0).' }
+    UiPmoWbs:
+      type: object
+      description: '0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404.'
+      properties:
+        enabled: { type: boolean }
+        levelling_enabled: { type: boolean, description: 'Suggest moves that level overloaded weeks (default true).' }
+        near_days: { type: integer, minimum: 0, maximum: 30, description: 'A node with this many days of float or less is near critical (default 5).' }
+        max_moves: { type: integer, minimum: 1, maximum: 100, description: 'At most this many suggested moves per level run (default 20).' }
+        horizon_weeks: { type: integer, minimum: 1, maximum: 26, description: 'The weeks the level preview covers (default 12).' }
     UiFieldFirst:
       type: object
       description: '0.15.946 (UX-5): the phone layout (Settings > Screens > Interface).'
@@ -46380,11 +47555,34 @@ components:
             nl_search: { type: boolean }
             data_quality: { type: boolean }
             doc_reading: { type: boolean }
+            ask: { type: boolean, description: 'The free-form ask over the record reader (0.15.9588).' }
         per_user_daily: { type: integer, minimum: 1, maximum: 1000 }
         global_daily: { type: integer, minimum: 1, maximum: 100000 }
         keep_text: { type: boolean, description: 'On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts.' }
         redact: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 100 }, description: 'Literal texts never sent to the model.' }
-        retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.9893).' }
+        retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662).' }
+        ask:
+          type: object
+          description: 'AI-side Ask model tuning only (9937). Ask caps, citations, answer language and entry visibility live once in ask.features.'
+          properties:
+            max_records: { type: integer, minimum: 0, maximum: 10000 }
+            max_answer_chars: { type: integer, minimum: 200, maximum: 100000 }
+            allow_unanchored: { type: boolean }
+            scope_kinds: { type: array, maxItems: 20, items: { type: string } }
+            temperature: { type: number, minimum: 0, maximum: 2 }
+            system_prompt_extra: { type: string, maxLength: 2000 }
+        governance:
+          type: object
+          description: 'AI governance (9937, Master 8403-8407): evaluation gate over versioned golden sets, model registry entries, system-prompt versioning, usage/cost/latency analytics with alerts, correction feedback, observability, knowledge-source governance and policy routing. Every switch off by default.'
+          properties:
+            evaluation: { type: object, properties: { enabled: { type: boolean }, min_pass_rate: { type: number, minimum: 0, maximum: 1 }, max_cases: { type: integer, minimum: 1, maximum: 100 }, block_on_fail: { type: boolean }, gate_on_change: { type: boolean }, borderline_margin: { type: number, minimum: 0, maximum: 0.5 }, require_human_review: { type: boolean }, golden_sets: { type: array, maxItems: 10, items: { type: object, properties: { id: { type: string }, version: { type: string }, category: { type: string, enum: [arabic_telecom, citations, refusal, rls_leak, masking, custom] }, cases: { type: array, maxItems: 50, items: { type: object, properties: { id: { type: string }, feature: { type: string }, prompt: { type: string }, category: { type: string }, expect: { type: object } } } } } } } } }
+            registry: { type: object, properties: { enabled: { type: boolean }, require_approved: { type: boolean }, approved_models: { type: array, items: { type: string } }, blocked_models: { type: array, items: { type: string } }, entries: { type: array, maxItems: 100, items: { type: object, properties: { provider: { type: string, enum: [local, external] }, model: { type: string }, capabilities: { type: array, items: { type: string } }, context_tokens: { type: integer }, input_cost_per_1k: { type: number }, output_cost_per_1k: { type: number }, currency: { type: string }, data_residency: { type: string }, expected_latency_ms: { type: integer }, status: { type: string, enum: [approved, blocked, deprecated, pending] } } } } } }
+            versioning: { type: object, properties: { enabled: { type: boolean }, prompt_version: { type: string }, agent_version: { type: string }, prompt_versions: { type: array, maxItems: 50, items: { type: object, properties: { version: { type: string }, text: { type: string }, status: { type: string, enum: [draft, approved, active, retired] }, note: { type: string } } } } } }
+            analytics: { type: object, properties: { enabled: { type: boolean }, group_by: { type: string, enum: [feature, provider, model, status, user] }, alert_error_rate: { type: number, minimum: 0, maximum: 1 }, alert_daily_cost: { type: number, minimum: 0 }, alert_latency_p95_ms: { type: integer, minimum: 0 }, alert_min_calls: { type: integer, minimum: 1 } } }
+            feedback: { type: object, properties: { enabled: { type: boolean }, require_reason_for_negative: { type: boolean }, min_rating_count: { type: integer }, allow_correction: { type: boolean }, feed_eval: { type: boolean }, retention_days: { type: integer, minimum: 7, maximum: 3650 } } }
+            observability: { type: object, properties: { enabled: { type: boolean }, sample_rate: { type: number, minimum: 0, maximum: 1 }, include_prompt_hash: { type: boolean } } }
+            knowledge: { type: object, properties: { enabled: { type: boolean }, allowed_source_kinds: { type: array, items: { type: string } }, blocked_source_kinds: { type: array, items: { type: string } }, require_sources: { type: boolean }, require_approved_source: { type: boolean }, block_stale: { type: boolean }, deindex_on_expiry: { type: boolean }, citation_freshness: { type: boolean }, stale_after_days: { type: integer, minimum: 1 }, sources: { type: array, maxItems: 100, items: { type: object, properties: { kind: { type: string }, owner: { type: string }, status: { type: string, enum: [draft, approved, expired, revoked] }, version: { type: string }, review_due: { type: string }, expires_at: { type: string }, approved_by: { type: string } } } } } }
+            routing: { type: object, properties: { enabled: { type: boolean }, strategy: { type: string, enum: [configured, local_first, external_first] }, fallback_chain: { type: array, items: { type: string, enum: [local, external] } }, max_attempts: { type: integer, minimum: 1, maximum: 2 }, sensitive_local_only: { type: boolean }, rules: { type: array, maxItems: 50, items: { type: object, properties: { id: { type: string }, feature: { type: string }, language: { type: string, enum: [any, ar, en] }, sensitivity: { type: string, enum: [any, public, internal, sensitive] }, prefer: { type: string, enum: [configured, local, external] }, fallback_chain: { type: array, items: { type: string, enum: [local, external] } }, max_cost_per_1k: { type: number }, max_latency_ms: { type: integer } } } } } }
     AiSource:
       type: object
       required: [entity, id, display]
@@ -46529,6 +47727,15 @@ components:
         user: { $ref: '#/components/schemas/UserRef' }
         prompt_text: { type: [string, 'null'] }
         response_text: { type: [string, 'null'] }
+        trace_id: { type: [string, 'null'], format: uuid, description: 'Observability trace stamp (governance.observability), null while off/unsampled.' }
+        prompt_version: { type: [string, 'null'] }
+        agent_version: { type: [string, 'null'] }
+        prompt_hash: { type: [string, 'null'] }
+        duration_ms: { type: [integer, 'null'] }
+        user_id: { type: string, format: uuid }
+        routing_reason: { type: [string, 'null'], description: 'Policy-routing decision and fallback reason stamped on the call (governance.routing).' }
+        language: { type: [string, 'null'], enum: [ar, en, null] }
+        sensitivity: { type: [string, 'null'], enum: [public, internal, sensitive, null] }
     UserRef:
       type: object
       required: [id, display_name]
@@ -47606,6 +48813,499 @@ components:
               actual: { type: [string, 'null'], format: date }
               days: { type: integer }
               open: { type: boolean }
+    PmoWbsNode:
+      type: object
+      description: '0.15.9648 (PMO-06): one work package of the WBS of a site. planned_finish is derived from planned_start plus duration_days working days on the default work calendar.'
+      required: [id, parent_id, level, code, name, milestone_code, baseline_date, planned_start, planned_finish, duration_days, effort_days, skill_code, status, actual_start, actual_finish, version]
+      properties:
+        id: { type: string, format: uuid }
+        parent_id: { type: [string, 'null'], format: uuid }
+        level: { type: integer, minimum: 1, maximum: 7 }
+        code: { type: string, minLength: 1, maxLength: 40 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        name_ar: { type: [string, 'null'] }
+        milestone_code: { type: [string, 'null'] }
+        baseline_date: { type: [string, 'null'], format: date, description: The baseline date of the linked milestone in the approved baseline version in force. }
+        planned_start: { type: [string, 'null'], format: date }
+        planned_finish: { type: [string, 'null'], format: date }
+        duration_days: { type: integer, minimum: 1, maximum: 3650, description: Working days. }
+        effort_days: { type: integer, minimum: 0, maximum: 36500, description: Person-days. }
+        skill_code: { type: [string, 'null'], description: A skill code of the capacity plan. }
+        status: { type: string, enum: [planned, active, done, on_hold] }
+        actual_start: { type: [string, 'null'], format: date }
+        actual_finish: { type: [string, 'null'], format: date }
+        version: { type: integer, minimum: 1 }
+    PmoWbsNodeWrite:
+      type: object
+      description: '0.15.9648 (PMO-06): the save body; version is required on update (the version read, 409 on a stale one).'
+      required: [code, name, duration_days]
+      properties:
+        parent_id: { type: [string, 'null'], format: uuid }
+        code: { type: string, minLength: 1, maxLength: 40 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        name_ar: { type: [string, 'null'], maxLength: 120 }
+        milestone_code: { type: [string, 'null'], maxLength: 60 }
+        planned_start: { type: [string, 'null'], format: date }
+        duration_days: { type: integer, minimum: 1, maximum: 3650 }
+        effort_days: { type: integer, minimum: 0, maximum: 36500 }
+        skill_code: { type: [string, 'null'] }
+        status: { type: string, enum: [planned, active, done, on_hold] }
+        actual_start: { type: [string, 'null'], format: date }
+        actual_finish: { type: [string, 'null'], format: date }
+        version: { type: integer, minimum: 1 }
+      additionalProperties: false
+    PmoWbsNodeSaved:
+      type: object
+      required: [id, version, level]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        level: { type: integer, minimum: 1, maximum: 7 }
+    PmoWbsDependency:
+      type: object
+      description: '0.15.9648 (PMO-06): one dependency between two WBS nodes. lag_days is working days.'
+      required: [id, from_node_id, to_node_id, kind, lag_days, version]
+      properties:
+        id: { type: string, format: uuid }
+        from_node_id: { type: string, format: uuid }
+        to_node_id: { type: string, format: uuid }
+        kind: { type: string, enum: [FS, SS, FF, SF] }
+        lag_days: { type: integer, minimum: -365, maximum: 365 }
+        version: { type: integer, minimum: 1 }
+    PmoWbsDependencyWrite:
+      type: object
+      description: '0.15.9648 (PMO-06): the save body; saving the same from, to and kind updates the lag.'
+      required: [from_node_id, to_node_id]
+      properties:
+        from_node_id: { type: string, format: uuid }
+        to_node_id: { type: string, format: uuid }
+        kind: { type: string, enum: [FS, SS, FF, SF] }
+        lag_days: { type: integer, minimum: -365, maximum: 365 }
+      additionalProperties: false
+    PmoWbsDependencySaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+    PmoWbsTree:
+      type: object
+      description: '0.15.9648 (PMO-06): the WBS of one site.'
+      required: [site_id, site_code, region_id, baseline_version, nodes, dependencies, can_write]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        region_id: { type: integer }
+        baseline_version:
+          oneOf:
+            - $ref: '#/components/schemas/PmoWbsBaselineVersion'
+            - type: 'null'
+        nodes: { type: array, items: { $ref: '#/components/schemas/PmoWbsNode' } }
+        dependencies: { type: array, items: { $ref: '#/components/schemas/PmoWbsDependency' } }
+        can_write: { type: boolean, description: False while the caller lacks the grant that saves nodes. }
+    PmoWbsBaselineVersion:
+      type: object
+      description: '0.15.9648 (PMO-06): one baseline version (the writer of #3179/#2958).'
+      required: [id, version, label, status]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        label: { type: [string, 'null'] }
+        status: { type: string }
+    PmoWbsCpmNode:
+      type: object
+      description: '0.15.9648 (PMO-06): one WBS node with its early and late dates, float and state. Done nodes carry no float.'
+      required: [id, code, level, status, done, es, ef, ls, lf, float_days, state, baseline_date, duration_days, effort_days, skill_code]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        level: { type: integer }
+        status: { type: string, enum: [planned, active, done, on_hold] }
+        done: { type: boolean }
+        es: { type: [string, 'null'], format: date }
+        ef: { type: [string, 'null'], format: date }
+        ls: { type: [string, 'null'], format: date }
+        lf: { type: [string, 'null'], format: date }
+        float_days: { type: [integer, 'null'], description: Working days of float. }
+        state: { type: string, enum: [critical, near, ok, done] }
+        baseline_date: { type: [string, 'null'], format: date }
+        duration_days: { type: integer }
+        effort_days: { type: integer }
+        skill_code: { type: [string, 'null'] }
+    PmoWbsCpm:
+      type: object
+      description: '0.15.9648 (PMO-06): the critical path of one site WBS, in working days on the default work calendar.'
+      required: [as_of, finish, baseline_finish, variance_days, baseline_version, nodes, critical_path]
+      properties:
+        as_of: { type: string, format: date }
+        finish: { type: [string, 'null'], format: date }
+        baseline_finish: { type: [string, 'null'], format: date }
+        variance_days: { type: [integer, 'null'], description: 'Calendar days the finish sits after the baseline finish (negative: ahead).' }
+        baseline_version:
+          oneOf:
+            - $ref: '#/components/schemas/PmoWbsBaselineVersion'
+            - type: 'null'
+        nodes: { type: array, items: { $ref: '#/components/schemas/PmoWbsCpmNode' } }
+        critical_path: { type: array, items: { type: string }, description: 'The codes of the open nodes with no float, in early-start order.' }
+    PmoWbsAdjustment:
+      type: object
+      description: '0.15.9648 (PMO-06): one adjustment of a WBS simulation, the same three kinds as the what-if engine (#1933) at WBS granularity. supply_delay: days 1 to 365, optionally from_node (a node code: that node and the ones starting on or after it). shift: node_id required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally skill_code. note at most 200 characters. Days are working days.'
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [supply_delay, shift, extra_crew] }
+        days: { type: integer, minimum: -365, maximum: 365 }
+        crews_pct: { type: integer, minimum: 1, maximum: 100 }
+        node_id: { type: string, format: uuid }
+        from_node: { type: string }
+        skill_code: { type: string }
+        note: { type: string, maxLength: 200 }
+      additionalProperties: false
+    PmoWbsSimulateRequest:
+      type: object
+      description: '0.15.9648 (PMO-06): the simulation input: a baseline version (or the approved one in force), the adjustments (at most 20), or a saved what-if scenario id whose adjustments are used instead.'
+      properties:
+        baseline_version_id: { type: [string, 'null'], format: uuid }
+        scenario_id: { type: [string, 'null'], format: uuid }
+        adjustments: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/PmoWbsAdjustment' } }
+      additionalProperties: false
+    PmoWbsSimulateResult:
+      type: object
+      description: '0.15.9648 (PMO-06): the simulation. cur is the current path, sim the adjusted one; the plan itself is never written.'
+      required: [as_of, source, adjustments, totals, nodes, critical_path, critical_path_cur]
+      properties:
+        as_of: { type: string, format: date }
+        source:
+          type: object
+          required: [kind, baseline_version_id, baseline_version, label, scenario_id]
+          properties:
+            kind: { type: string, enum: [baseline] }
+            baseline_version_id: { type: [string, 'null'], format: uuid }
+            baseline_version: { type: [integer, 'null'] }
+            label: { type: [string, 'null'] }
+            scenario_id: { type: [string, 'null'], format: uuid }
+        adjustments: { type: integer, minimum: 0 }
+        totals:
+          type: object
+          properties:
+            nodes: { type: integer }
+            affected: { type: integer }
+            later: { type: integer }
+            earlier: { type: integer }
+            unchanged: { type: integer }
+            cur_finish: { type: [string, 'null'], format: date }
+            sim_finish: { type: [string, 'null'], format: date }
+            delta_days: { type: [integer, 'null'], description: Calendar days. }
+            vs_base_days: { type: [integer, 'null'] }
+        nodes:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              code: { type: string }
+              cur_start: { type: [string, 'null'], format: date }
+              cur_finish: { type: [string, 'null'], format: date }
+              sim_start: { type: [string, 'null'], format: date }
+              sim_finish: { type: [string, 'null'], format: date }
+              delta_days: { type: [integer, 'null'], description: Calendar days the finish moves. }
+              critical: { type: boolean }
+        critical_path: { type: array, items: { type: string } }
+        critical_path_cur: { type: array, items: { type: string } }
+    PlcTaskContextPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [project_id, copy_stage_codes, origin]
+      properties:
+        project_id: {type: string, format: uuid}
+        copy_stage_codes: {type: array, items: {type: string}, minItems: 1, maxItems: 64}
+        origin:
+          type: object
+          additionalProperties: false
+          required: [kind, origin_id, project_id, stage_code]
+          properties:
+            kind: {type: string, enum: [stage, wbs_package, template, milestone, gate_condition]}
+            origin_id: {type: string}
+            project_id: {type: string, format: uuid}
+            stage_code: {type: string}
+            wbs_package_id: {type: [string, 'null'], format: uuid}
+            wbs_package_project_id: {type: [string, 'null'], format: uuid}
+        explicit_stage_code: {type: [string, 'null']}
+        explicit_wbs_package_id: {type: [string, 'null'], format: uuid}
+    PlcTaskContextPreview:
+      type: object
+      additionalProperties: false
+      required: [context, writes]
+      properties:
+        context:
+          type: object
+          additionalProperties: false
+          required: [projectId, stageCode, wbsPackageId, originKind, originId, inherited]
+          properties:
+            projectId: {type: string, format: uuid}
+            stageCode: {type: string}
+            wbsPackageId: {type: [string, 'null'], format: uuid}
+            originKind: {type: string, enum: [stage, wbs_package, template, milestone, gate_condition]}
+            originId: {type: string}
+            inherited: {type: array, items: {type: string, enum: [project, stage, wbs_package]}}
+        writes: {type: boolean, enum: [false]}
+    PlcSequencePreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [nodes, links, calendar]
+      properties:
+        nodes:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, stage_code, duration_days, owner_id]
+            properties:
+              id: {type: string}
+              stage_code: {type: string}
+              duration_days: {type: number, minimum: 0, maximum: 3650}
+              owner_id: {type: string}
+        links:
+          type: array
+          maxItems: 2000
+          items:
+            type: object
+            additionalProperties: false
+            required: [from_id, to_id, type, lag_days]
+            properties:
+              from_id: {type: string}
+              to_id: {type: string}
+              type: {type: string, enum: [FS, SS, FF, SF]}
+              lag_days: {type: number, minimum: -365, maximum: 365}
+        calendar:
+          type: object
+          additionalProperties: false
+          required: [timezone, working_weekdays, holidays]
+          properties:
+            timezone: {type: string}
+            working_weekdays: {type: array, items: {type: integer, minimum: 0, maximum: 6}, minItems: 1, maxItems: 7}
+            holidays: {type: array, items: {type: string, format: date}, maxItems: 366}
+        ai_draft:
+          type: object
+          additionalProperties: false
+          description: |
+            INIT-03/INIT-AI optional AI creation draft assessed inside the preview (compute only,
+            writes nothing, never official entry). The actor is the authenticated user; AI inherits
+            that user's membership, permissions and scope and can never approve, send, publish or
+            activate. Review/Approve by role and permission happens before any official entry,
+            which goes through the existing WBS/dependency/workflow saves.
+          required: [project_id, assignments, items]
+          properties:
+            project_id: {type: string}
+            schedule_shift_days: {type: number, minimum: -3650, maximum: 3650}
+            existing_ids: {type: array, maxItems: 2000, items: {type: string}}
+            assignments:
+              type: array
+              maxItems: 200
+              items:
+                type: object
+                additionalProperties: false
+                required: [user_id, role, project_id]
+                properties:
+                  user_id: {type: string}
+                  role: {type: string}
+                  project_id: {type: string}
+                  stage_code: {type: [string, 'null']}
+                  work_package_id: {type: [string, 'null']}
+                  is_primary: {type: boolean}
+                  deputy_user_id: {type: [string, 'null']}
+                  actions: {type: array, maxItems: 20, items: {type: string}}
+            items:
+              type: array
+              minItems: 1
+              maxItems: 200
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, kind, placement, values, owner_id, sources, confidence]
+                properties:
+                  id: {type: string}
+                  kind: {type: string, enum: [task, milestone, wbs_node, sequence_link, workflow_transition]}
+                  placement:
+                    type: object
+                    additionalProperties: false
+                    required: [project_id, stage_code]
+                    properties:
+                      project_id: {type: string}
+                      stage_code: {type: string}
+                      wbs_package_id: {type: [string, 'null']}
+                      parent_id: {type: [string, 'null']}
+                  values: {type: object, additionalProperties: {type: [string, number, boolean, 'null']}}
+                  attributes: {type: object, additionalProperties: {type: [string, number, boolean, 'null']}}
+                  relations:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [type, target_id]
+                      properties:
+                        type: {type: string}
+                        target_id: {type: string}
+                  owner_id: {type: string}
+                  assignee_ids: {type: array, maxItems: 100, items: {type: string}}
+                  planned_start: {type: [string, 'null']}
+                  planned_finish: {type: [string, 'null']}
+                  dependencies:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [from_id, type, lag_days]
+                      properties:
+                        from_id: {type: string}
+                        type: {type: string, enum: [FS, SS, FF, SF]}
+                        lag_days: {type: number, minimum: -365, maximum: 365}
+                  verification_criteria: {type: array, maxItems: 50, items: {type: string}}
+                  verifier_id: {type: [string, 'null']}
+                  workflow_from: {type: [string, 'null']}
+                  workflow_to: {type: [string, 'null']}
+                  workflow_roles: {type: array, maxItems: 20, items: {type: string}}
+                  touches_frozen_baseline: {type: boolean}
+                  change_request_id: {type: [string, 'null']}
+                  sources:
+                    type: array
+                    maxItems: 50
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [ref]
+                      properties:
+                        ref: {type: string}
+                        title: {type: string}
+                        retrieved_at: {type: string}
+                  confidence: {type: number, minimum: 0, maximum: 1}
+                  current: {type: [object, 'null'], additionalProperties: {type: [string, number, boolean, 'null']}}
+        date_constraints:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [node_id, kind, date]
+            properties:
+              node_id: {type: string}
+              kind: {type: string, enum: [not_before, not_after]}
+              date: {type: string}
+    PlcSequencePreview:
+      type: object
+      additionalProperties: false
+      required: [publishable, report, critical_path, calendar, writes]
+      properties:
+        publishable: {type: boolean, enum: [true]}
+        report:
+          type: object
+          additionalProperties: false
+          required: [isolated, unreachable, ownerlessTransitions]
+          properties:
+            isolated: {type: array, items: {type: string}}
+            unreachable: {type: array, items: {type: string}}
+            ownerlessTransitions: {type: array, items: {type: string}}
+        critical_path:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, earliestStart, earliestFinish, latestStart, latestFinish, totalFloat, critical, criticalReason]
+            properties:
+              id: {type: string}
+              earliestStart: {type: number}
+              earliestFinish: {type: number}
+              latestStart: {type: number}
+              latestFinish: {type: number}
+              totalFloat: {type: number}
+              critical: {type: boolean}
+              criticalReason: {type: [string, 'null']}
+        calendar:
+          type: object
+          additionalProperties: false
+          required: [timezone, workingWeekdays, holidays]
+          properties:
+            timezone: {type: string}
+            workingWeekdays: {type: array, items: {type: integer}}
+            holidays: {type: array, items: {type: string}}
+        writes: {type: boolean, enum: [false]}
+    PmoWbsLevelRequest:
+      type: object
+      description: '0.15.9648 (PMO-06): the level input: a baseline version (or the approved one in force) and the horizon in weeks.'
+      properties:
+        baseline_version_id: { type: [string, 'null'], format: uuid }
+        horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
+      additionalProperties: false
+    PmoWbsLevel:
+      type: object
+      description: '0.15.9648 (PMO-06): the resource-levelled schedule preview. moves are suggestions only: nothing is applied.'
+      required: [site_id, site_code, region_id, as_of, horizon_weeks, weeks, skills, nodes, unestimated, levelling_enabled, max_moves, baseline_version, finish, moves, levelled]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        region_id: { type: integer }
+        as_of: { type: string, format: date }
+        horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
+        weeks: { type: array, items: { type: string, format: date }, description: The Mondays of the horizon. }
+        skills:
+          type: array
+          items:
+            type: object
+            properties:
+              skill: { type: string }
+              name_en: { type: string }
+              capacity_days: { type: number, description: Days per week from the capacity plan. }
+              cells:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    week: { type: string, format: date }
+                    demand_days: { type: number }
+                    status: { type: string, enum: [none, ok, tight, over] }
+        nodes:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              code: { type: string }
+              skill: { type: [string, 'null'] }
+              week: { type: integer, description: The index of the week the node starts in. }
+              days: { type: number, description: Person-days in that week. }
+              planned_finish: { type: [string, 'null'], format: date }
+        unestimated:
+          type: array
+          items:
+            type: object
+            properties:
+              week: { type: string, format: date }
+              count: { type: integer, description: Nodes with no skill or no effort in that week. }
+        levelling_enabled: { type: boolean }
+        max_moves: { type: integer, description: At most this many suggested moves (the pmo_wbs setting). }
+        baseline_version:
+          oneOf:
+            - $ref: '#/components/schemas/PmoWbsBaselineVersion'
+            - type: 'null'
+        finish: { type: [string, 'null'], format: date }
+        moves:
+          type: array
+          items:
+            type: object
+            required: [node_id, site_id, site_code, code, skill, from_week, to_week, days]
+            properties:
+              node_id: { type: string, format: uuid }
+              site_id: { type: string, format: uuid }
+              site_code: { type: string }
+              code: { type: string }
+              skill: { type: string }
+              from_week: { type: integer }
+              to_week: { type: integer }
+              days: { type: number }
+        levelled: { type: boolean, description: 'False while the levelling setting is off (the preview is still shown, with no moves).' }
     CommentThreadSettings:
       type: object
       description: '0.15.833. The setting `comments.threads` (migration 0833).'
@@ -52326,7 +54026,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, notify_bundle, cpm, contractor_watch]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, notify_bundle, cpm, contractor_watch, pmo_wbs]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -52356,8 +54056,10 @@ components:
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
+        quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -52390,6 +54092,7 @@ components:
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
+        quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesSetting:
@@ -52834,7 +54537,7 @@ components:
             voice: { type: object, description: '0.15.9939: voice input (editable transcript) and read-aloud, off by default.', properties: { enabled: { type: boolean }, input: { type: boolean }, output: { type: boolean } } }
         experience:
           type: object
-          description: '0.15.9939: where Ask is clearly visible; every surface on by default once Ask is on, hidden only here in the single Ask settings set.'
+          description: '0.15.9939/0.15.9940: where the one Ask entry is clearly visible; every surface on by default once Ask is on, hidden only here in the single Ask settings set, with visibility governing the one entry, panel and shortcut.'
           properties:
             header: { type: boolean }
             command_palette: { type: boolean }
@@ -52847,6 +54550,15 @@ components:
             mobile_entry: { type: boolean }
             quick_actions: { type: boolean }
             feedback: { type: boolean }
+            visibility:
+              type: object
+              description: '0.15.9940: the one Ask entry/panel/shortcut visibility inside ask.features — wide screens a fixed header entry with a contextual panel (never a floating button over tables, forms or maps), mobile/Connect/field a restricted navigation entry with a bottom panel.'
+              properties:
+                show: { type: boolean }
+                position: { type: string, enum: [header_start, header_end] }
+                size: { type: string, enum: [sm, md, lg] }
+                shortcut: { type: string, enum: ['ctrl+shift+k', 'ctrl+.', 'ctrl+/', 'alt+a', none] }
+                excluded_surfaces: { type: array, maxItems: 9, items: { type: string, enum: [tables, forms, maps, connect, field, reports, settings, records, centres] } }
     AskFeaturesState:
       allOf:
         - $ref: '#/components/schemas/AskFeatures'
@@ -52868,7 +54580,7 @@ components:
         audit_all: { type: boolean }
         confirm_query: { type: boolean }
         extensions: { type: object, additionalProperties: true, description: 'Ask extensions (3240 + 9939 writing/voice), each off by default; model_endpoint is dropped -- local_model runs through AI only.' }
-        experience: { type: object, additionalProperties: false, description: '0.15.9939 per-surface Ask visibility; all surfaces on by default once Ask is on.', properties: { header: { type: boolean }, command_palette: { type: boolean }, contextual: { type: boolean }, connect: { type: boolean }, reports: { type: boolean }, records: { type: boolean }, tables: { type: boolean }, centres: { type: boolean }, mobile_entry: { type: boolean }, quick_actions: { type: boolean }, feedback: { type: boolean } } }
+        experience: { type: object, additionalProperties: false, description: '0.15.9939/0.15.9940 per-surface Ask visibility plus the one entry/panel/shortcut visibility; all surfaces on by default once Ask is on; omitting visibility keeps the stored one.', properties: { header: { type: boolean }, command_palette: { type: boolean }, contextual: { type: boolean }, connect: { type: boolean }, reports: { type: boolean }, records: { type: boolean }, tables: { type: boolean }, centres: { type: boolean }, mobile_entry: { type: boolean }, quick_actions: { type: boolean }, feedback: { type: boolean }, visibility: { type: object, additionalProperties: false, properties: { show: { type: boolean }, position: { type: string, enum: [header_start, header_end] }, size: { type: string, enum: [sm, md, lg] }, shortcut: { type: string, enum: ['ctrl+shift+k', 'ctrl+.', 'ctrl+/', 'alt+a', none] }, excluded_surfaces: { type: array, maxItems: 9, items: { type: string, enum: [tables, forms, maps, connect, field, reports, settings, records, centres] } } } } } }
         max_question_chars: { type: integer, minimum: 50, maximum: 2000 }
         daily_questions_per_user: { type: integer, minimum: 0, maximum: 1000 }
         require_citations: { type: boolean }
@@ -54222,7 +55934,7 @@ components:
         external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
         return_count: { type: integer }
         last_return_note: { type: [string, 'null'] }
-        allowed_actions: { type: array, items: { type: string, enum: [edit, submit, review, approve, reject, void, claim, release, new_version, transfer, cancel_snag, triage] } }
+        allowed_actions: { type: array, items: { type: string, enum: [edit, submit, review, approve, reject, void, claim, release, new_version, transfer, cancel_snag, triage, reinspect, raise_ncr, close_capa] } }
         triage:
           type: object
           additionalProperties: false
@@ -64579,6 +66291,21 @@ components:
         status: { type: string }
         scan_status: { type: string }
         reason: { type: string }
+    UiQualityCapa:
+      type: object
+      description: '0.15.11990: quality failure, NCR and CAPA effectiveness settings (ui.features section quality_capa).'
+      properties:
+        enabled: { type: boolean, description: The NCR/CAPA chain switch (default true). }
+        ncr_severities: { type: array, items: { type: string }, description: 'Severities that open a non-conformance (default Critical, Major).' }
+        sla_days: { type: object, additionalProperties: { type: integer, minimum: 0, maximum: 3650 }, description: 'CAPA due-date SLA in days per severity (default Critical 7, Major 14, Minor 30).' }
+        critical_blocks_acceptance: { type: boolean, description: A critical open NCR blocks acceptance/readiness approval for its site (default true). }
+        independent_reviewer: { type: boolean, description: The CAPA closure reviewer must differ from owner and raiser (default true). }
+        effectiveness_days: { type: integer, minimum: 0, maximum: 3650, description: Effectiveness re-check delay in days (default 30). }
+        recheck_required: { type: boolean, description: Closure needs a passed approved re-inspection (default true). }
+        overdue_escalation_days: { type: integer, minimum: 0, maximum: 3650, description: CAPA overdue days before escalation (default 7). }
+        recurrence_escalation_count: { type: integer, minimum: 1, maximum: 100, description: Repeat NCR count that escalates severity/CAPA (default 3). }
+        ai_draft_enabled: { type: boolean, description: 'Governed initiation quality AI drafts (default false; draft only, AI never closes or accepts).' }
+        initiation: { type: object, additionalProperties: true, description: 'Stored initiation Quality settings (12223): enabled, plan_required, min_acceptance_criteria, min_qc_checkpoints, require_measurable_criteria, require_independent_effectiveness_reviewer, ai_draft_enabled, notify_on_blocked.' }
     TaskSourceRulesInput:
       type: object
       required: [rows, reason]

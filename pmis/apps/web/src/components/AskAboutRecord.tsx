@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { openAsk, useAskGate } from './AskPanel';
 import { useAiAsk, useAiAskConvert, useAiAskCreateSession, useAiAskDeleteSession, useAiAskRenameSession, useAiAskSessions, useAiState, type AiAskAnswer, type AiAskContext, type AiRecordKind } from '@/api/ai';
 import { useToast } from '@/components/Toast';
 
@@ -24,6 +25,8 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const state = useAiState();
+  const loc = useLocation();
+  const gate = useAskGate();
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState('');
   const [lastQuestion, setLastQuestion] = useState('');
@@ -42,7 +45,8 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
   const semanticOn = !!state.data?.features?.semantic_index;
   const sessions = useAiAskSessions(open && memoryOn);
   const tid = testid ?? `ai-ask-${kind}`;
-  if (!state.data?.enabled || !state.data.features?.ask) return null;
+  const panelOn = gate.visible && gate.experience.records;
+  if ((!state.data?.enabled || !state.data.features?.ask) && !panelOn) return null;
 
   const context: AiAskContext | undefined = contextOn
     ? { surface: 'record', selection: [{ kind, id }], filters: {}, language: i18n.language?.startsWith('ar') ? 'ar' : 'en' }
@@ -90,7 +94,22 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
 
   return (
     <div className="card space-y-2 p-3" data-testid={tid}>
-      {!open && (
+      {panelOn && (
+        <button
+          type="button"
+          className="btn min-h-11"
+          data-testid={`${tid}-panel`}
+          aria-label={t('ai.ask.button')}
+          onClick={() => openAsk({
+            surface: 'records', screen: loc.pathname,
+            entity: { kind, id },
+            selection: [{ kind, id }],
+          })}
+        >
+          {t('ai.ask.button')}
+        </button>
+      )}
+      {!!state.data?.features?.ask && !open && (
         <button className="btn" data-testid={`${tid}-open`} onClick={() => setOpen(true)}>{t('ai.ask.button')}</button>
       )}
       {open && (

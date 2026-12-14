@@ -1,4 +1,6 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
+import type { AuthContext } from "../auth/auth.types";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { parse } from "../common/zod";
@@ -109,7 +111,41 @@ export class AiAskService {
     private readonly reader: AiReaderService,
     private readonly ai: AiService,
     private readonly db: DbService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
+
+  /** Union with main: the Ask module lookup behind availability / connect-thread delegation. */
+  private async askModule(): Promise<{
+    answerQuestion?: unknown;
+    answerConnectThread(auth: AuthContext, body: { thread_id: string; question: string }): Promise<{ written: boolean; reason?: string; id?: string }>;
+  } | null> {
+    if (!this.moduleRef) return null;
+    try {
+      const spec = "../ask/ask.service";
+      const mod = (await import(spec).catch(() => null)) as { AskService?: unknown } | null;
+      if (!mod?.AskService) return null;
+      const found = this.moduleRef.get(mod.AskService as never, { strict: false }) as { answerQuestion?: unknown; answerConnectThread?: unknown } | undefined;
+      return found?.answerQuestion ? (found as never) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** True only while the independent Ask module is present and resolvable in this installation. */
+  async available(): Promise<boolean> {
+    return (await this.askModule()) !== null;
+  }
+
+  /** Connect Ask threads are answered by the Ask module, never by AI directly. */
+  async answerConnectThread(auth: AuthContext, body: unknown): Promise<{ written: boolean; reason?: string; id?: string }> {
+    const b = parse(
+      z.object({ thread_id: z.string().uuid(), question: z.string().trim().min(1).max(2000) }).strict(),
+      body,
+    );
+    const ask = await this.askModule();
+    if (!ask?.answerConnectThread) return { written: false, reason: "ask_module_not_merged" };
+    return ask.answerConnectThread(auth, b);
+  }
 
   private async memoryCfg(): Promise<MemoryCfg> {
     const rows = await this.db.tx.$queryRaw<{ c: { memory?: MemoryCfg } }[]>(Prisma.sql`SELECT ai_cfg() AS c`);

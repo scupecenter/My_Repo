@@ -149,6 +149,74 @@ export class RegistersController {
     return this.tag(res, await this.registers.cancelSnagRecord(auth, id, ifMatch, body));
   }
 
+  /** B14 (F12): a new Quality inspection for a failed one (QC or ITP, result Fail or Rejected), linked to it; the normal create rules and L1/L2 route apply. */
+  @Post('quality/records/:id/reinspect')
+  @HttpCode(201)
+  async reinspect(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.registers.reinspect(auth, id));
+  }
+
+  /** 11990: the one non-conformance of a failed inspection, in the Quality register (idempotent per failure event). */
+  @Post('quality/records/:id/ncr')
+  @HttpCode(201)
+  async raiseNcr(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.registers.raiseNcr(auth, id));
+  }
+
+  /** 11990: CAPA closure of an NCR (evidence, passed retest, effectiveness, independent reviewer). */
+  @Post('quality/records/:id/capa-close')
+  async closeCapa(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.registers.closeCapa(auth, id));
+  }
+
+  /** INIT-05/PMI-02: initiation Quality/Acceptance assessment (preview only). */
+  @Post('quality/initiation-assessment')
+  @HttpCode(200)
+  initiationQualityAssessment(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.registers.initiationQualityAssessment(auth, (body ?? {}) as Record<string, unknown>);
+  }
+
+  /** PMI-02: open/overdue/repeat NCR report in the caller's scope. */
+  @Get('quality/ncr-report')
+  ncrReport(@Auth() auth: AuthContext) {
+    return this.registers.ncrReport(auth);
+  }
+
+  /** INIT-AI: governed quality/acceptance AI draft; never closes or accepts. */
+  @Post('quality/initiation-ai-draft')
+  @HttpCode(200)
+  initiationQualityAiDraft(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.registers.initiationQualityAiDraft(auth, (body ?? {}) as Record<string, unknown>);
+  }
+
+  @Post('quality/initiation-ai-drafts')
+  @HttpCode(200)
+  initiationQualityDraftCreate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.registers.initiationQualityDraftCreate(auth, (body ?? {}) as Record<string, unknown>);
+  }
+
+  @Get('quality/initiation-ai-drafts')
+  initiationQualityDraftList(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.registers.initiationQualityDraftList(auth, q);
+  }
+
+  @Get('quality/initiation-ai-drafts/:id')
+  initiationQualityDraftGet(@Param('id') id: string) {
+    return this.registers.initiationQualityDraftGet(id);
+  }
+
+  @Post('quality/initiation-ai-drafts/:id/transition')
+  @HttpCode(200)
+  initiationQualityDraftTransition(@Param('id') id: string, @Body() body: unknown) {
+    return this.registers.initiationQualityDraftTransition(id, (body ?? {}) as Record<string, unknown>);
+  }
+
+  @Post('quality/roles')
+  @HttpCode(200)
+  initiationQualityRoles(@Body() body: unknown) {
+    return this.registers.initiationQualityRoles((body ?? {}) as Record<string, unknown>);
+  }
+
   @Get(':key/records/:id/history')
   history(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Query() q: Record<string, unknown>) {
     return this.registers.history(auth, key, id, q);
