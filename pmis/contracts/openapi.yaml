@@ -61807,7 +61807,7 @@ components:
         recheck_required: { type: boolean, description: Closure needs a passed approved re-inspection (default true). }
         overdue_escalation_days: { type: integer, minimum: 0, maximum: 3650, description: CAPA overdue days before escalation (default 7). }
         recurrence_escalation_count: { type: integer, minimum: 1, maximum: 100, description: Repeat NCR count that escalates severity/CAPA (default 3). }
-        ai_draft_enabled: { type: boolean, description: Governed initiation quality AI drafts (default false; draft only, AI never closes or accepts). }
+        ai_draft_enabled: { type: boolean, description: 'Governed initiation quality AI drafts (default false; draft only, AI never closes or accepts).' }
     UiContractLifecycle:
       type: object
       description: '0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice.'
