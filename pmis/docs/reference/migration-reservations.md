@@ -71,7 +71,7 @@ registry/tree mismatches all fail).
 | 9658 | settings_registry_automation_keys | main |
 | 9659 | settings_registry_connect_keys | main |
 | 9660 | pmo_settings_registry_keys | #3870 |
-| 9661 | installer_upgrade_rollback | #3912 |
+| 9661 | ai_write_governance | main (installer_upgrade_rollback #3912 renumbers: first merged claim keeps the number) |
 | 9662 | license_activation | #3912 |
 | 9663 | setup_wizard | #3912 |
 | 9664 | backup_restore | #3912 |
@@ -159,7 +159,10 @@ registry/tree mismatches all fail).
 | 9942 | data_quality_trends_registry | main |
 | 9943 | report_calendar_registry_guard | main |
 | 9944 | report_governance_registry_guard | main |
-| 9945 | observability_registry_guard | main (renumbered from 9943, report_calendar_registry_guard keeper) |
+| 9945 | ai_write_config_keep | main |
+| 9946 | ai_qc_governed_write | main |
+| 9947 | ai_ops_automation_draft | main |
+| 9948 | observability_registry_guard | main (renumbered from 9943, report_calendar_registry_guard keeper) |
 | 9949 | offline_conflict_inbox | main |
 | 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |
@@ -186,6 +189,7 @@ registry/tree mismatches all fail).
 | 11987 | api_perf_measurement | main |
 | 12041 | ai48_foundation_persisted | main |
 | 12075 | plc_surfaces15_persisted | #3916 |
+| 12076 | ai48_plc_external9_persisted | main |
 | 12080 | plc_foundation28_persisted | #3916 |
 | 12081 | plc32_persisted | #3916 |
 | 12082 | plc_creation22_persisted | #3916 |

@@ -105,6 +105,7 @@ import { MailDelivery } from '@/pages/logs/MailDelivery';
 import { IntegrityRuns } from '@/pages/logs/IntegrityRuns';
 import { SystemLog } from '@/pages/logs/SystemLog';
 import { SettingsRoutes } from '@/pages/settings/Settings';
+import { AiPlcExternal } from '@/pages/AiPlcExternal';
 import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
 
@@ -181,6 +182,7 @@ function staffRoutes() {
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
           <Route path="ai" element={<AiPage />} />
+        <Route path="ai/plc-external" element={<AiPlcExternal />} />
         <Route path="guide" element={<Guide />} />
             <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={<AiDesign48Foundation />} />
         <Route path="wiki" element={<Wiki />} />

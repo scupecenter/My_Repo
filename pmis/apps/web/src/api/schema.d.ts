@@ -29002,7 +29002,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/contract-lifecycle/summary": {
+    "/ai/write": {
         parameters: {
             query?: never;
             header?: never;
@@ -29010,10 +29010,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Contract lifecycle summary by state (0.15.9636)
-         * @description 0.15.9636 (migration 9636). Counts by lifecycle state, live contract value totals per currency, expiring/expired/renewal-due counts and the read-only PMO type, region-scoped to the caller. Needs the contract_lifecycle view grant; while the ui.features contract_lifecycle section is off, answers 403 `module_forbidden`.
+         * What AI writing allows this user right now (0.15.2020)
+         * @description can_write is true only while the mode is read_write, the write switch is on and the user holds the ai.write right; scopes says which scopes are usable (switched on and holding a token). An admin of ai also gets the write block, the token presence, the version and today's usage.
          */
-        get: operations["getContractLifecycleSummary"];
+        get: operations["aiWriteState"];
         put?: never;
         post?: never;
         delete?: never;
@@ -29022,18 +29022,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/contract-lifecycle/expiry": {
+    "/ai/write/qc": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
-         * Contract expiry and renewal alerts (0.15.9636)
-         * @description 0.15.9636. Live contracts with days to expiry/renewal classified expired/critical/warning/ok against the contract_lifecycle settings windows. Region-scoped; view grant; 403 `module_forbidden` while off.
+         * Unified AI QC over supplied records (0.15.9943)
+         * @description Deterministic completeness, contradiction, duplicate, anomaly, freshness and evidence checks with severity (blocker, warning, note) and quarantine of blockers. Read-only, off by default (write.qc), ai.write right required. A blocker is never finally approved automatically; a person decides and corrections go through governed proposals. Optional output reconciliation and citation check.
          */
-        get: operations["getContractLifecycleExpiry"];
+        post: operations["aiWriteQc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Governed-write preview, diff and QC, nothing stored or executed (0.15.9943) */
+        post: operations["aiWritePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests/{id}/rollback-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rollback preview for the asker's request, nothing executed (0.15.9943) */
+        post: operations["aiWriteRollbackPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2020) */
+        get: operations["aiWriteRequests"];
         put?: never;
         post?: never;
         delete?: never;
@@ -29042,47 +29093,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/contract-lifecycle": {
+    "/ai/write/propose": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * List contracts (0.15.9636)
-         * @description 0.15.9636. Region-scoped contract list with contractor/site names resolved and days to expiry/renewal. View grant; 403 `module_forbidden` while off.
-         */
-        get: operations["listContracts"];
+        get?: never;
         put?: never;
         /**
-         * Create a contract in draft (0.15.9636)
-         * @description 0.15.9636. Creates a draft contract; the contractor is a contractors-register record, the site must be in the caller's regions (403 otherwise). Needs the contract_lifecycle create grant. Answers the contract detail with an ETag of its version.
+         * Ask the model for one write proposal (0.15.2020)
+         * @description The model turns the instruction into one request of a closed kind (record_create, comment_record, comment_task, record_transition submit/review, task_transition start/submit, task_document). The API validates it against the record the request was made on and stores it with a dry-run (what would change; nothing changes). It runs only after the person approves, except a scope an admin relaxed (a status move always needs the approval). Never touches permissions, roles, settings, security or locks. Idempotent by client_id.
          */
-        post: operations["createContract"];
+        post: operations["aiWritePropose"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/contract-lifecycle/{id}": {
+    "/ai/write/requests/{id}/approve": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
-         * One contract with amendments and history (0.15.9636)
-         * @description 0.15.9636. The contract detail: resolved contractor/site/advance links, amendments, append-only event history and days to expiry/renewal. View grant, region-scoped (404 outside the caller's regions).
+         * Approve a proposal; it runs once as the person who asked (0.15.2020)
+         * @description Only the person who asked can settle it. The existing service runs with that person's own rights; a refusal is recorded as failed with its reason. A proposal older than a day is refused.
          */
-        get: operations["getContract"];
+        post: operations["aiWriteApprove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests/{id}/second": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         /**
-         * Update a contract (If-Match) (0.15.9636)
-         * @description 0.15.9636. Partial update under If-Match on the row version (412 on a stale tag). Closed and terminated contracts take no edits at all (422). Needs the edit grant; moving to a site outside the caller's regions answers 403.
+         * Second approval of a proposal by another holder of ai.write (0.15.2020)
+         * @description Only while write.second_approver is on, never by the asker. Nothing runs: the asker then approves and it runs as the asker.
          */
-        put: operations["updateContract"];
+        post: operations["aiWriteSecond"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a proposal (0.15.2020) */
+        post: operations["aiWriteReject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the AI write block (admin) (0.15.2020)
+         * @description Switches, per-scope approval and the daily write limits. Admin of ai, all regions, reason, step-up, If-Match; audited. Everything is off and approval is required by default.
+         */
+        put: operations["settingsAiWritePut"];
         post?: never;
         delete?: never;
         options?: never;
@@ -29090,47 +29190,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/contract-lifecycle/{id}/transition": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Move a contract through its lifecycle (0.15.9636)
-         * @description 0.15.9636. draft -> awarded -> active -> suspended/expired/renewal_pending -> closed/terminated; allowed moves are enforced in the API and by a database trigger (422 otherwise). Awarding stamps the award date when none was given. Needs the edit grant, approve for closure above one approval level.
-         */
-        post: operations["transitionContract"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/{id}/amendments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add a contract amendment (0.15.9636)
-         * @description 0.15.9636. Adds a draft amendment (scope, value, time, parties, renewal or other). Needs the edit grant. Amendment decisions record through the one approval engine (area contract_amendment) once it is merged.
-         */
-        post: operations["addContractAmendment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/{id}/amendments/{amendmentId}": {
+    "/settings/ai/write/key": {
         parameters: {
             query?: never;
             header?: never;
@@ -29139,10 +29199,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * Update a draft amendment (0.15.9636)
-         * @description 0.15.9636. Partial update of a draft amendment; decided amendments do not change. Needs the edit grant.
+         * Set or replace the write token of one scope (write-only, encrypted at rest) (0.15.2020)
+         * @description A scope without its own token cannot write. Never returned. Reason and step-up, audited without the value.
          */
-        put: operations["updateContractAmendment"];
+        put: operations["settingsAiWriteKeyPut"];
         post?: never;
         delete?: never;
         options?: never;
@@ -29150,7 +29210,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/contract-lifecycle/{id}/amendments/{amendmentId}/approve": {
+    "/settings/ai/write/confirm": {
         parameters: {
             query?: never;
             header?: never;
@@ -29160,17 +29220,34 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Approve an amendment (0.15.9636)
-         * @description 0.15.9636. Approves a draft amendment; above one approval level in the contract_lifecycle settings the approve grant is required. The decision records through the one approval engine (area contract_amendment) once merged.
+         * Confirm a staged relaxing AI write governance change (second admin) (0.15.9650)
+         * @description Two-admin save: a second holder of the ai edit right, never the stager, with reason, step-up and If-Match, applies the staged change. Tightening never stages.
          */
-        post: operations["approveContractAmendment"];
+        post: operations["settingsAiWriteConfirm"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/contract-lifecycle/{id}/amendments/{amendmentId}/reject": {
+    "/settings/ai/write/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a monthly AI write governance review (0.15.9650) */
+        post: operations["settingsAiWriteReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/ops-plan": {
         parameters: {
             query?: never;
             header?: never;
@@ -29180,94 +29257,50 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reject an amendment (0.15.9636)
-         * @description 0.15.9636. Rejects a draft amendment with an optional reason; needs the approve grant above one approval level.
+         * Draft an operations/automation plan from natural language (simulation only, never executed)
+         * @description Returns a draft plan with approval points, loop/conflict detection and impact estimate. Activation goes through the automation centre and the write-proposal doors.
          */
-        post: operations["rejectContractAmendment"];
+        post: operations["aiWriteOpsPlan"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/contract-lifecycle/{id}/amendments/{amendmentId}/apply": {
+    "/ai/write/plc-external/settings": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Stored PLC external read-only settings (PLC-117..125, admin only, off by default)
+         * @description The plc_external block of the AI write config: per-connector and per-source enablement, destination allowlists, data-class allowances, kill switches and rate/timeout/cost limits. Read-only; no external write exists and connector secrets never live here.
+         */
+        get: operations["aiWritePlcExternalSettings"];
         put?: never;
-        /**
-         * Apply an approved amendment (0.15.9636)
-         * @description 0.15.9636. Applies an approved amendment once, in order: the value delta and new end date move onto the contract, never below zero and never ending before an explicit renewal date; a renewal amendment must extend the term. Needs the edit grant.
-         */
-        post: operations["applyContractAmendment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/{id}/renewal/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start a contract renewal (0.15.9636)
-         * @description 0.15.9636. Moves an active contract to renewal_pending. Needs the edit grant.
-         */
-        post: operations["startContractRenewal"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/contract-lifecycle/{id}/renewal/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Complete a contract renewal (0.15.9636)
-         * @description 0.15.9636. Completes the renewal with a new end date (and optional value delta), returning the contract to active; above one approval level the approve grant is required.
-         */
-        post: operations["completeContractRenewal"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/construction/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The construction pack settings (0.15.9927)
-         * @description 0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `construction.pack` setting: `enabled` (false by default), the EOT notice and response days, the claim notice days, the delay-recovery trigger days, the HSE LTIFR target, the final-account days, whether a handover checklist is required before agreement, and whether admins are notified centrally. `version` is the settings etag.
-         */
-        get: operations["getConstructionPackSettings"];
-        /**
-         * Save the construction pack settings (reason, audited) (0.15.9927)
-         * @description 0.15.9927. Needs `admin.settings` edit (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `construction_pack_settings_update` with the reason.
-         */
-        put: operations["setConstructionPackSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/plc-external/assess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assess a PLC external read against the stored settings (compute-only, nothing fetched or sent)
+         * @description Connector, allowlist, allowances and kill switches come from the stored settings only; the body cannot supply or widen them. Egress is minimised, masked and secret-scanned; caller-supplied facts are reconciled (conflict shows both, absence is unavailable with manual fallback, never an estimate). Disabled settings, an active kill switch, an unknown connector or a source not separately enabled refuse.
+         */
+        post: operations["aiWritePlcExternalAssess"];
         delete?: never;
         options?: never;
         head?: never;
@@ -29314,6 +29347,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/construction/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The construction pack settings (0.15.9927)
+         * @description 0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `construction.pack` setting: `enabled` (false by default), the EOT notice and response days, the claim notice days, the delay-recovery trigger days, the HSE LTIFR target, the final-account days, whether a handover checklist is required before agreement, and whether admins are notified centrally. `version` is the settings etag.
+         */
+        get: operations["getConstructionPackSettings"];
+        /**
+         * Save the construction pack settings (reason, audited) (0.15.9927)
+         * @description 0.15.9927. Needs `admin.settings` edit (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `construction_pack_settings_update` with the reason.
+         */
+        put: operations["setConstructionPackSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/construction/{kind}": {
         parameters: {
             query?: never;
@@ -29334,7 +29391,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/site-esg-asset/settings": {
+    "/contract-lifecycle": {
         parameters: {
             query?: never;
             header?: never;
@@ -29342,16 +29399,240 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The site ESG / asset lifecycle settings (0.15.10948)
-         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `site.esg_asset` setting: `enabled` (false by default), the diesel and grid CO2e factors, the ESG target score, the warranty and maintenance alert days, and whether admins are notified centrally. `version` is the settings etag.
+         * List contracts (0.15.9636)
+         * @description 0.15.9636. Region-scoped contract list with contractor/site names resolved and days to expiry/renewal. View grant; 403 `module_forbidden` while off.
          */
-        get: operations["getSiteEsgAssetSettings"];
+        get: operations["listContracts"];
+        put?: never;
         /**
-         * Save the site ESG / asset lifecycle settings (reason, audited) (0.15.10948)
-         * @description 0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `site_esg_asset_settings_update` with the reason.
+         * Create a contract in draft (0.15.9636)
+         * @description 0.15.9636. Creates a draft contract; the contractor is a contractors-register record, the site must be in the caller's regions (403 otherwise). Needs the contract_lifecycle create grant. Answers the contract detail with an ETag of its version.
          */
-        put: operations["setSiteEsgAssetSettings"];
+        post: operations["createContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/expiry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contract expiry and renewal alerts (0.15.9636)
+         * @description 0.15.9636. Live contracts with days to expiry/renewal classified expired/critical/warning/ok against the contract_lifecycle settings windows. Region-scoped; view grant; 403 `module_forbidden` while off.
+         */
+        get: operations["getContractLifecycleExpiry"];
+        put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contract lifecycle summary by state (0.15.9636)
+         * @description 0.15.9636 (migration 9636). Counts by lifecycle state, live contract value totals per currency, expiring/expired/renewal-due counts and the read-only PMO type, region-scoped to the caller. Needs the contract_lifecycle view grant; while the ui.features contract_lifecycle section is off, answers 403 `module_forbidden`.
+         */
+        get: operations["getContractLifecycleSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One contract with amendments and history (0.15.9636)
+         * @description 0.15.9636. The contract detail: resolved contractor/site/advance links, amendments, append-only event history and days to expiry/renewal. View grant, region-scoped (404 outside the caller's regions).
+         */
+        get: operations["getContract"];
+        /**
+         * Update a contract (If-Match) (0.15.9636)
+         * @description 0.15.9636. Partial update under If-Match on the row version (412 on a stale tag). Closed and terminated contracts take no edits at all (422). Needs the edit grant; moving to a site outside the caller's regions answers 403.
+         */
+        put: operations["updateContract"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a contract amendment (0.15.9636)
+         * @description 0.15.9636. Adds a draft amendment (scope, value, time, parties, renewal or other). Needs the edit grant. Amendment decisions record through the one approval engine (area contract_amendment) once it is merged.
+         */
+        post: operations["addContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments/{amendmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a draft amendment (0.15.9636)
+         * @description 0.15.9636. Partial update of a draft amendment; decided amendments do not change. Needs the edit grant.
+         */
+        put: operations["updateContractAmendment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments/{amendmentId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply an approved amendment (0.15.9636)
+         * @description 0.15.9636. Applies an approved amendment once, in order: the value delta and new end date move onto the contract, never below zero and never ending before an explicit renewal date; a renewal amendment must extend the term. Needs the edit grant.
+         */
+        post: operations["applyContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments/{amendmentId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve an amendment (0.15.9636)
+         * @description 0.15.9636. Approves a draft amendment; above one approval level in the contract_lifecycle settings the approve grant is required. The decision records through the one approval engine (area contract_amendment) once merged.
+         */
+        post: operations["approveContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments/{amendmentId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject an amendment (0.15.9636)
+         * @description 0.15.9636. Rejects a draft amendment with an optional reason; needs the approve grant above one approval level.
+         */
+        post: operations["rejectContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/renewal/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a contract renewal (0.15.9636)
+         * @description 0.15.9636. Completes the renewal with a new end date (and optional value delta), returning the contract to active; above one approval level the approve grant is required.
+         */
+        post: operations["completeContractRenewal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/renewal/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a contract renewal (0.15.9636)
+         * @description 0.15.9636. Moves an active contract to renewal_pending. Needs the edit grant.
+         */
+        post: operations["startContractRenewal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a contract through its lifecycle (0.15.9636)
+         * @description 0.15.9636. draft -> awarded -> active -> suspended/expired/renewal_pending -> closed/terminated; allowed moves are enforced in the API and by a database trigger (422 otherwise). Awarding stamps the award date when none was given. Needs the edit grant, approve for closure above one approval level.
+         */
+        post: operations["transitionContract"];
         delete?: never;
         options?: never;
         head?: never;
@@ -29370,6 +29651,26 @@ export interface paths {
          * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The settings plus site ESG assessments and asset lifecycles, filtered in SQL to the caller regions and project memberships through each record site; a record whose site reference does not resolve into that scope is visible only to a System Admin, so nothing outside scope leaks. While the pack is off it answers 404 `not_found`.
          */
         get: operations["getSiteEsgAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-esg-asset/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The asset warranty / maintenance picture (0.15.10948)
+         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per asset: next maintenance from the interval, warranty days left, and the warranty-expiring / maintenance-due flags banded by the configured alert days, over only the assets inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
+         */
+        get: operations["getAssetLifecycle"];
         put?: never;
         post?: never;
         delete?: never;
@@ -29398,7 +29699,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/site-esg-asset/assets": {
+    "/site-esg-asset/settings": {
         parameters: {
             query?: never;
             header?: never;
@@ -29406,11 +29707,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The asset warranty / maintenance picture (0.15.10948)
-         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per asset: next maintenance from the interval, warranty days left, and the warranty-expiring / maintenance-due flags banded by the configured alert days, over only the assets inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
+         * The site ESG / asset lifecycle settings (0.15.10948)
+         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `site.esg_asset` setting: `enabled` (false by default), the diesel and grid CO2e factors, the ESG target score, the warranty and maintenance alert days, and whether admins are notified centrally. `version` is the settings etag.
          */
-        get: operations["getAssetLifecycle"];
-        put?: never;
+        get: operations["getSiteEsgAssetSettings"];
+        /**
+         * Save the site ESG / asset lifecycle settings (reason, audited) (0.15.10948)
+         * @description 0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `site_esg_asset_settings_update` with the reason.
+         */
+        put: operations["setSiteEsgAssetSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -30857,6 +31162,594 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AssetLifecyclePicture: {
+            warranty_alert_days: number;
+            maintenance_alert_days: number;
+            assets: {
+                code?: string;
+                asset_ref?: string;
+                site_ref?: string | null;
+                asset_kind?: string | null;
+                title_en?: string;
+                title_ar?: string | null;
+                status?: string;
+                condition?: string | null;
+                /** Format: date */
+                installed_date?: string | null;
+                /** Format: date */
+                warranty_start?: string | null;
+                /** Format: date */
+                warranty_end?: string | null;
+                warranty_days_left?: number | null;
+                warranty_expiring?: boolean;
+                /** Format: date */
+                last_maintenance_date?: string | null;
+                maintenance_interval_days?: number | null;
+                /** Format: date */
+                next_maintenance_date?: string | null;
+                maintenance_due?: boolean;
+                /** Format: date */
+                replacement_due?: string | null;
+            }[];
+        };
+        AssetLifecycleRecord: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            asset_ref: string;
+            site_ref?: string | null;
+            asset_kind?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            /** Format: date */
+            installed_date?: string | null;
+            /** Format: date */
+            warranty_start?: string | null;
+            /** Format: date */
+            warranty_end?: string | null;
+            maintenance_interval_days?: number | null;
+            /** Format: date */
+            last_maintenance_date?: string | null;
+            /** @enum {string|null} */
+            condition?: "good" | "fair" | "poor" | "failed" | null;
+            /** Format: date */
+            replacement_due?: string | null;
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** @enum {string} */
+            status: "planned" | "in_service" | "under_maintenance" | "warranty_claim" | "retired" | "disposed";
+            version: number;
+        };
+        ConstructionClaim: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            contract_ref?: string | null;
+            project_ref?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            /** @enum {string} */
+            claim_kind: "time" | "cost" | "time_and_cost" | "disruption" | "acceleration";
+            /** Format: date */
+            event_date?: string | null;
+            /** Format: date */
+            notice_date?: string | null;
+            /** Format: date */
+            notice_deadline?: string | null;
+            amount?: number | null;
+            currency: string;
+            days_claimed?: number | null;
+            days_awarded?: number | null;
+            amount_awarded?: number | null;
+            /** @enum {string} */
+            status: "draft" | "notified" | "submitted" | "under_review" | "approved" | "partly_approved" | "rejected" | "settled" | "withdrawn";
+            version: number;
+        };
+        ConstructionDeadlines: {
+            eot_notice_overdue: number;
+            eot_response_overdue: number;
+            claim_notice_overdue: number;
+            recovery_overdue: number;
+            hse_action_overdue: number;
+            final_account_overdue: number;
+            ltifr: number | null;
+            ltifr_target: number | null;
+        };
+        ConstructionDelayRecovery: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            contract_ref?: string | null;
+            project_ref?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            delay_days: number;
+            recovered_days: number;
+            /** @enum {string|null} */
+            cause?: "employer" | "contractor" | "neutral" | "force_majeure" | "concurrent" | null;
+            recovery_plan?: string | null;
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** @enum {string} */
+            status: "open" | "in_progress" | "recovered" | "accepted" | "closed";
+            version: number;
+        };
+        ConstructionEotNotice: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            contract_ref?: string | null;
+            project_ref?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            /** Format: date */
+            event_date: string;
+            /** Format: date */
+            notice_date?: string | null;
+            /** Format: date */
+            notice_deadline: string;
+            /** Format: date */
+            response_deadline?: string | null;
+            days_requested: number;
+            days_granted?: number | null;
+            /** Format: date */
+            revised_completion_date?: string | null;
+            /** @enum {string} */
+            status: "draft" | "notified" | "particulars_submitted" | "under_review" | "granted" | "partly_granted" | "rejected" | "withdrawn";
+            version: number;
+        };
+        ConstructionFinalAccount: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            contract_ref?: string | null;
+            project_ref?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            currency: string;
+            original_value: number;
+            variations_value: number;
+            claims_value: number;
+            deductions: number;
+            retention_released: number;
+            previously_paid: number;
+            balance_due: number;
+            /** Format: date */
+            completion_date?: string | null;
+            /** Format: date */
+            final_account_due?: string | null;
+            /** Format: date */
+            handover_date?: string | null;
+            /** Format: date */
+            defects_end_date?: string | null;
+            handover_checklist: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "draft" | "submitted" | "under_review" | "agreed" | "certified" | "paid" | "disputed" | "closed";
+            version: number;
+        };
+        ConstructionHseEvent: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            project_ref?: string | null;
+            site_ref?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            /** @enum {string} */
+            event_kind: "near_miss" | "first_aid" | "medical_treatment" | "lost_time_injury" | "fatality" | "environmental" | "property_damage" | "unsafe_act" | "unsafe_condition";
+            /** Format: date-time */
+            occurred_at: string;
+            lost_days: number;
+            man_hours?: number | null;
+            root_cause?: string | null;
+            corrective_action?: string | null;
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** @enum {string} */
+            status: "open" | "investigating" | "action_in_progress" | "closed";
+            version: number;
+        };
+        ConstructionPack: {
+            settings: components["schemas"]["ConstructionPackSettings"];
+            delay_recovery: components["schemas"]["ConstructionDelayRecovery"][];
+            claims: components["schemas"]["ConstructionClaim"][];
+            eot_notices: components["schemas"]["ConstructionEotNotice"][];
+            hse_events: components["schemas"]["ConstructionHseEvent"][];
+            final_accounts: components["schemas"]["ConstructionFinalAccount"][];
+        };
+        /** @description 0.15.9927: the construction pack settings (Settings > Screens > Contract lifecycle > Construction pack), off by default. */
+        ConstructionPackSettings: {
+            /**
+             * @description The pack switch; while off every pack door answers 404 not_found.
+             * @default false
+             */
+            enabled: boolean;
+            /** @default 28 */
+            eot_notice_days: number;
+            /** @default 42 */
+            eot_response_days: number;
+            /** @default 28 */
+            claim_notice_days: number;
+            /** @default 14 */
+            delay_recovery_trigger_days: number;
+            /** @default 1 */
+            hse_ltifr_target: number;
+            /** @default 90 */
+            final_account_days: number;
+            /** @default true */
+            require_handover_checklist: boolean;
+            /** @default true */
+            notify_admins: boolean;
+        };
+        ConstructionPackSettingsInput: {
+            settings: components["schemas"]["ConstructionPackSettings"];
+            reason: string;
+            version?: number | null;
+        };
+        ConstructionPackSettingsState: {
+            settings: components["schemas"]["ConstructionPackSettings"];
+            /** @description The settings etag; send it back as version on save. */
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        ConstructionRecordInput: {
+            /** @description The bilingual record of the kind in the path, keyed by its code; the fields are those of the matching Construction schema. */
+            record: {
+                code: string;
+                title_en: string;
+                title_ar?: string;
+            } & {
+                [key: string]: unknown;
+            };
+            reason: string;
+        };
+        ConstructionSaveResult: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+        ContractAmendment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contract_id: string;
+            amendment_no: number;
+            /** @enum {string} */
+            amendment_type: "scope" | "value" | "time" | "parties" | "renewal" | "other";
+            title: string;
+            value_delta: number;
+            /** Format: date */
+            new_end_date?: string | null;
+            /** @enum {string} */
+            status: "draft" | "approved" | "rejected" | "applied";
+            /** Format: date */
+            effective_date?: string | null;
+            reason?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        ContractAmendmentInput: {
+            /** @enum {string} */
+            amendment_type: "scope" | "value" | "time" | "parties" | "renewal" | "other";
+            title: string;
+            value_delta?: number;
+            /** Format: date */
+            new_end_date?: string;
+            /** Format: date */
+            effective_date?: string;
+            reason?: string;
+        };
+        ContractAmendmentUpdateInput: {
+            /** @enum {string} */
+            amendment_type?: "scope" | "value" | "time" | "parties" | "renewal" | "other";
+            title?: string;
+            value_delta?: number;
+            /** Format: date */
+            new_end_date?: string | null;
+            /** Format: date */
+            effective_date?: string | null;
+            reason?: string | null;
+        };
+        ContractCreateInput: {
+            contract_ref: string;
+            title_en: string;
+            title_ar?: string;
+            project_label?: string;
+            /** Format: uuid */
+            site_id?: string;
+            /** Format: uuid */
+            contractor_record_id?: string;
+            contract_value?: number;
+            currency?: string;
+            advance_amount?: number;
+            /** Format: uuid */
+            advance_record_id?: string;
+            /** Format: date */
+            start_date?: string;
+            /** Format: date */
+            end_date?: string;
+            /** Format: date */
+            signed_date?: string;
+            /** Format: date */
+            award_date?: string;
+            /** Format: date */
+            renewal_due_date?: string;
+            auto_renewal?: boolean;
+            renewal_notice_days?: number;
+            renewal_terms?: string;
+        };
+        /** @description 0.15.9636. One contract with resolved links, amendments and append-only history. */
+        ContractDetail: {
+            /** Format: uuid */
+            id: string;
+            contract_ref: string;
+            title_en: string;
+            title_ar?: string | null;
+            project_label?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            contract_value?: number;
+            currency?: string;
+            advance_amount?: number;
+            /** Format: uuid */
+            advance_record_id?: string | null;
+            /** Format: date */
+            start_date?: string | null;
+            /** Format: date */
+            end_date?: string | null;
+            /** Format: date */
+            signed_date?: string | null;
+            /** Format: date */
+            award_date?: string | null;
+            state: components["schemas"]["ContractState"];
+            version: number;
+            current_amendment_no?: number;
+            /** Format: date */
+            renewal_due_date?: string | null;
+            auto_renewal?: boolean;
+            renewal_notice_days?: number | null;
+            renewal_terms?: string | null;
+            /** Format: date-time */
+            closed_at?: string | null;
+            closure_reason?: string | null;
+            contractor?: Record<string, never> | null;
+            site?: Record<string, never> | null;
+            advance?: Record<string, never> | null;
+            amendments: components["schemas"]["ContractAmendment"][];
+            events: {
+                /** Format: uuid */
+                id?: string;
+                event_type?: string;
+                /** Format: uuid */
+                actor_id?: string | null;
+                detail?: unknown;
+                /** Format: date-time */
+                created_at?: string;
+            }[];
+            days_to_expiry?: number | null;
+            days_to_renewal?: number | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        ContractExpiryAlerts: {
+            items: {
+                /** Format: uuid */
+                contract_id?: string;
+                contract_ref?: string;
+                title_en?: string;
+                state?: components["schemas"]["ContractState"];
+                /** Format: date */
+                end_date?: string | null;
+                /** Format: date */
+                renewal_due_date?: string | null;
+                contract_value?: number;
+                currency?: string;
+                days_to_expiry?: number | null;
+                days_to_renewal?: number | null;
+                /** @enum {string} */
+                level?: "expired" | "critical" | "warning" | "ok";
+                /** @enum {string} */
+                renewal_level?: "expired" | "critical" | "warning" | "ok";
+            }[];
+            settings: {
+                expiry_warn_days?: number;
+                renewal_warn_days?: number;
+                critical_days?: number;
+            };
+        };
+        ContractLifecycleSummary: {
+            by_state: {
+                [key: string]: number;
+            };
+            totals: {
+                currency?: string;
+                total_value?: number;
+                n?: number;
+            }[];
+            expiring: number;
+            expired: number;
+            renewal_due: number;
+            total: number;
+            pmo_type?: string | null;
+        };
+        ContractListItem: {
+            /** Format: uuid */
+            id: string;
+            contract_ref: string;
+            title_en: string;
+            title_ar?: string | null;
+            project_label?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            site_code?: string | null;
+            site_name?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            contractor_name?: string | null;
+            contract_value: number;
+            currency: string;
+            advance_amount?: number;
+            /** Format: date */
+            start_date?: string | null;
+            /** Format: date */
+            end_date?: string | null;
+            state: components["schemas"]["ContractState"];
+            version: number;
+            current_amendment_no?: number;
+            /** Format: date */
+            renewal_due_date?: string | null;
+            auto_renewal?: boolean;
+            days_to_expiry?: number | null;
+            days_to_renewal?: number | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        ContractReasonInput: {
+            reason?: string;
+        };
+        /**
+         * @description 0.15.9636. The contract lifecycle state.
+         * @enum {string}
+         */
+        ContractState: "draft" | "awarded" | "active" | "suspended" | "expired" | "renewal_pending" | "closed" | "terminated";
+        ContractUpdateInput: {
+            title_en?: string;
+            title_ar?: string | null;
+            project_label?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            contract_value?: number;
+            currency?: string;
+            advance_amount?: number;
+            /** Format: uuid */
+            advance_record_id?: string | null;
+            /** Format: date */
+            start_date?: string | null;
+            /** Format: date */
+            end_date?: string | null;
+            /** Format: date */
+            signed_date?: string | null;
+            /** Format: date */
+            award_date?: string | null;
+            /** Format: date */
+            renewal_due_date?: string | null;
+            auto_renewal?: boolean;
+            renewal_notice_days?: number | null;
+            renewal_terms?: string | null;
+        };
+        SiteEsgAssessment: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            site_ref: string;
+            period: string;
+            title_en: string;
+            title_ar?: string | null;
+            /** @enum {string|null} */
+            energy_source?: "grid" | "diesel" | "solar" | "hybrid" | "other" | null;
+            diesel_litres?: number;
+            grid_kwh?: number;
+            solar_kwh?: number;
+            waste_kg?: number;
+            recycled_kg?: number;
+            water_m3?: number;
+            community_incidents?: number;
+            /** @enum {string|null} */
+            permit_status?: "valid" | "pending" | "expired" | "not_required" | null;
+            /** Format: uuid */
+            assessor_id?: string | null;
+            /** @enum {string} */
+            status: "draft" | "submitted" | "approved" | "rejected";
+            version: number;
+        };
+        SiteEsgAssetPack: {
+            settings: components["schemas"]["SiteEsgAssetSettings"];
+            site_esg_assessments: components["schemas"]["SiteEsgAssessment"][];
+            asset_lifecycles: components["schemas"]["AssetLifecycleRecord"][];
+        };
+        SiteEsgAssetRecordInput: {
+            record: {
+                [key: string]: unknown;
+            };
+            reason: string;
+        };
+        SiteEsgAssetSaveResult: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+        /** @description 0.15.10948: the site ESG / asset lifecycle settings (Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle), off by default. */
+        SiteEsgAssetSettings: {
+            enabled: boolean;
+            diesel_co2e_kg_per_litre: number;
+            grid_co2e_kg_per_kwh: number;
+            esg_target_score: number;
+            warranty_alert_days: number;
+            maintenance_alert_days: number;
+            notify_admins: boolean;
+        };
+        SiteEsgAssetSettingsInput: {
+            settings: components["schemas"]["SiteEsgAssetSettings"];
+            reason: string;
+            version?: number | null;
+        };
+        SiteEsgAssetSettingsState: {
+            settings: components["schemas"]["SiteEsgAssetSettings"];
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        SiteEsgPicture: {
+            target_score: number;
+            sites: {
+                site_ref?: string;
+                period?: string;
+                title_en?: string;
+                title_ar?: string | null;
+                energy_source?: string | null;
+                status?: string;
+                permit_status?: string | null;
+                community_incidents?: number;
+                co2e_kg?: number;
+                renewable_pct?: number | null;
+                recycling_pct?: number | null;
+                score?: number;
+            }[];
+        };
+        /** @description 0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice. */
+        UiContractLifecycle: {
+            /** @description The contract lifecycle module switch (default true). */
+            enabled?: boolean;
+            /** @description A live contract ending within this many days warns about expiry (default 30). */
+            expiry_warn_days?: number;
+            /** @description A live contract whose renewal date is within this many days warns about renewal (default 45). */
+            renewal_warn_days?: number;
+            /** @description An expiry within this many days is critical (default 14). */
+            critical_days?: number;
+            /** @description The currency a new contract takes when none is given (default LYD). */
+            default_currency?: string;
+            /** @description With 1 level a draft amendment can be applied directly; with 2 or 3 it must be approved first, and completing a renewal then also needs the approve grant (default 1). */
+            amendment_approval_levels?: number;
+            /** @description A lifecycle move, a renewal start and a renewal completion need a reason (default true). */
+            require_reason?: boolean;
+        };
         StageGateEvidenceItem: {
             key: string;
             label_en: string;
@@ -40289,7 +41182,6 @@ export interface components {
             triage: components["schemas"]["UiTriage"];
             notify_bundle: components["schemas"]["UiNotifyBundle"];
             contractor_watch: components["schemas"]["UiContractorWatch"];
-            contract_lifecycle: components["schemas"]["UiContractLifecycle"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
         };
@@ -40322,7 +41214,6 @@ export interface components {
             triage?: components["schemas"]["UiTriage"];
             notify_bundle?: components["schemas"]["UiNotifyBundle"];
             contractor_watch?: components["schemas"]["UiContractorWatch"];
-            contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
         };
@@ -52355,328 +53246,16 @@ export interface components {
             [key: string]: unknown;
         };
         ScoreEvaluation: {
-            profile_key?: string;
-            subject_id?: string;
-            total?: number;
-            band?: string;
-            rag?: string;
-            coverage_pct?: number;
-        } & {
-            [key: string]: unknown;
-        };
-        ScoreHistory: {
-            [key: string]: unknown;
-        };
-        ContractSchema: {
-            key: string;
-            title?: string;
-            version?: number;
-            openapi_fragment?: string;
-            db_check_sql?: string;
-        } & {
-            [key: string]: unknown;
-        };
-        ContractSchemas: {
-            can_write?: boolean;
-        } & {
-            [key: string]: unknown;
-        };
-        ContractSchemaInput: {
-            key: string;
-            title: string;
-            reason: string;
-        } & {
-            [key: string]: unknown;
-        };
-        ContractValidateInput: {
-            key: string;
-        } & {
-            [key: string]: unknown;
-        };
-        ContractValidation: {
-            valid: boolean;
-        } & {
-            [key: string]: unknown;
-        };
-        LabelEntry: {
-            key: string;
-            namespace?: string;
-            en?: string;
-            ar?: string;
-            version?: number;
-        } & {
-            [key: string]: unknown;
-        };
-        LabelCatalogue: {
-            can_write?: boolean;
-            missing_arabic?: number;
-        } & {
-            [key: string]: unknown;
-        };
-        EngineLabelInput: {
-            key: string;
-            namespace: string;
-            en: string;
-            ar?: string;
-            reason: string;
-        } & {
-            [key: string]: unknown;
-        };
-        LabelResolution: {
-            key: string;
-            locale?: string;
-            text: string;
-            found?: boolean;
-            missing_arabic?: boolean;
-        } & {
-            [key: string]: unknown;
-        };
-        LabelResolveBatchInput: {
-            locale?: string;
-        } & {
-            [key: string]: unknown;
-        };
-        LabelResolutions: {
-            [key: string]: unknown;
-        };
-        AttachmentProfile: {
-            key: string;
-            label_en?: string;
-            label_ar?: string;
-            module?: string;
-            enabled?: boolean;
-        } & {
-            [key: string]: unknown;
-        };
-        AttachmentProfiles: {
-            can_write?: boolean;
-        } & {
-            [key: string]: unknown;
-        };
-        AttachmentProfileInput: {
-            reason: string;
-        } & {
-            [key: string]: unknown;
-        };
-        AttachmentInput: {
-            profile_key: string;
-            owner_type: string;
-            owner_id: string;
-            region_id?: number;
-            storage_key: string;
-            original_name: string;
-            mime_type: string;
-            size_bytes: number;
-        } & {
-            [key: string]: unknown;
-        };
-        AttachmentRecord: {
-            profile_key?: string;
-            owner_type?: string;
-            owner_id?: string;
-            status?: string;
-            scan_status?: string;
-            download_count?: number;
-        } & {
-            [key: string]: unknown;
-        };
-        AttachmentList: {
-            [key: string]: unknown;
-        };
-        AttachmentDownloadInput: {
-            purpose?: string;
-        } & {
-            [key: string]: unknown;
-        };
-        AttachmentStatusInput: {
-            status: string;
-            scan_status?: string;
-            reason: string;
-        } & {
-            [key: string]: unknown;
-        };
-        TaskSourceRulesInput: {
-            reason: string;
-            rows: {
-                register_key: string;
-                task_code: string;
-                date_field: string;
-                data_eq?: {
-                    [key: string]: string;
-                };
-                data_in?: {
-                    [key: string]: string[];
-                };
-                sort_order?: number;
-                is_active?: boolean;
-            }[];
-        };
-        /** @description 0.15.9612 (PMO-02). One scoring criterion; the weights of all criteria add to 100. */
-        PmoScoringCriterion: {
-            code: string;
-            label_en: string;
-            label_ar?: string | null;
-            weight: number;
-        };
-        /** @description 0.15.9612 (PMO-02). `pmo_type` is read live from the `pmo.type` setting (PMO-13) whenever that row exists. */
-        PmoDemandSettings: {
-            /** @enum {string} */
-            pmo_type: "supportive" | "controlling" | "directive" | "strategic";
-            scoring_criteria: components["schemas"]["PmoScoringCriterion"][];
-            /** @description Null = no ceiling. */
-            funding_ceiling: number | null;
-            version: number;
-        };
-        PmoDemandSettingsInput: {
-            /**
-             * @description Must equal the live `pmo.type` setting when that row exists; switch the type in the PMO type settings.
-             * @enum {string}
-             */
-            pmo_type: "supportive" | "controlling" | "directive" | "strategic";
-            scoring_criteria: components["schemas"]["PmoScoringCriterion"][];
-            funding_ceiling: number | null;
-            reason: components["schemas"]["Reason"];
-        };
-        /** @description 0.15.9612 (PMO-02). One criterion score, with the weight in force when scored. */
-        PmoDemandScore: {
-            criterion_code: string;
-            label_en: string;
-            label_ar: string | null;
-            weight: number;
-            score: number;
             /** Format: uuid */
-            scored_by: string;
-            scorer_name: string;
-            /** Format: date-time */
-            scored_at: string;
-        };
-        /** @description 0.15.9612 (PMO-02). A project demand for a site. `scores` is present on the single-demand read. */
-        PmoDemand: {
-            /** Format: uuid */
-            id: string;
-            /** @description PMO-D-0001 and up. */
-            code: string;
-            title: string;
-            description: string | null;
-            /** Format: uuid */
-            site_id: string;
-            site_name: string;
-            region_id: number;
-            /** Format: uuid */
-            requested_by: string;
-            requester_name: string;
-            requested_amount: number;
-            /** @enum {string} */
-            status: "submitted" | "scored" | "accepted" | "deferred" | "rejected" | "withdrawn";
-            total_score: number | null;
-            /** Format: date-time */
-            scored_at: string | null;
-            /** Format: uuid */
-            decided_by: string | null;
-            decider_name: string | null;
-            /** Format: date-time */
-            decided_at: string | null;
-            decision_reason: string | null;
-            /** @enum {string} */
-            decision_source: "pmo_direct" | "governance_quorum";
-            /** Format: uuid */
-            governance_decision_id: string | null;
-            /** @description Set exactly when the demand is accepted. */
-            funding_amount: number | null;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
-            row_version: number;
-            scores?: components["schemas"]["PmoDemandScore"][];
-        };
-        PmoDemandInput: {
-            title: string;
-            description?: string | null;
-            /** Format: uuid */
-            site_id: string;
-            requested_amount: number;
-        };
-        PmoDemandScoreInput: {
-            /** @description One score per criterion in force, all of them, each once. */
-            scores: {
-                criterion_code: string;
-                score: number;
-            }[];
-            reason: components["schemas"]["Reason"];
-        };
-        PmoDemandDecideInput: {
-            /** @enum {string} */
-            decision: "accept" | "defer" | "reject";
-            /** @description Required on accept, within the requested amount; absent or 0 on defer/reject. */
-            funding_amount?: number | null;
-            reason: components["schemas"]["Reason"];
-            /** Format: uuid */
-            governance_decision_id?: string | null;
-        };
-        PmoDemandWithdrawInput: {
-            reason?: string;
-        };
-        /** @description 0.15.9612 (PMO-02). A named what-if funding level; it never moves money. */
-        PmoFundingScenario: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            funding_level: number;
-            note: string | null;
-            is_active: boolean;
-            /** Format: uuid */
-            created_by: string;
-            creator_name: string;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
-            row_version: number;
-        };
-        PmoFundingScenarioInput: {
-            /**
-             * Format: uuid
-             * @description Absent or null creates; present updates (If-Match required).
-             */
-            id?: string | null;
-            name: string;
-            funding_level: number;
+            id?: string;
+            name?: string;
+            funding_level?: number;
             note?: string | null;
             is_active?: boolean;
-            reason: components["schemas"]["Reason"];
-        };
-        /** @description 0.15.9612 (PMO-02). One demand in a scenario allocation, computed on read. */
-        PmoScenarioLine: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            title: string;
-            /** Format: uuid */
-            site_id: string;
-            site_name: string;
-            region_id: number;
-            /** @description Crew count of the region from the capacity plan. */
-            crews_in_region: number | null;
-            requested_amount: number;
-            /** @enum {string} */
-            status: "submitted" | "scored" | "accepted" | "deferred" | "rejected" | "withdrawn";
-            total_score: number | null;
-            funding_amount: number | null;
-            included: boolean;
-            /** @description True for accepted demands (committed funding). */
-            committed: boolean;
-        };
-        /** @description 0.15.9612 (PMO-02). A funding scenario with its allocation computed on read. */
-        PmoScenarioAllocation: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            funding_level: number;
-            note: string | null;
-            is_active: boolean;
-            remaining: number;
-            lines: components["schemas"]["PmoScenarioLine"][];
+            remaining?: number;
+            lines?: components["schemas"]["PmoScenarioLine"][];
+        } & {
+            [key: string]: unknown;
         };
         /** @description 0.15.9677. The PMO path settings document (pmo.path). */
         PmoPathSettings: {
@@ -53316,593 +53895,416 @@ export interface components {
             reason: string;
             enabled: boolean;
         };
-        /** @description 0.15.9927: the construction pack settings (Settings > Screens > Contract lifecycle > Construction pack), off by default. */
-        ConstructionPackSettings: {
-            /**
-             * @description The pack switch; while off every pack door answers 404 not_found.
-             * @default false
-             */
-            enabled: boolean;
-            /** @default 28 */
-            eot_notice_days: number;
-            /** @default 42 */
-            eot_response_days: number;
-            /** @default 28 */
-            claim_notice_days: number;
-            /** @default 14 */
-            delay_recovery_trigger_days: number;
-            /** @default 1 */
-            hse_ltifr_target: number;
-            /** @default 90 */
-            final_account_days: number;
-            /** @default true */
-            require_handover_checklist: boolean;
-            /** @default true */
-            notify_admins: boolean;
+        ScoreHistory: {
+            [key: string]: unknown;
         };
-        /**
-         * @description 0.15.9636. The contract lifecycle state.
-         * @enum {string}
-         */
-        ContractState: "draft" | "awarded" | "active" | "suspended" | "expired" | "renewal_pending" | "closed" | "terminated";
-        ContractReasonInput: {
-            reason?: string;
-        };
-        ContractCreateInput: {
-            contract_ref: string;
-            title_en: string;
-            title_ar?: string;
-            project_label?: string;
-            /** Format: uuid */
-            site_id?: string;
-            /** Format: uuid */
-            contractor_record_id?: string;
-            contract_value?: number;
-            currency?: string;
-            advance_amount?: number;
-            /** Format: uuid */
-            advance_record_id?: string;
-            /** Format: date */
-            start_date?: string;
-            /** Format: date */
-            end_date?: string;
-            /** Format: date */
-            signed_date?: string;
-            /** Format: date */
-            award_date?: string;
-            /** Format: date */
-            renewal_due_date?: string;
-            auto_renewal?: boolean;
-            renewal_notice_days?: number;
-            renewal_terms?: string;
-        };
-        ContractUpdateInput: {
-            title_en?: string;
-            title_ar?: string | null;
-            project_label?: string | null;
-            /** Format: uuid */
-            site_id?: string | null;
-            /** Format: uuid */
-            contractor_record_id?: string | null;
-            contract_value?: number;
-            currency?: string;
-            advance_amount?: number;
-            /** Format: uuid */
-            advance_record_id?: string | null;
-            /** Format: date */
-            start_date?: string | null;
-            /** Format: date */
-            end_date?: string | null;
-            /** Format: date */
-            signed_date?: string | null;
-            /** Format: date */
-            award_date?: string | null;
-            /** Format: date */
-            renewal_due_date?: string | null;
-            auto_renewal?: boolean;
-            renewal_notice_days?: number | null;
-            renewal_terms?: string | null;
-        };
-        ContractListItem: {
-            /** Format: uuid */
-            id: string;
-            contract_ref: string;
-            title_en: string;
-            title_ar?: string | null;
-            project_label?: string | null;
-            /** Format: uuid */
-            site_id?: string | null;
-            site_code?: string | null;
-            site_name?: string | null;
-            /** Format: uuid */
-            contractor_record_id?: string | null;
-            contractor_name?: string | null;
-            contract_value: number;
-            currency: string;
-            advance_amount?: number;
-            /** Format: date */
-            start_date?: string | null;
-            /** Format: date */
-            end_date?: string | null;
-            state: components["schemas"]["ContractState"];
-            version: number;
-            current_amendment_no?: number;
-            /** Format: date */
-            renewal_due_date?: string | null;
-            auto_renewal?: boolean;
-            days_to_expiry?: number | null;
-            days_to_renewal?: number | null;
-            /** Format: date-time */
-            created_at?: string;
-            /** Format: date-time */
-            updated_at?: string;
-        };
-        ContractAmendment: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            contract_id: string;
-            amendment_no: number;
-            /** @enum {string} */
-            amendment_type: "scope" | "value" | "time" | "parties" | "renewal" | "other";
-            title: string;
-            value_delta: number;
-            /** Format: date */
-            new_end_date?: string | null;
-            /** @enum {string} */
-            status: "draft" | "approved" | "rejected" | "applied";
-            /** Format: date */
-            effective_date?: string | null;
-            reason?: string | null;
-            /** Format: date-time */
-            created_at?: string;
-            /** Format: date-time */
-            updated_at?: string;
-        };
-        ContractAmendmentInput: {
-            /** @enum {string} */
-            amendment_type: "scope" | "value" | "time" | "parties" | "renewal" | "other";
-            title: string;
-            value_delta?: number;
-            /** Format: date */
-            new_end_date?: string;
-            /** Format: date */
-            effective_date?: string;
-            reason?: string;
-        };
-        ContractAmendmentUpdateInput: {
-            /** @enum {string} */
-            amendment_type?: "scope" | "value" | "time" | "parties" | "renewal" | "other";
+        ContractSchema: {
+            key: string;
             title?: string;
-            value_delta?: number;
-            /** Format: date */
-            new_end_date?: string | null;
-            /** Format: date */
-            effective_date?: string | null;
-            reason?: string | null;
+            version?: number;
+            openapi_fragment?: string;
+            db_check_sql?: string;
+        } & {
+            [key: string]: unknown;
         };
-        /** @description 0.15.9636. One contract with resolved links, amendments and append-only history. */
-        ContractDetail: {
+        ContractSchemas: {
+            can_write?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        ContractSchemaInput: {
+            key: string;
+            title: string;
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ContractValidateInput: {
+            key: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ContractValidation: {
+            valid: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        LabelEntry: {
+            key: string;
+            namespace?: string;
+            en?: string;
+            ar?: string;
+            version?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        LabelCatalogue: {
+            can_write?: boolean;
+            missing_arabic?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        EngineLabelInput: {
+            key: string;
+            namespace: string;
+            en: string;
+            ar?: string;
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
+        LabelResolution: {
+            key: string;
+            locale?: string;
+            text: string;
+            found?: boolean;
+            missing_arabic?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        LabelResolveBatchInput: {
+            locale?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        LabelResolutions: {
+            [key: string]: unknown;
+        };
+        AttachmentProfile: {
+            key: string;
+            label_en?: string;
+            label_ar?: string;
+            module?: string;
+            enabled?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        AttachmentProfiles: {
+            can_write?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        AttachmentProfileInput: {
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
+        AttachmentInput: {
+            profile_key: string;
+            owner_type: string;
+            owner_id: string;
+            region_id?: number;
+            storage_key: string;
+            original_name: string;
+            mime_type: string;
+            size_bytes: number;
+        } & {
+            [key: string]: unknown;
+        };
+        AttachmentRecord: {
+            profile_key?: string;
+            owner_type?: string;
+            owner_id?: string;
+            status?: string;
+            scan_status?: string;
+            download_count?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        AttachmentList: {
+            [key: string]: unknown;
+        };
+        AttachmentDownloadInput: {
+            purpose?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        AttachmentStatusInput: {
+            status: string;
+            scan_status?: string;
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
+        TaskSourceRulesInput: {
+            reason: string;
+            rows: {
+                register_key: string;
+                task_code: string;
+                date_field: string;
+                data_eq?: {
+                    [key: string]: string;
+                };
+                data_in?: {
+                    [key: string]: string[];
+                };
+                sort_order?: number;
+                is_active?: boolean;
+            }[];
+        };
+        /** @description 0.15.9612 (PMO-02). One scoring criterion; the weights of all criteria add to 100. */
+        PmoScoringCriterion: {
+            code: string;
+            label_en: string;
+            label_ar?: string | null;
+            weight: number;
+        };
+        /** @description 0.15.9612 (PMO-02). `pmo_type` is read live from the `pmo.type` setting (PMO-13) whenever that row exists. */
+        PmoDemandSettings: {
+            /** @enum {string} */
+            pmo_type: "supportive" | "controlling" | "directive" | "strategic";
+            scoring_criteria: components["schemas"]["PmoScoringCriterion"][];
+            /** @description Null = no ceiling. */
+            funding_ceiling: number | null;
+            version: number;
+        };
+        PmoDemandSettingsInput: {
+            /**
+             * @description Must equal the live `pmo.type` setting when that row exists; switch the type in the PMO type settings.
+             * @enum {string}
+             */
+            pmo_type: "supportive" | "controlling" | "directive" | "strategic";
+            scoring_criteria: components["schemas"]["PmoScoringCriterion"][];
+            funding_ceiling: number | null;
+            reason: components["schemas"]["Reason"];
+        };
+        /** @description 0.15.9612 (PMO-02). One criterion score, with the weight in force when scored. */
+        PmoDemandScore: {
+            criterion_code: string;
+            label_en: string;
+            label_ar: string | null;
+            weight: number;
+            score: number;
+            /** Format: uuid */
+            scored_by: string;
+            scorer_name: string;
+            /** Format: date-time */
+            scored_at: string;
+        };
+        /** @description 0.15.9612 (PMO-02). A project demand for a site. `scores` is present on the single-demand read. */
+        PmoDemand: {
             /** Format: uuid */
             id: string;
-            contract_ref: string;
-            title_en: string;
-            title_ar?: string | null;
-            project_label?: string | null;
+            /** @description PMO-D-0001 and up. */
+            code: string;
+            title: string;
+            description: string | null;
             /** Format: uuid */
-            site_id?: string | null;
+            site_id: string;
+            site_name: string;
+            region_id: number;
             /** Format: uuid */
-            contractor_record_id?: string | null;
-            contract_value?: number;
-            currency?: string;
-            advance_amount?: number;
-            /** Format: uuid */
-            advance_record_id?: string | null;
-            /** Format: date */
-            start_date?: string | null;
-            /** Format: date */
-            end_date?: string | null;
-            /** Format: date */
-            signed_date?: string | null;
-            /** Format: date */
-            award_date?: string | null;
-            state: components["schemas"]["ContractState"];
-            version: number;
-            current_amendment_no?: number;
-            /** Format: date */
-            renewal_due_date?: string | null;
-            auto_renewal?: boolean;
-            renewal_notice_days?: number | null;
-            renewal_terms?: string | null;
+            requested_by: string;
+            requester_name: string;
+            requested_amount: number;
+            /** @enum {string} */
+            status: "submitted" | "scored" | "accepted" | "deferred" | "rejected" | "withdrawn";
+            total_score: number | null;
             /** Format: date-time */
-            closed_at?: string | null;
-            closure_reason?: string | null;
-            contractor?: Record<string, never> | null;
-            site?: Record<string, never> | null;
-            advance?: Record<string, never> | null;
-            amendments: components["schemas"]["ContractAmendment"][];
-            events: {
-                /** Format: uuid */
-                id?: string;
-                event_type?: string;
-                /** Format: uuid */
-                actor_id?: string | null;
-                detail?: unknown;
-                /** Format: date-time */
-                created_at?: string;
+            scored_at: string | null;
+            /** Format: uuid */
+            decided_by: string | null;
+            decider_name: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            decision_reason: string | null;
+            /** @enum {string} */
+            decision_source: "pmo_direct" | "governance_quorum";
+            /** Format: uuid */
+            governance_decision_id: string | null;
+            /** @description Set exactly when the demand is accepted. */
+            funding_amount: number | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            row_version: number;
+            scores?: components["schemas"]["PmoDemandScore"][];
+        };
+        PmoDemandInput: {
+            title: string;
+            description?: string | null;
+            /** Format: uuid */
+            site_id: string;
+            requested_amount: number;
+        };
+        PmoDemandScoreInput: {
+            /** @description One score per criterion in force, all of them, each once. */
+            scores: {
+                criterion_code: string;
+                score: number;
             }[];
-            days_to_expiry?: number | null;
-            days_to_renewal?: number | null;
+            reason: components["schemas"]["Reason"];
+        };
+        PmoDemandDecideInput: {
+            /** @enum {string} */
+            decision: "accept" | "defer" | "reject";
+            /** @description Required on accept, within the requested amount; absent or 0 on defer/reject. */
+            funding_amount?: number | null;
+            reason: components["schemas"]["Reason"];
+            /** Format: uuid */
+            governance_decision_id?: string | null;
+        };
+        PmoDemandWithdrawInput: {
+            reason?: string;
+        };
+        /** @description 0.15.9612 (PMO-02). A named what-if funding level; it never moves money. */
+        PmoFundingScenario: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            funding_level: number;
+            note: string | null;
+            is_active: boolean;
+            /** Format: uuid */
+            created_by: string;
+            creator_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            row_version: number;
+        };
+        PmoFundingScenarioInput: {
+            /**
+             * Format: uuid
+             * @description Absent or null creates; present updates (If-Match required).
+             */
+            id?: string | null;
+            name: string;
+            funding_level: number;
+            note?: string | null;
+            is_active?: boolean;
+            reason: components["schemas"]["Reason"];
+        };
+        /** @description 0.15.9612 (PMO-02). One demand in a scenario allocation, computed on read. */
+        PmoScenarioLine: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            title: string;
+            /** Format: uuid */
+            site_id: string;
+            site_name: string;
+            region_id: number;
+            /** @description Crew count of the region from the capacity plan. */
+            crews_in_region: number | null;
+            requested_amount: number;
+            /** @enum {string} */
+            status: "submitted" | "scored" | "accepted" | "deferred" | "rejected" | "withdrawn";
+            total_score: number | null;
+            funding_amount: number | null;
+            included: boolean;
+            /** @description True for accepted demands (committed funding). */
+            committed: boolean;
+        };
+        /** @description 0.15.9612 (PMO-02). A funding scenario with its allocation computed on read. */
+        PmoScenarioAllocation: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            funding_level: number;
+            note: string | null;
+            is_active: boolean;
+            remaining: number;
+            lines: components["schemas"]["PmoScenarioLine"][];
+        };
+        AiWriteScope: {
+            enabled: boolean;
+            approval_required: boolean;
+        };
+        AiWriteConfig: {
+            enabled: boolean;
+            scopes: {
+                draft_records: components["schemas"]["AiWriteScope"];
+                comments: components["schemas"]["AiWriteScope"];
+                status_moves: components["schemas"]["AiWriteScope"];
+                documents: components["schemas"]["AiWriteScope"];
+            };
+            per_user_daily_writes: number;
+            global_daily_writes: number;
+            /** @description Optional, off by default. When on, another holder of ai.write confirms a proposal before its asker can approve it. */
+            second_approver?: boolean;
+            /** @description AI-04 unified QC, off by default (9946). */
+            qc?: {
+                enabled?: boolean;
+                evidence_required?: boolean;
+                quarantine_on_blocker?: boolean;
+                anomaly_z?: number;
+                max_age_hours?: number | null;
+                required_fields?: string[];
+                duplicate_keys?: string[];
+            };
+            /** @description AI-05 operations/automation draft, off by default, simulate_only (9947). */
+            ops?: {
+                enabled?: boolean;
+                /** @enum {string} */
+                mode?: "simulate_only";
+                max_records?: number;
+                history_days?: number;
+            };
+        };
+        AiWriteConfigPut: components["schemas"]["AiWriteConfig"] & {
+            reason: string;
+        };
+        AiWriteState: {
+            can_write: boolean;
+            scopes: {
+                [key: string]: boolean;
+            };
+            can_edit: boolean;
+            second_approver?: boolean;
+            write?: components["schemas"]["AiWriteConfig"];
+            qc?: {
+                [key: string]: unknown;
+            };
+            ops?: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            access?: "off" | "read" | "read_write";
+            version?: number;
+            has_key?: {
+                [key: string]: boolean;
+            };
+            usage?: {
+                today?: number;
+                mine_today?: number;
+            };
+        };
+        AiWriteRequest: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            scope: "draft_records" | "comments" | "status_moves" | "documents";
+            kind: string;
+            target?: {
+                [key: string]: unknown;
+            };
+            payload?: {
+                [key: string]: unknown;
+            };
+            dry_run?: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "proposed" | "running" | "applied" | "failed" | "rejected";
+            approval_required: boolean;
+            error_code?: string | null;
+            result?: {
+                [key: string]: unknown;
+            } | null;
             /** Format: date-time */
             created_at?: string;
             /** Format: date-time */
-            updated_at?: string;
-        };
-        ContractLifecycleSummary: {
-            by_state: {
-                [key: string]: number;
-            };
-            totals: {
-                currency?: string;
-                total_value?: number;
-                n?: number;
-            }[];
-            expiring: number;
-            expired: number;
-            renewal_due: number;
-            total: number;
-            pmo_type?: string | null;
-        };
-        ContractExpiryAlerts: {
-            items: {
-                /** Format: uuid */
-                contract_id?: string;
-                contract_ref?: string;
-                title_en?: string;
-                state?: components["schemas"]["ContractState"];
-                /** Format: date */
-                end_date?: string | null;
-                /** Format: date */
-                renewal_due_date?: string | null;
-                contract_value?: number;
-                currency?: string;
-                days_to_expiry?: number | null;
-                days_to_renewal?: number | null;
-                /** @enum {string} */
-                level?: "expired" | "critical" | "warning" | "ok";
-                /** @enum {string} */
-                renewal_level?: "expired" | "critical" | "warning" | "ok";
-            }[];
-            settings: {
-                expiry_warn_days?: number;
-                renewal_warn_days?: number;
-                critical_days?: number;
-            };
-        };
-        ConstructionPackSettingsState: {
-            settings: components["schemas"]["ConstructionPackSettings"];
-            /** @description The settings etag; send it back as version on save. */
-            version: number;
+            decided_at?: string | null;
             /** Format: date-time */
-            updated_at?: string | null;
-        };
-        ConstructionPackSettingsInput: {
-            settings: components["schemas"]["ConstructionPackSettings"];
-            reason: string;
-            version?: number | null;
-        };
-        ConstructionDelayRecovery: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            contract_ref?: string | null;
-            project_ref?: string | null;
-            title_en: string;
-            title_ar?: string | null;
-            delay_days: number;
-            recovered_days: number;
-            /** @enum {string|null} */
-            cause?: "employer" | "contractor" | "neutral" | "force_majeure" | "concurrent" | null;
-            recovery_plan?: string | null;
-            /** Format: uuid */
-            owner_id?: string | null;
-            /** Format: date */
-            due_date?: string | null;
-            /** @enum {string} */
-            status: "open" | "in_progress" | "recovered" | "accepted" | "closed";
-            version: number;
-        };
-        ConstructionClaim: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            contract_ref?: string | null;
-            project_ref?: string | null;
-            title_en: string;
-            title_ar?: string | null;
-            /** @enum {string} */
-            claim_kind: "time" | "cost" | "time_and_cost" | "disruption" | "acceleration";
-            /** Format: date */
-            event_date?: string | null;
-            /** Format: date */
-            notice_date?: string | null;
-            /** Format: date */
-            notice_deadline?: string | null;
-            amount?: number | null;
-            currency: string;
-            days_claimed?: number | null;
-            days_awarded?: number | null;
-            amount_awarded?: number | null;
-            /** @enum {string} */
-            status: "draft" | "notified" | "submitted" | "under_review" | "approved" | "partly_approved" | "rejected" | "settled" | "withdrawn";
-            version: number;
-        };
-        ConstructionEotNotice: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            contract_ref?: string | null;
-            project_ref?: string | null;
-            title_en: string;
-            title_ar?: string | null;
-            /** Format: date */
-            event_date: string;
-            /** Format: date */
-            notice_date?: string | null;
-            /** Format: date */
-            notice_deadline: string;
-            /** Format: date */
-            response_deadline?: string | null;
-            days_requested: number;
-            days_granted?: number | null;
-            /** Format: date */
-            revised_completion_date?: string | null;
-            /** @enum {string} */
-            status: "draft" | "notified" | "particulars_submitted" | "under_review" | "granted" | "partly_granted" | "rejected" | "withdrawn";
-            version: number;
-        };
-        ConstructionHseEvent: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            project_ref?: string | null;
-            site_ref?: string | null;
-            title_en: string;
-            title_ar?: string | null;
-            /** @enum {string} */
-            event_kind: "near_miss" | "first_aid" | "medical_treatment" | "lost_time_injury" | "fatality" | "environmental" | "property_damage" | "unsafe_act" | "unsafe_condition";
-            /** Format: date-time */
-            occurred_at: string;
-            lost_days: number;
-            man_hours?: number | null;
-            root_cause?: string | null;
-            corrective_action?: string | null;
-            /** Format: uuid */
-            owner_id?: string | null;
-            /** Format: date */
-            due_date?: string | null;
-            /** @enum {string} */
-            status: "open" | "investigating" | "action_in_progress" | "closed";
-            version: number;
-        };
-        ConstructionFinalAccount: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            contract_ref?: string | null;
-            project_ref?: string | null;
-            title_en: string;
-            title_ar?: string | null;
-            currency: string;
-            original_value: number;
-            variations_value: number;
-            claims_value: number;
-            deductions: number;
-            retention_released: number;
-            previously_paid: number;
-            balance_due: number;
-            /** Format: date */
-            completion_date?: string | null;
-            /** Format: date */
-            final_account_due?: string | null;
-            /** Format: date */
-            handover_date?: string | null;
-            /** Format: date */
-            defects_end_date?: string | null;
-            handover_checklist: {
+            finished_at?: string | null;
+            requested_by?: {
                 [key: string]: unknown;
-            };
-            /** @enum {string} */
-            status: "draft" | "submitted" | "under_review" | "agreed" | "certified" | "paid" | "disputed" | "closed";
-            version: number;
-        };
-        ConstructionPack: {
-            settings: components["schemas"]["ConstructionPackSettings"];
-            delay_recovery: components["schemas"]["ConstructionDelayRecovery"][];
-            claims: components["schemas"]["ConstructionClaim"][];
-            eot_notices: components["schemas"]["ConstructionEotNotice"][];
-            hse_events: components["schemas"]["ConstructionHseEvent"][];
-            final_accounts: components["schemas"]["ConstructionFinalAccount"][];
-        };
-        ConstructionDeadlines: {
-            eot_notice_overdue: number;
-            eot_response_overdue: number;
-            claim_notice_overdue: number;
-            recovery_overdue: number;
-            hse_action_overdue: number;
-            final_account_overdue: number;
-            ltifr: number | null;
-            ltifr_target: number | null;
-        };
-        ConstructionRecordInput: {
-            /** @description The bilingual record of the kind in the path, keyed by its code; the fields are those of the matching Construction schema. */
-            record: {
-                code: string;
-                title_en: string;
-                title_ar?: string;
-            } & {
-                [key: string]: unknown;
-            };
-            reason: string;
-        };
-        ConstructionSaveResult: {
-            /** Format: uuid */
-            id: string;
-            version: number;
-        };
-        /** @description 0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice. */
-        UiContractLifecycle: {
-            /** @description The contract lifecycle module switch (default true). */
-            enabled?: boolean;
-            /** @description A live contract ending within this many days warns about expiry (default 30). */
-            expiry_warn_days?: number;
-            /** @description A live contract whose renewal date is within this many days warns about renewal (default 45). */
-            renewal_warn_days?: number;
-            /** @description An expiry within this many days is critical (default 14). */
-            critical_days?: number;
-            /** @description The currency a new contract takes when none is given (default LYD). */
-            default_currency?: string;
-            /** @description With 1 level a draft amendment can be applied directly; with 2 or 3 it must be approved first, and completing a renewal then also needs the approve grant (default 1). */
-            amendment_approval_levels?: number;
-            /** @description A lifecycle move, a renewal start and a renewal completion need a reason (default true). */
-            require_reason?: boolean;
-        };
-        /** @description 0.15.10948: the site ESG / asset lifecycle settings (Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle), off by default. */
-        SiteEsgAssetSettings: {
-            enabled: boolean;
-            diesel_co2e_kg_per_litre: number;
-            grid_co2e_kg_per_kwh: number;
-            esg_target_score: number;
-            warranty_alert_days: number;
-            maintenance_alert_days: number;
-            notify_admins: boolean;
-        };
-        SiteEsgAssetSettingsState: {
-            settings: components["schemas"]["SiteEsgAssetSettings"];
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-        };
-        SiteEsgAssetSettingsInput: {
-            settings: components["schemas"]["SiteEsgAssetSettings"];
-            reason: string;
-            version?: number | null;
-        };
-        SiteEsgAssessment: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            site_ref: string;
-            period: string;
-            title_en: string;
-            title_ar?: string | null;
-            /** @enum {string|null} */
-            energy_source?: "grid" | "diesel" | "solar" | "hybrid" | "other" | null;
-            diesel_litres?: number;
-            grid_kwh?: number;
-            solar_kwh?: number;
-            waste_kg?: number;
-            recycled_kg?: number;
-            water_m3?: number;
-            community_incidents?: number;
-            /** @enum {string|null} */
-            permit_status?: "valid" | "pending" | "expired" | "not_required" | null;
-            /** Format: uuid */
-            assessor_id?: string | null;
-            /** @enum {string} */
-            status: "draft" | "submitted" | "approved" | "rejected";
-            version: number;
-        };
-        AssetLifecycleRecord: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            asset_ref: string;
-            site_ref?: string | null;
-            asset_kind?: string | null;
-            title_en: string;
-            title_ar?: string | null;
-            /** Format: date */
-            installed_date?: string | null;
-            /** Format: date */
-            warranty_start?: string | null;
-            /** Format: date */
-            warranty_end?: string | null;
-            maintenance_interval_days?: number | null;
-            /** Format: date */
-            last_maintenance_date?: string | null;
-            /** @enum {string|null} */
-            condition?: "good" | "fair" | "poor" | "failed" | null;
-            /** Format: date */
-            replacement_due?: string | null;
-            /** Format: uuid */
-            owner_id?: string | null;
-            /** @enum {string} */
-            status: "planned" | "in_service" | "under_maintenance" | "warranty_claim" | "retired" | "disposed";
-            version: number;
-        };
-        SiteEsgAssetPack: {
-            settings: components["schemas"]["SiteEsgAssetSettings"];
-            site_esg_assessments: components["schemas"]["SiteEsgAssessment"][];
-            asset_lifecycles: components["schemas"]["AssetLifecycleRecord"][];
-        };
-        SiteEsgPicture: {
-            target_score: number;
-            sites: {
-                site_ref?: string;
-                period?: string;
-                title_en?: string;
-                title_ar?: string | null;
-                energy_source?: string | null;
-                status?: string;
-                permit_status?: string | null;
-                community_incidents?: number;
-                co2e_kg?: number;
-                renewable_pct?: number | null;
-                recycling_pct?: number | null;
-                score?: number;
-            }[];
-        };
-        AssetLifecyclePicture: {
-            warranty_alert_days: number;
-            maintenance_alert_days: number;
-            assets: {
-                code?: string;
-                asset_ref?: string;
-                site_ref?: string | null;
-                asset_kind?: string | null;
-                title_en?: string;
-                title_ar?: string | null;
-                status?: string;
-                condition?: string | null;
-                /** Format: date */
-                installed_date?: string | null;
-                /** Format: date */
-                warranty_start?: string | null;
-                /** Format: date */
-                warranty_end?: string | null;
-                warranty_days_left?: number | null;
-                warranty_expiring?: boolean;
-                /** Format: date */
-                last_maintenance_date?: string | null;
-                maintenance_interval_days?: number | null;
-                /** Format: date */
-                next_maintenance_date?: string | null;
-                maintenance_due?: boolean;
-                /** Format: date */
-                replacement_due?: string | null;
-            }[];
-        };
-        SiteEsgAssetRecordInput: {
-            record: {
-                [key: string]: unknown;
-            };
-            reason: string;
-        };
-        SiteEsgAssetSaveResult: {
-            /** Format: uuid */
-            id: string;
-            version: number;
+            } | null;
+            mine?: boolean;
+            second_approved?: boolean;
         };
     };
     responses: {
@@ -105238,7 +105640,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getContractLifecycleSummary: {
+    aiWriteState: {
         parameters: {
             query?: never;
             header?: never;
@@ -105247,23 +105649,127 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The summary. */
+            /** @description The state. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ContractLifecycleSummary"];
+                    "application/json": components["schemas"]["AiWriteState"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
     };
-    getContractLifecycleExpiry: {
+    aiWriteQc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    records: {
+                        id: string;
+                        fields: {
+                            [key: string]: unknown;
+                        };
+                        evidence?: string[];
+                        updated_at?: string;
+                    }[];
+                    required_fields?: string[];
+                    duplicate_keys?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The QC decision, findings, counts and quarantined record ids. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWritePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "draft_records" | "comments" | "status_moves" | "documents";
+                    proposal: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The dry-run diff, QC result and rollback plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWriteRollbackPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The compensating action plan, approval required. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    aiWriteRequests: {
         parameters: {
             query?: {
-                level?: "all" | "expired" | "critical" | "warning" | "ok";
+                all?: "1" | "true";
+                /** @description Other people proposals waiting for a second approval (needs ai.write while the second approval is on). */
+                pending?: "1" | "true";
             };
             header?: never;
             path?: never;
@@ -105271,17 +105777,489 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The expiry alerts with the windows used. */
+            /** @description The requests (at most 100). */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ContractExpiryAlerts"];
+                    "application/json": {
+                        items?: components["schemas"]["AiWriteRequest"][];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    aiWritePropose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "draft_records" | "comments" | "status_moves" | "documents";
+                    client_id: string;
+                    instruction: string;
+                    target?: {
+                        register_key?: string;
+                        /** Format: uuid */
+                        record_id?: string;
+                        /** Format: uuid */
+                        task_id?: string;
+                        /** Format: uuid */
+                        slot_id?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The proposal (or the outcome when no approval was needed). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWriteApprove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    aiWriteSecond: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Confirmed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    aiWriteReject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Closed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    settingsAiWritePut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiWriteConfigPut"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    settingsAiWriteKeyPut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "draft_records" | "comments" | "status_moves" | "documents";
+                    key: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    settingsAiWriteConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiWriteState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    settingsAiWriteReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    checked: string[];
+                    findings: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWriteOpsPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    instruction: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWritePlcExternalSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWritePlcExternalAssess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    connector_key: string;
+                    source: string;
+                    destination: string;
+                    fields: Record<string, never>[];
+                    facts: Record<string, never>[];
+                };
+            };
+        };
+        responses: {
+            /** @description The assessment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConstructionPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionPack"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getConstructionDeadlines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deadlines picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionDeadlines"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getConstructionPackSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionPackSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setConstructionPackSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConstructionPackSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionPackSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveConstructionRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "delay_recovery" | "claim" | "eot_notice" | "hse_event" | "final_account";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConstructionRecordInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -105346,6 +106324,53 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getContractLifecycleExpiry: {
+        parameters: {
+            query?: {
+                level?: "all" | "expired" | "critical" | "warning" | "ok";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The expiry alerts with the windows used. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractExpiryAlerts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getContractLifecycleSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractLifecycleSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getContract: {
         parameters: {
             query?: never;
@@ -105404,40 +106429,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    transitionContract: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    to_state: components["schemas"]["ContractState"];
-                    reason?: string;
-                    closure_reason?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The contract detail after the move. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContractDetail"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     addContractAmendment: {
         parameters: {
             query?: never;
@@ -105491,6 +106482,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContractAmendment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                amendmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contract detail after applying. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -105557,19 +106575,27 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    applyContractAmendment: {
+    completeContractRenewal: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 id: string;
-                amendmentId: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    new_end_date: string;
+                    value_delta?: number;
+                    reason?: string;
+                };
+            };
+        };
         responses: {
-            /** @description The contract detail after applying. */
+            /** @description The contract detail after renewal. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -105614,7 +106640,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    completeContractRenewal: {
+    transitionContract: {
         parameters: {
             query?: never;
             header?: never;
@@ -105626,15 +106652,14 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** Format: date */
-                    new_end_date: string;
-                    value_delta?: number;
+                    to_state: components["schemas"]["ContractState"];
                     reason?: string;
+                    closure_reason?: string;
                 };
             };
         };
         responses: {
-            /** @description The contract detail after renewal. */
+            /** @description The contract detail after the move. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -105649,57 +106674,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getConstructionPackSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConstructionPackSettingsState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setConstructionPackSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConstructionPackSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConstructionPackSettingsState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getConstructionPack: {
+    getSiteEsgAsset: {
         parameters: {
             query?: never;
             header?: never;
@@ -105714,7 +106689,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConstructionPack"];
+                    "application/json": components["schemas"]["SiteEsgAssetPack"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -105722,7 +106697,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    getConstructionDeadlines: {
+    getAssetLifecycle: {
         parameters: {
             query?: never;
             header?: never;
@@ -105731,13 +106706,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The deadlines picture. */
+            /** @description The asset picture. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConstructionDeadlines"];
+                    "application/json": components["schemas"]["AssetLifecyclePicture"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -105745,28 +106720,24 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    saveConstructionRecord: {
+    getSiteEsg: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: "delay_recovery" | "claim" | "eot_notice" | "hse_event" | "final_account";
+            query?: {
+                period?: string;
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConstructionRecordInput"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Saved. */
+            /** @description The ESG picture. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConstructionSaveResult"];
+                    "application/json": components["schemas"]["SiteEsgPicture"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -105823,78 +106794,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    getSiteEsgAsset: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The pack. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SiteEsgAssetPack"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getSiteEsg: {
-        parameters: {
-            query?: {
-                period?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The ESG picture. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SiteEsgPicture"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getAssetLifecycle: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The asset picture. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetLifecyclePicture"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
         };
     };
     saveSiteEsgAssetRecord: {
