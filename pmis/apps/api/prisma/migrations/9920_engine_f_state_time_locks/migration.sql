@@ -13,8 +13,8 @@
 -- Permissions/audit: no permission is widened; settings writes need all-regions settings admin + reason + step-up
 --   (API) + If-Match and write one audit row; decisions list needs approvals view, region-filtered.
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('approvals.engine', '{"enabled": false}'::jsonb,
-        'Engine F (state/approval) shared approval engine: on/off (OFF by default). Changed only through admin_set_approval_engine.', now())
+VALUES ('approvals.engine', '{"enabled": false, "escalate_workdays": 3}'::jsonb,
+        'Engine F (state/approval) shared approval engine: on/off (OFF by default) and escalate_workdays (working days before an approval escalation notice, 1-365, default 3). Changed only through admin_set_approval_engine.', now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO settings (key, value, description, updated_at)
@@ -29,10 +29,10 @@ ON CONFLICT (key) DO NOTHING;
 -- Declared with their seed defaults and owner door; both OFF by default.
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('approvals.engine', 'approvals', 'object', '{"enabled": false}'::jsonb, 'admin_set_approval_engine', '/settings/alerts/approval-engine',
-   'Engine F (migration 9920): the shared state/approval engine switch and named stages per area. Off by default; changed only through admin_set_approval_engine with a reason, step-up and If-Match, audited approval_engine_update.',
+  ('approvals.engine', 'approvals', 'object', '{"enabled": false, "escalate_workdays": 3}'::jsonb, 'admin_set_approval_engine', '/settings/alerts/approval-engine',
+   'Engine F (migration 9920): the shared state/approval engine switch, escalate_workdays (1-365, default 3) and named stages per area. Off by default; changed only through admin_set_approval_engine with a reason, step-up and If-Match, audited approval_engine_update.',
    'engine F state/time/locks (9920): key seeded by migration 9920, declared with its seed default and owner door', now(), ARRAY['global'],
-   '{"required_keys":["enabled"]}'::jsonb,
+   '{"required_keys":["enabled","escalate_workdays"]}'::jsonb,
    '{"control":"json","section":"alerts/approval-engine","label_en":"Approval engine","label_ar":"محرك الاعتماد","order":95}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/admin/settings/alerts/approval-engine","en":"Settings: Approval engine","ar":"الإعدادات: محرك الاعتماد"}]'::jsonb),
@@ -135,7 +135,9 @@ $$;
 
 CREATE OR REPLACE FUNCTION approval_engine_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('enabled', coalesce(CASE WHEN jsonb_typeof(s.v -> 'enabled') = 'boolean' THEN (s.v ->> 'enabled')::boolean END, false))
+  SELECT jsonb_build_object('enabled', coalesce(CASE WHEN jsonb_typeof(s.v -> 'enabled') = 'boolean' THEN (s.v ->> 'enabled')::boolean END, false),
+    'escalate_workdays', CASE WHEN (s.v ->> 'escalate_workdays') ~ '^[0-9]{1,3}$'
+                              THEN least(greatest((s.v ->> 'escalate_workdays')::int, 1), 365) ELSE 3 END)
   FROM (SELECT (SELECT value FROM public.settings WHERE key = 'approvals.engine') AS v) s
 $$;
 
@@ -216,10 +218,11 @@ BEGIN
     'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL));
 END $$;
 
--- Body: {enabled, stages: [{area, register_key|null, seq, name_en, name_ar, rule, is_active}]}. The stage list replaces the stored one.
+-- Body: {enabled, escalate_workdays?, stages: [{area, register_key|null, seq, name_en, name_ar, rule, is_active}], separation_of_duties?}.
+-- The stage list replaces the stored one; escalate_workdays (1-365) is kept when omitted.
 CREATE OR REPLACE FUNCTION admin_set_approval_engine(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; nxt jsonb; res jsonb; sod_cur jsonb; k text; st jsonb; keys text[]; seen text[] := ARRAY[]::text[]; sk text; reg text; sq int;
+DECLARE cur jsonb; nxt jsonb; res jsonb; sod_cur jsonb; sod jsonb; k text; st jsonb; keys text[]; seen text[] := ARRAY[]::text[]; sk text; reg text; sq int; scope text;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('settings', true);
@@ -228,10 +231,16 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The body must be an object.'));
   END IF;
   FOR k IN SELECT jsonb_object_keys(p_body) LOOP
-    IF k NOT IN ('enabled', 'stages', 'separation_of_duties') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Unknown field: ' || left(k, 40))); END IF;
+    IF k NOT IN ('enabled', 'escalate_workdays', 'stages', 'separation_of_duties') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Unknown field: ' || left(k, 40))); END IF;
   END LOOP;
   IF jsonb_typeof(p_body -> 'enabled') IS DISTINCT FROM 'boolean' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'enabled is true or false.'));
+  END IF;
+  IF p_body ? 'escalate_workdays' AND NOT (CASE WHEN jsonb_typeof(p_body -> 'escalate_workdays') = 'number'
+       THEN (p_body ->> 'escalate_workdays')::numeric = trunc((p_body ->> 'escalate_workdays')::numeric)
+            AND (p_body ->> 'escalate_workdays')::numeric BETWEEN 1 AND 365
+       ELSE false END) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'escalate_workdays is a whole number from 1 to 365.'));
   END IF;
   IF jsonb_typeof(p_body -> 'stages') IS DISTINCT FROM 'array' OR jsonb_array_length(p_body -> 'stages') > 200 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'stages is a list of at most 200 stages (it can be empty).'));
@@ -269,9 +278,45 @@ BEGIN
     IF sk = ANY (seen) THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Two stages have the same area, register and number.')); END IF;
     seen := seen || sk;
   END LOOP;
-  nxt := jsonb_build_object('enabled', (p_body ->> 'enabled')::boolean, 'escalate_workdays', coalesce((SELECT (value ->> 'escalate_workdays')::int FROM public.settings WHERE key='approvals.engine' AND (value ->> 'escalate_workdays') ~ '^[0-9]{1,3}$'), 3));
+  IF p_body ? 'separation_of_duties' THEN
+    sod := p_body -> 'separation_of_duties';
+    IF jsonb_typeof(sod) IS DISTINCT FROM 'object' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'separation_of_duties is an object.'));
+    END IF;
+    FOR k IN SELECT jsonb_object_keys(sod) LOOP
+      IF k NOT IN ('enabled', 'registers', 'apply_to_admins', 'break_glass_allowed') THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Unknown separation_of_duties field: ' || left(k, 40)));
+      END IF;
+    END LOOP;
+    IF jsonb_typeof(sod -> 'enabled') IS DISTINCT FROM 'boolean'
+       OR jsonb_typeof(sod -> 'apply_to_admins') IS DISTINCT FROM 'boolean'
+       OR jsonb_typeof(sod -> 'break_glass_allowed') IS DISTINCT FROM 'boolean' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'separation_of_duties enabled, apply_to_admins and break_glass_allowed are true or false.'));
+    END IF;
+    IF jsonb_typeof(sod -> 'registers') IS DISTINCT FROM 'array' OR jsonb_array_length(sod -> 'registers') > 200 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'separation_of_duties registers is a list of at most 200 scopes (empty means every scope).'));
+    END IF;
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(sod -> 'registers') e
+                WHERE jsonb_typeof(e) <> 'string' OR btrim(e #>> '{}') = '' OR length(e #>> '{}') > 60) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Each separation-of-duties scope is a register key, workflow_tasks or site_creation.'));
+    END IF;
+    seen := ARRAY[]::text[];
+    FOR scope IN SELECT jsonb_array_elements_text(sod -> 'registers') LOOP
+      IF scope = ANY (seen) THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Duplicate separation-of-duties scope: ' || left(scope, 60)));
+      END IF;
+      seen := seen || scope;
+      IF scope NOT IN ('workflow_tasks', 'site_creation')
+         AND NOT EXISTS (SELECT 1 FROM public.register_definitions r WHERE r.register_key = scope) THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Unknown separation-of-duties scope: ' || left(scope, 60)));
+      END IF;
+    END LOOP;
+  END IF;
+  nxt := jsonb_build_object('enabled', (p_body ->> 'enabled')::boolean, 'escalate_workdays',
+    coalesce(CASE WHEN p_body ? 'escalate_workdays' THEN (p_body ->> 'escalate_workdays')::int END,
+             (public.approval_engine_cfg() ->> 'escalate_workdays')::int));
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('approvals.engine', '{"enabled": false}'::jsonb, 'Engine F (state/approval) shared approval engine. Changed only through admin_set_approval_engine.', now())
+  VALUES ('approvals.engine', '{"enabled": false, "escalate_workdays": 3}'::jsonb, 'Engine F (state/approval) shared approval engine. Changed only through admin_set_approval_engine.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'approvals.engine' FOR UPDATE;
   cur := public.approval_engine_cfg() || jsonb_build_object('stages', coalesce((SELECT jsonb_agg(jsonb_build_object('area', d.area, 'register_key', d.register_key, 'seq', d.seq,
@@ -582,8 +627,7 @@ BEGIN
            public.cal_workdays_between(coalesce(d.submitted_at, d.created_at)::date, public.cal_today())
       FROM public.site_drafts d
      WHERE d.status::text = 'in_approval'
-       AND (d.created_by = actor OR 'approve' = ANY (public.site_draft_actions(d.id)))
-     ORDER BY waiting_since LIMIT lim) x;
+       AND (d.created_by = actor OR 'approve' = ANY (public.site_draft_actions(d.id)))) x;
   -- PMO pending decisions join the same inbox when their carriers are merged (guarded: a missing
   -- table contributes nothing). PMO deciders are boards/office, so these rows are for a System
   -- Admin; the decision itself still happens on the PMO surface and records through the one
@@ -596,7 +640,7 @@ BEGIN
           'state', status, 'stage_seq', NULL, 'region_id', NULL, 'due_date', NULL, 'is_holder', true,
           'quorum', false, 'waiting_since', created_at,
           'waiting_workdays', public.cal_workdays_between(created_at::date, public.cal_today())) ORDER BY created_at), '[]'::jsonb)
-          FROM public.pmo_change_requests WHERE status IN ('submitted', 'under_review')$q$ INTO part;
+          FROM public.pmo_change_requests WHERE status::text IN ('submitted', 'under_review')$q$ INTO part;
         pmo_items := pmo_items || coalesce(part, '[]'::jsonb);
       END IF;
       IF to_regclass('public.pmo_contract_amendments') IS NOT NULL THEN
@@ -604,7 +648,7 @@ BEGIN
           'state', status, 'stage_seq', NULL, 'region_id', NULL, 'due_date', NULL, 'is_holder', true,
           'quorum', false, 'waiting_since', created_at,
           'waiting_workdays', public.cal_workdays_between(created_at::date, public.cal_today())) ORDER BY created_at), '[]'::jsonb)
-          FROM public.pmo_contract_amendments WHERE status = 'draft'$q$ INTO part;
+          FROM public.pmo_contract_amendments WHERE status::text IN ('submitted', 'in_review', 'in_approval', 'under_review', 'pending', 'pending_approval')$q$ INTO part;
         pmo_items := pmo_items || coalesce(part, '[]'::jsonb);
       END IF;
       IF to_regclass('public.pmo_demands') IS NOT NULL
@@ -614,12 +658,17 @@ BEGIN
           'state', status, 'stage_seq', NULL, 'region_id', NULL, 'due_date', NULL, 'is_holder', true,
           'quorum', false, 'waiting_since', created_at,
           'waiting_workdays', public.cal_workdays_between(created_at::date, public.cal_today())) ORDER BY created_at), '[]'::jsonb)
-          FROM public.pmo_demands WHERE status IN ('submitted', 'in_review', 'pending')$q$ INTO part;
+          FROM public.pmo_demands WHERE status::text IN ('submitted', 'in_review', 'pending')$q$ INTO part;
         pmo_items := pmo_items || coalesce(part, '[]'::jsonb);
       END IF;
       items := items || pmo_items;
     END;
   END IF;
+  -- One order and one limit over every source (workflow, site drafts, PMO): oldest waiting first.
+  SELECT coalesce(jsonb_agg(x ORDER BY (x ->> 'waiting_since')::timestamptz, x ->> 'area', x ->> 'subject_id'), '[]'::jsonb) INTO items
+    FROM (SELECT value AS x FROM jsonb_array_elements(items)
+           ORDER BY (value ->> 'waiting_since')::timestamptz, value ->> 'area', value ->> 'subject_id'
+           LIMIT lim) s;
   RETURN jsonb_build_object('enabled', (public.approval_engine_cfg() ->> 'enabled')::boolean,
                             'items', items, 'count', jsonb_array_length(items),
                             'areas', public.approval_areas());
@@ -629,6 +678,7 @@ CREATE OR REPLACE FUNCTION approval_escalation_tick(p_now timestamptz DEFAULT no
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb := coalesce((SELECT s.value FROM public.settings s WHERE s.key='approvals.engine'), '{}'::jsonb);
   n int := 0; thresh int := 3; old_regions text := coalesce(current_setting('app.region_ids', true), '');
+  today date := (coalesce(p_now, now()) AT TIME ZONE 'Africa/Tripoli')::date;
 BEGIN
   IF NOT (public.approval_engine_cfg() ->> 'enabled')::boolean THEN RETURN 0; END IF;
   IF (cfg ->> 'escalate_workdays') ~ '^[0-9]{1,3}$' THEN thresh := least(greatest((cfg ->> 'escalate_workdays')::int, 1), 365); END IF;
@@ -636,16 +686,16 @@ BEGIN
   INSERT INTO public.notifications (user_id, channel, kind, title, body, task_id, link, region_id, module_key)
   SELECT DISTINCT t.ball_in_court_user_id, 'in_app'::public."NotifyChannel", 'approval_escalation',
          'Approval waiting', public.wf_label(t.id) || ' has waited ' ||
-           public.cal_workdays_between(t.updated_at::date, public.cal_today())::text || ' working days for a decision.',
-         t.id, '/tasks/' || t.id::text || '#approval-escalation-' || public.cal_today()::text, t.region_id, 'sites'
+           public.cal_workdays_between((t.updated_at AT TIME ZONE 'Africa/Tripoli')::date, today)::text || ' working days for a decision.',
+         t.id, '/tasks/' || t.id::text || '#approval-escalation-' || today::text, t.region_id, 'sites'
     FROM public.task_instances t
     JOIN public.users u ON u.id = t.ball_in_court_user_id AND u.status='active' AND u.deleted_at IS NULL AND NOT u.is_break_glass
    WHERE t.state::text IN ('in_review','in_approval') AND t.ball_in_court_user_id IS NOT NULL
-     AND public.cal_workdays_between(t.updated_at::date, public.cal_today()) >= thresh
+     AND public.cal_workdays_between((t.updated_at AT TIME ZONE 'Africa/Tripoli')::date, today) >= thresh
      AND public.wf_user_in_scope(t.ball_in_court_user_id, t.region_id)
      AND NOT EXISTS (SELECT 1 FROM public.notifications nt WHERE nt.user_id=t.ball_in_court_user_id
                       AND nt.kind='approval_escalation'
-                      AND nt.link='/tasks/' || t.id::text || '#approval-escalation-' || public.cal_today()::text);
+                      AND nt.link='/tasks/' || t.id::text || '#approval-escalation-' || today::text);
   GET DIAGNOSTICS n = ROW_COUNT;
   PERFORM set_config('app.region_ids', old_regions, true);
   RETURN n;
@@ -655,7 +705,8 @@ DO $$
 DECLARE def text; anchor text := E'\n  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)';
 BEGIN
   def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
-  IF position('''approval_escalation''' IN def) = 0 AND position(anchor IN def) > 0 THEN
+  IF position('''approval_escalation''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_catalogue: the catalogue anchor was not found'; END IF;
     EXECUTE replace(def, anchor, E',\n    (73, ''approval_escalation'', ''tasks'', ''Approval waiting'', ''اعتماد بانتظار القرار'', ''approval_escalation'', ARRAY[''holder''], false, false, false, false)' || anchor);
   END IF;
 END $$;

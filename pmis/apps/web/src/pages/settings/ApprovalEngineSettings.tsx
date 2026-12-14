@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 
 interface Stage { area: string; register_key: string | null; seq: number; name_en: string; name_ar: string; rule: 'any_one' | 'all_members' | 'quorum'; is_active: boolean }
 interface Sod { enabled: boolean; registers: string[]; apply_to_admins: boolean; break_glass_allowed: boolean }
-interface State { enabled: boolean; separation_of_duties: Sod; areas: { key: string; name_en: string; name_ar: string }[]; stages: Stage[]; version: number; can_edit: boolean }
+interface State { enabled: boolean; escalate_workdays: number; separation_of_duties: Sod; areas: { key: string; name_en: string; name_ar: string }[]; stages: Stage[]; version: number; can_edit: boolean }
 
 /**
  * Settings > Alerts > Approval engine: the complete state/approval engine settings in one clear
@@ -21,15 +21,15 @@ export function ApprovalEngineSettings() {
   const toast = useToast();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['approval-engine-settings'], queryFn: () => api.get<State>('/approval-engine') });
-  const save = useMutation<State, ApiError, { version: number; reason: string; enabled: boolean; stages: Stage[]; separation_of_duties: Sod }>({
-    mutationFn: ({ version, reason, enabled, stages, separation_of_duties }) => api.put('/approval-engine', { version, body: { enabled, stages, separation_of_duties, reason } }),
+  const save = useMutation<State, ApiError, { version: number; reason: string; enabled: boolean; escalate_workdays: number; stages: Stage[]; separation_of_duties: Sod }>({
+    mutationFn: ({ version, reason, enabled, escalate_workdays, stages, separation_of_duties }) => api.put('/approval-engine', { version, body: { enabled, escalate_workdays, stages, separation_of_duties, reason } }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['approval-engine-settings'] }),
   });
-  const [draft, setDraft] = useState<{ enabled: boolean; stages: Stage[]; sod: Sod } | null>(null);
+  const [draft, setDraft] = useState<{ enabled: boolean; escalate_workdays: number; stages: Stage[]; sod: Sod } | null>(null);
   const [open, setOpen] = useState(false);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="approval-engine-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="approval-engine-loading" />;
-  const v = draft ?? { enabled: q.data.enabled, stages: q.data.stages, sod: q.data.separation_of_duties };
+  const v = draft ?? { enabled: q.data.enabled, escalate_workdays: q.data.escalate_workdays ?? 3, stages: q.data.stages, sod: q.data.separation_of_duties };
   const setStage = (i: number, patch: Partial<Stage>) => setDraft({ ...v, stages: v.stages.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   const ar = i18n.language.startsWith('ar');
   return (
@@ -44,6 +44,10 @@ export function ApprovalEngineSettings() {
           onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
         {t('approvalEngineSet.enabled')}
       </label>
+      <label className="block max-w-xs text-sm">{t('approvalEngineSet.escalate_workdays')}
+        <input type="number" min={1} max={365} className="input mt-1 w-full" disabled={!q.data.can_edit} data-testid="approval-engine-escalate-workdays"
+          value={v.escalate_workdays} onChange={(e) => setDraft({ ...v, escalate_workdays: Number(e.target.value) })} />
+        <span className="mt-1 block text-xs text-mute">{t('approvalEngineSet.escalate_workdays_note')}</span></label>
       <p className="text-sm" data-testid="approval-engine-areas">
         {t('approvalEngineSet.areas')}: {q.data.areas.map((a) => (ar && a.name_ar ? a.name_ar : a.name_en)).join(' · ') || '—'}
       </p>
@@ -76,6 +80,10 @@ export function ApprovalEngineSettings() {
           <div key={i} className="grid gap-2 rounded border border-line p-2 md:grid-cols-4" data-testid={`approval-engine-stage-${i}`}>
             <label className="block text-sm">{t('approvalEngineSet.area')}
               <input className="input mt-1 w-full" disabled={!q.data.can_edit} value={s.area} onChange={(e) => setStage(i, { area: e.target.value })} /></label>
+            <label className="block text-sm">{t('approvalEngineSet.register_key')}
+              <input className="input mt-1 w-full" dir="ltr" maxLength={60} disabled={!q.data.can_edit} data-testid={`approval-engine-stage-register-${i}`}
+                value={s.register_key ?? ''} placeholder={t('approvalEngineSet.register_key_note')}
+                onChange={(e) => setStage(i, { register_key: e.target.value.trim() || null })} /></label>
             <label className="block text-sm">{t('approvalEngineSet.seq')}
               <input type="number" min={1} max={9} className="input mt-1 w-full" disabled={!q.data.can_edit} value={s.seq} onChange={(e) => setStage(i, { seq: Number(e.target.value) })} /></label>
             <label className="block text-sm">{t('approvalEngineSet.name_en')}
@@ -109,7 +117,7 @@ export function ApprovalEngineSettings() {
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="approval-engine-dialog" title={t('approvalEngineSet.title')} busy={save.isPending}
           error={save.isError ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ version: q.data.version, reason, enabled: v.enabled, stages: v.stages, separation_of_duties: v.sod }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })} />
+          onSubmit={(reason) => save.mutate({ version: q.data.version, reason, enabled: v.enabled, escalate_workdays: v.escalate_workdays, stages: v.stages, separation_of_duties: v.sod }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })} />
       )}
     </section>
   );

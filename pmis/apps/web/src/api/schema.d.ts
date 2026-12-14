@@ -26839,6 +26839,7 @@ export interface components {
         };
         ApprovalEngineState: {
             enabled: boolean;
+            escalate_workdays: number;
             separation_of_duties: components["schemas"]["SeparationOfDuties"];
             areas: {
                 [key: string]: unknown;
@@ -41822,6 +41823,7 @@ export interface components {
             action: "approve" | "reject";
             /** @description Required for `reject`. */
             note?: string;
+            break_glass_reason?: string;
         };
         SitePatch: {
             /** @description Field code -> value; null clears. */
@@ -42657,6 +42659,7 @@ export interface components {
             /** @description Mandatory on reject. */
             note?: string;
             via?: components["schemas"]["WorkflowVia"];
+            break_glass_reason?: string;
         };
         FilterTree: {
             /** @enum {string} */
@@ -58996,6 +58999,7 @@ export interface operations {
                 "application/json": {
                     note?: string;
                     via?: components["schemas"]["WorkflowVia"];
+                    break_glass_reason?: string;
                 };
             };
         };
@@ -59027,6 +59031,7 @@ export interface operations {
                 "application/json": {
                     note?: string;
                     via?: components["schemas"]["WorkflowVia"];
+                    break_glass_reason?: string;
                 };
             };
         };
@@ -59057,6 +59062,7 @@ export interface operations {
                 "application/json": {
                     note?: string;
                     via?: components["schemas"]["WorkflowVia"];
+                    break_glass_reason?: string;
                 };
             };
         };

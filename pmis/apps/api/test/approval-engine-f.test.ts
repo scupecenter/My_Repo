@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -26,19 +27,20 @@ afterAll(async () => {
 
 describe('approval engine (9920)', () => {
   it('is off by default, lists areas incl. consumer areas, and guards writes with the one ETag convention', async () => {
-    const cur = await plain.api.call('get', '/approval-engine');
-    expect(cur.status).toBe(200);
-    expect(cur.body.enabled).toBe(false);
+    // The state carries the separation-of-duties configuration: settings view only, not every signed-in user.
+    expect((await plain.api.call('get', '/approval-engine')).status).toBe(403);
+    const ad = await admin.api.call('get', '/approval-engine');
+    expect(ad.status).toBe(200);
+    expect(ad.body.enabled).toBe(false);
+    expect(ad.body.escalate_workdays).toBe(3);
     // Separation of duties is OFF by default (full-settings rule); once an admin enables it, the empty
     // registers list covers every scope and break-glass needs a reason + step-up (9920).
-    expect(cur.body.separation_of_duties).toMatchObject({ enabled: false, registers: [], apply_to_admins: true, break_glass_allowed: true });
-    expect(cur.body.can_edit).toBe(false);
-    const keys = (cur.body.areas as { key: string }[]).map((a) => a.key);
+    expect(ad.body.separation_of_duties).toMatchObject({ enabled: false, registers: [], apply_to_admins: true, break_glass_allowed: true });
+    expect(ad.body.can_edit).toBe(true);
+    const keys = (ad.body.areas as { key: string }[]).map((a) => a.key);
     expect(keys).toContain('workflow_task');
     expect(keys).toContain('pmo_stage_gate');
     expect(keys).toContain('funding');
-    const ad = await admin.api.call('get', '/approval-engine');
-    expect(ad.body.can_edit).toBe(true);
     const v = ad.body.version as number;
     expect((await plain.api.call('put', '/approval-engine', { enabled: true, stages: [], reason: 'Not allowed' }, { 'If-Match': `"${v}"` })).status).toBe(403);
     expect((await admin.api.call('put', '/approval-engine', { enabled: true, stages: [], reason: 'No tag here' })).status).toBe(428);
@@ -50,6 +52,12 @@ describe('approval engine (9920)', () => {
     const inbox = await admin.api.call('get', '/approval-engine/inbox');
     expect(inbox.status).toBe(200);
     expect(Array.isArray(inbox.body.items)).toBe(true);
+    // One limit and one order over every source (workflow, site drafts, PMO).
+    const one = await admin.api.call('get', '/approval-engine/inbox?limit=1');
+    expect(one.body.items.length).toBeLessThanOrEqual(1);
+    expect(one.body.count).toBe(one.body.items.length);
+    const waiting = (inbox.body.items as { waiting_since: string }[]).map((x) => x.waiting_since);
+    expect(waiting).toEqual([...waiting].sort());
     const dec = await admin.api.call('get', '/approval-engine/decisions');
     expect(dec.status).toBe(200);
     expect(dec.body.enabled).toBe(false);
@@ -114,5 +122,58 @@ describe('approval engine (9920)', () => {
     // The same call is refused once the stored setting enables SoD for the register.
     const onRow = { tx: { $queryRaw: async () => [{ value: { enabled: true, registers: [], apply_to_admins: true, break_glass_allowed: true } }] } } as unknown as DbService;
     await expect(assertSeparationOfDuties(onRow, auth, 'risks', 'creator-1', undefined, false, 'note')).rejects.toMatchObject({ code: 'self_approval_forbidden' });
+  });
+
+  it('escalate_workdays and stage register_key round-trip; unknown SoD scope and bad thresholds refused', async () => {
+    const cur = await admin.api.call('get', '/approval-engine');
+    const stage = { area: 'register_record', register_key: 'risks', seq: 1, name_en: 'Risk review', name_ar: '', rule: 'any_one', is_active: true };
+    const put = await admin.api.call('put', '/approval-engine',
+      { enabled: cur.body.enabled, escalate_workdays: 5, stages: [stage], separation_of_duties: cur.body.separation_of_duties, reason: 'Escalation threshold and register stage' },
+      { 'If-Match': `"${cur.body.version}"` });
+    expect(put.status).toBe(200);
+    expect(put.body.escalate_workdays).toBe(5);
+    expect(put.body.stages).toEqual([stage]);
+    const v = put.body.version as number;
+    for (const bad of [0, 366, 2.5]) {
+      expect((await admin.api.call('put', '/approval-engine',
+        { enabled: put.body.enabled, escalate_workdays: bad, stages: put.body.stages, reason: 'Bad threshold' },
+        { 'If-Match': `"${v}"` })).status).toBe(422);
+    }
+    const unknown = await admin.api.call('put', '/approval-engine',
+      { enabled: put.body.enabled, stages: put.body.stages, separation_of_duties: { enabled: true, registers: ['no_such_scope'], apply_to_admins: true, break_glass_allowed: true }, reason: 'Unknown scope' },
+      { 'If-Match': `"${v}"` });
+    expect(unknown.status).toBe(422);
+    const dup = await admin.api.call('put', '/approval-engine',
+      { enabled: put.body.enabled, stages: put.body.stages, separation_of_duties: { enabled: true, registers: ['risks', 'risks'], apply_to_admins: true, break_glass_allowed: true }, reason: 'Duplicate scope' },
+      { 'If-Match': `"${v}"` });
+    expect(dup.status).toBe(422);
+    // The named scopes are accepted, and the stored state is restored afterwards.
+    const named = await admin.api.call('put', '/approval-engine',
+      { enabled: put.body.enabled, escalate_workdays: cur.body.escalate_workdays, stages: cur.body.stages, separation_of_duties: { enabled: false, registers: ['workflow_tasks', 'site_creation'], apply_to_admins: true, break_glass_allowed: true }, reason: 'Named scopes accepted' },
+      { 'If-Match': `"${v}"` });
+    expect(named.status).toBe(200);
+    expect(named.body.escalate_workdays).toBe(cur.body.escalate_workdays);
+    const back = await admin.api.call('put', '/approval-engine',
+      { enabled: named.body.enabled, escalate_workdays: cur.body.escalate_workdays, stages: cur.body.stages, separation_of_duties: cur.body.separation_of_duties, reason: 'Restore approval engine state' },
+      { 'If-Match': `"${named.body.version}"` });
+    expect(back.status).toBe(200);
+  });
+
+  it('tick honours p_now, inbox leaves draft amendments out, catalogue anchor raises, contract documents break-glass', async () => {
+    const defs = (await db.query(
+      `SELECT pg_get_functiondef('public.approval_escalation_tick(timestamptz)'::regprocedure) AS tick,
+              pg_get_functiondef('public.approval_inbox_json(integer)'::regprocedure) AS inbox`)).rows[0];
+    expect(defs.tick).toContain('p_now');
+    expect(defs.tick).not.toContain('cal_today()');
+    expect(defs.inbox).not.toContain("status = 'draft'");
+    expect(defs.inbox).toContain('LIMIT lim');
+    const sql = readFileSync(new URL('../../../db/sql/9920_engine_f_state_time_locks.sql', import.meta.url), 'utf8');
+    const mirror = readFileSync(new URL('../prisma/migrations/9920_engine_f_state_time_locks/migration.sql', import.meta.url), 'utf8');
+    expect(mirror).toBe(sql);
+    expect(sql).toContain("RAISE EXCEPTION 'notif_catalogue: the catalogue anchor was not found'");
+    const contract = readFileSync(new URL('../../../contracts/openapi.yaml', import.meta.url), 'utf8');
+    expect(contract).toContain('break_glass_reason');
+    expect(contract).toContain('self_approval_forbidden');
+    expect(contract).toContain('escalate_workdays');
   });
 });

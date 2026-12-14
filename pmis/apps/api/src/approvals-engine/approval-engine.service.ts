@@ -24,14 +24,20 @@ const stage = z.object({
   name_en: z.string().trim().min(1).max(120), name_ar: z.string().trim().max(120).default(''), rule: z.enum(['any_one', 'all_members', 'quorum']), is_active: z.boolean(),
 }).strict();
 const sod = z.object({
-  enabled: z.boolean(), registers: z.array(z.string().trim().min(1).max(60)).max(200),
+  enabled: z.boolean(),
+  registers: z.array(z.string().trim().min(1).max(60)).max(200)
+    .refine((v) => new Set(v).size === v.length, 'duplicate scope'),
   apply_to_admins: z.boolean(), break_glass_allowed: z.boolean(),
 }).strict();
-const putBody = z.object({ enabled: z.boolean(), stages: z.array(stage).max(200), separation_of_duties: sod.optional(), reason: z.string().trim().min(3).max(1000) }).strict();
+const putBody = z.object({
+  enabled: z.boolean(), escalate_workdays: z.number().int().min(1).max(365).optional(),
+  stages: z.array(stage).max(200), separation_of_duties: sod.optional(), reason: z.string().trim().min(3).max(1000),
+}).strict();
 const WHEN = z.string().refine((v) => !Number.isNaN(Date.parse(v)));
 
 export interface ApprovalEngineState {
   enabled: boolean;
+  escalate_workdays: number;
   separation_of_duties: { enabled: boolean; registers: string[]; apply_to_admins: boolean; break_glass_allowed: boolean };
   areas: { key: string; table: string; state_col: string; kind: 'level' | 'single' | 'bypass'; name_en: string; name_ar: string }[];
   stages: { area: string; register_key: string | null; seq: number; name_en: string; name_ar: string; rule: 'any_one' | 'all_members' | 'quorum'; is_active: boolean }[];
@@ -43,13 +49,29 @@ export interface ApprovalEngineState {
 export class ApprovalEngineService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
 
+  /** Settings readers only: the state carries the separation-of-duties configuration. */
   async getState(): Promise<ApprovalEngineState> {
+    await this.access.requireAdmin('settings', 'view');
     return (await this.db.tx.$queryRaw<{ r: ApprovalEngineState }[]>(Prisma.sql`SELECT approval_engine_state() AS r`))[0]!.r;
   }
 
   async setState(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<ApprovalEngineState> {
     const { reason, ...body } = parse(putBody, raw);
     await this.access.requireAdmin('settings', 'edit');
+    if (body.separation_of_duties) {
+      // Scopes are register keys plus the two named scopes; anything else is refused, never stored
+      // (admin_set_approval_engine repeats the check for direct SQL callers).
+      const rows = await this.db.tx.$queryRaw<{ register_key: string }[]>(
+        Prisma.sql`SELECT register_key FROM public.register_definitions`);
+      const known = new Set(['workflow_tasks', 'site_creation', ...rows.map((r) => r.register_key)]);
+      const unknown = body.separation_of_duties.registers.filter((k) => !known.has(k));
+      if (unknown.length > 0) {
+        throw problems.validation([{
+          path: '/separation_of_duties/registers', code: 'unknown_scope',
+          message: `Unknown separation-of-duties scope: ${unknown.join(', ')}.`,
+        }]);
+      }
+    }
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     return (await this.db.tx.$queryRaw<{ r: ApprovalEngineState }[]>(

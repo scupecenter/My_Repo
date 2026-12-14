@@ -4,7 +4,7 @@ info:
   version: 0.15.11986
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.9920 (2026-12-12): engine F state/approval + time/scheduler/calendar/locks (migration 9920, mirror `db/sql/9920_engine_f_state_time_locks.sql`). Additive, off by default: `GET`/`PUT /approval-engine`, `GET /approval-engine/decisions`, `GET /approval-engine/inbox`, `POST /approval-engine/escalation-tick`; scheduler codes task_due/pmo_ticks/client_setup_overdue/pmo_report_schedules/ext_sync/jira_sync/approval_escalation registered once.
+    - 0.15.9920 (2026-12-12): engine F state/approval + time/scheduler/calendar/locks (migration 9920, mirror `db/sql/9920_engine_f_state_time_locks.sql`). Additive, off by default: `GET`/`PUT /approval-engine`, `GET /approval-engine/decisions`, `GET /approval-engine/inbox`, `POST /approval-engine/escalation-tick`; scheduler codes task_due/pmo_ticks/client_setup_overdue/pmo_report_schedules/ext_sync/jira_sync/approval_escalation registered once. `GET /approval-engine` needs `settings` view (it carries the separation-of-duties configuration); `escalate_workdays` (1-365, default 3) is editable in the same state; unknown separation-of-duties scopes are refused 422. Decision bodies that separation of duties guards (task/register review and approve, site-draft decide) accept `break_glass_reason` (10-1000) and answer 403 `self_approval_forbidden` for the creator/submitter without an allowed break-glass reason and step-up.
     - 0.15.9939 (2026-12-14): Ask complete (migration 9939, mirror `db/sql/9939_ask_complete.sql`; Master 8447-8653, carrier #1986). Additive. One Ask experience clearly present on every suitable surface (header button and anchored panel, command palette Ctrl/Cmd+K, Ctrl/Cmd+Shift+K direct, contextual bar on Connect/reports/records/tables/centres, one mobile entry with bottom sheet), governed by the single ask.features settings set including per-surface experience visibility (all on by default once Ask is on). POST /ask accepts a visible context envelope (surface/screen/entity/selection/filters/period/locale), multi-turn history and state, and returns one answer bundle: narrative, table, chart, query/operation plan, preview, quick actions, follow-ups, context, state, and clarification options when the question is ambiguous (nothing executes before clarification). Writing (draft/rewrite/summarize/translate, always a human-reviewed draft) and voice (editable transcript in, read-aloud out) are extensions off by default; answer feedback is audited. The one integration point stays AskService.answerQuestion/answerConnectThread behind the one AiInterface; no parallel answer path and no second Ask settings set. Ask itself stays off by default.
     - 0.15.11620 (2026-12-13, migration 11620, mirror `db/sql/11620_pmo_gate_assurance.sql`): gate assurance register (independent assurer, separation of duties, expiry), unified decision register for gate/waiver/reprioritization/investment decisions with rationale and evidence links, gate analytics and evidence-pack completeness; off-by-default `pmo.gate_assurance` settings. No new path.
     - 0.15.9795 (2026-12-11): PMO-03, stage gates + decision rights + maturity ladder (migration 9795, mirror `db/sql/9795_pmo_stage_gates.sql`; spec `docs/spec/pmo-stage-gates.md`). Additive. Five seeded gates (idea, business case, plan, execution, closure) with entry and exit evidence; one documented decision (`go`, `kill`, `hold`, `recycle`) per gate moves a project or a site, and the latest decision per gate is the state. Decision rights read the live PMO type setting `pmo.type` (starts controlling; the editor is PMO-13): System Admins always decide; a gate with an attached quorum policy is decided by its voters through the existing quorum engine (area `pmo_stage_gate`); under Strategic the portfolio gates stay with System Admins; under Supportive the linked goal owner decides, or a settings admin, and exit evidence is guidance; under Controlling a settings admin approves, compliance evidence is mandatory and a passed gate is locked; under Directive a settings admin decides and manages directly and may hold or recycle a passed gate to reopen it. Quorum votes are scoped to the gate (`quorum_subject_id`), and a recorded decision is delivered through the unified notification engine to the System Admins, the linked goal owner and the attached quorum voters, except the decider. Decisions may link an existing goal (OKRs, 4245) and the state carries its health. Maturity ladder 1-5 with an editable target (default 3). `GET /pmo/stage-gates/settings` and `PUT /pmo/stage-gates/settings/maturity` (settings edit, reason, step-up, If-Match, audited `pmo_maturity_update`), `POST /pmo/stage-gates/definitions`, `GET /pmo/stage-gates/state`, `POST/GET /pmo/stage-gates/decisions`, `GET /pmo/stage-gates/decision-rights`, `GET /pmo/stage-gates/maturity`, `POST /pmo/stage-gates/maturity/assessments`. No new permission key, role or grant.
@@ -10073,7 +10073,8 @@ paths:
       description: |
         L2 (holder of the Approve level of the Matrix row `site_creation` with `approve` on `sites` in the region). `approve` creates the site on the workflow version in
         force with all its tasks, runs the scenario applicability and recalculates (needs step-up); `reject` returns the draft to L1 with a mandatory `note`
-        (422 `note_required`). A draft that came from an uploaded file is decided in its batch (409 `invalid_transition`).
+        (422 `note_required`). A draft that came from an uploaded file is decided in its batch (409 `invalid_transition`). Separation of duties — the draft
+        creator approving their own draft answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
       x-db-path: site_draft_decide
       x-step-up: 'approve'
       parameters:
@@ -10412,6 +10413,7 @@ paths:
               properties:
                 note: { type: string, maxLength: 2000 }
                 via: { $ref: '#/components/schemas/WorkflowVia' }
+                break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
       responses:
         '200': { $ref: '#/components/responses/TaskTransition' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -10426,6 +10428,7 @@ paths:
       tags: [tasks]
       operationId: reviewTask
       summary: Pass a review level (levels 2..N-1)
+      description: Separation of duties — the latest submitter reviewing their own task answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
       x-step-up: conditional (only when self-skip reaches final approval)
       parameters:
         - $ref: '#/components/parameters/TaskId'
@@ -10438,6 +10441,7 @@ paths:
               properties:
                 note: { type: string, maxLength: 2000 }
                 via: { $ref: '#/components/schemas/WorkflowVia' }
+                break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
       responses:
         '200': { $ref: '#/components/responses/TaskTransition' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -10451,7 +10455,7 @@ paths:
       tags: [tasks]
       operationId: approveTask
       summary: Final approval (level N)
-      description: Refused with 422 `open_snags` (with `count` and `scope`) for CW PAC (B13) and CW FAC (B15) while an open CW snag exists on the site, and for TE PAC (D16) and TE FAC (D18) while an open TE snag exists; snags of the other stream do not block. Under `all_members` the result shows the votes still missing.
+      description: Refused with 422 `open_snags` (with `count` and `scope`) for CW PAC (B13) and CW FAC (B15) while an open CW snag exists on the site, and for TE PAC (D16) and TE FAC (D18) while an open TE snag exists; snags of the other stream do not block. Under `all_members` the result shows the votes still missing. Separation of duties — the latest submitter approving their own task answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
       x-step-up: true
       parameters:
         - $ref: '#/components/parameters/TaskId'
@@ -10464,6 +10468,7 @@ paths:
               properties:
                 note: { type: string, maxLength: 2000 }
                 via: { $ref: '#/components/schemas/WorkflowVia' }
+                break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
       responses:
         '200': { $ref: '#/components/responses/TaskTransition' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -28898,7 +28903,7 @@ paths:
       tags: [registers]
       operationId: reviewRegisterRecord
       summary: Review (level 2 holder); moves to approval, or finishes at a 2-level register
-      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004).
+      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004). Separation of duties — the record creator reviewing their own record answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
       x-db-path: reg_transition_record
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -28929,7 +28934,7 @@ paths:
       tags: [registers]
       operationId: approveRegisterRecord
       summary: Approve (final level)
-      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004).
+      description: Uses the register's own Matrix row (two levels, L1 Data Entry and L2 Data Reviewer & Approver) and the same skip, rejection and claim rules as tasks (ADR 0004). Separation of duties — the record creator approving their own record answers 403 `self_approval_forbidden` unless break-glass is allowed and `break_glass_reason` is sent with step-up.
       x-step-up: true
       x-db-path: reg_transition_record
       parameters:
@@ -38219,7 +38224,7 @@ paths:
   /approval-engine:
     get:
       tags: [approvals]
-      summary: Approval engine state (switch, areas, stages, separation of duties, version)
+      summary: Approval engine state (switch, escalate_workdays, areas, stages, separation of duties, version; settings view)
       operationId: getApprovalEngine
       responses:
         '200':
@@ -38230,6 +38235,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/ApprovalEngineState'}
         '401': {description: Not signed in}
+        '403': {description: No settings view}
     put:
       tags: [approvals]
       summary: Set approval engine switch and stages (all-regions settings admin, reason, step-up, If-Match)
@@ -38245,7 +38251,8 @@ paths:
               required: [enabled, stages, reason]
               properties:
                 enabled: {type: boolean}
-                stages: {type: array, maxItems: 200, items: {type: object, additionalProperties: true}}
+                escalate_workdays: {type: integer, minimum: 1, maximum: 365, description: 'Working days a decision may wait before the holder is notified once per day; kept when omitted.'}
+                stages: {type: array, maxItems: 200, items: {type: object, additionalProperties: true, description: 'Stage {area, register_key (null = every register), seq, name_en, name_ar, rule, is_active}.'}}
                 separation_of_duties: {$ref: '#/components/schemas/SeparationOfDuties'}
                 reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
@@ -38867,14 +38874,15 @@ components:
       required: [enabled, registers, apply_to_admins, break_glass_allowed]
       properties:
         enabled: {type: boolean}
-        registers: {type: array, maxItems: 200, items: {type: string, maxLength: 60}}
+        registers: {type: array, maxItems: 200, items: {type: string, maxLength: 60}, description: 'Register keys plus workflow_tasks and site_creation; unknown or duplicate scopes are refused 422.'}
         apply_to_admins: {type: boolean}
         break_glass_allowed: {type: boolean, description: 'Break-glass self-approval needs a reason and step-up and is noted in history.'}
     ApprovalEngineState:
       type: object
-      required: [enabled, separation_of_duties, areas, stages, version, can_edit]
+      required: [enabled, escalate_workdays, separation_of_duties, areas, stages, version, can_edit]
       properties:
         enabled: {type: boolean}
+        escalate_workdays: {type: integer, minimum: 1, maximum: 365}
         separation_of_duties: {$ref: '#/components/schemas/SeparationOfDuties'}
         areas: {type: array, items: {type: object, additionalProperties: true}}
         stages: {type: array, items: {type: object, additionalProperties: true}}
@@ -55483,6 +55491,7 @@ components:
       properties:
         action: { type: string, enum: [approve, reject] }
         note: { type: string, maxLength: 2000, description: 'Required for `reject`.' }
+        break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
     SitePatch:
       type: object
       required: [custom]
@@ -56225,6 +56234,7 @@ components:
       properties:
         note: {type: string, maxLength: 2000, description: 'Mandatory on reject.'}
         via: {$ref: '#/components/schemas/WorkflowVia'}
+        break_glass_reason: {type: string, minLength: 10, maxLength: 1000, description: 'Separation of duties (approvals.separation_of_duties): when the creator/submitter reviews or approves their own record, the decision is refused 403 `self_approval_forbidden` unless break-glass is allowed and this reason is sent with a valid step-up; the reason is written into the decision note.'}
     FilterTree:
       type: object
       additionalProperties: false

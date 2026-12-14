@@ -24,18 +24,28 @@ parallel decision/tick/calendar/lock store.
   policy, levels run exactly as before. Votes immutable, one per voter/round,
   eligible list or System Admin, reason required when configured.
 - One inbox `GET /approval-engine/inbox`: tasks waiting on the caller as
-  holder or quorum-eligible-not-yet-voted. Delegation/stand-in is resolved by
+  holder or quorum-eligible-not-yet-voted, plus site-creation drafts and (for
+  a System Admin) PMO decisions awaiting a decision — a contract amendment in
+  `draft` is not awaiting one. One order (oldest waiting first) and one limit
+  over every source. Delegation/stand-in is resolved by
   the existing delegation engine (`app_actor`, region filter); this layer
   widens nothing. Requester-cannot-decide-own stays in each area's decision
   function and is recorded, not bypassed.
-- Escalation `approval_escalation_tick()` (scheduler code
-  `approval_escalation`): waiting >= `escalate_workdays` (default 3, cal_*
-  working days) notifies the holder once per task per day, kind
-  `approval_escalation` in the notifications catalogue (ord 73). OFF unless
-  the engine is ON.
-- API: `GET/PUT /approval-engine`, `GET /approval-engine/decisions`
+- Escalation `approval_escalation_tick(p_now)` (scheduler code
+  `approval_escalation`): waiting >= `escalate_workdays` (editable 1-365 in
+  Settings, default 3, cal_* working days counted to `p_now` in
+  Africa/Tripoli) notifies the holder once per task per day, kind
+  `approval_escalation` in the notifications catalogue (ord 73; a missing
+  catalogue anchor fails the migration). OFF unless the engine is ON.
+- API: `GET /approval-engine` (settings view; the state carries the
+  separation-of-duties configuration), `PUT /approval-engine` (switch,
+  `escalate_workdays`, stages incl. `register_key`, separation of duties —
+  unknown/duplicate scopes refused), `GET /approval-engine/decisions`
   (approvals view, region-filtered), `GET /approval-engine/inbox`,
   `POST /approval-engine/escalation-tick` (settings admin + step-up).
+  Separation-of-duties decision bodies accept `break_glass_reason`; the
+  creator/submitter without an allowed break-glass reason and step-up
+  answers 403 `self_approval_forbidden`.
   Settings write: all-regions settings admin + reason + step-up + If-Match,
   one audit row `approval_engine_update`.
 
