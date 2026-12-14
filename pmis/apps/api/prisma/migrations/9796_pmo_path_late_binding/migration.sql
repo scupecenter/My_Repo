@@ -91,6 +91,63 @@ BEGIN
   END IF;
 END $$;
 
+-- INIT-01/INIT-08 + activation contract late binding (12083/12085): lexical
+-- migration order applies those 12xxx migrations before projects (9643),
+-- approval_quorum_policies (9124) and pmo_stage_gate_decisions (9795)
+-- exist, so their foreign keys, the projects data correction, the
+-- is_active default and the activation guard trigger are installed here,
+-- once every owning table exists. Guarded and idempotent throughout.
+DO $$ BEGIN
+  IF to_regclass('public.plc22_initiation_packages') IS NOT NULL
+     AND to_regclass('public.projects') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'plc22_initiation_packages_project_id_fkey') THEN
+    ALTER TABLE public.plc22_initiation_packages
+      ADD CONSTRAINT plc22_initiation_packages_project_id_fkey
+      FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE RESTRICT;
+  END IF;
+  IF to_regclass('public.plc22_steering_committees') IS NOT NULL
+     AND to_regclass('public.projects') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'plc22_steering_committees_project_id_fkey') THEN
+    ALTER TABLE public.plc22_steering_committees
+      ADD CONSTRAINT plc22_steering_committees_project_id_fkey
+      FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE SET NULL;
+  END IF;
+  IF to_regclass('public.plc22_initiation_decisions') IS NOT NULL
+     AND to_regclass('public.pmo_stage_gate_decisions') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'plc22_initiation_decisions_gate_decision_id_fkey') THEN
+    ALTER TABLE public.plc22_initiation_decisions
+      ADD CONSTRAINT plc22_initiation_decisions_gate_decision_id_fkey
+      FOREIGN KEY (gate_decision_id) REFERENCES public.pmo_stage_gate_decisions (id) ON DELETE RESTRICT;
+  END IF;
+  IF to_regclass('public.plc22_initiation_decisions') IS NOT NULL
+     AND to_regclass('public.approval_quorum_policies') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'plc22_initiation_decisions_quorum_policy_id_fkey') THEN
+    ALTER TABLE public.plc22_initiation_decisions
+      ADD CONSTRAINT plc22_initiation_decisions_quorum_policy_id_fkey
+      FOREIGN KEY (quorum_policy_id) REFERENCES public.approval_quorum_policies (id) ON DELETE RESTRICT;
+  END IF;
+  IF to_regclass('public.projects') IS NOT NULL THEN
+    UPDATE public.projects SET status = 'active'
+     WHERE code = 'program' AND status = 'draft' AND is_active;
+    IF to_regclass('public.plc22_initiation_packages') IS NOT NULL THEN
+      UPDATE public.projects p SET status = 'draft'
+        FROM public.plc22_initiation_packages pk
+       WHERE pk.project_id = p.id AND pk.status = 'approved_inactive'
+         AND p.status = 'active';
+    END IF;
+    ALTER TABLE public.projects ALTER COLUMN is_active SET DEFAULT false;
+    UPDATE public.projects SET is_active = (status = 'active')
+     WHERE is_active IS DISTINCT FROM (status = 'active');
+    IF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'project_activation_guard'
+               AND pronamespace = 'public'::regnamespace) THEN
+      EXECUTE 'DROP TRIGGER IF EXISTS projects_activation_guard ON public.projects';
+      EXECUTE 'CREATE TRIGGER projects_activation_guard
+        BEFORE INSERT OR UPDATE OF status, is_active ON public.projects
+        FOR EACH ROW EXECUTE FUNCTION public.project_activation_guard()';
+    END IF;
+  END IF;
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_path_late_binding_applied', 'workflow', NULL,
         jsonb_build_object('bindings', jsonb_build_array(

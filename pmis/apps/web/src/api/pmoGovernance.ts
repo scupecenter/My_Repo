@@ -63,7 +63,8 @@ export function useGovernanceSection(section: "goals-alignment", enabled: boolea
   ReturnType<typeof useQuery<SectionResponse<GoalAlignmentItem>>>;
 export function useGovernanceSection(section: "reprioritization", enabled: boolean):
   ReturnType<typeof useQuery<SectionResponse<ReprioritizationItem>>>;
-export function useGovernanceSection(section: string, enabled: boolean) {
+export function useGovernanceSection(section: string, enabled: boolean):
+  ReturnType<typeof useQuery<SectionResponse<unknown> | AssuranceResponse | DecisionsResponse>> {
   return useQuery({
     queryKey: ["pmoGovernance", section], enabled, retry: false,
     queryFn: () => api.get<SectionResponse<unknown>>(`/pmo/governance/${section}`) });

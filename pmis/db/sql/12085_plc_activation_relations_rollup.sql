@@ -50,6 +50,15 @@
 --
 -- Mirror: db/sql/12085_plc_activation_relations_rollup.sql (byte-identical).
 
+-- Lexical migration order (LC_ALL=C sort in CI and the installer) applies
+-- this 12xxx migration before the 7xxx/9xxx carriers that create projects
+-- (9643), project_members (7226) and pmo_metric_definitions (9645), so
+-- function bodies that read those tables are created without body
+-- validation; the full test suite exercises every body after all
+-- migrations are applied. The projects correction/default/trigger are
+-- guarded below and late-bound in 9796_pmo_path_late_binding.
+SET check_function_bodies = off;
+
 -- ---------------------------------------------------------------- 1. contract
 CREATE OR REPLACE FUNCTION public.project_is_activated(p_status text, p_is_active boolean)
 RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
@@ -61,20 +70,26 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 
 -- One-time data correction (idempotent): the seeded operational project is
 -- active by its seed decision; an approved-inactive package never activated
--- its project; is_active is then re-derived for every row.
-UPDATE public.projects SET status = 'active'
- WHERE code = 'program' AND status = 'draft' AND is_active;
+-- its project; is_active is then re-derived for every row. Lexical
+-- migration order applies this 12xxx migration before 9643 creates
+-- projects, so on a fresh database the correction, the is_active default
+-- and the guard trigger below are installed by 9796_pmo_path_late_binding
+-- instead; where projects already exists they apply here directly.
 DO $$ BEGIN
-  IF to_regclass('public.plc22_initiation_packages') IS NOT NULL THEN
-    UPDATE public.projects p SET status = 'draft'
-      FROM public.plc22_initiation_packages pk
-     WHERE pk.project_id = p.id AND pk.status = 'approved_inactive'
-       AND p.status = 'active';
+  IF to_regclass('public.projects') IS NOT NULL THEN
+    UPDATE public.projects SET status = 'active'
+     WHERE code = 'program' AND status = 'draft' AND is_active;
+    IF to_regclass('public.plc22_initiation_packages') IS NOT NULL THEN
+      UPDATE public.projects p SET status = 'draft'
+        FROM public.plc22_initiation_packages pk
+       WHERE pk.project_id = p.id AND pk.status = 'approved_inactive'
+         AND p.status = 'active';
+    END IF;
+    ALTER TABLE public.projects ALTER COLUMN is_active SET DEFAULT false;
+    UPDATE public.projects SET is_active = (status = 'active')
+     WHERE is_active IS DISTINCT FROM (status = 'active');
   END IF;
 END $$;
-ALTER TABLE public.projects ALTER COLUMN is_active SET DEFAULT false;
-UPDATE public.projects SET is_active = (status = 'active')
- WHERE is_active IS DISTINCT FROM (status = 'active');
 
 CREATE OR REPLACE FUNCTION public.project_activation_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -97,10 +112,14 @@ BEGIN
   NEW.is_active := (NEW.status = 'active');
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS projects_activation_guard ON public.projects;
-CREATE TRIGGER projects_activation_guard
-  BEFORE INSERT OR UPDATE OF status, is_active ON public.projects
-  FOR EACH ROW EXECUTE FUNCTION public.project_activation_guard();
+DO $$ BEGIN
+  IF to_regclass('public.projects') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS projects_activation_guard ON public.projects';
+    EXECUTE 'CREATE TRIGGER projects_activation_guard
+      BEFORE INSERT OR UPDATE OF status, is_active ON public.projects
+      FOR EACH ROW EXECUTE FUNCTION public.project_activation_guard()';
+  END IF;
+END $$;
 
 -- The one activation door, re-issued with the flag the trigger requires.
 -- Body otherwise identical to 12083.
@@ -610,3 +629,5 @@ DO $$ DECLARE f text; BEGIN
     END IF;
   END LOOP;
 END $$;
+
+SET check_function_bodies = on;

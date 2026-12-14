@@ -15,9 +15,18 @@
 -- with escalation recorded before commitment; attendance is per seat
 -- (member or named deputy); triggers enqueue deduplicated outbox notices.
 
+-- Lexical migration order (LC_ALL=C sort in CI and the installer) applies
+-- this 12xxx migration before the 7xxx/9xxx carriers that create projects
+-- (9643), project_members (7226), approval_quorum_policies (9124) and
+-- pmo_stage_gate_decisions (9795). Foreign keys to those tables are
+-- late-bound in 9796_pmo_path_late_binding, and function bodies that read
+-- them are created without body validation; the full test suite exercises
+-- every body after all migrations are applied.
+SET check_function_bodies = off;
+
 CREATE TABLE IF NOT EXISTS public.plc22_initiation_packages (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  project_id uuid REFERENCES public.projects(id) ON DELETE RESTRICT,
+  project_id uuid, -- FK to public.projects late-bound in 9796 (lexical order: 12083 runs before 9643 creates projects)
   code text NOT NULL UNIQUE,
   status text NOT NULL DEFAULT 'draft' CHECK (status IN
     ('draft','returned','in_review','approved_inactive','active','suspended','closed','benefits','cancelled')),
@@ -70,7 +79,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS plc22_initiation_one_primary_sponsor_idx
 CREATE TABLE IF NOT EXISTS public.plc22_steering_committees (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   package_id uuid NOT NULL UNIQUE REFERENCES public.plc22_initiation_packages(id) ON DELETE CASCADE,
-  project_id uuid REFERENCES public.projects(id) ON DELETE SET NULL,
+  project_id uuid, -- FK to public.projects late-bound in 9796 (lexical order: 12083 runs before 9643 creates projects)
   status text NOT NULL DEFAULT 'forming' CHECK (status IN ('forming','formed','active','dissolved','archived')),
   chair_user_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
   secretary_user_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
@@ -156,8 +165,8 @@ CREATE TABLE IF NOT EXISTS public.plc22_initiation_decisions (
   kind text NOT NULL,
   subject_ref text,
   meeting_id uuid REFERENCES public.plc22_steering_meetings(id) ON DELETE SET NULL,
-  gate_decision_id uuid REFERENCES public.pmo_stage_gate_decisions(id) ON DELETE RESTRICT,
-  quorum_policy_id uuid REFERENCES public.approval_quorum_policies(id) ON DELETE RESTRICT,
+  gate_decision_id uuid, -- FK to public.pmo_stage_gate_decisions late-bound in 9796 (9795 runs after 12083 lexically)
+  quorum_policy_id uuid, -- FK to public.approval_quorum_policies late-bound in 9796 (9124 runs after 12083 lexically)
   pack jsonb NOT NULL DEFAULT '{}'::jsonb,
   decision text NOT NULL,
   reason text NOT NULL,
@@ -2430,3 +2439,5 @@ DO $$ DECLARE f text; BEGIN
     END IF;
   END LOOP;
 END $$;
+
+SET check_function_bodies = on;

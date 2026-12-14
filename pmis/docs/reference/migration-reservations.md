@@ -79,7 +79,7 @@ registry/tree mismatches all fail).
 | 9666 | support_sla | #3912 |
 | 9667 | ui_brand_primer | #3457 |
 | 9668 | notification_channel_kinds_after_chat | #2819 |
-| 9669 | settings_registry_ai_reader | main |
+| 9669 | pmo_allocation | main |
 | 9670 | pmo_demand_path | #3916 |
 | 9671 | pmo_gate_delivery | #3916 |
 | 9672 | pmo_automation_registry | #3916 |
@@ -99,6 +99,7 @@ registry/tree mismatches all fail).
 | 9686 | baseline_settings_counters | #3914 |
 | 9687 | pmo_settings_registry_keys | #3825 |
 | 9688 | notification_alert_dedupe | main |
+| 9689 | settings_registry_ai_reader | main (renumbered from 9669, pmo_allocation keeper) |
 | 9690 | pmo_programmes | #3915 |
 | 9691 | pmo_project_dependencies | #3915 |
 | 9692 | pmo_change_control | #3915 |
@@ -158,6 +159,7 @@ registry/tree mismatches all fail).
 | 9942 | data_quality_trends_registry | main |
 | 9943 | report_calendar_registry_guard | main |
 | 9944 | report_governance_registry_guard | main |
+| 9945 | observability_registry_guard | main (renumbered from 9943, report_calendar_registry_guard keeper) |
 | 9949 | offline_conflict_inbox | main |
 | 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |
@@ -176,6 +178,7 @@ registry/tree mismatches all fail).
 | 10970 | label_drafts_score_schema | main |
 | 11614 | dashboard_portfolio_exceptions | main |
 | 11620 | pmo_gate_assurance | main |
+| 11621 | pmo_workforce_planning | main |
 | 11711 | report_governance | main |
 | 11712 | report_calendar_subscriptions | main |
 | 11720 | pmo_governance_wiring | #3916 |
@@ -188,6 +191,7 @@ registry/tree mismatches all fail).
 | 12082 | plc_creation22_persisted | #3916 |
 | 12083 | plc_initiation_steering | #3916 |
 | 12085 | plc_activation_relations_rollup | #3916 |
+| 12222 | initiation_resource_persisted | main |
 
 ## Resolved collisions (2026-12-12)
 
