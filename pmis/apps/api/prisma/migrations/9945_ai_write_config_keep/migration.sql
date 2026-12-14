@@ -7,7 +7,7 @@ DO $$
 DECLARE def text; anchor text := 'UPDATE public.settings SET value = p_body, updated_by';
 BEGIN
   def := pg_get_functiondef('public.admin_set_ai_config(jsonb,text,integer)'::regprocedure);
-  IF position('cur ? ''write''' IN def) = 0 THEN
+  IF position('cur ? ''write''' IN def) = 0 AND position('jsonb_object_agg(k, cur -> k)' IN def) = 0 THEN
     IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'admin_set_ai_config: the update anchor was not found'; END IF;
     EXECUTE replace(def, anchor, 'UPDATE public.settings SET value = CASE WHEN cur ? ''write'' THEN p_body || jsonb_build_object(''write'', cur -> ''write'') ELSE p_body END, updated_by');
   END IF;
