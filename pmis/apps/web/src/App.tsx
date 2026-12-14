@@ -1,3 +1,5 @@
+import { AiDesign48Foundation } from '@/pages/AiDesign48Foundation';
+import { DESIGN48_FOUNDATION_ROUTE } from '@/api/aiDesign48Foundation';
 import { AiDesign48Domain } from '@/pages/AiDesign48Domain';
 import { Pmo14Page } from '@/pages/Pmo14Page';
 import { useQueryClient } from '@tanstack/react-query';
@@ -178,6 +180,7 @@ function staffRoutes() {
         <Route path="whats-new" element={<WhatsNew />} />
           <Route path="ai" element={<AiPage />} />
         <Route path="guide" element={<Guide />} />
+            <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={<AiDesign48Foundation />} />
             <Route path="ai/design48/domain" element={<AiDesign48Domain />} />
             <Route path="ai/design48/pmo14" element={<Pmo14Page />} />
         <Route path="wiki" element={<Wiki />} />
