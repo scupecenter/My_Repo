@@ -135,15 +135,17 @@ END $$;
 
 -- The delete order lives in the ord array of data_reset_core (0152), not in data_reset_plan. Patched on the stored function text
 -- (3822 pattern): only the overload that carries the table list is edited, and the guard raises only when no overload has the anchor.
+-- The pair is inserted BEFORE register_record_locks so the 'register_record_locks', 'register_records' anchor that
+-- migration 9613 (PMO finance) patches later in a fresh-install run stays intact; children still delete before records.
 DO $$
-DECLARE r record; def text; marker text := '''register_record_locks'', ''register_records'','; found boolean := false;
+DECLARE r record; def text; marker text := '''register_record_locks'','; found boolean := false;
 BEGIN
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
     def := pg_get_functiondef(r.oid);
     IF position('''integration_record_refs''' IN def) > 0 THEN
       found := true;
     ELSIF position(marker IN def) > 0 THEN
-      EXECUTE replace(def, marker, '''register_record_locks'', ''integration_record_refs'', ''integration_field_provenance'', ''register_records'',');
+      EXECUTE replace(def, marker, '''integration_record_refs'', ''integration_field_provenance'', ''register_record_locks'',');
       found := true;
     END IF;
   END LOOP;
