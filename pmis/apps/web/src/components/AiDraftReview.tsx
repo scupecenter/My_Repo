@@ -27,28 +27,24 @@ export function AiDraftDiffTable({ rows, fieldLabel }: {
   const { t } = useTranslation();
   if (!rows.length) return <p data-testid="ai-draft-diff-empty">{t('ai48.draft_diff_empty')}</p>;
   return (
-    <table data-testid="ai-draft-diff" className="w-full text-sm">
-      <thead>
-        <tr>
-          <th className="text-start">{t('ai48.draft_field')}</th>
-          <th className="text-start">{t('ai48.draft_before')}</th>
-          <th className="text-start">{t('ai48.draft_after')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.field} data-testid={`ai-draft-diff-${row.field}`}>
-            <td className="font-semibold">{fieldLabel ? fieldLabel(row.field) : row.field}</td>
-            <td className="bg-red-50 text-red-900 line-through dark:bg-red-950 dark:text-red-100">
-              {row.before ?? '—'}
-            </td>
-            <td className="bg-green-50 text-green-900 dark:bg-green-950 dark:text-green-100">
-              {row.after}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div role="table" data-testid="ai-draft-diff" className="w-full text-sm">
+      <div role="row" className="grid grid-cols-3 font-semibold">
+        <span role="columnheader" className="text-start">{t('ai48.draft_field')}</span>
+        <span role="columnheader" className="text-start">{t('ai48.draft_before')}</span>
+        <span role="columnheader" className="text-start">{t('ai48.draft_after')}</span>
+      </div>
+      {rows.map((row) => (
+        <div role="row" key={row.field} data-testid={`ai-draft-diff-${row.field}`} className="grid grid-cols-3">
+          <span role="cell" className="font-semibold">{fieldLabel ? fieldLabel(row.field) : row.field}</span>
+          <span role="cell" className="bg-red-50 text-red-900 line-through dark:bg-red-950 dark:text-red-100">
+            {row.before ?? '—'}
+          </span>
+          <span role="cell" className="bg-green-50 text-green-900 dark:bg-green-950 dark:text-green-100">
+            {row.after}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 
