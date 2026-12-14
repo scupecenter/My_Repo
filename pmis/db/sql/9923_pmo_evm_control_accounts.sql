@@ -266,18 +266,22 @@ END $$;
 DO $$
 DECLARE r record; def text; hit int := 0;
 BEGIN
+  -- data_reset_core has two overloads (0152): the seven-argument core that
+  -- carries the delete order, and the five-argument operator wrapper that
+  -- only forwards to it. Patch the overload that carries the
+  -- 'baseline_entries', 'baseline_versions' delete-order anchor and skip
+  -- the wrapper; the anchor must be found in exactly that overload.
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
     def := pg_get_functiondef(r.oid);
-    hit := hit + 1;
-    IF position('''pmo_evm_periods''' IN def) = 0 THEN
-    IF position('''baseline_entries''' IN def) > 0 THEN
-      EXECUTE replace(def, '''baseline_entries''', '''pmo_evm_periods'', ''pmo_evm_control_accounts'', ''baseline_entries''');
-    ELSE
-      RAISE EXCEPTION 'data_reset_core: no delete-order anchor was found';
-    END IF;
+    IF position('''baseline_entries'', ''baseline_versions'',' IN def) > 0 THEN
+      hit := hit + 1;
+      IF position('''pmo_evm_periods''' IN def) = 0 THEN
+        EXECUTE replace(def, '''baseline_entries'', ''baseline_versions'',',
+          '''pmo_evm_periods'', ''pmo_evm_control_accounts'', ''baseline_entries'', ''baseline_versions'',');
+      END IF;
     END IF;
   END LOOP;
-  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: function not found'; END IF;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: no delete-order anchor was found'; END IF;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
