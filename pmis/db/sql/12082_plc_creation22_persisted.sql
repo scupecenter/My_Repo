@@ -172,9 +172,9 @@ BEGIN
       OR (s.scope = 'user' AND s.scope_id = actor::text))
     ORDER BY CASE s.scope WHEN 'global' THEN 1 WHEN 'tenant' THEN 2 WHEN 'project' THEN 3 WHEN 'role' THEN 4 ELSE 5 END
   LOOP layers := layers || jsonb_build_object('scope', r.scope, 'scope_id', r.scope_id,
-      -- Governance policy is not a user preference: a legacy user layer
-      -- never carries initiation policy into the resolved stack.
-      'value', CASE WHEN r.scope = 'user' AND p_key = 'plc22.creation'
+      -- Governance policy is not a role or user preference: a legacy role
+      -- or user layer never carries initiation policy into the stack.
+      'value', CASE WHEN r.scope IN ('role','user') AND p_key = 'plc22.creation'
                     THEN r.value - 'initiation' ELSE r.value END,
       'version', r.version, 'updated_at', r.updated_at); END LOOP;
   RETURN jsonb_build_object('key', p_key, 'project', p_project, 'layers', layers,
@@ -199,12 +199,15 @@ BEGIN
   END IF;
   IF p_scope IN ('global','tenant') THEN sid := ''; END IF;
   -- Initiation/Steering governance policy is stored policy set under
-  -- admin.settings.edit (shared layers above); the user layer, which only
-  -- needs deliverables.view, can never carry or relax it.
+  -- admin.settings.edit on global/tenant/project only; the role and user
+  -- layers can never carry or relax it (one rule in every reader).
   IF p_key = 'plc22.creation' AND p_value ? 'initiation' THEN
-    IF p_scope = 'user' THEN
-      RAISE EXCEPTION 'plc22: initiation governance policy cannot be saved in the user settings layer'
+    IF p_scope IN ('role','user') THEN
+      RAISE EXCEPTION 'plc22: initiation governance policy cannot be saved in the role or user settings layer'
         USING ERRCODE = 'insufficient_privilege'; END IF;
+    IF coalesce(p_value #>> '{initiation,pmoMode}', '') NOT IN ('',
+        'supportive','controlling','directive','strategic') THEN
+      RAISE EXCEPTION 'plc22: initiation pmoMode is not a known mode' USING ERRCODE = 'raise_exception'; END IF;
     IF coalesce(p_value #>> '{initiation,quorumPercent}', '') <> ''
        AND ((p_value #>> '{initiation,quorumPercent}')::numeric < 1
          OR (p_value #>> '{initiation,quorumPercent}')::numeric > 100) THEN
