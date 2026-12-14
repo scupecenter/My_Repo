@@ -59,7 +59,6 @@ export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, 
 export interface AiWriteState {
   can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean;
   write?: AiWriteConfig; qc?: AiWriteConfig['qc']; ops?: AiWriteConfig['ops']; access?: 'off' | 'read' | 'read_write'; version?: number; has_key?: Record<string, boolean>; usage?: { today: number; mine_today: number };
-  can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean;
 }
 export interface AiWriteRequest {
   id: string; scope: AiWriteScope; kind: string; status: 'proposed' | 'running' | 'applied' | 'failed' | 'rejected' | 'expired'; approval_required: boolean;

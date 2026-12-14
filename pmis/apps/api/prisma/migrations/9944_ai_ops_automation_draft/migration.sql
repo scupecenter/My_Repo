@@ -51,7 +51,7 @@ BEGIN
   END IF;
   def := pg_get_functiondef('public.ai_write_state()'::regprocedure);
   IF position('''ops'', w -> ''ops''' IN def) = 0 THEN
-    IF position('''qc'', w -> ''qc'')' IN def) > 0 THEN def := replace(def, '''qc'', w -> ''qc'')', '''qc'', w -> ''qc'', ''ops'', w -> ''ops'')');
+    IF position('''qc'', w -> ''qc'',' IN def) > 0 THEN def := replace(def, '''qc'', w -> ''qc'',', '''qc'', w -> ''qc'', ''ops'', w -> ''ops'',');
     ELSE RAISE EXCEPTION 'ai qc/ops migration: anchor not found';
     END IF;
     EXECUTE def;
