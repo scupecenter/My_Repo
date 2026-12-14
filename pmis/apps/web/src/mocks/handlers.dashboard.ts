@@ -248,6 +248,22 @@ export const dashboardHandlers = [
     });
     return HttpResponse.json({ available: true, weeks, as_of: tripoliToday(), items });
   }),
+  // 0.15.9521: milestone counts of the weekly snapshots, a fixed demo series (two milestones, one snapshot a week ending today)
+  http.get(`${B}/dashboard/milestone-flow`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const weeks = Number(new URL(request.url).searchParams.get('weeks') ?? 12);
+    if (!Number.isInteger(weeks) || weeks < 4 || weeks > 52) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/weeks', code: 'too_small' }] });
+    const today = new Date(`${tripoliToday()}T00:00:00Z`);
+    const items = Array.from({ length: weeks }, (_, i) => {
+      const d = new Date(today.getTime() - (weeks - 1 - i) * 7 * 86_400_000).toISOString().slice(0, 10);
+      return [['MS1', 1, 30, 4 + i * 2], ['MS2', 2, 28, 1 + i]].map(([code, seq, applicable, done]) => {
+        const dn = Math.min(Number(done), Number(applicable)), left = Number(applicable) - dn, ready = Math.ceil(left / 2);
+        return { snapshot_date: d, code: String(code), seq: Number(seq), applicable: Number(applicable), done: dn, ready, waiting: left - ready };
+      });
+    }).flat();
+    return HttpResponse.json({ available: true, weeks, as_of: tripoliToday(), items });
+  }),
   // 0.15.593: warehouse stock per item group, a fixed demo set (flows scale with the period)
   http.get(`${B}/dashboard/warehouse-stock`, ({ request }) => {
     const g = guard(); if (g) return g;
