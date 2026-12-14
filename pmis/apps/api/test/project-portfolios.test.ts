@@ -46,7 +46,11 @@ describe('portfolios unify projects (P-03)', () => {
     await db.query(`UPDATE sites SET project_id = $1`, [pmisId]);
     const ins = await db.query(`INSERT INTO projects (code, name_en, name_ar) VALUES ('SECOND', 'Second', 'الثاني') RETURNING id`);
     secondId = ins.rows[0].id as string;
-    await db.query(`UPDATE sites SET project_id = $1 WHERE site_code IN ('B1', 'B2')`, [secondId]);
+    await db.query(`UPDATE sites SET project_id = $1 WHERE site_code IN ('DASH-B1', 'DASH-B2')`, [secondId]);
+    // A project's figures reach only its members and System Admins (2640/9183), so the
+    // region-restricted viewer is a member of both projects: region scope alone must
+    // then keep the region-5 project (SECOND) out of their rollup below.
+    await db.query(`INSERT INTO project_members (project_id, user_id) VALUES ($1, $3), ($2, $3) ON CONFLICT (project_id, user_id) DO NOTHING`, [pmisId, secondId, viewer.user.id]);
     // ALL takes every project (9890 backfill + trigger); the seed path may
     // insert projects with triggers disabled, so the fixture states it.
     await db.query(`DELETE FROM pmo_portfolio_projects WHERE project_id IN (SELECT id FROM projects WHERE code IN ('PMIS', 'SECOND'))`);
