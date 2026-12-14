@@ -19,11 +19,11 @@ function ConfigCard({ c }: { c: VoiceConfig }) {
   const { t } = useTranslation();
   const toast = useToast();
   const save = useSaveVoiceConfig();
-  const [v, setV] = useState({ enabled: c.enabled, transcript: c.transcript, secs: String(c.max_seconds), mb: String(c.max_mb), days: c.retention_days === null ? '' : String(c.retention_days) });
+  const [v, setV] = useState({ enabled: c.enabled, transcript: c.transcript, secs: String(c.max_seconds), mb: String(c.max_mb), days: c.retention_days === null ? '' : String(c.retention_days), dictation: c.dictation_enabled, commands: c.commands_enabled, tts: c.tts_enabled, language: c.language, dialect: c.dialect, rate: String(c.tts_rate), provider: c.provider, rawDays: String(c.raw_retention_days), emergency: c.emergency_stop });
   const [open, setOpen] = useState(false);
   const num = (s: string, a: number, b: number) => /^\d{1,4}$/.test(s) && Number(s) >= a && Number(s) <= b;
-  const bad = !num(v.secs, 10, 600) || !num(v.mb, 1, 25) || (v.days.trim() !== '' && !num(v.days.trim(), 30, 3650));
-  const body = { enabled: v.enabled, transcript: v.transcript, max_seconds: Number(v.secs), max_mb: Number(v.mb), retention_days: v.days.trim() === '' ? null : Number(v.days.trim()) };
+  const bad = !num(v.secs, 10, 600) || !num(v.mb, 1, 25) || (v.days.trim() !== '' && !num(v.days.trim(), 30, 3650)) || !/^[a-z]{2}(-[A-Z]{2})?$/.test(v.dialect) || !(Number(v.rate) >= 0.5 && Number(v.rate) <= 2) || !num(v.rawDays, 0, 3650);
+  const body = { enabled: v.enabled, transcript: v.transcript, max_seconds: Number(v.secs), max_mb: Number(v.mb), retention_days: v.days.trim() === '' ? null : Number(v.days.trim()), dictation_enabled: v.dictation, commands_enabled: v.commands, tts_enabled: v.tts, language: v.language, dialect: v.dialect, tts_rate: Number(v.rate), provider: v.provider, raw_retention_days: Number(v.rawDays), emergency_stop: v.emergency };
   return (
     <section className="card space-y-3 p-4">
       <div><h2 className="font-bold">{t('vns.title')}</h2><p className="text-sm text-mute">{t('vns.note')}</p></div>
@@ -34,6 +34,20 @@ function ConfigCard({ c }: { c: VoiceConfig }) {
         <label className="text-sm">{t('vns.mb')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="vns-mb" value={v.mb} onChange={(e) => setV({ ...v, mb: e.target.value })} /></label>
         <label className="text-sm">{t('vns.days')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="vns-days" placeholder={t('vns.days_none')} value={v.days} onChange={(e) => setV({ ...v, days: e.target.value })} /></label>
       </div>
+      <div className="flex flex-wrap gap-4">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="vns-dictation" checked={v.dictation} onChange={(e) => setV({ ...v, dictation: e.target.checked })} />{t('vns.dictation')}</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="vns-commands" checked={v.commands} onChange={(e) => setV({ ...v, commands: e.target.checked })} />{t('vns.commands')}</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="vns-tts" checked={v.tts} onChange={(e) => setV({ ...v, tts: e.target.checked })} />{t('vns.tts')}</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="vns-emergency" checked={v.emergency} onChange={(e) => setV({ ...v, emergency: e.target.checked })} />{t('vns.emergency')}</label>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <label className="text-sm">{t('vns.language')}<select className="input mt-1 block w-32" data-testid="vns-language" value={v.language} onChange={(e) => setV({ ...v, language: e.target.value as typeof v.language })}><option value="auto">{t('vns.language_auto')}</option><option value="ar">{t('vns.language_ar')}</option><option value="en">{t('vns.language_en')}</option></select></label>
+        <label className="text-sm">{t('vns.dialect')}<input className="input mt-1 block w-28" data-testid="vns-dialect" value={v.dialect} dir="ltr" onChange={(e) => setV({ ...v, dialect: e.target.value })} /></label>
+        <label className="text-sm">{t('vns.rate')}<input inputMode="decimal" className="input mt-1 block w-24" data-testid="vns-rate" value={v.rate} dir="ltr" onChange={(e) => setV({ ...v, rate: e.target.value })} /></label>
+        <label className="text-sm">{t('vns.provider')}<select className="input mt-1 block w-36" data-testid="vns-provider" value={v.provider} onChange={(e) => setV({ ...v, provider: e.target.value as typeof v.provider })}><option value="browser">{t('vns.provider_browser')}</option><option value="local">{t('vns.provider_local')}</option><option value="external">{t('vns.provider_external')}</option></select></label>
+        <label className="text-sm">{t('vns.raw_days')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="vns-raw-days" value={v.rawDays} onChange={(e) => setV({ ...v, rawDays: e.target.value })} /></label>
+      </div>
+      <p className="text-xs text-mute">{t('vns.raw_note')}</p>
       <p className="text-xs text-mute">{t('vns.days_note')}</p>
       <button type="button" className="btn btn-accent" data-testid="vns-save" disabled={bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && (

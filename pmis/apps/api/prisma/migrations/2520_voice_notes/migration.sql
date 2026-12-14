@@ -12,7 +12,7 @@
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('voice.config',
-        '{"version": 0, "enabled": false, "max_seconds": 120, "max_mb": 10, "retention_days": null, "transcript": true}'::jsonb,
+        '{"version": 0, "enabled": false, "max_seconds": 120, "max_mb": 10, "retention_days": null, "transcript": true, "dictation_enabled": false, "commands_enabled": false, "tts_enabled": false, "language": "auto", "dialect": "ar-LY", "tts_rate": 1, "provider": "browser", "raw_retention_days": 0, "emergency_stop": false}'::jsonb,
         'Voice notes: short audio recordings on a site, task or snag. Off by default. No external service.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -67,7 +67,7 @@ CREATE TRIGGER voice_notes_guard BEFORE UPDATE OR DELETE ON public.voice_notes F
 
 CREATE OR REPLACE FUNCTION voice_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT '{"version": 0, "enabled": false, "max_seconds": 120, "max_mb": 10, "retention_days": null, "transcript": true}'::jsonb
+  SELECT '{"version": 0, "enabled": false, "max_seconds": 120, "max_mb": 10, "retention_days": null, "transcript": true, "dictation_enabled": false, "commands_enabled": false, "tts_enabled": false, "language": "auto", "dialect": "ar-LY", "tts_rate": 1, "provider": "browser", "raw_retention_days": 0, "emergency_stop": false}'::jsonb
          || coalesce((SELECT value FROM public.settings WHERE key = 'voice.config'), '{}'::jsonb) $$;
 
 -- Readable by every signed-in person (the record needs on or off and the limits), changed by admin.settings with a reason.
@@ -117,6 +117,34 @@ BEGIN
       c := c || jsonb_build_object('retention_days', n);
     END IF;
   END IF;
+  IF p_cfg ? 'dictation_enabled' THEN
+    IF jsonb_typeof(p_cfg -> 'dictation_enabled') <> 'boolean' THEN RAISE EXCEPTION 'dictation_enabled is true or false' USING ERRCODE = 'check_violation'; END IF;
+    c := c || jsonb_build_object('dictation_enabled', p_cfg -> 'dictation_enabled'); END IF;
+  IF p_cfg ? 'commands_enabled' THEN
+    IF jsonb_typeof(p_cfg -> 'commands_enabled') <> 'boolean' THEN RAISE EXCEPTION 'commands_enabled is true or false' USING ERRCODE = 'check_violation'; END IF;
+    c := c || jsonb_build_object('commands_enabled', p_cfg -> 'commands_enabled'); END IF;
+  IF p_cfg ? 'tts_enabled' THEN
+    IF jsonb_typeof(p_cfg -> 'tts_enabled') <> 'boolean' THEN RAISE EXCEPTION 'tts_enabled is true or false' USING ERRCODE = 'check_violation'; END IF;
+    c := c || jsonb_build_object('tts_enabled', p_cfg -> 'tts_enabled'); END IF;
+  IF p_cfg ? 'emergency_stop' THEN
+    IF jsonb_typeof(p_cfg -> 'emergency_stop') <> 'boolean' THEN RAISE EXCEPTION 'emergency_stop is true or false' USING ERRCODE = 'check_violation'; END IF;
+    c := c || jsonb_build_object('emergency_stop', p_cfg -> 'emergency_stop'); END IF;
+  IF p_cfg ? 'language' THEN
+    IF (p_cfg ->> 'language') NOT IN ('auto', 'ar', 'en') THEN RAISE EXCEPTION 'language is auto, ar or en' USING ERRCODE = 'check_violation'; END IF;
+    c := c || jsonb_build_object('language', p_cfg ->> 'language'); END IF;
+  IF p_cfg ? 'dialect' THEN
+    IF (p_cfg ->> 'dialect') !~ '^[a-z]{2}(-[A-Z]{2})?$' THEN RAISE EXCEPTION 'dialect is a language tag like ar-LY' USING ERRCODE = 'check_violation'; END IF;
+    c := c || jsonb_build_object('dialect', p_cfg ->> 'dialect'); END IF;
+  IF p_cfg ? 'provider' THEN
+    IF (p_cfg ->> 'provider') NOT IN ('browser', 'local', 'external') THEN RAISE EXCEPTION 'provider is browser, local or external' USING ERRCODE = 'check_violation'; END IF;
+    c := c || jsonb_build_object('provider', p_cfg ->> 'provider'); END IF;
+  IF p_cfg ? 'tts_rate' THEN
+    IF jsonb_typeof(p_cfg -> 'tts_rate') <> 'number' OR (p_cfg ->> 'tts_rate')::numeric NOT BETWEEN 0.5 AND 2 THEN RAISE EXCEPTION 'tts_rate is 0.5 to 2' USING ERRCODE = 'check_violation'; END IF;
+    c := c || jsonb_build_object('tts_rate', (p_cfg ->> 'tts_rate')::numeric); END IF;
+  IF p_cfg ? 'raw_retention_days' THEN
+    n := CASE WHEN (p_cfg ->> 'raw_retention_days') ~ '^[0-9]{1,4}$' THEN (p_cfg ->> 'raw_retention_days')::integer END;
+    IF n IS NULL OR n NOT BETWEEN 0 AND 3650 THEN RAISE EXCEPTION 'raw_retention_days is 0 (never keep dictation audio) to 3650' USING ERRCODE = 'check_violation'; END IF;
+    c := c || jsonb_build_object('raw_retention_days', n); END IF;
   c := c || jsonb_build_object('version', (bef ->> 'version')::integer + 1);
   UPDATE public.settings SET value = c, updated_at = now() WHERE key = 'voice.config';
   PERFORM public.log_audit_write('voice_config_update', 'setting', 'voice.config', bef, c, p_reason);
@@ -175,6 +203,13 @@ BEGIN
   BEGIN PERFORM public.voice_target(p_type, p_id, true); can := true; EXCEPTION WHEN OTHERS THEN can := false; END;
   RETURN jsonb_build_object('enabled', coalesce((cfg ->> 'enabled')::boolean, false), 'transcript', coalesce((cfg ->> 'transcript')::boolean, true),
     'max_seconds', (cfg ->> 'max_seconds')::integer, 'can_add', can,
+    'dictation_enabled', coalesce((cfg ->> 'dictation_enabled')::boolean, false) AND NOT coalesce((cfg ->> 'emergency_stop')::boolean, false),
+    'commands_enabled', coalesce((cfg ->> 'commands_enabled')::boolean, false) AND NOT coalesce((cfg ->> 'emergency_stop')::boolean, false),
+    'tts_enabled', coalesce((cfg ->> 'tts_enabled')::boolean, false) AND NOT coalesce((cfg ->> 'emergency_stop')::boolean, false),
+    'language', coalesce(cfg ->> 'language', 'auto'), 'dialect', coalesce(cfg ->> 'dialect', 'ar-LY'),
+    'tts_rate', coalesce((cfg ->> 'tts_rate')::numeric, 1), 'provider', coalesce(cfg ->> 'provider', 'browser'),
+    'raw_retention_days', coalesce((cfg ->> 'raw_retention_days')::integer, 0),
+    'emergency_stop', coalesce((cfg ->> 'emergency_stop')::boolean, false),
     'items', coalesce((SELECT jsonb_agg(public.voice_note_json(n) ORDER BY n.created_at DESC) FROM public.voice_notes n
                         WHERE n.withdrawn_at IS NULL AND n.purged_at IS NULL
                           AND CASE p_type WHEN 'site' THEN n.site_id WHEN 'task' THEN n.task_id ELSE n.snag_id END = p_id), '[]'::jsonb));
@@ -288,3 +323,8 @@ BEGIN
       voice_transcript_set(uuid, text), voice_withdraw(uuid, text), voice_purge(text) TO pmis_app;
   END IF;
 END $$;
+-- Settings registry (9639 pattern): voice.config declared once so completeness stays empty.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('voice.config', 'voice', 'object', '{"version": 0, "enabled": false, "max_seconds": 120, "max_mb": 10, "retention_days": null, "transcript": true, "dictation_enabled": false, "commands_enabled": false, "tts_enabled": false, "language": "auto", "dialect": "ar-LY", "tts_rate": 1, "provider": "browser", "raw_retention_days": 0, "emergency_stop": false}'::jsonb, 'voice_config_set', '/settings/screens/voice', 'Voice notes, dictation, voice commands and read-aloud (migration 2520). All off by default; dictation raw audio retention is zero by default.', 'voice notes (2520): declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"screens/voice","label_en":"Voice settings","label_ar":"إعدادات الصوت","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/voice","en":"Voice settings screen","ar":"شاشة إعدادات الصوت"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;

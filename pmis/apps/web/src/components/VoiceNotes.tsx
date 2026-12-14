@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAddVoiceNote, useSetTranscript, useVoiceNotes, useWithdrawVoiceNote, voiceAudioUrl, type VoiceNote, type VoiceTarget } from '@/api/voice';
+import { useAddVoiceNote, useSetTranscript, useVoiceNotes, useWithdrawVoiceNote, voiceAudioUrl, type VoiceNote, type VoiceNotes as VoiceNotesData, type VoiceTarget } from '@/api/voice';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 
@@ -21,6 +21,7 @@ export function VoiceNotes({ targetType, targetId }: { targetType: VoiceTarget; 
     <section className="mt-3 rounded-md border border-line p-3" data-testid={`voice-${targetType}-${targetId}`}>
       <h3 className="text-sm font-bold">{t('voice.title')}</h3>
       {d.enabled && d.can_add && <Recorder type={targetType} id={targetId} maxSeconds={d.max_seconds} />}
+      {d.enabled && (d.dictation_enabled || d.commands_enabled || d.tts_enabled) && <VoiceAssistant d={d} />}
       <ul className="mt-2 space-y-2" data-testid="voice-list">
         {d.items.map((n) => <Note key={n.id} n={n} canEdit={d.can_add} transcriptOn={d.transcript} />)}
         {d.items.length === 0 && <li className="text-sm text-mute" data-testid="voice-empty">{t('voice.none')}</li>}
@@ -158,5 +159,56 @@ function Note({ n, canEdit, transcriptOn }: { n: VoiceNote; canEdit: boolean; tr
           onSubmit={(reason) => wd.mutate({ id: n.id, reason }, { onSuccess: () => { toast(t('voice.withdrawn')); setAsk(false); } })} />
       )}
     </li>
+  );
+}
+
+/** AI-14 voice assistant over the same Ask door: push-to-talk dictation (Arabic/English, editable before anything
+ *  happens, raw audio never stored by this panel), a confirmed Ask command, and read-aloud with stop. No action
+ *  runs without the explicit confirm button; while the emergency stop is on the server reports all three off. */
+function VoiceAssistant({ d }: { d: VoiceNotesData }) {
+  const { t, i18n } = useTranslation();
+  const [text, setText] = useState('');
+  const [listening, setListening] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const recRef = useRef<{ stop: () => void } | null>(null);
+  const lang = d.language === 'ar' ? (d.dialect || 'ar-LY') : d.language === 'en' ? 'en-GB' : i18n.language === 'ar' ? (d.dialect || 'ar-LY') : 'en-GB';
+  const dictate = () => {
+    setErr(null);
+    const w = window as unknown as { SpeechRecognition?: new () => Record<string, unknown>; webkitSpeechRecognition?: new () => Record<string, unknown> };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) { setErr(t('voice.dictation_unsupported')); return; }
+    const r = new Ctor() as { lang: string; interimResults: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+    r.lang = lang; r.interimResults = false;
+    r.onresult = (e) => { const said = e.results[0]?.[0]?.transcript ?? ''; setText((prev) => (prev ? `${prev} ${said}` : said)); };
+    r.onend = () => setListening(false);
+    r.onerror = () => { setListening(false); setErr(t('voice.mic_denied')); };
+    recRef.current = r; setListening(true); r.start();
+  };
+  const readAloud = () => {
+    if (!text.trim() || typeof speechSynthesis === 'undefined') return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.trim());
+    u.lang = lang; u.rate = Math.min(2, Math.max(0.5, d.tts_rate ?? 1));
+    speechSynthesis.speak(u);
+  };
+  return (
+    <div className="mt-2 space-y-2 rounded-md border border-line p-2" data-testid="voice-assistant">
+      <p className="text-xs text-mute">{t('voice.raw_zero_note')}</p>
+      <textarea className="input w-full" data-testid="voice-dictation-text" rows={2} maxLength={2000} value={text}
+        placeholder={t('voice.dictation_placeholder')} onChange={(e) => { setText(e.target.value); setConfirming(false); }} />
+      <div className="flex flex-wrap gap-2">
+        {d.dictation_enabled && (listening
+          ? <button type="button" className="btn btn-sm" data-testid="voice-dictate-stop" onClick={() => recRef.current?.stop()}>{t('voice.stop')}</button>
+          : <button type="button" className="btn btn-sm" data-testid="voice-dictate" onClick={dictate}>{t('voice.dictate')}</button>)}
+        {d.tts_enabled && <button type="button" className="btn btn-sm" data-testid="voice-read" disabled={!text.trim()} onClick={readAloud}>{t('voice.read_aloud')}</button>}
+        {d.tts_enabled && <button type="button" className="btn btn-sm" data-testid="voice-read-stop" onClick={() => typeof speechSynthesis !== 'undefined' && speechSynthesis.cancel()}>{t('voice.read_stop')}</button>}
+        {d.commands_enabled && !confirming && <button type="button" className="btn btn-sm btn-accent" data-testid="voice-ask" disabled={!text.trim()} onClick={() => setConfirming(true)}>{t('voice.ask_confirm_first')}</button>}
+        {d.commands_enabled && confirming && <button type="button" className="btn btn-sm btn-accent" data-testid="voice-ask-confirm" onClick={() => { window.dispatchEvent(new CustomEvent('sham:ask-open', { detail: { question: text.trim() } })); setConfirming(false); }}>{t('voice.ask_confirm')}</button>}
+        {d.commands_enabled && confirming && <button type="button" className="btn btn-sm" data-testid="voice-ask-cancel" onClick={() => setConfirming(false)}>{t('common.cancel')}</button>}
+      </div>
+      {listening && <p role="status" className="text-xs text-mute" data-testid="voice-listening">{t('voice.recording')}</p>}
+      {err && <p role="alert" className="text-xs text-lateInk">{err}</p>}
+    </div>
   );
 }

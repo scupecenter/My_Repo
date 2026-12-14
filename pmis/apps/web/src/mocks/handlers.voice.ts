@@ -5,7 +5,7 @@ import type { VoiceConfig, VoiceNote } from '@/api/voice';
 import { guard, problem } from './handlers';
 
 const B = API_BASE;
-const DEFAULT: VoiceConfig = { version: 0, enabled: false, max_seconds: 120, max_mb: 10, retention_days: null, transcript: true };
+const DEFAULT: VoiceConfig = { version: 0, enabled: false, max_seconds: 120, max_mb: 10, retention_days: null, transcript: true, dictation_enabled: false, commands_enabled: false, tts_enabled: false, language: 'auto', dialect: 'ar-LY', tts_rate: 1, provider: 'browser', raw_retention_days: 0, emergency_stop: false };
 let cfg: VoiceConfig = { ...DEFAULT };
 let notes: (VoiceNote & { gone?: boolean })[] = [];
 let n = 0;
@@ -24,7 +24,7 @@ export const voiceHandlers = [
     const g = guard(); if (g) return g;
     const u = new URL(request.url);
     const items = notes.filter((x) => !x.gone && x.target_type === u.searchParams.get('target_type') && x.target_id === u.searchParams.get('target_id'));
-    return HttpResponse.json({ enabled: cfg.enabled, transcript: cfg.transcript, max_seconds: cfg.max_seconds, can_add: true, items });
+    return HttpResponse.json({ enabled: cfg.enabled, transcript: cfg.transcript, max_seconds: cfg.max_seconds, can_add: true, items, dictation_enabled: cfg.dictation_enabled && !cfg.emergency_stop, commands_enabled: cfg.commands_enabled && !cfg.emergency_stop, tts_enabled: cfg.tts_enabled && !cfg.emergency_stop, language: cfg.language, dialect: cfg.dialect, tts_rate: cfg.tts_rate, provider: cfg.provider, raw_retention_days: cfg.raw_retention_days, emergency_stop: cfg.emergency_stop });
   }),
   http.post(`${B}/voice-notes`, async ({ request }) => {
     const g = guard(); if (g) return g;

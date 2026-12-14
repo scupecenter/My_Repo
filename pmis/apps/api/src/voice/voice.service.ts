@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { mapDbError } from '../common/db-errors';
@@ -20,6 +20,15 @@ const configSchema = z
     max_seconds: z.number().int().min(10).max(600).optional(),
     max_mb: z.number().int().min(1).max(25).optional(),
     retention_days: z.number().int().min(30).max(3650).nullable().optional(),
+    dictation_enabled: z.boolean().optional(),
+    commands_enabled: z.boolean().optional(),
+    tts_enabled: z.boolean().optional(),
+    language: z.enum(['auto', 'ar', 'en']).optional(),
+    dialect: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/).optional(),
+    tts_rate: z.number().min(0.5).max(2).optional(),
+    provider: z.enum(['browser', 'local', 'external']).optional(),
+    raw_retention_days: z.number().int().min(0).max(3650).optional(),
+    emergency_stop: z.boolean().optional(),
     reason: z.string().min(3).max(500),
   })
   .strict();
