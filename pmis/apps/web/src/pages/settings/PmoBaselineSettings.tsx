@@ -1119,7 +1119,7 @@ export function PmoBaselineSettings() {
           }}
         >
           <label className={labelCls}>{t("pmoBaseline.project_ids")}<input name="project_ids" className={inputCls} dir="ltr" placeholder={t("pmoBaseline.project_ids_ph")} /></label>
-          <button type="submit" className="btn self-end" data-testid="pmo-rollup">{t("pmoBaseline.rollup")}</button>
+          <button type="submit" className="btn self-end" data-testid="pmo-rollup-submit">{t("pmoBaseline.rollup")}</button>
         </form>
         {rollup.data && (
           <div className="space-y-1 text-sm" data-testid="pmo-rollup-result">

@@ -68,7 +68,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   // dirty-only: each saves through its own dialog or button, never through the guard
-  'ExpiryRadar.tsx', 'WarehouseLots.tsx', 'ApiPerfSettings.tsx', 'ClientErrorSettings.tsx',
+  'AiWriteSettings.tsx', 'ExpiryRadar.tsx', 'WarehouseLots.tsx', 'ApiPerfSettings.tsx', 'ClientErrorSettings.tsx',
   'SystemHealth.tsx', 'SettingsCoverage.tsx',
 ];
 const EXCLUDED: Record<string, string> = {
