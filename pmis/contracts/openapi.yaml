@@ -40217,6 +40217,7 @@ paths:
       operationId: getApprovalInbox
       responses:
         '200': {description: Inbox items, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: No approvals view}
   /approval-engine/escalation-tick:
     post:
       tags: [approvals]

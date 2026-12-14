@@ -78,6 +78,9 @@ DO $$ DECLARE t text; BEGIN
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
     EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app', t);
+    END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
     END IF;
