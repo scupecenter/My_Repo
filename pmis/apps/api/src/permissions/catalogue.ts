@@ -33,7 +33,7 @@ export const MODULES: ModuleDef[] = [
   // 2200 (M5): the per-employee company mailbox; the owner alone, granted per role
   { key: 'mail.self', name_en: 'Mail (own mailbox)', actions: ['view'] },
   { key: 'dashboard', name_en: 'Dashboard', actions: READ_ONLY },
-  { key: 'reports', name_en: 'Reports', actions: READ_ONLY },
+  { key: 'reports', name_en: 'Reports', actions: [...READ_ONLY, 'certify'] }, // C1-14 (10321): reports.certify — grant/revoke report certification
   { key: 'templates', name_en: 'Templates', actions: ['view', 'create', 'edit', 'import', 'download_documents'] },
   { key: 'procurement', name_en: 'Procurement (PR/PO/WO)', actions: OPERATIONAL },
   { key: 'contractors', name_en: 'Contractors', actions: OPERATIONAL },
@@ -69,6 +69,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'benefits_realization', name_en: 'Benefits Realization', actions: OPERATIONAL },
   { key: 'benefit_reviews', name_en: 'Benefit Realization Reviews', actions: OPERATIONAL },
   { key: 'absence', name_en: 'Absence', actions: ['view', 'create', 'edit', 'delete'] },
+  { key: 'ai', name_en: 'AI assistant', screens: [{ key: 'ai.automation', name_en: 'AI automation' }, { key: 'ai.ops', name_en: 'AI operations manager' }, { key: 'ai.mobile', name_en: 'Connect Mobile AI' }, { key: 'ai.reports', name_en: 'AI reports' }], actions: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer'] },
   { key: 'messages', name_en: 'Messages', actions: ['view', 'create'] },
   { key: 'channels', name_en: 'Channels', actions: ['administer'] },
   { key: 'announcements', name_en: 'Announcements', actions: ['view', 'create'] },

@@ -49,6 +49,8 @@ const CALLER_SUPPLIED = new Set([
   'm.title',
   // 12079_pmo14_persisted: the ai48 outbox dispatch carries the title the authorised caller wrote (ai48_notify), same caller-supplied class.
   'o.title',
+  // 12041/12084 ai48/perf57 persisted: the notify door stores the caller title in the outbox; the drain copies o.title (same caller-supplied class as p_title).
+  'o.title',
 ]);
 
 describe('every fixed server notification title has a translation', () => {
