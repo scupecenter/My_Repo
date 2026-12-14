@@ -20,6 +20,14 @@ vi.mock('@/api/reportSourceIndex', () => ({
   useGrantCertification: () => ({ mutate: grantMock, isPending: false }),
   useRevokeCertification: () => ({ mutate: vi.fn(), isPending: false }),
   useLineage: () => ({ data: { report_key: 'r1', snapshot: true, nodes: [{ id: 'source:src_sites', kind: 'source', label: 'sites', source_key: 'src_sites' }], edges: [] } }),
+  useGovernanceSettings: () => ({ data: { version: 1, can_edit: false } }),
+  useSaveGovernanceSettings: () => ({ mutate: vi.fn(), isPending: false }),
+  useReportVersions: () => ({ data: { approved_version: 2, published_version: 2, certified_version: null, certification_stale: false, items: [], log: [] } }),
+  useCreateReportVersion: () => ({ mutate: vi.fn(), isPending: false }),
+  useSubmitReportVersion: () => ({ mutate: vi.fn(), isPending: false }),
+  useDecideReportVersion: () => ({ mutate: vi.fn(), isPending: false }),
+  useRollbackReportVersion: () => ({ mutate: vi.fn(), isPending: false }),
+  useQualityMonitor: () => ({ data: { sources: [] } }),
 }));
 vi.mock('@/components/Toast', () => ({ useToast: () => vi.fn() }));
 
@@ -56,6 +64,12 @@ describe('SourceIndex', () => {
     fireEvent.click(screen.getByTestId('cert-grant'));
     await waitFor(() => expect(grantMock).toHaveBeenCalledTimes(1));
     expect((grantMock.mock.calls[0][0] as { reason: string }).reason).toBe('reviewed, approved');
+  });
+
+  it('renders the governance panel when a definition is given', () => {
+    render(<CertificationPanel reportKey="r1" definition={{ columns: [] }} />);
+    expect(screen.getByTestId('report-governance')).toBeTruthy();
+    expect(screen.getByTestId('gov-approved')).toHaveTextContent('2');
   });
 
   it('renders the lineage nodes', () => {

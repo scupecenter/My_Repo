@@ -57,7 +57,7 @@ function SourceCard({ source, staleDays }: { source: SourceStat; staleDays: numb
 }
 
 /** The certified badge + the certified-only filter state for the library. */
-export function CertifiedBadge({ reportKey }: { reportKey: string }) {
+function CertifiedBadge({ reportKey }: { reportKey: string }) {
   const { data } = useCertification(reportKey);
   if (!data || !data.certified) return null;
   return (
@@ -68,7 +68,9 @@ export function CertifiedBadge({ reportKey }: { reportKey: string }) {
 }
 
 /** C1-14: the certification panel of one report — request, grant, revoke, with the full log. */
-export function CertificationPanel({ reportKey }: { reportKey: string }) {
+export function CertificationPanel({ reportKey, definition, lang = 'en' }: {
+  reportKey: string; definition?: Record<string, unknown>; lang?: 'en' | 'ar';
+}) {
   const toast = useToast();
   const { data } = useCertification(reportKey);
   const [note, setNote] = useState('');
@@ -82,7 +84,7 @@ export function CertificationPanel({ reportKey }: { reportKey: string }) {
   };
   return (
     <section aria-label="Certification">
-      <h3>Certification</h3>
+      <h3>Certification <CertifiedBadge reportKey={reportKey} /></h3>
       <p data-testid="cert-status">Status: {data?.status ?? 'loading…'}</p>
       {data?.expires_at ? <p>Expires: {new Date(data.expires_at).toLocaleDateString()}</p> : null}
       <label>Note<input data-testid="cert-note" value={note} onChange={(e) => setNote(e.target.value)} /></label>
@@ -104,6 +106,7 @@ export function CertificationPanel({ reportKey }: { reportKey: string }) {
           <li key={i}>{l.action} — {new Date(l.created_at).toLocaleString()}{l.note ? ` — ${l.note}` : ''}</li>
         ))}
       </ul>
+      {definition ? <ReportGovernancePanel reportKey={reportKey} definition={definition} lang={lang} /> : null}
     </section>
   );
 }
@@ -177,7 +180,7 @@ const GOV_LABELS = {
  * draft), the quality monitor over source history, and the full governance
  * settings. Certification itself stays the panel above.
  */
-export function ReportGovernancePanel({ reportKey, definition, lang = 'en' }: {
+function ReportGovernancePanel({ reportKey, definition, lang = 'en' }: {
   reportKey: string; definition: Record<string, unknown>; lang?: 'en' | 'ar';
 }) {
   const L = GOV_LABELS[lang];

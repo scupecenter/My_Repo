@@ -499,8 +499,8 @@ BEGIN
   def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
   FOREACH k IN ARRAY ARRAY['report_source_critical', 'report_certification_expiring'] LOOP
     IF position(quote_literal(k) IN def) = 0 THEN
-      IF def !~ E'\n\s*\]\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
-      def := regexp_replace(def, E'(\n\s*)\]\) WITH ORDINALITY', E',\1  ' || quote_literal(k) || E'\1]) WITH ORDINALITY');
+      IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+      def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ' || quote_literal(k) || E'\\1]) WITH ORDINALITY');
     END IF;
   END LOOP;
   EXECUTE def;
