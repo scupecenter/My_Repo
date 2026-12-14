@@ -23,7 +23,7 @@ const CFG = {
   access: 'read', provider: 'local',
   providers: { local: { ...PROV }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } },
   external_allowed: false, fallback: true,
-  features: { draft_text: true, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false },
+  features: { draft_text: true, summarize: false, nl_search: false, data_quality: false, doc_reading: false },
   per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365,
 };
 const OFF = { ...CFG, access: 'off' };
