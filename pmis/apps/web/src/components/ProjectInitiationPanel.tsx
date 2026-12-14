@@ -107,8 +107,10 @@ export function ProjectInitiationPanel() {
   const userOptions: InitiationUser[] = users.data?.items ?? [];
   const primarySponsor = assignments.find((a) => a.roleCode === 'executive_sponsor' && a.isPrimary)?.userId ?? '';
   const pm = assignments.find((a) => a.roleCode === 'project_manager')?.userId ?? '';
-  const policy: Record<string, any> = dashboard.data?.settings ?? selected?.policy ?? {};
-  const linkOptions: Record<string, any> = selected?.link_options ?? {};
+  const policy: Record<string, any> = useMemo(
+    () => dashboard.data?.settings ?? selected?.policy ?? {}, [dashboard.data, selected]);
+  const linkOptions: Record<string, any> = useMemo(
+    () => selected?.link_options ?? {}, [selected]);
   const nonVotingUser = useCallback((userId: string) => assignments.some((a) => a.userId === userId
     && NON_VOTING_ROLES.includes(a.roleCode)) || userId === secretaryId, [assignments, secretaryId]);
   const decisionLinks = [
