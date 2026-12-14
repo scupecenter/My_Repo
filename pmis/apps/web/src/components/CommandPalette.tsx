@@ -217,7 +217,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim/60" />
-        <Dialog.Content data-testid="palette" className="card fixed inset-x-3 top-24 z-50 mx-auto max-h-[70vh] w-[min(560px,92vw)] overflow-y-auto overflow-x-hidden p-3 pop">
+        <Dialog.Content data-testid="palette" className="card fixed inset-x-3 top-24 z-50 mx-auto max-h-[70vh] max-w-[560px] overflow-y-auto overflow-x-hidden p-3 pop">
           <Dialog.Title className="sr-only">{t('palette.title')}</Dialog.Title>
           <Dialog.Description className="sr-only">{t('palette.placeholder')}</Dialog.Description>
           <div className="flex items-center gap-2">
