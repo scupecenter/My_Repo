@@ -38765,6 +38765,79 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/board-pack:
+    get:
+      operationId: getBoardPackSettings
+      summary: Board pack settings (11722)
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    put:
+      operationId: setBoardPackSettings
+      summary: Save board pack settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /pmo-reports/metrics/telecom/compute:
+    post:
+      operationId: computeTelecomMetrics
+      summary: Compute the twelve telecom metric keys
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /reports/board-packs:
+    get:
+      operationId: listBoardPacks
+      summary: Governance board packs and schedule
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    post:
+      operationId: renderBoardPack
+      summary: Render a governance board pack
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
 components:
   securitySchemes:
     cookieAuth:
@@ -39169,12 +39242,16 @@ components:
             sanitize_html: { type: boolean }
     StageGateEvidenceItem:
       required: [key, label_en]
+      type: object
+      properties:
         key: {type: string}
         label_en: {type: string}
         label_ar: {type: [string, 'null']}
     StageGateDefinition:
       description: 0.15.9795. One stage gate (migration 9795).
       required: [gate_key, sequence, name_en, name_ar, portfolio_gate, entry_evidence, exit_evidence, is_active]
+      type: object
+      properties:
         gate_key: {type: string}
         sequence: {type: integer}
         name_en: {type: string}
@@ -39187,6 +39264,8 @@ components:
         updated_at: {type: [string, 'null'], format: date-time}
     StageGateDefinitionInput:
       required: [gate_key, sequence, name_en, name_ar, entry_evidence, exit_evidence]
+      type: object
+      properties:
         gate_key: {type: string}
         sequence: {type: integer, minimum: 1, maximum: 100}
         name_en: {type: string}
@@ -39200,6 +39279,8 @@ components:
     StageGateSettings:
       description: 0.15.9795. Stage gates settings (migration 9795).
       required: [type, maturity_target_level, version, can_edit, definitions, levels]
+      type: object
+      properties:
         type: {type: [string, 'null'], description: 'Read-only PMO type from #3865; null until it merges.'}
         maturity_target_level: {type: integer, minimum: 1, maximum: 5}
         updated_at: {type: [string, 'null'], format: date-time}
@@ -39210,11 +39291,15 @@ components:
         levels: {type: array, items: {$ref: '#/components/schemas/StageGateMaturityLevel'}}
     StageGateSettingsMaturityInput:
       required: [target_level, reason]
+      type: object
+      properties:
         target_level: {type: integer, minimum: 1, maximum: 5}
         reason: {type: string}
     StageGateDecision:
       description: 0.15.9795. One documented gate decision (migration 9795).
       required: [id, gate_key, subject_kind, subject_id, round, decision, decided_at, note, evidence]
+      type: object
+      properties:
         id: {type: string, format: uuid}
         gate_key: {type: string}
         subject_kind: {type: string, enum: [project, site]}
@@ -39231,6 +39316,8 @@ components:
         created_at: {type: [string, 'null'], format: date-time}
     StageGateDecisionInput:
       required: [gate_key, subject_kind, subject_id, decision, note]
+      type: object
+      properties:
         gate_key: {type: string}
         subject_kind: {type: string, enum: [project, site]}
         subject_id: {type: string, format: uuid}
@@ -39243,6 +39330,8 @@ components:
         delegation_role: {type: [string, 'null'], enum: [project_manager, programme_manager, pmo, portfolio_board, null]}
     StageGateCanApprove:
       description: can_approve through the PMO type door (routing by live type + delegation band); basis unavailable_until_3865 and can_approve null while that carrier is unmerged.
+      type: object
+      properties:
         basis: {type: string, enum: [live, unavailable_until_3865]}
         mode: {type: string, enum: [quorum, role]}
         type: {type: [string, 'null']}
@@ -39259,6 +39348,8 @@ components:
         delegation: {type: object, additionalProperties: true}
     StageGateDecisionResult:
       required: [decision, state]
+      type: object
+      properties:
         decision: {$ref: '#/components/schemas/StageGateDecision'}
         state: {$ref: '#/components/schemas/StageGateState'}
         quorum_evaluation: {type: [object, 'null'], additionalProperties: true}
@@ -39266,6 +39357,8 @@ components:
     StageGateDecisionRights:
       description: 0.15.9795. Who may decide a gate under the live PMO type (migration 9795).
       required: [gate_key, subject_kind, subject_id, type, mode, rule_en, rule_ar, can_decide]
+      type: object
+      properties:
         gate_key: {type: string}
         subject_kind: {type: string, enum: [project, site]}
         subject_id: {type: string, format: uuid}
@@ -39282,6 +39375,8 @@ components:
     StageGateState:
       description: 0.15.9795. The gate state of a project or a site (migration 9795).
       required: [subject_kind, subject_id, type, status, gates, decisions, goals, maturity]
+      type: object
+      properties:
         subject_kind: {type: string, enum: [project, site]}
         subject_id: {type: string, format: uuid}
         type: {type: [string, 'null'], description: 'Read-only PMO type from #3865; null until it merges.'}
@@ -39294,6 +39389,8 @@ components:
     StageGateStateGate:
       description: 0.15.9795. One gate inside a gate state (migration 9795).
       required: [gate_key, sequence, name_en, name_ar, portfolio_gate, entry_evidence, exit_evidence, is_active, next_round]
+      type: object
+      properties:
         gate_key: {type: string}
         sequence: {type: integer}
         name_en: {type: string}
@@ -39309,6 +39406,8 @@ components:
     StageGateMaturityLevel:
       description: 0.15.9795. One rung of the maturity ladder (migration 9795).
       required: [level, name_en, name_ar, criteria]
+      type: object
+      properties:
         level: {type: integer, minimum: 1, maximum: 5}
         name_en: {type: string}
         name_ar: {type: string}
@@ -39316,6 +39415,8 @@ components:
     StageGateMaturity:
       description: 0.15.9795. The maturity of a project or a site against the target (migration 9795).
       required: [subject_kind, subject_id, target_level, levels, assessments]
+      type: object
+      properties:
         subject_kind: {type: string, enum: [project, site]}
         subject_id: {type: string, format: uuid}
         current_level: {type: [integer, 'null']}
@@ -39325,6 +39426,8 @@ components:
     StageGateMaturityAssessment:
       description: 0.15.9795. One maturity assessment (migration 9795).
       required: [id, level, assessed_at, note, evidence]
+      type: object
+      properties:
         id: {type: string, format: uuid}
         level: {type: integer, minimum: 1, maximum: 5}
         assessed_by: {type: [string, 'null'], format: uuid}
@@ -39335,6 +39438,8 @@ components:
         created_at: {type: [string, 'null'], format: date-time}
     StageGateMaturityAssessmentInput:
       required: [subject_kind, subject_id, level, note]
+      type: object
+      properties:
         subject_kind: {type: string, enum: [project, site]}
         subject_id: {type: string, format: uuid}
         level: {type: integer, minimum: 1, maximum: 5}

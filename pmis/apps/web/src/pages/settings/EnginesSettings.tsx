@@ -7,6 +7,8 @@ import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { FieldErr } from "./Calendar";
+import { useAttachmentProfiles, useContractSchemas, useEngineStatus, useLabels, useScoreProfiles, useSearchCorpora } from "@/api/engines";
+import { BoardPackPanel } from "@/components/BoardPackPanel";
 
 type Group = keyof EnginesSettingsInput;
 const GROUPS: { key: Group; bools: string[]; ints: { key: string; min: number; max: number }[] }[] = [
@@ -80,16 +82,15 @@ export function EnginesSettings() {
         <FormDialog open onClose={() => setOpen(false)} testid="engines-settings-dialog" title={t("enginesSettings.title")} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => submit(reason, (ok) => { if (ok) setOpen(false); })} />
       )}
+      <EnginesRegistrySettings />
+      <BoardPackPanel />
     </div>
   );
 }
-import { useTranslation } from 'react-i18next';
-import { useAttachmentProfiles, useContractSchemas, useEngineStatus, useLabels, useScoreProfiles, useSearchCorpora } from '@/api/engines';
-import { QueryFallback } from '@/components/States';
- * Settings > Data > Engines: the complete search, scoring, validation, labels and attachments
- * engine settings in one clear bilingual screen. Each engine shows its live status and how many
- * corpora, profiles, schemas, labels and attachment profiles the admin has registered; nothing
- * is on by itself — an admin registers data here through the engines door, no coding needed.
+
+/** Search, scoring, validation, labels and attachments engine registry (main union). */
+function EnginesRegistrySettings() {
+  const { t } = useTranslation();
   const status = useEngineStatus();
   const corpora = useSearchCorpora();
   const profiles = useScoreProfiles();
@@ -111,18 +112,25 @@ import { QueryFallback } from '@/components/States';
     { key: 'labels', n: count(labels.data), q: labels },
     { key: 'attachments', n: count(attachments.data), q: attachments },
   ];
-    <section className="card space-y-3 p-4" data-testid="page-engines-settings">
+  return (
+    <section className="card space-y-3 p-4" data-testid="engines-registry-settings">
       <div>
         <h2 className="font-bold">{t('enginesSet.title')}</h2>
         <p className="text-sm text-mute">{t('enginesSet.note')}</p>
         <p className="text-xs text-mute">{t('enginesSet.off_by_default')}</p>
+      </div>
       {!status.data ? <QueryFallback queries={[status]} testid="engines-set-loading" /> : (
         <p className="text-sm" data-testid="engines-set-status">{t('enginesSet.status')}: {JSON.stringify(status.data)}</p>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         {rows.map((r) => (
           <div key={r.key} className="rounded border border-line p-3" data-testid={`engines-set-${r.key}`}>
             <h3 className="font-semibold">{t(`enginesSet.${r.key}`)}</h3>
             <p className="text-sm text-mute">{t(`enginesSet.${r.key}_note`)}</p>
             <p className="text-sm">{r.q.isLoading ? t('enginesSet.loading') : t('enginesSet.registered', { count: r.n })}</p>
+          </div>
         ))}
+      </div>
     </section>
+  );
+}

@@ -428,6 +428,8 @@ import { PdfService } from './pdf/pdf.service';
 import { ExportSchedulesService } from './exports/export-schedules.service';
 import { ExportDoorController } from './exports/export-door.controller'; // 0.15.10900 engine unification G
 import { ExportDoorService } from './exports/export-door.service'; // 0.15.10900
+import { BoardPackController } from './board-pack/board-pack.controller';
+import { BoardPackService } from './board-pack/board-pack.service';
 import { ExportKindRegistry } from './exports/kinds'; // 0.15.10900
 import { EnginesController } from './template-engine/engines.controller'; // 0.15.10900
 import { ImportProfileRegistry } from './imports/import-runner'; // 0.15.10900
@@ -560,6 +562,7 @@ GuestAccessController,
       EnginesController, // engine package H (own line)
       ExportsController, // 0.15.34: Master-format export
       ExportDoorController, EnginesController, // 0.15.10900 engine unification G
+      BoardPackController, // 0.15.11722 telecom compute + board pack (own line)
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
       DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7)
       StaffRegistryController, // 0.15.56 (0142): staff registry card, visibility, edit
@@ -662,7 +665,7 @@ GuestAccessService,
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
-      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, ExportDoorService, ExportKindRegistry, ImportProfileRegistry, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
+      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, ExportDoorService, BoardPackService, ExportKindRegistry, ImportProfileRegistry, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
       EnginesService, // engine package H (own line)
       MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
