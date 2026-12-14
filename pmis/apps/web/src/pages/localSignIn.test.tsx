@@ -556,7 +556,9 @@ describe('hybrid mode list', () => {
       'GET /companies/:id/documents', 'POST /companies/:id/documents', 'PATCH /companies/:id/documents/:doc_id', 'GET /companies/:id/documents/:doc_id/file',
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk',
       'POST /companies/import', 'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets/:x', 'GET /bi/odata/:x', 'GET /bi/odata/:x/$count',
-      'GET /settings/due-date-escalation', 'PUT /settings/due-date-escalation', 'GET /settings/pmo-finance', 'PUT /settings/pmo-finance',
+      'GET /settings/due-date-escalation', 'PUT /settings/due-date-escalation',
+      'GET /contract-lifecycle/summary', 'GET /contract-lifecycle/expiry', 'GET /contract-lifecycle', 'GET /contract-lifecycle/:id', 'POST /contract-lifecycle', 'PUT /contract-lifecycle/:id', 'POST /contract-lifecycle/:id/transition', 'POST /contract-lifecycle/:id/amendments', 'PUT /contract-lifecycle/:id/amendments/:amendmentId', 'POST /contract-lifecycle/:id/amendments/:amendmentId/approve', 'POST /contract-lifecycle/:id/amendments/:amendmentId/reject', 'POST /contract-lifecycle/:id/amendments/:amendmentId/apply', 'POST /contract-lifecycle/:id/renewal/start', 'POST /contract-lifecycle/:id/renewal/complete',
+      'GET /construction/settings', 'PUT /construction/settings', 'GET /construction', 'GET /construction/deadlines', 'POST /construction/:kind', 'GET /site-esg-asset/settings', 'PUT /site-esg-asset/settings', 'GET /site-esg-asset', 'GET /site-esg-asset/esg', 'GET /site-esg-asset/assets', 'POST /site-esg-asset/:kind', 'GET /settings/pmo-finance', 'PUT /settings/pmo-finance',
       'GET /pmo-finance/funding', 'POST /pmo-finance/funding', 'PUT /pmo-finance/funding/:id', 'POST /pmo-finance/funding/:id/disbursements',
       'GET /pmo-finance/fx-rates', 'POST /pmo-finance/fx-rates', 'GET /pmo-finance/cost-classes', 'POST /pmo-finance/cost-classes',
       'GET /pmo-finance/ledger', 'POST /pmo-finance/ledger/entries', 'POST /pmo-finance/ledger/entries/:entryId/matches',
@@ -569,6 +571,7 @@ describe('hybrid mode list', () => {
       'GET /pmo-reports/metrics/:x/value', 'GET /pmo-reports/metrics/:x/drill', 'GET /pmo-reports/portfolio', 'GET /pmo-reports/settings',
       'PUT /pmo-reports/settings', 'GET /pmo-reports/schedules', 'PUT /pmo-reports/schedules', 'DELETE /pmo-reports/schedules/:x',
       'POST /pmo-reports/schedules/:x/run', 'GET /pmo-reports/runs', 'GET /pmo-reports/runs/:x', 'GET /bi/odata/$metadata',
+      'POST /project-portfolios', 'POST /project-portfolios/assign',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

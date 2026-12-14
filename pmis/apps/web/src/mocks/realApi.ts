@@ -1628,6 +1628,33 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/odata/:x/$count'],
   ['get', '/settings/due-date-escalation'],
   ['put', '/settings/due-date-escalation'],
+  // PMO-12 (migration 9636): the contract lifecycle, its amendments, renewal and expiry.
+  ['get', '/contract-lifecycle/summary'],
+  ['get', '/contract-lifecycle/expiry'],
+  ['get', '/contract-lifecycle'],
+  ['get', '/contract-lifecycle/:id'],
+  ['post', '/contract-lifecycle'],
+  ['put', '/contract-lifecycle/:id'],
+  ['post', '/contract-lifecycle/:id/transition'],
+  ['post', '/contract-lifecycle/:id/amendments'],
+  ['put', '/contract-lifecycle/:id/amendments/:amendmentId'],
+  ['post', '/contract-lifecycle/:id/amendments/:amendmentId/approve'],
+  ['post', '/contract-lifecycle/:id/amendments/:amendmentId/reject'],
+  ['post', '/contract-lifecycle/:id/amendments/:amendmentId/apply'],
+  ['post', '/contract-lifecycle/:id/renewal/start'],
+  ['post', '/contract-lifecycle/:id/renewal/complete'],
+  // Construction pack (migration 9927): settings, records, deadlines and the save door.
+  ['get', '/construction/settings'],
+  ['put', '/construction/settings'],
+  ['get', '/construction'],
+  ['get', '/construction/deadlines'],
+  ['post', '/construction/:kind'],
+  ['get', '/site-esg-asset/settings'],
+  ['put', '/site-esg-asset/settings'],
+  ['get', '/site-esg-asset'],
+  ['get', '/site-esg-asset/esg'],
+  ['get', '/site-esg-asset/assets'],
+  ['post', '/site-esg-asset/:kind'],
   // PMO-07 (migration 9613; apps/api: finance-hub): PMO finance routes.
   ['get', '/settings/pmo-finance'],
   ['put', '/settings/pmo-finance'],
@@ -1684,6 +1711,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo-reports/runs/:x'],
   ['get', '/bi/odata/$metadata'],
   // PMO-13 (migration 9629; apps/api: settings): PMO type setting routes.
+  ['post', '/project-portfolios'],
+  ['post', '/project-portfolios/assign'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
