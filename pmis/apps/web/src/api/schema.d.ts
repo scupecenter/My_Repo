@@ -30280,6 +30280,7 @@ export interface components {
             redact: string[];
             /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.9893). */
             retention_days: number;
+        };
         AiSemanticSources: {
             documents: boolean;
             messages: boolean;
@@ -48257,6 +48258,7 @@ export interface components {
         AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
             turns: components["schemas"]["AiAskTurn"][];
         };
+    };
     responses: {
         /** @description Malformed request. */
         BadRequest: {
@@ -71778,6 +71780,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     putAiSemantic: {
         parameters: {
             query?: never;
