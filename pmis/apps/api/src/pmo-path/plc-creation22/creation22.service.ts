@@ -8,7 +8,7 @@ import { DbService } from '../../db/db.service';
 import { Plc22Store, plc22Module, rejectForgedScope } from './persisted';
 import { PLC22_OPS, runPlc22 } from './creation22.dispatch';
 import { INITIATION_ACTIONS, INITIATION_DEFAULTS, INITIATION_SCOPES, PMO_MODES,
-  initiationSettings, roleCatalogue, steeringDecision, validateAiDraft,
+  applyAiDraftChanges, initiationSettings, roleCatalogue, validateAiDraft,
   validateInitiationPackage, type Json } from './initiation';
 import { INITIATION_ENTRY_POINTS, INITIATION_FORM_ROUTE, INITIATION_ITEMS, INITIATION_LOCKED,
   INITIATION_OPS, INITIATION_REQUIREMENTS, INITIATION_ROLE_MATRIX,
@@ -17,7 +17,7 @@ import { INITIATION_ENTRY_POINTS, INITIATION_FORM_ROUTE, INITIATION_ITEMS, INITI
 export const PLC22_ITEMS = ["PLC-041", "PLC-042", "PLC-043", "PLC-044", "PLC-045", "PLC-046", "PLC-047", "PLC-048", "PLC-049", "PLC-050", "PLC-051", "PLC-052", "PLC-053", "PLC-054", "PLC-055", "PLC-056", "PLC-057", "PLC-058", "PLC-059", "PLC-060", "PLC-061", "PLC-062"] as const;
 export const PLC22_SETTINGS_KEY = 'plc22.creation';
 export const PLC22_DEFAULTS: Record<string, unknown> = { ...INITIATION_SETTINGS_DEFAULTS, autoApproveDefault: false, intakeGateMandatory: true, draftExcludedFromExecution: true, settingsLevels: ['system','organization','portfolio','project-type','project','stage','package','record-type'], lockedHigherCannotRelax: true, dangerousCapabilitiesDefaultOn: false, evidenceMaxAgeDays: 365, sensitiveMaskByDefault: true, initiation: INITIATION_DEFAULTS };
-export const PLC22_OUT_OF_SCOPE = ['acceptance of a request is never project approval or activation','the creator never approves their own submission and there is no default auto-approval','an approved but inactive project stays outside execution','history is never deleted on suspend, cancel or reopen','a locked higher setting is never relaxed from a lower level','no silent third choice and no retroactive effect on a material setting change','expired or stale evidence is never accepted','sensitive fields stay masked without classification permission on every surface','AI/Ask proposes an initiation draft only and never submits, approves or activates','Steering Committee decisions are taken on the existing gate/quorum engine, never a parallel calculator','Brief, Charter and PID are generated views over the frozen version, never edited in place','AI/Ask initiation help is analysis and Draft only: it never approves, sends, activates or changes evidence','PMO Directive needs explicit Admin activation and never bypasses Sponsor, Steering Committee or independent acceptance','silence or a missed deadline is never approval'] as const;
+export const PLC22_OUT_OF_SCOPE = ['acceptance of a request is never project approval or activation','the creator never approves their own submission and there is no default auto-approval','an approved but inactive project stays outside execution','history is never deleted on suspend, cancel or reopen','a locked higher setting is never relaxed from a lower level','no silent third choice and no retroactive effect on a material setting change','expired or stale evidence is never accepted','sensitive fields stay masked without classification permission on every surface','AI/Ask proposes an initiation draft only and never submits, approves or activates','Steering Committee decisions are taken on the existing gate/quorum engine, never a parallel calculator','Brief, Charter and PID are generated views over the frozen version, never edited in place','AI/Ask initiation help is analysis and Draft only: it never approves, sends, activates or changes evidence','PMO Directive needs explicit Admin activation and never bypasses Sponsor, Steering Committee or independent acceptance','silence or a missed deadline is never approval','committee minutes are a record, never a decision','steering votes are cast live by each voter or their limited deputy; nobody records votes for others','AI/Ask never votes, decides or records a steering decision'] as const;
 
 const runBody = z.object({ op: z.string().trim().min(1).max(64), body: z.record(z.string(), z.unknown()).default({}) }).strict();
 const settingsSave = z.object({ scope: z.enum(['global','tenant','project','role','user']), scopeId: z.string().max(128).default(''),
@@ -35,8 +35,6 @@ const transitionBody = z.object({ to: z.string().min(1).max(32), reason: z.strin
   patch: z.record(z.string(), z.unknown()).default({}) }).strict();
 
 const uuid = z.string().uuid();
-const vote = z.object({ userId: uuid, onBehalfOfUserId: uuid.optional(),
-  vote: z.enum(['approve','reject','abstain','veto']), reason: z.string().max(1000).optional() }).strict();
 const link = z.object({ kind: z.string().trim().min(1).max(64), ref: z.string().trim().min(1).max(300),
   ownerId: uuid.optional() }).strict();
 const followUp = z.object({ title: z.string().trim().min(1).max(300), ownerId: uuid,
@@ -44,13 +42,35 @@ const followUp = z.object({ title: z.string().trim().min(1).max(300), ownerId: u
 const initiationSave = z.object({ id: uuid.optional(),
   payload: z.record(z.string(), z.unknown()), idempotencyKey: z.string().max(128).optional() }).strict();
 const initiationDecide = z.object({ decision: z.enum(['approved','returned','rejected']),
-  reason: z.string().trim().min(3).max(2000), votes: z.array(vote).max(100).default([]),
+  reason: z.string().trim().min(3).max(2000),
   links: z.array(link).max(100).default([]), followUps: z.array(followUp).max(100).default([]),
   idempotencyKey: z.string().max(128).optional() }).strict();
+const steeringVote = z.object({
+  kind: z.enum(['initiation_package','business_case','charter','stage_gate','exception','closure','benefits','steering']),
+  subjectRef: z.string().trim().min(1).max(300), onBehalfOfUserId: uuid.optional(),
+  vote: z.enum(['approve','reject','abstain','veto','recused']),
+  reason: z.string().trim().max(2000).default(''), meetingId: uuid.optional() }).strict();
+const steeringMeeting = z.object({ meetingId: uuid.optional(),
+  title: z.string().trim().min(1).max(300), scheduledAt: z.string().datetime(),
+  agenda: z.array(z.string().trim().min(1).max(500)).max(100).default([]),
+  status: z.enum(['scheduled','held','cancelled']).default('scheduled'),
+  minutes: z.string().max(20000).optional(),
+  pack: z.record(z.string(), z.unknown()).default({}),
+  attendance: z.array(z.object({ seatUserId: uuid, userId: uuid.optional(),
+    present: z.boolean().default(false), conflictDeclared: z.boolean().default(false) }).strict()).max(200).default([]),
+  idempotencyKey: z.string().max(128).optional() }).strict();
 const steeringDecide = z.object({ kind: z.enum(['business_case','charter','stage_gate','exception','closure','benefits','steering']),
+  subjectRef: z.string().trim().min(1).max(300),
   decision: z.enum(['approved','rejected','vetoed']), reason: z.string().trim().min(3).max(2000),
-  votes: z.array(vote).max(100).default([]), links: z.array(link).max(100).default([]),
-  followUps: z.array(followUp).max(100).default([]), idempotencyKey: z.string().max(128).optional() }).strict();
+  links: z.array(link).max(100).default([]),
+  followUps: z.array(followUp).max(100).default([]),
+  pack: z.object({ version: z.number().int().min(1), fingerprint: z.string().trim().min(1).max(128),
+    meetingId: uuid.optional(), gateDecisionId: uuid.optional(),
+    quorumPolicyId: uuid.optional(), quorumRound: z.number().int().min(1).optional(),
+    tolerance: z.object({ level: z.enum(['project','stage','work_package']),
+      forecast: z.number(), limit: z.number(), commitmentAt: z.string().datetime() }).strict().optional(),
+  }).strict(),
+  idempotencyKey: z.string().max(128).optional() }).strict();
 const reasonBody = z.object({ reason: z.string().trim().min(3).max(2000) }).strict();
 const aiDraftSave = z.object({ baseVersion: z.number().int().min(1),
   changes: z.array(z.object({ path: z.string().trim().min(1).max(300), before: z.unknown().optional(),
@@ -58,7 +78,7 @@ const aiDraftSave = z.object({ baseVersion: z.number().int().min(1),
     confidence: z.number().min(0).max(1).optional(), rationale: z.string().trim().max(2000).optional() }).strict()).min(1).max(200),
   idempotencyKey: z.string().max(128).optional() }).strict();
 const aiDraftApply = z.object({ action: z.enum(['apply','reject','undo']),
-  payload: z.record(z.string(), z.unknown()).optional() }).strict();
+  selectedPaths: z.array(z.string().trim().min(1).max(300)).max(200).optional() }).strict();
 
 /**
  * Persisted plc-creation22 surface for PLC-041..PLC-062: stored hierarchical
@@ -175,13 +195,6 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
     const checked = validateInitiationPackage(payload, settings);
     return checked;
   }
-  private quorumFromPackage(pkg: any, votes: unknown, settings: Json) {
-    const members = (pkg?.steering_committee?.members ?? []).map((m: any) => ({
-      userId: m.user_id, interest: m.interest, deputyUserId: m.deputy_user_id,
-      voting: m.voting, veto: m.veto, conflictDeclared: m.conflict_declared,
-    }));
-    return steeringDecision({ members, votes } as Json, settings);
-  }
   async initiationUsers(auth: AuthContext, q?: string) {
     await this.ctx(auth);
     return { items: await this.store.initiationUsers(q) };
@@ -209,12 +222,23 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
     return this.store.initiationSubmit(parse(uuid, id));
   }
   async initiationDecide(auth: AuthContext, id: string, raw: unknown) {
+    await this.ctx(auth);
     const b = parse(initiationDecide, raw);
-    const settings = await this.initiationConfig(auth);
-    const pkg = await this.store.initiationGet(parse(uuid, id));
-    const quorum = this.quorumFromPackage(pkg, b.votes, settings);
-    return this.store.initiationDecide(id, b.decision, b.reason, b.votes, quorum,
+    // Live votes are read in the database door; no votes travel in this body.
+    return this.store.initiationDecide(id, b.decision, b.reason,
       b.links, b.followUps, b.idempotencyKey);
+  }
+  async steeringVote(auth: AuthContext, id: string, raw: unknown) {
+    await this.ctx(auth);
+    const b = parse(steeringVote, raw);
+    return this.store.steeringVote(parse(uuid, id), b.kind, b.subjectRef,
+      b.onBehalfOfUserId ?? null, b.vote, b.reason, b.meetingId ?? null);
+  }
+  async steeringMeetingSave(auth: AuthContext, id: string, raw: unknown) {
+    await this.ctx(auth);
+    const b = parse(steeringMeeting, raw);
+    const { meetingId, ...rest } = b;
+    return this.store.steeringMeetingSave(parse(uuid, id), { ...rest, id: meetingId });
   }
   async initiationActivate(auth: AuthContext, id: string, raw: unknown) {
     await this.ctx(auth);
@@ -222,16 +246,12 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
     return this.store.initiationActivate(parse(uuid, id), b.reason);
   }
   async initiationSteeringDecide(auth: AuthContext, id: string, raw: unknown) {
+    await this.ctx(auth);
     const b = parse(steeringDecide, raw);
-    const settings = await this.initiationConfig(auth);
-    const pkg = await this.store.initiationGet(parse(uuid, id));
-    const quorum = this.quorumFromPackage(pkg, b.votes, settings);
-    if (quorum.decision !== b.decision) {
-      throw new ProblemException(422, 'validation_failed',
-        { detail: `Steering Committee votes compute ${String(quorum.decision)}, not ${b.decision}; silence is not approval.` });
-    }
-    return this.store.initiationSteeringDecide(id, b.kind, b.decision, b.reason, b.votes,
-      quorum, b.links, b.followUps, b.idempotencyKey);
+    // The database door reads live votes, the live gate decision and the
+    // live quorum-policy evaluation; this body carries only the pack.
+    return this.store.initiationSteeringDecide(id, b.kind, b.subjectRef, b.decision,
+      b.reason, b.links, b.followUps, b.pack, b.idempotencyKey);
   }
   async initiationAiDraftSave(auth: AuthContext, id: string, raw: unknown) {
     const b = parse(aiDraftSave, raw);
@@ -247,10 +267,19 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
   async initiationAiDraftApply(auth: AuthContext, draftId: string, raw: unknown) {
     const b = parse(aiDraftApply, raw);
     const settings = await this.initiationConfig(auth);
-    if (b.action === 'apply' && !b.payload) {
-      throw new ProblemException(422, 'validation_failed', { detail: 'Applying an AI Draft needs the reviewed draft payload.' });
+    let payload: Json = {};
+    if (b.action === 'apply') {
+      // Partial application is built server-side from the draft's own paths
+      // (optionally a reviewed subset); no client payload is trusted.
+      const dash = await this.store.initiationDashboard();
+      const pkg = (dash.packages ?? []).find((x: any) =>
+        (x.ai_drafts ?? []).some((d: any) => d.id === draftId));
+      const draft = pkg?.ai_drafts?.find((d: any) => d.id === draftId);
+      if (!pkg || !draft) {
+        throw new ProblemException(404, 'not_found', { detail: 'AI Draft not found in your scope.' });
+      }
+      payload = applyAiDraftChanges(pkg.payload as Json, draft.changes, b.selectedPaths);
     }
-    const payload = (b.payload ?? {}) as Json;
     const checked = b.action === 'apply' ? this.checkedPayload(payload, settings)
       : { deficiencies: [], fingerprint: '' };
     return this.store.initiationAiDraftApply(parse(uuid, draftId), payload,
