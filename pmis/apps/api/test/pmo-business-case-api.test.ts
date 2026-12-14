@@ -120,7 +120,7 @@ describe('pmo business case (11624)', () => {
   it('refuses submitting an incomplete case', async () => {
     const ad = await admin();
     const made = await ad.api.call('post', '/pmo-business-cases',
-      { ...caseBody, options: [caseBody.options[1]], risks: [], rationale: 'short' });
+      { ...caseBody, title_en: 'Incomplete fibre case', portfolio_code: 'PF-02', options: [caseBody.options[1]], risks: [], rationale: 'short' });
     expect(made.status).toBe(201);
     expect(made.body.errors).toContain('do_nothing_option_required');
     expect((await ad.api.call('post', `/pmo-business-cases/${made.body.id}/decide`,
