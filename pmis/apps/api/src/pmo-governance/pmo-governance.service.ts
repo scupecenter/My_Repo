@@ -118,7 +118,7 @@ export class PmoGovernanceService {
   async listDecisions(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard"); await this.requireEnabled();
     const rows = await this.one<Array<DecisionRecord & { evidence_links?: string[] }>>(Prisma.sql`SELECT pmo_decision_register_json() AS j`);
-    const evidence = rows.flatMap((d) => (d.evidence_links ?? []).map((link: string) => ({ key: link, required: true, present: true, hash: link.includes("#") ? link.split("#")[1] : null })));
+    const evidence = rows.flatMap((d) => (d.evidence_links ?? []).map((link: string) => ({ key: link, required: true, present: true, hash: link.includes("#") ? (link.split("#")[1] ?? null) : null })));
     return { items: rows, analytics: gateAnalytics(rows), evidence_pack: evidencePackCheck(evidence) };
   }
   async saveDecision(auth: AuthContext, raw: unknown) {

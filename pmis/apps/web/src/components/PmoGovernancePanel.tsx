@@ -23,7 +23,7 @@ export function PmoGovernancePanel() {
   const reprioritization = useGovernanceSection("reprioritization", on);
   if (!settings.data) return null;
   const s = settings.data.settings;
-  const num = (name: string, label: string, value: number) => (
+  const num = (name: string, label: string, value: number | undefined) => (
     <label className="block text-sm">{label}
       <input type="number" name={name} defaultValue={value} step="any" className="input mt-1 block w-full" data-testid={`pmo-gov-${name}`} />
     </label>);
@@ -62,12 +62,12 @@ export function PmoGovernancePanel() {
       </form>
       {on && (<>
         {section(t("pmoGovernance.business_cases"), "pmo-gov-cases", (
-          <ul className="space-y-1 text-sm">{(cases.data?.items ?? []).map((b: any) => (
+          <ul className="space-y-1 text-sm">{(cases.data?.items ?? []).map((b) => (
             <li key={b.id}>{b.code} · {b.title_en} · NPV {b.appraisal.npv} · IRR {b.appraisal.irr_pct ?? "—"}% · ROI {b.appraisal.roi_pct ?? "—"}%
               · {t("pmoGovernance.payback")} {b.appraisal.payback_periods ?? "—"} · {t("pmoGovernance.leakage")} {b.health.benefits_leakage_pct ?? "—"}%
               · PIR {b.health.pir_status}</li>))}</ul>))}
         {section(t("pmoGovernance.readiness"), "pmo-gov-readiness", (
-          <ul className="space-y-1 text-sm">{(readiness.data?.items ?? []).map((r: any) => (
+          <ul className="space-y-1 text-sm">{(readiness.data?.items ?? []).map((r) => (
             <li key={r.id}>{r.subject_key} · {r.gate.complete_pct}% · {r.gate.on_air_allowed ? t("pmoGovernance.on_air_allowed") : `${t("pmoGovernance.missing")}: ${r.gate.missing.join(", ")}`}</li>))}</ul>))}
         {section(t("pmoGovernance.gate_assurance"), "pmo-gov-assurance", (
           <p className="text-sm">{t("pmoGovernance.coverage")}: {assurance.data?.coverage?.coverage_pct ?? "—"}%
@@ -76,17 +76,17 @@ export function PmoGovernancePanel() {
           <p className="text-sm">{t("pmoGovernance.pass_rate")}: {decisions.data?.analytics?.pass_rate_pct ?? "—"}%
             · {t("pmoGovernance.evidence_pack")}: {decisions.data?.evidence_pack?.completeness_pct ?? "—"}%</p>))}
         {section(t("pmoGovernance.workforce"), "pmo-gov-workforce", (
-          <ul className="space-y-1 text-sm">{(workforce.data?.items ?? []).map((w: any) => (
+          <ul className="space-y-1 text-sm">{(workforce.data?.items ?? []).map((w) => (
             <li key={`${w.scenario}-${w.skill}-${w.period}`}>{w.skill} {w.period} · {t("pmoGovernance.gap")} {w.gap_fte} FTE · {w.status}
               {w.skill_gap ? ` · ${t("pmoGovernance.skill_gap")} ${w.skill_gap}` : ""}{w.succession_gap ? ` · ${t("pmoGovernance.succession_gap")} ${w.succession_gap}` : ""}</li>))}</ul>))}
         {section(t("pmoGovernance.goals"), "pmo-gov-goals", (
-          <ul className="space-y-1 text-sm">{(goals.data?.items ?? []).map((g: any) => (
+          <ul className="space-y-1 text-sm">{(goals.data?.items ?? []).map((g) => (
             <li key={g.goal_id}>{g.title_en} · {t("pmoGovernance.alignment")} {g.alignment.score}
               {g.alignment.gaps.length ? ` · ${t("pmoGovernance.missing")}: ${g.alignment.gaps.join(", ")}` : ""}</li>))}</ul>))}
         {section(t("pmoGovernance.reprioritization"), "pmo-gov-reprioritization", (
-          <ul className="space-y-2 text-sm">{(reprioritization.data?.items ?? []).map((r: any) => (
-            <li key={r.id}>{r.trigger_kind} · {r.status} · {(r.proposal?.proposals ?? []).filter((p: any) => p.material)
-              .map((p: any) => `${p.project_key} ${p.from_rank}→${p.to_rank}`).join(", ")}
+          <ul className="space-y-2 text-sm">{(reprioritization.data?.items ?? []).map((r) => (
+            <li key={r.id}>{r.trigger_kind} · {r.status} · {(r.proposal?.proposals ?? []).filter((p) => p.material)
+              .map((p) => `${p.project_key} ${p.from_rank}→${p.to_rank}`).join(", ")}
               {r.status === "proposed" && (<span className="ms-2 inline-flex gap-1">
                 <button type="button" className="btn" data-testid={`pmo-gov-approve-${r.id}`}
                   onClick={() => decide.mutate({ id: r.id, body: { decision: "approved", reason: "Human approval in PMO governance panel" } })}>{t("pmoGovernance.approve")}</button>

@@ -46,6 +46,7 @@ export function ProjectInitiationPanel() {
   const meetingSave = useSteeringMeetingSave();
   const aiSave = useInitiationAiDraftSave();
   const aiApply = useInitiationAiDraftApply();
+  const [delegationValidTo] = useState(() => new Date(Date.now() + 365 * 86400000).toISOString());
   const [selectedId, setSelectedId] = useState('');
   const [reason, setReason] = useState('');
   const [chairId, setChairId] = useState('');
@@ -182,7 +183,7 @@ export function ProjectInitiationPanel() {
         return m.deputyUserId
           ? { ...seat, delegation: { kinds: ['initiation_package', 'business_case', 'charter',
               'stage_gate', 'exception', 'closure', 'benefits', 'steering'],
-              validTo: new Date(Date.now() + 365 * 86400000).toISOString() } } : seat;
+              validTo: delegationValidTo } } : seat;
       }) },
     tolerances: policy.tolerances ?? { project: { costPct: 10, scheduleDays: 30, benefitShortfallPct: 10 },
       stage: { costPct: 5, scheduleDays: 14, benefitShortfallPct: 5 },
@@ -192,7 +193,7 @@ export function ProjectInitiationPanel() {
         ?? primarySponsor, version: '1' }] : [],
     trace: ['requirement', 'acceptance', 'gate', 'closure', 'benefit'].map((kind) => ({
       kind, ref: form.traceRefs ? `${kind}:${form.traceRefs}` : '', ownerId: pm })),
-  }), [form, assignments, members, primarySponsor, pm, chairId, secretaryId, policy, linkOptions]);
+  }), [form, assignments, members, primarySponsor, pm, chairId, secretaryId, policy, linkOptions, delegationValidTo]);
 
   const field = (name: string, label: string, area = false) => (
     <label key={name} className="block text-sm">{label}
