@@ -3549,6 +3549,7 @@ paths:
       description: 'Editors only. Approval needs a published page and an owner other than the approver, and binds to the exact new version; an owner change clears the approval; revoke de-indexes at once.'
       x-db-path: kb_governance_set
       parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:
         required: true

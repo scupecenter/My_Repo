@@ -53186,7 +53186,10 @@ export interface operations {
             header: {
                 "If-Match": components["parameters"]["IfMatch"];
             };
-            path?: never;
+            path: {
+                /** Format: uuid */
+                id: string;
+            };
             cookie?: never;
         };
         requestBody: {
