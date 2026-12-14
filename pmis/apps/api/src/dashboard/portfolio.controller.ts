@@ -24,8 +24,8 @@ export class PortfolioController {
 
   /** GET /project-portfolios: every portfolio with the codes of its projects (P-03, contract 0.15.9343). */
   @Get("project-portfolios")
-  async listPortfolios(@Auth() auth: AuthContext) {
-    return this.svc.listPortfolios(auth);
+  async listPortfolios() {
+    return this.svc.listPortfolios();
   }
 
   /** POST /project-portfolios: make a portfolio (P-03, contract 0.15.9343). */
