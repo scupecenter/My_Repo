@@ -65349,6 +65349,61 @@ components:
                 properties:
                   cause: { type: string }
                   amount: { type: number }
+        benefit_dashboard:
+          type: object
+          required: [items, totals]
+          description: 'Benefit realisation dashboard always attached by enrich(): expected (target or planned), realised and deviation per benefit line and in total; deviation_pct is null when expected is zero.'
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                required: [key, measure, unit, baseline_value, baseline_date, expected, target_date, realised, deviation, deviation_pct, status, owner_id, source, cause]
+                properties:
+                  key: { type: string }
+                  measure: { type: [string, 'null'] }
+                  unit: { type: [string, 'null'] }
+                  baseline_value: { type: [number, 'null'] }
+                  baseline_date: { type: [string, 'null'], format: date }
+                  expected: { type: number }
+                  target_date: { type: [string, 'null'], format: date }
+                  realised: { type: number }
+                  deviation: { type: number }
+                  deviation_pct: { type: [number, 'null'] }
+                  status: { type: string, enum: [on_or_above_target, below_target] }
+                  owner_id: { type: [string, 'null'], format: uuid }
+                  source: { type: [string, 'null'] }
+                  cause: { type: [string, 'null'], enum: [delay, scope_cut, adoption, measurement, other, null] }
+            totals:
+              type: object
+              required: [expected, realised, deviation, deviation_pct, below_target]
+              properties:
+                expected: { type: number }
+                realised: { type: number }
+                deviation: { type: number }
+                deviation_pct: { type: [number, 'null'] }
+                below_target: { type: integer }
+        feasibility:
+          type: object
+          required: [errors, benefit_measure_errors]
+          description: 'Feasibility verdict always attached by enrich(): feasibilityErrors plus benefitMeasureErrors for the benefit lines.'
+          properties:
+            errors: { type: array, items: { type: string } }
+            benefit_measure_errors: { type: array, items: { type: string } }
+        assumptions:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              text: { type: string }
+        funding:
+          type: [object, 'null']
+          properties:
+            source: { type: string }
+            amount: { type: number }
+            currency: { type: string }
+            secured: { type: boolean }
         pir:
           type: object
           required: [status, due_date, errors]
