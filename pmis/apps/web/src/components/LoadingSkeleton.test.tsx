@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import { LoadingSkeleton } from './States';
 
@@ -37,5 +37,18 @@ describe('ScreenSkeleton and state heights', () => {
     expect(screen.getByTestId('state-empty').getAttribute('role')).toBe('status');
     expect(screen.getByTestId('state-error').style.minHeight).toBe('240px');
     expect(screen.getByTestId('state-error').getAttribute('role')).toBe('alert');
+  });
+});
+
+describe('RouteErrorBoundary', () => {
+  it('shows the fixed-size error state with retry when a lazy chunk fails, never a blank page', async () => {
+    const { RouteErrorBoundary } = await import('./States');
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const Boom = (): never => { throw new Error('chunk load failed'); };
+    render(<RouteErrorBoundary><Boom /></RouteErrorBoundary>);
+    expect(screen.getByTestId('route-error')).toBeInTheDocument();
+    expect(screen.getByTestId('route-error').getAttribute('role')).toBe('alert');
+    expect(screen.getByTestId('route-error-retry')).toBeInTheDocument();
+    spy.mockRestore();
   });
 });

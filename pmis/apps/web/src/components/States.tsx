@@ -1,6 +1,6 @@
 import { Lock, SearchX, Inbox, CircleAlert, PlugZap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useState, type ReactNode } from 'react';
+import { Component, useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/api/client';
 import { errText } from './FormDialog';
 import { perfSettings } from '@/lib/perf';
@@ -53,6 +53,20 @@ export function ScreenSkeleton({ testid = 'screen-loading' }: { testid?: string 
       </div>
     </div>
   );
+}
+
+/**
+ * Safe fallback for a lazy route chunk that fails to load (slow network, or a deploy replaced the
+ * chunk while the page was open): the fixed-size error state with a retry that reloads the page,
+ * never a blank screen. React caches a failed lazy import, so a plain re-render cannot recover it.
+ */
+export class RouteErrorBoundary extends Component<{ children: ReactNode; testid?: string }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } { return { failed: true }; }
+  render(): ReactNode {
+    if (!this.state.failed) return this.props.children;
+    return <ErrorState testid={this.props.testid ?? 'route-error'} height={480} onRetry={() => window.location.reload()} />;
+  }
 }
 
 export function EmptyState({ title, hint, action, testid = 'state-empty', height }: { title: string; hint?: string; action?: ReactNode; testid?: string; height?: number }) {

@@ -7,7 +7,8 @@ import { perfSettings } from '@/lib/perf';
  * or a `{format}`/`{w}` template in `src`) — a guessed variant that 404s would not fall back in every
  * browser, so nothing is invented. Width/height (or the aspect ratio) reserve the final box, so the
  * page does not shift. Non-critical images load lazily; a critical image (the sign-in logo/background,
- * an opened viewer) is eager and never lazy.
+ * an opened viewer) is eager, high priority and never lazy. If the chosen variant fails, the picture
+ * sources are dropped so the fallback/original image is what actually shows.
  */
 export interface ResponsiveImageProps {
   src: string;
@@ -43,8 +44,10 @@ export function ResponsiveImage({
   const plain = shown.replaceAll('{format}', 'jpg').replaceAll('{w}', String(width ?? 960));
   const avif = avifSrcSet ?? srcSetFor(src, 'avif', widths ?? settings.imageWidths);
   const webp = webpSrcSet ?? srcSetFor(src, 'webp', widths ?? settings.imageWidths);
+  // Once the chosen source has failed, drop the <picture> sources: otherwise the browser keeps the
+  // failed variant and never shows the fallback/original <img> below.
   const offered: { type: string; srcSet: string }[] = [];
-  for (const format of settings.imageFormats) {
+  for (const format of failed ? [] : settings.imageFormats) {
     const set = format === 'avif' ? avif : webp;
     if (set) offered.push({ type: `image/${format}`, srcSet: set });
   }
@@ -56,7 +59,8 @@ export function ResponsiveImage({
       height={height}
       sizes={sizes ?? settings.imageSizes}
       loading={critical ? 'eager' : 'lazy'}
-      decoding="async"
+      decoding={critical ? 'sync' : 'async'}
+      fetchPriority={critical ? 'high' : 'auto'}
       data-critical={critical ? '1' : '0'}
       data-testid={testid}
       data-active={dataActive}

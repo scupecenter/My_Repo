@@ -27,6 +27,9 @@ describe('ResponsiveImage', () => {
     expect(screen.getByTestId('lazy-img').getAttribute('loading')).toBe('lazy');
     expect(screen.getByTestId('lazy-img').getAttribute('decoding')).toBe('async');
     expect(screen.getByTestId('critical-img').getAttribute('loading')).toBe('eager');
+    expect(screen.getByTestId('critical-img').getAttribute('decoding')).toBe('sync');
+    expect(screen.getByTestId('critical-img').getAttribute('fetchpriority')).toBe('high');
+    expect(screen.getByTestId('lazy-img').getAttribute('fetchpriority')).toBe('auto');
   });
 
   it('falls back once when the original fails, without inventing variant URLs', () => {
@@ -39,5 +42,15 @@ describe('ResponsiveImage', () => {
     expect(img.getAttribute('src')).toBe('/placeholder.jpg');
     fireEvent.error(img);
     expect(img.getAttribute('src')).toBe('/placeholder.jpg');
+  });
+
+  it('drops the picture sources when a variant fails, so the fallback actually shows', () => {
+    const { container } = render(
+      <ResponsiveImage src="/img/site-{w}.{format}" fallbackSrc="/placeholder.jpg" alt="Site" width={960} height={540} testid="fb2-img" />,
+    );
+    expect(container.querySelectorAll('source')).toHaveLength(2);
+    fireEvent.error(screen.getByTestId('fb2-img'));
+    expect(container.querySelectorAll('source')).toHaveLength(0);
+    expect(screen.getByTestId('fb2-img').getAttribute('src')).toBe('/placeholder.jpg');
   });
 });

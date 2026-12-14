@@ -44,5 +44,7 @@ describe('App route splitting (N-020)', () => {
     expect(routes).toBeGreaterThan(0);
     expect(wrapped).toBe(routes);
     expect(src).not.toContain('fallback={null}');
+    // A failed lazy chunk lands on the safe error boundary (retry reloads), never a blank page.
+    expect(src.match(/<RouteErrorBoundary>/g)?.length ?? 0).toBe(routes);
   });
 });

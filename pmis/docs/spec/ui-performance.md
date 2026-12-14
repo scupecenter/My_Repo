@@ -31,7 +31,12 @@ gains list/table/cards variants at fixed heights; `EmptyState`/`ErrorState` can 
 - `ResponsiveImage` offers AVIF then WebP `srcSet` with `sizes` when variant URLs actually exist
   (explicit sets or a `{format}`/`{w}` template) and always falls back to the original `<img>`; a failed
   original falls back once to `fallbackSrc`. Width/height reserve the box. Non-critical images are
-  `loading=lazy`, critical ones `loading=eager` (never lazy), all `decoding=async`.
+  `loading=lazy` with async decode, critical ones `loading=eager` (never lazy) with sync decode and
+  `fetchPriority=high`. When the chosen variant fails, the `<picture>` sources are dropped so the
+  fallback/original `<img>` is what actually shows (a kept failed source would hide it).
+- A lazy route chunk that fails to load (slow network, or a deploy replaced the chunk while the page
+  was open) lands on `RouteErrorBoundary`: the fixed-size error state (`route-error`, role=alert) with a
+  retry that reloads the page, because React caches a failed lazy import. Every Routes block is wrapped.
 - Wired: sign-in background (first image critical, the rest lazy), sign-in logo (critical), media viewer
   (eager), library thumbnails (lazy, fixed 400x300 box; the server already serves smaller WebP/JPEG
   thumbnails in small/medium sizes).

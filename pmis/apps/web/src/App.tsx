@@ -20,7 +20,7 @@ import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
 import { Pending } from '@/pages/Pending';
 import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
-import { ScreenSkeleton } from '@/components/States';
+import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
 
 /* Non-critical routes load as their own chunk when opened; the boot/session-gate screens above stay in the entry chunk (never lazy). */
 const PeopleAdminLayout = lazy(() => import('@/components/PeopleAdmin').then((m) => ({ default: m.PeopleAdminLayout })));
@@ -156,13 +156,13 @@ function GuestOrStaff() {
   if (me.isLoading || !me.data) return <ScreenSkeleton testid="gate-loading" />;
   if (guestAssignment(me.data)) {
     return (
-      <Suspense fallback={<ScreenSkeleton />}>
+      <RouteErrorBoundary><Suspense fallback={<ScreenSkeleton />}>
       <Routes>
         <Route path="portal" element={<Portal me={me.data} />} />
         <Route path="change-password" element={<ChangePassword />} />
         <Route path="*" element={<Navigate to="/portal" replace />} />
       </Routes>
-      </Suspense>
+      </Suspense></RouteErrorBoundary>
     );
   }
   return staffRoutes();
@@ -170,7 +170,7 @@ function GuestOrStaff() {
 
 function staffRoutes() {
   return (
-    <Suspense fallback={<ScreenSkeleton />}>
+    <RouteErrorBoundary><Suspense fallback={<ScreenSkeleton />}>
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<Home />} />
@@ -269,7 +269,7 @@ function staffRoutes() {
         <Route path="*" element={<Soon />} />
       </Route>
     </Routes>
-    </Suspense>
+    </Suspense></RouteErrorBoundary>
   );
 }
 
@@ -284,7 +284,7 @@ export function App() {
     <>
     <FaviconSync />
     <ConnectManifestSync />
-    <Suspense fallback={<ScreenSkeleton />}>
+    <RouteErrorBoundary><Suspense fallback={<ScreenSkeleton />}>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -296,7 +296,7 @@ export function App() {
       {USE_MOCKS && <Route path="/mock-m365/step-up" element={<MockStepUp />} />}
       <Route path="/*" element={<Gate />} />
     </Routes>
-    </Suspense>
+    </Suspense></RouteErrorBoundary>
     </>
   );
 }
