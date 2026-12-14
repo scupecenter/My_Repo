@@ -25,6 +25,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'SystemValues.tsx', 'TaskSourceRules.tsx', 'TeamScopeMatch.tsx', 'TrainingMode.tsx',
   'ViewLog.tsx', 'WarrantyDefaultMonths.tsx', 'WeatherSettings.tsx', 'WikiPagesSettings.tsx',
   'AiSettings.tsx',
+  'AiWriteSettings.tsx',
   'ApprovalLimits.tsx',
   'CompanyScoreSettings.tsx',
   'ConnectMobileSettings.tsx',
