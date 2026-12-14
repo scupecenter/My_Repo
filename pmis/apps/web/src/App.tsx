@@ -22,6 +22,7 @@ import { Workload } from '@/pages/Workload';
 import { Capacity } from '@/pages/Capacity';
 import { PmoDemands } from '@/pages/PmoDemands';
 import { Dashboard } from '@/pages/Dashboard';
+import { Ask } from '@/pages/Ask';
 import { Pmo } from '@/pages/Pmo';
 import { PmoDashboard } from '@/pages/PmoDashboard';
 import { PmoProjectSites } from '@/pages/PmoProjectSites';
@@ -192,6 +193,8 @@ function staffRoutes() {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="ask" element={<Ask />} />
+        <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />

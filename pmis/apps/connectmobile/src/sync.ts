@@ -55,7 +55,27 @@ export interface SyncResult {
 }
 
 /** Same ordering/blocking rules as fieldSync.syncOutbox, storage-agnostic for SQLite on device. */
-export async function syncActions(
+const syncInFlight = new WeakMap<SyncStore, Promise<SyncResult>>();
+
+/**
+ * Concurrent sync triggers over the same store (push wake + app resume +
+ * connectivity regain) share ONE pass, so no action is sent twice. The
+ * guard is forgotten when the pass settles; it is not a cache.
+ */
+export function syncActions(
+  store: SyncStore,
+  send: (action: ConnectMobileAction) => Promise<SendOutcome>,
+): Promise<SyncResult> {
+  const existing = syncInFlight.get(store);
+  if (existing) return existing;
+  const pass = syncActionsOnce(store, send);
+  syncInFlight.set(store, pass);
+  const forget = () => { if (syncInFlight.get(store) === pass) syncInFlight.delete(store); };
+  pass.then(forget, forget);
+  return pass;
+}
+
+async function syncActionsOnce(
   store: SyncStore,
   send: (action: ConnectMobileAction) => Promise<SendOutcome>,
 ): Promise<SyncResult> {
