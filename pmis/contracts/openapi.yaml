@@ -61925,6 +61925,7 @@ paths:
           $ref: '#/components/responses/Unprocessable'
   /pmo-features/plc-change/assess:
     post:
+      operationId: pmoFeaturesPlcChangeAssess
       summary: Assess a PLC change/feasibility case with optional INIT-07 governance links (compute only)
       description: |
         PLC-072/073 plus INIT-07 on carrier #3915. Gated by the stored change_control settings
@@ -61945,6 +61946,7 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-features/initiation/context-assess:
     post:
+      operationId: pmoFeaturesInitiationContextAssess
       summary: Assess the initiation stakeholder/configuration/change context (compute only)
       description: |
         INIT-04 stakeholder part plus configuration/change on carrier #3915. Stakeholders bound
