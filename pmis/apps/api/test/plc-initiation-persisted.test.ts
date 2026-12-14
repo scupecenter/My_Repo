@@ -21,7 +21,9 @@ describe('plc initiation persisted core', () => {
     const seniorUser = await makeUser(db, { status: 'active' });
     const seniorSupplier = await makeUser(db, { status: 'active' });
     const stranger = await makeUser(db, { status: 'active' });
-    for (const person of [sponsor, pm, seniorUser, seniorSupplier, stranger]) {
+    const secretary = await makeUser(db, { status: 'active' });
+    const engineer = await makeUser(db, { status: 'active' });
+    for (const person of [sponsor, pm, seniorUser, seniorSupplier, stranger, secretary, engineer]) {
       await grantProfile(db, person.id, [['deliverables', 'view'], ['deliverables', 'edit'],
         ['deliverables', 'approve'], ['approvals', 'approve'], ['dashboard', 'view']]);
     }
@@ -40,9 +42,13 @@ describe('plc initiation persisted core', () => {
         { userId: adminId, roleCode: 'pmo' },
         { userId: seniorUser.id, roleCode: 'senior_user' },
         { userId: seniorSupplier.id, roleCode: 'senior_supplier' },
+        { userId: secretary.id, roleCode: 'steering_secretary' },
+        { userId: engineer.id, roleCode: 'engineer' },
       ],
-      steering: { required: true, chairUserId: sponsor.id, quorumPercent: 50, members: [
-        { userId: sponsor.id, interest: 'executive', deputyUserId: deputy.id, voting: true, veto: true },
+      steering: { required: true, chairUserId: sponsor.id, secretaryUserId: secretary.id,
+        quorumPercent: 50, members: [
+        { userId: sponsor.id, interest: 'executive', deputyUserId: deputy.id, voting: true, veto: true,
+          delegation: { kinds: ['initiation_package', 'steering'], validTo: '2099-01-01T00:00:00.000Z' } },
         { userId: seniorUser.id, interest: 'senior_user', voting: true },
         { userId: seniorSupplier.id, interest: 'senior_supplier', voting: true },
       ] },
@@ -71,18 +77,33 @@ describe('plc initiation persisted core', () => {
     expect(submitted.status).toBe('in_review');
     await db.query('SAVEPOINT creator_approve');
     await expect(db.query(
-      'SELECT plc22_initiation_decide($1,$2,$3,$4::jsonb,$5::jsonb,$6::jsonb,$7::jsonb,$8) AS j',
-      [saved.id, 'approved', 'creator tries to approve', '[]', '{}', '[]', '[]', `decide-${code}-pm`]))
+      'SELECT plc22_initiation_decide($1,$2,$3,$4::jsonb,$5::jsonb,$6) AS j',
+      [saved.id, 'approved', 'creator tries to approve', '[]', '[]', `decide-${code}-pm`]))
       .rejects.toThrow(/creator cannot approve|primary Sponsor/);
     await db.query('ROLLBACK TO SAVEPOINT creator_approve');
-
+    // Nobody casts another member's vote: the PM cannot vote for Senior User.
+    await db.query('SAVEPOINT forged_vote');
+    await expect(db.query(
+      'SELECT plc22_steering_vote($1,$2,$3,$4,$5,$6,NULL) AS j',
+      [saved.id, 'initiation_package', 'f'.repeat(64), seniorUser.id, 'approve', 'forged']))
+      .rejects.toThrow(/only the member or their named deputy/);
+    await db.query('ROLLBACK TO SAVEPOINT forged_vote');
+    // Live votes, each by its own voter, on the frozen fingerprint subject.
+    await beginAs(db, seniorUser.id);
+    const q1 = (await db.query(
+      'SELECT plc22_steering_vote($1,$2,$3,NULL,$4,$5,NULL) AS j',
+      [saved.id, 'initiation_package', 'f'.repeat(64), 'approve', 'senior user approves'])).rows[0].j;
+    expect(q1.decision).toBe('no_quorum');
     await beginAs(db, sponsor.id);
-    const votes = [{ userId: sponsor.id, vote: 'approve' }, { userId: seniorUser.id, vote: 'approve' }];
-    const quorum = { decision: 'approved', quorum_met: true, quorum_needed: 2, approve: 2, reject: 0 };
+    const q2 = (await db.query(
+      'SELECT plc22_steering_vote($1,$2,$3,NULL,$4,$5,NULL) AS j',
+      [saved.id, 'initiation_package', 'f'.repeat(64), 'approve', 'executive approves'])).rows[0].j;
+    expect(q2.decision).toBe('approved');
+    expect(q2.quorum_met).toBe(true);
     const approved = (await db.query(
-      'SELECT plc22_initiation_decide($1,$2,$3,$4::jsonb,$5::jsonb,$6::jsonb,$7::jsonb,$8) AS j',
-      [saved.id, 'approved', 'Board approved the initiation package', JSON.stringify(votes),
-       JSON.stringify(quorum), '[]', '[]', `decide-${code}`])).rows[0].j;
+      'SELECT plc22_initiation_decide($1,$2,$3,$4::jsonb,$5::jsonb,$6) AS j',
+      [saved.id, 'approved', 'Board approved the initiation package', '[]', '[]',
+       `decide-${code}`])).rows[0].j;
     expect(approved.status).toBe('approved_inactive');
     expect(approved.project_id).toBeTruthy();
     expect(approved.steering_committee.status).toBe('formed');
@@ -97,6 +118,59 @@ describe('plc initiation persisted core', () => {
       [saved.id, 'Sponsor activates after separate approval'])).rows[0].j;
     expect(active.status).toBe('active');
     expect(active.steering_committee.status).toBe('active');
+    // Meeting with agenda/attendance/minutes: minutes decide nothing.
+    await beginAs(db, secretary.id);
+    const meeting = (await db.query(
+      'SELECT plc22_steering_meeting_save($1,$2::jsonb) AS j',
+      [saved.id, JSON.stringify({ title: 'Steering 1',
+        scheduledAt: new Date(Date.now() + 86400000).toISOString(),
+        agenda: ['gate pack'], status: 'scheduled', attendance: [],
+        idempotencyKey: `mtg-${code}` })])).rows[0].j;
+    expect(meeting.minutes_is_decision).toBe(false);
+    const held = (await db.query(
+      'SELECT plc22_steering_meeting_save($1,$2::jsonb) AS j',
+      [saved.id, JSON.stringify({ id: meeting.id, title: 'Steering 1',
+        scheduledAt: meeting.scheduled_at, agenda: ['gate pack'], status: 'held',
+        minutes: 'Discussed the pack; no decision in minutes.',
+        attendance: [sponsor, seniorUser, seniorSupplier].map((u) => ({
+          seatUserId: u.id, userId: u.id, present: true })) })])).rows[0].j;
+    expect(held.status).toBe('held');
+    const decisionsBefore = (await db.query(
+      'SELECT count(*)::int AS n FROM plc22_initiation_decisions WHERE package_id = $1',
+      [saved.id])).rows[0].n;
+    // Steering decision from live votes + pinned decision pack.
+    await beginAs(db, seniorSupplier.id);
+    await db.query('SELECT plc22_steering_vote($1,$2,$3,NULL,$4,$5,$6) AS j',
+      [saved.id, 'steering', 'pack-1', 'approve', 'supplier approves', meeting.id]);
+    await beginAs(db, sponsor.id);
+    await db.query('SELECT plc22_steering_vote($1,$2,$3,NULL,$4,$5,$6) AS j',
+      [saved.id, 'steering', 'pack-1', 'approve', 'executive approves', meeting.id]);
+    const after = (await db.query('SELECT plc22_initiation_get($1) AS j', [saved.id])).rows[0].j;
+    const decided = (await db.query(
+      'SELECT plc22_initiation_steering_decide($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb,$9) AS j',
+      [saved.id, 'steering', 'pack-1', 'approved', 'Board approved pack 1',
+       JSON.stringify([{ kind: 'evidence', ref: 'doc:1' },
+         { kind: 'business_case', ref: 'bc:1' }, { kind: 'charter', ref: 'charter:1' }]),
+       JSON.stringify([{ title: 'Follow up', ownerId: pm.id }]),
+       JSON.stringify({ version: after.version, fingerprint: after.fingerprint,
+         meetingId: meeting.id }),
+       `steering-${code}`])).rows[0].j;
+    expect(decided.decisions.length).toBe(decisionsBefore + 1);
+    expect(decided.meetings[0].minutes_is_decision).toBe(false);
+    // Exception after commitment is refused, never retro-approved.
+    await db.query('SAVEPOINT late_exception');
+    await expect(db.query(
+      'SELECT plc22_initiation_steering_decide($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb,$9) AS j',
+      [saved.id, 'exception', 'pack-1', 'approved', 'late exception',
+       JSON.stringify([{ kind: 'evidence', ref: 'doc:1' },
+         { kind: 'business_case', ref: 'bc:1' }, { kind: 'charter', ref: 'charter:1' }]),
+       '[]',
+       JSON.stringify({ version: after.version, fingerprint: after.fingerprint,
+         tolerance: { level: 'stage', forecast: 9, limit: 5,
+           commitmentAt: new Date(Date.now() - 86400000).toISOString() } }),
+       `exception-${code}`]))
+      .rejects.toThrow(/before commitment|quorate/);
+    await db.query('ROLLBACK TO SAVEPOINT late_exception');
     await db.query('ROLLBACK');
   });
 
@@ -147,9 +221,10 @@ describe('plc initiation persisted core', () => {
     const rows = await db.query(
       `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
        WHERE relname IN ('plc22_initiation_packages','plc22_initiation_assignments',
-         'plc22_steering_committees','plc22_steering_members','plc22_initiation_decisions',
+         'plc22_steering_committees','plc22_steering_members','plc22_steering_meetings',
+         'plc22_steering_attendance','plc22_steering_votes','plc22_initiation_decisions',
          'plc22_initiation_ai_drafts')`);
-    expect(rows.rows).toHaveLength(6);
+    expect(rows.rows).toHaveLength(9);
     for (const r of rows.rows) {
       expect(r.relrowsecurity).toBe(true);
       expect(r.relforcerowsecurity).toBe(true);
