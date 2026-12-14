@@ -15,7 +15,7 @@
  * Complete settings (stored with the field/mobile settings): an admin only
  * chooses, activates and adds data; no coding is ever needed.
  */
-export const OFFLINE_CONFLICT_RECOVERY_SETTINGS_KEY = 'mobile.offline_conflict_recovery';
+const OFFLINE_CONFLICT_RECOVERY_SETTINGS_KEY = 'mobile.offline_conflict_recovery';
 
 export interface OfflineConflictRecoverySettings {
   /** Master switch. Default off: every conflict is manual review, as before. */
@@ -38,7 +38,7 @@ export interface OfflineConflictRecoverySettings {
   notifyOnResolve: boolean;
 }
 
-export const OFFLINE_CONFLICT_RECOVERY_DEFAULTS: OfflineConflictRecoverySettings = {
+const OFFLINE_CONFLICT_RECOVERY_DEFAULTS: OfflineConflictRecoverySettings = {
   enabled: false,
   autoMergeNonOverlapping: false,
   manualFields: [],
@@ -55,7 +55,7 @@ const clamp = (v: unknown, min: number, max: number, fallback: number): number =
   return Math.min(max, Math.max(min, n));
 };
 
-export function resolveOfflineConflictRecoverySettings(
+function resolveOfflineConflictRecoverySettings(
   stored: Partial<OfflineConflictRecoverySettings> | null | undefined,
 ): OfflineConflictRecoverySettings {
   const s = stored ?? {};
@@ -80,7 +80,7 @@ export function resolveOfflineConflictRecoverySettings(
 
 export type FieldValues = Record<string, unknown>;
 
-export interface ConflictField {
+interface ConflictField {
   field: string;
   base: unknown;
   local: unknown;
