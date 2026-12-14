@@ -70,6 +70,7 @@ export function PmoBenefits() {
       <div>
         <h1 className="font-bold">{t('pmoBenefits.title')}</h1>
         <p className="text-sm text-mute">{t('pmoBenefits.note')}</p>
+        <Link className="btn px-2 py-1 text-xs" to="/pmo/benefits/complete" data-testid="pmo-benefits-complete-link">PMO portfolio / benefits / finance / governance</Link>
       </div>
       <label className="block max-w-sm text-sm">
         {t('pmoBenefits.filter')}

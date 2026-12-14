@@ -90,7 +90,7 @@ export const MODULES: ModuleDef[] = [
     actions: ['view'],
   },
   // AI foundation (1661): ai.view = use the AI features (advisory only; off for every role until an admin grants it), ai.edit = Settings > AI.
-  { key: 'ai', name_en: 'AI assistant', actions: ['view', 'edit'] },
+  { key: 'ai', name_en: 'AI assistant', screens: [{ key: 'ai.pmo', name_en: 'PMO portfolio, benefits, finance and governance' }], actions: ['view', 'edit'] },
   // P10 (Q117): views.share = (views, create) shares saved views; views.manage = (views, administer) manages other people's shared views.
   { key: 'views', name_en: 'Saved views', actions: ['create', 'administer'] },
   {

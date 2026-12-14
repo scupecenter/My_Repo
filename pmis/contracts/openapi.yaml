@@ -40016,6 +40016,44 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
 
+  /pmo/pmo14/surface:
+    get:
+      summary: PMO14 surface (APPROVED38-01/02/09/13/14/17/19/20/22/36, AI-10.01/03/04/05)
+      responses: { '200': { description: Surface with stored settings, scope, grants and typed operations } }
+  /pmo/pmo14/settings:
+    get:
+      summary: Resolve stored hierarchical pmo14 settings
+      responses: { '200': { description: Resolved layers and effective settings } }
+    put:
+      summary: Save a pmo14 settings layer with reason
+      responses: { '200': { description: Saved layer } }
+  /pmo/pmo14/settings/rollback:
+    post:
+      summary: Roll back a pmo14 settings layer
+      responses: { '200': { description: Rolled-back layer } }
+  /pmo/pmo14/settings/export:
+    get:
+      summary: Export pmo14 settings
+      responses: { '200': { description: Exported settings } }
+  /pmo/pmo14/records:
+    get:
+      summary: List scoped pmo14 records for an item
+      responses: { '200': { description: Records } }
+    post:
+      summary: Create a scoped pmo14 record with links
+      responses: { '200': { description: Record } }
+  /pmo/pmo14/records/{id}/transition:
+    post:
+      summary: Transition a pmo14 record with reason
+      responses: { '200': { description: Record } }
+  /pmo/pmo14/tick:
+    post:
+      summary: Run the pmo14 background trigger tick
+      responses: { '200': { description: Tick result } }
+  /pmo/pmo14/run:
+    post:
+      summary: Run one typed pmo14 operation
+      responses: { '200': { description: Operation result with persisted record id } }
 components:
   securitySchemes:
     cookieAuth:
