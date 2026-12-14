@@ -105,7 +105,7 @@ export interface ReportCompare {
 export const useCompareReport = () => useMutation<ReportCompare, ApiError, { key: string; left: ReportRunInput; right: ReportRunInput; key_column?: string; format?: 'json' | 'csv' }>({
   mutationFn: ({ key, ...body }) => api.post<ReportCompare>(`/reports/ready/${key}/compare`, { body }),
 });
-export interface PackSection {
+interface PackSection {
   key: string; title_en: string; title_ar: string; report_key: string | null;
   narrative?: string; required: boolean; params?: ReportRunInput;
 }
@@ -134,27 +134,27 @@ export interface PackRun {
 export const useRunReportPack = () => useMutation<PackRun, ApiError, string>({
   mutationFn: (id) => api.post<PackRun>(`/reports/packs/${id}/run`, { body: {} }),
 });
-export interface PerformanceRow { report_key: string; runs: number; failures: number; truncated_runs: number; cache_hits?: number; budget_exceeded_runs?: number; users: number; avg_ms: number; p95_ms: number; max_ms: number; avg_rows: number; last_run_at: string | null; flags: string[] }
+interface PerformanceRow { report_key: string; runs: number; failures: number; truncated_runs: number; cache_hits?: number; budget_exceeded_runs?: number; users: number; avg_ms: number; p95_ms: number; max_ms: number; avg_rows: number; last_run_at: string | null; flags: string[] }
 export const useReportPerformance = (days = 30) => useQuery({
   queryKey: ['report-performance', days], retry: false,
   queryFn: () => api.get<{ days: number; items: PerformanceRow[] }>('/reports/performance', { query: { days } }),
 });
 
 /** Customized Reports + Ask presence (11720): plan, citations, QC, narrative from one run. */
-export interface ReportCitation {
+interface ReportCitation {
   id: string; value: number; unit: string; metric: string; label_en: string; label_ar: string;
   source: string; as_of: string; record_count: number; formula: string | null;
   definition_version: number | null; query_id: string;
   drill: { report_key: string; group_key: string | null; column: string };
 }
-export interface ReportCustomPreview {
+interface ReportCustomPreview {
   plan: { query_id: string; plan_hash: string; intent: string; executed: boolean; group_by: string | null; limit: number };
   run: ReportRun; narrative: string; citations: ReportCitation[];
   qc: { ok: boolean; issues: { code: string; severity: string; detail: string }[] };
   mobile: { columns: ReportColumn[]; rows: Record<string, unknown>[]; pinned_first_column: string | null; total_rows: number; truncated: boolean };
   export_appendix: string | null;
 }
-export interface AskPresence {
+interface AskPresence {
   visible: boolean; reason: string; placement: string; non_blocking: boolean;
   label_en: string; label_ar: string; surface: string; permissions: string[];
 }

@@ -40,7 +40,7 @@ describe('report advanced rules (11710)', () => {
   });
 
   it('one layout descriptor for screen, print, export and schedule', () => {
-    const layout = { view: 'grouped' as const, orientation: 'portrait' as const, paper: 'A4' as const, show_totals: true, show_as_of: true, repeat_header: true,
+    const layout = { view: 'grouped' as const, orientation: 'portrait' as const, paper: 'A4' as const, show_totals: true, show_as_of: true, repeat_header: true, direction: 'ltr' as const, numerals: 'western' as const,
       columns: [{ code: 'total', visible: true }, { code: 'site_code', visible: true }, { code: 'state', visible: false }] };
     const out = applyLayout(run([]), layout);
     expect(out.columns.map((c) => c.code)).toEqual(['total', 'site_code', 'done']);
