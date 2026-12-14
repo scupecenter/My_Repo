@@ -64,6 +64,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'ReactionsSettings.tsx',
   'AskSettings.tsx',
   'StageGatesSettings.tsx',
+  'ReportCalendarPanel.tsx',
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   // dirty-only: each saves through its own dialog or button, never through the guard
