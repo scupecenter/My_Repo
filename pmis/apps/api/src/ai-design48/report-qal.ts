@@ -51,7 +51,7 @@ export function transitionMs(prefersReducedMotion: boolean, requested = 200): nu
 }
 // QAL-24 performance: one light entry component, lazy load on first interaction, local suggestions.
 export const QAL_PERF_BUDGET = { entryComponentKb: 15, lazyLoadOn: 'first-interaction', suggestions: 'local-first', maxSuggestions: 8 } as const;
-export function localSuggestions(history: string[], prefix: string, max = QAL_PERF_BUDGET.maxSuggestions): string[] {
+export function localSuggestions(history: string[], prefix: string, max: number = QAL_PERF_BUDGET.maxSuggestions): string[] {
   const seen = new Set<string>();
   return history.filter((h) => h.toLowerCase().startsWith(prefix.toLowerCase()) && !seen.has(h) && seen.add(h)).slice(0, max);
 }
@@ -60,8 +60,8 @@ export interface QalEvent { type: 'open' | 'close' | 'blocked'; surface: string;
 export function aggregateQal(events: QalEvent[]): Record<string, Record<string, number>> {
   const out: Record<string, Record<string, number>> = {};
   for (const e of events) {
-    out[e.surface] = out[e.surface] ?? {};
-    out[e.surface][e.type] = (out[e.surface][e.type] ?? 0) + 1;
+    const bucket = out[e.surface] ?? (out[e.surface] = {});
+    bucket[e.type] = (bucket[e.type] ?? 0) + 1;
   }
   return out;
 }

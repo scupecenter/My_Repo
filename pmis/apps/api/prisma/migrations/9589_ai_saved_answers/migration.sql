@@ -50,12 +50,13 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
     GRANT SELECT, UPDATE ON public.ai_saved_answers TO pmis_reset_owner;
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON ai_saved_answers FROM pmis_app;
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE ALL ON ai_saved_answers FROM sham_app;
-  END IF;
+  DECLARE app_roles text;
+  BEGIN
+    SELECT string_agg(rolname, ', ' ORDER BY rolname) INTO app_roles FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
+    IF app_roles IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON ai_saved_answers FROM %s', app_roles);
+    END IF;
+  END;
 END $$;
 ALTER TABLE ai_saved_answers OWNER TO pmis_definer;
 REVOKE ALL ON ai_saved_answers FROM PUBLIC;
