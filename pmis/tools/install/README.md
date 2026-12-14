@@ -64,6 +64,10 @@ not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The 
 - Repository 2 in another building is an answer to the installer (`sftp:` or `s3:`). The owner's names, destinations and key custody are a
   checklist in `infra/RUNBOOK.md` section 8.8, not decided by the installer.
 - Each run writes job_runs rows (`db_basebackup`, `db_dump`). Restore: `infra/backup/db-restore.sh` (point in time, scratch cluster only).
+- Timers installed (all times server time): `sham-db-basebackup` (nightly 02:00), `sham-db-check` (every 15 minutes, the late-backup alert),
+  `sham-db-basebackup-weekly` (Sunday 02:10, only when `DB_BACKUP_WEEKLY_REPO` is set), `sham-db-basebackup-monthly`
+  (1st of the month 02:20, only when `DB_BACKUP_MONTHLY_REPO` is set), `sham-db-dump` (nightly 03:00, only when `DB_DUMP_RESTIC_REPOSITORY`
+  is set). `install-file-backup.sh` adds `sham-files-backup` (nightly 02:30). Check them with `systemctl list-timers 'sham-*'`.
 
     sudo bash pmis/tools/install/install-db-backup.sh
 
