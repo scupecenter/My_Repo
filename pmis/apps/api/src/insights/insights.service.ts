@@ -396,7 +396,7 @@ export class InsightsService {
         late: bigint;
       }[]
     >(Prisma.sql`
-      WITH act AS (
+      WITH act AS MATERIALIZED ( -- ISO-DEEP-E-PROB-05: compute kind/late once, not per join row
         SELECT t.id, t.ball_in_court_user_id AS pinned,
           wf_kind(CASE WHEN t.path_frozen_at IS NULL THEN wf_levels_live(t.id) ELSE t.levels_required END, greatest(t.current_level, 1)) AS kind,
           coalesce(sla_colour(CASE WHEN t.sla_start_date IS NULL OR r.id IS NULL THEN NULL ELSE cal_workdays_between(t.sla_start_date, cal_today(), r.calendar_id) END,

@@ -36,7 +36,7 @@ export const useAiSummarize = () => useMutation<AiAnswer, ApiError, { site_id: s
 });
 
 /** POST /ai/search (natural-language site search: the model maps the question to a closed filter; the API applies it as the caller and cites a sample). */
-export interface AiSearchAnswer extends AiAnswer { filter: { overall_status: string | null; region_id: number | null; overdue: true | null; q: string | null }; total: number }
+interface AiSearchAnswer extends AiAnswer { filter: { overall_status: string | null; region_id: number | null; overdue: true | null; q: string | null }; total: number }
 export const useAiSearch = () => useMutation<AiSearchAnswer, ApiError, { question: string }>({
   mutationFn: (body) => api.post('/ai/search', { body }),
 });
@@ -49,32 +49,4 @@ export const useAiDataQuality = () => useMutation<AiAnswer, ApiError, { scope: '
 /** POST /ai/doc-reading (one image, vision model, fields out; the upload is the source; nothing is stored). */
 export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; content_base64: string; instruction?: string }>({
   mutationFn: (body) => api.post('/ai/doc-reading', { body }),
-});
-
-/** Contract 0.15.9586: GET /ai/records/{kind}/{id} - the AI record reader: one record of any of the five kinds, read as the caller; masked field codes omitted; a hidden record is a 404. */
-export type AiRecordKind = 'register-record' | 'task' | 'document' | 'company' | 'warehouse-item';
-export interface AiRecordField { code: string; value: string | number | boolean | null }
-export interface AiRecordView { kind: AiRecordKind; id: string; display: string; fields: AiRecordField[] }
-export const useAiRecord = (kind: AiRecordKind | null, id: string | null) => useQuery({
-  queryKey: ['ai-record', kind, id],
-  enabled: !!kind && !!id,
-  queryFn: () => api.get<AiRecordView>(`/ai/records/${kind}/${id}`),
-});
-
-/** Contract 0.15.9587: the multi-record path over the AI record reader - list one kind page by page, open several records at once, count one kind; every call is capped by the record cap kept in Settings (ai.reader.max_records). */
-export interface AiRecordListItem { id: string; display: string }
-export interface AiRecordList { kind: AiRecordKind; items: AiRecordListItem[]; total: number; next_cursor: number | null; max_records: number }
-export interface AiRecordOpenResult { records: AiRecordView[]; max_records: number }
-export interface AiRecordAggregate { kind: AiRecordKind; total: number; max_records: number }
-export const useAiRecordList = () => useMutation<AiRecordList, ApiError, { kind: AiRecordKind; q?: string; cursor?: number; limit?: number }>({
-  mutationFn: (body) => api.post('/ai/records/list', { body }),
-});
-export const useAiRecordOpen = () => useMutation<AiRecordOpenResult, ApiError, { items: { kind: AiRecordKind; id: string }[] }>({
-  mutationFn: (body) => api.post('/ai/records/open', { body }),
-});
-export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiError, { kind: AiRecordKind; q?: string }>({
-  mutationFn: (body) => api.post('/ai/records/aggregate', { body }),
-});
-export const useAiAsk = () => useMutation<AiAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[] }>({
-  mutationFn: (body) => api.post('/ai/ask', { body }),
 });

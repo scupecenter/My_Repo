@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -6,8 +6,7 @@ import { etagHeader } from '../common/etag';
 import { ReportAiService } from './report-ai.service';
 
 /**
- * AI features of the intelligence center (R1-11, A1..A5; contract 0.15.10142, migration 10142; stacked on
- * #3799 AI Ask). The existing AI system is consumed, no parallel AI is built: every call runs through the
+ * AI features of the intelligence center (R1-11, A1..A5; contract 0.15.11721, migrations 10142 and 11721; re-founded on Report Center 11720). The existing AI system is consumed, no parallel AI is built: every call runs through the
  * AI door (mode, switches, right, caps, ai_calls audit) and every output gets a full audit row. A human
  * must confirm generated content before it is sent anywhere; the kill switch stops every endpoint here.
  */
@@ -15,11 +14,24 @@ import { ReportAiService } from './report-ai.service';
 export class ReportAiController {
   constructor(private readonly reportAi: ReportAiService) {}
 
-  /** A1: natural-language query over the report, through the existing AI Ask. */
+  /** A1: natural-language query over the report through the 11720 engine. */
   @Post('ask')
   ask(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.reportAi.ask(auth, body);
   }
+
+  @Post('conversations') @HttpCode(200)
+  createConversation(@Auth() auth: AuthContext, @Body() body: unknown) { return this.reportAi.createConversation(auth, body); }
+  @Get('conversations')
+  listConversations(@Auth() auth: AuthContext) { return this.reportAi.listConversations(auth); }
+  @Get('conversations/:id')
+  getConversation(@Auth() auth: AuthContext, @Param('id') id: string) { return this.reportAi.getConversation(auth, id); }
+  @Post('conversations/:id/turns') @HttpCode(200)
+  conversationTurn(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.reportAi.conversationTurn(auth, id, body); }
+  @Post('conversations/:id/save') @HttpCode(200)
+  saveConversation(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.reportAi.saveConversation(auth, id, body); }
+  @Delete('conversations/:id') @HttpCode(204)
+  async removeConversation(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> { await this.reportAi.removeConversation(auth, id); }
 
   /** A2: executive summary of one report / pack, grounded on the dictionary values in the caller's scope. */
   @Post('summary')

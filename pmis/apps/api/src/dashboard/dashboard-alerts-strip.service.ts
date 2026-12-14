@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { limit } from '../ops/ops-limits';
 
 export interface StripExpiry { register_key: string; name_en: string; name_ar: string | null; field: string; expired: number; soon: number; lead_days: number }
 export interface AlertsStrip {
@@ -52,7 +53,7 @@ export class DashboardAlertsStripService {
     let links: AlertsStrip['link_health'] = null;
     if (admin) {
       const jobs = await this.db.tx.$queryRaw<{ name: string }[]>(Prisma.sql`
-        SELECT name FROM log_job_runs_read(jsonb_build_object('outcome', 'failed', 'from', (now() - interval '24 hours')::text), 200)`);
+        SELECT name FROM log_job_runs_read(jsonb_build_object('outcome', 'failed', 'from', (now() - make_interval(hours => ${limit('jobs.alert_lookback_hours')}::int))::text), 200)`);
       failed = { count: jobs.length, names: [...new Set(jobs.map((j) => j.name))].slice(0, 5) };
       const o = (await this.db.tx.$queryRaw<{ j: { orphan_rows?: number }[] }[]>(Prisma.sql`SELECT register_link_orphans_json(100) AS j`))[0]?.j ?? [];
       const bad = o.filter((x) => Number(x.orphan_rows) > 0);

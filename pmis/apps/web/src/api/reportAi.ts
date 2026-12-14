@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
-export interface AiSource {
+interface AiSource {
   entity: string;
   id: string;
   display: string;
 }
 
-export interface ReportAiOutput {
+interface ReportAiOutput {
   id: string;
   feature: 'report_summary' | 'report_anomaly' | 'report_variance' | 'report_nl_query';
   report_view_id: string | null;
@@ -28,7 +28,7 @@ export interface ReportAiOutput {
   sent_at: string | null;
 }
 
-export interface ReportAiAnomaly {
+interface ReportAiAnomaly {
   id: string;
   metric_key: string;
   as_of: string;
@@ -41,7 +41,7 @@ export interface ReportAiAnomaly {
   created_at: string;
 }
 
-export interface ReportAiSettings {
+interface ReportAiSettings {
   kill_switch: boolean;
   require_confirmation: boolean;
   summary_max_chars: number;
@@ -50,7 +50,7 @@ export interface ReportAiSettings {
   can_edit: boolean;
 }
 
-/** AI features of the intelligence center (R1-11, A1..A5; 0.15.10142): the existing AI system, consumed. */
+/** Report AI and conversational customized reports (0.15.11721): 11720 engine consumed, no parallel AI. */
 export const useReportAiOutputs = (enabled = true) =>
   useQuery({
     queryKey: ['report-ai-outputs'],
@@ -73,12 +73,6 @@ export const useReportAiSettings = (enabled = true) =>
     enabled,
     retry: false,
     queryFn: () => api.get<ReportAiSettings>('/reports/ai/settings'),
-  });
-
-export const useReportAiAsk = () =>
-  useMutation({
-    mutationFn: (body: { question: string; report_view_id?: string }) =>
-      api.post<{ output_id: string; ai_call_id: string; text: string; sources: AiSource[] }>('/reports/ai/ask', { body }),
   });
 
 export const useReportAiSummary = () => {
@@ -113,3 +107,16 @@ export const useReportAiSend = () => {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-ai-outputs'] }),
   });
 };
+
+export const useReportConversationCreate = () => useMutation({
+  mutationFn: (body: { report_key?: string; message?: string; lang?: 'ar' | 'en' }) =>
+    api.post<Record<string, unknown>>('/reports/ai/conversations', { body }),
+});
+export const useReportConversationTurn = () => useMutation({
+  mutationFn: ({ id, message, lang }: { id: string; message: string; lang?: 'ar' | 'en' }) =>
+    api.post<Record<string, unknown>>(`/reports/ai/conversations/${id}/turns`, { body: { message, lang } }),
+});
+export const useReportConversationSave = () => useMutation({
+  mutationFn: ({ id, name, shared }: { id: string; name?: string; shared?: boolean }) =>
+    api.post<Record<string, unknown>>(`/reports/ai/conversations/${id}/save`, { body: { name, shared } }),
+});

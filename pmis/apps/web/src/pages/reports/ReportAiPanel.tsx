@@ -1,105 +1,115 @@
 import { useState } from 'react';
+import { MessagesSquare } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
-  useReportAiAnomalies,
-  useReportAiAsk,
-  useReportAiConfirm,
-  useReportAiOutputs,
-  useReportAiSend,
-  useReportAiSummary,
+  useReportAiAnomalies, useReportAiConfirm, useReportAiOutputs, useReportAiSend,
+  useReportAiSettings, useReportAiSummary, useReportAiVariance,
+  useReportConversationCreate, useReportConversationSave, useReportConversationTurn,
 } from '@/api/reportAi';
 
 /**
- * The AI panel of the intelligence center (R1-11, A1..A5; 0.15.10142). Natural-language query through the
- * existing AI Ask, executive summary of a report, open anomalies with early warning, and the outputs with
- * their human workflow: a draft is confirmed by a human before it is sent anywhere. Every output names
- * its sources; nothing is sent without confirmation, and the kill switch stops every feature here.
+ * Conversational Customized Reports (11721): Ask is clearly present in Report
+ * Center, opens beside the work without blocking the table, keeps structured
+ * definition state across turns, shows clarification options, definition diff,
+ * executed plan, table/chart/narrative preview and citations from one run.
  */
-export function ReportAiPanel({ reportViewId }: { reportViewId?: string }) {
-  const [question, setQuestion] = useState('');
+export function ReportAiPanel({ reportKey, reportViewId }: { reportKey?: string; reportViewId?: string }) {
+  const { i18n } = useTranslation(); const ar = i18n.language === 'ar';
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState('');
+  const [conversationId, setConversationId] = useState('');
   const [reason, setReason] = useState('');
-  const ask = useReportAiAsk();
+  const [metric, setMetric] = useState('');
+  const create = useReportConversationCreate();
+  const turn = useReportConversationTurn();
+  const save = useReportConversationSave();
   const summary = useReportAiSummary();
-  const outputs = useReportAiOutputs();
-  const anomalies = useReportAiAnomalies();
+  const variance = useReportAiVariance();
+  const settings = useReportAiSettings(open);
+  const outputs = useReportAiOutputs(open);
+  const anomalies = useReportAiAnomalies(open);
   const confirm = useReportAiConfirm();
   const send = useReportAiSend();
-
+  const data = (turn.data ?? create.data) as Record<string, any> | undefined;
+  const preview = data?.preview as Record<string, any> | undefined;
+  const sendTurn = () => {
+    const text = message.trim(); if (!text) return;
+    if (conversationId) turn.mutate({ id: conversationId, message: text, lang: ar ? 'ar' : 'en' });
+    else create.mutate({ report_key: reportKey, message: text, lang: ar ? 'ar' : 'en' },
+      { onSuccess: (r) => setConversationId(String((r as Record<string, unknown>).id ?? '')) });
+    setMessage('');
+  };
   return (
-    <section aria-label="report AI" data-testid="report-ai-panel">
-      <h2>Ask the report</h2>
-      <label>
-        Question
-        <input value={question} maxLength={2000} onChange={(e) => setQuestion(e.target.value)} />
-      </label>
-      <button
-        type="button"
-        disabled={!question.trim() || ask.isPending}
-        onClick={() => ask.mutate({ question: question.trim(), report_view_id: reportViewId })}
-      >
-        Ask
-      </button>
-      {ask.data ? (
-        <p data-testid="ai-answer">
-          {ask.data.text}
-          {ask.data.sources.length > 0 ? ` (sources: ${ask.data.sources.map((s) => s.display).join(', ')})` : ''}
-        </p>
-      ) : null}
-      {reportViewId ? (
-        <button type="button" disabled={summary.isPending} onClick={() => summary.mutate({ report_view_id: reportViewId })}>
-          Executive summary
+    <section aria-label={ar ? 'اسأل Ask لبناء تقرير مخصص' : 'Ask to build a customized report'} data-testid="report-ai-panel" className="print:hidden">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn" data-testid="report-ai-open" aria-expanded={open}
+          aria-controls="report-ai-body" onClick={() => setOpen((v) => !v)}>
+          <MessagesSquare size={16} />{ar ? 'اسأل Ask — تقرير مخصص بالحوار' : 'Ask — customized report by conversation'}
         </button>
-      ) : null}
-      {summary.data ? <p data-testid="ai-summary">{summary.data.text}</p> : null}
-
-      <h3>Anomalies</h3>
-      {anomalies.isPending ? (
-        <p>Loading anomalies…</p>
-      ) : (anomalies.data?.length ?? 0) === 0 ? (
-        <p data-testid="ai-no-anomalies">No open anomalies.</p>
-      ) : (
-        <ul data-testid="ai-anomalies">
-          {anomalies.data?.map((a) => (
-            <li key={a.id}>
-              {a.metric_key}: observed {a.observed_value ?? 'unknown'}, expected {a.expected_low}..{a.expected_high} ({a.severity})
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <h3>AI outputs</h3>
-      <label>
-        Reason for confirm / send
-        <input value={reason} onChange={(e) => setReason(e.target.value)} />
-      </label>
-      {outputs.isPending ? (
-        <p>Loading outputs…</p>
-      ) : (
-        <ul data-testid="ai-outputs">
-          {outputs.data?.map((o) => (
-            <li key={o.id}>
-              {o.feature} — {o.status}
-              {o.status === 'draft' ? (
-                <button
-                  type="button"
-                  disabled={!reason.trim()}
-                  onClick={() => confirm.mutate({ id: o.id, reason: reason.trim() })}
-                >
-                  Confirm
-                </button>
-              ) : null}
-              {o.status === 'confirmed' ? (
-                <button
-                  type="button"
-                  disabled={!reason.trim()}
-                  onClick={() => send.mutate({ id: o.id, reason: reason.trim() })}
-                >
-                  Send
-                </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
+        <span className="text-xs text-mute">{ar ? 'حوار متعدد الأدوار دون حجب الجدول؛ كل رقم باستشهاد.' : 'Multi-turn dialogue without blocking the table; every number cited.'}</span>
+      </div>
+      {open && (
+        <aside id="report-ai-body" data-testid="report-ai-body" className="card mt-2 space-y-3 p-4">
+          {settings.data?.kill_switch && <p role="alert">{ar ? 'ذكاء التقارير متوقف بمفتاح الإيقاف.' : 'Report AI is stopped by the kill switch.'}</p>}
+          <label className="block text-sm">{ar ? 'رسالتك' : 'Your message'}
+            <input className="input block w-full" data-testid="report-ai-message" value={message} maxLength={2000}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder={ar ? 'مثال: المشاكل حسب الحالة آخر 30 يومًا' : 'e.g. Issues by state, last 30 days'} />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-primary" data-testid="report-ai-send-turn"
+              disabled={!message.trim() || create.isPending || turn.isPending} onClick={sendTurn}>{ar ? 'إرسال' : 'Send'}</button>
+            <button type="button" className="btn" data-testid="report-ai-save" disabled={!conversationId || save.isPending}
+              onClick={() => save.mutate({ id: conversationId })}>{ar ? 'حفظ التعريف' : 'Save definition'}</button>
+            {reportViewId && <button type="button" className="btn" disabled={summary.isPending}
+              onClick={() => summary.mutate({ report_view_id: reportViewId })}>{ar ? 'ملخص تنفيذي' : 'Executive summary'}</button>}
+          </div>
+          {!!data?.clarifications?.length && (
+            <div data-testid="report-ai-clarifications" className="space-y-2">
+              {data.clarifications.map((c: any) => (
+                <div key={c.code}><strong>{ar ? c.question_ar : c.question_en}</strong>
+                  <div className="flex flex-wrap gap-2">{c.options.map((o: any) => (
+                    <button key={o.value} type="button" className="btn" title={ar ? o.effect_ar : o.effect_en}
+                      onClick={() => setMessage(ar ? o.label_ar : o.label_en)}>{ar ? o.label_ar : o.label_en}</button>))}
+                  </div></div>))}
+            </div>)}
+          {data?.definition && <details data-testid="report-ai-definition"><summary>{ar ? 'تعريف التقرير المنظم' : 'Structured report definition'}</summary>
+            <pre className="overflow-x-auto text-xs">{JSON.stringify(data.definition, null, 2)}</pre></details>}
+          {!!data?.definition_diff?.length && <p data-testid="report-ai-diff" className="text-xs">
+            {data.definition_diff.map((d: any) => d.path).join(', ')}</p>}
+          {preview && <div data-testid="report-ai-preview" className="space-y-2">
+            <p data-testid="report-ai-narrative">{preview.narrative}</p>
+            <details><summary>{ar ? 'خطة الاستعلام المنفذة' : 'Executed query plan'}</summary>
+              <p className="text-xs">{preview.plan?.intent} · {preview.plan?.query_id} · {preview.plan?.plan_hash}</p></details>
+            <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="report-ai-mini-table">
+              <thead><tr>{preview.mobile?.columns?.map((c: any) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
+              <tbody>{preview.mobile?.rows?.map((r: any, i: number) => <tr key={i} className="border-t border-line">
+                {preview.mobile.columns.map((c: any) => <td key={c.code} className="p-2">{String(r[c.code] ?? '')}</td>)}</tr>)}</tbody>
+            </table></div>
+            <ul className="text-xs" data-testid="report-ai-citations">{preview.citations?.slice(0, 20).map((c: any) => (
+              <li key={c.id}>[{c.id}] {ar ? c.label_ar : c.label_en}: {c.value} · {c.source} · {c.as_of} · {c.formula ?? ''}</li>))}</ul>
+          </div>}
+          {summary.data && <p data-testid="ai-summary">{summary.data.text}</p>}
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-sm">{ar ? 'مقياس الانحراف' : 'Variance metric'}
+              <input className="input block" value={metric} onChange={(e) => setMetric(e.target.value)} /></label>
+            <button type="button" className="btn" disabled={!metric.trim() || variance.isPending}
+              onClick={() => variance.mutate({ metric_key: metric.trim() })}>{ar ? 'شرح الانحراف' : 'Explain variance'}</button>
+          </div>
+          {variance.data && <p data-testid="ai-variance">{variance.data.text}</p>}
+          <h3>{ar ? 'الشذوذ المفتوح' : 'Open anomalies'}</h3>
+          <ul data-testid="ai-anomalies">{anomalies.data?.map((a) => (
+            <li key={a.id}>{a.metric_key}: {a.observed_value ?? 'unknown'} ({a.severity})</li>))}</ul>
+          <label className="block text-sm">{ar ? 'سبب التأكيد/الإرسال' : 'Reason for confirm / send'}
+            <input className="input block w-full" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+          <ul data-testid="ai-outputs">{outputs.data?.map((o) => (
+            <li key={o.id}>{o.feature} — {o.status}
+              {o.status === 'draft' && <button type="button" className="btn" disabled={!reason.trim()}
+                onClick={() => confirm.mutate({ id: o.id, reason: reason.trim() })}>{ar ? 'تأكيد' : 'Confirm'}</button>}
+              {o.status === 'confirmed' && <button type="button" className="btn" disabled={!reason.trim()}
+                onClick={() => send.mutate({ id: o.id, reason: reason.trim() })}>{ar ? 'إرسال' : 'Send'}</button>}
+            </li>))}</ul>
+        </aside>)}
     </section>
   );
 }

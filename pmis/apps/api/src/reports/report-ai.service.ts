@@ -9,8 +9,10 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { AiService } from '../ai/ai.service';
-import { AiAskService } from '../ai/ai-ask.service';
 import type { AiSource } from '../ai/ai-features.service';
+import { ReportCustomService } from './report-custom.service';
+import { assertCited, customDefinitionSchema, diffDefinitions, type Citation, type CustomDefinition } from './report-custom.rules';
+import { applyConversationTurn, defaultConversationDefinition } from './report-conversation.rules';
 
 type Json = Record<string, unknown>;
 
@@ -19,6 +21,9 @@ const askBody = z
   .object({
     question: z.string().trim().min(1).max(2000),
     report_view_id: z.string().uuid().optional(),
+    report_key: z.string().regex(/^[a-z][a-z0-9_]{1,59}$/).optional(),
+    definition: customDefinitionSchema.optional(),
+    lang: z.enum(['ar', 'en']).default('ar'),
     records: z
       .array(z.object({ kind: z.string().min(1).max(40), id: z.string().max(64) }).strict())
       .min(1)
@@ -54,6 +59,23 @@ const configBody = z
   })
   .strict();
 
+const conversationCreateBody = z.object({
+  report_key: z.string().regex(/^[a-z][a-z0-9_]{1,59}$/).optional(),
+  definition: customDefinitionSchema.optional(),
+  definition_id: z.string().uuid().optional(),
+  message: z.string().trim().min(1).max(2000).optional(),
+  lang: z.enum(['ar', 'en']).default('ar'),
+}).strict();
+const conversationTurnBody = z.object({
+  message: z.string().trim().min(1).max(2000),
+  lang: z.enum(['ar', 'en']).default('ar'),
+}).strict();
+const conversationSaveBody = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  shared: z.boolean().default(false),
+  note: z.string().max(500).optional(),
+}).strict();
+
 interface MetricValue {
   key: string;
   kind?: string;
@@ -76,15 +98,14 @@ interface ViewRow {
 }
 
 /**
- * AI features of the intelligence center (R1-11, A1..A5; migration 10142; stacked on #3799 AI Ask). The
+ * AI features of the intelligence center (R1-11, A1..A5; migrations 10142 and 11721; re-founded on Report Center 11720). The
  * existing AI system is consumed, no parallel AI is built: every call runs through AiService.runFeature
  * (mode, switches, right, provider lock, daily caps, ai_calls audit) and every output gets a full audit
  * row in report_ai_outputs.
  *
  * Grounding (system data only): a prompt is built from the dictionary metric values in the caller's own
  * scope (report_ai_metric_values, which returns an empty list while the PMO-09 dictionary is absent, and
- * the features say so plainly), the saved-view definition, or records read as the caller through the AI
- * record reader (row security, masked fields omitted). No external source is ever read.
+ * the features say so plainly), the saved-view definition, or the 11720 custom preview read as the caller. No external source is ever read.
  *
  * Human confirmation: a summary is a draft until a human confirms it; sending generated content onward
  * from a draft is refused (invalid_transition). Answers shown to the asker (ask, variance explainer) are
@@ -96,7 +117,7 @@ export class ReportAiService {
     private readonly db: DbService,
     private readonly access: AccessService,
     private readonly ai: AiService,
-    private readonly askSvc: AiAskService,
+    private readonly custom: ReportCustomService,
   ) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
@@ -140,7 +161,7 @@ export class ReportAiService {
                                        WHERE ura.user_id = public.app_actor() AND ura.valid_from <= now()
                                          AND (ura.valid_to IS NULL OR ura.valid_to > now()))))))`);
     if (rows.length === 0) throw new ProblemException(403, 'action_forbidden', { detail: 'You cannot read this report.' });
-    return rows[0];
+    return rows[0]!;
   }
 
   private async metricValues(keys: string[]): Promise<MetricValue[]> {
@@ -150,20 +171,112 @@ export class ReportAiService {
     return rows[0]?.r ?? [];
   }
 
-  /** A1: natural-language query over the report, through the existing AI Ask (#3799). */
+  private citedText(text: string, citations: Citation[], fallback: string): string {
+    return assertCited(text, citations).ok ? text : fallback;
+  }
+  private metricCitations(values: MetricValue[], source: string): Citation[] {
+    return values.filter((v) => typeof v.value === 'number').map((v, i) => ({
+      id: `c${i + 1}`, value: v.value as number, unit: v.unit ?? '', metric: v.key,
+      label_en: v.key, label_ar: v.key, source, filters: [], period: { as_of: v.as_of ?? null },
+      scope: {}, as_of: v.as_of ?? new Date().toISOString(), record_count: v.drill_count ?? 0,
+      formula: v.formula ?? null, definition_version: null, query_id: `metric_${v.key}`,
+      drill: { report_key: source, group_key: null, column: v.key },
+    }));
+  }
+  private async previewTurn(auth: AuthContext, definition: CustomDefinition, lang: 'ar' | 'en', clarifications: unknown[]) {
+    if (clarifications.length) return null;
+    const prev = await this.custom.preview(auth, { definition, lang });
+    return { plan: prev.plan, narrative: prev.narrative, citations: prev.citations, qc: prev.qc,
+      mobile: prev.mobile, chart: prev.chart, run: prev.run, export_appendix: prev.export_appendix };
+  }
+
+  /** A1: natural-language query over tables/reports through the 11720 engine. */
   async ask(auth: AuthContext, raw: unknown): Promise<Json> {
     const b = parse(askBody, raw);
     await this.assertNotKilled();
     await this.access.requireRegions('reports', 'view');
     let view: ViewRow | null = null;
     if (b.report_view_id) view = await this.readableView(b.report_view_id);
-    const r = await this.askSvc.ask({ question: b.question, records: b.records as never });
-    const scope: Json = { question: b.question.slice(0, 200) };
+    const base = b.definition ?? defaultConversationDefinition(b.report_key ?? 'site_portfolio');
+    const turn = applyConversationTurn(base, b.question);
+    if (turn.clarifications.length || turn.data_change_intent) {
+      return { text: turn.clarifications[0]?.[b.lang === 'ar' ? 'question_ar' : 'question_en'] ?? '',
+        sources: [], definition: turn.definition, changes: turn.changes,
+        clarifications: turn.clarifications, assumptions: turn.assumptions,
+        data_change_intent: turn.data_change_intent, ask_presence: await this.custom.askPresence(auth, 'report') };
+    }
+    const preview = await this.previewTurn(auth, turn.definition, b.lang, []);
+    const sources: AiSource[] = [{ entity: 'report', id: turn.definition.report_key, display: turn.definition.title_en }];
+    if (view) sources.push({ entity: 'report', id: view.id, display: view.name });
+    const scope: Json = { question: b.question.slice(0, 200), report_key: turn.definition.report_key,
+      query_id: (preview?.plan as Json | undefined)?.query_id ?? null };
     if (view) scope.report_view_id = view.id;
     const recorded = await this.door(Prisma.sql`SELECT report_ai_output_record(
       'report_nl_query'::text, ${view?.id ?? null}::uuid, ${JSON.stringify(scope)}::jsonb,
-      ${r.id ?? null}::uuid, ${r.text}::text, ${JSON.stringify(r.sources)}::jsonb, 'delivered'::text, 'system_data_only'::text) AS r`);
-    return { output_id: (recorded as { id?: string }).id, ai_call_id: r.id, text: r.text, sources: r.sources as AiSource[] };
+      ${null}::uuid, ${preview?.narrative ?? ''}::text, ${JSON.stringify(sources)}::jsonb, 'delivered'::text, 'system_data_only'::text) AS r`);
+    return { output_id: (recorded as { id?: string }).id, ai_call_id: null, text: preview?.narrative ?? '', sources,
+      definition: turn.definition, changes: turn.changes, clarifications: [], assumptions: turn.assumptions,
+      preview, ask_presence: await this.custom.askPresence(auth, 'report') };
+  }
+
+  async createConversation(auth: AuthContext, raw: unknown): Promise<Json> {
+    const b = parse(conversationCreateBody, raw ?? {});
+    await this.assertNotKilled();
+    await this.access.requireRegions('reports', 'view');
+    const base = b.definition ?? defaultConversationDefinition(b.report_key ?? 'site_portfolio');
+    const created = await this.door(Prisma.sql`SELECT report_conversation_create(
+      ${JSON.stringify(base)}::jsonb, ${b.definition_id ?? null}::uuid) AS r`);
+    if (!b.message) return { ...created, ask_presence: await this.custom.askPresence(auth, 'report_center') };
+    return this.conversationTurn(auth, String(created.id), { message: b.message, lang: b.lang });
+  }
+  async listConversations(auth: AuthContext): Promise<Json> {
+    await this.access.requireRegions('reports', 'view');
+    return this.door(Prisma.sql`SELECT report_conversation_list() AS r`);
+  }
+  async getConversation(auth: AuthContext, id: string): Promise<Json> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    await this.access.requireRegions('reports', 'view');
+    const out = await this.door(Prisma.sql`SELECT report_conversation_get(${id}::uuid) AS r`);
+    return { ...out, ask_presence: await this.custom.askPresence(auth, 'report_center') };
+  }
+  async conversationTurn(auth: AuthContext, id: string, raw: unknown): Promise<Json> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    const b = parse(conversationTurnBody, raw);
+    await this.assertNotKilled();
+    await this.access.requireRegions('reports', 'view');
+    const current = await this.door(Prisma.sql`SELECT report_conversation_get(${id}::uuid) AS r`);
+    const before = customDefinitionSchema.parse(current.definition);
+    const turn = applyConversationTurn(before, b.message);
+    const preview = turn.data_change_intent ? null : await this.previewTurn(auth, turn.definition, b.lang, turn.clarifications);
+    const status = turn.clarifications.length ? 'clarifying' : 'ready';
+    const saved = await this.door(Prisma.sql`SELECT report_conversation_turn(${id}::uuid, ${JSON.stringify({
+      message: b.message, definition: turn.definition, changes: turn.changes,
+      clarifications: turn.clarifications, assumptions: turn.assumptions, status,
+      preview: preview ? { plan: preview.plan, narrative: preview.narrative, citations: preview.citations,
+        qc: preview.qc, mobile: preview.mobile, chart: preview.chart } : null })}::jsonb) AS r`);
+    return { ...saved, definition: turn.definition, definition_diff: diffDefinitions(before, turn.definition),
+      changes: turn.changes, clarifications: turn.clarifications, assumptions: turn.assumptions,
+      data_change_intent: turn.data_change_intent, preview,
+      ask_presence: await this.custom.askPresence(auth, 'report_center') };
+  }
+  async saveConversation(auth: AuthContext, id: string, raw: unknown): Promise<Json> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    const b = parse(conversationSaveBody, raw ?? {});
+    await this.assertNotKilled();
+    const current = await this.door(Prisma.sql`SELECT report_conversation_get(${id}::uuid) AS r`);
+    const definition = customDefinitionSchema.parse(current.definition);
+    const saved = await this.custom.save(auth, {
+      ...(current.definition_id ? { id: current.definition_id } : {}),
+      name: b.name ?? definition.title_en, definition, shared: b.shared, note: b.note ?? 'Conversational report' });
+    const updated = await this.door(Prisma.sql`SELECT report_conversation_turn(${id}::uuid, ${JSON.stringify({
+      message: 'Save conversation definition', definition, changes: ['save'], clarifications: [],
+      assumptions: [], status: 'saved', definition_id: (saved as Json).id, preview: null })}::jsonb) AS r`);
+    return { conversation: updated, saved };
+  }
+  async removeConversation(auth: AuthContext, id: string): Promise<void> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    await this.access.requireRegions('reports', 'view');
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT report_conversation_remove(${id}::uuid)`);
   }
 
   /** A2: executive summary of one report / pack, grounded on the dictionary values in the caller's scope. */
@@ -185,15 +298,21 @@ export class ReportAiService {
     if (values.length === 0) {
       lines.push('No metric values are available for this report yet (the PMO metrics dictionary is not present, or no metric keys were given); summarise the report definition only, and say plainly that no figures were available.');
     }
+    const citations = this.metricCitations(values, 'pmo_metrics');
+    lines.push('Every number must be followed immediately by its citation marker, for example [c1]. A number without a marker will be blocked.');
+    values.forEach((v, i) => { if (typeof v.value === 'number') lines.push(`Citation [c${i + 1}] is metric ${v.key}.`); });
     const r = await this.ai.runFeature('report_summary', lines.join('\n'));
-    const text = r.text.slice(0, Number(c.summary_max_chars ?? 4000));
+    const fallback = citations.length
+      ? citations.map((x) => `${x.metric}: ${x.value} [${x.id}]`).join('; ')
+      : 'No metric figures were available for this report.';
+    const text = this.citedText(r.text, citations, fallback).slice(0, Number(c.summary_max_chars ?? 4000));
     const sources: AiSource[] = [{ entity: 'report', id: view.id, display: view.name }];
     for (const v of values) sources.push({ entity: 'metric', id: v.key, display: v.key });
     const scope: Json = { report_view_id: view.id, as_of: b.as_of ?? null, region_id: b.region_id ?? null, metric_keys: b.metric_keys ?? [] };
     const recorded = await this.door(Prisma.sql`SELECT report_ai_output_record(
       'report_summary'::text, ${view.id}::uuid, ${JSON.stringify(scope)}::jsonb,
       ${r.id ?? null}::uuid, ${text}::text, ${JSON.stringify(sources)}::jsonb, 'draft'::text, ${grounding}::text) AS r`);
-    return { output_id: (recorded as { id?: string }).id, ai_call_id: r.id, text, sources, status: 'draft', grounding };
+    return { output_id: (recorded as { id?: string }).id, ai_call_id: r.id, text, sources, citations, status: 'draft', grounding };
   }
 
   /** A4: variance explainer for one metric at the drill-down: what moved, and by how much. */
@@ -215,13 +334,16 @@ export class ReportAiService {
     if (prior && prior.observed_value !== null && v.value !== null && v.value !== undefined) {
       lines.push(`Previously observed value for this metric: ${prior.observed_value}.`);
     }
+    const citations = this.metricCitations([v], 'pmo_metrics');
+    lines.push('Every number must be followed immediately by [c1]. A number without that marker will be blocked.');
     const r = await this.ai.runFeature('report_variance', lines.join('\n'));
+    const text = this.citedText(r.text, citations, citations.length ? `${v.key}: ${citations[0]!.value} [c1]` : 'No cited figure was available.');
     const sources: AiSource[] = [{ entity: 'metric', id: v.key, display: v.key }];
     const scope: Json = { metric_key: v.key, as_of: b.as_of ?? null, region_id: b.region_id ?? null };
     const recorded = await this.door(Prisma.sql`SELECT report_ai_output_record(
       'report_variance'::text, ${null}::uuid, ${JSON.stringify(scope)}::jsonb,
-      ${r.id ?? null}::uuid, ${r.text}::text, ${JSON.stringify(sources)}::jsonb, 'delivered'::text, 'system_data_only'::text) AS r`);
-    return { output_id: (recorded as { id?: string }).id, ai_call_id: r.id, text: r.text, sources, value: v };
+      ${r.id ?? null}::uuid, ${text}::text, ${JSON.stringify(sources)}::jsonb, 'delivered'::text, 'system_data_only'::text) AS r`);
+    return { output_id: (recorded as { id?: string }).id, ai_call_id: r.id, text, sources, citations, value: v };
   }
 
   /**
@@ -259,15 +381,23 @@ export class ReportAiService {
         for (const f of found) {
           lines.push(`Metric ${String(f.metric_key)}: observed ${String(f.observed_value)}, expected band ${String(f.expected_low)}..${String(f.expected_high)}, severity ${String(f.severity)}.`);
         }
+        const citations: Citation[] = found.map((f, i) => ({ id: `c${i + 1}`, value: Number(f.observed_value),
+          unit: '', metric: String(f.metric_key), label_en: String(f.metric_key), label_ar: String(f.metric_key),
+          source: 'pmo_metrics', filters: [], period: {}, scope: {}, as_of: new Date().toISOString(),
+          record_count: 0, formula: `expected ${String(f.expected_low)}..${String(f.expected_high)}`,
+          definition_version: null, query_id: `anomaly_${String(f.metric_key)}`,
+          drill: { report_key: 'pmo_metrics', group_key: null, column: String(f.metric_key) } }));
+        lines.push('Every observed number must be followed immediately by its citation marker, for example [c1].');
         const r = await this.ai.runFeature('report_anomaly', lines.join('\n'));
+        const text = this.citedText(r.text, citations, citations.map((x) => `${x.metric}: ${x.value} [${x.id}]`).join('; '));
         const sources: AiSource[] = found.map((f) => ({ entity: 'metric', id: String(f.metric_key), display: String(f.metric_key) }));
         const recorded = await this.door(Prisma.sql`SELECT report_ai_output_record(
           'report_anomaly'::text, ${null}::uuid, ${JSON.stringify({ metric_keys: found.map((f) => f.metric_key) })}::jsonb,
-          ${r.id ?? null}::uuid, ${r.text}::text, ${JSON.stringify(sources)}::jsonb, 'draft'::text, 'system_data_only'::text) AS r`);
+          ${r.id ?? null}::uuid, ${text}::text, ${JSON.stringify(sources)}::jsonb, 'draft'::text, 'system_data_only'::text) AS r`);
         for (const f of found) {
           await this.door(Prisma.sql`SELECT report_ai_anomaly_link_output(${String(f.id)}::uuid, ${(recorded as { id?: string }).id}::uuid) AS r`);
         }
-        return { status: 'breach', checked: values.length, anomalies: found, warning_output_id: (recorded as { id?: string }).id };
+        return { status: 'breach', checked: values.length, anomalies: found, warning_output_id: (recorded as { id?: string }).id, citations };
       } catch {
         // the anomalies are the feed; the warning text is a draft that may fail (feature off, model down)
         return { status: 'breach', checked: values.length, anomalies: found, warning: 'Early-warning text unavailable.' };

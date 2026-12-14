@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
-const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask'] as const;
+const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading'] as const;
 const trimCfg = (c: AiConfig): AiConfig => ({
   ...c,
   providers: {
@@ -29,7 +29,6 @@ const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.
  */
 export function AiSettings() {
   const { t, i18n } = useTranslation();
-  const ar = i18n.language === 'ar';
   const toast = useToast();
   const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey();
   const calls = useAiCalls(!!q.data?.can_edit);
@@ -161,7 +160,7 @@ export function AiSettings() {
             <thead><tr><th>{t('aiset.c_when')}</th><th>{t('aiset.c_user')}</th><th>{t('aiset.c_feature')}</th><th>{t('aiset.c_provider')}</th><th>{t('aiset.c_status')}</th><th>{t('aiset.c_bytes')}</th></tr></thead>
             <tbody>
               {calls.data.items.map((c) => (
-                <tr key={c.id}><td>{fmtDateTime(c.created_at, ar ? 'ar' : 'en')}</td><td>{c.user?.display_name ?? ''}</td><td>{t(`aiset.f_${c.feature}`, { defaultValue: c.feature })}</td><td>{t(`aiset.prov_${c.provider}`, { defaultValue: c.provider })}</td><td>{c.status}{c.error_code ? ` (${c.error_code})` : ''}</td><td dir="ltr">{c.request_bytes}/{c.response_bytes}</td></tr>
+                <tr key={c.id}><td>{fmtDateTime(c.created_at, i18n.language)}</td><td>{c.user?.display_name ?? ''}</td><td>{t(`aiset.f_${c.feature}`, { defaultValue: c.feature })}</td><td>{t(`aiset.prov_${c.provider}`, { defaultValue: c.provider })}</td><td>{c.status}{c.error_code ? ` (${c.error_code})` : ''}</td><td dir="ltr">{c.request_bytes}/{c.response_bytes}</td></tr>
               ))}
             </tbody>
           </table>

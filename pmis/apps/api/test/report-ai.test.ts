@@ -8,8 +8,7 @@ import { G } from './reg-helpers';
 import { actor, type Actor } from './wf-helpers';
 
 /**
- * AI features of the intelligence center (R1-11, A1..A5; contract 0.15.10142, migration 10142; stacked on
- * #3799 AI Ask). Every call runs through the AI door and every output gets a full audit row; a human must
+ * AI features of the intelligence center (R1-11, A1..A5; contract 0.15.11721, migrations 10142 and 11721; re-founded on Report Center 11720). Every call runs through the AI door and every output gets a full audit row; a human must
  * confirm generated content before it is sent; the kill switch stops every endpoint. The PMO-09 dictionary
  * is not on this stack, so the metric-grounded paths answer honestly (definition-only summary, deferred
  * scan, variance 404) — they activate when the dictionary lands. The suite puts both settings back.
@@ -18,7 +17,7 @@ let app: NestExpressApplication;
 let db: PgClient;
 let server: Server;
 
-const AI_OFF = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, report_summary: false, report_anomaly: false, report_variance: false, report_nl_query: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
+const AI_OFF = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, report_summary: false, report_anomaly: false, report_variance: false, report_nl_query: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
 const REPORT_AI_OFF = { kill_switch: false, require_confirmation: true, summary_max_chars: 4000, anomaly_bands: {} };
 
 const setAiCfg = (cfg: unknown) =>
@@ -52,12 +51,14 @@ beforeAll(async () => {
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
-  const cfg = { ...AI_OFF, access: 'read', features: { ...AI_OFF.features, ask: true, report_summary: true, report_anomaly: true, report_variance: true, report_nl_query: true }, providers: { ...AI_OFF.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
+  const cfg = { ...AI_OFF, access: 'read', features: { ...AI_OFF.features, report_summary: true, report_anomaly: true, report_variance: true, report_nl_query: true }, providers: { ...AI_OFF.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
   await setAiCfg(cfg);
   await setReportAiCfg(REPORT_AI_OFF);
 });
 
 afterAll(async () => {
+  await db.query(`DELETE FROM report_conversation_turns`).catch(() => undefined);
+  await db.query(`DELETE FROM report_conversations`).catch(() => undefined);
   await db.query(`DELETE FROM report_ai_anomalies`).catch(() => undefined);
   await db.query(`DELETE FROM report_ai_outputs`).catch(() => undefined);
   await db.query(`DELETE FROM ai_calls`).catch(() => undefined);
@@ -69,22 +70,38 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('report AI (10142)', () => {
+describe('report AI and conversation (11721)', () => {
   it('refuses a call without a session', async () => {
     expect((await new Api(app).raw('get', '/reports/ai/outputs')).status).toBe(401);
   });
 
-  it('A1: natural-language query answers through AI Ask and records a delivered audit row', async () => {
+  it('A1: natural-language query previews through 11720 with citations and Ask presence', async () => {
     const a = await aiUser();
-    const res = await a.api.call('post', '/reports/ai/ask', { question: 'Which sites are overdue?' });
+    const res = await a.api.call('post', '/reports/ai/ask', { question: 'Sites by state last 30 days', report_key: 'site_portfolio', lang: 'en' });
     expect(res.status).toBe(200);
-    expect(res.body.text).toBe('generated answer');
-    expect(Array.isArray(res.body.sources)).toBe(true);
-    expect(typeof res.body.ai_call_id).toBe('string');
+    expect(res.body.text).toContain('[c1]');
+    expect(res.body.preview.citations.length).toBeGreaterThan(0);
+    expect(res.body.preview.plan.executed).toBe(true);
+    expect(res.body.ask_presence).toMatchObject({ visible: true, non_blocking: true });
     const outs = await a.api.call('get', '/reports/ai/outputs');
     const row = outs.body.items.find((x: { feature: string }) => x.feature === 'report_nl_query');
     expect(row).toMatchObject({ status: 'delivered', grounding: 'system_data_only' });
-    expect(row.ai_call_id).toBe(res.body.ai_call_id);
+  });
+
+  it('conversation keeps structured state, clarifies correct-the-number, and saves a versioned definition', async () => {
+    const a = await aiUser();
+    const made = await a.api.call('post', '/reports/ai/conversations', { report_key: 'site_portfolio', message: 'Issues by state last 30 days', lang: 'en' });
+    expect(made.status).toBe(200);
+    expect(made.body.definition).toMatchObject({ report_key: 'issues_overview', group_by: 'state' });
+    expect(made.body.preview.citations.length).toBeGreaterThan(0);
+    const id = made.body.id as string;
+    const ambiguous = await a.api.call('post', `/reports/ai/conversations/${id}/turns`, { message: 'صحح الرقم', lang: 'ar' });
+    expect(ambiguous.status).toBe(200);
+    expect(ambiguous.body.clarifications[0].code).toBe('report_or_data');
+    expect(ambiguous.body.definition).toEqual(made.body.definition);
+    const saved = await a.api.call('post', `/reports/ai/conversations/${id}/save`, { name: 'Issues conversation', shared: false });
+    expect(saved.status).toBe(200);
+    expect(saved.body.saved.version).toBeGreaterThanOrEqual(1);
   });
 
   it('A2: executive summary is a draft grounded on the report definition while the dictionary is absent', async () => {
@@ -94,7 +111,7 @@ describe('report AI (10142)', () => {
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('draft');
     expect(res.body.grounding).toBe('report_definition_only');
-    expect(res.body.text).toBe('generated answer');
+    expect(res.body.text).toBe('No metric figures were available for this report.');
     const one = await a.api.call('get', `/reports/ai/outputs/${res.body.output_id}`);
     expect(one.status).toBe(200);
     expect(one.body).toMatchObject({ feature: 'report_summary', status: 'draft' });
@@ -119,11 +136,11 @@ describe('report AI (10142)', () => {
   it('A5: the kill switch stops every report AI endpoint at once', async () => {
     const a = await aiUser();
     await setReportAiCfg({ ...REPORT_AI_OFF, kill_switch: true });
-    const res = await a.api.call('post', '/reports/ai/ask', { question: 'Are you there?' });
+    const res = await a.api.call('post', '/reports/ai/ask', { question: 'Sites by state', report_key: 'site_portfolio', lang: 'en' });
     expect(res.status).toBe(403);
     expect(JSON.stringify(res.body)).toMatch(/action_forbidden/);
     await setReportAiCfg(REPORT_AI_OFF);
-    const ok = await a.api.call('post', '/reports/ai/ask', { question: 'Are you there?' });
+    const ok = await a.api.call('post', '/reports/ai/ask', { question: 'Sites by state', report_key: 'site_portfolio', lang: 'en' });
     expect(ok.status).toBe(200);
   });
 

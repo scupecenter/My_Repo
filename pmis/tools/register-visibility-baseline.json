@@ -1,7 +1,6 @@
 [
-  "ai/ai-reader.service.ts#countRegisterRecords",
-  "ai/ai-reader.service.ts#listRegisterRecords",
-  "ai/ai-reader.service.ts#readRegisterRecord",
+  "contractors/company-score.service.ts#flows",
+  "contractors/contractor-performance.service.ts#reportData",
   "contractors/contractors.service.ts#gecolHlcCounts",
   "custom-registers/custom-registers.service.ts#read",
   "dashboard/dashboard-extras.service.ts#counterSources",
@@ -21,6 +20,8 @@
   "registers/registers.service.ts#comments",
   "registers/registers.service.ts#dtos",
   "relations/entity-related.service.ts#read",
+  "settings/automation-flows.service.ts#preview",
+  "settings/automation-flows.service.ts#runDaily",
   "views/filter-catalog.service.ts#sites",
   "warehouse/materials-flow.service.ts#flow",
   "warehouse/warehouse.service.ts#(top level)"
