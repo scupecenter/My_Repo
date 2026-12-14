@@ -44,9 +44,9 @@ describe('FT-02 portfolios', () => {
     expect((await new Api(app).raw('get', '/portfolios')).status).toBe(401);
 
     const add1 = await admin.api.call('post', `/portfolios/${id}/sites`, { site_id: s1.id, priority: 'high' });
-    expect(add1.status).toBe(200);
+    expect(add1.status, JSON.stringify(add1.body)).toBe(200);
     const add2 = await admin.api.call('post', `/portfolios/${id}/sites`, { site_id: s2.id });
-    expect(add2.status).toBe(200);
+    expect(add2.status, JSON.stringify(add2.body)).toBe(200);
     // adding the same site again is idempotent
     expect((await admin.api.call('post', `/portfolios/${id}/sites`, { site_id: s1.id })).status).toBe(200);
 
@@ -98,7 +98,7 @@ describe('FT-02 portfolios', () => {
     const viewer = await actor(app, db, { regions: [5], grants: [['dashboard', 'view'], ['sites', 'view']] });
     const detail = await viewer.api.call('get', `/portfolios/${id}`);
     expect(detail.status).toBe(200);
-    expect(detail.body.site_count).toBe(2); // the header counts every member
+    expect(detail.body.site_count, JSON.stringify(detail.body)).toBe(2); // the header counts every member
     expect(detail.body.rows).toHaveLength(1);
     expect(detail.body.rows[0].site.id).toBe(inRegion.id);
   });

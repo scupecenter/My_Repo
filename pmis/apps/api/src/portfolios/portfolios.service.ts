@@ -149,7 +149,7 @@ export class PortfoliosService {
       id: string; name: string; description: string | null; version: number; created_at: Date; updated_at: Date;
       oid: string; oname: string; oemp: string | null; site_count: number;
     }[]>(Prisma.sql`
-      SELECT p.id::text AS id, p.name, p.description, p.version, p.created_at, p.updated_at,
+      SELECT p.id::text AS id, p.name, p.description, p.version::int AS version, p.created_at, p.updated_at,
         p.owner_id::text AS oid, u.display_name AS oname, trim(u.employee_id) AS oemp,
         (SELECT count(*)::int FROM portfolio_sites ps WHERE ps.portfolio_id = p.id) AS site_count
       FROM portfolios p JOIN users u ON u.id = p.owner_id
@@ -183,7 +183,7 @@ export class PortfoliosService {
       id: string; code: string; name: string; region_id: number; status: string; phase: string | null;
       priority: string; row_owner: string | null; row_owner_name: string | null; row_owner_emp: string | null;
     }[]>(Prisma.sql`
-      SELECT s.id::text AS id, s.site_code AS code, s.name, s.region_id, s.overall_status::text AS status, s.project_phase AS phase,
+      SELECT s.id::text AS id, s.site_code AS code, s.name, s.region_id::int AS region_id, s.overall_status::text AS status, s.project_phase AS phase,
         ps.priority, ps.owner_id::text AS row_owner, u.display_name AS row_owner_name, trim(u.employee_id) AS row_owner_emp
       FROM portfolio_sites ps JOIN sites s ON s.id = ps.site_id LEFT JOIN users u ON u.id = ps.owner_id
       WHERE ps.portfolio_id = ${id}::uuid
@@ -200,7 +200,7 @@ export class PortfoliosService {
       const ps = ((out[0]?.r ?? {}) as Json).ps as Json | undefined;
       card = ((ps ?? {}).card ?? {}) as Json;
       const num = (v: unknown): number | null => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
-      psRows = (((ps ?? {}).rows ?? []) as Json[]).map((x) => ({
+      psRows = (Array.isArray((ps ?? {}).rows) ? ((ps ?? {}).rows as Json[]) : []).map((x) => ({
         key: String(x.key ?? ''), progress_pct: num(x.progress_pct),
         planned_pct: num(x.planned_pct), spi: num(x.spi),
       }));
