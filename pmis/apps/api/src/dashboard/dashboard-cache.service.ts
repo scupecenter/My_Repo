@@ -63,7 +63,7 @@ export class DashboardCacheService {
 }
 
 /** The requests whose success changes what the dashboard computes from configuration (not from task rows): they clear the cache once they have committed. */
-const CLEARING = /^\/api\/v1\/(settings|dashboard|goals|weights|workflow|matrix|roles|delegations|regions|master-import|import-batches|data-hub|templates|custom-fields|list-catalogues|portfolios)(\/|\?|$)|^\/api\/v1\/tasks\/[^/]+\/delay-periods/;
+export const CLEARING = /^\/api\/v1\/(settings|dashboard|goals|weights|workflow|matrix|roles|delegations|regions|master-import|import-batches|data-hub|templates|custom-fields|list-catalogues|project-portfolios)(\/|\?|$)|^\/api\/v1\/tasks\/[^/]+\/delay-periods/;
 
 /** Registered before TxInterceptor, so it runs after the request's transaction has committed. */
 @Injectable()

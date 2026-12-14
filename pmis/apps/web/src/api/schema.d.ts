@@ -17870,7 +17870,7 @@ export interface paths {
         /**
          * Every portfolio with the codes of its projects (P-03, 0.15.9343)
          * @description 0.15.9343. Every portfolio (`id`, `code`, `name_en`, `name_ar`, `is_active`) with the codes of its projects, ordered by
-         *     `code`. Reads need `dashboard.view` (403 `module_forbidden` otherwise). 404 `not_found` while the setting
+         *     `code`. Reads need `portfolio.view` (403 `module_forbidden` otherwise). 404 `not_found` while the setting
          *     `dashboard.portfolio` is off (default). Read only; nothing is stored.
          */
         get: operations["listProjectPortfolios"];
@@ -17922,7 +17922,7 @@ export interface paths {
          * @description 0.15.9343. The portfolio rollup: one entry per portfolio, each with its site count, weighted `progress_pct`, `planned_pct`, `spi`, its
          *     projects (the rows of `GET /portfolio/rollup`, reused verbatim) and its `best_project` and `worst_project` by progress, plus `unassigned`
          *     for the projects in no portfolio (and the sites not yet assigned to a project). The figures are the weighted math of the dashboard's
-         *     region rows over the same in-scope, not cancelled sites of the caller's `dashboard` view regions (403 `module_forbidden` without it).
+         *     region rows over the same in-scope, not cancelled sites of the caller's `portfolio` view regions (403 `module_forbidden` without it).
          *     `rag` (`green`, `amber`, `red`) comes from the unified RAG engine ENG-19, context `progress_spi`, and is null until an admin turns that
          *     context on in Settings > RAG thresholds. 404 `not_found` while the setting `dashboard.portfolio` is off (default). Read only; nothing is stored.
          */
@@ -40380,7 +40380,7 @@ export interface components {
             project_id: string;
             portfolio_code: string | null;
         };
-        /** @description 0.15.9343 (P-03). The portfolio rollup: one entry per portfolio of the caller's dashboard regions. */
+        /** @description 0.15.9343 (P-03). The portfolio rollup: one entry per portfolio of the caller's portfolio regions. */
         PortfoliosRollup: {
             /** Format: date */
             ref_date: string;
