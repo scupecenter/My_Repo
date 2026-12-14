@@ -44,7 +44,7 @@ BEGIN
   END IF;
   def := pg_get_functiondef('public.ai_write_state()'::regprocedure);
   IF position('''qc'', w -> ''qc''' IN def) = 0 THEN
-    IF position('''can_edit'', false, ''second_approver'', (w ->> ''second_approver'')::boolean)' IN def) > 0 THEN def := replace(def, '''can_edit'', false, ''second_approver'', (w ->> ''second_approver'')::boolean)', '''can_edit'', false, ''second_approver'', (w ->> ''second_approver'')::boolean, ''qc'', w -> ''qc'')');
+    IF position('''can_edit'', false, ''second_approver'', (w ->> ''second_approver'')::boolean,' IN def) > 0 THEN def := replace(def, '''can_edit'', false, ''second_approver'', (w ->> ''second_approver'')::boolean,', '''can_edit'', false, ''second_approver'', (w ->> ''second_approver'')::boolean, ''qc'', w -> ''qc'',');
     ELSE RAISE EXCEPTION 'ai qc/ops migration: anchor not found';
     END IF;
     EXECUTE def;
