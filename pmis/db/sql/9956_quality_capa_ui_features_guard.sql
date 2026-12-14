@@ -1,6 +1,6 @@
--- 9951_quality_capa_ui_features_guard (contract 0.15.9951): ui.features gains
+-- 9956_quality_capa_ui_features_guard (contract 0.15.9951): ui.features gains
 -- ONE section (quality_capa, 0.15.11990).
--- Mirror: db/sql/9951_quality_capa_ui_features_guard.sql (kept byte-identical).
+-- Mirror: db/sql/9956_quality_capa_ui_features_guard.sql (kept byte-identical).
 --
 -- The web seed and the contract already carry the section, but
 -- ui_features_seed()/ui_features_validate() did not, so every admin save of
