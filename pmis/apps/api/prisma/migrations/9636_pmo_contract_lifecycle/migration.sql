@@ -401,3 +401,27 @@ DO $$ BEGIN
     EXECUTE 'CREATE POLICY project_isolation ON public.pmo_contracts AS RESTRICTIVE FOR ALL USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR site_id IS NULL OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR site_id IS NULL OR public.app_site_project_visible(site_id))';
   END IF;
 END $$;
+
+-- P0-9 completion: bind the finance contract reference now that pmo_contracts exists.
+-- Migration 9613 runs before 9636, so its conditional FK could not bind on a fresh
+-- install; this carrier binds it. Pre-existing unresolved references (stored before
+-- this carrier merged) keep the constraint NOT VALID instead of blocking the
+-- migration: new and updated rows are still enforced, and no data is deleted.
+DO $$ BEGIN
+  IF to_regclass('public.pmo_funding_sources') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint
+                      WHERE conname = 'pmo_funding_sources_contract_fk'
+                        AND conrelid = 'public.pmo_funding_sources'::regclass) THEN
+    IF EXISTS (SELECT 1 FROM public.pmo_funding_sources f
+                WHERE f.contract_ref IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM public.pmo_contracts c WHERE c.id = f.contract_ref)) THEN
+      ALTER TABLE public.pmo_funding_sources
+        ADD CONSTRAINT pmo_funding_sources_contract_fk FOREIGN KEY (contract_ref)
+        REFERENCES public.pmo_contracts (id) ON UPDATE CASCADE ON DELETE RESTRICT NOT VALID;
+    ELSE
+      ALTER TABLE public.pmo_funding_sources
+        ADD CONSTRAINT pmo_funding_sources_contract_fk FOREIGN KEY (contract_ref)
+        REFERENCES public.pmo_contracts (id) ON UPDATE CASCADE ON DELETE RESTRICT;
+    END IF;
+  END IF;
+END $$;

@@ -59,9 +59,10 @@ describe('contract lifecycle (9636)', () => {
     await db.query('BEGIN');
     await beginAs(db, admin.user.id);
     const seed = await db.query(`SELECT ui_features_json() -> 'sections' -> 'contract_lifecycle' AS cl,
-      ui_features_json() -> 'sections' -> 'pmo' AS pmo`);
+      ui_features_json() -> 'sections' ? 'pmo' AS has_pmo`);
     expect(seed.rows[0].cl).toMatchObject({ enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14 });
-    expect(seed.rows[0].pmo).toBeUndefined();
+    // No local pmo section: the PMO type is owned by #3865's settings key, read as a consumer only.
+    expect(seed.rows[0].has_pmo).toBe(false);
     await db.query('COMMIT');
   });
 
@@ -158,7 +159,7 @@ describe('contract lifecycle (9636)', () => {
     expect(sum.body.total).toBe(2);
     expect(sum.body.by_state.active).toBe(1);
     expect(sum.body.by_state.closed).toBe(1);
-    expect(sum.body.pmo_type).toBeNull(); // #3865 not merged in this branch: consumer reads null, never a local copy
+    expect(['supportive', 'controlling', 'directive', 'strategic']).toContain(sum.body.pmo_type); // #3865 merged: consumer reads its settings key, never a local copy
   });
 
   it('answers 422, never 500, for malformed ids, paging and dates', async () => {
