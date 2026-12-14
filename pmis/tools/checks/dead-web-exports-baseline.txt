@@ -553,3 +553,17 @@ apps/web/src/lib/engines.ts:ScoreBand
 apps/web/src/lib/engines.ts:ScoreFactorDef
 apps/web/src/lib/engines.ts:ScoreInput
 apps/web/src/lib/engines.ts:SearchScopeKind
+apps/web/src/lib/fieldOffline.ts:FieldOfflineClient
+apps/web/src/lib/fieldOffline.ts:RecordCreatePayload
+apps/web/src/lib/fieldOffline.ts:RecordEditPayload
+apps/web/src/lib/fieldOffline.ts:TaskCompletePayload
+apps/web/src/lib/fieldOffline.ts:createFieldOfflineSenders
+apps/web/src/lib/fieldOffline.ts:planRecordEditRecovery
+apps/web/src/lib/fieldOffline.ts:recordEditConflictInboxItem
+apps/web/src/lib/fieldOffline.ts:resolveRecordEditConflict
+apps/web/src/lib/offlineConflictRecovery.ts:ConflictInboxItem
+apps/web/src/lib/offlineConflictRecovery.ts:ConflictResolution
+apps/web/src/lib/offlineConflictRecovery.ts:FieldValues
+apps/web/src/lib/offlineConflictRecovery.ts:OfflineConflictRecoverySettings
+apps/web/src/lib/offlineConflictRecovery.ts:OfflineRecoveryPlan
+apps/web/src/lib/offlineConflictRecovery.ts:offlineRetryDelaySeconds
