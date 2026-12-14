@@ -408,6 +408,8 @@ import { CompanyScoreController } from './contractors/company-score.controller';
 import { CompanyScoreService } from './contractors/company-score.service';
 import { AdvancedOpsController } from './advanced-ops/advanced-ops.controller';
 import { AdvancedOpsService } from './advanced-ops/advanced-ops.service';
+import { PmoStageGatesController } from './pmo/pmo-stage-gates.controller';
+import { PmoStageGatesService } from './pmo/pmo-stage-gates.service';
 import { ContractorsService } from './contractors/contractors.service';
 import { CompanyOnboardingController } from './contractors/company-onboarding.controller';
 import { CompanyOnboardingService } from './contractors/company-onboarding.service';
@@ -531,6 +533,7 @@ GuestAccessController,
       ContractorsController,
       CompanyScoreController,
       AdvancedOpsController, // 9120 GAP2-06..09
+      PmoStageGatesController, // 0.15.9795 (PMO-03 stage gates)
       CompanyRecordsController, CompanyOnboardingController,
       PresenceController,
       SavedViewsController,
@@ -636,6 +639,7 @@ GuestAccessService,
       ContractorPerformanceService,
       CompanyScoreService,
       AdvancedOpsService, // 9120 GAP2-06..09
+      PmoStageGatesService, // 0.15.9795 (PMO-03 stage gates)
       SavedViewsService, FilterCatalogService,
       ReportLibraryService, // C1-1 (migration 10260)
       ReportTemplatesService, // C1-2 (migration 10261)
