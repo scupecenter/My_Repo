@@ -273,10 +273,11 @@ export const adminHandlers = [
         { key: 'issues', name_en: 'Issue Log', actions: op },
         { key: 'risks', name_en: 'Risk Register', actions: op },
         { key: 'reports', name_en: 'Reports', actions: ['view', 'export'] },
+        { key: 'ai', name_en: 'AI assistant', actions: ['view', 'edit'] },
         { key: 'admin', name_en: 'Administration', screens: [{ key: 'admin.users', name_en: 'Users and roles' }, { key: 'admin.roles', name_en: 'Roles and permission profiles' }], actions: ['view', 'create', 'edit', 'delete', 'administer'] },
       ],
       actions: [...op, 'administer'],
-      delegable_rights: ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'],
+      delegable_rights: ['unlock', 'skip', 'mark_na', 'accept_without_document', 'accept_without_workflow', 'reopen', 'edit_date', 'reassign', 'users.edit', 'assignments.edit', 'groups.edit', 'matrix.edit', 'roles.edit', 'profiles.edit', 'settings.edit', 'integrations.view', 'settings.view', 'documents.edit', 'templates.edit', 'fields.edit', 'workflow.edit', 'workflow.publish', 'workflow.migrate', 'warehouse.items.edit', 'users.two_factor', 'views.share', 'views.manage'],
     });
   }),
   http.get(`${B}/permission-profiles`, ({ request }) => {
@@ -660,7 +661,7 @@ const PARTS = ([
   ['as_built', 'As-Built', 'كما بُني', 'As-Built'], ['meetings', 'Meetings', 'الاجتماعات', 'Meetings'], ['contractors', 'Contractors', 'المقاولون', 'Contractors'],
   ['rf_design', 'RF & Design', 'التصميم الراديوي', 'RF & Design'], ['acquisition', 'Acquisition', 'الاستحواذ', 'Acquisition'], ['dismantle', 'Dismantle', 'الإزالة', 'Master'],
   ['car_dispatcher', 'Car Dispatcher', 'حجز وتوزيع السيارات', 'Car Dispatcher'], ['financial_advances', 'Financial Advances', 'السلف المالية', 'Financial Advances'], ['incidents', 'Incidents', 'الحوادث', 'Incidents'],
-  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['contract_boq', 'Contract Quantities (BOQ)', 'كميات العقد (BOQ)', 'Contract Quantities (BOQ)'], ['warranty_dlp', 'Warranty / DLP Tracker', 'متابعة الضمان وفترة العيوب', 'Warranty / DLP Tracker'], ['tenders', 'Bids & Tenders', 'العطاءات والمناقصات', 'Bids & Tenders'],
+  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['sms_connectors', 'SMS Connectors', 'موصلات الرسائل النصية', 'SMS Connectors'], ['calendar_connectors', 'Calendar Connectors', 'موصلات التقويم', 'Calendar Connectors'], ['site_daily_reports', 'Site Daily Report', 'التقرير اليومي للموقع', 'Site Daily Report'], ['contract_boq', 'Contract Quantities (BOQ)', 'كميات العقد (BOQ)', 'Contract Quantities (BOQ)'], ['warranty_dlp', 'Warranty / DLP Tracker', 'متابعة الضمان وفترة العيوب', 'Warranty / DLP Tracker'], ['tenders', 'Bids & Tenders', 'العطاءات والمناقصات', 'Bids & Tenders'],
   ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['acceptance_tests', 'Acceptance Tests & Commissioning', 'اختبارات القبول والتشغيل', 'Acceptance Tests & Commissioning'],
 ] as const).map(([key, label_en, label_ar, master_sheet]) => ({ key, label_en, label_ar, master_sheet }));
 const COLUMNS: Record<string, string[]> = {

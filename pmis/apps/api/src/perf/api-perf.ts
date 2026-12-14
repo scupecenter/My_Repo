@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 
 /**
- * Server-side API performance measurement (migration 9612).
+ * Server-side API performance measurement (migration 11987).
  *
  * What is measured, per HTTP request: total time, the time spent inside
  * database calls made through DbService.tx (so application time is the
@@ -49,7 +49,7 @@ export interface ApiPerfSettings {
   excluded_routes: string[];
 }
 
-/** Fallback defaults only: the settings door (9612) governs and is re-read on the refresh cadence. */
+/** Fallback defaults only: the settings door (11987) governs and is re-read on the refresh cadence. */
 export const API_PERF_DEFAULTS: ApiPerfSettings = {
   enabled: true,
   sample_rate_percent: 10,

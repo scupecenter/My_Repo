@@ -27,7 +27,7 @@ describe('Settings > Workflow > Columns (Site Master columns)', () => {
     expect(screen.getByTestId('siteMasterCols-row-B')).toBeInTheDocument();   // a site field: not reachable from a task form of the Studio
     expect(screen.getByTestId('siteMasterCols-fixed-FX')).toBeInTheDocument();
     expect(screen.queryByTestId('siteMasterCols-edit-FX')).toBeNull();
-    expect(screen.getByTestId('settings-section-workflow-columns')).toHaveClass('btn-accent');
+    expect(screen.getByTestId('settings-section-workflow-columns')).toHaveClass('sui-tab-link active');
     expect(screen.getByTestId('settings-section-workflow-columns')).toHaveTextContent('Columns');
     expect(screen.getByTestId('site-master-columns')).toHaveTextContent('Site Master columns');
     expect(screen.getByTestId('site-master-columns')).not.toHaveTextContent(/SiteMaster|SITE 360|Site 360/);

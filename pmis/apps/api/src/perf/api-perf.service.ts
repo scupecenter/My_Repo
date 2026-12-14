@@ -9,7 +9,7 @@ import {
 } from './api-perf';
 
 /**
- * Owns the measurement buffer and its flush (migration 9612). Samples and
+ * Owns the measurement buffer and its flush (migration 11987). Samples and
  * violations are buffered in memory and written in one batch by the signed
  * job door perf_record_batch(), so measuring a request never adds a database
  * round trip to that request and the flush itself is never measured.

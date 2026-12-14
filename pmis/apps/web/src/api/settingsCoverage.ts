@@ -92,7 +92,7 @@ export interface ApiPerfAlert {
 }
 export interface ApiPerfSummary { settings: ApiPerfSettings; window_hours: number; routes: ApiPerfRoute[]; alerts: ApiPerfAlert[] }
 
-/** API performance measurement (9612): settings, per-route percentiles and aggregated alerts. */
+/** API performance measurement (11987): settings, per-route percentiles and aggregated alerts. */
 export const useApiPerf = (windowHours = 24) =>
   useQuery({ queryKey: ['api-perf', windowHours], retry: false, queryFn: () => api.get<ApiPerfSummary>('/settings/api-perf', { query: { window_hours: windowHours } }) });
 export function useSaveApiPerf() {

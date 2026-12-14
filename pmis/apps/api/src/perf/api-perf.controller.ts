@@ -6,7 +6,7 @@ import { DbService } from '../db/db.service';
 
 /**
  * API performance measurement settings, per-route percentiles and aggregated
- * alerts (migration 9612). The database doors check settings view/edit, the
+ * alerts (migration 11987). The database doors check settings view/edit, the
  * reason and the audit row; this controller adds no right of its own and
  * keeps personal API tokens and guest accounts out, like the client-error
  * settings doors in the same carrier.

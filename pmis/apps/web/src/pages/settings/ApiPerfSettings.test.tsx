@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Settings > Data > API performance (9612): warn-first budget, per-route percentiles, aggregated alerts. */
+/** Settings > Data > API performance (11987): warn-first budget, per-route percentiles, aggregated alerts. */
 const page = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data/api-perf' });
 
 describe('Settings > Data > API performance', () => {

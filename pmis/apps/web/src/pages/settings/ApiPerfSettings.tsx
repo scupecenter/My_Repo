@@ -6,7 +6,7 @@ import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 const BOOLS = ['enabled', 'nplus1_enabled', 'alerts_enabled', 'regression_enabled'] as const;
-// Ranges are the door's own (migration 9612): the admin only chooses, nothing out of range is offered.
+// Ranges are the door's own (migration 11987): the admin only chooses, nothing out of range is offered.
 const NUMS = [
   ['sample_rate_percent', 0, 100], ['retention_days', 1, 365], ['flush_interval_seconds', 1, 3600],
   ['max_buffer_samples', 10, 100000], ['config_refresh_seconds', 5, 3600],
@@ -19,7 +19,7 @@ const NUMS = [
 const CHANNELS = ['in_app', 'email', 'sms', 'whatsapp'] as const;
 
 /**
- * Settings > Data > API performance (9612): the measurement settings (sampling, retention, query
+ * Settings > Data > API performance (11987): the measurement settings (sampling, retention, query
  * budget warn-first or enforce, N+1, aggregated alerts, regression), the per-route p50/p95/p99 with
  * database/application split and query counts, and the aggregated alerts with acknowledgement.
  * Only safe labels are shown (method, route template, timings, counts, fingerprint).

@@ -9,7 +9,7 @@ import {
 
 const cfg = (over: Partial<ApiPerfSettings> = {}): ApiPerfSettings => ({ ...API_PERF_DEFAULTS, ...over });
 
-describe('api perf measurement core (9612)', () => {
+describe('api perf measurement core (11987)', () => {
   it('detects a synthetic N+1: the same query shape repeated inside one request', () => {
     const perf = new RequestPerf('GET', '/sites/:id', cfg({ nplus1_threshold: 4 }), true);
     for (let i = 0; i < 5; i++) expect(perf.recordQuery('siteTask.findMany', 2)).toBeNull();
@@ -121,7 +121,7 @@ const sampleRow = (route: string, total: number, over: Record<string, unknown> =
   budget_breached: false, sampled: true, ...over,
 });
 
-describe('api perf doors (9612)', () => {
+describe('api perf doors (11987)', () => {
   it('settings default complete, save validates and keeps omitted fields', async () => {
     const admin = await makeAdmin(db);
     await db.query('BEGIN');

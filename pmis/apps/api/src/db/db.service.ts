@@ -60,7 +60,7 @@ export class DbService implements OnModuleDestroy {
   }
 
   get tx(): Tx {
-    // 9612: inside a measured request the transaction client is instrumented
+    // 11987: inside a measured request the transaction client is instrumented
     // (query count, database time, N+1 shapes); outside one it is untouched.
     return instrumentTx(als.getStore()?.tx ?? this.client);
   }
