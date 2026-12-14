@@ -21,7 +21,6 @@ import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
 import { useTimeTrackingSettings } from '@/api/timeTracking';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
-import { useAskFeatures } from '@/api/ask';
 import { fieldPendingCount } from '@/lib/fieldOutbox';
 import { wipeFieldData } from '@/lib/fieldPwa';
 import { isAdmin } from '@/lib/perm';
@@ -31,7 +30,6 @@ import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
 import { HYBRID } from '@/lib/hybrid';
 import { UnsavedGuardProvider } from '@/lib/unsavedGuard';
 import { loadPref, savePref as storePref } from '@/lib/localPref';
-import { loadShortcutPrefs, matchesModShortcut } from '@/lib/shortcuts';
 import { applyAppearance } from '@/lib/appearance';
 import { API_BASE } from '@/api/client';
 import { PALETTE_HIDDEN_KEY, sanitizeUiNav, withoutHidden, type UiNav } from '@/lib/sidebarPrefs';
@@ -43,8 +41,8 @@ import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
 import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
-import { AskButton, AskContextBar, askSurfaceFor, openAsk } from './AskPanel';
-import { isAskExcluded, loadAskPresence } from '@/lib/askPresence';
+import { AskButton, AskContextBar, AskNavEntry, useAskGate } from './AskPanel';
+import { loadShortcutPrefs, matchesModShortcut } from '@/lib/shortcuts';
 import { ProjectSwitcher } from './ProjectSwitcher';
 import { useProjectPickerRedirect } from '@/api/projects';
 import { ShortcutsHelp } from './ShortcutsHelp';
@@ -124,9 +122,13 @@ function ShellFrame() {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const prefs = loadShortcutPrefs();
-      if (!prefs.enabled) return;
-      if (matchesModShortcut(e, prefs.askKey, true)) { if (isAskExcluded(loadAskPresence(), askSurfaceFor(window.location.pathname))) return; e.preventDefault(); openAsk({ surface: askSurfaceFor(window.location.pathname), screen: window.location.pathname }); }
-      else if (matchesModShortcut(e, prefs.paletteKey, false)) { e.preventDefault(); setPalette(true); }
+      if (!prefs.enabled || !matchesModShortcut(e, prefs.paletteKey, false)) return;
+      e.preventDefault();
+      // Ctrl/Cmd+<paletteKey>: command palette/search (personal shortcut
+      // prefs). The one Ask shortcut (admin-configured in
+      // ask.features.experience.visibility) is owned by the one Ask entry
+      // in AskPanel — never a second handler here.
+      setPalette(true);
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
@@ -194,8 +196,11 @@ function ShellFrame() {
   const kbOn = !!useKbSettings().data?.enabled;
   // Document templates: the same condition as the Templates tab of the Library (the server's can_configure)
   const libTemplates = useLibraryForms().data?.can_configure === true;
-  // N-140 (3210): the Ask menu entry appears while ask.features is on (the read fails closed: an error is off).
-  const askOn = useAskFeatures().data?.enabled === true;
+  // The Ask side-menu entry and its command-palette entry share the ONE Ask
+  // gate (ask.features on, Ask module present, visibility show and not an
+  // excluded surface, `ai` view role permission inside membership scope);
+  // the gate fails closed while any read is pending or in error.
+  const askOn = useAskGate().visible;
   const timeOn = useTimeTrackingSettings().enabled;
   const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'knowledge_base' || kbOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
   const ff = useUiFeatures().field_first;
@@ -303,6 +308,7 @@ function ShellFrame() {
               <button ref={closeRef} className="btn min-h-11 min-w-11" data-testid="drawer-close" aria-label={t('nav.close_menu')} onClick={() => setDrawer(false)}><X size={16} aria-hidden /></button>
             </div>
             <SidebarBody items={sideItems} compact={false} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} onNavigate={() => setDrawer(false)} side={side} onPinsChange={savePins} />
+            {!barOn && <AskNavEntry variant="drawer" />}
           </div>
         </div>
       )}
@@ -323,6 +329,7 @@ function ShellFrame() {
               {current && (view || stream) && <li className="flex gap-1"><span aria-hidden>/</span><b className="text-ink" aria-current="page" data-testid="breadcrumb-sub">{stream && !view ? t(`stream.${stream}`, { defaultValue: stream }) : view}</b></li>}
             </ol>
           </nav>
+          <AskButton slot="header_start" />
           <div className="flex-1" />
           <button className="btn primer-topbar-search min-w-60 justify-start font-normal" data-testid="topbar-search" onClick={() => setPalette(true)}>
             <Search size={16} /><span className="flex-1 text-start">{t('top.search')}</span><kbd className="mono px-1 text-xs">Ctrl K</kbd>
@@ -339,7 +346,7 @@ function ShellFrame() {
               {unread > 0 && <span data-testid="topbar-connect-badge" aria-label={t('messages.unread_count', { count: unread })} className="absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[10px] text-accentInk">{unread}</span>}
             </Link>
           )}
-          <AskButton />
+          <AskButton slot="header_end" />
           <NotificationBell count={pending} />
           <Popover.Root>
             <Popover.Trigger asChild>
@@ -376,7 +383,7 @@ function ShellFrame() {
       </div>
       <NavGadgets />
       {ff?.pull_refresh && <PullToRefresh />}
-      {barOn && <BottomTabBar items={sideItems} onMore={() => setDrawer(true)} middle={ff.one_hand ? <QuickCreate me={me.data} allowed={allowed} /> : undefined} />}
+      {barOn && <BottomTabBar items={sideItems} onMore={() => setDrawer(true)} middle={ff.one_hand ? <QuickCreate me={me.data} allowed={allowed} /> : undefined} ask={<AskNavEntry variant="tabbar" />} />}
       <ExportDialog open={exp} onClose={() => setExp(false)} />
       <ShortcutsHelp />
       <RowActions />

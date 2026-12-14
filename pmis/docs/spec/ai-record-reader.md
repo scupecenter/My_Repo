@@ -1,4 +1,4 @@
-# AI record reader (BUILD-AI-01 lane B, contract 0.15.9586)
+# AI record reader (BUILD-AI-01 lanes B-D, contracts 0.15.9586-0.15.9588)
 
 Status: built in this PR. One read path from the AI features to the workspace records, off unless the mode is not off, the caller holds the `ai` view right and the kind's `ai_read.<scope>` scope (9592).
 
@@ -22,8 +22,6 @@ Status: built in this PR. One read path from the AI features to the workspace re
 ## Tests
 `apps/api/test/ai-reader.test.ts`: allow and deny per kind (a row outside the caller's regions answers 404, the same shape as a missing id), the ai-right, per-kind scope (no scope 403 on every kind; a companies-only scope opens only companies), group-membership-grants-nothing and mode-off refusals, and masked-field omission and restore.
 
-The per-kind `ai_read.<scope>` gate is checked before any row is read; a caller without the scope for a kind is refused for that kind only.
-
 ## The multi-record path (lane C, contract 0.15.9587)
 Three endpoints over the same reader - the same gate (ai right, the kind's ai_read scope 9592, mode not off), the same masking, the same non-revelation:
 
@@ -33,6 +31,20 @@ Three endpoints over the same reader - the same gate (ai right, the kind's ai_re
 
 ### The record cap
 The most records one call may touch is `ai.reader.max_records` (migration 9587, seeded 20, a guarded settings key). No default cap exists anywhere in code: the endpoints read the cap on every call through `ai_reader_max_records()`, so a change takes effect on the next call without a deploy. A System Admin changes it through `admin_set_ai_reader(max_records, reason, If-Match version)` - audited `ai_reader_update`, same door shape as the masking list (1843). `ai_reader_state()` is the read side for the admin screen.
+
+## The free-form ask (lane D, contract 0.15.9588, migration 9588; unified 0.15.9940)
+The free-form question runs through the one Ask panel and `POST /ask` (anchored records, visible
+context, history, Connect threads) — there is no parallel answer door. The "Ask about this
+record" button on every record page (register record, task, document, company, warehouse item)
+opens that panel with the record as its context. Every record is read as the caller through the
+reader path: caller row security, masked fields omitted, hidden records silently dropped, at
+most the record cap (`ai.reader.max_records`) per call.
+
+Citations name only records actually read (the citations spec); an answer built on no records
+says so plainly. Every model call is an `ai_calls` row like any feature call, behind the `ask`
+feature switch in `ai.config` (default off; a System Admin switches it on like any feature).
+Migration 9588 only widens the feature lists of 1661 (the ai_cfg default, admin_set_ai_config,
+ai_call_begin and the ai_calls feature check) to include `ask`.
 
 
 ## AI platform layer (AI-01, AI-02, AI-12, SYS, SEC)
