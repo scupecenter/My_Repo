@@ -710,6 +710,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo-baseline/plc-tolerance/settings'],
   ['post', '/pmo-baseline/plc-tolerance/settings'],
   ['post', '/pmo-baseline/plc-tolerance/assess'],
+  // Contract 0.15.12113: PMI uncertainty simulation, dry (off by default).
+  ['get', '/pmo-baseline/pmi-uncertainty/settings'],
+  ['post', '/pmo-baseline/pmi-uncertainty/settings'],
+  ['post', '/pmo-baseline/pmi-uncertainty/simulate'],
   ['get', '/pmo-baseline/plc-governance/settings'],
   ['post', '/pmo-baseline/plc-governance/settings'],
   ['post', '/pmo-baseline/plc-governance/assess'],

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePmiUncertaintySettings, useSimulatePmiUncertainty } from '@/api/pmoBaseline';
+import { usePmiUncertaintySettings, useSavePmiUncertaintySettings, useSimulatePmiUncertainty } from '@/api/pmoBaseline';
 
 /**
  * PMI uncertainty simulation (12113) inside PMO baseline settings: dry
@@ -13,10 +13,29 @@ export function PmiUncertaintyCard() {
   const ar = i18n.language === 'ar';
   const settings = usePmiUncertaintySettings();
   const simulate = useSimulatePmiUncertainty();
+  const saveSettings = useSavePmiUncertaintySettings();
   const [baselineRef, setBaselineRef] = useState('');
   const [target, setTarget] = useState('');
   const [drivers, setDrivers] = useState('[{"id":"d1","label":"Driver 1","kind":"duration_days","optimistic":10,"most_likely":14,"pessimistic":24}]');
-  if (!settings.data?.enabled) return null;
+  const cfg = settings.data;
+  if (!cfg) return null;
+  if (!cfg.enabled) {
+    return cfg.can_edit ? (
+      <section className="card space-y-3 p-4" data-testid="pmi-uncertainty">
+        <h3 className="font-bold">{ar ? 'محاكاة عدم اليقين PMI (جافة)' : 'PMI uncertainty simulation (dry)'}</h3>
+        <button type="button" className="btn" data-testid="pmi-unc-enable" disabled={saveSettings.isPending}
+          onClick={() => saveSettings.mutate({ version: cfg.version, reason: 'Enable PMI uncertainty simulation',
+            settings: { enabled: true, default_iterations: cfg.default_iterations,
+              max_iterations: cfg.max_iterations, max_drivers: cfg.max_drivers,
+              confidence_levels: cfg.confidence_levels, default_confidence: cfg.default_confidence,
+              distribution: cfg.distribution, sensitivity_enabled: cfg.sensitivity_enabled,
+              ask_context_enabled: cfg.ask_context_enabled, mobile_enabled: cfg.mobile_enabled,
+              notify_on_breach: cfg.notify_on_breach } })}>
+          {ar ? 'تفعيل' : 'Enable'}
+        </button>
+      </section>
+    ) : null;
+  }
   return (
     <section className="card space-y-3 p-4" data-testid="pmi-uncertainty">
       <h3 className="font-bold">{ar ? 'محاكاة عدم اليقين PMI (جافة)' : 'PMI uncertainty simulation (dry)'}</h3>
