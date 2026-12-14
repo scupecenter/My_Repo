@@ -43,6 +43,8 @@ export const INITIATION_ROLES: InitiationRole[] = [
   role('sponsor', 'Sponsor', 'راعٍ', ['read', 'review', 'escalate', 'delegate'], ['portfolio', 'project', 'stage'], 'Additional sponsor under the one primary Sponsor; no double accountability.', 'راعٍ إضافي تحت الراعي الرئيسي الواحد؛ بلا مساءلة مزدوجة.'),
   role('steering_chair', 'Steering Committee chair', 'رئيس اللجنة العليا', ['read', 'review', 'approve', 'reject', 'return', 'escalate', 'vote'], ['project'], 'Chairs the formed committee, quorum and decision record.', 'يرأس اللجنة المشكلة والنصاب وسجل القرار.'),
   role('steering_member', 'Steering Committee member', 'عضو اللجنة العليا', ['read', 'review', 'vote', 'escalate'], ['project'], 'Votes within the declared interest, authority and conflict rules.', 'يصوت ضمن المصلحة والسلطة وقواعد تضارب المصالح المعلنة.'),
+  role('steering_secretary', 'Steering Committee secretary', 'سكرتير اللجنة العليا', ['read', 'review', 'escalate'], ['project'], 'Agenda, attendance and minutes; minutes are a record, never a decision; no vote by office.', 'الأجندة والحضور والمحضر؛ المحضر سجل لا قرار؛ لا صوت بحكم المنصب.'),
+  role('observer', 'Observer', 'مراقب', ['read'], ['project'], 'Reads the committee pack and minutes; never votes.', 'يقرأ حزمة اللجنة والمحضر؛ لا يصوت أبدًا.'),
   role('senior_user', 'Senior User', 'المستخدم الأعلى', ['read', 'review', 'vote', 'accept', 'escalate'], ['project', 'stage'], 'Requirements, benefits and independent acceptance interest.', 'مصلحة المتطلبات والمنافع والقبول المستقل.'),
   role('senior_supplier', 'Senior Supplier', 'المورد الأعلى', ['read', 'review', 'vote', 'escalate'], ['project', 'stage'], 'Feasibility, resources and quality interest.', 'مصلحة الجدوى والموارد والجودة.'),
   role('pmo', 'PMO', 'مكتب إدارة المشاريع', ['read', 'review', 'escalate', 'delegate'], ['organization', 'portfolio', 'project'], 'Controlling by default: governance, gates, assurance support and escalation above the PM; no daily leadership and no Sponsor/Board/acceptance bypass.', 'ضابط افتراضيًا: حوكمة وبوابات ودعم ضمان وتصعيد فوق مدير المشروع؛ بلا قيادة يومية أو تجاوز راعٍ/لجنة/قبول.'),
@@ -77,6 +79,10 @@ export const INITIATION_DEFAULTS: Record<string, unknown> = {
   vetoInterests: ['executive'],
   conflictRecusal: true,
   deputyMayVote: true,
+  delegationLimitsRequired: true,
+  secretaryRequiredWhenSteering: true,
+  minutesIsDecision: false,
+  liveVotesOnly: true,
   silenceIsApproval: false,
   reviewDeadlineDays: 10,
   escalationAfterDays: 3,
@@ -109,6 +115,8 @@ export function initiationSettings(raw: Json): Json {
   const s = { ...INITIATION_DEFAULTS, ...obj(raw.initiation ?? raw) };
   // Locked safety rules cannot be relaxed by a lower settings layer.
   s.silenceIsApproval = false;
+  s.minutesIsDecision = false;
+  s.liveVotesOnly = true;
   s.ai = { ...obj(INITIATION_DEFAULTS.ai), ...obj(s.ai), draftOnly: true };
   if (s.pmoMode === 'directive' && s.directiveAdminActivated !== true) s.pmoMode = 'controlling';
   return s;
@@ -201,6 +209,14 @@ export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): 
     || requiredBy(settings.steeringRequiredFor, identity);
   if (steeringRequired) {
     if (!str(steering.chairUserId)) add('steering_chair_missing', 'steering', 'chairUserId', 'executive_sponsor', 'Steering Committee needs an actual chair user.', 'اللجنة العليا تحتاج مستخدم رئيس فعليًا.');
+    if (settings.secretaryRequiredWhenSteering !== false && !str(steering.secretaryUserId)
+        && byRole('steering_secretary').length === 0) {
+      add('steering_secretary_missing', 'steering', 'secretaryUserId', 'steering_chair', 'Steering Committee needs an actual secretary user for agenda, attendance and minutes.', 'اللجنة تحتاج مستخدم سكرتير فعليًا للأجندة والحضور والمحضر.');
+    }
+    if (str(steering.chairUserId) && !members.some((m) => str(m.userId) === str(steering.chairUserId))
+        && byRole('steering_chair').every((a) => str(a.userId) !== str(steering.chairUserId))) {
+      add('steering_chair_not_seated', 'steering', 'chairUserId', 'executive_sponsor', 'Chair must hold a committee seat or the steering_chair assignment.', 'الرئيس يجب أن يشغل مقعدًا في اللجنة أو إسناد رئيس اللجنة.');
+    }
     const interests = new Set(members.map((m) => str(m.interest)));
     for (const interest of ['executive', 'senior_user', 'senior_supplier']) {
       if (!interests.has(interest)) add('steering_interest_missing', 'steering', interest, 'steering_chair', `Steering Committee needs ${interest} interest.`, `اللجنة تحتاج مصلحة ${interest}.`);
@@ -218,6 +234,22 @@ export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): 
       if (uid && seenUsers.has(uid)) add('steering_member_duplicate', 'steering', uid, 'steering_chair', 'Committee member is duplicated.', 'عضو اللجنة مكرر.');
       seenUsers.add(uid);
       if (uid && str(m.deputyUserId) === uid) add('steering_deputy_self', 'steering', uid, 'steering_chair', 'Deputy cannot be the member.', 'البديل لا يكون العضو نفسه.');
+      if (str(m.deputyUserId) && settings.delegationLimitsRequired !== false) {
+        const d = obj(m.delegation);
+        const kinds = Array.isArray(d.kinds) ? d.kinds.map(String) : [];
+        if (!kinds.length && !str(d.validTo)) {
+          add('steering_delegation_unlimited', 'steering', uid, 'steering_chair', 'Deputy delegation must be limited by decision kinds and/or expiry.', 'تفويض البديل يجب أن يكون محدودًا بأنواع القرار و/أو انتهاء.');
+        }
+        if (str(d.validTo) && Number.isNaN(Date.parse(str(d.validTo)))) {
+          add('steering_delegation_expiry', 'steering', uid, 'steering_chair', 'Delegation expiry must be a valid date.', 'انتهاء التفويض يجب أن يكون تاريخًا صحيحًا.');
+        }
+      }
+      if (uid && uid === pmId && m.voting !== false) {
+        add('steering_pm_voting', 'steering', uid, 'executive_sponsor', 'Project Manager presents to the committee and does not vote on their own delivery.', 'مدير المشروع يعرض على اللجنة ولا يصوت على تنفيذه.');
+      }
+      if (str(m.validFrom) && str(m.validTo) && str(m.validTo) < str(m.validFrom)) {
+        add('steering_member_dates', 'steering', uid, 'steering_chair', 'Member validity end is before its start.', 'نهاية عضوية العضو قبل بدايتها.');
+      }
     }
   }
   const conditional: Array<[string, boolean]> = [
@@ -228,6 +260,7 @@ export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): 
     ['assurance', requiredBy(settings.assuranceRequiredFor, identity)],
     ['operations', requiredBy(settings.operationsRequiredFor, identity)],
     ['contractor', bool(identity.externalDelivery) && settings.contractorRequiredWhenExternal === true],
+    ['engineer', ['delivery', 'operations', 'program', 'strategic'].includes(str(identity.type))],
   ];
   for (const [code, needed] of conditional) {
     if (needed && byRole(code).length === 0) add('role_assignment_missing', 'assignments', code, code, `Assign an actual ${code} user.`, `عيّن مستخدم ${code} فعليًا.`);
@@ -273,10 +306,16 @@ export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): 
     project_manager_id: pmId, fingerprint };
 }
 
+/** Preview only: the authoritative count is the live vote door in the
+ * database (plc22_steering_vote + plc22_steering_quorum), where each voter
+ * casts their own vote. This pure function never records a decision. */
 export function steeringDecision(input: Json, settingsRaw: Json): Json {
   const settings = initiationSettings(settingsRaw);
   const members = arr(input.members); const votes = arr(input.votes);
-  const eligible = members.filter((m) => m.voting !== false && str(m.userId));
+  const now = Date.now();
+  const eligible = members.filter((m) => m.voting !== false && str(m.userId)
+    && (!str(m.validFrom) || Date.parse(str(m.validFrom)) <= now)
+    && (!str(m.validTo) || Date.parse(str(m.validTo)) > now));
   const conflicted = new Set(eligible.filter((m) => bool(m.conflictDeclared)).map((m) => str(m.userId)));
   const counted: Json[] = []; const refused: Json[] = [];
   for (const vote of votes) {
@@ -286,6 +325,17 @@ export function steeringDecision(input: Json, settingsRaw: Json): Json {
     if (conflicted.has(onBehalf)) { refused.push({ ...vote, reason: 'conflict_recused' }); continue; }
     if (voter !== onBehalf && !(settings.deputyMayVote === true && str(member.deputyUserId) === voter)) {
       refused.push({ ...vote, reason: 'not_the_named_deputy' }); continue;
+    }
+    if (voter !== onBehalf) {
+      const d = obj(member.delegation);
+      const kinds = Array.isArray(d.kinds) ? d.kinds.map(String) : [];
+      if (!kinds.length && !str(d.validTo)) { refused.push({ ...vote, reason: 'delegation_unlimited' }); continue; }
+      if (kinds.length && str(vote.kind) && !kinds.includes(str(vote.kind))) {
+        refused.push({ ...vote, reason: 'delegation_kind_not_covered' }); continue;
+      }
+      if (str(d.validTo) && Date.parse(str(d.validTo)) <= now) {
+        refused.push({ ...vote, reason: 'delegation_expired' }); continue;
+      }
     }
     if (counted.some((v) => str(v.onBehalfOfUserId || v.userId) === onBehalf)) {
       refused.push({ ...vote, reason: 'duplicate_vote' }); continue;
@@ -303,7 +353,8 @@ export function steeringDecision(input: Json, settingsRaw: Json): Json {
   const decision = !quorumMet ? 'no_quorum' : vetoed ? 'vetoed'
     : approve > reject ? 'approved' : reject > approve ? 'rejected' : 'tied_no_decision';
   return { decision, quorum_met: quorumMet, quorum_needed: quorumNeeded, quorum_base: quorumBase,
-    approve, reject, abstain, vetoed, counted, refused, silence_is_approval: false };
+    approve, reject, abstain, vetoed, counted, refused, silence_is_approval: false,
+    preview_only: true, live_votes_only: true, minutes_is_decision: false };
 }
 
 const AI_FORBIDDEN_PATH = /(^|\.)(status|approval|approvedBy|activatedBy|decision|send|publish|verified|verifiedBy|evidence)(\.|$)/i;
@@ -325,4 +376,26 @@ export function validateAiDraft(input: Json, settingsRaw: Json): Json {
     can_approve: false, can_send: false, can_activate: false, can_change_evidence: false,
     diff: changes.map((c) => ({ path: str(c.path), before: c.before ?? null, after: c.after ?? null,
       source: str(c.source), confidence: c.confidence ?? null, rationale: str(c.rationale) })) };
+}
+
+/** Server-side partial application of an AI Draft: only the draft's own
+ * paths change, optionally a reviewed subset. A client-supplied whole
+ * payload is never trusted for application. */
+export function applyAiDraftChanges(base: Json, changes: unknown,
+  selectedPaths?: string[]): Json {
+  const next = JSON.parse(JSON.stringify(base ?? {})) as Json;
+  const selected = selectedPaths?.length ? new Set(selectedPaths) : null;
+  for (const c of arr(changes)) {
+    const path = str(c.path);
+    if (!path || (selected && !selected.has(path))) continue;
+    if (AI_FORBIDDEN_PATH.test(path)) continue;
+    const parts = path.split('.');
+    let node: Json = next;
+    for (const part of parts.slice(0, -1)) {
+      if (!node[part] || typeof node[part] !== 'object' || Array.isArray(node[part])) node[part] = {};
+      node = node[part] as Json;
+    }
+    node[parts[parts.length - 1]] = c.after ?? null;
+  }
+  return next;
 }
