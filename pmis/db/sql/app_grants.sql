@@ -244,8 +244,8 @@ DO $$ BEGIN
 END $$;
 REVOKE ALL ON pmo_funding_sources, pmo_funding_disbursements, pmo_fx_rates, pmo_budget_cost_class, pmo_ledger_entries, pmo_ledger_matches FROM sham_app, pmis_app;  -- 9613: PMO finance only through the pmo_finance_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_demands, pmo_demand_scores, pmo_funding_scenarios FROM sham_app, pmis_app;  -- 9612: PMO demand intake, scoring and funding scenarios only through the pmo_demand_* / pmo_funding_* definer doors (owner pmis_definer)
-REVOKE ALL ON ai_governance_reviews FROM PUBLIC;  -- 9650: the review table belongs to the definer; the explicit grants below restore exactly what the migration grants
+REVOKE ALL ON ai_governance_reviews FROM PUBLIC;  -- 9661: the review table belongs to the definer; the explicit grants below restore exactly what the migration grants
 GRANT SELECT, INSERT, UPDATE ON ai_governance_reviews TO pmis_definer;
 GRANT SELECT, UPDATE ON ai_governance_reviews TO pmis_reset_owner;
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_governance_reviews FROM sham_app, pmis_app;  -- 9650: one row per monthly governance review, written only through governance_review_mark (owner pmis_definer); the app roles read the reviews through the ai_write_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_governance_reviews FROM sham_app, pmis_app;  -- 9661: one row per monthly governance review, written only through governance_review_mark (owner pmis_definer); the app roles read the reviews through the ai_write_* doors
 REVOKE ALL ON pmo_stage_gate_definitions, pmo_stage_gate_decisions, pmo_maturity_levels, pmo_maturity_assessments, pmo_gate_assurance, pmo_decision_register FROM sham_app, pmis_app;  -- 9795: PMO stage gates only through the stage-gate definer doors (owner pmis_definer)

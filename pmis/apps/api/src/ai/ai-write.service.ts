@@ -152,7 +152,7 @@ export class AiWriteService {
     return this.one(Prisma.sql`SELECT ai_write_second(${id}::uuid, ${b.reason ?? "Second approval"}::text) AS r`);
   }
 
-  /** Two-admin confirm of a staged relaxing governance change (9650): a second ai admin, reason, If-Match. */
+  /** Two-admin confirm of a staged relaxing governance change (9661): a second ai admin, reason, If-Match. */
   async confirmConfig(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     await this.access.requireAdmin("ai", "edit");
@@ -161,7 +161,7 @@ export class AiWriteService {
     return this.one(Prisma.sql`SELECT admin_confirm_ai_write_config(${b.reason}::text, ${etag}::int) AS r`);
   }
 
-  /** Monthly governance review mark (9650). */
+  /** Monthly governance review mark (9661). */
   async reviewMark(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(z.object({ checked: z.array(z.string().min(1).max(200)).max(50), findings: z.string().trim().min(1).max(4000), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     await this.access.requireAdmin("ai", "edit");

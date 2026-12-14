@@ -38841,7 +38841,7 @@ paths:
   /settings/ai/write/confirm:
     post:
       operationId: settingsAiWriteConfirm
-      summary: Confirm a staged relaxing AI write governance change (second admin) (0.15.9650)
+      summary: Confirm a staged relaxing AI write governance change (second admin) (0.15.9661)
       description: "Two-admin save: a second holder of the ai edit right, never the stager, with reason, step-up and If-Match, applies the staged change. Tightening never stages."
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
@@ -38855,7 +38855,7 @@ paths:
   /settings/ai/write/review:
     post:
       operationId: settingsAiWriteReview
-      summary: Record a monthly AI write governance review (0.15.9650)
+      summary: Record a monthly AI write governance review (0.15.9661)
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [checked, findings, reason], properties: { checked: { type: array, items: { type: string } }, findings: { type: string, minLength: 1, maxLength: 4000 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
       responses:

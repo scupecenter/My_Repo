@@ -70,7 +70,7 @@ afterAll(async () => {
 
 const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
 const propose = (who: Actor, client_id: string) => who.api.call('post', '/ai/write/propose', { scope: 'draft_records', client_id, instruction: 'Create a draft record', target: {} });
-/** A relaxing governance save is staged; a second admin confirms it (9650 two-admin rule). */
+/** A relaxing governance save is staged; a second admin confirms it (9661 two-admin rule). */
 async function saveWrite(body: Record<string, unknown>) {
   const r = await admin.api.call('put', '/settings/ai/write', { ...body, reason: REASON }, { 'If-Match': '*' });
   if (r.status === 200 && (r.body as { staged?: unknown }).staged) {
