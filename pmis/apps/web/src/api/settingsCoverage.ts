@@ -80,17 +80,17 @@ export interface ApiPerfSettings {
   regression_cooldown_minutes: number; excluded_routes: string[];
   can_edit: boolean; badge_en: string; badge_ar: string;
 }
-export interface ApiPerfRoute {
+interface ApiPerfRoute {
   method: string; route: string; samples: number; p50_ms: number; p95_ms: number; p99_ms: number;
   db_p95_ms: number; app_p95_ms: number; avg_queries: number; max_queries: number;
   nplus1_requests: number; budget_breaches: number;
 }
-export interface ApiPerfAlert {
+interface ApiPerfAlert {
   id: string; created_at: string; kind: string; method: string; route: string;
   fingerprint: string | null; occurrences: number; window_minutes: number;
   notified: boolean; status: string;
 }
-export interface ApiPerfSummary { settings: ApiPerfSettings; window_hours: number; routes: ApiPerfRoute[]; alerts: ApiPerfAlert[] }
+interface ApiPerfSummary { settings: ApiPerfSettings; window_hours: number; routes: ApiPerfRoute[]; alerts: ApiPerfAlert[] }
 
 /** API performance measurement (11987): settings, per-route percentiles and aggregated alerts. */
 export const useApiPerf = (windowHours = 24) =>
