@@ -14,12 +14,14 @@ export class AiAskController {
 
   @Post("ai/ask")
   @HttpCode(200)
+  @HttpCode(200)
   async ask(@Auth() auth: AuthContext, @Body() body: unknown): Promise<{ id: string; text: string; sources: (AiSource & { href?: string })[] }> {
     return this.svc.ask(auth, body);
   }
 
   /** POST /ai/ask/connect-thread: delegated to the Ask module's answerConnectThread. */
   @Post("ai/ask/connect-thread")
+  @HttpCode(200)
   @HttpCode(200)
   async connectThread(@Auth() auth: AuthContext, @Body() body: unknown): Promise<{ written: boolean; reason?: string; id?: string }> {
     return this.svc.answerConnectThread(auth, body);

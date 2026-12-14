@@ -32,6 +32,7 @@ export class AiReaderController {
 
   @Post("ai/records/list")
   @HttpCode(200)
+  @HttpCode(200)
   async list(@Body() body: unknown): Promise<AiRecordList> {
     const b = parse(listBody, body);
     return this.svc.listRecords(b.kind, b.q, b.cursor, b.limit);
@@ -39,12 +40,14 @@ export class AiReaderController {
 
   @Post("ai/records/open")
   @HttpCode(200)
+  @HttpCode(200)
   async open(@Body() body: unknown): Promise<AiRecordOpenResult> {
     const b = parse(openBody, body);
     return this.svc.openRecords(b.items);
   }
 
   @Post("ai/records/aggregate")
+  @HttpCode(200)
   @HttpCode(200)
   async aggregate(@Body() body: unknown): Promise<AiRecordAggregate> {
     const b = parse(aggregateBody, body);
