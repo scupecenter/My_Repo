@@ -110,7 +110,7 @@ export interface Booking { resourceId: string; taskId: string; from: string; to:
 export function resourceConflicts(bookings: Booking[], skills: Record<string, string[]> = {}): Array<{ resourceId: string; tasks: string[]; reason: string }> {
   const out: Array<{ resourceId: string; tasks: string[]; reason: string }> = [];
   for (let i = 0; i < bookings.length; i++) for (let j = i + 1; j < bookings.length; j++) {
-    const a = bookings[i]; const b = bookings[j];
+    const a = bookings[i]!; const b = bookings[j]!;
     if (a.resourceId === b.resourceId && a.from < b.to && b.from < a.to) {
       out.push({ resourceId: a.resourceId, tasks: [a.taskId, b.taskId], reason: 'overlapping booking' });
     }

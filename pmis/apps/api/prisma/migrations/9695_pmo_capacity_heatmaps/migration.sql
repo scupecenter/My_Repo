@@ -180,7 +180,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH t IN ARRAY ARRAY['pmo_capacity_heatmaps', 'pmo_resource_forecasts'] LOOP
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+      EXECUTE format('REVOKE ALL ON public.%I FROM %s', t, CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, pmis_app' ELSE 'pmis_app' END);
     END LOOP;
   END IF;
   EXECUTE 'GRANT SELECT, DELETE ON public.pmo_capacity_heatmaps, public.pmo_resource_forecasts TO pmis_reset_owner';

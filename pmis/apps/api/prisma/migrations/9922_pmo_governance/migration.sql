@@ -354,7 +354,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.pmo_governance_settings_state(), public.admin_set_pmo_governance_settings(jsonb,text,integer), public.pmo_governance_json(), public.pmo_delegation_check(text,uuid,text,numeric,text), public.pmo_tolerance_check(text,text,text,numeric,integer), public.pmo_governance_save(text,jsonb,text) TO pmis_app;
-    REVOKE ALL ON public.pmo_delegation_limits, public.pmo_tolerances, public.pmo_investment_appraisals, public.pmo_status_reports FROM pmis_app;
+    EXECUTE 'REVOKE ALL ON public.pmo_delegation_limits, public.pmo_tolerances, public.pmo_investment_appraisals, public.pmo_status_reports FROM ' || CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, pmis_app' ELSE 'pmis_app' END;
   END IF;
 END $$;
 

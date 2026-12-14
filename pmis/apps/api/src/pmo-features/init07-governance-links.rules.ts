@@ -113,7 +113,7 @@ export function init07LinkSettingsFromStored(
   const s: Init07LinkSettings = { ...INIT07_LINK_DEFAULTS };
   for (const key of Object.keys(s) as (keyof Init07LinkSettings)[]) {
     const v = stored[key];
-    if (typeof v === typeof s[key]) (s as Record<string, unknown>)[key] = v;
+    if (typeof v === typeof s[key]) (s as unknown as Record<string, unknown>)[key] = v;
   }
   s.require_stakeholder_links = true;
   s.require_governance_decision = true;

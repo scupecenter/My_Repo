@@ -278,7 +278,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH t IN ARRAY ARRAY['pmo_audit_packages', 'pmo_audit_package_items', 'pmo_gate_evidence'] LOOP
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+      EXECUTE format('REVOKE ALL ON public.%I FROM %s', t, CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, pmis_app' ELSE 'pmis_app' END);
     END LOOP;
   END IF;
   EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_audit_packages TO pmis_reset_owner';

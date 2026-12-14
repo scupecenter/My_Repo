@@ -478,13 +478,10 @@ export class PmoFeaturesService {
     const communicationPlanId = String(planSaved.id);
     const communicationItemIds: Record<string, string> = {};
     for (const c of b.communications) {
-      const cadence = ["daily", "weekly", "monthly", "on_event"].includes(c.cadence)
-        ? c.cadence : null;
-      if (!cadence) {
-        throw problems.validation([
-          { path: "/communications", code: "invalid", message: `communication cadence must be daily, weekly, monthly or on_event: ${c.cadence}` },
-        ]);
-      }
+      const stakeholderCadence = c.stakeholder_ids
+        .map((id) => b.stakeholders.find((s) => s.id === id)?.cadence)
+        .find((x) => x && ["daily", "weekly", "monthly", "on_event"].includes(x));
+      const cadence = c.cadence ?? stakeholderCadence ?? "weekly";
       const audience = c.stakeholder_ids
         .map((id) => b.stakeholders.find((s) => s.id === id)?.name ?? id).join(", ");
       const item = await this.one<Record<string, unknown>>(

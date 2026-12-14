@@ -21,6 +21,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/governance": {
         parameters: {
             query?: never;
@@ -37,6 +38,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/governance/{kind}": {
         parameters: {
             query?: never;
@@ -53,6 +55,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/governance/delegation-check": {
         parameters: {
             query?: never;
@@ -69,6 +72,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/governance/tolerance-check": {
         parameters: {
             query?: never;
@@ -85,6 +89,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/refs": {
         parameters: {
             query?: never;
@@ -104,6 +109,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/programmes": {
         parameters: {
             query?: never;
@@ -127,6 +133,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/programmes/{id}": {
         parameters: {
             query?: never;
@@ -150,6 +157,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/programmes/{id}/projects": {
         parameters: {
             query?: never;
@@ -169,6 +177,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/programmes/{id}/projects/remove": {
         parameters: {
             query?: never;
@@ -188,6 +197,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/programmes/{id}/rollup": {
         parameters: {
             query?: never;
@@ -207,6 +217,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/dependencies": {
         parameters: {
             query?: never;
@@ -230,6 +241,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/dependencies/board": {
         parameters: {
             query?: never;
@@ -249,6 +261,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/dependencies/{id}": {
         parameters: {
             query?: never;
@@ -272,6 +285,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/dependencies/{id}/propagate": {
         parameters: {
             query?: never;
@@ -291,6 +305,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/dependencies/{id}/closure": {
         parameters: {
             query?: never;
@@ -310,6 +325,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/change-boards": {
         parameters: {
             query?: never;
@@ -333,6 +349,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/change-boards/{id}/members": {
         parameters: {
             query?: never;
@@ -352,6 +369,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/changes": {
         parameters: {
             query?: never;
@@ -375,6 +393,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/changes/{id}": {
         parameters: {
             query?: never;
@@ -398,6 +417,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/changes/{id}/decide": {
         parameters: {
             query?: never;
@@ -417,6 +437,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/changes/enforce": {
         parameters: {
             query?: never;
@@ -436,6 +457,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/changes/refreeze": {
         parameters: {
             query?: never;
@@ -455,6 +477,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/change-log": {
         parameters: {
             query?: never;
@@ -474,6 +497,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/monte-carlo/runs": {
         parameters: {
             query?: never;
@@ -497,6 +521,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/monte-carlo/runs/{id}": {
         parameters: {
             query?: never;
@@ -516,6 +541,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/scenarios": {
         parameters: {
             query?: never;
@@ -539,6 +565,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/scenarios/{id}": {
         parameters: {
             query?: never;
@@ -562,6 +589,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/scenarios/{id}/projects": {
         parameters: {
             query?: never;
@@ -581,6 +609,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/scenarios/{id}/optimize": {
         parameters: {
             query?: never;
@@ -600,6 +629,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/optimization-runs/{id}": {
         parameters: {
             query?: never;
@@ -619,6 +649,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/capacity/allocations": {
         parameters: {
             query?: never;
@@ -638,6 +669,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/capacity/heatmap": {
         parameters: {
             query?: never;
@@ -657,6 +689,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/capacity/heatmap/compute": {
         parameters: {
             query?: never;
@@ -676,6 +709,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/capacity/forecast": {
         parameters: {
             query?: never;
@@ -695,6 +729,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/capacity/forecasts": {
         parameters: {
             query?: never;
@@ -714,6 +749,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/ai/forecasts/compute": {
         parameters: {
             query?: never;
@@ -733,6 +769,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/ai/forecasts": {
         parameters: {
             query?: never;
@@ -756,6 +793,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/ai/next-actions": {
         parameters: {
             query?: never;
@@ -779,6 +817,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/ai/next-actions/{id}": {
         parameters: {
             query?: never;
@@ -798,6 +837,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/ai/assistant": {
         parameters: {
             query?: never;
@@ -817,6 +857,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/ai/assist-links": {
         parameters: {
             query?: never;
@@ -836,6 +877,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/stakeholders": {
         parameters: {
             query?: never;
@@ -859,6 +901,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/stakeholders/{id}": {
         parameters: {
             query?: never;
@@ -878,6 +921,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/stakeholder-map": {
         parameters: {
             query?: never;
@@ -897,6 +941,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/communication-plans": {
         parameters: {
             query?: never;
@@ -920,6 +965,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/communication-plans/{id}": {
         parameters: {
             query?: never;
@@ -939,6 +985,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/communication-plans/{id}/items": {
         parameters: {
             query?: never;
@@ -958,6 +1005,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/audit-packages": {
         parameters: {
             query?: never;
@@ -981,6 +1029,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/audit-packages/{id}": {
         parameters: {
             query?: never;
@@ -1000,6 +1049,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/audit-packages/{id}/seal": {
         parameters: {
             query?: never;
@@ -1019,6 +1069,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/gate-evidence": {
         parameters: {
             query?: never;
@@ -1042,6 +1093,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/controlled-documents": {
         parameters: {
             query?: never;
@@ -1065,6 +1117,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/controlled-documents/{id}": {
         parameters: {
             query?: never;
@@ -1084,6 +1137,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/roadmap": {
         parameters: {
             query?: never;
@@ -1103,6 +1157,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/roadmap/items": {
         parameters: {
             query?: never;
@@ -1122,6 +1177,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/roadmap/items/{id}": {
         parameters: {
             query?: never;
@@ -1141,6 +1197,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/roadmap/scenarios": {
         parameters: {
             query?: never;
@@ -1160,6 +1217,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/roadmap/scenarios/{id}/moves": {
         parameters: {
             query?: never;
@@ -1179,6 +1237,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/roadmap/scenarios/{id}/apply": {
         parameters: {
             query?: never;
@@ -1198,6 +1257,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/lessons": {
         parameters: {
             query?: never;
@@ -1221,6 +1281,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/lessons/{id}": {
         parameters: {
             query?: never;
@@ -1240,6 +1301,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/lessons/{id}/suggest": {
         parameters: {
             query?: never;
@@ -1259,6 +1321,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/lessons/suggestions/{id}/status": {
         parameters: {
             query?: never;
@@ -1278,6 +1341,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/lessons/required": {
         parameters: {
             query?: never;
@@ -1297,6 +1361,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/benefits/rollup": {
         parameters: {
             query?: never;
@@ -1320,6 +1385,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/comments": {
         parameters: {
             query?: never;
@@ -1343,6 +1409,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/portal/grants": {
         parameters: {
             query?: never;
@@ -1362,6 +1429,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/pmo-features/portal/view": {
         parameters: {
             query?: never;
@@ -1381,6 +1449,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/entity-kinds": {
         parameters: {
             query?: never;
@@ -29713,6 +29782,7 @@ export interface components {
             /** Format: date-time */
             updated_at: string | null;
             updated_by: components["schemas"]["UserRef"] | null;
+        };
         PmoFeaturesSettingsPutInput: {
             reason: string;
             programmes: {
@@ -29770,6 +29840,7 @@ export interface components {
             portal: {
                 enabled: boolean;
             };
+        };
         PmoFeaturesRefs: {
             dependencies: {
                 key: string;
@@ -29777,9 +29848,11 @@ export interface components {
                 present: boolean;
                 note: string;
             }[];
+        };
         PmoIdResult: {
             /** Format: uuid */
             id: string;
+        };
         PmoProgramme: {
             /** Format: uuid */
             id: string;
@@ -29823,6 +29896,7 @@ export interface components {
                 status: string | null;
             }[];
             project_count: number;
+        };
         PmoProgrammesList: {
             programmes: {
                 /** Format: uuid */
@@ -29856,6 +29930,7 @@ export interface components {
                 project_count: number;
             }[];
             total: number;
+        };
         PmoProgrammeInput: {
             reason: string;
             /** Format: uuid */
@@ -29881,10 +29956,12 @@ export interface components {
             status?: "draft" | "active" | "on_hold" | "closed";
             /** @enum {string} */
             lifecycle_stage?: "initiating" | "planning" | "executing" | "closing" | "closed";
+        };
         PmoProgrammeProjectInput: {
             reason: string;
             /** Format: uuid */
             project_id: string;
+        };
         PmoProgrammeRollup: {
             /** Format: uuid */
             id: string;
@@ -29905,6 +29982,7 @@ export interface components {
                 basis: string;
                 realized_total: number | null;
             };
+        };
         PmoDependency: {
             /** Format: uuid */
             id: string;
@@ -29931,9 +30009,11 @@ export interface components {
                 /** Format: date-time */
                 computed_at: string;
             }[];
+        };
         PmoDependenciesList: {
             dependencies: components["schemas"]["PmoDependency"][];
             total: number;
+        };
         PmoDependencyInput: {
             reason: string;
             /** Format: uuid */
@@ -29945,6 +30025,7 @@ export interface components {
             lag_days?: number;
             /** @enum {string} */
             status?: "active" | "resolved";
+        };
         PmoDependencyBoard: {
             projects: {
                 /** Format: uuid */
@@ -29958,6 +30039,7 @@ export interface components {
             dependencies: components["schemas"]["PmoDependency"][];
             total: number;
             board_basis: string;
+        };
         PmoDependencyClosure: {
             /** Format: uuid */
             project_id: string;
@@ -29968,6 +30050,7 @@ export interface components {
                 path: string[];
             }[];
             total: number;
+        };
         PmoDependencyPropagateResult: {
             /** Format: uuid */
             dependency_id: string;
@@ -29981,6 +30064,7 @@ export interface components {
                 /** Format: date-time */
                 computed_at: string;
             }[];
+        };
         PmoChangeBoard: {
             /** Format: uuid */
             id: string;
@@ -30003,9 +30087,11 @@ export interface components {
                 role: "chair" | "member" | "secretary";
             }[];
             open_changes: number;
+        };
         PmoChangeBoardsList: {
             boards: components["schemas"]["PmoChangeBoard"][];
             total: number;
+        };
         PmoChangeBoardInput: {
             reason: string;
             /** Format: uuid */
@@ -30015,12 +30101,14 @@ export interface components {
             name_ar?: string;
             /** @enum {string} */
             status?: "active" | "archived";
+        };
         PmoCcbMemberInput: {
             reason: string;
             /** Format: uuid */
             user_id: string;
             /** @enum {string} */
             role: "chair" | "member" | "secretary";
+        };
         PmoCcbMember: {
             /** Format: uuid */
             board_id: string;
@@ -30028,6 +30116,7 @@ export interface components {
             user_id: string;
             /** @enum {string} */
             role: "chair" | "member" | "secretary";
+        };
         PmoChange: {
             /** Format: uuid */
             id: string;
@@ -30072,6 +30161,7 @@ export interface components {
                 /** Format: date-time */
                 decided_at: string | null;
             }[];
+        };
         PmoChangesList: {
             changes: {
                 /** Format: uuid */
@@ -30100,6 +30190,7 @@ export interface components {
                 updated_at: string | null;
             }[];
             total: number;
+        };
         PmoChangeInput: {
             reason: string;
             /** Format: uuid */
@@ -30120,10 +30211,12 @@ export interface components {
             impact_jsonb?: Record<string, never>[];
             /** @enum {string} */
             status?: "draft" | "submitted" | "under_review" | "approved" | "rejected" | "withdrawn" | "implemented";
+        };
         PmoChangeDecideInput: {
             reason: string;
             /** @enum {string} */
             decision: "approve" | "reject" | "hold" | "kill";
+        };
         PmoGateEnforceInput: {
             reason: string;
             /** Format: uuid */
@@ -30133,6 +30226,7 @@ export interface components {
             decision: "kill" | "hold";
             /** Format: uuid */
             change_id: string;
+        };
         PmoGateEnforceResult: {
             /** Format: uuid */
             project_id: string;
@@ -30144,12 +30238,14 @@ export interface components {
             project_status: string | null;
             /** Format: uuid */
             change_id: string;
+        };
         PmoBaselineRefreezeInput: {
             reason: string;
             /** Format: uuid */
             baseline_version_id: string;
             /** Format: uuid */
             change_id: string;
+        };
         PmoBaselineRefreezeResult: {
             /** Format: uuid */
             old_baseline_version_id: string;
@@ -30160,6 +30256,7 @@ export interface components {
             status: "draft";
             /** Format: uuid */
             change_id: string;
+        };
         PmoChangeLog: {
             log: {
                 /** Format: uuid */
@@ -30176,6 +30273,7 @@ export interface components {
                 at: string;
             }[];
             total: number;
+        };
         PmoMonteCarloInputItem: {
             /** Format: uuid */
             project_id: string;
@@ -30189,6 +30287,7 @@ export interface components {
             actuals_jsonb?: Record<string, never>;
             /** @enum {string} */
             source?: "manual" | "schedule_risk_feed";
+        };
         PmoMonteCarloRunInput: {
             reason: string;
             /** Format: uuid */
@@ -30198,6 +30297,7 @@ export interface components {
             seed?: number;
             correlation?: Record<string, never>;
             inputs: components["schemas"]["PmoMonteCarloInputItem"][];
+        };
         PmoMonteCarloRun: {
             /** Format: uuid */
             id: string;
@@ -30238,6 +30338,7 @@ export interface components {
                 /** Format: date-time */
                 stored_at: string | null;
             } | null;
+        };
         PmoMonteCarloRunsList: {
             runs: {
                 /** Format: uuid */
@@ -30255,6 +30356,7 @@ export interface components {
                 has_results: boolean;
             }[];
             total: number;
+        };
         PmoPortfolioScenario: {
             /** Format: uuid */
             id: string;
@@ -30294,6 +30396,7 @@ export interface components {
                 /** Format: date-time */
                 created_at: string | null;
             }[];
+        };
         PmoPortfolioScenariosList: {
             scenarios: {
                 /** Format: uuid */
@@ -30315,6 +30418,7 @@ export interface components {
                 funded_total: number;
             }[];
             total: number;
+        };
         PmoPortfolioScenarioInput: {
             reason: string;
             /** Format: uuid */
@@ -30325,6 +30429,7 @@ export interface components {
             status?: "draft" | "approved";
             /** Format: uuid */
             what_if_scenario_id?: string;
+        };
         PmoScenarioProjectInput: {
             reason: string;
             /** Format: uuid */
@@ -30333,11 +30438,13 @@ export interface components {
             funding_amount: number;
             value_score: number;
             note?: string;
+        };
         PmoOptimizationRunInput: {
             reason: string;
             /** @enum {string} */
             method: "efficient_frontier" | "constrained";
             budget_cap?: number;
+        };
         PmoOptimizationRun: {
             /** Format: uuid */
             id: string;
@@ -30362,6 +30469,7 @@ export interface components {
             chosen_funding?: number;
             /** Format: date-time */
             created_at: string | null;
+        };
         PmoCapacityAllocationInput: {
             reason: string;
             /** Format: uuid */
@@ -30373,6 +30481,7 @@ export interface components {
             /** Format: date */
             week_start: string;
             hours: number;
+        };
         PmoCapacityAllocation: {
             /** Format: uuid */
             portfolio_id: string;
@@ -30383,6 +30492,7 @@ export interface components {
             /** Format: date */
             week_start: string;
             hours: number;
+        };
         PmoCapacityHeatmap: {
             /** Format: uuid */
             id: string;
@@ -30405,6 +30515,7 @@ export interface components {
                 }[];
             };
             basis: string;
+        };
         PmoCapacityHeatmapsList: {
             heatmaps: {
                 /** Format: uuid */
@@ -30419,17 +30530,20 @@ export interface components {
                 computed_at: string | null;
             }[];
             total: number;
+        };
         PmoCapacityHeatmapComputeInput: {
             reason: string;
             /** Format: uuid */
             portfolio_id: string;
             /** Format: date */
             ref_date?: string;
+        };
         PmoResourceForecastInput: {
             reason: string;
             /** Format: uuid */
             portfolio_id: string;
             horizon_weeks?: number;
+        };
         PmoResourceForecast: {
             /** Format: uuid */
             id: string;
@@ -30445,6 +30559,7 @@ export interface components {
                 average_weekly_hours: number;
             };
             basis: string;
+        };
         PmoResourceForecastsList: {
             forecasts: {
                 /** Format: uuid */
@@ -30458,6 +30573,7 @@ export interface components {
                 created_at: string | null;
             }[];
             total: number;
+        };
         PmoAiForecastComputeInput: {
             reason: string;
             /** Format: uuid */
@@ -30471,6 +30587,7 @@ export interface components {
             planned_duration_days?: number;
             elapsed_days?: number;
             progress_pct?: number;
+        };
         PmoAiForecastInput: {
             reason: string;
             /** Format: uuid */
@@ -30486,6 +30603,7 @@ export interface components {
             basis: string;
             /** @enum {string} */
             method?: "rules" | "ask_linked";
+        };
         PmoAiForecast: {
             /** Format: uuid */
             id: string;
@@ -30503,9 +30621,11 @@ export interface components {
             method: string;
             /** Format: date-time */
             created_at: string | null;
+        };
         PmoAiForecastsList: {
             forecasts: components["schemas"]["PmoAiForecast"][];
             total: number;
+        };
         PmoAiNextActionInput: {
             reason: string;
             /** Format: uuid */
@@ -30518,6 +30638,7 @@ export interface components {
             rationale: string;
             /** @enum {string} */
             status?: "open" | "done" | "dismissed";
+        };
         PmoAiNextAction: {
             /** Format: uuid */
             id: string;
@@ -30536,14 +30657,17 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+        };
         PmoAiNextActionSaved: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
             status: "open" | "done" | "dismissed";
+        };
         PmoAiNextActionsList: {
             next_actions: components["schemas"]["PmoAiNextAction"][];
             total: number;
+        };
         PmoAiAssistantInput: {
             reason: string;
             /** Format: uuid */
@@ -30553,6 +30677,7 @@ export interface components {
             question: string;
             /** Format: uuid */
             ask_call_id?: string;
+        };
         PmoAiAssistant: {
             summary: string;
             prompt_ref: string;
@@ -30566,6 +30691,7 @@ export interface components {
                 prompt_ref: string;
                 basis: string;
             };
+        };
         PmoAiAssistLinkInput: {
             reason: string;
             /** Format: uuid */
@@ -30573,6 +30699,7 @@ export interface components {
             /** @enum {string} */
             feature: "forecast" | "next_action" | "assistant";
             prompt_ref: string;
+        };
         PmoAiAssistLink: {
             /** Format: uuid */
             id: string;
@@ -30582,6 +30709,7 @@ export interface components {
             feature: "forecast" | "next_action" | "assistant";
             prompt_ref: string;
             basis: string;
+        };
         PmoStakeholderInput: {
             reason: string;
             /** Format: uuid */
@@ -30593,6 +30721,7 @@ export interface components {
             influence: number;
             interest: number;
             contact_note?: string;
+        };
         PmoStakeholder: {
             /** Format: uuid */
             id: string;
@@ -30610,15 +30739,18 @@ export interface components {
             created_at: string | null;
             /** Format: date-time */
             updated_at: string | null;
+        };
         PmoStakeholderSaved: {
             /** Format: uuid */
             id: string;
             name: string;
             influence: number;
             interest: number;
+        };
         PmoStakeholdersList: {
             stakeholders: components["schemas"]["PmoStakeholder"][];
             total: number;
+        };
         PmoStakeholderMap: {
             /** Format: uuid */
             portfolio_id: string;
@@ -30632,6 +30764,7 @@ export interface components {
             keep_satisfied: number;
             keep_informed: number;
             monitor: number;
+        };
         PmoCommunicationPlanInput: {
             reason: string;
             /** Format: uuid */
@@ -30640,6 +30773,7 @@ export interface components {
             name_ar?: string;
             /** @enum {string} */
             status?: "draft" | "active";
+        };
         PmoCommunicationPlan: {
             /** Format: uuid */
             id: string;
@@ -30655,9 +30789,11 @@ export interface components {
             /** Format: date-time */
             updated_at: string | null;
             items: components["schemas"]["PmoCommunicationItem"][];
+        };
         PmoCommunicationPlansList: {
             plans: components["schemas"]["PmoCommunicationPlan"][];
             total: number;
+        };
         PmoCommunicationItemInput: {
             reason: string;
             audience: string;
@@ -30668,6 +30804,7 @@ export interface components {
             report_ref?: string;
             /** Format: date */
             next_due?: string;
+        };
         PmoCommunicationItem: {
             /** Format: uuid */
             id: string;
@@ -30681,6 +30818,7 @@ export interface components {
             report_ref: string | null;
             /** Format: date */
             next_due: string | null;
+        };
         PmoAuditPackageInput: {
             reason: string;
             /** Format: uuid */
@@ -30691,6 +30829,7 @@ export interface components {
             period_start: string;
             /** Format: date */
             period_end: string;
+        };
         PmoAuditPackage: {
             /** Format: uuid */
             id: string;
@@ -30721,6 +30860,7 @@ export interface components {
                 /** Format: date-time */
                 created_at: string | null;
             }[];
+        };
         PmoAuditPackagesList: {
             packages: {
                 /** Format: uuid */
@@ -30744,6 +30884,7 @@ export interface components {
                 item_count: number;
             }[];
             total: number;
+        };
         PmoGateEvidenceInput: {
             reason: string;
             gate_code: string;
@@ -30755,6 +30896,7 @@ export interface components {
             document_file_id: string;
             /** @enum {string} */
             kind?: "evidence" | "approval" | "minutes";
+        };
         PmoGateEvidence: {
             /** Format: uuid */
             id: string;
@@ -30769,9 +30911,11 @@ export interface components {
             kind: "evidence" | "approval" | "minutes";
             /** Format: date-time */
             added_at?: string | null;
+        };
         PmoGateEvidenceList: {
             evidence: components["schemas"]["PmoGateEvidence"][];
             total: number;
+        };
         PmoControlledDocumentInput: {
             reason: string;
             /** Format: uuid */
@@ -30781,6 +30925,7 @@ export interface components {
             /** @enum {string} */
             control_status?: "draft" | "controlled" | "superseded";
             gate_code?: string;
+        };
         PmoControlledDocument: {
             /** Format: uuid */
             id: string;
@@ -30796,9 +30941,11 @@ export interface components {
             added_at?: string | null;
             /** Format: date-time */
             updated_at?: string | null;
+        };
         PmoControlledDocumentsList: {
             documents: components["schemas"]["PmoControlledDocument"][];
             total: number;
+        };
         PmoRoadmapItemInput: {
             reason: string;
             /** Format: uuid */
@@ -30811,11 +30958,13 @@ export interface components {
             /** @enum {string} */
             kind?: "milestone" | "phase";
             sort_order?: number;
+        };
         PmoRoadmapScenarioInput: {
             reason: string;
             /** Format: uuid */
             portfolio_id: string;
             name_en: string;
+        };
         PmoRoadmapMoveInput: {
             reason: string;
             /** Format: uuid */
@@ -30823,6 +30972,7 @@ export interface components {
             /** Format: date */
             new_date: string;
             move_reason: string;
+        };
         PmoRoadmapMove: {
             /** Format: uuid */
             id: string;
@@ -30832,12 +30982,14 @@ export interface components {
             roadmap_item_id: string;
             /** Format: date */
             new_date: string;
+        };
         PmoRoadmapApplyResult: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
             status: "applied";
             moved_items: number;
+        };
         PmoRoadmap: {
             /** Format: uuid */
             portfolio_id: string;
@@ -30883,6 +31035,7 @@ export interface components {
                     created_at: string | null;
                 }[];
             }[];
+        };
         PmoLessonInput: {
             reason: string;
             /** Format: uuid */
@@ -30895,6 +31048,7 @@ export interface components {
             title: string;
             body: string;
             category?: string;
+        };
         PmoLesson: {
             /** Format: uuid */
             id: string;
@@ -30922,14 +31076,17 @@ export interface components {
                 /** Format: date-time */
                 created_at: string | null;
             }[];
+        };
         PmoLessonsList: {
             lessons: components["schemas"]["PmoLesson"][];
             total: number;
+        };
         PmoLessonSuggestInput: {
             reason: string;
             /** Format: uuid */
             project_id: string;
             suggestion: string;
+        };
         PmoLessonSuggestion: {
             /** Format: uuid */
             id: string;
@@ -30939,10 +31096,12 @@ export interface components {
             project_id: string | null;
             /** @enum {string} */
             status: "open" | "applied" | "dismissed";
+        };
         PmoLessonSuggestionStatusInput: {
             reason: string;
             /** @enum {string} */
             status: "open" | "applied" | "dismissed";
+        };
         PmoLessonRequired: {
             /** Format: uuid */
             project_id: string;
@@ -30951,12 +31110,14 @@ export interface components {
             gate_code: string | null;
             required: boolean;
             missing: boolean;
+        };
         PmoBenefitsRollupInput: {
             reason: string;
             /** Format: uuid */
             portfolio_id: string;
             /** Format: uuid */
             goal_id?: string;
+        };
         PmoBenefitsRollup: {
             /** Format: uuid */
             id: string;
@@ -30970,9 +31131,11 @@ export interface components {
             basis: string;
             /** Format: date-time */
             computed_at?: string | null;
+        };
         PmoBenefitsRollupsList: {
             rollups: components["schemas"]["PmoBenefitsRollup"][];
             total: number;
+        };
         PmoCommentLinkInput: {
             reason: string;
             /** Format: uuid */
@@ -30981,6 +31144,7 @@ export interface components {
             record_type: "programme" | "dependency" | "change" | "scenario" | "forecast" | "stakeholder" | "audit_package" | "roadmap_item" | "lesson" | "controlled_document" | "benefit";
             /** Format: uuid */
             record_id: string;
+        };
         PmoCommentLink: {
             /** Format: uuid */
             id: string;
@@ -30989,6 +31153,7 @@ export interface components {
             record_type: string;
             /** Format: uuid */
             record_id: string;
+        };
         PmoCommentLinks: {
             record_type: string;
             /** Format: uuid */
@@ -31004,6 +31169,7 @@ export interface components {
                 created_at: string;
                 mentions: string[];
             }[];
+        };
         PmoPortalGrantInput: {
             reason: string;
             /** Format: uuid */
@@ -31015,6 +31181,7 @@ export interface components {
             scope_jsonb?: Record<string, never>;
             /** Format: date-time */
             expires_at?: string;
+        };
         PmoPortalView: {
             /** Format: uuid */
             portfolio_id: string;
@@ -31044,13 +31211,16 @@ export interface components {
                 goal_id?: string | null;
             } | null;
             open_next_actions: number;
+        };
         PmoReasonInput: {
             reason: string;
+        };
         PmoLessonSuggestionStatus: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
             status: "open" | "applied" | "dismissed";
+        };
         PmoPortalGrant: {
             /** Format: uuid */
             id: string;
@@ -31060,6 +31230,7 @@ export interface components {
             user_id: string;
             /** @enum {string} */
             role: "executive" | "funder";
+        };
         StageGateEvidenceItem: {
             key: string;
             label_en: string;
@@ -52375,6 +52546,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     pmoGovernanceSettingsSave: {
         parameters: {
             query?: never;
@@ -52406,6 +52578,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     pmoGovernance: {
         parameters: {
             query?: never;
@@ -52431,6 +52604,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     pmoGovernanceSave: {
         parameters: {
             query?: never;
@@ -52464,6 +52638,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     pmoDelegationCheck: {
         parameters: {
             query?: never;
@@ -52489,6 +52664,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     pmoToleranceCheck: {
         parameters: {
             query?: never;
@@ -52514,6 +52690,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoFeaturesSettings: {
         parameters: {
             query?: never;
@@ -52535,6 +52712,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     setPmoFeaturesSettings: {
         parameters: {
             query?: never;
@@ -52567,6 +52745,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
+    };
     getPmoFeaturesRefs: {
         parameters: {
             query?: never;
@@ -52587,6 +52766,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     getPmoProgrammes: {
         parameters: {
             query?: never;
@@ -52607,6 +52787,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     createPmoProgramme: {
         parameters: {
             query?: never;
@@ -52633,6 +52814,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoProgramme: {
         parameters: {
             query?: never;
@@ -52656,6 +52838,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     setPmoProgramme: {
         parameters: {
             query?: never;
@@ -52691,6 +52874,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
+    };
     addPmoProgrammeProject: {
         parameters: {
             query?: never;
@@ -52720,6 +52904,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     removePmoProgrammeProject: {
         parameters: {
             query?: never;
@@ -52749,6 +52934,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoProgrammeRollup: {
         parameters: {
             query?: never;
@@ -52772,6 +52958,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     getPmoDependencies: {
         parameters: {
             query?: {
@@ -52794,6 +52981,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     createPmoDependency: {
         parameters: {
             query?: never;
@@ -52820,6 +53008,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoDependencyBoard: {
         parameters: {
             query?: {
@@ -52842,6 +53031,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     getPmoDependency: {
         parameters: {
             query?: never;
@@ -52865,6 +53055,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     setPmoDependency: {
         parameters: {
             query?: never;
@@ -52900,6 +53091,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
+    };
     propagatePmoDependency: {
         parameters: {
             query?: never;
@@ -52929,6 +53121,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoDependencyClosure: {
         parameters: {
             query?: never;
@@ -52952,6 +53145,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     getPmoChangeBoards: {
         parameters: {
             query?: {
@@ -52974,6 +53168,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     createPmoChangeBoard: {
         parameters: {
             query?: never;
@@ -53000,6 +53195,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     savePmoCcbMember: {
         parameters: {
             query?: never;
@@ -53029,6 +53225,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoChanges: {
         parameters: {
             query?: {
@@ -53054,6 +53251,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     createPmoChange: {
         parameters: {
             query?: never;
@@ -53080,6 +53278,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoChange: {
         parameters: {
             query?: never;
@@ -53103,6 +53302,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     setPmoChange: {
         parameters: {
             query?: never;
@@ -53138,6 +53338,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
+    };
     decidePmoChange: {
         parameters: {
             query?: never;
@@ -53167,6 +53368,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     enforcePmoGate: {
         parameters: {
             query?: never;
@@ -53193,6 +53395,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     refreezePmoBaseline: {
         parameters: {
             query?: never;
@@ -53219,6 +53422,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoChangeLog: {
         parameters: {
             query: {
@@ -53241,6 +53445,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     getPmoMonteCarloRuns: {
         parameters: {
             query?: {
@@ -53263,6 +53468,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     createPmoMonteCarloRun: {
         parameters: {
             query?: never;
@@ -53289,6 +53495,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoMonteCarloRun: {
         parameters: {
             query?: never;
@@ -53312,6 +53519,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     getPmoScenarios: {
         parameters: {
             query?: {
@@ -53334,6 +53542,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     createPmoScenario: {
         parameters: {
             query?: never;
@@ -53360,6 +53569,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoScenario: {
         parameters: {
             query?: never;
@@ -53383,6 +53593,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     setPmoScenario: {
         parameters: {
             query?: never;
@@ -53418,6 +53629,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
+    };
     savePmoScenarioProject: {
         parameters: {
             query?: never;
@@ -53447,6 +53659,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     optimizePmoScenario: {
         parameters: {
             query?: never;
@@ -53476,6 +53689,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoOptimizationRun: {
         parameters: {
             query?: never;
@@ -53499,6 +53713,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     savePmoCapacityAllocation: {
         parameters: {
             query?: never;
@@ -53525,6 +53740,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoCapacityHeatmaps: {
         parameters: {
             query?: {
@@ -53547,6 +53763,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     computePmoCapacityHeatmap: {
         parameters: {
             query?: never;
@@ -53573,6 +53790,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     createPmoResourceForecast: {
         parameters: {
             query?: never;
@@ -53599,6 +53817,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoCapacityForecasts: {
         parameters: {
             query?: {
@@ -53621,6 +53840,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     computePmoAiForecast: {
         parameters: {
             query?: never;
@@ -53647,6 +53867,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoAiForecasts: {
         parameters: {
             query?: {
@@ -53671,6 +53892,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     savePmoAiForecast: {
         parameters: {
             query?: never;
@@ -53697,6 +53919,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoAiNextActions: {
         parameters: {
             query?: {
@@ -53720,6 +53943,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     createPmoAiNextAction: {
         parameters: {
             query?: never;
@@ -53746,6 +53970,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     setPmoAiNextAction: {
         parameters: {
             query?: never;
@@ -53781,6 +54006,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
+    };
     runPmoAiAssistant: {
         parameters: {
             query?: never;
@@ -53807,6 +54033,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     linkPmoAiAssist: {
         parameters: {
             query?: never;
@@ -53833,6 +54060,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoStakeholders: {
         parameters: {
             query?: {
@@ -53856,6 +54084,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     createPmoStakeholder: {
         parameters: {
             query?: never;
@@ -53882,6 +54111,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     setPmoStakeholder: {
         parameters: {
             query?: never;
@@ -53917,6 +54147,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
+    };
     getPmoStakeholderMap: {
         parameters: {
             query: {
@@ -53939,6 +54170,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     getPmoCommunicationPlans: {
         parameters: {
             query?: {
@@ -53961,6 +54193,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     createPmoCommunicationPlan: {
         parameters: {
             query?: never;
@@ -53987,6 +54220,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     setPmoCommunicationPlan: {
         parameters: {
             query?: never;
@@ -54022,6 +54256,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
+    };
     createPmoCommunicationItem: {
         parameters: {
             query?: never;
@@ -54051,6 +54286,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoAuditPackages: {
         parameters: {
             query?: {
@@ -54074,6 +54310,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     buildPmoAuditPackage: {
         parameters: {
             query?: never;
@@ -54100,6 +54337,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoAuditPackage: {
         parameters: {
             query?: never;
@@ -54123,6 +54361,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     sealPmoAuditPackage: {
         parameters: {
             query?: never;
@@ -54152,6 +54391,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoGateEvidence: {
         parameters: {
             query?: {
@@ -54176,6 +54416,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     savePmoGateEvidence: {
         parameters: {
             query?: never;
@@ -54202,6 +54443,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoControlledDocuments: {
         parameters: {
             query?: {
@@ -54226,6 +54468,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     createPmoControlledDocument: {
         parameters: {
             query?: never;
@@ -54252,6 +54495,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     setPmoControlledDocument: {
         parameters: {
             query?: never;
@@ -54287,6 +54531,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
+    };
     getPmoRoadmap: {
         parameters: {
             query: {
@@ -54309,6 +54554,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     createPmoRoadmapItem: {
         parameters: {
             query?: never;
@@ -54335,6 +54581,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     setPmoRoadmapItem: {
         parameters: {
             query?: never;
@@ -54370,6 +54617,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
+    };
     createPmoRoadmapScenario: {
         parameters: {
             query?: never;
@@ -54396,6 +54644,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     savePmoRoadmapMove: {
         parameters: {
             query?: never;
@@ -54425,6 +54674,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     applyPmoRoadmapScenario: {
         parameters: {
             query?: never;
@@ -54454,6 +54704,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoLessons: {
         parameters: {
             query?: {
@@ -54478,6 +54729,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     createPmoLesson: {
         parameters: {
             query?: never;
@@ -54504,6 +54756,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     setPmoLesson: {
         parameters: {
             query?: never;
@@ -54539,6 +54792,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
+    };
     suggestPmoLesson: {
         parameters: {
             query?: never;
@@ -54568,6 +54822,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     setPmoLessonSuggestionStatus: {
         parameters: {
             query?: never;
@@ -54597,6 +54852,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoLessonRequired: {
         parameters: {
             query: {
@@ -54621,6 +54877,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     getPmoBenefitsRollup: {
         parameters: {
             query?: {
@@ -54644,6 +54901,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     computePmoBenefitsRollup: {
         parameters: {
             query?: never;
@@ -54670,6 +54928,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoComments: {
         parameters: {
             query: {
@@ -54693,6 +54952,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     linkPmoComment: {
         parameters: {
             query?: never;
@@ -54719,6 +54979,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     savePmoPortalGrant: {
         parameters: {
             query?: never;
@@ -54745,6 +55006,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     getPmoPortalView: {
         parameters: {
             query: {
@@ -54767,6 +55029,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     listEntityKinds: {
         parameters: {
             query?: never;

@@ -496,6 +496,7 @@ export interface PmoInitiationContextInput {
     id: string; project_code: string; stakeholder_ids: string[]; subject: string;
     channel: "in-app" | "email" | "sms" | "whatsapp";
     state: "planned" | "released"; released_by?: string;
+    cadence?: "daily" | "weekly" | "monthly" | "on_event";
   }>;
   configuration_items: Array<{
     id: string; project_code: string; name: string; kind: string; version: number;

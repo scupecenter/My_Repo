@@ -25188,8 +25188,8 @@ paths:
         schema:
           type: string
           enum:
-          - true
-          - false
+          - 'true'
+          - 'false'
       - name: $format
         in: query
         required: !!bool 'false'
@@ -48205,7 +48205,7 @@ paths:
         schema:
           type: string
           enum:
-          - true
+          - 'true'
         description: Only the items at or under their level.
       responses:
         '200':
@@ -62182,7 +62182,7 @@ paths:
                     decision: {type: string, enum: [approved, rejected]}
                     decision_reason: {type: string}
       responses:
-        '200': {description: Context assessment with relations, automation, decision, AI limits and dashboard payload}
+        '200': {description: 'Context assessment with relations, automation, decision, AI limits and dashboard payload'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -62233,7 +62233,7 @@ paths:
                 reason: {type: string, minLength: 3, maxLength: 1000}
                 idempotency_key: {type: string, minLength: 1, maxLength: 128}
       responses:
-        '200': {description: Applied receipt with context record, written door ids, decision/refreeze and replay flag}
+        '200': {description: 'Applied receipt with context record, written door ids, decision/refreeze and replay flag'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}

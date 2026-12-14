@@ -644,6 +644,7 @@ export const initiationContextAssessSchema = z
       channel: z.enum(["in-app", "email", "sms", "whatsapp"]),
       state: z.enum(["planned", "released"]),
       released_by: initiationText.optional(),
+      cadence: z.enum(["daily", "weekly", "monthly", "on_event"]).optional(),
     }).strict()).max(200),
     configuration_items: z.array(z.object({
       id: initiationText, project_code: initiationText, name: initiationText,
