@@ -9,6 +9,10 @@ apps/web/src/api/ai.ts:useAiRecordAggregate
 apps/web/src/api/ai.ts:useAiRecordList
 apps/web/src/api/ai.ts:useAiRecordOpen
 apps/web/src/api/annotations.ts:AnnotationStatus
+apps/web/src/api/ask.ts:INITIATION_ASK_DEFAULTS
+apps/web/src/api/ask.ts:InitiationProposalResult
+apps/web/src/api/ask.ts:InitiationTopic
+apps/web/src/api/ask.ts:useInitiationProposal
 apps/web/src/api/attendance.ts:AttendanceReason
 apps/web/src/api/auth.ts:LoginResult
 apps/web/src/api/calendarFeed.ts:CalendarFeedLink

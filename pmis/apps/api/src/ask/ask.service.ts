@@ -29,6 +29,10 @@ import {
 } from './ask-bundle';
 import { normalizeExperience } from './ask-extensions';
 import { buildPmiReportAskContext } from './plc-ask-draft-contract';
+import {
+  INITIATION_TOPICS, INITIATION_TOPIC_DEFS, initiationAskSettings,
+  initiationReviewDecision, type InitiationProposal,
+} from '../ai/plc-draft-ask.rules';
 
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;
@@ -101,6 +105,16 @@ const saveSchema = z
         ])).max(9),
       }).strict().optional(),
     }).strict().optional(),
+    initiation: z.object({
+      enabled: z.boolean(),
+      topics_enabled: z.array(z.enum(INITIATION_TOPICS)).max(12),
+      require_evidence: z.boolean(), require_diff_preview: z.boolean(),
+      separate_copied_inferred: z.boolean(), review_required: z.boolean(),
+      approver_roles: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
+      reviewer_roles: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
+      idempotency_required: z.boolean(), undo_before_approval: z.boolean(),
+      audit_enabled: z.boolean(), max_proposals: z.number().int().min(1).max(500),
+    }).strict().optional(),
     reason: z.string().min(3).max(500),
   })
   .strict();
@@ -155,6 +169,8 @@ export class AskService {
       answer_language: String(f.answer_language ?? 'auto'),
       extensions: normalizeExtensions(f.extensions),
       experience: normalizeExperience(f.experience),
+      initiation: initiationAskSettings(f.initiation),
+      initiation_topics: INITIATION_TOPIC_DEFS,
     };
   }
 
@@ -300,6 +316,109 @@ export class AskService {
         detail: e instanceof Error ? e.message : 'The report context is not valid.',
       });
     }
+  }
+
+  /**
+   * Project-initiation assistant (inside the one Ask): propose/review/edit/
+   * approve/reject/undo a Draft proposal for an initiation topic. Reads
+   * authorised context only (Ask switch + dashboard scope + server-derived
+   * roles/grants; request-body roles/permissions are rejected by the strict
+   * schema). Approval alone yields an official-entry instruction for the
+   * record owner — Ask never commits, sends, activates or changes evidence.
+   * Every decision is audited (syslog) with its idempotency key.
+   */
+  async initiationProposal(auth: AuthContext, raw: unknown): Promise<Json> {
+    const f = await this.open();
+    const cfg = initiationAskSettings(f.initiation);
+    const b = parse(z.object({
+      action: z.enum(['propose', 'review', 'edit', 'approve', 'reject', 'undo']),
+      seen_idempotency_keys: z.array(z.string().trim().min(1).max(200)).max(500).optional(),
+      proposal: z.object({
+        id: z.string().trim().min(1).max(120),
+        topic: z.enum(INITIATION_TOPICS),
+        place: z.object({
+          owner_module: z.string().trim().min(1).max(120),
+          record_ref: z.string().trim().max(200).nullable().optional(),
+          parent_ref: z.string().trim().max(200).nullable().optional(),
+        }).strict(),
+        attributes: z.record(z.string().max(80), z.unknown()),
+        relations: z.array(z.object({
+          kind: z.string().trim().min(1).max(60), ref: z.string().trim().min(1).max(200),
+        }).strict()).max(200),
+        owner_ref: z.string().trim().max(200).nullable().optional(),
+        dates: z.object({
+          start: z.string().trim().max(60).nullable().optional(),
+          due: z.string().trim().max(60).nullable().optional(),
+        }).strict().optional(),
+        dependencies: z.array(z.string().trim().min(1).max(200)).max(200),
+        evidence: z.array(z.object({
+          ref: z.string().trim().min(1).max(300), kind: z.string().trim().min(1).max(60),
+        }).strict()).max(200),
+        claims: z.array(z.object({
+          text: z.string().trim().min(1).max(2000),
+          origin: z.enum(['copied', 'inferred']),
+          source_ref: z.string().trim().max(300).nullable().optional(),
+        }).strict()).max(200),
+        diff: z.array(z.object({
+          field: z.string().trim().min(1).max(120), from: z.unknown(), to: z.unknown(),
+          source: z.string().trim().min(1).max(300), confidence: z.number().min(0).max(1),
+        }).strict()).max(500),
+        sources: z.array(z.object({
+          kind: z.enum(['internal', 'external', 'inference']),
+          ref: z.string().trim().max(300).nullable(),
+          retrieved_at: z.string().trim().max(60).nullable().optional(),
+          fresh_until: z.string().trim().max(60).nullable().optional(),
+        }).strict()).max(200),
+        confidence: z.number().min(0).max(1),
+        base_hash: z.string().trim().min(1).max(200),
+        expires_at: z.string().trim().min(1).max(60),
+        idempotency_key: z.string().trim().min(1).max(200),
+        status: z.enum(['draft', 'in_review', 'approved', 'rejected', 'undone']),
+        created_by: z.string().trim().max(120).nullable().optional(),
+      }).strict(),
+    }).strict(), raw);
+    const regions = await this.access.regions('dashboard', 'view');
+    if (regions !== null && regions.length === 0) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The initiation assistant needs dashboard view scope.' });
+    }
+    const grants: Array<[string, 'create' | 'edit' | 'approve']> = [
+      ['dashboard.create', 'create'], ['dashboard.edit', 'edit'], ['dashboard.approve', 'approve'],
+    ];
+    const actor_permissions: string[] = [];
+    for (const [name, action] of grants) {
+      if (await this.access.hasGrant(auth, 'dashboard', action)) actor_permissions.push(name);
+    }
+    const actor_roles = await this.access.dashboardTabs();
+    const proposal = b.proposal as unknown as InitiationProposal;
+    const decision = initiationReviewDecision({
+      cfg, proposal, action: b.action, actor_roles, actor_permissions,
+      seen_idempotency_keys: b.seen_idempotency_keys, actor_id: auth.user.id, now: new Date(),
+    });
+    if (decision.audit_event) {
+      await this.syslog.write('info', 'ask_initiation_proposal', {
+        ...decision.audit_event, ok: decision.ok, duplicate: decision.duplicate,
+        problems: decision.problems, idempotency_key: proposal.idempotency_key,
+        official_entry: decision.official_entry,
+      }, auth.user.id);
+    }
+    if (!decision.ok) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: `Initiation proposal ${b.action} refused: ${decision.problems.join(', ')}`,
+      });
+    }
+    return {
+      ...decision,
+      mode: 'draft_only', official: decision.next_status === 'approved',
+      preview: {
+        diff: proposal.diff,
+        copied_claims: proposal.claims.filter((c) => c.origin === 'copied'),
+        inferred_claims: proposal.claims.filter((c) => c.origin === 'inferred'),
+        sources: proposal.sources, evidence: proposal.evidence,
+        relations: proposal.relations, dependencies: proposal.dependencies,
+        owner_ref: proposal.owner_ref ?? null, dates: proposal.dates ?? null,
+        place: proposal.place,
+      },
+    } as unknown as Json;
   }
 
   async ask(auth: AuthContext, raw: unknown): Promise<Json> {

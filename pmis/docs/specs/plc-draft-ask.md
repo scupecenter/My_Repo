@@ -39,3 +39,30 @@ Items: PLC-106 PLC-107 PLC-108 PLC-109 PLC-110 PLC-111 PLC-112 PLC-113 PLC-114 P
 - Also fixes the search14 controller service import path on this carrier.
 - Acceptance/integration/RLS tests pushed. Checking/merging and operational
   acceptance remain separate.
+
+## Project-initiation assistant (12114)
+
+Inside the one Ask, no parallel engine: Ask assists in every initiation
+topic and inside the project — business case, documents, plans, task,
+milestone, workflow, WBS, sequence, risk, resource, quality,
+communications. It reads authorised context only (Ask switch, dashboard
+view scope, server-derived roles/grants; request-body roles/permissions are
+rejected) and proposes the correct place (the topic's record-owner module),
+values, required attributes, relations, owner, dates, dependencies and
+evidence as a Draft with mandatory Diff/preview, sources, and copied claims
+separated from inference. `POST /ask/initiation-proposal` runs
+propose/review/edit/approve/reject/undo under the role+permission matrix
+(dashboard create/edit/approve grants; approver/reviewer roles from
+settings); only on approval does it return an official-entry instruction
+for the record owner — Ask never commits, sends, activates or changes
+evidence before an authorised human. Idempotency keys make a repeated
+approval a duplicate, never a second entry; undo exists only before
+approval; every decision is audited. Complete settings in
+`ask.features.initiation` (enabled, topics, evidence/diff/separation/review
+requirements, approver/reviewer roles, idempotency, undo, audit, max
+proposals), off by default, saved through the existing
+`admin_set_ask_features` door (migration 12114, which also lets
+`experience.visibility` pass that door).
+  This is the wired door/settings/lifecycle for the INIT-AI fully-supporting
+  draft contract (`plc-ask-draft-contract.ts`, incl. creator-cannot-approve
+  and role governance 318-320), not a second draft engine.

@@ -35,6 +35,13 @@ export class AskController {
     return this.svc.pmiReportContext(auth, body);
   }
 
+  /** Project-initiation assistant: Draft proposals, review/approve/reject/undo. */
+  @Post('ask/initiation-proposal')
+  @HttpCode(200)
+  initiationProposal(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.initiationProposal(auth, body);
+  }
+
   @Post('ask/extensions')
   @HttpCode(200)
   extension(@Auth() auth: AuthContext, @Body() body: unknown) {

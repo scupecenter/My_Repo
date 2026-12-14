@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { normalizeAskExperience, normalizeAskExtensions, useAskSettings, useSetAskSettings, type AskExperience, type AskExtensions, type AskSurface, type AskVisibility } from '@/api/ask';
+import { INITIATION_TOPICS, normalizeAskExperience, normalizeAskExtensions, normalizeInitiationAsk, useAskSettings, useSetAskSettings, type AskExperience, type AskExtensions, type AskSurface, type AskVisibility, type InitiationAskSettings } from '@/api/ask';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -11,7 +11,7 @@ const TIERS = ['deterministic', 'local_model'] as const;
 type Tier = (typeof TIERS)[number];
 const asTier = (v: string | undefined): Tier => (v === 'local_model' ? 'local_model' : 'deterministic');
 
-type Draft = { enabled: boolean; tier: Tier; audit_all: boolean; confirm_query: boolean; max_question_chars: number; daily_questions_per_user: number; require_citations: boolean; answer_language: 'auto' | 'ar' | 'en'; extensions: AskExtensions; experience: AskExperience };
+type Draft = { enabled: boolean; tier: Tier; audit_all: boolean; confirm_query: boolean; max_question_chars: number; daily_questions_per_user: number; require_citations: boolean; answer_language: 'auto' | 'ar' | 'en'; extensions: AskExtensions; experience: AskExperience; initiation: InitiationAskSettings };
 
 /**
  * Settings > Screens > Ask (N-140 stage A, migration 3210, contract 0.15.3210): the guarded setting `ask.features`, off by
@@ -21,7 +21,8 @@ type Draft = { enabled: boolean; tier: Tier; audit_all: boolean; confirm_query: 
  * (multi-step, compare, report, convert, glossary, save/share, research) are off by default.
  */
 export function AskSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
   const toast = useToast();
   const q = useAskSettings();
   const set = useSetAskSettings();
@@ -45,10 +46,11 @@ export function AskSettings() {
     answer_language: s.answer_language ?? 'auto',
     extensions: normalizeAskExtensions((s as { extensions?: AskExtensions }).extensions),
     experience: normalizeAskExperience((s as { experience?: AskExperience }).experience),
+    initiation: normalizeInitiationAsk((s as { initiation?: InitiationAskSettings }).initiation),
   };
   const can = s.can_edit;
   const changed =
-    cur.enabled !== s.enabled || cur.tier !== asTier(s.tier) || cur.audit_all !== s.audit_all || cur.confirm_query !== s.confirm_query || JSON.stringify(cur.extensions) !== JSON.stringify(normalizeAskExtensions((s as { extensions?: AskExtensions }).extensions)) || JSON.stringify(cur.experience) !== JSON.stringify(normalizeAskExperience((s as { experience?: AskExperience }).experience)) || cur.max_question_chars !== (s.max_question_chars ?? 2000) || cur.daily_questions_per_user !== (s.daily_questions_per_user ?? 100) || cur.require_citations !== (s.require_citations !== false) || cur.answer_language !== (s.answer_language ?? 'auto');
+    cur.enabled !== s.enabled || cur.tier !== asTier(s.tier) || cur.audit_all !== s.audit_all || cur.confirm_query !== s.confirm_query || JSON.stringify(cur.extensions) !== JSON.stringify(normalizeAskExtensions((s as { extensions?: AskExtensions }).extensions)) || JSON.stringify(cur.experience) !== JSON.stringify(normalizeAskExperience((s as { experience?: AskExperience }).experience)) || cur.max_question_chars !== (s.max_question_chars ?? 2000) || cur.daily_questions_per_user !== (s.daily_questions_per_user ?? 100) || cur.require_citations !== (s.require_citations !== false) || cur.answer_language !== (s.answer_language ?? 'auto') || JSON.stringify(cur.initiation) !== JSON.stringify(normalizeInitiationAsk((s as { initiation?: InitiationAskSettings }).initiation));
   const body = (reason: string) => ({
     enabled: cur.enabled,
     tier: cur.tier,
@@ -60,6 +62,7 @@ export function AskSettings() {
     daily_questions_per_user: cur.daily_questions_per_user,
     require_citations: cur.require_citations,
     answer_language: cur.answer_language,
+    initiation: cur.initiation,
     reason,
   });
   return (
@@ -131,6 +134,56 @@ export function AskSettings() {
           <input type="checkbox" disabled={!can} data-testid="ask-settings-ext-research-external" checked={cur.extensions.research.allow_external}
             onChange={(e) => setDraft({ ...cur, extensions: { ...cur.extensions, research: { ...cur.extensions.research, allow_external: e.target.checked } } })} />
           {t('ask.ext_research_external')}
+        </label>
+      </fieldset>
+      <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="ask-settings-initiation">
+        <legend className="px-1 text-sm font-semibold">{ar ? 'مساعد تأسيس المشروع' : 'Project-initiation assistant'}</legend>
+        <p className="text-xs text-mute">{ar
+          ? 'مقترحات مسودة فقط في كل موضوع تأسيس؛ لا إدخال رسمي إلا باعتماد مخول وعبر مالك السجل. مطفأ افتراضياً.'
+          : 'Draft proposals only in every initiation topic; official entry only on authorised approval, through the record owner. Off by default.'}</p>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="ask-settings-initiation-enabled" checked={cur.initiation.enabled}
+            onChange={(e) => setDraft({ ...cur, initiation: { ...cur.initiation, enabled: e.target.checked } })} />
+          {ar ? 'مفعّل' : 'Enabled'}
+        </label>
+        <div className="flex flex-wrap gap-3">
+          {INITIATION_TOPICS.map((topic) => (
+            <label key={topic} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" disabled={!can} data-testid={`ask-settings-initiation-topic-${topic}`}
+                checked={cur.initiation.topics_enabled.includes(topic)}
+                onChange={(e) => setDraft({ ...cur, initiation: { ...cur.initiation,
+                  topics_enabled: e.target.checked
+                    ? [...cur.initiation.topics_enabled, topic]
+                    : cur.initiation.topics_enabled.filter((x) => x !== topic) } })} />
+              {topic}
+            </label>
+          ))}
+        </div>
+        {(['require_evidence', 'require_diff_preview', 'separate_copied_inferred', 'review_required',
+          'idempotency_required', 'undo_before_approval', 'audit_enabled'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" disabled={!can} data-testid={`ask-settings-initiation-${k}`} checked={cur.initiation[k]}
+              onChange={(e) => setDraft({ ...cur, initiation: { ...cur.initiation, [k]: e.target.checked } })} />
+            {k}
+          </label>
+        ))}
+        <label className="block text-sm">{ar ? 'أدوار الاعتماد (بفواصل)' : 'Approver roles (comma)'}
+          <input className="input block" disabled={!can} data-testid="ask-settings-initiation-approvers"
+            value={cur.initiation.approver_roles.join(',')}
+            onChange={(e) => setDraft({ ...cur, initiation: { ...cur.initiation,
+              approver_roles: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) } })} />
+        </label>
+        <label className="block text-sm">{ar ? 'أدوار المراجعة (بفواصل)' : 'Reviewer roles (comma)'}
+          <input className="input block" disabled={!can} data-testid="ask-settings-initiation-reviewers"
+            value={cur.initiation.reviewer_roles.join(',')}
+            onChange={(e) => setDraft({ ...cur, initiation: { ...cur.initiation,
+              reviewer_roles: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) } })} />
+        </label>
+        <label className="block text-sm">{ar ? 'الحد الأقصى للمقترحات' : 'Max proposals'}
+          <input type="number" className="input block" disabled={!can} data-testid="ask-settings-initiation-max"
+            value={cur.initiation.max_proposals}
+            onChange={(e) => setDraft({ ...cur, initiation: { ...cur.initiation,
+              max_proposals: Math.min(500, Math.max(1, Number(e.target.value) || 50)) } })} />
         </label>
       </fieldset>
       <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="ask-settings-experience">

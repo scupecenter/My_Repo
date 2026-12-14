@@ -134,6 +134,64 @@ export function normalizeAskExperience(raw: Partial<AskExperience> | undefined):
   };
 }
 
+/** Project-initiation assistant settings (ask.features.initiation, 12114):
+ *  off by default, no topic offered until enabled. Draft proposals only;
+ *  approval alone lets the record owner make the official entry. */
+export const INITIATION_TOPICS = [
+  'business_case', 'document', 'plan', 'task', 'milestone', 'workflow',
+  'wbs', 'sequence', 'risk', 'resource', 'quality', 'communications',
+] as const;
+export type InitiationTopic = (typeof INITIATION_TOPICS)[number];
+export interface InitiationAskSettings {
+  enabled: boolean; topics_enabled: InitiationTopic[];
+  require_evidence: boolean; require_diff_preview: boolean;
+  separate_copied_inferred: boolean; review_required: boolean;
+  approver_roles: string[]; reviewer_roles: string[];
+  idempotency_required: boolean; undo_before_approval: boolean;
+  audit_enabled: boolean; max_proposals: number;
+}
+export const INITIATION_ASK_DEFAULTS: InitiationAskSettings = {
+  enabled: false, topics_enabled: [], require_evidence: true,
+  require_diff_preview: true, separate_copied_inferred: true,
+  review_required: true, approver_roles: ['pmo'], reviewer_roles: ['pmo'],
+  idempotency_required: true, undo_before_approval: true, audit_enabled: true,
+  max_proposals: 50,
+};
+export function normalizeInitiationAsk(raw: Partial<InitiationAskSettings> | undefined): InitiationAskSettings {
+  const g = raw ?? {};
+  const roles = (v: string[] | undefined, d: string[]) =>
+    Array.isArray(v) && v.length ? v.filter((x) => typeof x === 'string') : d;
+  return {
+    enabled: g.enabled === true,
+    topics_enabled: Array.isArray(g.topics_enabled)
+      ? g.topics_enabled.filter((t): t is InitiationTopic => INITIATION_TOPICS.includes(t)) : [],
+    require_evidence: g.require_evidence !== false,
+    require_diff_preview: g.require_diff_preview !== false,
+    separate_copied_inferred: g.separate_copied_inferred !== false,
+    review_required: g.review_required !== false,
+    approver_roles: roles(g.approver_roles, INITIATION_ASK_DEFAULTS.approver_roles),
+    reviewer_roles: roles(g.reviewer_roles, INITIATION_ASK_DEFAULTS.reviewer_roles),
+    idempotency_required: g.idempotency_required !== false,
+    undo_before_approval: g.undo_before_approval !== false,
+    audit_enabled: g.audit_enabled !== false,
+    max_proposals: typeof g.max_proposals === 'number'
+      ? Math.min(500, Math.max(1, Math.trunc(g.max_proposals))) : INITIATION_ASK_DEFAULTS.max_proposals,
+  };
+}
+export interface InitiationProposalResult {
+  ok: boolean; duplicate: boolean; next_status: string; mode: 'draft_only';
+  official: boolean;
+  official_entry: { via: 'record_owner'; owner_module: string; proposal_id: string } | null;
+  problems: string[];
+  preview: { diff: unknown[]; copied_claims: unknown[]; inferred_claims: unknown[];
+    sources: unknown[]; evidence: unknown[] };
+}
+export function useInitiationProposal() {
+  return useMutation<InitiationProposalResult, ApiError, Record<string, unknown>>({
+    mutationFn: (body) => api.post('/ask/initiation-proposal', { body }),
+  });
+}
+
 /** The visible context envelope (QAL-03): grants nothing; the server re-checks scope. */
 export interface AskContext {
   surface?: string;
