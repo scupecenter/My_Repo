@@ -157,6 +157,7 @@ registry/tree mismatches all fail).
 | 9941 | ai_config_union | main |
 | 9942 | data_quality_trends_registry | main |
 | 9943 | report_calendar_registry_guard | main |
+| 9944 | report_governance_registry_guard | main |
 | 9949 | offline_conflict_inbox | main |
 | 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |

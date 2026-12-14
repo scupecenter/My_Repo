@@ -467,5 +467,5 @@ BEGIN
 END $$;
 
 -- Central settings registry (9639): reports.governance is declared in
--- 9943_report_governance_registry_guard, because 11711 sorts before 9639 in lexical
+-- 9944_report_governance_registry_guard, because 11711 sorts before 9639 in lexical
 -- migration order and settings_registry does not exist yet when this file runs.

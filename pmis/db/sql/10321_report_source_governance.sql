@@ -489,7 +489,7 @@ VALUES ('report_source_governance_applied', 'workflow', NULL,
         'C1-14: source index governance (freshness, quality, certified reports, lineage) — migration 10321.');
 
 -- Central settings registry (9639): reports.source_index is declared in
--- 9943_report_governance_registry_guard, because 10321 sorts before 9639 in lexical
+-- 9944_report_governance_registry_guard, because 10321 sorts before 9639 in lexical
 -- migration order and settings_registry does not exist yet when this file runs.
 
 -- Mail kind catalogue: the two kinds this migration writes join mail_kind_catalogue() (1070 pattern).
