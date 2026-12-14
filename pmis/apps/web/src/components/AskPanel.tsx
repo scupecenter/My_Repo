@@ -54,13 +54,22 @@ export function AskButton() {
   const connect = useConnectAskFeatures();
   const [open, setOpen] = useState(false);
   const [context, setContext] = useState<AskContext | null>(null);
+  const [seed, setSeed] = useState<{ question: string; nonce: number } | null>(null);
+  const seedNonce = useRef(0);
   const [tab, setTab] = useState<'ask' | 'conversations'>('ask');
   const experience = normalizeAskExperience(
     (features.data as { experience?: Parameters<typeof normalizeAskExperience>[0] } | undefined)?.experience,
   );
   useEffect(() => {
     const h = (e: Event) => {
-      setContext((e as CustomEvent<AskContext>).detail ?? null);
+      const detail = (e as CustomEvent<AskContext>).detail ?? {};
+      const { question, ...ctx } = detail;
+      setContext(ctx);
+      // A seeded question (confirmed voice command) remounts the experience so it is asked once;
+      // an open without one clears any old seed, and switching to conversations or closing
+      // consumes it, so returning to Ask never re-sends the old question.
+      setSeed(question?.trim() ? { question: question.trim(), nonce: ++seedNonce.current } : null);
+      if (question?.trim()) setTab('ask');
       setOpen(true);
     };
     window.addEventListener('ask:open', h);
@@ -68,7 +77,7 @@ export function AskButton() {
   }, []);
   useEffect(() => {
     if (!open) return;
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSeed(null); setOpen(false); } };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [open ]);
@@ -88,7 +97,7 @@ export function AskButton() {
           aria-label={t('ask.title')}
           aria-expanded={open}
           title={`${t('ask.title')} (Ctrl+Shift+K)`}
-          onClick={() => { setContext(null); setOpen((v) => !v); }}
+          onClick={() => { setContext(null); setSeed(null); setOpen((v) => !v); }}
         >
           <Sparkles size={16} aria-hidden />{t('ask.title')}
           <kbd className="mono px-1 text-xs">Ctrl⇧K</kbd>
@@ -102,7 +111,7 @@ export function AskButton() {
           data-testid="ask-fab"
           aria-label={t('ask.title')}
           aria-expanded={open}
-          onClick={() => { setContext(null); setOpen(true); }}
+          onClick={() => { setContext(null); setSeed(null); setOpen(true); }}
         >
           <Sparkles size={16} aria-hidden />{t('ask.title')}
         </button>
@@ -121,17 +130,17 @@ export function AskButton() {
             <h2 className="me-auto flex items-center gap-2 text-sm font-bold">
               <Sparkles size={16} aria-hidden />{t('ask.title')}
             </h2>
-            <Link className="btn btn-sm" data-testid="ask-open-page" to="/ask" onClick={() => setOpen(false)}>
+            <Link className="btn btn-sm" data-testid="ask-open-page" to="/ask" onClick={() => { setSeed(null); setOpen(false); }}>
               {t('ask.open_page')}
             </Link>
-            <button type="button" className="btn btn-sm min-h-11 min-w-11" data-testid="ask-panel-close" aria-label={t('ask.close')} onClick={() => setOpen(false)}>
+            <button type="button" className="btn btn-sm min-h-11 min-w-11" data-testid="ask-panel-close" aria-label={t('ask.close')} onClick={() => { setSeed(null); setOpen(false); }}>
               <X size={14} aria-hidden />
             </button>
           </div>
           {experience.connect && connect.data?.enabled === true && (
             <div className="mb-2 flex gap-2" role="tablist" aria-label={t('ask.title')}>
               <button type="button" role="tab" aria-selected={tab === 'ask'} className="btn btn-sm min-h-11" data-testid="ask-tab-experience" onClick={() => setTab('ask')}>{t('ask.title')}</button>
-              <button type="button" role="tab" aria-selected={tab === 'conversations'} className="btn btn-sm min-h-11" data-testid="ask-tab-conversations" onClick={() => setTab('conversations')}>{t('ask.conversations')}</button>
+              <button type="button" role="tab" aria-selected={tab === 'conversations'} className="btn btn-sm min-h-11" data-testid="ask-tab-conversations" onClick={() => { setSeed(null); setTab('conversations'); }}>{t('ask.conversations')}</button>
             </div>
           )}
           {tab === 'conversations' && experience.connect && connect.data?.enabled === true ? (
@@ -139,7 +148,7 @@ export function AskButton() {
               <AskPanel />
             </div>
           ) : (
-            <AskExperience context={context} compact />
+            <AskExperience key={seed ? `seed-${seed.nonce}` : 'panel'} context={context} initialQuestion={seed?.question} compact />
           )}
         </div>
       )}
