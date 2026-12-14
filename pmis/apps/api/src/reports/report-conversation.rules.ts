@@ -160,7 +160,7 @@ export function applyConversationTurn(current: CustomDefinition, messageRaw: str
   if (has(s, ['clear filters', 'remove filters', 'امسح الفلاتر', 'احذف الفلاتر'])) { def.filters = []; changes.push('filters:clear'); }
   if (has(s, ['count only', 'record count', 'عدد السجلات فقط', 'العدد فقط'])) {
     def.aggregations = [{ column: 'count', fn: 'count' }]; changes.push('aggregation:count');
-  } else if (has(s, ['sum ', 'total of', 'مجموع', 'اجمع'])) {
+  } else if (has(s, ['sum ', 'total of', 'مجموع', 'اجمع']) || s === 'sum') {
     const code = Object.keys(COLUMN_WORDS).find((c) => has(s, COLUMN_WORDS[c]!));
     if (code) { def.aggregations = [{ column: code, fn: 'sum' }]; changes.push(`aggregation:sum:${code}`); }
     else clarifications.push(clarification('metric'));
