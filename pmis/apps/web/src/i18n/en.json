@@ -15882,6 +15882,11 @@
     "chat_private_note": "Private to you. Nothing is posted to this chat unless you share it.",
     "share": "Share in chat",
     "share_confirm": "Confirm share",
-    "share_confirm_note": "This exact answer, with its citations, will be posted to this chat:"
+    "share_confirm_note": "This exact answer, with its citations, will be posted to this chat:",
+    "title": "Ask",
+    "placeholder": "Ask a question…",
+    "send": "Ask",
+    "waiting": "Waiting for the answer…",
+    "no_access": "Ask is not available for you here."
   }
 }
