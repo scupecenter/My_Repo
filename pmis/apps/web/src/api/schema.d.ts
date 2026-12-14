@@ -27136,9 +27136,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/voice-notes/{id}
-    "/voice-notes/{id}
-    "/voice-notes/{id}
+    "/voice-notes/{id}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The audio of a note
+         * @description 0.15.2520. Streams the stored audio; answers a single Range request (206) so a phone can seek. Follows the read scope of the record.
+         */
+        get: operations["getVoiceNoteAudio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes/{id}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Type or clear the transcript of a note
+         * @description 0.15.2520. A person types it; nothing is sent to any service. Needs the edit right in the region of the record and the transcript option on. Empty or null clears it.
+         */
+        put: operations["setVoiceNoteTranscript"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a note (hide it)
+         * @description 0.15.2520. The author, or admin.settings. The audio stays in the store; it is hidden. Audited with the reason.
+         */
+        post: operations["withdrawVoiceNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/voice-notes/purge": {
         parameters: {
             query?: never;
