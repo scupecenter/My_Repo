@@ -2,7 +2,7 @@
 // shape the real API gives over a small fixed sample (the grouping, totals and chart are computed the same way the server does).
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { AdvancedSettings, PackRun, ReportCompare, ReportDesign, ReportDesignInput, ReportLibrary, ReportPack, ReportRun } from '@/api/reports';
+import type { AdvancedSettings, PackRun, ReportCompare, ReportCustomSettings, ReportDesign, ReportDesignInput, ReportLibrary, ReportPack, ReportRun } from '@/api/reports';
 import { guard, problem } from './handlers';
 
 const B = API_BASE;
