@@ -120,16 +120,6 @@ describe('the call doors', () => {
     // One direct call as a user runs in its own transaction: beginAs signs the context for that transaction only,
     // and a refused call aborts its transaction, so the calls cannot share one. The transaction commits, so the
     // audit row of the successful call is there for the calls page below.
-      try {
-        await beginAs(db, userId);
-        const r = await db.query(sql, params);
-        await db.query('COMMIT');
-        return r;
-      } catch (e) {
-        await db.query('ROLLBACK').catch(() => undefined);
-        throw e;
-      }
-    };
     await put(admin, { ...OFF, reason: REASON }, etag(await read(admin)));
     // beginAs signs for one transaction: the context and every door call it covers share that transaction,
     // and a refused call rolls back to its savepoint so the transaction can continue.
