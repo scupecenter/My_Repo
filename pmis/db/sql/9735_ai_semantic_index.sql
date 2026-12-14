@@ -153,6 +153,13 @@ VALUES ('ai.semantic', '{"sources": {"documents": false, "messages": false, "mai
         'AI semantic index (9735): the per-source ingestion doors (each off on its own) and the chunking knobs. Changed only through admin_set_ai_semantic.', now())
 ON CONFLICT (key) DO NOTHING;
 
+-- The ai.semantic key declared in the central registry (9639, 9669 pattern), so the completeness check stays empty.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('ai.semantic', 'ai', 'object', '{"sources": {"documents": false, "messages": false, "mail": false, "calendar": false, "dashboards": false}, "embedding_dim": 1536, "chunk_chars": 1200, "chunk_overlap": 120, "max_candidates": 20, "min_score": 0, "emergency_stop": false}'::jsonb, 'admin_set_ai_semantic', '/settings/ai', 'AI semantic index (migration 9735): the per-source ingestion doors (each off on its own) and the chunking knobs.',
+   'settings registry ai semantic (9735): key seeded by 9735, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["sources","embedding_dim","chunk_chars","chunk_overlap","max_candidates","min_score","emergency_stop"]}'::jsonb, '{"control":"json","section":"ai","label_en":"AI semantic index","label_ar":"الفهرس الدلالي للذكاء الاصطناعي","order":101}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"api","route":"/settings/ai/semantic","en":"AI semantic settings","ar":"إعدادات الفهرس الدلالي"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
 DROP TRIGGER IF EXISTS b_settings_ai_semantic ON settings;
 DROP TRIGGER IF EXISTS b_settings_ai_semantic_update ON settings;
 DROP TRIGGER IF EXISTS b_settings_ai_semantic_delete ON settings;
@@ -393,10 +400,16 @@ GRANT SELECT, DELETE ON public.ai_semantic_chunks, public.ai_semantic_state TO p
 DO $$
 DECLARE f text; app_roles text;
 BEGIN
-  FOR f IN SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN
+  FOR f IN SELECT proname || '(' || pg_get_function_identity_arguments(oid) || ')' FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN
     ('ai_semantic_cfg','admin_set_ai_semantic','ai_semantic_search','ai_semantic_upsert','ai_semantic_forget','ai_semantic_indexed_ids','ai_semantic_status','ai_semantic_mark') LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
   END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.ai_semantic_cfg(), public.admin_set_ai_semantic(jsonb, text, integer), public.ai_semantic_search(vector, text[], integer), public.ai_semantic_status(), public.ai_semantic_upsert(jsonb), public.ai_semantic_forget(text, text), public.ai_semantic_indexed_ids(text), public.ai_semantic_mark(text, text, integer, timestamptz) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.ai_state(), public.ai_cfg(), public.admin_set_ai_config(jsonb, text, integer) TO pmis_app;
+  END IF;
   -- One dual REVOKE naming both app roles that exist (sham_app, pmis_app).
   SELECT string_agg(rolname, ', ' ORDER BY rolname) INTO app_roles
     FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');

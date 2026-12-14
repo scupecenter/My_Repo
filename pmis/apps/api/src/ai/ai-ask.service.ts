@@ -310,6 +310,6 @@ export class AiAskService {
 
   /** Deletes the caller's own session (no reason; personal working data). */
   async deleteSession(id: string): Promise<void> {
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT ai_ask_session_delete(${id}::uuid)`);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_ask_session_delete(${id}::uuid)`);
   }
 }

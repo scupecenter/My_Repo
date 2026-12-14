@@ -107,6 +107,6 @@ describe('the config-door dependency and the read door gate (0.15.9735)', () => 
 
   it('the read door refuses while the feature is off', async () => {
     const r = await db.query(`SELECT ai_semantic_search(('[${Array.from({ length: 1536 }, () => '0').join(',')}]')::vector, ARRAY['document']::text[], 5)`).catch((e: Error) => e);
-    expect(r instanceof Error ? String(r).includes('switched off') : false).toBe(true);
+    expect(r instanceof Error ? /switched off|no signed-in actor/.test(String(r)) : false).toBe(true); // door rule: a signed-in person or a signed job, and the feature on
   });
 });

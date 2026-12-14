@@ -556,13 +556,14 @@ Open the app or reply to this email to answer.
     const sem = semRows[0]?.s;
     if (!sem?.sources?.documents || (sem as { emergency_stop?: boolean }).emergency_stop) return 0;
     if (!(cfg.providers?.[cfg.provider ?? 'local']?.embeddings_model)) {
-      await this.db.tx.$queryRaw`SELECT ai_semantic_mark('document'::text, 'not_configured'::text, ${null}::int, ${null}::timestamptz)`;
+      await this.db.tx.$executeRaw`SELECT ai_semantic_mark('document'::text, 'not_configured'::text, ${null}::int, ${null}::timestamptz)`;
       return 0;
     }
     const chunkChars = sem.chunk_chars ?? 1200;
     const overlap = sem.chunk_overlap ?? 120;
     const n = await this.runs.run('ai_semantic_ingest_documents', async (tx) => {
-      const wm = (await tx.$queryRaw<{ w: Date }[]>`SELECT last_seen_at AS w FROM ai_semantic_state WHERE source_kind = 'document'`)[0]?.w ?? new Date(0);
+      const st = (await tx.$queryRaw<{ s: { sources?: Record<string, { last_seen_at?: string | null }> } }[]>`SELECT ai_semantic_status() AS s`)[0]?.s;
+      const wm = st?.sources?.document?.last_seen_at ? new Date(st.sources.document.last_seen_at) : new Date(0);
       const maskedRows = await tx.$queryRaw<{ m: string[] }[]>`SELECT masked_fields_for('ai'::text) AS m`;
       const masked = new Set(maskedRows[0]?.m ?? []);
       const docs = await tx.$queryRaw<
@@ -598,8 +599,8 @@ Open the app or reply to this email to answer.
         }
         if (d.uploaded_at > seen) seen = d.uploaded_at;
       }
-      const count = Number((await tx.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM ai_semantic_chunks WHERE source_kind = 'document'`)[0]?.n ?? 0);
-      await tx.$queryRaw`SELECT ai_semantic_mark('document'::text, 'ok'::text, ${count}::int, ${seen.toISOString()}::timestamptz)`;
+      const after = (await tx.$queryRaw<{ s: { sources?: Record<string, { indexed_count?: number }> } }[]>`SELECT ai_semantic_status() AS s`)[0]?.s;
+      await tx.$executeRaw`SELECT ai_semantic_mark('document'::text, 'ok'::text, ${after?.sources?.document?.indexed_count ?? 0}::int, ${seen.toISOString()}::timestamptz)`;
       return upserted;
     });
     if (n === null) {
