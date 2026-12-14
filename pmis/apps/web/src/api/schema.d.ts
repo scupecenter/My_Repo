@@ -47523,6 +47523,9 @@ export interface components {
             independent_reviewer?: boolean;
             effectiveness_days?: number;
             recheck_required?: boolean;
+            overdue_escalation_days?: number;
+            recurrence_escalation_count?: number;
+            ai_draft_enabled?: boolean;
         };
         UiContractLifecycle: {
             /** @description The contract lifecycle module switch (default true). */

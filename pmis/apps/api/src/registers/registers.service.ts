@@ -1331,8 +1331,8 @@ export class RegistersService {
     if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for an initiation AI draft.');
     const capa = await this.qualityCapa();
     try {
-      const draft = buildInitiationQualityAiDraft({ ...(body as never), proposed_by: auth.user.id,
-        settings: { ai_draft_enabled: capa.ai_draft_enabled === true } });
+      const draft = buildInitiationQualityAiDraft({ ...body, proposed_by: auth.user.id,
+        settings: { ai_draft_enabled: capa.ai_draft_enabled === true } } as never);
       return { preview_only: true, writes: false, draft,
         review_roles: ['quality', 'senior_user', 'senior_supplier', 'assurance'],
         approve_roles: ['executive_sponsor', 'steering_board', 'senior_user', 'acceptance'],
