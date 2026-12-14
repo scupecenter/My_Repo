@@ -27183,7 +27183,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-}
     "/ai/ask/convert": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         get?: never;
