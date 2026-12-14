@@ -7,15 +7,16 @@ DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.ai_write_cfg()'::regprocedure);
-  IF position('"ops"' IN def) = 0 THEN
+  IF position('"ops"' IN def) = 0 AND position('''ops'', ''{' IN def) = 0 THEN
     IF position('''qc'', ''{' IN def) > 0 THEN def := replace(def, '''qc'', ''{', '''ops'', ''{"enabled": false, "mode": "simulate_only", "max_records": 100, "history_days": 30}''::jsonb, ''qc'', ''{');
+    ELSIF position('"qc": {' IN def) > 0 THEN def := replace(def, '"qc": {', '"ops": {"enabled": false, "mode": "simulate_only", "max_records": 100, "history_days": 30}, "qc": {');
     ELSE RAISE EXCEPTION 'ai qc/ops migration: anchor not found';
     END IF;
     EXECUTE def;
   END IF;
   def := pg_get_functiondef('public.admin_set_ai_write_config(jsonb,text,integer)'::regprocedure);
   IF position('''ops''))' IN def) = 0 THEN
-    IF position('''anomaly'', ''qc''))' IN def) > 0 THEN def := replace(def, '''anomaly'', ''qc''))', '''anomaly'', ''qc'', ''ops''))');
+    IF position('''require_reason'', ''qc''))' IN def) > 0 THEN def := replace(def, '''require_reason'', ''qc''))', '''require_reason'', ''qc'', ''ops''))');
     ELSE RAISE EXCEPTION 'ai qc/ops migration: anchor not found';
     END IF;
     EXECUTE def;
@@ -33,7 +34,7 @@ BEGIN
     EXECUTE def;
   END IF;
   def := pg_get_functiondef('public.admin_set_ai_write_config(jsonb,text,integer)'::regprocedure);
-  IF position('p_body ? ''ops''' IN def) = 0 THEN
+  IF position('''ops'', cur -> ''ops''' IN def) = 0 THEN
     IF position('  cur := public.ai_write_cfg();' IN def) > 0 THEN def := replace(def, '  cur := public.ai_write_cfg();', '  cur := public.ai_write_cfg();
   IF NOT p_body ? ''ops'' THEN p_body := p_body || jsonb_build_object(''ops'', cur -> ''ops''); END IF;');
     ELSE RAISE EXCEPTION 'ai qc/ops migration: anchor not found';

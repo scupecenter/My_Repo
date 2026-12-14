@@ -7,8 +7,8 @@ DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.ai_write_cfg()'::regprocedure);
-  IF position('"qc"' IN def) = 0 THEN
-    IF position('"second_approver": false, "emergency_stop": false}' IN def) > 0 THEN def := replace(def, '"second_approver": false, "emergency_stop": false}', '"second_approver": false, "emergency_stop": false, "qc": {"enabled": false, "evidence_required": true, "quarantine_on_blocker": true, "anomaly_z": 3.5, "max_age_hours": null, "required_fields": [], "duplicate_keys": []}}');
+  IF position('"qc"' IN def) = 0 AND position('''qc'', ''{' IN def) = 0 THEN
+    IF position('"require_reason": false}' IN def) > 0 THEN def := replace(def, '"require_reason": false}', '"require_reason": false, "qc": {"enabled": false, "evidence_required": true, "quarantine_on_blocker": true, "anomaly_z": 3.5, "max_age_hours": null, "required_fields": [], "duplicate_keys": []}}');
     ELSIF position('''anomaly'', ''{"enabled": true' IN def) > 0 THEN def := replace(def, '''anomaly'', ''{"enabled": true', '''qc'', ''{"enabled": false, "evidence_required": true, "quarantine_on_blocker": true, "anomaly_z": 3.5, "max_age_hours": null, "required_fields": [], "duplicate_keys": []}''::jsonb, ''anomaly'', ''{"enabled": true');
     ELSE RAISE EXCEPTION 'ai qc/ops migration: anchor not found';
     END IF;
@@ -16,8 +16,7 @@ BEGIN
   END IF;
   def := pg_get_functiondef('public.admin_set_ai_write_config(jsonb,text,integer)'::regprocedure);
   IF position('''qc''))' IN def) = 0 THEN
-    IF position('''second_approver'', ''emergency_stop'', ''anomaly''))' IN def) > 0 THEN def := replace(def, '''second_approver'', ''emergency_stop'', ''anomaly''))', '''second_approver'', ''emergency_stop'', ''anomaly'', ''qc''))');
-    ELSIF position('''second_approver'', ''emergency_stop''))' IN def) > 0 THEN def := replace(def, '''second_approver'', ''emergency_stop''))', '''second_approver'', ''emergency_stop'', ''qc''))');
+    IF position('''maker_checker_scopes'', ''require_reason''))' IN def) > 0 THEN def := replace(def, '''maker_checker_scopes'', ''require_reason''))', '''maker_checker_scopes'', ''require_reason'', ''qc''))');
     ELSE RAISE EXCEPTION 'ai qc/ops migration: anchor not found';
     END IF;
     EXECUTE def;
@@ -35,7 +34,7 @@ BEGIN
     EXECUTE def;
   END IF;
   def := pg_get_functiondef('public.admin_set_ai_write_config(jsonb,text,integer)'::regprocedure);
-  IF position('p_body ? ''qc''' IN def) = 0 THEN
+  IF position('''qc'', cur -> ''qc''' IN def) = 0 THEN
     IF position('  cur := public.ai_write_cfg();' IN def) > 0 THEN def := replace(def, '  cur := public.ai_write_cfg();', '  cur := public.ai_write_cfg();
   IF NOT p_body ? ''qc'' THEN p_body := p_body || jsonb_build_object(''qc'', cur -> ''qc''); END IF;');
     ELSE RAISE EXCEPTION 'ai qc/ops migration: anchor not found';
