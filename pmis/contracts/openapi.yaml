@@ -5,6 +5,8 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9939 (2026-12-14): Ask complete (migration 9939, mirror `db/sql/9939_ask_complete.sql`; Master 8447-8653, carrier #1986). Additive. One Ask experience clearly present on every suitable surface (header button and anchored panel, command palette Ctrl/Cmd+K, Ctrl/Cmd+Shift+K direct, contextual bar on Connect/reports/records/tables/centres, one mobile entry with bottom sheet), governed by the single ask.features settings set including per-surface experience visibility (all on by default once Ask is on). POST /ask accepts a visible context envelope (surface/screen/entity/selection/filters/period/locale), multi-turn history and state, and returns one answer bundle: narrative, table, chart, query/operation plan, preview, quick actions, follow-ups, context, state, and clarification options when the question is ambiguous (nothing executes before clarification). Writing (draft/rewrite/summarize/translate, always a human-reviewed draft) and voice (editable transcript in, read-aloud out) are extensions off by default; answer feedback is audited. The one integration point stays AskService.answerQuestion/answerConnectThread behind the one AiInterface; no parallel answer path and no second Ask settings set. Ask itself stays off by default.
+    - 0.15.11620 (2026-12-13, migration 11620, mirror `db/sql/11620_pmo_gate_assurance.sql`): gate assurance register (independent assurer, separation of duties, expiry), unified decision register for gate/waiver/reprioritization/investment decisions with rationale and evidence links, gate analytics and evidence-pack completeness; off-by-default `pmo.gate_assurance` settings. No new path.
+    - 0.15.9795 (2026-12-11): PMO-03, stage gates + decision rights + maturity ladder (migration 9795, mirror `db/sql/9795_pmo_stage_gates.sql`; spec `docs/spec/pmo-stage-gates.md`). Additive. Five seeded gates (idea, business case, plan, execution, closure) with entry and exit evidence; one documented decision (`go`, `kill`, `hold`, `recycle`) per gate moves a project or a site, and the latest decision per gate is the state. Decision rights read the live PMO type setting `pmo.type` (starts controlling; the editor is PMO-13): System Admins always decide; a gate with an attached quorum policy is decided by its voters through the existing quorum engine (area `pmo_stage_gate`); under Strategic the portfolio gates stay with System Admins; under Supportive the linked goal owner decides, or a settings admin, and exit evidence is guidance; under Controlling a settings admin approves, compliance evidence is mandatory and a passed gate is locked; under Directive a settings admin decides and manages directly and may hold or recycle a passed gate to reopen it. Quorum votes are scoped to the gate (`quorum_subject_id`), and a recorded decision is delivered through the unified notification engine to the System Admins, the linked goal owner and the attached quorum voters, except the decider. Decisions may link an existing goal (OKRs, 4245) and the state carries its health. Maturity ladder 1-5 with an editable target (default 3). `GET /pmo/stage-gates/settings` and `PUT /pmo/stage-gates/settings/maturity` (settings edit, reason, step-up, If-Match, audited `pmo_maturity_update`), `POST /pmo/stage-gates/definitions`, `GET /pmo/stage-gates/state`, `POST/GET /pmo/stage-gates/decisions`, `GET /pmo/stage-gates/decision-rights`, `GET /pmo/stage-gates/maturity`, `POST /pmo/stage-gates/maturity/assessments`. No new permission key, role or grant.
     - 0.15.9612 (2026-12-12): PMO-02, demand intake, weighted scoring, funding decisions and funding scenarios (migration 9612, mirror `db/sql/9612_pmo_demand_intake_scoring.sql`). Additive. Tables `pmo_demands`, `pmo_demand_scores`, `pmo_funding_scenarios` (RLS, no policy; SECURITY DEFINER doors, owner pmis_definer). Any signed-in user submits a project demand for a site (`POST /pmo-demands`, code `PMO-D-0001` and up) and withdraws an own demand while submitted or scored; the full list needs `admin.settings` view, `mine=1` lists the caller's own. Scoring and deciding are System Admin doors (step-up, reason, If-Match, audited): one score of 0 to 5 per criterion in force, weights from settings adding to 100, the weighted total stored with the weight in force; accept needs a score and funding within the requested amount and the cumulative funding ceiling when one is set, the requester never decides an own demand, and the requester is notified. Funding scenarios are named what-if levels whose allocation is computed on read (accepted = committed, then scored demands in total-score order until the level runs out; a scenario never moves money). Settings `GET`/`PUT /settings/pmo-demand` (key `pmo.demand`: scoring criteria and weights, funding ceiling). CG-07: the PMO type is read live from the `pmo.type` setting (PMO-13) whenever that row exists and a save carrying a different type is refused; the type gates nothing, every feature and setting stays available under every type. Accepting a demand creates no project here: the demand links an existing site, and the project object with the demand-to-project conversion belongs to the foundation and pipeline bundles.
     - 0.15.9938 (2026-12-13): the engine settings keys registered in the central registry (migration 9938, mirror `db/sql/9938_engine_settings_registry.sql`). Additive, no new path. The fourteen `system_values_catalogue()` keys of engine package H (`search_engine.enabled`, `search_engine.fuzzy_enabled`, `search_engine.max_results`, `search_engine.min_query_length`, `scoring_engine.enabled`, `scoring_engine.min_coverage_pct`, `scoring_engine.history_retention_days`, `contract_engine.enabled`, `contract_engine.strict_unknown_fields`, `label_engine.enabled`, `label_engine.require_arabic`, `attachment_engine.enabled`, `attachment_engine.quarantine_until_scan`, `attachment_engine.default_retention_days`) are declared once in `settings_registry` with their exact catalogue defaults and limits, global scope, owner door `admin_save_system_values`, their System Values screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty; every engine master switch is off by default and the two catalogue-on sub-switches keep their catalogue default. The two object keys seeded by migration 10970 (`label_engine.drafts`, `scoring_engine.schema_generation`, both off) and the two complete-settings constants (`search.unified_completion`, `platform.integration_test_matrix`, both off with their code defaults) are declared the same way through `admin_save_setting` in the Settings Registry screen; the last two stay inert because no stored value is read yet. No default changes; admin-set values are untouched. No permission, role or grant change.
     - 0.15.9687 (2026-12-13, migration 9687, mirror `db/sql/9687_pmo_settings_registry_keys.sql`): the two PMO settings keys (`pmo.settings`, `pmo.telecom_metrics`) declared in the central settings registry with their complete seed defaults, owner doors, PMO screens and consumers, so the completeness check stays empty; and the programme-consistency check in `pmo_project_save` runs as dynamic SQL only when the programme tables exist, so creating a project no longer fails before they land. Additive, no new path. No default changes; admin-set values are untouched.
@@ -762,6 +764,8 @@ tags:
     description: Responsibility Matrix.
   - name: workflow
     description: Versioned workflow definition and site migration (ADR 0010).
+  - name: pmo
+    description: PMO stage gates, decision rights and the maturity ladder (PMO-03, migration 9795).
   - name: audit
     description: Read-only Audit Log (ADR 0006). Append-only hash chain; `GET /audit-log/integrity` verifies it.
   - name: mailbox
@@ -5568,6 +5572,187 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  # ------------------------------------------------------------------ PMO stage gates (PMO-03, 9795)
+  /pmo/stage-gates/settings:
+    get:
+      tags: [pmo]
+      operationId: getStageGateSettings
+      summary: Stage gates settings — PMO type, maturity target, gates, ladder (0.15.9795)
+      description: Every signed-in user with the dashboard view may read it. `type` is the live PMO type setting (read-only here; the editor is PMO-13). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/settings/maturity:
+    put:
+      tags: [pmo]
+      operationId: setStageGateMaturity
+      summary: Set the maturity target level (reason, step-up, If-Match, audited) (0.15.9795)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Audited `pmo_maturity_update`.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StageGateSettingsMaturityInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo/stage-gates/definitions:
+    post:
+      tags: [pmo]
+      operationId: saveStageGateDefinition
+      summary: Save a stage gate definition (0.15.9795)
+      description: A System Admin, or a delegate of `settings` edit. The gate key is stable; a gate with a quorum policy must name a policy of area `pmo_stage_gate`. Spec `docs/spec/pmo-stage-gates.md`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StageGateDefinitionInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateDefinition'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/state:
+    get:
+      tags: [pmo]
+      operationId: getStageGateState
+      summary: The gate state of a project or a site (0.15.9795)
+      description: Dashboard view. Status is `in_flight`, `held`, `killed` or `complete`; the current gate is the first gate without a `go`. Linked goals carry their health.
+      parameters:
+      - {name: subject_kind, in: query, required: true, schema: {type: string, enum: [project, site]}}
+      - {name: subject_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/decisions:
+    get:
+      tags: [pmo]
+      operationId: listStageGateDecisions
+      summary: List the gate decisions of a project or a site (0.15.9795)
+      description: Dashboard view. Append-only log, oldest first.
+      parameters:
+      - {name: subject_kind, in: query, required: true, schema: {type: string, enum: [project, site]}}
+      - {name: subject_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The decisions.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/StageGateDecision'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [pmo]
+      operationId: saveStageGateDecision
+      summary: Record a documented gate decision (0.15.9795)
+      description: Any signed-in user may attempt it; the SQL door refuses callers without the decision right for the live PMO type (403 `action_forbidden`). A `go` needs the previous gate passed and the exit evidence; a gate with an attached quorum policy needs the quorum `approved` for a `go` and `rejected` for a `kill`. Decisions are append-only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StageGateDecisionInput'}
+      responses:
+        '200':
+          description: Recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateDecisionResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/decision-rights:
+    get:
+      tags: [pmo]
+      operationId: getStageGateDecisionRights
+      summary: Who may decide a gate under the live PMO type (0.15.9795)
+      description: Dashboard view. The rule in words, the quorum policy and its eligible voters when one is attached, and whether the caller may decide.
+      parameters:
+      - {name: gate_key, in: query, required: true, schema: {type: string}}
+      - {name: subject_kind, in: query, required: true, schema: {type: string, enum: [project, site]}}
+      - {name: subject_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: goal_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: amount, in: query, required: false, schema: {type: number, minimum: 0}, description: 'Amount judged against the financial delegation band by can_approve.'}
+      - {name: currency, in: query, required: false, schema: {type: string, pattern: '^[A-Z]{3}$'}}
+      responses:
+        '200':
+          description: The decision rights.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateDecisionRights'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/maturity:
+    get:
+      tags: [pmo]
+      operationId: getStageGateMaturity
+      summary: The maturity of a project or a site against the target (0.15.9795)
+      description: Dashboard view. The current level is the latest assessment; the target is the `pmo.maturity` setting.
+      parameters:
+      - {name: subject_kind, in: query, required: true, schema: {type: string, enum: [project, site]}}
+      - {name: subject_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The maturity.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateMaturity'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/maturity/assessments:
+    post:
+      tags: [pmo]
+      operationId: assessStageGateMaturity
+      summary: Assess the maturity of a project or a site (0.15.9795)
+      description: A System Admin, or a delegate of `settings` edit. Level 1 to 5 with a note (3+ characters). Audited `pmo_maturity_assess`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StageGateMaturityAssessmentInput'}
+      responses:
+        '200':
+          description: Assessed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateMaturity'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/connect-presence:
     get:
       tags: [settings]
@@ -38346,6 +38531,211 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    StageGateEvidenceItem:
+      type: object
+      required: [key, label_en]
+      properties:
+        key: {type: string}
+        label_en: {type: string}
+        label_ar: {type: [string, 'null']}
+    StageGateDefinition:
+      type: object
+      description: 0.15.9795. One stage gate (migration 9795).
+      required: [gate_key, sequence, name_en, name_ar, portfolio_gate, entry_evidence, exit_evidence, is_active]
+      properties:
+        gate_key: {type: string}
+        sequence: {type: integer}
+        name_en: {type: string}
+        name_ar: {type: string}
+        portfolio_gate: {type: boolean}
+        entry_evidence: {type: array, items: {$ref: '#/components/schemas/StageGateEvidenceItem'}}
+        exit_evidence: {type: array, items: {$ref: '#/components/schemas/StageGateEvidenceItem'}}
+        quorum_policy_id: {type: [string, 'null'], format: uuid}
+        is_active: {type: boolean}
+        updated_at: {type: [string, 'null'], format: date-time}
+    StageGateDefinitionInput:
+      type: object
+      required: [gate_key, sequence, name_en, name_ar, entry_evidence, exit_evidence]
+      properties:
+        gate_key: {type: string}
+        sequence: {type: integer, minimum: 1, maximum: 100}
+        name_en: {type: string}
+        name_ar: {type: string}
+        portfolio_gate: {type: boolean}
+        entry_evidence: {type: array, items: {$ref: '#/components/schemas/StageGateEvidenceItem'}}
+        exit_evidence: {type: array, items: {$ref: '#/components/schemas/StageGateEvidenceItem'}}
+        quorum_policy_id: {type: [string, 'null'], format: uuid}
+        is_active: {type: boolean}
+        reason: {type: string}
+    StageGateSettings:
+      type: object
+      description: 0.15.9795. Stage gates settings (migration 9795).
+      required: [type, maturity_target_level, version, can_edit, definitions, levels]
+      properties:
+        type: {type: [string, 'null'], description: 'Read-only PMO type from #3865; null until it merges.'}
+        maturity_target_level: {type: integer, minimum: 1, maximum: 5}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+        version: {type: integer}
+        can_edit: {type: boolean}
+        definitions: {type: array, items: {$ref: '#/components/schemas/StageGateDefinition'}}
+        levels: {type: array, items: {$ref: '#/components/schemas/StageGateMaturityLevel'}}
+    StageGateSettingsMaturityInput:
+      type: object
+      required: [target_level, reason]
+      properties:
+        target_level: {type: integer, minimum: 1, maximum: 5}
+        reason: {type: string}
+    StageGateDecision:
+      type: object
+      description: 0.15.9795. One documented gate decision (migration 9795).
+      required: [id, gate_key, subject_kind, subject_id, round, decision, decided_at, note, evidence]
+      properties:
+        id: {type: string, format: uuid}
+        gate_key: {type: string}
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        round: {type: integer}
+        decision: {type: string, enum: [go, kill, hold, recycle]}
+        goal_id: {type: [string, 'null'], format: uuid}
+        decided_by: {type: [string, 'null'], format: uuid}
+        decided_by_name: {type: [string, 'null']}
+        decided_at: {type: string, format: date-time}
+        note: {type: string}
+        evidence: {type: object, additionalProperties: true}
+        quorum_evaluation: {type: [object, 'null'], additionalProperties: true}
+        created_at: {type: [string, 'null'], format: date-time}
+    StageGateDecisionInput:
+      type: object
+      required: [gate_key, subject_kind, subject_id, decision, note]
+      properties:
+        gate_key: {type: string}
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        decision: {type: string, enum: [go, kill, hold, recycle]}
+        goal_id: {type: [string, 'null'], format: uuid}
+        note: {type: string}
+        evidence: {type: object, additionalProperties: true}
+        amount: {type: [number, 'null'], minimum: 0, description: 'Judged against the delegation band; a claimed delegation_role above the caller derived role is refused.'}
+        currency: {type: [string, 'null'], pattern: '^[A-Z]{3}$'}
+        delegation_role: {type: [string, 'null'], enum: [project_manager, programme_manager, pmo, portfolio_board, null]}
+    StageGateCanApprove:
+      type: object
+      description: can_approve through the PMO type door (routing by live type + delegation band); basis unavailable_until_3865 and can_approve null while that carrier is unmerged.
+      properties:
+        basis: {type: string, enum: [live, unavailable_until_3865]}
+        mode: {type: string, enum: [quorum, role]}
+        type: {type: [string, 'null']}
+        actor_role: {type: string}
+        claimed_role: {type: [string, 'null']}
+        band_role: {type: string}
+        can_approve: {type: [boolean, 'null']}
+        required_role: {type: [string, 'null']}
+        compliance_mandatory: {type: boolean}
+        direct_management: {type: boolean}
+        fallback_used: {type: boolean}
+        second_approver_required: {type: boolean}
+        reason_code: {type: string}
+        delegation: {type: object, additionalProperties: true}
+    StageGateDecisionResult:
+      type: object
+      required: [decision, state]
+      properties:
+        decision: {$ref: '#/components/schemas/StageGateDecision'}
+        state: {$ref: '#/components/schemas/StageGateState'}
+        quorum_evaluation: {type: [object, 'null'], additionalProperties: true}
+        can_approve: {$ref: '#/components/schemas/StageGateCanApprove'}
+    StageGateDecisionRights:
+      type: object
+      description: 0.15.9795. Who may decide a gate under the live PMO type (migration 9795).
+      required: [gate_key, subject_kind, subject_id, type, mode, rule_en, rule_ar, can_decide]
+      properties:
+        gate_key: {type: string}
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        goal_id: {type: [string, 'null'], format: uuid}
+        type: {type: [string, 'null'], description: 'Read-only PMO type from #3865; null until it merges.'}
+        mode: {type: string, enum: [quorum, role]}
+        quorum_policy_id: {type: [string, 'null'], format: uuid}
+        quorum_subject_id: {type: string, format: uuid, description: 'The gate-scoped subject votes are cast against (subject_type and area pmo_stage_gate), so an approval earned at one gate never carries to another gate.'}
+        eligible_user_ids: {type: array, items: {type: string, format: uuid}}
+        rule_en: {type: string}
+        rule_ar: {type: string}
+        can_decide: {type: boolean}
+        can_approve: {$ref: '#/components/schemas/StageGateCanApprove'}
+    StageGateState:
+      type: object
+      description: 0.15.9795. The gate state of a project or a site (migration 9795).
+      required: [subject_kind, subject_id, type, status, gates, decisions, goals, maturity]
+      properties:
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        type: {type: [string, 'null'], description: 'Read-only PMO type from #3865; null until it merges.'}
+        status: {type: string, enum: [in_flight, held, killed, complete]}
+        current_gate_key: {type: [string, 'null']}
+        gates: {type: array, items: {$ref: '#/components/schemas/StageGateStateGate'}}
+        decisions: {type: array, items: {$ref: '#/components/schemas/StageGateDecision'}}
+        goals: {type: array, items: {type: object, additionalProperties: true}}
+        maturity: {$ref: '#/components/schemas/StageGateMaturity'}
+    StageGateStateGate:
+      type: object
+      description: 0.15.9795. One gate inside a gate state (migration 9795).
+      required: [gate_key, sequence, name_en, name_ar, portfolio_gate, entry_evidence, exit_evidence, is_active, next_round]
+      properties:
+        gate_key: {type: string}
+        sequence: {type: integer}
+        name_en: {type: string}
+        name_ar: {type: string}
+        portfolio_gate: {type: boolean}
+        entry_evidence: {type: array, items: {$ref: '#/components/schemas/StageGateEvidenceItem'}}
+        exit_evidence: {type: array, items: {$ref: '#/components/schemas/StageGateEvidenceItem'}}
+        quorum_policy_id: {type: [string, 'null'], format: uuid}
+        is_active: {type: boolean}
+        latest_decision: {oneOf: [{$ref: '#/components/schemas/StageGateDecision'}, {type: 'null'}]}
+        quorum_subject_id: {type: string, format: uuid, description: 'The gate-scoped quorum subject for this gate of this subject.'}
+        next_round: {type: integer}
+    StageGateMaturityLevel:
+      type: object
+      description: 0.15.9795. One rung of the maturity ladder (migration 9795).
+      required: [level, name_en, name_ar, criteria]
+      properties:
+        level: {type: integer, minimum: 1, maximum: 5}
+        name_en: {type: string}
+        name_ar: {type: string}
+        criteria: {type: object, additionalProperties: true}
+    StageGateMaturity:
+      type: object
+      description: 0.15.9795. The maturity of a project or a site against the target (migration 9795).
+      required: [subject_kind, subject_id, target_level, levels, assessments]
+      properties:
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        current_level: {type: [integer, 'null']}
+        target_level: {type: integer, minimum: 1, maximum: 5}
+        levels: {type: array, items: {$ref: '#/components/schemas/StageGateMaturityLevel'}}
+        assessments: {type: array, items: {$ref: '#/components/schemas/StageGateMaturityAssessment'}}
+    StageGateMaturityAssessment:
+      type: object
+      description: 0.15.9795. One maturity assessment (migration 9795).
+      required: [id, level, assessed_at, note, evidence]
+      properties:
+        id: {type: string, format: uuid}
+        level: {type: integer, minimum: 1, maximum: 5}
+        assessed_by: {type: [string, 'null'], format: uuid}
+        assessed_by_name: {type: [string, 'null']}
+        assessed_at: {type: string, format: date-time}
+        note: {type: string}
+        evidence: {type: object, additionalProperties: true}
+        created_at: {type: [string, 'null'], format: date-time}
+    StageGateMaturityAssessmentInput:
+      type: object
+      required: [subject_kind, subject_id, level, note]
+      properties:
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        level: {type: integer, minimum: 1, maximum: 5}
+        note: {type: string}
+        evidence: {type: object, additionalProperties: true}
     EntityKind:
       type: object
       required: [kind, name_en, name_ar, module_key, has_related, is_active, sort_order, version, href_template]
