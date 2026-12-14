@@ -180,3 +180,50 @@ describe('justified change request', () => {
     expect(decided.sends).toBe(false);
   });
 });
+
+describe('live apply plan (existing doors only)', () => {
+  const base = {
+    actorId: 'ccb-chair', grants: ['approvals.approve'], change,
+    hasBaselineVersion: true, settings: CHANGE_AUTOMATION_DEFAULTS,
+  };
+  it('approved change writes decision, supersede, refreeze and notices; not undoable', () => {
+    const plan = planInitiationApply({
+      ...base, proposedByAi: false, decision: 'approved', releaseCommunicationIds: [],
+    });
+    expect(plan.writes).toContain('change-decision');
+    expect(plan.writes).toContain('supersede-configuration-items');
+    expect(plan.writes).toContain('baseline-refreeze');
+    expect(plan.writes).toContain('notify-stakeholders');
+    expect(plan.undoable).toBe(false);
+    expect(plan.draftOnly).toBe(false);
+  });
+  it('AI proposal applies as drafts only: decision and release refused', () => {
+    const plan = planInitiationApply({
+      ...base, proposedByAi: true, decision: null, releaseCommunicationIds: [],
+    });
+    expect(plan.draftOnly).toBe(true);
+    expect(plan.writes).not.toContain('change-decision');
+    expect(plan.undoable).toBe(true);
+    expect(() => planInitiationApply({
+      ...base, proposedByAi: true, decision: 'approved', releaseCommunicationIds: [],
+    })).toThrow(/draft only/);
+    expect(() => planInitiationApply({
+      ...base, proposedByAi: true, decision: null, releaseCommunicationIds: ['cm-1'],
+    })).toThrow(/draft only/);
+  });
+  it('release and decision need a real approve grant; requester never decides', () => {
+    expect(() => planInitiationApply({
+      ...base, grants: [], proposedByAi: false, decision: null,
+      releaseCommunicationIds: ['cm-1'],
+    })).toThrow(/approvals\.approve/);
+    expect(() => planInitiationApply({
+      ...base, actorId: 'pm-1', proposedByAi: false, decision: 'approved',
+      releaseCommunicationIds: [],
+    })).toThrow(/never decides/);
+    const released = planInitiationApply({
+      ...base, proposedByAi: false, decision: null, releaseCommunicationIds: ['cm-1'],
+    });
+    expect(released.writes).toContain('release-communications');
+    expect(released.writes).toContain('notify-stakeholders');
+  });
+});
