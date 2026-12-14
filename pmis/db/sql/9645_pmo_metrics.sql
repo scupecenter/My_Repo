@@ -120,6 +120,7 @@ DECLARE actor uuid := public.app_actor();
 DECLARE ref date := coalesce(p_ref_date, public.cal_today());
 DECLARE scope_portfolio uuid;
 DECLARE visible uuid[];
+DECLARE excluded jsonb;
 DECLARE h text;
 DECLARE vals jsonb := '{}'::jsonb;
 DECLARE k text; v numeric;
@@ -137,9 +138,21 @@ BEGIN
     END IF;
     visible := (SELECT array_agg(pp.project_id) FROM public.pmo_portfolio_projects pp WHERE pp.portfolio_id = scope_portfolio);
   ELSE
-    visible := public.pmo_member_project_ids(actor);
+    visible := public.pmo_member_project_ids(actor)
+      || coalesce((SELECT array_agg(pm.project_id) FROM public.project_members pm
+                    WHERE pm.user_id = actor), '{}'::uuid[]);
   END IF;
   visible := coalesce(visible, '{}'::uuid[]);
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'id', p.id, 'code', p.code, 'status', p.status,
+      'reason', 'not_activated:' || p.status) ORDER BY p.code), '[]'::jsonb)
+    INTO excluded
+    FROM public.projects p
+   WHERE p.id = ANY (visible)
+     AND NOT (coalesce(p.status, '') = 'active' AND coalesce(p.is_active, false));
+  visible := (SELECT coalesce(array_agg(p.id), '{}'::uuid[]) FROM public.projects p
+               WHERE p.id = ANY (visible)
+                 AND coalesce(p.status, '') = 'active' AND coalesce(p.is_active, false));
   h := md5(coalesce(array_to_string(visible, ','), '') || '|' || ref::text);
   FOR k, v IN
     SELECT 'project_count', (SELECT count(*)::numeric FROM public.projects p WHERE p.id = ANY (visible))
@@ -157,7 +170,7 @@ BEGIN
     ON CONFLICT (scope_key, metric_key, ref_date) DO UPDATE SET value = EXCLUDED.value, inputs_hash = EXCLUDED.inputs_hash, computed_at = now(), computed_by = EXCLUDED.computed_by, portfolio_id = EXCLUDED.portfolio_id, contributor = EXCLUDED.contributor, definition_version = EXCLUDED.definition_version, status = 'available', unavailable_reason = NULL;
     vals := vals || jsonb_build_object(k, v);
   END LOOP;
-  RETURN jsonb_build_object('scope_key', p_scope_key, 'ref_date', ref, 'computed_at', now(), 'inputs_hash', h, 'metrics', vals);
+  RETURN jsonb_build_object('scope_key', p_scope_key, 'ref_date', ref, 'computed_at', now(), 'inputs_hash', h, 'metrics', vals, 'definition_version', public.pmo_metric_definition_version(), 'excluded_projects', excluded);
 END $$;
 
 -- The read path of #3874 (GET /pmo-reports/metrics/:key/value): one stored value with its ref_date and computation time.
