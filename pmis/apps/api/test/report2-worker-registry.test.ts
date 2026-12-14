@@ -17,7 +17,7 @@ const seed1662 = readFileSync(join(root, 'db', 'sql', '1662_ai_retention.sql'), 
 const seed4297 = readFileSync(join(root, 'db', 'sql', '4297_automation_flows.sql'), 'utf8');
 
 const seeded = (sql: string): string[] => {
-  const block = /INSERT INTO job_registry \(code, label_en, label_ar, cadence\) VALUES([\s\S]*?)ON CONFLICT/.exec(sql)?.[1] ?? '';
+  const block = /INSERT INTO job_registry \(code, label_en, label_ar, cadence(?:, is_active)?\) VALUES([\s\S]*?)ON CONFLICT/.exec(sql)?.[1] ?? '';
   return [...block.matchAll(/\('([a-z][a-z0-9_]*)', '/g)].map((m) => m[1] as string);
 };
 

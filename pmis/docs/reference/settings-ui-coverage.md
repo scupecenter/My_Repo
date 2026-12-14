@@ -97,6 +97,8 @@ Label undo: ticking or unticking a label in `LabelPicker` toasts what happened w
 
 - `ApiPerfSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
 
+- `ApprovalEngineSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
+
 - `ClientErrorSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
 
 - `SystemHealth.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).

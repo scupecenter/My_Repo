@@ -5,6 +5,7 @@ import { api, type ApiError } from '@/api/client';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 interface Stage { area: string; register_key: string | null; seq: number; name_en: string; name_ar: string; rule: 'any_one' | 'all_members' | 'quorum'; is_active: boolean }
 interface Sod { enabled: boolean; registers: string[]; apply_to_admins: boolean; break_glass_allowed: boolean }
@@ -27,6 +28,7 @@ export function ApprovalEngineSettings() {
   });
   const [draft, setDraft] = useState<{ enabled: boolean; escalate_workdays: number; stages: Stage[]; sod: Sod } | null>(null);
   const [open, setOpen] = useState(false);
+  useUnsavedGuard({ scope: 'inline', dirty: draft !== null, label: t('approvalEngineSet.title') });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="approval-engine-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="approval-engine-loading" />;
   const v = draft ?? { enabled: q.data.enabled, escalate_workdays: q.data.escalate_workdays ?? 3, stages: q.data.stages, sod: q.data.separation_of_duties };

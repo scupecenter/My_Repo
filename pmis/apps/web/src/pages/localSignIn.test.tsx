@@ -523,7 +523,7 @@ describe('hybrid mode list', () => {
       'POST /ai/design48/foundation/tick', 'PUT /ai/design48/foundation/settings', 'GET /ai/design48/plc-external9/records',
       'GET /ai/design48/plc-external9/settings', 'GET /ai/design48/plc-external9/settings/export', 'GET /ai/design48/plc-external9/surface',
       'POST /ai/design48/plc-external9/records', 'POST /ai/design48/plc-external9/records/:id/transition', 'POST /ai/design48/plc-external9/run',
-      'POST /ai/design48/plc-external9/settings/rollback', 'POST /ai/design48/plc-external9/tick', 'PUT /ai/design48/plc-external9/settings',
+      'POST /ai/design48/plc-external9/settings/rollback', 'POST /ai/design48/plc-external9/tick', 'PUT /ai/design48/plc-external9/settings', 'GET /ai/design48/automation/records', 'GET /ai/design48/automation/settings', 'GET /ai/design48/automation/settings/export', 'GET /ai/design48/automation/surface', 'POST /ai/design48/automation/records', 'POST /ai/design48/automation/records/:id/transition', 'POST /ai/design48/automation/run', 'POST /ai/design48/automation/settings/rollback', 'POST /ai/design48/automation/tick', 'PUT /ai/design48/automation/settings', 
       'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot',
       'PATCH /settings/login-page/background/:slot', 'GET /settings/signin-block', 'PUT /settings/signin-block',
       'GET /settings/signin-block/public', 'GET /settings/capacity-plan', 'PUT /settings/capacity-plan',

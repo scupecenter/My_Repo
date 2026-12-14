@@ -753,11 +753,12 @@ INSERT INTO job_registry (code, label_en, label_ar, cadence, is_active) VALUES
   ('task_due', 'Task due reminders', 'تذكير بموعد استحقاق المهام', 'hourly', true),
   ('pmo_ticks', 'PMO ticks', 'نبضات مكتب إدارة المشاريع', 'daily', false),
   ('client_setup_overdue', 'Client setup checklist overdue', 'تأخر خطوات إعداد العميل', 'daily', true),
-  ('pmo_report_schedules', 'PMO scheduled reports', 'تقارير مكتب إدارة المشاريع المجدولة', 'hourly', false),
   ('ext_sync', 'External system sync (ERP)', 'مزامنة النظام الخارجي', 'hourly', false),
   ('jira_sync', 'Jira sync', 'مزامنة Jira', 'hourly', false),
   ('approval_escalation', 'Approval escalation', 'تصعيد الاعتمادات المنتظرة', 'hourly', false)
 ON CONFLICT (code) DO NOTHING;
+-- pmo_report_schedules is seeded by 9649 (default ON); the approval/PMO loops register OFF by default (P0-5), so switch it off here without re-seeding it.
+UPDATE job_registry SET is_active = false WHERE code = 'pmo_report_schedules';
 
 DO $$
 DECLARE f text;
