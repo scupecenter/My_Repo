@@ -54,8 +54,8 @@ GRANT SELECT, INSERT, UPDATE ON integration_deliveries TO pmis_definer;
 GRANT SELECT, UPDATE ON integration_deliveries TO pmis_reset_owner;
 REVOKE ALL ON integration_deliveries FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_deliveries FROM sham_app'; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_deliveries FROM pmis_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_deliveries FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_deliveries FROM sham_app'; END IF;
 END $$;
 
 -- link_changed rows: a change of an ERP-relevant catalogue rule is an event of its own (item: link_changed).
@@ -79,6 +79,17 @@ DROP TRIGGER IF EXISTS integration_link_trg ON public.register_links;
 CREATE TRIGGER integration_link_trg AFTER INSERT OR UPDATE OR DELETE ON public.register_links
   FOR EACH ROW EXECUTE FUNCTION public.integration_link_track();
 
+-- The hash of one masked value (mask_mode 'hash'): the SHA-256 hex digest of the value's canonical text
+-- (the bare string for a string, the JSON text otherwise), so the receiver can correlate records without
+-- seeing the value. pgcrypto is on main since 0068. Deterministic: the same value always hashes the same.
+CREATE OR REPLACE FUNCTION public.integration_mask_hash(p_value jsonb) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT encode(digest(convert_to(
+    CASE WHEN p_value IS NULL THEN ''
+         WHEN jsonb_typeof(p_value) = 'string' THEN p_value #>> '{}'
+         ELSE p_value::text END, 'UTF8'), 'sha256'), 'hex')
+$$;
+
 -- The full-payload envelope of one outbox row for one link: record (or tombstone), masked, translated, versioned.
 CREATE OR REPLACE FUNCTION public.integration_outbound_build(p_link uuid, p_outbox_id bigint, p_delivery uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -94,9 +105,19 @@ BEGIN
     IF NOT FOUND THEN SELECT * INTO rec FROM public.register_records WHERE id = o.record_id; END IF;
     IF FOUND THEN
       data := rec.data;
-      -- Masking (top-level codes and dotted paths of the data object).
+      -- Masking (top-level codes and dotted paths of the data object). drop (default): the masked value is
+      -- removed. hash: the masked value is replaced by its SHA-256 hex digest (integration_mask_hash), so the
+      -- receiver can correlate without seeing the value; a missing field stays missing.
       FOR m IN SELECT jsonb_array_elements_text(l.mask_list) LOOP
-        IF position('.' IN m) > 0 THEN data := data #- string_to_array(m, '.'); ELSE data := data - m; END IF;
+        IF coalesce(l.mask_mode, 'drop') = 'hash' THEN
+          IF position('.' IN m) > 0 THEN
+            IF data #> string_to_array(m, '.') IS NOT NULL THEN
+              data := jsonb_set(data, string_to_array(m, '.'), to_jsonb(public.integration_mask_hash(data #> string_to_array(m, '.'))));
+            END IF;
+          ELSIF data ? m THEN
+            data := jsonb_set(data, ARRAY[m], to_jsonb(public.integration_mask_hash(data -> m)));
+          END IF;
+        ELSIF position('.' IN m) > 0 THEN data := data #- string_to_array(m, '.'); ELSE data := data - m; END IF;
       END LOOP;
       -- Value maps, outbound direction (system value to the external value).
       FOR f IN SELECT jsonb_object_keys(data) LOOP
@@ -119,9 +140,9 @@ DECLARE o public.integration_outbox%ROWTYPE; l public.integration_links%ROWTYPE;
 BEGIN
   SELECT * INTO o FROM public.integration_outbox WHERE id = p_outbox_id;
   IF NOT FOUND THEN RETURN 0; END IF;
-  FOR l IN SELECT * FROM public.integration_links
-    WHERE enabled AND archived_at IS NULL AND mode = 'live'
-      AND (o.register_key IS NULL OR l.registers ? o.register_key) LOOP
+  FOR l IN SELECT * FROM public.integration_links lk
+    WHERE lk.enabled AND lk.archived_at IS NULL AND lk.mode = 'live'
+      AND (o.register_key IS NULL OR lk.registers ? o.register_key) LOOP
     did := gen_random_uuid();
     INSERT INTO public.integration_deliveries (id, link_id, outbox_id, register_key, record_id, op, payload, contract)
     VALUES (did, l.id, o.id, o.register_key, o.record_id, o.op,
@@ -211,7 +232,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['integration_link_track()', 'integration_outbound_build(uuid,bigint,uuid)', 'integration_outbound_fanout(bigint)',
+  FOREACH f IN ARRAY ARRAY['integration_mask_hash(jsonb)', 'integration_link_track()', 'integration_outbound_build(uuid,bigint,uuid)', 'integration_outbound_fanout(bigint)',
     'integration_outbound_claim(integer)', 'integration_outbound_mark(uuid,boolean,integer,text)', 'integration_deadletter_json(uuid,integer)',
     'admin_integration_requeue(uuid,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);

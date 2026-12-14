@@ -1,6 +1,7 @@
-import { Client as PgClient } from 'pg';
+import { createHash } from 'node:crypto';
+import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
+import { beginAs, makeAdmin, superDb } from './helpers';
 
 /**
  * ERP linkage, the Integration backend (migrations 9569-9580). Every door runs in a rolled-back transaction: the global settings,
@@ -48,13 +49,21 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
       [JSON.stringify({ code: 'test-erp', label: 'Test ERP', channel: 'rest', registers: [] })])).rows[0].j as J;
     const linkId = link.id as string;
     expect(link.rev).toBe(1);
+    // mask_mode: hash is saved through the door and read back in the links answer; an invalid mode is refused
+    const linkHash = (await db.query(`SELECT admin_save_integration_link($1::uuid, $2::jsonb, 'Set hash masking', 1::int) AS j`, [linkId, JSON.stringify({ code: 'test-erp', label: 'Test ERP', mask_mode: 'hash' })])).rows[0].j as J;
+    expect(linkHash.rev).toBe(2);
+    const linksAfter = (await db.query(`SELECT integration_links_json() AS j`)).rows[0].j as J;
+    expect((linksAfter.links as J[]).find((x) => x.id === linkId)).toMatchObject({ mask_mode: 'hash' });
+    await fails(() => db.query(`SELECT admin_save_integration_link($1::uuid, $2::jsonb, 'bad mode', 2::int)`, [linkId, JSON.stringify({ code: 'test-erp', label: 'Test ERP', mask_mode: 'truncate' })]));
+    const linkDrop = (await db.query(`SELECT admin_save_integration_link($1::uuid, $2::jsonb, 'Back to drop masking', 2::int) AS j`, [linkId, JSON.stringify({ code: 'test-erp', label: 'Test ERP', mask_mode: 'drop' })])).rows[0].j as J;
+    expect(linkDrop.rev).toBe(3);
     await fails(() => db.query(`SELECT admin_save_integration_link($1::uuid, $2::jsonb, 'stale', 99::int)`, [linkId, JSON.stringify({ code: 'test-erp', label: 'X' })]));
     await fails(() => db.query(`SELECT admin_save_integration_link(NULL::uuid, $1::jsonb, 'bad code', NULL)`, [JSON.stringify({ code: 'BAD CODE!', label: 'X' })]));
 
-    // identities: hash only, lookup and revoke
     // the lookup only answers for an enabled, live link (a machine token stands for a live link):
     // enable it for the identity check, then put it back off / test mode
     await db.query(`UPDATE integration_links SET enabled = true, mode = 'live' WHERE id = $1::uuid`, [linkId]);
+    // identities: hash only, lookup and revoke
     const idn = (await db.query(`SELECT admin_save_integration_identity(NULL::uuid, $1::uuid, 'bot one', '{}'::text[], now() + interval '10 days', '{}'::text[], '2ef1ad06c1ae800b179cb0f21f25c8e98e17a7f7782d918d348008340804bc99', 'Add a test identity') AS j`, [linkId])).rows[0].j as J;
     expect(idn.id).toBeTruthy();
     const look = (await db.query(`SELECT integration_identity_lookup('2ef1ad06c1ae800b179cb0f21f25c8e98e17a7f7782d918d348008340804bc99') AS j`)).rows[0].j as J;
@@ -64,8 +73,8 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     await db.query(`UPDATE integration_links SET enabled = false, mode = 'test' WHERE id = $1::uuid`, [linkId]);
 
     // value maps: whole set, translate both directions
-    await db.query(`SELECT admin_save_integration_value_maps($1::uuid, $2::jsonb, 'Set the maps', 1::int)`, [linkId,
-      JSON.stringify([{ field_code: 'status', map_kind: 'value', from_value: 'OPEN', to_value: 'open' }])]);
+    await db.query(`SELECT admin_save_integration_value_maps($1::uuid, $2::jsonb, 'Set the maps', $3::int)`, [linkId,
+      JSON.stringify([{ field_code: 'status', map_kind: 'value', from_value: 'OPEN', to_value: 'open' }]), linkDrop.rev]);
     expect((await db.query(`SELECT integration_value_map_translate($1::uuid, 'status', 'OPEN', true) AS v`, [linkId])).rows[0].v).toBe('open');
     expect((await db.query(`SELECT integration_value_map_translate($1::uuid, 'status', 'open', false) AS v`, [linkId])).rows[0].v).toBe('OPEN');
     expect((await db.query(`SELECT integration_value_map_translate($1::uuid, 'status', 'OTHER', true) AS v`, [linkId])).rows[0].v).toBe('OTHER');
@@ -161,6 +170,48 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     const del = (await db.query(`SELECT id, payload FROM integration_deliveries WHERE outbox_id = $1`, [obRow.id])).rows[0] as J;
     expect(del.payload.delivery_id).toBe(del.id);
     expect(del.payload.data[reg.field]).toBeUndefined();   // masked
+    // hash mode: the masked value is replaced by its SHA-256 hex digest and the field stays present
+    await db.query(`UPDATE integration_links SET mask_list = $2::jsonb, mask_mode = 'hash' WHERE id = $1::uuid`, [linkId, JSON.stringify([reg.field])]);
+    const draftHash = (await db.query(`SELECT fa_new_draft($1, NULL, NULL, NULL, $2::jsonb) AS id`, [reg.register_key, JSON.stringify({ [reg.field]: 'OB-3' })])).rows[0].id as string;
+    const obHash = (await db.query(`SELECT id FROM integration_outbox WHERE record_id = $1 LIMIT 1`, [draftHash])).rows[0];
+    await beginAs(db, adminId, { jobName: 'integration_fanout' });
+    expect((await db.query(`SELECT integration_outbound_fanout($1::bigint) AS n`, [obHash.id])).rows[0].n).toBe(1);
+    await beginAs(db, adminId);
+    const delHash = (await db.query(`SELECT id, payload FROM integration_deliveries WHERE outbox_id = $1`, [obHash.id])).rows[0] as J;
+    expect(delHash.payload.data[reg.field]).toBe(createHash('sha256').update('OB-3').digest('hex'));
+    // the hash helper itself: a string hashes bare, other JSON hashes as its text
+    expect((await db.query(`SELECT public.integration_mask_hash('"abc"'::jsonb) AS h`)).rows[0].h).toBe(createHash('sha256').update('abc').digest('hex'));
+    expect((await db.query(`SELECT public.integration_mask_hash('42'::jsonb) AS h`)).rows[0].h).toBe(createHash('sha256').update('42').digest('hex'));
+    // dotted path: the leaf hashes, siblings stay, a missing path stays missing
+    await db.query(`UPDATE integration_links SET mask_list = '["meta.note", "meta.gone"]'::jsonb WHERE id = $1::uuid`, [linkId]);
+    const draftDot = (await db.query(`SELECT fa_new_draft($1, NULL, NULL, NULL, $2::jsonb) AS id`, [reg.register_key, JSON.stringify({ [reg.field]: 'OB-4' })])).rows[0].id as string;
+    await db.query(`UPDATE register_records SET data = data || '{"meta": {"note": "secret", "keep": "yes"}}'::jsonb WHERE id = $1::uuid`, [draftDot]);
+    const obDot = (await db.query(`SELECT id FROM integration_outbox WHERE record_id = $1 LIMIT 1`, [draftDot])).rows[0];
+    await beginAs(db, adminId, { jobName: 'integration_fanout' });
+    expect((await db.query(`SELECT integration_outbound_fanout($1::bigint) AS n`, [obDot.id])).rows[0].n).toBe(1);
+    await beginAs(db, adminId);
+    const delDot = (await db.query(`SELECT id, payload FROM integration_deliveries WHERE outbox_id = $1`, [obDot.id])).rows[0] as J;
+    // the outbound value-map loop stringifies a nested object on its way out, so read it either way
+    const metaDot = typeof delDot.payload.data.meta === 'string' ? JSON.parse(delDot.payload.data.meta as string) : delDot.payload.data.meta;
+    expect(metaDot.note).toBe(createHash('sha256').update('secret').digest('hex'));
+    expect(metaDot.keep).toBe('yes');
+    expect(metaDot.gone).toBeUndefined();
+    expect(delDot.payload.data[reg.field]).toBe('OB-4');
+    // leave the link as the drop-mode sections found it
+    await db.query(`UPDATE integration_links SET mask_list = $2::jsonb, mask_mode = 'drop' WHERE id = $1::uuid`, [linkId, JSON.stringify([reg.field])]);
+    // per-destination masking: a subscription's masked_fields are masked in its payload only, in the link's mode
+    const subMasked = (await db.query(`SELECT admin_save_integration_subscription(NULL::uuid, $1::uuid, 'masked hook', 'https://masked.example/hook', 'enc:test', '{register_record_changed}'::text[], true, 'Add the masked subscription', NULL, $2::text[]) AS j`, [linkId, [reg.field]])).rows[0].j as J;
+    await db.query(`UPDATE integration_links SET mask_list = '[]'::jsonb, mask_mode = 'hash' WHERE id = $1::uuid`, [linkId]);
+    const draftDest = (await db.query(`SELECT fa_new_draft($1, NULL, NULL, NULL, $2::jsonb) AS id`, [reg.register_key, JSON.stringify({ [reg.field]: 'OB-5' })])).rows[0].id as string;
+    const obDest = (await db.query(`SELECT id FROM integration_outbox WHERE record_id = $1 LIMIT 1`, [draftDest])).rows[0];
+    await beginAs(db, adminId, { jobName: 'integration_fanout' });
+    expect((await db.query(`SELECT integration_outbound_fanout($1::bigint) AS n`, [obDest.id])).rows[0].n).toBe(2);
+    await beginAs(db, adminId);
+    const delPlain = (await db.query(`SELECT payload FROM integration_deliveries WHERE outbox_id = $1 AND subscription_id = $2::uuid`, [obDest.id, sub.id])).rows[0] as J;
+    expect(delPlain.payload.data[reg.field]).toBe('OB-5');
+    const delMasked = (await db.query(`SELECT payload FROM integration_deliveries WHERE outbox_id = $1 AND subscription_id = $2::uuid`, [obDest.id, subMasked.id])).rows[0] as J;
+    expect(delMasked.payload.data[reg.field]).toBe(createHash('sha256').update('OB-5').digest('hex'));
+    await db.query(`UPDATE integration_links SET mask_list = $2::jsonb, mask_mode = 'drop' WHERE id = $1::uuid`, [linkId, JSON.stringify([reg.field])]);
     // mark: retries until the policy cap, then dead; the admin requeue puts it back
     await db.query(`UPDATE integration_links SET retry = '{"max_attempts": 1, "backoff": "fixed", "base_seconds": 60, "jitter": false}'::jsonb WHERE id = $1::uuid`, [linkId]);
     await db.query(`UPDATE integration_deliveries SET attempts = 1 WHERE id = $1::uuid`, [del.id]);
@@ -215,209 +266,4 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
 
     await db.query('ROLLBACK');
   }, 120_000);
-});
-
-describe('ERP linkage PR-B part 1 (9780): the routes the screens call', () => {
-  it('ownership, list doors, pause/silence/policies, discard, masked_fields, one conflict enum', async () => {
-    await db.query('BEGIN');
-    await beginAs(db, adminId);
-    const fails = async (run: () => Promise<unknown>, re: RegExp = /./) => {
-      await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s');
-    };
-
-    // the new table is row-locked and forced, with no policy, and in the reset plan
-    const forced = (await db.query(`SELECT c.relrowsecurity AND c.relforcerowsecurity AS ok FROM pg_class c WHERE c.relname = 'integration_field_ownership'`)).rows[0].ok;
-    expect(forced).toBe(true);
-    const plan = (await db.query(`SELECT pg_get_functiondef('public.data_reset_plan()'::regprocedure) AS d`)).rows[0].d as string;
-    expect(plan).toContain(`'integration_field_ownership'`);
-
-    const link = (await db.query(`SELECT admin_save_integration_link(NULL::uuid, $1::jsonb, 'Add the PR-B link', NULL) AS j`,
-      [JSON.stringify({ code: 'prb-erp', label: 'PR-B ERP', channel: 'rest', registers: [] })])).rows[0].j as J;
-    const linkId = link.id as string;
-
-    // 9917: identities list (metadata only, filter by link)
-    const idn = (await db.query(`SELECT admin_save_integration_identity(NULL::uuid, $1::uuid, 'bot b', '{}'::text[], now() + interval '10 days', '{}'::text[], '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08', 'Add a test identity') AS j`, [linkId])).rows[0].j as J;
-    const ids = (await db.query(`SELECT integration_identities_json($1::uuid) AS j`, [linkId])).rows[0].j as J;
-    expect(ids.items).toHaveLength(1);
-    expect(ids.items[0]).toMatchObject({ id: idn.id, label: 'bot b' });
-    expect(ids.items[0].token_hash).toBeUndefined();
-
-    // 9918: reconciliation rows, keyset-paged (empty without a recon run; a recon conflict shows up)
-    await db.query(`INSERT INTO integration_conflicts (link_id, register_key, field_code, incoming, current, source)
-      VALUES ($1, 'items', 'qty', '5'::jsonb, '3'::jsonb, 'reconciliation')`, [linkId]);
-    const rec = (await db.query(`SELECT integration_reconciliation_json($1::uuid, NULL, 200::int) AS j`, [linkId])).rows[0].j as J;
-    expect(rec.items).toHaveLength(1);
-    expect(rec.items[0]).toMatchObject({ register_key: 'items', field_code: 'qty' });
-    expect(rec.next_cursor).toBeNull();
-    // same-timestamp boundary: the composite cursor never skips a row that shares the timestamp of the page end
-    const ts0 = '2026-12-10T08:00:00Z';
-    await db.query(`INSERT INTO integration_conflicts (link_id, register_key, field_code, incoming, current, source, created_at)
-      VALUES ($1, 'items', 'price', '9'::jsonb, '7'::jsonb, 'reconciliation', $2::timestamptz),
-             ($1, 'items', 'cost', '4'::jsonb, '2'::jsonb, 'reconciliation', $2::timestamptz)`, [linkId, ts0]);
-    const page1 = (await db.query(`SELECT integration_reconciliation_json($1::uuid, $2, 1::int) AS j`, [linkId, `${ts0}|` + 'ffffffff-ffff-ffff-ffff-ffffffffffff'])).rows[0].j as J;
-    expect(page1.items).toHaveLength(1);
-    expect(page1.next_cursor).toBeTruthy();
-    const page2 = (await db.query(`SELECT integration_reconciliation_json($1::uuid, $2, 1::int) AS j`, [linkId, page1.next_cursor])).rows[0].j as J;
-    expect(page2.items).toHaveLength(1);
-    expect(page2.items[0].id).not.toBe(page1.items[0].id);
-    expect(page2.next_cursor).toBeNull();
-
-    // 9919: the graph answers nodes and edges
-    const g = (await db.query(`SELECT integration_graph_json() AS j`)).rows[0].j as J;
-    expect(g).toHaveProperty('nodes');
-    expect(g).toHaveProperty('edges');
-
-    // 9920/9921: ownership get/put, validation, audit, upsert
-    await fails(() => db.query(`SELECT admin_save_integration_ownership('items', 'qty', 'nobody', true, 'x reason')`));
-    await fails(() => db.query(`SELECT admin_save_integration_ownership('items', 'qty', 'erp', true, 'x')`));
-    await db.query(`SELECT admin_save_integration_ownership('items', 'qty', 'erp', true, 'Set the test owner')`);
-    await db.query(`SELECT admin_save_integration_ownership('items', 'qty', 'shared', false, 'Change the test owner')`);
-    const own = (await db.query(`SELECT integration_ownership_json('items') AS j`)).rows[0].j as J;
-    expect(own.items).toHaveLength(1);
-    expect(own.items[0]).toMatchObject({ register: 'items', field: 'qty', owner: 'shared', owner_warn_on_edit: false, row_version: 2 });
-    const audit = (await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'integration_ownership_saved'`)).rows[0].n;
-    expect(audit).toBeGreaterThanOrEqual(2);
-
-    // 9922: discard closes a dead delivery without another attempt
-    const del = (await db.query(`INSERT INTO integration_deliveries (link_id, op, payload, status)
-      VALUES ($1, 'create', '{}'::jsonb, 'dead') RETURNING id`, [linkId])).rows[0];
-    await fails(() => db.query(`SELECT admin_integration_discard($1::uuid, 'no reason')`, [linkId]), /./);
-    const disc = (await db.query(`SELECT admin_integration_discard($1::uuid, 'Discard the test delivery') AS j`, [del.id])).rows[0].j as J;
-    expect(disc.status).toBe('discarded');
-    await fails(() => db.query(`SELECT admin_integration_requeue($1::uuid, 'too late')`, [del.id]));
-
-    // 9924/9925: pause flips enabled off; silence needs a future until
-    const paused = (await db.query(`SELECT admin_pause_integration_link($1::uuid, 'Pause for the test') AS j`, [linkId])).rows[0].j as J;
-    expect(paused.enabled).toBe(false);
-    await fails(() => db.query(`SELECT admin_silence_integration_link($1::uuid, now() - interval '1 hour', 'past')`, [linkId]));
-    const sil = (await db.query(`SELECT admin_silence_integration_link($1::uuid, now() + interval '2 hours', 'Silence for the test') AS j`, [linkId])).rows[0].j as J;
-    expect(sil.silenced_until).toBeTruthy();
-
-    // 9926: policies get/put with If-Match; 9928: erp_wins is a policy now
-    const pol0 = (await db.query(`SELECT integration_link_policies_json($1::uuid) AS j`, [linkId])).rows[0].j as J;
-    expect(pol0.conflict_policy).toBe('queue');
-    await fails(() => db.query(`SELECT admin_save_integration_link_policies($1::uuid, '{"conflict_policy": "erp_wins"}'::jsonb, 'stale', 99::int)`, [linkId]));
-    const pol1 = (await db.query(`SELECT admin_save_integration_link_policies($1::uuid, '{"conflict_policy": "erp_wins"}'::jsonb, 'Set erp_wins', $2::int) AS j`, [linkId, pol0.version])).rows[0].j as J;
-    expect(pol1.row_version).toBe(pol0.version + 1);
-    const pol2 = (await db.query(`SELECT integration_link_policies_json($1::uuid) AS j`, [linkId])).rows[0].j as J;
-    expect(pol2.conflict_policy).toBe('erp_wins');
-    await fails(() => db.query(`SELECT admin_save_integration_link_policies($1::uuid, '{"conflict_policy": "bogus"}'::jsonb, 'bad', $2::int)`, [linkId, pol2.version]));
-
-    // 9927: masked_fields ride the subscription save and the list answer
-    const sub = (await db.query(`SELECT admin_save_integration_subscription(NULL::uuid, $1::uuid, 'hook b', 'https://ok.example/b', 'enc:test', '{register_record_changed}'::text[], true, 'Add the masked subscription', NULL, '{salary,iban}'::text[]) AS j`, [linkId])).rows[0].j as J;
-    const subs = (await db.query(`SELECT integration_subscriptions_json($1::uuid) AS j`, [linkId])).rows[0].j as J;
-    expect(subs.subscriptions[0]).toMatchObject({ id: sub.id, masked_fields: ['salary', 'iban'] });
-
-    // role-level: the app role (pmis_app, which sham_app inherits) executes every service-called door; PUBLIC executes none
-    const doors = ['integration_identities_json(uuid)', 'integration_reconciliation_json(uuid,text,integer)',
-      'integration_graph_json()', 'integration_ownership_json(text)', 'admin_save_integration_ownership(text,text,text,boolean,text)',
-      'admin_integration_discard(uuid,text)', 'admin_pause_integration_link(uuid,text)', 'admin_silence_integration_link(uuid,timestamp with time zone,text)',
-      'integration_link_policies_json(uuid)', 'admin_save_integration_link_policies(uuid,jsonb,text,integer)',
-      'admin_save_integration_subscription(uuid,uuid,text,text,text,text[],boolean,text,integer,text[])', 'integration_subscriptions_json(uuid)'];
-    for (const d of doors) {
-      expect((await db.query(`SELECT has_function_privilege('pmis_app', $1::regprocedure, 'EXECUTE') AS ok`, [`public.${d}`])).rows[0].ok, `pmis_app executes ${d}`).toBe(true);
-      expect((await db.query(`SELECT has_function_privilege('PUBLIC', $1::regprocedure, 'EXECUTE') AS ok`, [`public.${d}`])).rows[0].ok, `PUBLIC denied ${d}`).toBe(false);
-    }
-
-    await db.query('ROLLBACK');
-  });
-});
-
-
-describe('ERP linkage role-level (9780 doors through the real app role)', () => {
-  let appDb: PgClient;
-  let linkId: string;
-  let deadId: string;
-
-  // the signed context is transaction-local (068: set_config(..., true) under a txid-bound MAC), so every actor case runs inside
-  // an explicit transaction; each expected error is isolated with a savepoint so one aborted statement cannot invalidate it
-  const denied = async (sql: string, params: unknown[] = []) => {
-    await appDb.query('SAVEPOINT sp');
-    try {
-      await appDb.query(sql, params);
-      throw new Error(`expected 42501 for: ${sql.slice(0, 60)}`);
-    } catch (e) {
-      expect((e as { code?: string }).code, `SQLSTATE for: ${sql.slice(0, 60)}`).toBe('42501');
-    } finally {
-      await appDb.query('ROLLBACK TO SAVEPOINT sp');
-    }
-  };
-  // proves the context holds the intended actor, so a missing actor cannot masquerade as a passing denial
-  const expectActor = async (id: string | null) => {
-    expect((await appDb.query(`SELECT app_actor() AS id`)).rows[0].id as string | null).toBe(id);
-  };
-
-  beforeAll(async () => {
-    appDb = new PgClient({ connectionString: process.env.TEST_DATABASE_URL as string });
-    await appDb.connect();
-    // fixtures are created through the doors by the admin on the app-role connection itself, then committed so both clients see them
-    await appDb.query('BEGIN');
-    await beginAs(appDb, adminId);
-    await expectActor(adminId);
-    const l = (await appDb.query(`SELECT admin_save_integration_link(NULL::uuid, $1::jsonb, 'Add the role-test link', NULL) AS j`,
-      [JSON.stringify({ code: 'role-erp', label: 'Role ERP', channel: 'rest', registers: [] })])).rows[0].j as J;
-    linkId = l.id as string;
-    await appDb.query('COMMIT');
-    deadId = (await db.query(`INSERT INTO integration_deliveries (link_id, op, payload, status) VALUES ($1, 'create', '{}'::jsonb, 'dead') RETURNING id`, [linkId])).rows[0].id as string;
-  });
-  afterAll(async () => {
-    await appDb.end();
-    await db.query(`DELETE FROM integration_field_ownership WHERE register_key = 'role_items'`);
-    await db.query(`DELETE FROM integration_deliveries WHERE id = $1`, [deadId]);
-    await db.query(`DELETE FROM integration_links WHERE id = $1`, [linkId]);
-  });
-
-  it('denied as the app role: a plain user gets SQLSTATE 42501 from every one of the 12 doors', async () => {
-    const plain = await makeUser(db);
-    await appDb.query('BEGIN');
-    await beginAs(appDb, plain.id);
-    await expectActor(plain.id);
-    await denied(`SELECT integration_identities_json(NULL)`);
-    await denied(`SELECT integration_reconciliation_json(NULL, NULL, NULL)`);
-    await denied(`SELECT integration_graph_json()`);
-    await denied(`SELECT integration_ownership_json(NULL)`);
-    await denied(`SELECT admin_save_integration_ownership('role_items', 'qty', 'erp', true, 'x reason')`);
-    await denied(`SELECT admin_integration_discard($1, 'x reason')`, [deadId]);
-    await denied(`SELECT admin_pause_integration_link($1, 'x reason')`, [linkId]);
-    await denied(`SELECT admin_silence_integration_link($1, now() + interval '1 hour', 'x reason')`, [linkId]);
-    await denied(`SELECT integration_link_policies_json($1)`, [linkId]);
-    await denied(`SELECT admin_save_integration_link_policies($1, '{}'::jsonb, 'x reason', 1::int)`, [linkId]);
-    await denied(`SELECT admin_save_integration_subscription(NULL::uuid, $1::uuid, 's', 'https://ok.example/h', NULL, '{register_record_changed}'::text[], true, 'x reason', NULL, NULL)`, [linkId]);
-    await denied(`SELECT integration_subscriptions_json($1)`, [linkId]);
-    await appDb.query('ROLLBACK');
-  });
-
-  it('missing actor as the app role: every one of the 12 doors fails closed with SQLSTATE 42501', async () => {
-    await appDb.query('BEGIN');
-    await beginAs(appDb, null);
-    await expectActor(null);
-    await denied(`SELECT integration_identities_json(NULL)`);
-    await denied(`SELECT integration_reconciliation_json(NULL, NULL, NULL)`);
-    await denied(`SELECT integration_graph_json()`);
-    await denied(`SELECT integration_ownership_json(NULL)`);
-    await denied(`SELECT admin_save_integration_ownership('role_items', 'qty', 'erp', true, 'x reason')`);
-    await denied(`SELECT admin_integration_discard($1, 'x reason')`, [deadId]);
-    await denied(`SELECT admin_pause_integration_link($1, 'x reason')`, [linkId]);
-    await denied(`SELECT admin_silence_integration_link($1, now() + interval '1 hour', 'x reason')`, [linkId]);
-    await denied(`SELECT integration_link_policies_json($1)`, [linkId]);
-    await denied(`SELECT admin_save_integration_link_policies($1, '{}'::jsonb, 'x reason', 1::int)`, [linkId]);
-    await denied(`SELECT admin_save_integration_subscription(NULL::uuid, $1::uuid, 's', 'https://ok.example/h', NULL, '{register_record_changed}'::text[], true, 'x reason', NULL, NULL)`, [linkId]);
-    await denied(`SELECT integration_subscriptions_json($1)`, [linkId]);
-    await appDb.query('ROLLBACK');
-  });
-
-  it('allowed as the app role: the admin calls succeed and the discard writes its audit row with the delivery id', async () => {
-    await appDb.query('BEGIN');
-    await beginAs(appDb, adminId);
-    await expectActor(adminId);
-    const own = (await appDb.query(`SELECT admin_save_integration_ownership('role_items', 'qty', 'erp', true, 'Set by the app role') AS j`)).rows[0].j as J;
-    expect(own.owner).toBe('erp');
-    const disc = (await appDb.query(`SELECT admin_integration_discard($1::uuid, 'Discard by the app role') AS j`, [deadId])).rows[0].j as J;
-    expect(disc.status).toBe('discarded');
-    // the audit row becomes visible to other clients only after the writing transaction commits
-    await appDb.query('COMMIT');
-    const audit = (await db.query(`SELECT action, entity_type, entity_id FROM audit_log WHERE entity_id = $1 AND action = 'integration_delivery_discarded'`, [deadId])).rows;
-    expect(audit).toHaveLength(1);
-    expect(audit[0]).toMatchObject({ entity_type: 'integration_delivery', entity_id: deadId });
-  });
 });

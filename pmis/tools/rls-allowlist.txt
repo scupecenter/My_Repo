@@ -68,6 +68,7 @@ entity_column_locks # edit locks; definer writes, read-only to sham_app (0565_en
 stored_object_meta # encrypted-object metadata; definer only (0048_storage_protection)
 outbound_destinations # webhook destinations; definer and reset owner only (0613)
 outbound_deliveries # webhook deliveries; definer and reset owner only (0613)
+outbound_channels # messenger channel config with the encrypted key; pmis_app has no INSERT/UPDATE/DELETE and SELECT only on the columns other than secret_enc (db/sql/app_grants.sql, 4038 migration), written only by definer functions, definer and reset owner hold the table grants (4038_notification_channels)
 data_reset_marker # reset coordination; definer and reset owner only (0146)
 data_reset_requests # reset requests; definer and reset owner only (0146)
 data_reset_request_files # reset request files; definer and reset owner only (0146)

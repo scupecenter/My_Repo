@@ -100,6 +100,26 @@ const AUTOMATION_CATALOGUE = {
   users: [{ id: '00000000-0000-4000-8000-000000000007', name: 'Site Manager' }],
   modules: [{ key: 'sites', name_en: 'Sites' }],
 };
+/** PMO-07 (0.15.9613, migration 9613): PMO finance — funding, FX rates, cost classes, ledger (in-memory; disbursement sums are same-currency only; the mock entry status ignores the tolerance). */
+let pmfSettings: { base_currency: string; match_tolerance_pct: number; require_invoice_match: boolean; version: number } = { base_currency: 'LYD', match_tolerance_pct: 5, require_invoice_match: true, version: 1 };
+const pmfSettingsView = () => ({ base_currency: pmfSettings.base_currency, match_tolerance_pct: pmfSettings.match_tolerance_pct, require_invoice_match: pmfSettings.require_invoice_match, pmo_type: 'controlling', updated_at: null, updated_by: null, version: pmfSettings.version, can_edit: isAdmin() });
+type PmfSource = { id: string; name: string; funder_party_id: string | null; funder_name: string | null; site_id: string | null; site_code: string | null; site_name: string | null; contract_ref: string | null; currency: string; committed_amount: number; committed_base: number | null; disbursed: number | null; disbursed_base: number | null; remaining: number | null; remaining_base: number | null; rates_missing: boolean; disbursements: number; status: 'active' | 'closed'; notes: string | null; created_at: string; updated_at: string };
+let pmfSources: PmfSource[] = [];
+let pmfRates: { id: string; from_currency: string; to_currency: string; rate: number; effective_date: string; source: string | null; created_at: string }[] = [];
+let pmfClasses: { scope: 'site' | 'party'; ref: string; cost_class: 'capex' | 'opex'; updated_at: string; updated_by: null }[] = [];
+type PmfMatch = { id: string; invoice_entity_id: string; matched_amount: number; currency: string; note: string | null; created_at: string };
+type PmfEntry = { id: string; source: 'invoice' | 'advance' | 'manual'; entry_ref: string; entry_date: string; amount: number; currency: string; description: string | null; matched_total: number; matched_count: number; status: 'matched' | 'partial' | 'unmatched'; matches: PmfMatch[]; created_at: string };
+let pmfEntries: PmfEntry[] = [];
+const pmfEntryStatus = (e: PmfEntry): PmfEntry['status'] => (e.matched_total === 0 ? 'unmatched' : Math.abs(e.matched_total) >= Math.abs(e.amount) ? 'matched' : 'partial');
+const pmfRecon = () => {
+  const by: Record<string, { currency: string; entries: number; matched: number; partial: number; unmatched: number; total_amount: number; matched_amount: number; unmatched_amount: number }> = {};
+  for (const e of pmfEntries) {
+    const r = (by[e.currency] ??= { currency: e.currency, entries: 0, matched: 0, partial: 0, unmatched: 0, total_amount: 0, matched_amount: 0, unmatched_amount: 0 });
+    r.entries += 1; r[e.status] += 1; r.total_amount += e.amount; r.matched_amount += e.matched_total; r.unmatched_amount += e.amount - e.matched_total;
+  }
+  const totals = { entries: pmfEntries.length, matched: pmfEntries.filter((e) => e.status === 'matched').length, partial: pmfEntries.filter((e) => e.status === 'partial').length, unmatched: pmfEntries.filter((e) => e.status === 'unmatched').length };
+  return { available: true, as_of: null, base_currency: pmfSettings.base_currency, match_tolerance_pct: pmfSettings.match_tolerance_pct, require_invoice_match: pmfSettings.require_invoice_match, by_currency: Object.values(by), totals, unmatched_entries: pmfEntries.filter((e) => e.status === 'unmatched').slice(0, 50).map((e) => ({ id: e.id, entry_ref: e.entry_ref, entry_date: e.entry_date, amount: e.amount, currency: e.currency })) };
+};
 let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
@@ -190,6 +210,20 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'knowledge', key: 'knowledge.only_approved', kind: 'bool', default: true },
   { group: 'backup', key: 'backup.drive_upload_enabled', kind: 'bool', default: false },
   { group: 'backup', key: 'backup.drive_keep_copies', kind: 'int', min: 1, max: 60, default: 7 },
+  { group: 'search_engine', key: 'search_engine.enabled', kind: 'bool', default: false },
+  { group: 'search_engine', key: 'search_engine.fuzzy_enabled', kind: 'bool', default: true },
+  { group: 'search_engine', key: 'search_engine.max_results', kind: 'int', min: 1, max: 200, default: 50 },
+  { group: 'search_engine', key: 'search_engine.min_query_length', kind: 'int', min: 1, max: 20, default: 2 },
+  { group: 'scoring_engine', key: 'scoring_engine.enabled', kind: 'bool', default: false },
+  { group: 'scoring_engine', key: 'scoring_engine.min_coverage_pct', kind: 'int', min: 0, max: 100, default: 0 },
+  { group: 'scoring_engine', key: 'scoring_engine.history_retention_days', kind: 'int', min: 0, max: 3650, default: 0 },
+  { group: 'contract_engine', key: 'contract_engine.enabled', kind: 'bool', default: false },
+  { group: 'contract_engine', key: 'contract_engine.strict_unknown_fields', kind: 'bool', default: true },
+  { group: 'label_engine', key: 'label_engine.enabled', kind: 'bool', default: false },
+  { group: 'label_engine', key: 'label_engine.require_arabic', kind: 'bool', default: false },
+  { group: 'attachment_engine', key: 'attachment_engine.enabled', kind: 'bool', default: false },
+  { group: 'attachment_engine', key: 'attachment_engine.quarantine_until_scan', kind: 'bool', default: false },
+  { group: 'attachment_engine', key: 'attachment_engine.default_retention_days', kind: 'int', min: 0, max: 36500, default: 0 },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {
@@ -212,6 +246,21 @@ const regItems: RegItem[] = regSeed();
 export const resetRegItems = () => { regItems.splice(0, regItems.length, ...regSeed()); };
 const regBody = () => ({ items: regItems, version: 1, total: regItems.length, no_screen: 0, unverified: 0 });
 const scOwner = (scope: string, project?: string | null, user?: string | null, device?: string | null) => (scope === 'project' ? project || null : scope === 'user' ? user || null : scope === 'device' ? device || null : null);
+/** PMO-13 (decision PMO-D01): the PMO type, starting in controlling, with the governance of each type. */
+const PMO_TYPE_VALUES = ['supportive', 'controlling', 'directive', 'strategic'];
+type PmoType = 'supportive' | 'controlling' | 'directive' | 'strategic';
+const PMO_TYPE_GOV: Record<PmoType, { type: PmoType; approval_routing: string; compliance_mandatory: boolean; direct_management: boolean; decision_rights: string; gates_features: boolean; gates_settings: boolean }> = {
+  supportive: { type: 'supportive', approval_routing: 'project', compliance_mandatory: false, direct_management: false, decision_rights: 'project', gates_features: false, gates_settings: false },
+  controlling: { type: 'controlling', approval_routing: 'pmo_approval', compliance_mandatory: true, direct_management: false, decision_rights: 'pmo', gates_features: false, gates_settings: false },
+  directive: { type: 'directive', approval_routing: 'pmo_decides', compliance_mandatory: true, direct_management: true, decision_rights: 'pmo', gates_features: false, gates_settings: false },
+  strategic: { type: 'strategic', approval_routing: 'portfolio_board', compliance_mandatory: true, direct_management: false, decision_rights: 'portfolio_board', gates_features: false, gates_settings: false },
+};
+let pmoTypeState: { type: PmoType; version: number; source: 'global' | 'default' } = { type: 'controlling', version: 0, source: 'default' };
+let pmoLimitsState = { version: 0, enabled: false,
+  financial_delegation: { enabled: false, currency: 'LYD', bands: { project_manager: 0, programme_manager: 0, pmo: 0, portfolio_board: 0 }, require_second_approver_above: null as number | null },
+  tolerances: { enabled: false, cost_pct: 10, schedule_days: 30, scope_pct: 5, benefit_pct: 10, escalate_to: 'pmo' },
+  risk: { enabled: false, appetite: 'low', max_single_exposure: 0, reserve_pct: 0, reserve_release_requires: 'pmo' } };
+const pmoTypeView = () => ({ type: pmoTypeState.type, governance: PMO_TYPE_GOV[pmoTypeState.type], source: pmoTypeState.source, types: PMO_TYPE_VALUES.map((v) => PMO_TYPE_GOV[v as PmoType]), can_edit: isAdmin(), governance_limits: pmoLimitsState });
 const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employee_id: e });
 const me = () => ref(viewer()!.employee_id!);
 const day = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -776,18 +825,12 @@ const wxDays = (i: number) => Array.from({ length: wxState.days }, (_, k) => {
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
 let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
 const csView = () => ({ ...csState });
+/** N-140 Ask (migration 3210, contract 0.15.3210): off by default; the door needs If-Match and a reason, like the API. */
+let askState = { version: 0, enabled: false, tier: 'deterministic' as 'deterministic' | 'local_model', audit_all: true, confirm_query: true, max_question_chars: 2000, daily_questions_per_user: 100, require_citations: true, answer_language: 'auto' as 'auto' | 'ar' | 'en', extensions: { multi_step: { enabled: false, max_steps: 5, pause_after_steps: 0, require_confirm_before_write: true }, compare: { enabled: false, max_items: 4, allow_export: true, delta_threshold_pct: 0 }, report_from_chat: { enabled: false, formats: ['markdown'] as ('markdown' | 'text')[] }, convert: { enabled: false, targets: ['task', 'issue', 'decision'] as ('task' | 'issue' | 'decision')[], duplicate_check: true, default_due_days: 7 }, glossary: { enabled: false, version: 1, custom_terms: [] as { term: string; ar: string; en: string; synonyms?: string[] }[] }, save_share: { enabled: false, allow_share: false, allow_external_share: false, retention_days: 90, share_expiry_days: 30, max_shares_per_chat: 20 }, research: { enabled: false, max_subquestions: 5, require_sources: true, allow_external: false, max_sources: 20 }, writing: { enabled: false, modes: ['draft', 'rewrite', 'summarize', 'translate'] as ('draft' | 'rewrite' | 'summarize' | 'translate')[], max_chars: 20000 }, voice: { enabled: false, input: true, output: true } }, experience: { header: true, command_palette: true, contextual: true, connect: true, reports: true, records: true, tables: true, centres: true, mobile_entry: true, quick_actions: true, feedback: true }, updated_at: null as string | null };
+const askPublic = () => ({ enabled: askState.enabled, tier: askState.tier, confirm_query: askState.confirm_query, max_question_chars: askState.max_question_chars, daily_questions_per_user: askState.daily_questions_per_user, require_citations: askState.require_citations, answer_language: askState.answer_language, extensions: askState.extensions, experience: askState.experience });
+const askView = () => ({ ...askPublic(), audit_all: askState.audit_all, updated_at: askState.updated_at, updated_by: null, version: askState.version, can_edit: isAdmin() });
 let fmState = { version: 0, method: 'mean', updated_at: null as string | null, updated_by: null as null };
 const fmView = () => ({ ...fmState });
-/** The PMO type (PMO-01 reads PMO-13 #3865: GET/PUT /settings/pmo-type). The type starts in controlling; the governance table is #3865's pmo_governance, field for field. */
-type PmoTypeName = 'supportive' | 'controlling' | 'directive' | 'strategic';
-const PMO_GOVERNANCE: Record<PmoTypeName, { type: PmoTypeName; approval_routing: string; compliance_mandatory: boolean; direct_management: boolean; decision_rights: string; gates_features: boolean; gates_settings: boolean }> = {
-  supportive: { type: 'supportive', approval_routing: 'project', compliance_mandatory: false, direct_management: false, decision_rights: 'project', gates_features: false, gates_settings: false },
-  controlling: { type: 'controlling', approval_routing: 'pmo_approval', compliance_mandatory: true, direct_management: false, decision_rights: 'pmo', gates_features: false, gates_settings: false },
-  directive: { type: 'directive', approval_routing: 'pmo_decides', compliance_mandatory: true, direct_management: true, decision_rights: 'pmo', gates_features: false, gates_settings: false },
-  strategic: { type: 'strategic', approval_routing: 'portfolio_board', compliance_mandatory: true, direct_management: false, decision_rights: 'portfolio_board', gates_features: false, gates_settings: false },
-};
-let pmoTypeState = { type: 'controlling' as PmoTypeName, source: 'default' as 'global' | 'default' };
-const pmoTypeView = () => ({ type: pmoTypeState.type, governance: PMO_GOVERNANCE[pmoTypeState.type], source: pmoTypeState.source, types: (Object.keys(PMO_GOVERNANCE) as PmoTypeName[]).map((k) => PMO_GOVERNANCE[k]), can_edit: isAdmin() });
 /** The portfolio rollup (PMO-01, reusing the portfolio layer of #1938/#1945/#2488/#3488/#3096): the setting dashboard.portfolio, off until an admin saves it on; the rollup is the two demo projects below, whose best/worst sites are real mock site codes (TR101, BG105, TR108, TR115). */
 const portfolioSettingsView = () => ({ ...portfolioState });
 /** Exception-first settings (dashboard.portfolio_exceptions): same audited pattern as dashboard.portfolio — admin PUT, reason, If-Match version, updated_at/updated_by. Defaults match PMO_EXCEPTION_DEFAULTS in api/pmo.ts. */
@@ -822,9 +865,15 @@ const bandsView = () => ({ ...bandsState });
 type InSrc = import('@/api/inbound').InboundSource;
 let inState = { sources: [] as InSrc[] };
 const inView = () => ({ sources: inState.sources });
-type ObDest = { id: string; kind: 'webhook' | 'email' | 'chat'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
+type ObDest = { id: string; kind: string; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
 const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'bi_dataset_changed', 'approval_due', 'sla_escalation', 'record_rejected', 'gate_passed', 'record_cancelled', 'sla_not_started', 'sla_missing_attachment', 'sla_near_max', 'sla_exceeded', 'sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue', 'due_date', 'due_date_overdue', 'due_date_escalation', 'expiry_radar', 'team_safety_cert', 'alert_rule', 'snag_raised', 'snag_closed', 'risk_raised', 'risk_changed', 'attendance_punched'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
+type ObChannel = { channel: string; enabled: boolean; provider: 'default' | 'custom'; definition?: Record<string, unknown>; sender: string; has_key: boolean; to_recipient: boolean; templates: Record<string, string>; max_attempts: number; backoff_minutes: number[]; version: number; updated_at: string; queued: number; held: number; sent_24h: number; dead_24h: number; last_error: string | null };
+const chInit = (): ObChannel[] => (['whatsapp', 'sms', 'telegram', 'mock'] as const).map((channel) => ({ channel, enabled: false, provider: 'default', sender: '', has_key: false, to_recipient: false, templates: {}, max_attempts: 3, backoff_minutes: [1, 5, 30], version: 1, updated_at: '2026-12-01T09:00:00Z', queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }));
+let chState = chInit();
+/** The channels the organisation sends to the recipient on (the person's own phone): on, with the switch on. Read by the personal notification mock. */
+export const outboundRecipientChannels = (): ('whatsapp' | 'sms')[] => chState.filter((c) => c.enabled && c.to_recipient && (c.channel === 'whatsapp' || c.channel === 'sms')).map((c) => c.channel as 'whatsapp' | 'sms');
+const chView = () => ({ master_enabled: obState.enabled, locked: false, channels: chState });
 
 /** Goals (contract 0.15.160): the list in memory; the progress is a fixed demo count against each goal. */
 const GOALS_CATALOGUE = {
@@ -949,6 +998,13 @@ const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
 export const settingsHandlers = [
+  // Engine package H (9930-9934): settings screen status and registries, off by default.
+  http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
+  http.get(`${B}/engines/search/corpora`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),
+  http.get(`${B}/engines/scoring/profiles`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),
+  http.get(`${B}/engines/contracts/schemas`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),
+  http.get(`${B}/engines/labels`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [], missing_arabic: 0 }); }),
+  http.get(`${B}/engines/attachments/profiles`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
@@ -1371,7 +1427,7 @@ export const settingsHandlers = [
     if (!(b.events ?? []).length) errs.push({ path: '/events', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    obState = { ...obState, destinations: [...obState.destinations, { id: `d0000000-0000-4000-8000-00000000000${obState.destinations.length + 1}`, kind: b.kind as 'webhook' | 'email' | 'chat', label: b.label ?? '', target: b.kind === 'chat' ? `https://${new URL(b.target ?? 'https://x').hostname}/\u2026` : (b.target ?? ''), has_secret: b.kind !== 'email', events: b.events ?? [], registers: b.registers ?? [], active: b.active !== false, archived_at: null, updated_at: new Date().toISOString(), queued: 0, dead: 0 }] };
+    obState = { ...obState, destinations: [...obState.destinations, { id: `d0000000-0000-4000-8000-00000000000${obState.destinations.length + 1}`, kind: b.kind as ObDest['kind'], label: b.label ?? '', target: b.kind === 'chat' ? `https://${new URL(b.target ?? 'https://x').hostname}/\u2026` : (b.target ?? ''), has_secret: b.kind === 'webhook' || b.kind === 'chat', events: b.events ?? [], registers: b.registers ?? [], active: b.active !== false, archived_at: null, updated_at: new Date().toISOString(), queued: 0, dead: 0 }] };
     return HttpResponse.json(obView());
   }),
   http.put(`${B}/settings/integrations/outbound/destinations/:id`, async ({ request, params }) => {
@@ -1387,6 +1443,47 @@ export const settingsHandlers = [
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     obState = { ...obState, destinations: obState.destinations.map((d) => (d.id === params.id ? { ...d, active: false, archived_at: new Date().toISOString() } : d)) };
     return HttpResponse.json(obView());
+  }),
+  http.get(`${B}/settings/integrations/outbound/channels`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(chView()); }),
+  http.post(`${B}/settings/integrations/outbound/channels/custom`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string; secret?: string; definition?: Record<string, unknown> & { key?: string; sender?: string; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; auth?: string } };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const def = b.definition ?? {};
+    if (!/^custom_[a-z][a-z0-9_]{1,39}$/.test(def.key ?? '') || chState.some((c) => c.channel === def.key)) return fields({ path: '/key', code: 'invalid' });
+    if (def.auth !== 'none' && !b.secret) return fields({ path: '/secret', code: 'required' });
+    chState = [...chState, { channel: def.key!, enabled: false, provider: 'custom', definition: def, sender: def.sender ?? '', has_key: !!b.secret, to_recipient: false, templates: def.templates ?? {}, max_attempts: def.max_attempts ?? 3, backoff_minutes: def.backoff_minutes ?? [1, 5, 30], version: 1, updated_at: new Date().toISOString(), queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }];
+    return HttpResponse.json(chView());
+  }),
+  http.put(`${B}/settings/integrations/outbound/channels/:key`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { enabled?: boolean; sender?: string; secret?: string; clear_key?: boolean; to_recipient?: boolean; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; reason?: string };
+    const cur = chState.find((c) => c.channel === params.key);
+    if (!cur) return problem(404, 'not_found', 'No such channel');
+    const errs: { path: string; code: string }[] = [];
+    const hasKey = b.clear_key ? false : cur.has_key || !!b.secret;
+    if (b.enabled && cur.channel !== 'mock' && (cur.definition as { auth?: string } | undefined)?.auth !== 'none' && !hasKey) errs.push({ path: '/secret', code: 'required' });
+    if (b.enabled && (cur.channel === 'whatsapp' || cur.channel === 'sms') && !(b.sender ?? '').trim()) errs.push({ path: '/sender', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    chState = chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, sender: (b.sender ?? '').trim(), has_key: hasKey, to_recipient: typeof b.to_recipient === "boolean" ? b.to_recipient : c.to_recipient, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, version: c.version + 1 } : c));
+    return HttpResponse.json(chView());
+  }),
+  http.post(`${B}/settings/integrations/outbound/destinations/:id/test`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const d = obState.destinations.find((x) => x.id === params.id);
+    if (!d) return problem(404, 'not_found', 'No such destination');
+    const ch = chState.find((c) => c.channel === d.kind);
+    if (!obState.enabled || (ch && !ch.enabled)) return fields({ path: '/channel', code: 'off' });
+    return HttpResponse.json({ delivery_id: 'e0000000-0000-4000-8000-000000000001' });
+  }),
+  http.post(`${B}/settings/integrations/outbound/deliveries/:id/requeue`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    return HttpResponse.json({ id: params.id, status: 'queued' });
   }),
   http.get(`${B}/settings/integrations/outbound/deliveries`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   // ------------------------------------------------------------------ curve source (contract 0.15.1190)
@@ -1458,17 +1555,6 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     ragState = { version: ragState.version + 1, saved, updated_at: new Date().toISOString() };
     return HttpResponse.json(ragView(), tag(ragState.version));
-  }),
-  // ------------------------------------------------------------------ PMO type (PMO-01 reads PMO-13 #3865: GET/PUT /settings/pmo-type)
-  http.get(`${B}/settings/pmo-type`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoTypeView()); }),
-  http.put(`${B}/settings/pmo-type`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { type?: string; reason?: string };
-    const r = reasonErr(b.reason); if (r) return r;
-    if (b.type !== 'supportive' && b.type !== 'controlling' && b.type !== 'directive' && b.type !== 'strategic') return fields({ path: '/type', code: 'invalid' });
-    const previous = pmoTypeState.type;
-    pmoTypeState = { type: b.type, source: 'global' };
-    return HttpResponse.json({ type: pmoTypeState.type, governance: PMO_GOVERNANCE[pmoTypeState.type], previous_type: previous, source: 'global' });
   }),
   // ------------------------------------------------------------------ portfolio rollup (PMO-01, reusing #1938/#1945/#2488/#3488/#3096)
   http.get(`${B}/settings/dashboard/portfolio`, () => { const g = guard(); if (g) return g; return HttpResponse.json(portfolioSettingsView(), tag(portfolioState.version)); }),
@@ -2917,6 +3003,23 @@ export const settingsHandlers = [
     if (item && b.scope === 'global') { item.current_value = item.default; item.is_set = false; item.value_version = 0; }
     return HttpResponse.json({ key: b.key, scope: b.scope, deleted: true });
   }),
+  // ------------------------------------------------------------------ PMO type (PMO-13, decision PMO-D01)
+  http.get(`${B}/settings/pmo-type`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json(pmoTypeView());
+  }),
+  http.put(`${B}/settings/pmo-type`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string; type?: string; governance_limits?: Partial<typeof pmoLimitsState> };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!PMO_TYPE_VALUES.includes(b.type ?? '')) errs.push({ path: '/type', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    const prev = pmoTypeState.type;
+    pmoTypeState = { type: b.type as PmoType, version: pmoTypeState.version + 1, source: 'global' };
+    if (b.governance_limits) pmoLimitsState = { ...pmoLimitsState, ...b.governance_limits, version: pmoLimitsState.version + 1 };
+    return HttpResponse.json({ type: pmoTypeState.type, governance: PMO_TYPE_GOV[pmoTypeState.type], previous_type: prev, source: 'global', governance_limits: pmoLimitsState });
+  }),
   // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
   // ------------------------------------------------------------------ Connect Mobile full settings contract (contract 0.15.9732)
   http.get(`${B}/settings/connect-mobile-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cmState, can_edit: isAdmin() }, tag(cmState.version)); }),
@@ -3691,6 +3794,13 @@ export const settingsHandlers = [
           if (!Array.isArray(tn) || tn.some((x) => typeof x !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(x))) errs.push({ path: `${path}/tones`, code: 'invalid' });
           else if (tn.length < 4 || tn.length > 12) errs.push({ path: `${path}/tones`, code: 'out_of_range' });
         }
+      } else if (name === 'contract_lifecycle') {
+        // 0.15.9636 (PMO-12): the contract lifecycle thresholds (Settings > Screens > Contract lifecycle).
+        for (const key of Object.keys(o)) if (!['enabled', 'expiry_warn_days', 'renewal_warn_days', 'critical_days', 'default_currency', 'amendment_approval_levels', 'require_reason'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
+        for (const key of ['enabled', 'require_reason']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
+        const rng: Record<string, [number, number]> = { expiry_warn_days: [1, 365], renewal_warn_days: [1, 365], critical_days: [0, 90], amendment_approval_levels: [1, 3] };
+        for (const [key, [lo, hi]] of Object.entries(rng)) if (o[key] !== undefined && (!Number.isInteger(o[key]) || (o[key] as number) < lo || (o[key] as number) > hi)) errs.push({ path: `${path}/${key}`, code: 'out_of_range' });
+        if (o.default_currency !== undefined && (typeof o.default_currency !== 'string' || !/^[A-Z]{3}$/.test(o.default_currency))) errs.push({ path: `${path}/default_currency`, code: 'invalid' });
       } else errs.push({ path, code: 'unknown_key' });
     }
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -3930,6 +4040,120 @@ export const settingsHandlers = [
     fbud = { budgets: b.budgets, version: fbud.version + 1 };
     return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(fbud.version));
   }),
+  // ------------------------------------------------------------------ PMO finance (0.15.9613, migration 9613)
+  http.get(`${B}/settings/pmo-finance`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmfSettingsView(), tag(pmfSettings.version)); }),
+  http.put(`${B}/settings/pmo-finance`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, pmfSettings.version); if (p) return p;
+    const b = await body<{ reason?: string; base_currency?: string; match_tolerance_pct?: number; require_invoice_match?: boolean }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!/^[A-Z]{3}$/.test(b.base_currency ?? '') || typeof b.match_tolerance_pct !== 'number' || b.match_tolerance_pct < 0 || b.match_tolerance_pct > 100 || typeof b.require_invoice_match !== 'boolean') return fields({ path: '/base_currency', code: 'invalid' });
+    pmfSettings = { base_currency: b.base_currency!, match_tolerance_pct: b.match_tolerance_pct, require_invoice_match: b.require_invoice_match, version: pmfSettings.version + 1 };
+    return HttpResponse.json(pmfSettingsView(), tag(pmfSettings.version));
+  }),
+  http.get(`${B}/pmo-finance/funding`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ base_currency: pmfSettings.base_currency, can_edit: isAdmin(), sources: pmfSources }); }),
+  http.post(`${B}/pmo-finance/funding`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; name?: string; funder_party_id?: string; site_id?: string; contract_ref?: string; currency?: string; committed_amount?: number; notes?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!b.name?.trim() || !/^[A-Z]{3}$/.test(b.currency ?? '') || typeof b.committed_amount !== 'number' || b.committed_amount < 0) return fields({ path: '/name', code: 'invalid' });
+    const now = new Date().toISOString();
+    const src: PmfSource = { id: crypto.randomUUID(), name: b.name.trim(), funder_party_id: b.funder_party_id ?? null, funder_name: null, site_id: b.site_id ?? null, site_code: null, site_name: null, contract_ref: b.contract_ref ?? null, currency: b.currency!, committed_amount: b.committed_amount, committed_base: b.currency === pmfSettings.base_currency ? b.committed_amount : null, disbursed: 0, disbursed_base: b.currency === pmfSettings.base_currency ? 0 : null, remaining: b.committed_amount, remaining_base: b.currency === pmfSettings.base_currency ? b.committed_amount : null, rates_missing: b.currency !== pmfSettings.base_currency, disbursements: 0, status: 'active', notes: b.notes ?? null, created_at: now, updated_at: now };
+    pmfSources = [src, ...pmfSources];
+    return HttpResponse.json(src);
+  }),
+  http.put(`${B}/pmo-finance/funding/:id`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; status?: string; notes?: string | null }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const src = pmfSources.find((x) => x.id === params.id);
+    if (!src) return problem(404, 'not_found', 'This funding source does not exist.');
+    if (b.status !== 'active' && b.status !== 'closed') return fields({ path: '/status', code: 'invalid' });
+    src.status = b.status; if (b.notes !== undefined) src.notes = b.notes; src.updated_at = new Date().toISOString();
+    return HttpResponse.json(src);
+  }),
+  http.post(`${B}/pmo-finance/funding/:id/disbursements`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; amount?: number; currency?: string; received_date?: string; note?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const src = pmfSources.find((x) => x.id === params.id);
+    if (!src) return problem(404, 'not_found', 'This funding source does not exist.');
+    if (src.status !== 'active') return fields({ path: '/source_id', code: 'closed' });
+    if (typeof b.amount !== 'number' || b.amount <= 0 || !/^[A-Z]{3}$/.test(b.currency ?? '')) return fields({ path: '/amount', code: 'invalid' });
+    src.disbursements += 1;
+    if (b.currency === src.currency) {
+      src.disbursed = (src.disbursed ?? 0) + b.amount;
+      src.remaining = src.committed_amount - src.disbursed;
+      if (src.currency === pmfSettings.base_currency) { src.disbursed_base = src.disbursed; src.remaining_base = src.remaining; }
+    } else { src.rates_missing = true; }
+    src.updated_at = new Date().toISOString();
+    return HttpResponse.json(src);
+  }),
+  http.get(`${B}/pmo-finance/fx-rates`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ rates: pmfRates, can_edit: isAdmin() }); }),
+  http.post(`${B}/pmo-finance/fx-rates`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; from_currency?: string; to_currency?: string; rate?: number; effective_date?: string; source?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!/^[A-Z]{3}$/.test(b.from_currency ?? '') || !/^[A-Z]{3}$/.test(b.to_currency ?? '') || b.from_currency === b.to_currency || typeof b.rate !== 'number' || b.rate <= 0) return fields({ path: '/rate', code: 'invalid' });
+    const now = new Date().toISOString();
+    const row = { id: crypto.randomUUID(), from_currency: b.from_currency!, to_currency: b.to_currency!, rate: b.rate, effective_date: b.effective_date ?? '', source: b.source ?? null, created_at: now };
+    const i = pmfRates.findIndex((x) => x.from_currency === row.from_currency && x.to_currency === row.to_currency && x.effective_date === row.effective_date);
+    if (i >= 0) pmfRates[i] = { ...row, id: pmfRates[i]!.id }; else pmfRates = [row, ...pmfRates];
+    return HttpResponse.json(pmfRates.find((x) => x.from_currency === row.from_currency && x.to_currency === row.to_currency && x.effective_date === row.effective_date)!);
+  }),
+  http.get(`${B}/pmo-finance/cost-classes`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ classes: pmfClasses, can_edit: isAdmin() }); }),
+  http.post(`${B}/pmo-finance/cost-classes`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; scope?: string; ref?: string; cost_class?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if ((b.scope !== 'site' && b.scope !== 'party') || !b.ref || (b.cost_class !== 'capex' && b.cost_class !== 'opex')) return fields({ path: '/cost_class', code: 'invalid' });
+    const row = { scope: b.scope as 'site' | 'party', ref: b.ref, cost_class: b.cost_class as 'capex' | 'opex', updated_at: new Date().toISOString(), updated_by: null };
+    const i = pmfClasses.findIndex((x) => x.scope === row.scope && x.ref === row.ref);
+    if (i >= 0) pmfClasses[i] = row; else pmfClasses = [...pmfClasses, row];
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/pmo-finance/ledger`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const status = new URL(request.url).searchParams.get('status');
+    const entries = status ? pmfEntries.filter((e) => e.status === status) : pmfEntries;
+    return HttpResponse.json({ available: true, base_currency: pmfSettings.base_currency, match_tolerance_pct: pmfSettings.match_tolerance_pct, require_invoice_match: pmfSettings.require_invoice_match, can_edit: isAdmin(), count: entries.length, entries });
+  }),
+  http.post(`${B}/pmo-finance/ledger/entries`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; source?: string; entry_ref?: string; entry_date?: string; amount?: number; currency?: string; description?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if ((b.source !== 'invoice' && b.source !== 'advance' && b.source !== 'manual') || !b.entry_ref?.trim() || typeof b.amount !== 'number' || b.amount === 0 || !/^[A-Z]{3}$/.test(b.currency ?? '')) return fields({ path: '/amount', code: 'invalid' });
+    if (pmfEntries.some((e) => e.source === b.source && e.entry_ref === b.entry_ref)) return fields({ path: '/entry_ref', code: 'duplicate' });
+    const e: PmfEntry = { id: crypto.randomUUID(), source: b.source, entry_ref: b.entry_ref.trim(), entry_date: b.entry_date ?? '', amount: b.amount, currency: b.currency!, description: b.description ?? null, matched_total: 0, matched_count: 0, status: 'unmatched', matches: [], created_at: new Date().toISOString() };
+    pmfEntries = [e, ...pmfEntries];
+    return HttpResponse.json(e);
+  }),
+  http.post(`${B}/pmo-finance/ledger/entries/:entryId/matches`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; invoice_entity_id?: string; amount?: number; note?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const e = pmfEntries.find((x) => x.id === params.entryId);
+    if (!e) return problem(404, 'not_found', 'This ledger entry does not exist.');
+    if (typeof b.amount !== 'number' || b.amount === 0 || (b.amount > 0) !== (e.amount > 0)) return fields({ path: '/amount', code: 'invalid' });
+    if (Math.abs(e.matched_total + b.amount) > Math.abs(e.amount)) return fields({ path: '/amount', code: 'exceeds_entry' });
+    if (e.matches.some((m) => m.invoice_entity_id === b.invoice_entity_id)) return fields({ path: '/invoice_entity_id', code: 'duplicate' });
+    e.matches = [...e.matches, { id: crypto.randomUUID(), invoice_entity_id: b.invoice_entity_id ?? '', matched_amount: b.amount, currency: e.currency, note: b.note ?? null, created_at: new Date().toISOString() }];
+    e.matched_total += b.amount; e.matched_count = e.matches.length; e.status = pmfEntryStatus(e);
+    return HttpResponse.json(e);
+  }),
+  http.post(`${B}/pmo-finance/ledger/matches/:matchId/unmatch`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const e = pmfEntries.find((x) => x.matches.some((m) => m.id === params.matchId));
+    if (!e) return problem(404, 'not_found', 'This match does not exist.');
+    const m = e.matches.find((x) => x.id === params.matchId)!;
+    e.matches = e.matches.filter((x) => x.id !== params.matchId);
+    e.matched_total -= m.matched_amount; e.matched_count = e.matches.length; e.status = pmfEntryStatus(e);
+    return HttpResponse.json({ id: m.id, entry_id: e.id, removed: true });
+  }),
+  http.get(`${B}/pmo-finance/ledger/reconciliation`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmfRecon()); }),
   http.get(`${B}/settings/start-checklist`, () => {
     const g = needAdmin(); if (g) return g;
     const items = [['calendar', true, 1, 'sla/calendar'], ['holidays', true, 9, 'sla/calendar'], ['sla_rules', false, 0, 'sla/rules'], ['weights', false, 0, 'sla/weights'], ['mail_kinds', false, 0, 'alerts/mail'], ['alert_rules', false, 0, 'alerts/rules'], ['register_links', false, 0, 'registers/columns'], ['budgets', false, 0, 'screens/finance-hub'], ['staff', false, 1, 'security/staff']] as const;
@@ -4386,6 +4610,108 @@ export const settingsHandlers = [
     const r = reasonErr((await body<{ reason?: string }>(request)).reason); if (r) return r;
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
+  }),
+  // ------------------------------------------------------------------ N-140 Ask (migration 3210, contract 0.15.3210): the guarded ask.features, off by default
+  http.get(`${B}/ask/features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(askPublic()); }),
+  http.post(`${B}/ask`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
+    const b = (await request.json()) as { question?: string; confirmed?: { screen: string; filter: unknown; note?: string } };
+    const q = (b.question ?? '').trim();
+    if (q.length < 2) return fields({ path: '/question', code: 'too_short' });
+    if (q.length > askState.max_question_chars) return fields({ path: '/question', code: 'too_long' });
+    const bundle = (engine: string, narrative: string | null) => ({
+      narrative,
+      table: engine === 'search' ? { columns: ['group', 'title', 'href'], rows: [['site', 'GM117', '/sites/00000000-0000-4000-8000-000000000117']] } : null,
+      chart: engine === 'digest' ? { kind: 'bar', series: [{ label: 'Weekly status missing', value: 2 }] } : null,
+      query_plan: { engine, understood: q, filters: {}, selection_count: 0, surface: null, screen: null, period: null, requires_confirmation: false, steps: ['understand', 'execute_as_caller', 'cite_sources'] },
+      preview: { kind: 'answer', requires_confirmation: false },
+      quick_actions: [
+        { key: 'compare_period', label_en: 'Compare with last period', label_ar: 'قارن بالفترة الماضية', kind: 'follow_up', question: 'what about last period?' },
+        { key: 'digest', label_en: 'What happened this week', label_ar: 'ماذا حدث هذا الأسبوع', kind: 'follow_up', question: 'what happened this week' },
+      ],
+      followups: [],
+      context: (b as { context?: unknown }).context ?? null,
+      state: { engine, term: null, period: null, filters: {}, selection_count: 0, surface: null },
+    });
+    if (/^(how many|count|كم|عدد)\??$/i.test(q))
+      return HttpResponse.json({
+        engine: 'clarification', resolved: { engine: 'clarification' }, confirm_query: askState.confirm_query,
+        clarification: { needed: true, reason: 'count_without_object', options: [
+          { key: 'sites', label_en: 'Sites', label_ar: 'المواقع', question: 'how many sites' },
+          { key: 'kpi', label_en: 'Indicators', label_ar: 'المؤشرات', question: 'progress this week' },
+        ] },
+        ...bundle('clarification', null),
+      });
+    // 3230: the anomaly digest (the caller's own alert-rule notifications, grouped; flags from the strip)
+    if (/digest|summary|what happened|ملخص|موجز/i.test(q))
+      return HttpResponse.json({
+        engine: 'digest', resolved: { engine: 'digest', days: 7 }, confirm_query: askState.confirm_query,
+        digest: { days: 7, total: 2, items: [{ title: 'Weekly status missing', fires: 2, last_fired_at: new Date().toISOString(), link: '/dashboard' }] },
+        checks: [], hints: ['checks_clear'], text: 'Alerts in the last 7 days: 2.', ...bundle('digest', 'Alerts in the last 7 days: 2.'),
+      });
+    // 3220: the local-model tier - a generated query waits for the caller to echo it back as `confirmed`
+    if (askState.tier === 'local_model') {
+      if (b.confirmed)
+        return HttpResponse.json({
+          engine: 'model', resolved: { engine: 'model', screen: b.confirmed.screen, note: b.confirmed.note ?? null }, confirm_query: askState.confirm_query,
+          count: { screen: 'sites', total: 3, sample: [{ title: 'GM117 - GM117 Tripoli', href: '/sites/00000000-0000-4000-8000-000000000117' }] },
+          links: [{ key: 'sites', href: '/sites' }], text: 'Matching sites: 3.', ...bundle('model', 'Matching sites: 3.'),
+        });
+      return HttpResponse.json({
+        engine: 'model', resolved: { engine: 'model', screen: 'sites', note: 'Sites in progress' }, confirm_query: true, pending: true,
+        generated: { screen: 'sites', filter: { op: 'and', items: [{ field: 'overall_status', operator: 'is', value: 'in_progress' }] }, note: 'Sites in progress' },
+      });
+    }
+    return HttpResponse.json({
+      engine: 'search', resolved: { term: q }, confirm_query: askState.confirm_query,
+      groups: [{ type: 'site', total: 1, items: [{ title: 'GM117', subtitle: 'Tripoli', href: '/sites/00000000-0000-4000-8000-000000000117' }] }],
+      links: [{ key: 'dashboard', href: '/dashboard' }], text: 'GM117', ...bundle('search', 'GM117'),
+    });
+  }),
+  http.post(`${B}/ask/extensions`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
+    const b = (await request.json()) as { action?: string; mode?: string; text?: string; rating?: string; target?: string };
+    if (b.action === 'feedback') return HttpResponse.json({ action: 'feedback', recorded: true });
+    const ext = askState.extensions as unknown as Record<string, { enabled?: boolean }>;
+    if (!ext[b.action ?? '']?.enabled) return problem(403, 'action_forbidden', 'Extension is off');
+    if (b.action === 'writing') return HttpResponse.json({ action: 'writing', mode: b.mode ?? 'draft', status: 'draft', draft: b.text ?? '', is_draft: true });
+    if (b.action === 'report_from_chat') return HttpResponse.json({ action: 'report_from_chat', format: 'markdown', report: '# Ask report' });
+    if (b.action === 'convert') return HttpResponse.json({ action: 'convert', proposal: { target: b.target ?? 'task' }, wiring: { status: 'proposal_only', door: null } });
+    if (b.action === 'save_share') return HttpResponse.json({ action: 'save_share', op: 'save', saved: { id: '00000000-0000-4000-8000-000000000901', shared: false } });
+    return HttpResponse.json({ action: b.action });
+  }),
+  http.get(`${B}/ask/shared/:token`, () => {
+    const g = guard(); if (g) return g;
+    return problem(404, 'not_found', 'This shared Ask chat does not exist, has expired, or is not shared with you.');
+  }),
+  http.get(`${B}/settings/ask-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(askView(), tag(askState.version)); }),
+  http.put(`${B}/settings/ask-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, askState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; tier?: string; audit_all?: boolean; confirm_query?: boolean; max_question_chars?: number; daily_questions_per_user?: number; require_citations?: boolean; answer_language?: 'auto' | 'ar' | 'en'; extensions?: typeof askState.extensions; experience?: typeof askState.experience; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (b.tier !== undefined && b.tier !== 'deterministic' && b.tier !== 'local_model') errs.push({ path: '/tier', code: 'invalid' });
+    // 3240: local_model runs through AI only; no Ask-side endpoint is required or stored.
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    askState = {
+      version: askState.version + 1,
+      enabled: b.enabled ?? askState.enabled,
+      tier: (b.tier ?? askState.tier) as 'deterministic' | 'local_model',
+      audit_all: b.audit_all ?? askState.audit_all,
+      confirm_query: b.confirm_query ?? askState.confirm_query,
+      extensions: b.extensions ?? askState.extensions,
+      experience: b.experience ?? askState.experience,
+      max_question_chars: b.max_question_chars ?? askState.max_question_chars,
+      daily_questions_per_user: b.daily_questions_per_user ?? askState.daily_questions_per_user,
+      require_citations: b.require_citations ?? askState.require_citations,
+      answer_language: b.answer_language ?? askState.answer_language,
+      updated_at: new Date().toISOString(),
+    };
+    return HttpResponse.json(askView(), tag(askState.version));
   }),
 ];
 

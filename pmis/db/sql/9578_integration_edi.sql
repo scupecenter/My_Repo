@@ -42,8 +42,8 @@ GRANT SELECT, UPDATE ON integration_edi_templates TO pmis_reset_owner;
 GRANT SELECT, UPDATE, DELETE ON integration_attachments TO pmis_reset_owner;
 REVOKE ALL ON integration_edi_templates, integration_attachments FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_edi_templates, integration_attachments FROM sham_app'; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_edi_templates, integration_attachments FROM pmis_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_edi_templates, integration_attachments FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_edi_templates, integration_attachments FROM sham_app'; END IF;
 END $$;
 
 -- The generic REST/JSON template: the 9574 envelope, field names exactly as the build door emits them. Certified

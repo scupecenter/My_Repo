@@ -17,6 +17,14 @@ export class ErpAdminController {
     void _auth; return this.svc.globalPut(ifMatch, body);
   }
 
+  @Get("connectors")
+  connectors(@Auth() _auth: AuthContext) { void _auth; return this.svc.connectors(); }
+
+  @Post("connectors")
+  registerConnector(@Auth() _auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown) {
+    void _auth; return this.svc.registerConnector(ifMatch, body);
+  }
+
   @Get("links")
   links(@Auth() _auth: AuthContext) { void _auth; return this.svc.links(); }
 

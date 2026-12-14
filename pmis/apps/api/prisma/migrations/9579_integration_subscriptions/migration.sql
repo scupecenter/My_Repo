@@ -40,8 +40,8 @@ GRANT SELECT, INSERT, UPDATE ON integration_subscriptions TO pmis_definer;
 GRANT SELECT, UPDATE ON integration_subscriptions TO pmis_reset_owner;
 REVOKE ALL ON integration_subscriptions FROM PUBLIC;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_subscriptions FROM sham_app'; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_subscriptions FROM pmis_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_subscriptions FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_subscriptions FROM sham_app'; END IF;
 END $$;
 
 -- The fanout (9574) with the subscription registry: one delivery per active subscription whose events cover the op.

@@ -42,6 +42,7 @@ export const integrationLinkSaveSchema = z.object({
     allowed_ops: z.array(z.enum(["constant", "format", "concat"])).max(10).optional(),
   }).strict().optional(),
   mask_list: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+  mask_mode: z.enum(["drop", "hash"]).optional(),
   entity_map: z.record(z.string(), z.unknown()).optional(),
   fiscal_periods: z.record(z.string(), z.unknown()).optional(),
   attach: z.object({ enabled: z.boolean().optional(), direction: z.enum(["in", "out", "both"]).optional() }).strict().optional(),
@@ -140,6 +141,7 @@ export const integrationLinkPoliciesPutSchema = z.object({
   provenance_enabled: z.boolean().optional(),
   conflict_policy: z.enum(["queue", "erp_wins", "system_wins", "newest_wins"]).optional(),
   mask_list: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+  mask_mode: z.enum(["drop", "hash"]).optional(),
   reason,
 }).strict();
 
@@ -158,4 +160,17 @@ export const integrationInboundLinkSchema = z.object({
   match_key: z.string().trim().min(1).max(120).nullable().optional(),
   ops_enabled: z.boolean().optional(),
   reason,
+}).strict();
+
+/** The one connector registry (9580): a connector registers kind/labels/category/capabilities once. */
+export const connectorBody = z.object({
+  kind: z.string().trim().regex(/^[a-z][a-z0-9_-]{1,39}$/),
+  label_en: z.string().trim().min(1).max(80),
+  label_ar: z.string().trim().min(1).max(80),
+  category: z.enum(['erp', 'tracker', 'messaging', 'calendar', 'schedule', 'identity', 'signing', 'release', 'generic']),
+  capabilities: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  settings_key: z.string().trim().min(1).max(80).nullable().optional(),
+  owner_engine: z.string().trim().min(1).max(40).optional(),
+  enabled: z.boolean().optional(),
+  reason: z.string().trim().min(3).max(1000),
 }).strict();
