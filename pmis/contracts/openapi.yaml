@@ -38717,10 +38717,10 @@ paths:
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [records], properties: { records: { type: array, maxItems: 500, items: { type: object, required: [id, fields], properties: { id: { type: string }, fields: { type: object, additionalProperties: true }, evidence: { type: array, items: { type: string } }, updated_at: { type: string } } } }, required_fields: { type: array, items: { type: string } }, duplicate_keys: { type: array, items: { type: string } } } } } } }
       responses:
-        '200': { description: The QC decision, findings, counts and quarantined record ids., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '200': { description: 'The QC decision, findings, counts and quarantined record ids.', content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/write/preview:
     post:
       operationId: aiWritePreview
@@ -38728,10 +38728,10 @@ paths:
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope, proposal], properties: { scope: { type: string, enum: [draft_records, comments, status_moves, documents] }, proposal: { type: object, additionalProperties: true } } } } } }
       responses:
-        '200': { description: The dry-run diff, QC result and rollback plan., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '200': { description: 'The dry-run diff, QC result and rollback plan.', content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/write/requests/{id}/rollback-preview:
     post:
       operationId: aiWriteRollbackPreview
@@ -38740,7 +38740,7 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: The compensating action plan, approval required., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '200': { description: 'The compensating action plan, approval required.', content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
