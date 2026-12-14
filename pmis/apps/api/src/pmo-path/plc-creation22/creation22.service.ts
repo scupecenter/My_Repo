@@ -49,6 +49,9 @@ const initiationSave = z.object({ id: uuid.optional(),
 const initiationDecide = z.object({ decision: z.enum(['approved','returned','rejected']),
   reason: z.string().trim().min(3).max(2000),
   links: decisionLinks, followUps: decisionFollowUps,
+  // Every committee decision names an active quorum policy here or binds
+  // the stored active default; the database door refuses neither.
+  quorumPolicyId: uuid.optional(), quorumRound: z.number().int().min(1).optional(),
   idempotencyKey: z.string().max(128).optional() }).strict();
 const steeringVote = z.object({
   kind: z.enum(['initiation_package','business_case','charter','stage_gate','exception','closure','benefits','steering']),
@@ -166,9 +169,9 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
     const ctx = await this.ctx(auth);
     const b = parse(settingsSave, raw);
     const initiation = (b.value.initiation ?? {}) as Json;
-    if (b.value.initiation !== undefined && b.scope === 'user') {
+    if (b.value.initiation !== undefined && (b.scope === 'user' || b.scope === 'role')) {
       throw new ProblemException(403, 'action_forbidden',
-        { detail: 'Initiation governance policy is stored policy, not a user preference; the user layer cannot carry or relax it.' });
+        { detail: 'Initiation governance policy is stored policy, not a role or user preference; the role and user layers cannot carry or relax it.' });
     }
     if (b.value.initiation !== undefined
         && !ctx.scope.is_admin && !ctx.grants.includes('admin.settings.edit')) {
@@ -259,7 +262,7 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
     const b = parse(initiationDecide, raw);
     // Live votes are read in the database door; no votes travel in this body.
     return this.store.initiationDecide(id, b.decision, b.reason,
-      b.links, b.followUps, b.idempotencyKey);
+      b.links, b.followUps, b.idempotencyKey, b.quorumPolicyId, b.quorumRound);
   }
   async steeringVote(auth: AuthContext, id: string, raw: unknown) {
     await this.ctx(auth);
