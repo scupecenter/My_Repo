@@ -29555,7 +29555,7 @@ paths:
         description, severity and team copied; result Pending; `linked_record` = the failed record code; code `<old>-R<n>`; `failure_event_key` names the event.
         The normal create door applies (rights, region, field rules, L1/L2 route, notifications). 409 while an earlier re-inspection is Pending or after one passed; 422 otherwise.
       responses:
-        '201': {description: The new record, in entry., headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterRecord'}}}}
+        '201': {description: 'The new record, in entry.', headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterRecord'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -61599,8 +61599,8 @@ components:
       description: '0.15.11990: quality failure, NCR and CAPA effectiveness settings (ui.features section quality_capa).'
       properties:
         enabled: { type: boolean, description: The NCR/CAPA chain switch (default true). }
-        ncr_severities: { type: array, items: { type: string }, description: Severities that open a non-conformance (default Critical, Major). }
-        sla_days: { type: object, additionalProperties: { type: integer, minimum: 0, maximum: 3650 }, description: CAPA due-date SLA in days per severity (default Critical 7, Major 14, Minor 30). }
+        ncr_severities: { type: array, items: { type: string }, description: 'Severities that open a non-conformance (default Critical, Major).' }
+        sla_days: { type: object, additionalProperties: { type: integer, minimum: 0, maximum: 3650 }, description: 'CAPA due-date SLA in days per severity (default Critical 7, Major 14, Minor 30).' }
         critical_blocks_acceptance: { type: boolean, description: A critical open NCR blocks acceptance/readiness approval for its site (default true). }
         independent_reviewer: { type: boolean, description: The CAPA closure reviewer must differ from owner and raiser (default true). }
         effectiveness_days: { type: integer, minimum: 0, maximum: 3650, description: Effectiveness re-check delay in days (default 30). }

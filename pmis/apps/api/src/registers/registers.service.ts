@@ -1256,7 +1256,7 @@ export class RegistersService {
       raised_by_id: row.created_by,
       reviewer_id: auth.user.id,
       evidence_refs: str('evidence_refs') ? str('evidence_refs').split(/[\n,;]+/) : [],
-      retest: passed ?? (retests[0] ? { record_code: retests[0].code, result: retests[0].result, state: retests[0].state } : null),
+      retest: passed ? { record_code: passed.code, result: passed.result, state: passed.state } : (retests[0] ? { record_code: retests[0].code, result: retests[0].result, state: retests[0].state } : null),
       effectiveness_check: str('effectiveness_check') || null,
       effectiveness_due_date: str('effectiveness_due_date') || null,
       today: new Date().toISOString().slice(0, 10),
