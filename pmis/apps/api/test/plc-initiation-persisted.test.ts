@@ -78,6 +78,15 @@ describe('plc initiation persisted core', () => {
       { kind: 'business_case', ref: saved.id }, { kind: 'charter', ref: saved.id }];
     const decisionFollowUps = [{ title: 'Confirm gate pack owner', ownerId: pm.id,
       dueAt: new Date(Date.now() + 7 * 86400000).toISOString() }];
+    // Every committee decision binds this named active quorum policy on
+    // the existing quorum engine; there is no snapshot fallback.
+    const quorumPolicy = (await db.query(
+      `INSERT INTO approval_quorum_policies
+         (area, register_key, name_en, name_ar, quorum_n, quorum_m, reject_n,
+          eligible_user_ids, is_active, created_by)
+       VALUES ('steering_committee',$1,'Steering quorum','نصاب اللجنة',2,3,1,$2,true,$3)
+       RETURNING id`,
+      [`init08-${code}`, [sponsor.id, seniorUser.id, seniorSupplier.id], sponsor.id])).rows[0];
 
     await beginAs(db, stranger.id);
     await db.query('SAVEPOINT stranger_scope');
@@ -114,11 +123,23 @@ describe('plc initiation persisted core', () => {
       [saved.id, 'initiation_package', 'f'.repeat(64), 'approve', 'executive approves'])).rows[0].j;
     expect(q2.decision).toBe('approved');
     expect(q2.quorum_met).toBe(true);
-    const approved = (await db.query(
+    await db.query('SAVEPOINT no_quorum_policy');
+    await expect(db.query(
       'SELECT plc22_initiation_decide($1,$2,$3,$4::jsonb,$5::jsonb,$6) AS j',
+      [saved.id, 'approved', 'Board approved without a quorum policy',
+       JSON.stringify(decisionLinks), JSON.stringify(decisionFollowUps),
+       `decide-nopolicy-${code}`]))
+      .rejects.toThrow(/quorum policy required/);
+    await db.query('ROLLBACK TO SAVEPOINT no_quorum_policy');
+    const approved = (await db.query(
+      'SELECT plc22_initiation_decide($1,$2,$3,$4::jsonb,$5::jsonb,$6,$7,1) AS j',
       [saved.id, 'approved', 'Board approved the initiation package',
        JSON.stringify(decisionLinks), JSON.stringify(decisionFollowUps),
-       `decide-${code}`])).rows[0].j;
+       `decide-${code}`, quorumPolicy.id])).rows[0].j;
+    const packageDecision = approved.decisions.find((d: any) => d.kind === 'initiation_package');
+    expect(packageDecision.quorum_policy_id).toBe(quorumPolicy.id);
+    expect(packageDecision.pack.quorum_policy.source).toBe('named_policy');
+    expect(packageDecision.pack.quorum_policy.evaluation.state).toBe('approved');
     expect(approved.status).toBe('approved_inactive');
     expect(approved.project_id).toBeTruthy();
     expect(approved.steering_committee.status).toBe('formed');
@@ -161,13 +182,24 @@ describe('plc initiation persisted core', () => {
     await db.query('SELECT plc22_steering_vote($1,$2,$3,NULL,$4,$5,$6) AS j',
       [saved.id, 'steering', 'pack-1', 'approve', 'executive approves', meeting.id]);
     const after = (await db.query('SELECT plc22_initiation_get($1) AS j', [saved.id])).rows[0].j;
+    await db.query('SAVEPOINT steering_no_policy');
+    await expect(db.query(
+      'SELECT plc22_initiation_steering_decide($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb,$9) AS j',
+      [saved.id, 'steering', 'pack-1', 'approved', 'Board approved without a quorum policy',
+       JSON.stringify(decisionLinks),
+       JSON.stringify(decisionFollowUps),
+       JSON.stringify({ version: after.version, fingerprint: after.fingerprint,
+         meetingId: meeting.id }),
+       `steering-nopolicy-${code}`]))
+      .rejects.toThrow(/quorum policy required/);
+    await db.query('ROLLBACK TO SAVEPOINT steering_no_policy');
     const decided = (await db.query(
       'SELECT plc22_initiation_steering_decide($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb,$9) AS j',
       [saved.id, 'steering', 'pack-1', 'approved', 'Board approved pack 1',
        JSON.stringify(decisionLinks),
        JSON.stringify(decisionFollowUps),
        JSON.stringify({ version: after.version, fingerprint: after.fingerprint,
-         meetingId: meeting.id }),
+         meetingId: meeting.id, quorumPolicyId: quorumPolicy.id }),
        `steering-${code}`])).rows[0].j;
     expect(decided.decisions.length).toBe(decisionsBefore + 1);
     expect(decided.meetings[0].minutes_is_decision).toBe(false);
@@ -179,6 +211,7 @@ describe('plc initiation persisted core', () => {
        JSON.stringify(decisionLinks),
        JSON.stringify(decisionFollowUps),
        JSON.stringify({ version: after.version, fingerprint: after.fingerprint,
+         quorumPolicyId: quorumPolicy.id,
          tolerance: { level: 'stage', metric: 'costPct', forecast: 9, limit: 5,
            commitmentAt: new Date(Date.now() - 86400000).toISOString(),
            forecastRecordId: forecast.id,
@@ -237,13 +270,50 @@ describe('plc initiation persisted core', () => {
       [JSON.stringify({ initiation: { steeringRequiredFor: { sizes: [], risks: [], types: [] },
         quorumPercent: 1 } })])).rejects.toThrow(/user settings layer/);
     await db.query('ROLLBACK TO SAVEPOINT user_policy');
+    await beginAs(db, adminId);
+    await db.query('SAVEPOINT role_policy');
+    await expect(db.query(
+      `SELECT plc22_settings_save('role','project_manager','plc22.creation',$1::jsonb,'relax steering') AS j`,
+      [JSON.stringify({ initiation: { meetingCadence: 'exception_only',
+        authorityLimits: { costPct: 99 } } })]))
+      .rejects.toThrow(/role or user settings layer/);
+    await db.query('ROLLBACK TO SAVEPOINT role_policy');
+    await beginAs(db, pm.id);
+    // SQL merge parity: a lower layer relaxes no cadence/authority/
+    // enabled/PMO-mode/AI constraint set above it.
+    const mergedPolicy = (await db.query(
+      `SELECT plc22_initiation_policy_merge($1::jsonb,$2::jsonb) AS j`,
+      [JSON.stringify({ enabled: true, pmoMode: 'strategic',
+          meetingCadence: 'monthly_and_exception',
+          authorityLimits: { costPct: 5, scheduleDays: 14, scopeChange: 'board',
+            qualityWaiver: 'board', benefitShortfallPct: 5 },
+          ai: { enabled: true, requireSources: true,
+            surfaces: ['steering_committee', 'gate'], forbidden: ['approve'] } }),
+       JSON.stringify({ enabled: true, pmoMode: 'supportive',
+          meetingCadence: 'exception_only',
+          authorityLimits: { costPct: 50, scheduleDays: 90,
+            scopeChange: 'project_manager', qualityWaiver: 'pmo',
+            benefitShortfallPct: 40 },
+          ai: { enabled: true, requireSources: false,
+            surfaces: ['steering_committee', 'gate', 'closure'], forbidden: [] } })]))
+      .rows[0].j;
+    expect(mergedPolicy.enabled).toBe(true);
+    expect(mergedPolicy.pmoMode).toBe('strategic');
+    expect(mergedPolicy.meetingCadence).toBe('monthly_and_exception');
+    expect(mergedPolicy.authorityLimits.costPct).toBe(5);
+    expect(mergedPolicy.authorityLimits.scopeChange).toBe('board');
+    expect(mergedPolicy.ai.requireSources).toBe(true);
+    expect(mergedPolicy.ai.surfaces.sort()).toEqual(['gate', 'steering_committee']);
+    expect(mergedPolicy.ai.forbidden).toContain('approve');
     // Exception: matched limit + live forecast record + escalation recorded
     // by its actor before commitment, then quorate decision.
+    // The PM escalates; the chair/primary Sponsor records the decision.
+    // The decide door reads the PM's prior escalation record.
     const tolerance = { level: 'stage', metric: 'costPct', forecast: 9, limit: 5,
       commitmentAt: new Date(Date.now() + 14 * 86400000).toISOString(),
       forecastRecordId: forecast.id,
-      escalation: { byUserId: sponsor.id,
-        at: new Date(forecast.created_at).toISOString(),
+      escalation: { byUserId: pm.id,
+        at: new Date().toISOString(),
         reason: 'forecast breach escalated before commitment' } };
     await beginAs(db, seniorSupplier.id);
     await db.query('SELECT plc22_steering_vote($1,$2,$3,NULL,$4,$5,$6) AS j',
@@ -251,9 +321,11 @@ describe('plc initiation persisted core', () => {
     await beginAs(db, sponsor.id);
     await db.query('SELECT plc22_steering_vote($1,$2,$3,NULL,$4,$5,$6) AS j',
       [saved.id, 'exception', 'exc-1', 'approve', 'executive approves exception', meeting.id]);
+    await beginAs(db, pm.id);
     const escalated = (await db.query(
       'SELECT plc22_initiation_exception_escalate($1,$2,$3::jsonb) AS j',
       [saved.id, 'exc-1', JSON.stringify({ tolerance })])).rows[0].j;
+    await beginAs(db, sponsor.id);
     expect(escalated.escalated).toBe(true);
     expect(escalated.tolerance.matched_limit).toBe(5);
     const afterExc = (await db.query('SELECT plc22_initiation_get($1) AS j', [saved.id])).rows[0].j;
@@ -262,11 +334,14 @@ describe('plc initiation persisted core', () => {
       [saved.id, 'exception', 'exc-1', 'approved', 'Board approved tolerance exception',
        JSON.stringify(decisionLinks), JSON.stringify(decisionFollowUps),
        JSON.stringify({ version: afterExc.version, fingerprint: afterExc.fingerprint,
-         meetingId: meeting.id, tolerance }),
+         meetingId: meeting.id, quorumPolicyId: quorumPolicy.id, tolerance }),
        `exception-ok-${code}`])).rows[0].j;
     const excDecision = excDecided.decisions.find((d: any) => d.kind === 'exception');
     expect(excDecision).toBeTruthy();
-    expect(excDecision.pack.quorum_policy.source).toBe('stored_committee_policy');
+    expect(excDecision.quorum_policy_id).toBe(quorumPolicy.id);
+    expect(excDecision.pack.quorum_policy.source).toBe('named_policy');
+    expect(excDecision.pack.tolerance.escalation.byUserId).toBe(pm.id);
+    expect(excDecision.pack.tolerance.escalation_record.escalated_by).toBe(pm.id);
     expect(excDecision.pack.tolerance.matched_limit).toBe(5);
     // Trigger/outbox deduplication + cadence next meeting from stored policy.
     const deduped = await db.query(
