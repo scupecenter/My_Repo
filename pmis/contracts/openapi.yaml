@@ -20571,12 +20571,8 @@ paths:
       operationId: getDataQualityReport
       summary: The read-only Data quality report (0.15.538)
       description: Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist. Since 0.15.10210 the report also has `register_required_empty` (required register fields missing), `intake_waiting` (names waiting in the review queue, with the age of the oldest) and `pmo_data_freshness` (stale approved baselines and stale EVM data).
-      description: Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist.
-      description: Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist.
       parameters:
       - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness, register_stale]}}
-      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos]}}
-      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos]}}
       - {name: region_id, in: query, schema: {type: integer}}
       responses:
         '200':
@@ -58210,7 +58206,6 @@ components:
           required: [database, migrations, storage, mail, integrity, jobs, pdf]
           properties:
             database: { type: string, enum: [ok, down] }
-            migrations: { type: string, enum: [ok, behind, unmanaged, unknown], description: 'The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).' }
             migrations: { type: string, enum: [ok, behind, unmanaged, unknown], description: 'The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).' }
             storage: { type: string, enum: [ok, failing, unknown], description: 'The document store is writable (local disk) or the bucket answers (S3).' }
             pdf: { type: string, enum: [ok, missing, unknown], description: 'A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.' }
