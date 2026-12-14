@@ -163,7 +163,8 @@ export class PmoFeaturesService {
   }
 
   /** GET /pmo-features/refs: the explicit dependency record (which carriers are present yet). */
-  async refs(_auth: AuthContext) {
+  async refs(auth: AuthContext) {
+    void auth;
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT pmo_features_refs_json() AS j`,
     );
