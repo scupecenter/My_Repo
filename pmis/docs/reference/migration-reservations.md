@@ -39,6 +39,7 @@ registry/tree mismatches all fail).
 | 9612 | pmo_demand_intake_scoring | #3863 |
 | 9613 | pmo07_finance | #3872 |
 | 9614 | pmo_integration_wiring | #3875 |
+| 9619 | external_integrations_teams | main |
 | 9620 | task_due_reminder | #3885 (keeper) |
 | 9623 | notification_matrix_all_channels | #3889 |
 | 9624 | prefill_from_last_seed | main |
@@ -78,6 +79,7 @@ registry/tree mismatches all fail).
 | 9666 | support_sla | #3912 |
 | 9667 | ui_brand_primer | #3457 |
 | 9668 | notification_channel_kinds_after_chat | #2819 |
+| 9669 | settings_registry_ai_reader | main |
 | 9670 | pmo_demand_path | #3916 |
 | 9671 | pmo_gate_delivery | #3916 |
 | 9672 | pmo_automation_registry | #3916 |
@@ -151,10 +153,18 @@ registry/tree mismatches all fail).
 | 9898 | notification_matrix_registry_guard | #3889 |
 | 9899 | pmo_allocation_registry_guard | #3868 |
 | 9900 | pmo_stage_gates_registry_guard | #3871 |
+| 9940 | data_quality_registry_guard | main |
+| 9941 | ai_config_union | main |
+| 9942 | data_quality_trends_registry | main |
+| 9943 | report_calendar_registry_guard | main |
+| 9949 | offline_conflict_inbox | main |
+| 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |
 | 10261 | report_templates | main |
 | 10281 | report_instant_alerts | #3942 (after #3989, the one report_alert_hits definition) |
 | 10320 | report_alert_conditions | #3927 (after #3989) |
+| 10521 | data_quality_trends | main |
+| 10522 | data_quality_anomaly | main |
 | 10800 | password_reset_min_timing | main |
 | 10860 | client_setup | #4024 (before #4025) |
 | 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
@@ -164,6 +174,7 @@ registry/tree mismatches all fail).
 | 10970 | label_drafts_score_schema | main |
 | 11614 | dashboard_portfolio_exceptions | main |
 | 11620 | pmo_gate_assurance | main |
+| 11712 | report_calendar_subscriptions | main |
 | 11720 | pmo_governance_wiring | #3916 |
 | 11986 | ask_additions | main |
 | 12075 | plc_surfaces15_persisted | #3916 |
