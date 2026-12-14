@@ -806,12 +806,13 @@ tags:
   - name: workflow
     description: Versioned workflow definition and site migration (ADR 0010).
   - name: pmo
-    description: PMO stage gates, decision rights and the maturity ladder (PMO-03, migration 9795).
+    description: "PMO stage gates, decision rights and the maturity ladder (PMO-03, migration 9795); PMO demand intake, scoring, funding decisions and funding scenarios (PMO-02, 0.15.9612)."
   - name: audit
     description: Read-only Audit Log (ADR 0006). Append-only hash chain; `GET /audit-log/integrity` verifies it.
   - name: mailbox
     description: "M5 (migration 2200): the per-employee company mailbox and shared inboxes; the section sits behind the `mail.module` switch and the `mail.self` key."
   - name: integrations
+    description: External integrations and their settings.
   - name: settings
     description: |
       Read access to settings, SLA rules, weight sets, calendars and task definitions. Writes in 0.2, structural freeze, DLP months, idle-task alert, notification policy (0.2.5), log retention (0.2.5), SLA rule sets and weight sets (0.2.6, draft then publish).
@@ -880,8 +881,31 @@ tags:
     description: "Personal templates of register records: saved field values that fill a new form (0.15.621)."
   - name: saved-views
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
-  - name: pmo
-    description: "PMO demand intake, scoring, funding decisions and funding scenarios (PMO-02, 0.15.9612)."
+
+  - name: AI
+    description: "AI assistance doors (draft, summarize, search, data quality) behind the AI settings switches."
+  - name: Fleet
+    description: Field-trip (fleet) status and escalation doors.
+  - name: Settings
+    description: "Settings doors grouped under the capitalised tag (masked fields, AI settings); see also the settings tag."
+  - name: contract-lifecycle
+    description: Construction contract lifecycle, deadlines and its settings.
+  - name: finance
+    description: Finance hub controls.
+  - name: integration
+    description: Integration links, runs and journal.
+  - name: knowledge-base
+    description: Knowledge-base articles, files, revisions and status.
+  - name: media
+    description: Media and media-geo settings.
+  - name: media-annotations
+    description: Media annotations and their decisions.
+  - name: presence
+    description: Editing presence (who is editing what).
+  - name: reports
+    description: Report Center and BI datasets, dictionary and OData doors.
+  - name: wiki
+    description: Wiki pages.
 
 paths:
   /pmo-wbs/{site_id}/structures/settings:
