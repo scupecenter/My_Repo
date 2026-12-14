@@ -898,6 +898,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/ai/write/requests'],
   ['post', '/ai/write/propose'],
   ['post', '/ai/write/requests/:id/approve'],
+  ['post', '/ai/write/requests/:id/second'],
   ['post', '/ai/write/requests/:id/reject'],
   ['post', '/settings/ai/write/confirm'],
   ['post', '/settings/ai/write/review'],
