@@ -16291,6 +16291,8 @@
   "ask.share_confirm_note": "This exact answer, with its citations, will be posted to this chat:",
   "ask.chat_hint": "Private Ask in this chat - or type /ask <question> in the reply box.",
   "aiwrite": {
+    "set_qc": "Unified QC for AI proposals (off by default; blockers quarantine, never auto-approved)",
+    "set_ops": "Operations/automation drafts from natural language (off by default; simulation only)",
     "tab": "Write",
     "note": "The assistant only proposes. You see what would change, then approve or reject. An approved request runs as you, with your own rights. It never changes permissions, roles, settings, security or locks.",
     "off": "AI writing is off for you. It needs the mode read and write, the write switch, the scope switch and the ai.write right.",

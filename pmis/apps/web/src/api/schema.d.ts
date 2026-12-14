@@ -27183,7 +27183,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-}
     "/ai/write": {
         parameters: {
             query?: never;
@@ -27317,6 +27316,39 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/qc": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        put?: never;
+        post: operations["aiWriteQc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/preview": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        put?: never;
+        post: operations["aiWritePreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/write/requests/{id}/rollback-preview": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        put?: never;
+        post: operations["aiWriteRollbackPreview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -27579,6 +27611,7 @@ export interface paths {
         trace?: never;
     };
 export type webhooks = Record<string, never>;
+}
 export interface components {
     schemas: {
         StageGateEvidenceItem: {
@@ -48419,6 +48452,8 @@ export interface components {
             global_daily_writes: number;
             /** @description Optional, off by default. When on, another holder of ai.write confirms a proposal before its asker can approve it. */
             second_approver?: boolean;
+            qc?: { enabled: boolean; evidence_required?: boolean; quarantine_on_blocker?: boolean; anomaly_z?: number; max_age_hours?: number | null; required_fields?: string[]; duplicate_keys?: string[] };
+            ops?: { enabled: boolean; mode?: "simulate_only"; max_records?: number; history_days?: number };
         };
         AiWriteState: {
             can_write: boolean;
@@ -48428,6 +48463,8 @@ export interface components {
             can_edit: boolean;
             second_approver?: boolean;
             write?: components["schemas"]["AiWriteConfig"];
+            qc?: { [key: string]: unknown };
+            ops?: { [key: string]: unknown };
             /** @enum {string} */
             access?: "off" | "read" | "read_write";
             version?: number;
@@ -48688,6 +48725,36 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    aiWriteQc: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { records: { id: string; fields: { [key: string]: unknown }; evidence?: string[]; updated_at?: string }[]; required_fields?: string[]; duplicate_keys?: string[] } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    aiWritePreview: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { scope: "draft_records" | "comments" | "status_moves" | "documents"; proposal: { [key: string]: unknown } } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    aiWriteRollbackPreview: {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        requestBody?: never;
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listEntityKinds: {
         parameters: {
             query?: never;

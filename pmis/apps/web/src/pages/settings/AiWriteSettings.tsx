@@ -50,6 +50,8 @@ export function AiWriteSettings() {
         ))}
       </ul>
       <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-second" checked={cfg.second_approver === true} onChange={(e) => setC({ second_approver: e.target.checked })} />{t('aiwrite.set_second')}</label>
+      <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-qc" checked={cfg.qc?.enabled === true} onChange={(e) => setC({ qc: { ...cfg.qc, enabled: e.target.checked } })} />{t('aiwrite.set_qc')}</label>
+      <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-ops" checked={cfg.ops?.enabled === true} onChange={(e) => setC({ ops: { ...cfg.ops, enabled: e.target.checked, mode: 'simulate_only' } })} />{t('aiwrite.set_ops')}</label>
       <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-emergency" checked={cfg.emergency_stop === true} onChange={(e) => setC({ emergency_stop: e.target.checked })} />{t('aiwrite.set_emergency')}</label>
       <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-require-reason" checked={cfg.require_reason === true} onChange={(e) => setC({ require_reason: e.target.checked })} />{t('aiwrite.set_require_reason')}</label>
       <label>{t('aiwrite.set_proposal_ttl')} <input className="input w-24" type="number" min={1} max={168} data-testid="aiwset-proposal-ttl" value={cfg.proposal_ttl_hours ?? 24} onChange={(e) => setC({ proposal_ttl_hours: Number(e.target.value) })} /></label>
@@ -102,7 +104,7 @@ function OpsPlanSection() {
       {plan && (
         <div className="space-y-1 text-sm" data-testid="aiwset-ops-plan">
           <p>{t('aiwrite.ops_status', { status: plan.status, n: plan.simulation.records_affected, risk: plan.impact.risk })}</p>
-          <ol className="list-decimal ps-5">{plan.plan.map((s) => <li key={s.step}>{s.kind}: {s.detail}</li>)}</ol>
+          <ol className="list-decimal ps-5">{plan.steps.map((s) => <li key={s.step}>{s.kind}: {s.detail}</li>)}</ol>
           {plan.loops.length > 0 && <p className="text-lateInk">{plan.loops.join(' ')}</p>}
           <p className="text-mute">{plan.simulation.note} {plan.activation}</p>
         </div>

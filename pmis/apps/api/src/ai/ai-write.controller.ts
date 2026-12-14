@@ -43,8 +43,27 @@ export class AiWriteController {
 
   @Post("ai/write/ops-plan")
   @HttpCode(200)
-  opsPlan(@Body() body: unknown) {
-    return this.svc.opsPlan(body);
+  opsPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.opsPlan(auth, body);
+  }
+
+
+  @Post("ai/write/qc")
+  @HttpCode(200)
+  qc(@Body() body: unknown) {
+    return this.svc.qc(body);
+  }
+
+  @Post("ai/write/preview")
+  @HttpCode(200)
+  preview(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.preview(auth, body);
+  }
+
+  @Post("ai/write/requests/:id/rollback-preview")
+  @HttpCode(200)
+  rollbackPreview(@Param("id") id: string) {
+    return this.svc.rollbackPreview(id);
   }
 
   @Get("ai/write/requests")

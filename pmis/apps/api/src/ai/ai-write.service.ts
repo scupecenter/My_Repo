@@ -13,6 +13,8 @@ import { DocumentsService } from "../documents/documents.service";
 import { RegistersService } from "../registers/registers.service";
 import { WorkflowService } from "../workflow/workflow.service";
 import { AiService } from "./ai.service";
+import { evaluateOutputQc, evaluateQc, QC_DEFAULTS, type QcConfig } from "./ai-qc";
+import { planOps } from "./ai-ops";
 
 export const WRITE_SCOPES = ["draft_records", "comments", "status_moves", "documents"] as const;
 export type WriteScope = (typeof WRITE_SCOPES)[number];
@@ -30,6 +32,16 @@ const anomalyBody = z.object({
   off_hours: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$/),
   off_hours_max: z.number().int().min(1).max(1000), provider_error_burst: z.number().int().min(1).max(100),
 }).strict();
+const qcBody = z.object({
+  enabled: z.boolean(), evidence_required: z.boolean().optional(), quarantine_on_blocker: z.boolean().optional(),
+  anomaly_z: z.number().min(1).max(10).optional(), max_age_hours: z.number().int().min(1).max(8760).nullable().optional(),
+  required_fields: z.array(z.string().min(1).max(80)).max(50).optional(),
+  duplicate_keys: z.array(z.string().min(1).max(80)).max(20).optional(),
+}).strict();
+const opsBody = z.object({
+  enabled: z.boolean(), mode: z.literal("simulate_only").optional(),
+  max_records: z.number().int().min(1).max(1000).optional(), history_days: z.number().int().min(1).max(365).optional(),
+}).strict();
 const configBody = z.object({
   enabled: z.boolean(),
   scopes: z.object({ draft_records: scopeBody, comments: scopeBody, status_moves: scopeBody, documents: scopeBody }).strict(),
@@ -40,6 +52,8 @@ const configBody = z.object({
   proposal_ttl_hours: z.number().int().min(1).max(168).optional(),
   maker_checker_scopes: z.array(z.enum(WRITE_SCOPES)).max(4).optional(),
   require_reason: z.boolean().optional(),
+  qc: qcBody.optional(),
+  ops: opsBody.optional(),
   anomaly: anomalyBody.optional(),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
@@ -156,33 +170,84 @@ export class AiWriteService {
   }
 
   /**
-   * AI-05 operations/automation draft from natural language: a plan only, never executed here. Deterministic
-   * simulation over the instruction: steps, approval points, loop/conflict detection and impact estimate.
-   * Activation goes through the existing automation centre and write-proposal doors with their approvals.
+   * AI-05 operations manager + natural-language automation draft: a multi-step plan and a historical
+   * simulation only, never executed here, off by default (ops block, simulate_only), running with the
+   * requester's permissions only. Activation goes through the automation centre / governed proposals.
    */
-  async opsPlan(raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(z.object({ instruction: z.string().trim().min(3).max(4000) }).strict(), raw);
+  async opsPlan(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      instruction: z.string().trim().min(3).max(4000),
+      history: z.array(z.object({ at: z.string().max(60), kind: z.string().min(1).max(80),
+        record_id: z.string().max(120).optional(), detail: z.string().max(500).optional() }).strict()).max(1000).optional(),
+      existing: z.array(z.object({ id: z.string().min(1).max(120), trigger: z.string().min(1).max(80),
+        action: z.string().min(1).max(80), target: z.string().max(120).optional() }).strict()).max(200).optional(),
+    }).strict(), raw);
     const state = await this.state();
-    if (state.can_write !== true) throw problems.validation([{ path: "/instruction", code: "invalid", message: "AI writing is off or you do not hold the ai.write right; an operations draft needs it." }]);
-    const text = b.instruction.toLowerCase();
-    const triggers = ["when", "whenever", "every", "daily", "weekly", "عند", "كل", "يوميا", "أسبوعيا"].filter((w) => text.includes(w));
-    const actions = ["create", "comment", "approve", "notify", "assign", "move", "إنشاء", "تعليق", "اعتماد", "إشعار", "إسناد", "نقل"].filter((w) => text.includes(w));
-    const loops: string[] = [];
-    if (triggers.length > 0 && actions.some((a) => ["create", "move", "إنشاء", "نقل"].includes(a))) loops.push("trigger action may re-trigger itself: add a guard condition and a per-record idempotency key before activation");
-    if (/delete|حذف/.test(text)) loops.push("deletion is never automated: route it as a proposal for human approval");
-    return {
-      status: "draft", executed: false, instruction: b.instruction,
-      plan: [
-        { step: 1, kind: "trigger", detail: triggers.length ? `on: ${triggers.join(", ")}` : "manual start (no trigger named)" },
-        { step: 2, kind: "simulate", detail: "dry-run over current data as the requester; nothing changes" },
-        { step: 3, kind: "approval", detail: "a named approver confirms the simulated diff and record count" },
-        { step: 4, kind: "execute", detail: actions.length ? `through existing doors: ${actions.join(", ")}` : "no recognised action: refine the instruction" },
-        { step: 5, kind: "monitor", detail: "idempotency key per record, daily cap, dead-letter list, instant stop" },
-      ],
-      simulation: { records_affected: 0, note: "estimate only until the dry-run runs in the automation centre" },
-      loops, impact: { risk: loops.length ? "review" : "low", approval_required: true },
-      activation: "create it in the automation centre from this draft; it stays off until approved there",
-    };
+    const w = (state.write ?? {}) as Record<string, unknown>;
+    const ops = (state.ops ?? w.ops ?? {}) as { enabled?: boolean; max_records?: number };
+    if (ops.enabled !== true || state.can_write !== true) {
+      throw problems.validation([{ path: "/instruction", code: "invalid", message: "AI operations drafts are off (ops block) or you do not hold the ai.write right." }]);
+    }
+    return planOps(b.instruction, { requester_id: auth.user.id, history: b.history, existing: b.existing,
+      max_records: ops.max_records }) as unknown as Record<string, unknown>;
+  }
+
+  /** QC settings from the state door (9943): off by default, admin-set only. */
+  private qcConfig(state: Record<string, unknown>): QcConfig {
+    const w = (state.write ?? {}) as Record<string, unknown>;
+    const qc = (state.qc ?? w.qc ?? {}) as Partial<QcConfig>;
+    return { ...QC_DEFAULTS, ...qc };
+  }
+
+  /** AI-04 unified QC over caller-supplied records (read-only; quarantines blockers, never auto-approves). */
+  async qc(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      records: z.array(z.object({ id: z.string().min(1).max(120), fields: z.record(z.string(), z.unknown()),
+        evidence: z.array(z.string().min(1).max(300)).max(50).optional(), updated_at: z.string().max(60).optional() }).strict()).max(500),
+      required_fields: z.array(z.string().min(1).max(80)).max(50).optional(),
+      duplicate_keys: z.array(z.string().min(1).max(80)).max(20).optional(),
+      sum_checks: z.array(z.object({ total: z.string().min(1).max(80), parts: z.array(z.string().min(1).max(80)).min(1).max(20) }).strict()).max(20).optional(),
+      output: z.object({ total: z.number(), parts: z.array(z.number()).max(200),
+        numbers: z.array(z.object({ value: z.number(), citation: z.string().max(300).optional() }).strict()).max(200) }).strict().optional(),
+    }).strict(), raw);
+    const state = await this.state();
+    const cfg = this.qcConfig(state);
+    if (!cfg.enabled || state.can_write !== true) throw problems.validation([{ path: "/records", code: "invalid", message: "AI QC is off or you do not hold the ai.write right." }]);
+    const result = evaluateQc(b.records, { ...cfg, required_fields: b.required_fields ?? cfg.required_fields,
+      duplicate_keys: b.duplicate_keys ?? cfg.duplicate_keys, sum_checks: b.sum_checks ?? cfg.sum_checks });
+    return { ...result, ...(b.output ? { output_qc: evaluateOutputQc(b.output) } : {}) } as unknown as Record<string, unknown>;
+  }
+
+  /** Governed-write preview: diff + QC + rollback plan for a closed proposal, executing and storing nothing. */
+  async preview(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({ scope: z.enum(WRITE_SCOPES), proposal: z.unknown() }).strict(), raw);
+    const state = await this.state();
+    if (state.can_write !== true) throw problems.validation([{ path: "/scope", code: "invalid", message: "AI writing is off or you do not hold the ai.write right." }]);
+    const parsed = proposals[b.scope].safeParse(b.proposal);
+    if (!parsed.success) throw problems.validation([{ path: "/proposal", code: "invalid", message: "The proposal is not a closed kind allowed for this scope." }]);
+    const proposal = parsed.data as Proposal;
+    const dry0 = await this.dryRun(auth, proposal);
+    const cfg = this.qcConfig(await this.state());
+    const qc = cfg.enabled
+      ? evaluateQc([{ id: "proposal", fields: (proposal.body ?? proposal) as Record<string, unknown>, evidence: [b.scope] }], cfg)
+      : { enabled: false, decision: "pass", counts: { blocker: 0, warning: 0, note: 0 }, quarantined: [], auto_final_approval: false };
+    const dry = { ...dry0, qc, rollback_plan: { compensating_action: dry0.rollback, requires_approval: true, executed: false } };
+    const cfg = this.qcConfig(state);
+    const qc = evaluateQc([{ id: "proposal", fields: (proposal.body ?? proposal) as Record<string, unknown>, evidence: [b.scope] }], cfg);
+    return { executed: false, stored: false, scope: b.scope, proposal, dry_run: dry, qc,
+      approval_required: true, auto_final_approval: false,
+      rollback_plan: { compensating_action: dry.rollback, requires_approval: true, executed: false } };
+  }
+
+  /** Rollback preview for one of the asker's settled requests: the compensating action, never executed here. */
+  async rollbackPreview(id: string): Promise<Record<string, unknown>> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    const mine = await this.list(false);
+    const row = mine.find((r) => r.id === id) as (WriteRow & { dry_run?: Record<string, unknown> }) | undefined;
+    if (!row) throw problems.notFound();
+    return { id, status: row.status, executed: false, approval_required: true,
+      rollback_plan: { compensating_action: row.dry_run?.rollback ?? "reverse through the normal door of the affected record",
+        requires_approval: true, note: "submit the compensating action as a new governed proposal; it is audited like any write" } };
   }
 
   /** Asks the model for one proposal, validates it, runs the dry-run and stores it. Runs it at once only when the scope needs no approval. */
@@ -199,16 +264,29 @@ export class AiWriteService {
     const reply = await this.ai.runWrite(b.scope, prompt);
     const proposal = this.parseProposal(b.scope, reply.text);
     this.checkInContext(proposal, b.target);
-    const dry = await this.dryRun(auth, proposal);
+    const dry0 = await this.dryRun(auth, proposal);
+    const cfg = this.qcConfig(await this.state());
+    const qc = cfg.enabled
+      ? evaluateQc([{ id: "proposal", fields: (proposal.body ?? proposal) as Record<string, unknown>, evidence: [b.scope] }], cfg)
+      : { enabled: false, decision: "pass", counts: { blocker: 0, warning: 0, note: 0 }, quarantined: [], auto_final_approval: false };
+    const dry = { ...dry0, qc, rollback_plan: { compensating_action: dry0.rollback, requires_approval: true, executed: false } };
     const row = await this.one<WriteRow>(Prisma.sql`SELECT ai_write_propose(${b.client_id}::text, ${b.scope}::text, ${proposal.kind}::text, ${JSON.stringify(b.target)}::jsonb,
       ${JSON.stringify(proposal)}::jsonb, ${JSON.stringify(dry)}::jsonb, ${b.instruction}::text, ${reply.provider}::text, ${reply.model}::text) AS r`);
-    if (row.status === "proposed" && !row.approval_required) return this.settle(auth, row.id, true, "No approval needed for this scope");
+    // Critical/QC-flagged proposals are never finally approved automatically, even in a relaxed scope.
+    if (row.status === "proposed" && !row.approval_required && qc.decision === "pass") return this.settle(auth, row.id, true, "No approval needed for this scope");
     return row;
   }
 
   /** The person who asked approves (and the proposal runs once) or rejects. */
   async decide(auth: AuthContext, id: string, approve: boolean, raw: unknown): Promise<Record<string, unknown>> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    if (approve) {
+      const mine = await this.list(false);
+      const row = mine.find((r) => r.id === id) as (WriteRow & { dry_run?: { qc?: { decision?: string } } }) | undefined;
+      if (row?.dry_run?.qc?.decision === "blocked") {
+        throw problems.validation([{ path: "/id", code: "invalid", message: "QC quarantined this proposal (blocker findings). Reject it or submit a corrected proposal; it cannot be approved as-is." }]);
+      }
+    }
     const b = parse(decideBody, raw);
     return this.settle(auth, id, approve, b.reason ?? (approve ? "Approved" : "Rejected"));
   }

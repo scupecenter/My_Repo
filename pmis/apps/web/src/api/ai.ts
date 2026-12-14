@@ -55,10 +55,11 @@ export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename:
 export const WRITE_SCOPES = ['draft_records', 'comments', 'status_moves', 'documents'] as const;
 export type AiWriteScope = (typeof WRITE_SCOPES)[number];
 export interface AiWriteScopeConfig { enabled: boolean; approval_required: boolean; phase?: 'off' | 'pilot' | 'general'; pilot_users?: string[]; providers?: string[]; models?: string[] }
-export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, AiWriteScopeConfig>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean; emergency_stop?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean; anomaly?: { enabled: boolean; refusals_per_hour: number; user_share_pct: number; off_hours: string; off_hours_max: number; provider_error_burst: number } }
+export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, AiWriteScopeConfig>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean; emergency_stop?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean; qc?: { enabled: boolean; evidence_required?: boolean; quarantine_on_blocker?: boolean; anomaly_z?: number; max_age_hours?: number | null; required_fields?: string[]; duplicate_keys?: string[] }; ops?: { enabled: boolean; mode?: 'simulate_only'; max_records?: number; history_days?: number }; anomaly?: { enabled: boolean; refusals_per_hour: number; user_share_pct: number; off_hours: string; off_hours_max: number; provider_error_burst: number } }
 export interface AiWriteState {
   can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean;
-  write?: AiWriteConfig; access?: 'off' | 'read' | 'read_write'; version?: number; has_key?: Record<string, boolean>; usage?: { today: number; mine_today: number };
+  write?: AiWriteConfig; qc?: AiWriteConfig['qc']; ops?: AiWriteConfig['ops']; access?: 'off' | 'read' | 'read_write'; version?: number; has_key?: Record<string, boolean>; usage?: { today: number; mine_today: number };
+  can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean;
 }
 export interface AiWriteRequest {
   id: string; scope: AiWriteScope; kind: string; status: 'proposed' | 'running' | 'applied' | 'failed' | 'rejected' | 'expired'; approval_required: boolean;
@@ -101,7 +102,7 @@ export const useConfirmAiWrite = () => {
 export const useAiGovernanceReview = () => useMutation<unknown, ApiError, { checked: string[]; findings: string; reason: string }>({
   mutationFn: (body) => api.post('/settings/ai/write/review', { body }),
 });
-export interface AiOpsPlan { status: string; executed: boolean; plan: { step: number; kind: string; detail: string }[]; simulation: { records_affected: number; note: string }; loops: string[]; impact: { risk: string; approval_required: boolean }; activation: string }
+export interface AiOpsPlan { status: string; executed: boolean; steps: { step: number; kind: string; detail: string }[]; conflicts?: string[]; simulation: { records_affected: number; note: string }; loops: string[]; impact: { risk: string; approval_required: boolean }; activation: string }
 export const useAiOpsPlan = () => useMutation<AiOpsPlan, ApiError, { instruction: string }>({
   mutationFn: (body) => api.post('/ai/write/ops-plan', { body }),
 /** Contract 0.15.9586: GET /ai/records/{kind}/{id} - the AI record reader: one record of any of the five kinds, read as the caller behind the ai right and the kind's ai_read scope (9592); masked field codes omitted; a hidden record is a 404. */

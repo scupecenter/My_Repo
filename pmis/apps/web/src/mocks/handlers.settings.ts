@@ -2169,6 +2169,9 @@ export const settingsHandlers = [
         r.second_approved = true; save();
         return HttpResponse.json(r);
       }),
+      http.post(`${B}/ai/write/qc`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { records?: unknown[] }; return HttpResponse.json({ enabled: true, decision: 'pass', findings: [], counts: { blocker: 0, warning: 0, note: 0 }, quarantined: [], auto_final_approval: false, human_decision_required: false, records_checked: b.records?.length ?? 0 }); }),
+      http.post(`${B}/ai/write/preview`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { scope: string; proposal: unknown }; return HttpResponse.json({ executed: false, stored: false, scope: b.scope, proposal: b.proposal, dry_run: { records_affected: 1, diff: [] }, qc: { decision: 'pass' }, approval_required: true, auto_final_approval: false, rollback_plan: { requires_approval: true, executed: false } }); }),
+      http.post(`${B}/ai/write/requests/:id/rollback-preview`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ id: params.id, executed: false, approval_required: true, rollback_plan: { requires_approval: true } }); }),
       http.post(`${B}/ai/write/propose`, async ({ request }) => {
         const g = guard(); if (g) return g;
         const b = await body<{ scope?: string; client_id?: string; instruction?: string; target?: Record<string, string> }>(request);
@@ -2195,7 +2198,7 @@ export const settingsHandlers = [
       }),
       http.post(`${B}/settings/ai/write/confirm`, () => { const g = guard(); if (g) return g; return HttpResponse.json(view(), tag(aiConfig().version)); }),
       http.post(`${B}/settings/ai/write/review`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { findings: string }; return HttpResponse.json({ id: 'mock-review', findings: b.findings }, { status: 201 }); }),
-      http.post(`${B}/ai/write/ops-plan`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { instruction: string }; return HttpResponse.json({ status: 'draft', executed: false, instruction: b.instruction, plan: [{ step: 1, kind: 'trigger', detail: 'manual start' }, { step: 2, kind: 'simulate', detail: 'dry-run' }, { step: 3, kind: 'approval', detail: 'named approver' }], simulation: { records_affected: 0, note: 'estimate only' }, loops: [], impact: { risk: 'low', approval_required: true }, activation: 'automation centre' }); }),
+      http.post(`${B}/ai/write/ops-plan`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { instruction: string }; return HttpResponse.json({ status: 'draft', executed: false, instruction: b.instruction, steps: [{ step: 1, kind: 'trigger', detail: 'manual start' }, { step: 2, kind: 'simulate', detail: 'dry-run' }, { step: 3, kind: 'approval', detail: 'named approver' }], simulation: { records_affected: 0, note: 'estimate only' }, loops: [], impact: { risk: 'low', approval_required: true }, activation: 'automation centre' }); }),
       http.post(`${B}/ai/write/requests/:id/reject`, ({ params }) => {
         const g = guard(); if (g) return g;
         const r = st().reqs.find((x) => x.id === params.id); if (!r) return problem(404, 'not_found', 'Not found');
