@@ -938,7 +938,6 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ai/platform'],
   ['post', '/settings/ai/platform/simulate'],
   ['post', '/settings/ai/automation/simulate'],
-  ['get', '/settings/ai/platform'], ['put', '/settings/ai/platform'], ['post', '/settings/ai/platform/simulate'], // 0.15.9587: AI platform settings (ai.reader.platform, admin door)
   ['get', '/ai/design48/foundation/records'],
   ['get', '/ai/design48/foundation/settings'],
   ['get', '/ai/design48/foundation/settings/export'],
