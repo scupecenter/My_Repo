@@ -15,7 +15,7 @@ import { callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, 
 import { normalizePlatform, platformGate, type AiPlatformSettings } from "./ai-platform";
 import { aiCostMeter, aiPlatformCallerContext, estimateCallCost } from "./ai-platform-context";
 
-const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "ask_memory", "semantic_index"] as const;
+const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "ask_memory", "semantic_index", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
 export type AiFeature = (typeof FEATURES)[number];
 
 const providerBody = z.object({
@@ -23,7 +23,7 @@ const providerBody = z.object({
   models: z.array(z.string().min(1).max(120)).max(20),
   default_model: z.string().max(120),
   timeout_ms: z.number().int().min(3000).max(120000),
-  embeddings_model: z.string().max(120).default(""),
+  embeddings_model: z.string().max(120).optional(), // absent = preserve the stored model (union no-wipe save, owner #3799)
 }).strict();
 const configBody = z.object({
   access: z.enum(["off", "read", "read_write"]),
@@ -31,7 +31,7 @@ const configBody = z.object({
   providers: z.object({ local: providerBody, external: providerBody }).strict(),
   external_allowed: z.boolean(),
   fallback: z.boolean(),
-  features: z.record(z.enum(FEATURES), z.boolean()),
+  features: z.partialRecord(z.enum(FEATURES), z.boolean()), // partial: an omitted switch keeps its stored value
   per_user_daily: z.number().int().min(1).max(1000),
   global_daily: z.number().int().min(1).max(100000),
   keep_text: z.boolean(),
@@ -48,6 +48,10 @@ const configBody = z.object({
     clarification_enabled: z.boolean().default(true),
     proposals_enabled: z.boolean().default(true),
   }).strict().optional(),
+  // Union no-wipe guard (owner #3799): the ask/governance sections are carried through untouched so a
+  // save from this carrier never drops them; the union door (9735) validates their shape.
+  ask: z.record(z.string(), z.unknown()).optional(),
+  governance: z.record(z.string(), z.unknown()).optional(),
 }).strict();
 // The state document carries read-only fields (usage, enabled, has_key, version, can_edit, updated_*); a client may
 // round-trip the whole state back, so they are accepted here and stripped before the config door - never stored.
@@ -121,7 +125,17 @@ export class AiService {
     }
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.one(Prisma.sql`SELECT admin_set_ai_config(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+    const cur = await this.one<{ providers?: Record<string, { embeddings_model?: string }>; features?: Record<string, boolean>; ask?: unknown; governance?: unknown; memory?: unknown }>(Prisma.sql`SELECT ai_cfg() AS r`);
+    const full = {
+      ...body,
+      providers: {
+        local: { ...body.providers.local, embeddings_model: body.providers.local.embeddings_model ?? cur.providers?.local?.embeddings_model ?? "" },
+        external: { ...body.providers.external, embeddings_model: body.providers.external.embeddings_model ?? cur.providers?.external?.embeddings_model ?? "" },
+      },
+      features: Object.fromEntries(FEATURES.map((f) => [f, body.features[f] ?? cur.features?.[f] ?? false])),
+      ask: body.ask ?? cur.ask, governance: body.governance ?? cur.governance, memory: body.memory ?? cur.memory,
+    };
+    return this.one(Prisma.sql`SELECT admin_set_ai_config(${JSON.stringify(full)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
   /** 9735: saves the semantic settings (the per-source doors and chunking knobs) through the guarded door. */

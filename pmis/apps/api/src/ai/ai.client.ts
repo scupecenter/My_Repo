@@ -15,7 +15,7 @@ import { isBlockedAddress } from "../integrations/outbound.service";
 const MAX_RESPONSE_CHARS = 200_000;
 
 export type AiProviderKind = "local" | "external";
-export interface AiProviderCfg { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number; embeddings_model: string }
+export interface AiProviderCfg { endpoint_url: string; models: string[]; default_model: string; timeout_ms: number; embeddings_model?: string }
 export interface AiConfig {
   access: "off" | "read" | "read_write";
   provider: AiProviderKind;
