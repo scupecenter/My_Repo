@@ -1173,10 +1173,12 @@ export class RegistersService {
     if (!code) throw problems.validation([{ path: '/data/record_code', code: 'required', message: 'The inspection has no Record ID.' }]);
     const prior = await this.db.tx.$queryRaw<{ code: string; result: string; state: string }[]>(Prisma.sql`
       SELECT r.data ->> 'record_code' AS code, coalesce(r.data ->> 'result', '') AS result, r.state::text AS state
-      FROM register_records r WHERE r.register_key = 'quality' AND r.is_current AND r.state <> 'voided'
+      FROM register_records r WHERE r.register_key = 'quality' AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no) AND r.state <> 'voided'
         AND (r.data ->> 'linked_record' = ${code}::text OR r.data ->> 'failure_event_key' = ${failureEventKey(code)}::text)
-        AND r.record_type IN ('qc', 'itp')
+        AND r.record_type IN ('qc', 'itp') AND app_region_read(r.is_global, r.region_id)
         AND (${row.site_id ?? null}::uuid IS NULL OR r.site_id = ${row.site_id ?? null}::uuid)`);
+    // is_current is only the latest APPROVED version (018), so a pending
+    // re-inspection (state entry) is found by latest version_no, not is_current.
     // One failure event, one open follow-up (quality-capa.rules): a pending
     // re-inspection or an already passed one refuses a duplicate chain.
     const gate = reinspectionGate(prior);
@@ -1201,7 +1203,7 @@ export class RegistersService {
     return this.db.tx.$queryRaw<{ code: string; severity: string; status: string; state: string }[]>(Prisma.sql`
       SELECT coalesce(r.data ->> 'record_code', '') AS code, coalesce(r.data ->> 'severity', '') AS severity,
         coalesce(r.data ->> 'ncr_status', 'Open') AS status, r.state::text AS state
-      FROM register_records r WHERE r.register_key = 'quality' AND r.record_type = 'ncr' AND r.is_current
+      FROM register_records r WHERE r.register_key = 'quality' AND r.record_type = 'ncr' AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
         AND r.state <> 'voided' AND r.site_id = ${siteId}::uuid AND app_region_read(r.is_global, r.region_id)`);
   }
 
@@ -1226,7 +1228,7 @@ export class RegistersService {
     if (!severityOpensNcr(settings, str('severity'))) throw problems.validation([{ path: '/data/severity', code: 'invalid', message: 'This severity does not open a non-conformance under the quality settings.' }]);
     const existing = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT r.id::text AS id FROM register_records r WHERE r.register_key = 'quality' AND r.record_type = 'ncr'
-        AND r.is_current AND r.state <> 'voided' AND r.data ->> 'failure_event_key' = ${failureEventKey(code)}::text
+        AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no) AND r.state <> 'voided' AND r.data ->> 'failure_event_key' = ${failureEventKey(code)}::text
         AND app_region_read(r.is_global, r.region_id) LIMIT 1`);
     if (existing[0]) return this.get(auth, 'quality', existing[0].id);
     const today = new Date().toISOString().slice(0, 10);
@@ -1254,7 +1256,7 @@ export class RegistersService {
     const failedCode = str('linked_record');
     const retests = failedCode ? await this.db.tx.$queryRaw<{ code: string; result: string; state: string }[]>(Prisma.sql`
       SELECT r.data ->> 'record_code' AS code, coalesce(r.data ->> 'result', '') AS result, r.state::text AS state
-      FROM register_records r WHERE r.register_key = 'quality' AND r.is_current AND r.state <> 'voided'
+      FROM register_records r WHERE r.register_key = 'quality' AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no) AND r.state <> 'voided'
         AND r.data ->> 'linked_record' = ${failedCode}::text AND r.record_type IN ('qc', 'itp')
         AND app_region_read(r.is_global, r.region_id)`) : [];
     const passed = retests.find((r) => ['pass', 'passed', 'accepted'].includes(r.result.trim().toLowerCase()) && r.state === 'approved');
@@ -1319,7 +1321,7 @@ export class RegistersService {
       FROM register_records r
       LEFT JOIN sites s ON s.id = r.site_id
       LEFT JOIN external_parties ep ON ep.id = r.external_party_id
-      WHERE r.register_key = 'quality' AND r.record_type = 'ncr' AND r.is_current
+      WHERE r.register_key = 'quality' AND r.record_type = 'ncr' AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
         AND r.state <> 'voided' AND app_region_read(r.is_global, r.region_id)`);
     const capa = await this.qualityCapa();
     const report = ncrEscalationReport(rows, new Date().toISOString().slice(0, 10), capa);
