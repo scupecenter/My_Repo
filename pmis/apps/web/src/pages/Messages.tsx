@@ -745,7 +745,7 @@ function ThreadPanel({ id, features, meId, targets, onClose }: { id: string; fea
 
 function ThreadView({ id, features }: { id: string; features?: MessagingFeaturesState }) {
   const { t } = useTranslation();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const focus = params.get('focus');
   const me = useMe(true);
   const nav = useNavigate();
