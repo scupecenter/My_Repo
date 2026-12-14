@@ -148,3 +148,41 @@ undo. AI never approves, sends, activates or changes evidence. Migration
 12083 adds the six `plc22_initiation_*` / `plc22_steering_*` tables with
 forced RLS and definer doors only; notifications ride the existing
 `plc22_outbox` and the existing tick escalates overdue reviews.
+
+## Steering Committee completion (INIT-08, same carrier, migration 12083)
+
+The committee is formed by policy (type/size/risk and stored settings), not
+for every small project; when policy requires it, it cannot be exempted.
+Seats are actual Users: chair, secretary, Executive/primary Sponsor (other
+Sponsors allowed, one designated primary owns the Business Case), Senior
+User, Senior Supplier, PMO, Project Manager (presents, does not vote),
+engineers, Admin and the other addable roles. PMO governs above the PM in
+governance/portfolio scope and never votes, approves in place of the
+committee, or bypasses independent acceptance; Admin administers settings
+and audit only, with no vote, approval or activation bypass.
+
+Votes are live: each voter casts their own vote through
+`plc22_steering_vote`, or the named deputy inside a limited delegation
+(decision kinds and/or expiry); seat validity, voting flag, veto right and
+conflict recusal are checked at vote time, abstention counts toward presence
+never approval, and silence or a missed deadline is never approval. Nobody —
+chair, PMO, Admin or AI/Ask — records votes for others. Quorum is read from
+the live vote rows (`plc22_steering_quorum`); a stage-gate decision must
+reference the live gate decision for the same project and match it, and a
+named quorum policy is evaluated live on the existing quorum engine with
+counted seats required to be eligible there. No parallel gate/quorum engine
+is created.
+
+Meetings carry agenda, attendance and minutes (`plc22_steering_meetings`,
+`plc22_steering_attendance`); minutes are a record, never a decision, and
+saving minutes approves nothing. Meeting-due and minutes-overdue alerts ride
+the existing notification outbox and tick. A recorded decision needs a
+pinned decision pack: current package version and fingerprint, evidence,
+Business Case and Charter links, reason and follow-ups, and a held meeting
+with quorum attendance when a meeting is named. A tolerance exception needs
+a forecast breach escalated before commitment; a commitment already made is
+never retro-approved. AI/Ask remains Fully Supporting for analysis and
+Drafts under the caller's own permissions with server-side partial
+application of only the draft's paths after human Review/Approve; AI never
+votes, decides, approves, sends or activates. PRINCE2 governance order and
+PMI tools are integrated in one system with no compliance claim.
