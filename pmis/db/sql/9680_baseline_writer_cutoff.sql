@@ -249,7 +249,11 @@ BEGIN
       public.baseline_create_draft(text, text, date, uuid, text), public.baseline_entry_save(uuid, uuid, text, date, text),
       public.baseline_version_approve(uuid, text, date) TO pmis_app;
     REVOKE ALL ON FUNCTION public.pmo_baseline_scope(boolean) FROM pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.baseline_versions, public.baseline_entries FROM pmis_app;
+    -- Revoke from both app roles in one statement (sham_app is granted directly).
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+      EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.baseline_versions, public.baseline_entries FROM %s',
+        (SELECT string_agg(rolname, ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
+    END IF;
     GRANT SELECT ON public.baseline_versions, public.baseline_entries TO pmis_app;
   END IF;
 END $$;

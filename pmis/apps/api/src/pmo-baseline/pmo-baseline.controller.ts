@@ -287,7 +287,7 @@ export class PmoBaselineController {
     return this.svc.plcGovernanceLayerResolve(body);
   }
 
-  @Post("evm/save/:kind")
+  @Post("evm-records/:kind")
   @HttpCode(200)
   saveEvm(@Param("kind") kind: string, @Body() body: unknown) { return this.svc.saveEvm(kind, body); }
 

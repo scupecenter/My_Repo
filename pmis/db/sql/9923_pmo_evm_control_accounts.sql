@@ -242,7 +242,11 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.pmo_evm_settings_state(), public.admin_set_pmo_evm_settings(jsonb,text,integer), public.pmo_evm_json(), public.pmo_evm_save(text,jsonb,text) TO pmis_app;
-    REVOKE ALL ON public.pmo_evm_control_accounts, public.pmo_evm_periods FROM pmis_app;
+    -- Revoke from both app roles in one statement (sham_app is granted directly).
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+      EXECUTE format('REVOKE ALL ON public.pmo_evm_control_accounts, public.pmo_evm_periods FROM %s',
+        (SELECT string_agg(rolname, ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
+    END IF;
   END IF;
 END $$;
 

@@ -159,7 +159,11 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.pmo_person_rate_save(uuid, numeric, text, text), public.pmo_task_actuals(uuid), public.pmo_actuals_summary(uuid) TO pmis_app;
     GRANT SELECT ON public.pmo_person_rates TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.pmo_person_rates FROM pmis_app;
+    -- Revoke from both app roles in one statement (sham_app is granted directly).
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+      EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.pmo_person_rates FROM %s',
+        (SELECT string_agg(rolname, ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
+    END IF;
   END IF;
 END $$;
 

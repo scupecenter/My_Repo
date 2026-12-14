@@ -171,7 +171,11 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.pmo_scenarios_json(), public.pmo_scenario_json(uuid), public.pmo_scenario_create(text, text, text, text),
       public.pmo_scenario_link(uuid, text, text, text), public.pmo_scenario_set_status(uuid, text, text) TO pmis_app;
     GRANT SELECT ON public.pmo_scenarios, public.pmo_scenario_refs TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.pmo_scenarios, public.pmo_scenario_refs FROM pmis_app;
+    -- Revoke from both app roles in one statement (sham_app is granted directly).
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+      EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.pmo_scenarios, public.pmo_scenario_refs FROM %s',
+        (SELECT string_agg(rolname, ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
+    END IF;
   END IF;
 END $$;
 

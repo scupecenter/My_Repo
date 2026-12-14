@@ -155,7 +155,11 @@ BEGIN
       public.pmo_financial_period_json(uuid),
       public.pmo_financial_period_save(text, text, date, date, text, text), public.pmo_financial_period_close(uuid, text) TO pmis_app;
     GRANT SELECT ON public.pmo_financial_periods TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.pmo_financial_periods FROM pmis_app;
+    -- Revoke from both app roles in one statement (sham_app is granted directly).
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+      EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.pmo_financial_periods FROM %s',
+        (SELECT string_agg(rolname, ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
+    END IF;
   END IF;
 END $$;
 

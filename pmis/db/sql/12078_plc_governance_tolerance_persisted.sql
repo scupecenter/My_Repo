@@ -176,7 +176,7 @@ CREATE TABLE IF NOT EXISTS public.plc_governance_outbox (
   sent_at timestamptz
 );
 
-DO $$ DECLARE t text; BEGIN
+DO $$ DECLARE t text; app_roles text; BEGIN
   FOREACH t IN ARRAY ARRAY['plc_decisions','plc_decision_votes','plc_delegations','plc_alternates',
     'plc_revocations','plc_tolerance_requests','plc_deviations','plc_governance_events','plc_governance_outbox'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
@@ -191,8 +191,12 @@ DO $$ DECLARE t text; BEGIN
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
     EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+    -- Revoke from both app roles in one statement: app_grants.sql grants sham_app
+    -- directly, so naming only pmis_app would leave sham_app's grant in place.
+    SELECT string_agg(rolname, ', ') INTO app_roles
+      FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
+    IF app_roles IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM %s', t, app_roles);
     END IF;
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
     EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);
@@ -689,7 +693,7 @@ CREATE TABLE IF NOT EXISTS public.plc_reserve_drawdowns (
 CREATE UNIQUE INDEX IF NOT EXISTS plc_reserve_drawdowns_idem_idx
   ON public.plc_reserve_drawdowns (created_by, idempotency_key) WHERE idempotency_key IS NOT NULL;
 
-DO $$ DECLARE t text; BEGIN
+DO $$ DECLARE t text; app_roles text; BEGIN
   FOREACH t IN ARRAY ARRAY['plc_budgets','plc_reserve_drawdowns'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
@@ -703,8 +707,12 @@ DO $$ DECLARE t text; BEGIN
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
     EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+    -- Revoke from both app roles in one statement: app_grants.sql grants sham_app
+    -- directly, so naming only pmis_app would leave sham_app's grant in place.
+    SELECT string_agg(rolname, ', ') INTO app_roles
+      FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
+    IF app_roles IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM %s', t, app_roles);
     END IF;
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
     EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);

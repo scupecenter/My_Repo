@@ -283,7 +283,11 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.pmo_labour_actual(uuid, text, date), public.baseline_cost_save(uuid, uuid, text, numeric, text),
       public.pmo_baseline_cost_match(uuid, text), public.pmo_evm_status(uuid) TO pmis_app;
     GRANT SELECT ON public.pmo_baseline_costs, public.pmo_baseline_cost_matches TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.pmo_baseline_costs, public.pmo_baseline_cost_matches FROM pmis_app;
+    -- Revoke from both app roles in one statement (sham_app is granted directly).
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+      EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.pmo_baseline_costs, public.pmo_baseline_cost_matches FROM %s',
+        (SELECT string_agg(rolname, ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
+    END IF;
   END IF;
 END $$;
 
