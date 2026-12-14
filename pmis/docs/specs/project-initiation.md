@@ -1,5 +1,12 @@
 # Project initiation (تأسيس المشروع) — carrier #3916
 
+Scope: INIT-01 (one flow/card, classification and tailoring), INIT-06
+(Steering Committee as an explicit formation — the one new item that
+takes the unified reference total to 429) and INIT-08 (acceptance /
+handover / closure / benefit links). The plc22 item codes remain this
+carrier's persisted-door and permission-grid keys; INIT-06 adds no second
+register, table or decision engine.
+
 One creation card and one form (`/pmo/plc-creation`), reached from the
 projects list (`?from=projects-list`) or from PMO (`?from=pmo`). An
 accepted request opens or resumes exactly one draft: lookup by request id
@@ -20,8 +27,15 @@ never copied into the card. Every entry is mandatory, optional, not
 applicable (shown reason) or exempted (reason + approver + future expiry;
 an expired exemption reopens the deficiency). Acceptance, Steering
 Committee and the roles matrix can never be exempted. Mandatory level
-rises with size/risk (risks at medium/high risk or large size; resources
-and procurement at large size) and with stored `plc22.creation` settings.
+rises with classification and tailoring: risks at medium/high risk,
+large size or a regulatory type; resources and procurement at large size
+or an external type; stakeholders for external/regulatory types;
+handover/closure for operational types or large size; and any key named
+in the stored `plc22.creation` setting `initiationMandatoryKeys`.
+Tailoring and caller-supplied levels only ever raise an entry to
+mandatory — identity, Steering Committee, the roles matrix and acceptance
+are locked mandatory and can never be downgraded, marked not-applicable
+or exempted.
 Deficiencies carry a direct link to the owning record and a closing role.
 
 ## Freeze, approval, activation
@@ -49,10 +63,17 @@ the stage/gate/owner list of the pinned template version.
 
 ## Steering Committee
 
-`steering-committee` forms the committee (chair, sponsor, project
-manager, secretary, at least the configured voting members, one seat per
-person, meeting cadence). `steering-decision` records a meeting decision
-only when quorum is present AND the decision references the existing gate
+`steering-committee` (INIT-06) forms the committee (chair,
+sponsor/executive, project manager, secretary, at least the configured
+voting members, one seat per person, meeting cadence). A named delegate
+(`delegateFor`) or substitute (`substituteFor`) may sit for a voting
+member when the stored settings allow it (`steeringDelegateAllowed`,
+`steeringSubstituteAllowed`); a member with a declared conflict is
+recused and their seat never counts toward that decision's quorum.
+Approval mode and quorum fraction are stored settings
+(`steeringApprovalMode`, `steeringQuorumFraction`).
+`steering-decision` records a meeting decision
+only when quorum is present (after recusal) AND the decision references the existing gate
 decision or quorum policy that took it with quorum met on that engine.
 No parallel gate/quorum calculator is created; recording a steering
 decision never activates the project by itself.
@@ -60,17 +81,25 @@ decision never activates the project by itself.
 ## Roles, AI/Ask, context, automation
 
 `initiation-role-matrix` is the initiation permission matrix (sponsor,
-steering chair/member, project manager, PMO, finance, risk owner,
-resource manager, operations lead, viewer, ai_ask) under the real
-module.action grid and server-derived scope. AI/Ask (`ai-initiation-draft`)
+executive, steering chair/member/secretary, project manager, PMO,
+engineer, finance, risk owner, resource manager, operations lead, admin,
+user, viewer, ai_ask) under the real
+module.action grid and server-derived scope. Admin administers settings
+and audit only — no approval, activation, exemption or steering-decision
+bypass. AI/Ask (`ai-initiation-draft`)
 proposes a draft only — values, place, attributes, relations, diff and
-sources — for a permitted human to review/approve; it never submits,
+sources — for a permitted human to review/approve, where the reviewer is
+the server-derived authenticated user and permission comes from their
+real grants, never from a body claim; it never submits,
 sends, approves, exempts or activates, and nothing is applied by the
-proposal itself. `initiation-context` gives the PMO initiation queue and
+proposal itself. `initiation-context` (INIT-08) gives the PMO initiation queue and
 Dashboard context card (open mandatory deficiencies, next gate, steering
-state) plus acceptance/handover/closure context from the requirement
-trace; go-live never substitutes technical acceptance and closure is
-never automatic. Relations are typed links to owner records; triggers run
+state, acceptance/handover/closure/benefit link state) plus typed links
+to the acceptance, handover, closure and benefit-review records and the
+benefits follow-up owner/date; closure/benefits states block on a missing
+acceptance or handover link or a missing benefits follow-up. The
+requirement trace remains the owner of the trace chain; go-live never
+substitutes technical acceptance and closure is never automatic. Relations are typed links to owner records; triggers run
 on the existing plc22 tick and notification outbox (owner record linked
 -> re-assess, exemption expired -> reopen, card complete -> submit may
 freeze, deficiency ageing -> escalate; expiry never approves). Settings
