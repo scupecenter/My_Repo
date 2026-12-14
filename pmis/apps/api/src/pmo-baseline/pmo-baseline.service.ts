@@ -68,6 +68,9 @@ import {
   plcEscalationDue,
   plcVoteRecorderRefusal,
 } from "./plc-governance-lifecycle";
+import {
+  pmiUncertaintySettings, simulateUncertainty, type PmiUncertaintySettings,
+} from "./pmi-uncertainty.rules";
 
 const uuidSchema = z.string().uuid();
 
@@ -503,6 +506,70 @@ export class PmoBaselineService {
     }
   }
 
+
+  // --- PMI uncertainty simulation (topic 12, migration 12113): dry only ---
+  async pmiUncertaintySettings() {
+    await this.adminRead();
+    return this.call(Prisma.sql`SELECT pmo_pmi_uncertainty_state() AS j`);
+  }
+  async savePmiUncertaintySettings(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(z.object({
+      settings: z.object({
+        enabled: z.boolean(),
+        default_iterations: z.number().int().min(100).max(20000),
+        max_iterations: z.number().int().min(100).max(100000),
+        max_drivers: z.number().int().min(1).max(1000),
+        confidence_levels: z.array(z.number().min(1).max(99)).min(1).max(10),
+        default_confidence: z.number().int().min(1).max(99),
+        distribution: z.enum(["triangular", "beta_pert"]),
+        sensitivity_enabled: z.boolean(),
+        ask_context_enabled: z.boolean(),
+        mobile_enabled: z.boolean(),
+        notify_on_breach: z.boolean(),
+      }).strict(),
+      reason: z.string().trim().min(3).max(1000),
+      version: z.number().int().optional(),
+    }).strict(), raw);
+    return this.call(
+      Prisma.sql`SELECT admin_set_pmo_pmi_uncertainty(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`,
+    );
+  }
+  /**
+   * Dry Monte Carlo / PERT over schedule or cost drivers referenced from
+   * their owners. Compute only: no baseline, forecast or change is written
+   * (`baseline_changed: false`); adopting a result stays with the existing
+   * change and tolerance decision doors in this carrier.
+   */
+  async pmiUncertaintySimulate(raw: unknown) {
+    await this.adminRead();
+    const b = parse(z.object({
+      baseline_ref: z.string().trim().min(1).max(200),
+      scenario_ref: z.string().trim().max(200).optional(),
+      unit: z.string().trim().min(1).max(40),
+      drivers: z.array(z.object({
+        id: z.string().trim().min(1).max(120),
+        label: z.string().trim().min(1).max(200),
+        kind: z.enum(["duration_days", "cost"]),
+        optimistic: z.number(), most_likely: z.number(), pessimistic: z.number(),
+        task_ref: z.string().max(200).optional(),
+        stage_ref: z.string().max(200).optional(),
+        change_ref: z.string().max(200).optional(),
+        risk_ref: z.string().max(200).optional(),
+        correlation_group: z.string().max(120).optional(),
+      }).strict()).min(1).max(1000),
+      iterations: z.number().int().min(100).max(100000).optional(),
+      seed: z.number().int().optional(),
+      confidence: z.number().min(1).max(99).optional(),
+      target: z.number().optional(),
+    }).strict(), raw);
+    const state = (await this.call(
+      Prisma.sql`SELECT pmo_pmi_uncertainty_state() AS j`,
+    )) as PmiUncertaintySettings & { version: number };
+    const cfg = pmiUncertaintySettings(state);
+    if (!cfg.enabled) throw problems.notFound("PMI uncertainty simulation is disabled.");
+    return { ...simulateUncertainty(cfg, b), settings_version: state.version };
+  }
 
   // --- PLC-063..071 persisted lifecycle (migration 12078) ---
   // Stored matrix/policy/caps only; the body never supplies them. Decisions

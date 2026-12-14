@@ -179,6 +179,18 @@ export class PmoBaselineController {
   plcGovernanceAssess(@Body() body: unknown) { return this.svc.plcGovernanceAssess(body); }
 
 
+  // --- PMI uncertainty simulation (topic 12, migration 12113): dry only ---
+  @Get("pmi-uncertainty/settings")
+  pmiUncertaintySettings() { return this.svc.pmiUncertaintySettings(); }
+
+  @Post("pmi-uncertainty/settings")
+  @HttpCode(200)
+  savePmiUncertaintySettings(@Body() body: unknown) { return this.svc.savePmiUncertaintySettings(body); }
+
+  @Post("pmi-uncertainty/simulate")
+  @HttpCode(200)
+  pmiUncertaintySimulate(@Body() body: unknown) { return this.svc.pmiUncertaintySimulate(body); }
+
   // --- PLC-063..071 persisted lifecycle (migration 12078) ---
   @Post("plc-governance/decisions")
   @HttpCode(201)

@@ -270,3 +270,30 @@ export const useOpenPlcDeviation = () =>
 export const useSettlePlcDeviation = () =>
   usePmoBaselineMutation<PlcDeviationRow, { id: string; body: Record<string, unknown> }>(({ id, body }) =>
     api.post(`/pmo-baseline/plc-tolerance/deviations/${id}/settle`, { body }));
+
+/** PMI uncertainty simulation (12113): dry Monte Carlo/PERT, baseline never changed. Off by default. */
+export interface PmiUncertaintySettings {
+  enabled: boolean; default_iterations: number; max_iterations: number; max_drivers: number;
+  confidence_levels: number[]; default_confidence: number;
+  distribution: "triangular" | "beta_pert"; sensitivity_enabled: boolean;
+  ask_context_enabled: boolean; mobile_enabled: boolean; notify_on_breach: boolean;
+  version: number; can_edit: boolean;
+}
+export interface PmiUncertaintyResult {
+  dry_run: true; baseline_ref: string; baseline_changed: false; unit: string;
+  iterations: number; seed: number;
+  pert: { expected: number; sigma: number };
+  percentiles: Record<string, number>;
+  confidence: number; value_at_confidence: number; contingency: number;
+  probability_within_target: number | null;
+  sensitivity: { driver_id: string; label: string; correlation: number; swing: number }[];
+  problems: string[];
+}
+export const usePmiUncertaintySettings = () =>
+  useQuery({ queryKey: [KEY, "pmi-uncertainty-settings"], retry: false, queryFn: () => api.get<PmiUncertaintySettings>("/pmo-baseline/pmi-uncertainty/settings") });
+export const useSavePmiUncertaintySettings = () =>
+  usePmoBaselineMutation<PmiUncertaintySettings, { settings: Omit<PmiUncertaintySettings, "version" | "can_edit">; reason: string; version?: number }>((body) =>
+    api.post("/pmo-baseline/pmi-uncertainty/settings", { body }));
+export const useSimulatePmiUncertainty = () =>
+  usePmoBaselineMutation<PmiUncertaintyResult, Record<string, unknown>>((body) =>
+    api.post("/pmo-baseline/pmi-uncertainty/simulate", { body }));

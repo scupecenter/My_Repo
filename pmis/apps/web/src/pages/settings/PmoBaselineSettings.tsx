@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PmiUncertaintyCard } from '@/components/PmiUncertaintyCard';
 import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { QueryFallback } from "@/components/States";
@@ -632,6 +633,7 @@ export function PmoBaselineSettings() {
         </button>
       </div>
 
+      <PmiUncertaintyCard />
       <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-counters">
         <h3 className="font-semibold">{t("pmoBaseline.counters_title")}</h3>
         <p className="text-sm">
