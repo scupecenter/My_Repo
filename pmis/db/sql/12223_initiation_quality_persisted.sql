@@ -47,7 +47,7 @@ CREATE INDEX IF NOT EXISTS initiation_ai_drafts_card_idx
 CREATE INDEX IF NOT EXISTS initiation_ai_drafts_queue_idx
   ON public.initiation_ai_drafts (domain, status, updated_at DESC);
 
-DO $$ DECLARE t text; BEGIN
+DO $$ DECLARE t text; app_role text; BEGIN
   FOREACH t IN ARRAY ARRAY['initiation_ai_drafts'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
@@ -61,11 +61,18 @@ DO $$ DECLARE t text; BEGIN
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
     EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    -- Dual revoke in one statement (9183 precedent): app_grants.sql grants
+    -- sham_app directly, so a revoke naming only the legacy role would leave
+    -- sham_app's own grant in place. Single-role installs revoke the one
+    -- app role that exists; an absent role cannot hold a grant.
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+    ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app', t);
+    ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      app_role := 'pmis_app';
+      EXECUTE format('REVOKE ALL ON public.%I FROM %I', t, app_role);
     END IF;
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
     EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);
