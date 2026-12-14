@@ -60,6 +60,7 @@ const putBody = configBody.extend({
   usage: z.unknown().optional(), enabled: z.unknown().optional(), has_key: z.unknown().optional(),
   version: z.unknown().optional(), can_edit: z.unknown().optional(),
   updated_at: z.unknown().optional(), updated_by: z.unknown().optional(),
+  semantic: z.unknown().optional(), write: z.unknown().optional(),
 }).strict();
 /** 9735: the semantic settings door (sources each off on their own, chunking knobs); saved through admin_set_ai_semantic. */
 const semanticBody = z.object({
@@ -114,8 +115,8 @@ export class AiService {
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<AiState> {
     const parsed = parse(putBody, raw);
     const { reason, ...rest } = parsed;
-    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined };
-    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by'] as const) delete body[k];
+    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, semantic: undefined, write: undefined };
+    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by', 'semantic', 'write'] as const) delete body[k];
     await this.access.requireAdmin("ai", "edit");
     for (const kind of ["local", "external"] as const) {
       const p = body.providers[kind];

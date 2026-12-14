@@ -255,12 +255,12 @@ BEGIN
      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('sources','embedding_dim','chunk_chars','chunk_overlap','max_candidates','min_score','emergency_stop'))
      OR jsonb_typeof(p_body -> 'sources') <> 'object' OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'sources') x WHERE x <> ALL (kinds))
      OR EXISTS (SELECT 1 FROM jsonb_each(p_body -> 'sources') e WHERE jsonb_typeof(e.value) <> 'boolean')
-     OR jsonb_typeof(p_body -> 'embedding_dim') <> 'number' OR (p_body ->> 'embedding_dim')::int NOT BETWEEN 384 AND 3072
-     OR jsonb_typeof(p_body -> 'chunk_chars') <> 'number' OR (p_body ->> 'chunk_chars')::int NOT BETWEEN 500 AND 4000
-     OR jsonb_typeof(p_body -> 'chunk_overlap') <> 'number' OR (p_body ->> 'chunk_overlap')::int NOT BETWEEN 0 AND 400
-     OR jsonb_typeof(p_body -> 'chunk_overlap')::int >= (p_body ->> 'chunk_chars')::int
-     OR jsonb_typeof(p_body -> 'max_candidates') <> 'number' OR (p_body ->> 'max_candidates')::int NOT BETWEEN 1 AND 100
-     OR coalesce((p_body ->> 'min_score')::numeric, 0) NOT BETWEEN 0 AND 1
+     OR jsonb_typeof(p_body -> 'embedding_dim') <> 'number' OR (CASE WHEN jsonb_typeof(p_body -> 'embedding_dim') = 'number' THEN (p_body ->> 'embedding_dim')::int END) NOT BETWEEN 384 AND 3072
+     OR jsonb_typeof(p_body -> 'chunk_chars') <> 'number' OR (CASE WHEN jsonb_typeof(p_body -> 'chunk_chars') = 'number' THEN (p_body ->> 'chunk_chars')::int END) NOT BETWEEN 500 AND 4000
+     OR jsonb_typeof(p_body -> 'chunk_overlap') <> 'number' OR (CASE WHEN jsonb_typeof(p_body -> 'chunk_overlap') = 'number' THEN (p_body ->> 'chunk_overlap')::int END) NOT BETWEEN 0 AND 400
+     OR jsonb_typeof(p_body -> 'chunk_overlap')::int >= (CASE WHEN jsonb_typeof(p_body -> 'chunk_chars') = 'number' THEN (p_body ->> 'chunk_chars')::int END)
+     OR jsonb_typeof(p_body -> 'max_candidates') <> 'number' OR (CASE WHEN jsonb_typeof(p_body -> 'max_candidates') = 'number' THEN (p_body ->> 'max_candidates')::int END) NOT BETWEEN 1 AND 100
+     OR coalesce(CASE WHEN jsonb_typeof(p_body -> 'min_score') = 'number' THEN (p_body ->> 'min_score')::numeric END, 0) NOT BETWEEN 0 AND 1
      OR coalesce(jsonb_typeof(p_body -> 'emergency_stop'), 'boolean') <> 'boolean' THEN
     PERFORM public.wfe_err1('/semantic', 'invalid', 'The semantic settings are {sources {documents, messages, mail, calendar, dashboards} each a boolean, embedding_dim 384..3072, chunk_chars 500..4000, chunk_overlap 0..400 below chunk_chars, max_candidates 1..100, min_score 0..1, emergency_stop boolean}.');
   END IF;
