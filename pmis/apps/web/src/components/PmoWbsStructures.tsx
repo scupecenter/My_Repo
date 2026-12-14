@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   useSaveWbsControlAccount, useSaveWbsNodeStructure, useSaveWbsStructureNode, useSaveWbsStructuresSettings,
@@ -23,7 +23,7 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
 }) {
   const { t } = useTranslation();
   const settingsQ = useWbsStructuresSettings(siteId);
-  const [draft, setDraft] = useState<WbsStructuresSettings | null>(null);
+  const [edited, setEdited] = useState<WbsStructuresSettings | null>(null);
   const [reason, setReason] = useState('');
   const enabled = settingsQ.data?.settings.enabled === true;
   const structures = useWbsStructures(siteId, enabled);
@@ -52,12 +52,10 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
   const [assign, setAssign] = useState<Record<string, string>>({ node_kind: 'work_package' });
   const [raci, setRaci] = useState<{ user_id: string; role: string }[]>([]);
 
-  useEffect(() => {
-    if (settingsQ.data && draft === null) setDraft(structuredClone(settingsQ.data.settings));
-  }, [settingsQ.data, draft]);
-
+  // The draft is the saved settings until the admin edits it; every edit copies, never mutates the query data.
+  const draft = edited ?? settingsQ.data?.settings ?? null;
   if (!settingsQ.data || !draft) return null;
-  const set = (patch: Partial<WbsStructuresSettings>) => setDraft({ ...draft, ...patch });
+  const set = (patch: Partial<WbsStructuresSettings>) => setEdited({ ...draft, ...patch });
   const setList = (lst: (typeof LISTS)[number], entries: WbsWorkflowEntry[]) =>
     set({ workflow: { ...draft.workflow, [lst]: entries } });
   const reasonOk = reason.trim().length >= 3;
@@ -147,7 +145,7 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
           disabled={!reasonOk || saveSettings.isPending}
           onClick={() => saveSettings.mutate({ settings: draft, reason: reason.trim(),
             ...(settingsQ.data?.version != null ? { version: settingsQ.data.version } : {}) },
-            { onSuccess: (r) => setDraft(structuredClone(r.settings)) })}>{t('pmo_wbs.save')}</button>
+            { onSuccess: (r) => setEdited(structuredClone(r.settings)) })}>{t('pmo_wbs.save')}</button>
       </fieldset>
 
       {enabled && structures.data && (

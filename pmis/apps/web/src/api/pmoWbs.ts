@@ -86,11 +86,11 @@ export interface WbsStructuresSettings {
   notify: { owner: boolean; raci: boolean; cam: boolean };
   structure_kinds: string[];
 }
-export interface WbsStructuresSettingsState { settings: WbsStructuresSettings; version: number | null; updated_at: string | null }
-export interface WbsStructureNode { id: string; structure_kind: string; parent_id: string | null; code: string; name_en: string; name_ar: string | null; owner_id: string | null; version: number }
-export interface WbsControlAccount { id: string; code: string; name_en: string; name_ar: string | null; wbs_node_id: string | null; obs_code: string | null; cbs_code: string | null; cam_id: string | null; budget_amount: string | number; budget_currency: string | null; earned_value_method: string; status: string; version: number }
-export interface WbsStructures { site_id: string; settings: WbsStructuresSettings; structures: WbsStructureNode[]; control_accounts: WbsControlAccount[] }
-export interface WbsDictionaryEntry {
+interface WbsStructuresSettingsState { settings: WbsStructuresSettings; version: number | null; updated_at: string | null }
+interface WbsStructureNode { id: string; structure_kind: string; parent_id: string | null; code: string; name_en: string; name_ar: string | null; owner_id: string | null; version: number }
+interface WbsControlAccount { id: string; code: string; name_en: string; name_ar: string | null; wbs_node_id: string | null; obs_code: string | null; cbs_code: string | null; cam_id: string | null; budget_amount: string | number; budget_currency: string | null; earned_value_method: string; status: string; version: number }
+interface WbsStructures { site_id: string; settings: WbsStructuresSettings; structures: WbsStructureNode[]; control_accounts: WbsControlAccount[] }
+interface WbsDictionaryEntry {
   id: string; parent_id: string | null; code: string; name: string; name_ar: string | null; node_kind: string;
   dictionary_description: string | null; dictionary_includes: string | null; dictionary_excludes: string | null;
   acceptance_criteria: string | null; owner_id: string | null; obs_code: string | null; cbs_code: string | null;
@@ -99,7 +99,7 @@ export interface WbsDictionaryEntry {
   budget_amount: string | number | null; budget_currency: string | null;
   raci: { user_id: string; role: string }[];
 }
-export interface WbsDictionary { site_id: string; settings: WbsStructuresSettings; dictionary: WbsDictionaryEntry[] }
+interface WbsDictionary { site_id: string; settings: WbsStructuresSettings; dictionary: WbsDictionaryEntry[] }
 
 export const useWbsStructuresSettings = (siteId: string) =>
   useQuery({ queryKey: ['pmo-wbs-structures-settings', siteId], enabled: !!siteId, retry: false,

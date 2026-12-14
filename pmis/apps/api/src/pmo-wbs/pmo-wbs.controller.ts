@@ -61,7 +61,7 @@ export class PmoWbsController {
 
   // --- WBS structures (9921) ---
   @Get('structures/settings')
-  structuresSettings(@Param('site', new ParseUUIDPipe()) _site: string) { return this.svc.structuresSettings(); }
+  structuresSettings(@Param('site', new ParseUUIDPipe()) _site: string) { void _site; return this.svc.structuresSettings(); }
 
   @Put('structures/settings')
   saveStructuresSettings(@Param('site', new ParseUUIDPipe()) _site: string, @Body() body: unknown) {
