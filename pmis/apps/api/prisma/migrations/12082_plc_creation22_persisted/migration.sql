@@ -229,6 +229,65 @@ BEGIN
                    WHERE x NOT IN ('executive','senior_user','senior_supplier','finance',
                                    'risk','quality','operations','contractor','member')) THEN
       RAISE EXCEPTION 'plc22: initiation vetoInterests must be committee interests' USING ERRCODE = 'raise_exception'; END IF;
+    -- A partial initiation document is accepted and deep-completed on
+    -- read/merge (plc22_initiation_policy_complete); what is present must
+    -- still be well-typed, so a malformed nested value can never relax a
+    -- higher constraint by omission. Mirrors validateInitiationPolicy.
+    IF p_value #> '{initiation,tolerances}' IS NOT NULL AND (
+         jsonb_typeof(p_value #> '{initiation,tolerances}') <> 'object'
+         OR EXISTS (SELECT 1 FROM jsonb_each(
+              CASE WHEN jsonb_typeof(p_value #> '{initiation,tolerances}') = 'object'
+                   THEN p_value #> '{initiation,tolerances}' ELSE '{}'::jsonb END) lvl
+            WHERE lvl.key IN ('project','stage','workPackage') AND (
+              jsonb_typeof(lvl.value) <> 'object'
+              OR EXISTS (SELECT 1 FROM jsonb_each(
+                   CASE WHEN jsonb_typeof(lvl.value) = 'object'
+                        THEN lvl.value ELSE '{}'::jsonb END) m
+                 WHERE (m.key IN ('costPct','scheduleDays','benefitShortfallPct')
+                        AND (jsonb_typeof(m.value) <> 'number'
+                             OR (m.value)::numeric < 0 OR (m.value)::numeric > 36500))
+                    OR (m.key = 'riskExposure'
+                        AND coalesce(m.value #>> '{}', '') NOT IN
+                            ('low','medium','high','critical')))))) THEN
+      RAISE EXCEPTION 'plc22: initiation tolerances must name non-negative metrics and a risk rank'
+        USING ERRCODE = 'raise_exception'; END IF;
+    IF p_value #> '{initiation,ai}' IS NOT NULL AND (
+         jsonb_typeof(p_value #> '{initiation,ai}') <> 'object'
+         OR EXISTS (SELECT 1 FROM jsonb_each(
+              CASE WHEN jsonb_typeof(p_value #> '{initiation,ai}') = 'object'
+                   THEN p_value #> '{initiation,ai}' ELSE '{}'::jsonb END) a
+            WHERE (a.key IN ('enabled','requireSources','requireConfidence',
+                             'partialDiff','undoBeforeApproval')
+                   AND jsonb_typeof(a.value) <> 'boolean')
+               OR (a.key IN ('surfaces','forbidden')
+                   AND (jsonb_typeof(a.value) <> 'array'
+                        OR EXISTS (SELECT 1 FROM jsonb_array_elements(a.value) x
+                                   WHERE jsonb_typeof(x) <> 'string'))))) THEN
+      RAISE EXCEPTION 'plc22: initiation ai safeguards must be booleans and surfaces/forbidden string arrays'
+        USING ERRCODE = 'raise_exception'; END IF;
+    IF EXISTS (SELECT 1 FROM jsonb_each(p_value -> 'initiation') e
+        WHERE e.key IN ('steeringRequiredFor','businessCaseRequiredFor',
+                        'assuranceRequiredFor','operationsRequiredFor') AND (
+          jsonb_typeof(e.value) <> 'object'
+          OR EXISTS (SELECT 1 FROM jsonb_each(
+               CASE WHEN jsonb_typeof(e.value) = 'object'
+                    THEN e.value ELSE '{}'::jsonb END) dim
+             WHERE dim.key IN ('sizes','risks','types')
+               AND (jsonb_typeof(dim.value) <> 'array'
+                    OR EXISTS (SELECT 1 FROM jsonb_array_elements(dim.value) x
+                               WHERE jsonb_typeof(x) <> 'string'))))) THEN
+      RAISE EXCEPTION 'plc22: initiation required-for sets must be string arrays'
+        USING ERRCODE = 'raise_exception'; END IF;
+    IF EXISTS (SELECT 1 FROM jsonb_each(p_value -> 'initiation') e
+        WHERE e.key IN ('charterRequired','sponsorDeputyRequired',
+                        'seniorUserRequiredWhenSteering','seniorSupplierRequiredWhenSteering',
+                        'qualityRequired','financeRequired','acceptanceRequired',
+                        'contractorRequiredWhenExternal','conflictRecusal','deputyMayVote',
+                        'delegationLimitsRequired','secretaryRequiredWhenSteering',
+                        'directiveAdminActivated','enabled')
+          AND jsonb_typeof(e.value) <> 'boolean') THEN
+      RAISE EXCEPTION 'plc22: initiation governance flags must be booleans'
+        USING ERRCODE = 'raise_exception'; END IF;
   END IF;
   SELECT * INTO old FROM public.plc22_settings WHERE scope = p_scope AND scope_id = sid AND key = p_key FOR UPDATE;
   v := coalesce(old.version, 0) + 1;

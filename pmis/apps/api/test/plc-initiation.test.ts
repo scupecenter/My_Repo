@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { INITIATION_DEFAULTS, applyAiDraftChanges, initiationSettings,
+import { INITIATION_DEFAULTS, applyAiDraftChanges, completeInitiationPolicy,
+  initiationSettings,
   mergeInitiationLayers, roleCatalogue, steeringDecision, validateAiDraft,
   validateInitiationPackage, validateInitiationPolicy } from '../src/pmo-path/plc-creation22/initiation';
 
@@ -256,5 +257,80 @@ describe('project initiation package and Steering Committee (INIT-01/07/08)', ()
     expect(next.charter.purpose).toBe('b');
     expect(next.identity.code).toBe('P1');
     expect(next.evidence).toBeUndefined();
+  });
+
+  it('partial layers deep-complete and tighten only: authority, tolerances, AI, required-for', () => {
+    // Audit example: a partial global authority document keeps its
+    // costPct cap when a partial tenant document names only scheduleDays,
+    // and scheduleDays completes from the base/default cap, never 100.
+    const authority: any = mergeInitiationLayers([
+      { scope: 'global', value: { initiation: { authorityLimits: { costPct: 2 } } } },
+      { scope: 'tenant', value: { initiation: { authorityLimits: { scheduleDays: 100 } } } },
+    ]);
+    expect(authority.authorityLimits).toEqual({ costPct: 2, scheduleDays: 14,
+      scopeChange: 'board', qualityWaiver: 'board', benefitShortfallPct: 5 });
+    // Tolerances: every level/metric of the base survives a partial
+    // overlay; each named metric is min(base, overlay).
+    const tolerances: any = mergeInitiationLayers([
+      { scope: 'global', value: { initiation: {
+        tolerances: { project: { costPct: 3 } } } } },
+      { scope: 'tenant', value: { initiation: {
+        tolerances: { stage: { costPct: 1, scheduleDays: 99, riskExposure: 'critical' } } } } },
+    ]);
+    expect(tolerances.tolerances.project).toEqual(
+      { costPct: 3, scheduleDays: 30, benefitShortfallPct: 10, riskExposure: 'high' });
+    expect(tolerances.tolerances.stage).toEqual(
+      { costPct: 1, scheduleDays: 14, benefitShortfallPct: 5, riskExposure: 'medium' });
+    expect(tolerances.tolerances.workPackage).toEqual(
+      { costPct: 2, scheduleDays: 5, benefitShortfallPct: 0, riskExposure: 'low' });
+    // AI: a partial base ai document completes its safeguards from
+    // defaults; they are never written back false. Surfaces intersect,
+    // forbidden unions.
+    const ai: any = mergeInitiationLayers([
+      { scope: 'global', value: { initiation: { ai: { enabled: true } } } },
+      { scope: 'tenant', value: { initiation: { ai: {
+        surfaces: ['gate', 'not_a_surface'], forbidden: ['vote'] } } } },
+    ]);
+    expect(ai.ai.requireSources).toBe(true);
+    expect(ai.ai.requireConfidence).toBe(true);
+    expect(ai.ai.partialDiff).toBe(true);
+    expect(ai.ai.undoBeforeApproval).toBe(true);
+    expect(ai.ai.draftOnly).toBe(true);
+    expect(ai.ai.surfaces).toEqual(['gate']);
+    expect(ai.ai.forbidden).toEqual(expect.arrayContaining(['approve', 'vote']));
+    // Required-for: a partial overlay unions one dimension and keeps
+    // every other base dimension.
+    const requiredFor: any = mergeInitiationLayers([
+      { scope: 'global', value: { initiation: {
+        steeringRequiredFor: { sizes: ['large'] } } } },
+      { scope: 'project', value: { initiation: {
+        steeringRequiredFor: { risks: ['critical'] } } } },
+    ]);
+    expect(requiredFor.steeringRequiredFor.sizes).toEqual(['large']);
+    expect(requiredFor.steeringRequiredFor.risks).toEqual(
+      expect.arrayContaining(['high', 'critical']));
+    expect(requiredFor.steeringRequiredFor.types).toEqual(
+      expect.arrayContaining(['strategic', 'program']));
+    // Reading a partial stored document deep-completes it the same way,
+    // and malformed nested values are refused on save validation.
+    const read: any = initiationSettings({ initiation: {
+      tolerances: { stage: { costPct: 1 } }, ai: { enabled: false } } });
+    expect(read.tolerances.stage.scheduleDays).toBe(14);
+    expect(read.tolerances.project.costPct).toBe(10);
+    expect(read.ai.requireSources).toBe(true);
+    expect(completeInitiationPolicy({ authorityLimits: { costPct: 2 } })
+      .authorityLimits).toMatchObject({ costPct: 2, scheduleDays: 14 });
+    expect(validateInitiationPolicy({ initiation: {
+      tolerances: { stage: { costPct: 'wide' } } } })).not.toEqual([]);
+    expect(validateInitiationPolicy({ initiation: {
+      ai: { requireSources: 'yes' } } })).not.toEqual([]);
+    expect(validateInitiationPolicy({ initiation: {
+      tolerances: { stage: { costPct: 1 } }, ai: { enabled: true } } })).toEqual([]);
+    // The local steering count is a labelled preview; the verdict source
+    // is the quorum engine evaluation, never this calculation.
+    const preview: any = steeringDecision(
+      { members: completePayload().steering.members, votes: [] }, INITIATION_DEFAULTS);
+    expect(preview.preview_only).toBe(true);
+    expect(preview.verdict_source).toBe('approval_quorum_evaluate');
   });
 });

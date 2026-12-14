@@ -185,9 +185,11 @@ export class Plc22Store {
     return this.one(Prisma.sql`SELECT plc22_initiation_activate(${id}::uuid, ${reason}::text) AS r`);
   }
   async steeringVote(id: string, kind: string, subjectRef: string, onBehalfOf: string | null,
-    vote: string, reason: string, meetingId: string | null): Promise<any> {
+    vote: string, reason: string, meetingId: string | null,
+    quorumPolicyId: string | null = null, quorumRound = 1): Promise<any> {
     return this.one(Prisma.sql`SELECT plc22_steering_vote(${id}::uuid, ${kind}::text, ${subjectRef}::text,
-      ${onBehalfOf}::uuid, ${vote}::text, ${reason}::text, ${meetingId}::uuid) AS r`);
+      ${onBehalfOf}::uuid, ${vote}::text, ${reason}::text, ${meetingId}::uuid,
+      ${quorumPolicyId}::uuid, ${quorumRound}::int) AS r`);
   }
   async steeringMeetingSave(id: string, meeting: unknown): Promise<any> {
     return this.one(Prisma.sql`SELECT plc22_steering_meeting_save(${id}::uuid,

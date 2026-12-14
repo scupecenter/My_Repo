@@ -309,49 +309,107 @@ LANGUAGE sql IMMUTABLE AS $$ SELECT CASE p_risk
   WHEN 'low' THEN 0 WHEN 'medium' THEN 1 WHEN 'high' THEN 2
   WHEN 'critical' THEN 3 ELSE 99 END $$;
 
+-- Deep completion of a partial stored initiation document: every nested
+-- key completes from the document itself first and the code defaults
+-- second, so a partial layer (authorityLimits with only costPct,
+-- tolerances with one level, ai with only enabled) never drops a sibling
+-- key and never relaxes a constraint by omission. Exact mirror of the
+-- TypeScript completeInitiationPolicy.
+CREATE OR REPLACE FUNCTION public.plc22_initiation_policy_complete(p_doc jsonb)
+RETURNS jsonb LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE d jsonb := public.plc22_initiation_policy_defaults();
+  src jsonb := CASE WHEN jsonb_typeof(coalesce(p_doc, '{}'::jsonb)) = 'object'
+                    THEN coalesce(p_doc, '{}'::jsonb) ELSE '{}'::jsonb END;
+  result jsonb; k text; lvl text; dim text; merged jsonb; tol jsonb;
+BEGIN
+  result := d || src;
+  FOREACH k IN ARRAY ARRAY['steeringRequiredFor','businessCaseRequiredFor',
+      'assuranceRequiredFor','operationsRequiredFor'] LOOP
+    merged := coalesce(d -> k, '{}'::jsonb)
+      || CASE WHEN jsonb_typeof(src -> k) = 'object' THEN src -> k ELSE '{}'::jsonb END;
+    FOREACH dim IN ARRAY ARRAY['sizes','risks','types'] LOOP
+      IF jsonb_typeof(merged -> dim) <> 'array' THEN
+        merged := jsonb_set(merged, ARRAY[dim],
+          coalesce(d #> ARRAY[k, dim], '[]'::jsonb));
+      END IF;
+    END LOOP;
+    result := jsonb_set(result, ARRAY[k], merged);
+  END LOOP;
+  result := jsonb_set(result, '{authorityLimits}',
+    (d -> 'authorityLimits')
+    || CASE WHEN jsonb_typeof(src -> 'authorityLimits') = 'object'
+            THEN src -> 'authorityLimits' ELSE '{}'::jsonb END);
+  tol := CASE WHEN jsonb_typeof(src -> 'tolerances') = 'object'
+              THEN src -> 'tolerances' ELSE '{}'::jsonb END;
+  FOREACH lvl IN ARRAY ARRAY['project','stage','workPackage'] LOOP
+    tol := jsonb_set(tol, ARRAY[lvl],
+      (d #> ARRAY['tolerances', lvl])
+      || CASE WHEN jsonb_typeof(src #> ARRAY['tolerances', lvl]) = 'object'
+              THEN src #> ARRAY['tolerances', lvl] ELSE '{}'::jsonb END);
+  END LOOP;
+  result := jsonb_set(result, '{tolerances}', tol);
+  result := jsonb_set(result, '{ai}',
+    (d -> 'ai')
+    || CASE WHEN jsonb_typeof(src -> 'ai') = 'object'
+            THEN src -> 'ai' ELSE '{}'::jsonb END
+    || jsonb_build_object('draftOnly', true));
+  RETURN result;
+END $$;
+
 -- Tighten-only merge: a lower settings layer can never relax a constraint
 -- accumulated from a higher layer (quorum, majority, veto, deputy,
 -- required-for sets, required flags, deadlines, cadence, authority
--- limits, enabled, PMO mode, AI, tolerances, follow-ups). Role and user
--- layers never reach this merge: governance is global/tenant/project.
+-- limits, enabled, PMO mode, AI, tolerances, follow-ups). The merge is
+-- deep and starts from the completed base, so every base key survives a
+-- partial overlay: tolerances keep every level/metric (min per metric),
+-- authority limits keep every key, AI safeguards OR over the completed
+-- base (never written back false), surfaces intersect and forbidden
+-- unions. Exact mirror of the TypeScript mergeInitiationLayers tighten
+-- step. Role and user layers never reach this merge.
 CREATE OR REPLACE FUNCTION public.plc22_initiation_policy_merge(p_base jsonb, p_overlay jsonb)
 RETURNS jsonb LANGUAGE plpgsql IMMUTABLE AS $$
-DECLARE result jsonb := coalesce(p_base, '{}'::jsonb) || coalesce(p_overlay, '{}'::jsonb);
-  k text; lvl text; metric text; cap numeric; val numeric;
+DECLARE base jsonb := public.plc22_initiation_policy_complete(p_base);
+  overlay jsonb := CASE WHEN jsonb_typeof(coalesce(p_overlay, '{}'::jsonb)) = 'object'
+                        THEN coalesce(p_overlay, '{}'::jsonb) ELSE '{}'::jsonb END;
+  result jsonb; k text; lvl text; metric text; cap numeric; val numeric;
+  ai jsonb; tol jsonb; merged jsonb;
 BEGIN
-  IF p_overlay ? 'quorumPercent' THEN
+  result := base;
+  IF jsonb_typeof(overlay -> 'quorumPercent') = 'number' THEN
     result := jsonb_set(result, '{quorumPercent}', to_jsonb(greatest(
-      coalesce((p_base ->> 'quorumPercent')::numeric, 50),
-      coalesce((p_overlay ->> 'quorumPercent')::numeric, 50))));
+      coalesce((base ->> 'quorumPercent')::numeric, 50),
+      (overlay ->> 'quorumPercent')::numeric)));
   END IF;
-  IF public.plc22_initiation_majority_rank(p_overlay ->> 'majorityRule')
-     <= public.plc22_initiation_majority_rank(p_base ->> 'majorityRule') THEN
-    result := jsonb_set(result, '{majorityRule}',
-      coalesce(p_base -> 'majorityRule', '"simple_majority_of_eligible_votes"'::jsonb));
+  IF public.plc22_initiation_majority_rank(overlay ->> 'majorityRule')
+     > public.plc22_initiation_majority_rank(base ->> 'majorityRule') THEN
+    result := jsonb_set(result, '{majorityRule}', overlay -> 'majorityRule');
   END IF;
-  IF p_overlay ? 'vetoInterests' THEN
+  IF overlay ? 'vetoInterests' THEN
     result := jsonb_set(result, '{vetoInterests}', coalesce((
       SELECT jsonb_agg(DISTINCT x) FROM (
-        SELECT jsonb_array_elements_text(coalesce(p_base -> 'vetoInterests', '[]'::jsonb)) AS x
-        UNION SELECT jsonb_array_elements_text(coalesce(p_overlay -> 'vetoInterests', '[]'::jsonb))) u),
+        SELECT jsonb_array_elements_text(coalesce(base -> 'vetoInterests', '[]'::jsonb)) AS x
+        UNION SELECT jsonb_array_elements_text(
+          CASE WHEN jsonb_typeof(overlay -> 'vetoInterests') = 'array'
+               THEN overlay -> 'vetoInterests' ELSE '[]'::jsonb END)) u),
       '[]'::jsonb));
   END IF;
   result := jsonb_set(result, '{deputyMayVote}', to_jsonb(
-    coalesce((p_base ->> 'deputyMayVote')::boolean, true)
-    AND coalesce((p_overlay ->> 'deputyMayVote')::boolean, true)));
+    coalesce((base ->> 'deputyMayVote')::boolean, false)
+    AND coalesce((overlay ->> 'deputyMayVote')::boolean, true)));
   FOREACH k IN ARRAY ARRAY['steeringRequiredFor','businessCaseRequiredFor',
       'assuranceRequiredFor','operationsRequiredFor'] LOOP
-    IF p_overlay ? k THEN
-      result := jsonb_set(result, ARRAY[k], jsonb_build_object(
-        'sizes', coalesce((SELECT jsonb_agg(DISTINCT x) FROM (
-          SELECT jsonb_array_elements_text(coalesce(p_base #> ARRAY[k,'sizes'], '[]'::jsonb)) AS x
-          UNION SELECT jsonb_array_elements_text(coalesce(p_overlay #> ARRAY[k,'sizes'], '[]'::jsonb))) u), '[]'::jsonb),
-        'risks', coalesce((SELECT jsonb_agg(DISTINCT x) FROM (
-          SELECT jsonb_array_elements_text(coalesce(p_base #> ARRAY[k,'risks'], '[]'::jsonb)) AS x
-          UNION SELECT jsonb_array_elements_text(coalesce(p_overlay #> ARRAY[k,'risks'], '[]'::jsonb))) u), '[]'::jsonb),
-        'types', coalesce((SELECT jsonb_agg(DISTINCT x) FROM (
-          SELECT jsonb_array_elements_text(coalesce(p_base #> ARRAY[k,'types'], '[]'::jsonb)) AS x
-          UNION SELECT jsonb_array_elements_text(coalesce(p_overlay #> ARRAY[k,'types'], '[]'::jsonb))) u), '[]'::jsonb)));
+    IF overlay ? k THEN
+      merged := base -> k;
+      FOREACH metric IN ARRAY ARRAY['sizes','risks','types'] LOOP
+        merged := jsonb_set(merged, ARRAY[metric], coalesce((
+          SELECT jsonb_agg(DISTINCT x) FROM (
+            SELECT jsonb_array_elements_text(coalesce(base #> ARRAY[k,metric], '[]'::jsonb)) AS x
+            UNION SELECT jsonb_array_elements_text(
+              CASE WHEN jsonb_typeof(overlay #> ARRAY[k,metric]) = 'array'
+                   THEN overlay #> ARRAY[k,metric] ELSE '[]'::jsonb END)) u),
+          '[]'::jsonb));
+      END LOOP;
+      result := jsonb_set(result, ARRAY[k], merged);
     END IF;
   END LOOP;
   FOREACH k IN ARRAY ARRAY['charterRequired','sponsorDeputyRequired',
@@ -360,131 +418,139 @@ BEGIN
       'contractorRequiredWhenExternal','conflictRecusal',
       'delegationLimitsRequired','secretaryRequiredWhenSteering',
       'exceptionEscalationRequired'] LOOP
-    IF coalesce((p_base ->> k)::boolean, false) THEN
-      result := jsonb_set(result, ARRAY[k], 'true'::jsonb);
-    END IF;
+    result := jsonb_set(result, ARRAY[k], to_jsonb(
+      coalesce((base ->> k)::boolean, false)
+      OR coalesce((overlay ->> k)::boolean, false)));
   END LOOP;
   FOREACH k IN ARRAY ARRAY['reviewDeadlineDays','escalationAfterDays',
       'decisionPackLeadDays','minutesDueDays','meetingCadenceDays'] LOOP
-    IF p_overlay ? k AND p_base ? k THEN
+    IF jsonb_typeof(overlay -> k) = 'number'
+       AND jsonb_typeof(base -> k) = 'number' THEN
       result := jsonb_set(result, ARRAY[k], to_jsonb(least(
-        (p_base ->> k)::numeric, (p_overlay ->> k)::numeric)));
+        (base ->> k)::numeric, (overlay ->> k)::numeric)));
     END IF;
   END LOOP;
-  IF p_overlay ? 'tolerances' THEN
+  IF overlay ? 'tolerances' THEN
+    tol := base -> 'tolerances';
     FOREACH lvl IN ARRAY ARRAY['project','stage','workPackage'] LOOP
+      merged := tol -> lvl;
       FOREACH metric IN ARRAY ARRAY['costPct','scheduleDays','benefitShortfallPct'] LOOP
-        cap := coalesce((p_base #>> ARRAY['tolerances',lvl,metric])::numeric,
-          (public.plc22_initiation_policy_defaults() #>> ARRAY['tolerances',lvl,metric])::numeric);
-        val := (p_overlay #>> ARRAY['tolerances',lvl,metric])::numeric;
+        cap := (base #>> ARRAY['tolerances',lvl,metric])::numeric;
+        val := CASE WHEN jsonb_typeof(overlay #> ARRAY['tolerances',lvl,metric]) = 'number'
+                    THEN (overlay #>> ARRAY['tolerances',lvl,metric])::numeric END;
         IF val IS NOT NULL THEN
-          result := jsonb_set(result, ARRAY['tolerances',lvl,metric],
-            to_jsonb(CASE WHEN cap IS NULL THEN val ELSE least(cap, val) END), true);
+          merged := jsonb_set(merged, ARRAY[metric],
+            to_jsonb(CASE WHEN cap IS NULL THEN val ELSE least(cap, val) END));
         END IF;
       END LOOP;
+      IF public.plc22_initiation_risk_rank(overlay #>> ARRAY['tolerances',lvl,'riskExposure'])
+         < public.plc22_initiation_risk_rank(base #>> ARRAY['tolerances',lvl,'riskExposure']) THEN
+        merged := jsonb_set(merged, '{riskExposure}',
+          overlay #> ARRAY['tolerances',lvl,'riskExposure']);
+      END IF;
+      tol := jsonb_set(tol, ARRAY[lvl], merged);
     END LOOP;
+    result := jsonb_set(result, '{tolerances}', tol);
   END IF;
   FOREACH k IN ARRAY ARRAY['followUpsRequiredFor','traceRequired'] LOOP
-    IF p_overlay ? k THEN
+    IF overlay ? k THEN
       result := jsonb_set(result, ARRAY[k], coalesce((
         SELECT jsonb_agg(DISTINCT x) FROM (
-          SELECT jsonb_array_elements_text(coalesce(p_base -> k, '[]'::jsonb)) AS x
-          UNION SELECT jsonb_array_elements_text(coalesce(p_overlay -> k, '[]'::jsonb))) u),
+          SELECT jsonb_array_elements_text(coalesce(base -> k, '[]'::jsonb)) AS x
+          UNION SELECT jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(overlay -> k) = 'array'
+                 THEN overlay -> k ELSE '[]'::jsonb END)) u),
         '[]'::jsonb));
     END IF;
   END LOOP;
-  IF p_overlay ? 'tolerances' THEN
-    FOREACH lvl IN ARRAY ARRAY['project','stage','workPackage'] LOOP
-      IF public.plc22_initiation_risk_rank(p_overlay #>> ARRAY['tolerances',lvl,'riskExposure'])
-         < public.plc22_initiation_risk_rank(p_base #>> ARRAY['tolerances',lvl,'riskExposure']) THEN
-        result := jsonb_set(result, ARRAY['tolerances',lvl,'riskExposure'],
-          p_overlay #> ARRAY['tolerances',lvl,'riskExposure'], true);
-      END IF;
-    END LOOP;
-  END IF;
   -- Cadence, authority limits, enabled, PMO mode and AI tighten only:
   -- a lower layer meets more often, delegates less, switches nothing
   -- back on, weakens no oversight and widens no AI surface.
-  IF public.plc22_initiation_cadence_rank(p_overlay ->> 'meetingCadence')
-     <= public.plc22_initiation_cadence_rank(p_base ->> 'meetingCadence') THEN
-    result := jsonb_set(result, '{meetingCadence}',
-      coalesce(p_base -> 'meetingCadence', '"monthly_and_exception"'::jsonb));
+  IF public.plc22_initiation_cadence_rank(overlay ->> 'meetingCadence')
+     > public.plc22_initiation_cadence_rank(base ->> 'meetingCadence') THEN
+    result := jsonb_set(result, '{meetingCadence}', overlay -> 'meetingCadence');
   END IF;
-  IF p_overlay ? 'authorityLimits' THEN
+  IF overlay ? 'authorityLimits' THEN
+    merged := base -> 'authorityLimits';
     FOREACH metric IN ARRAY ARRAY['costPct','scheduleDays','benefitShortfallPct'] LOOP
-      cap := coalesce((p_base #>> ARRAY['authorityLimits',metric])::numeric,
-        (public.plc22_initiation_policy_defaults() #>> ARRAY['authorityLimits',metric])::numeric);
-      val := (p_overlay #>> ARRAY['authorityLimits',metric])::numeric;
+      cap := (base #>> ARRAY['authorityLimits',metric])::numeric;
+      val := CASE WHEN jsonb_typeof(overlay #> ARRAY['authorityLimits',metric]) = 'number'
+                  THEN (overlay #>> ARRAY['authorityLimits',metric])::numeric END;
       IF val IS NOT NULL THEN
-        result := jsonb_set(result, ARRAY['authorityLimits',metric],
-          to_jsonb(CASE WHEN cap IS NULL THEN val ELSE least(cap, val) END), true);
+        merged := jsonb_set(merged, ARRAY[metric],
+          to_jsonb(CASE WHEN cap IS NULL THEN val ELSE least(cap, val) END));
       END IF;
     END LOOP;
     FOREACH k IN ARRAY ARRAY['scopeChange','qualityWaiver'] LOOP
-      IF public.plc22_initiation_authority_rank(p_overlay #>> ARRAY['authorityLimits',k])
-         <= public.plc22_initiation_authority_rank(p_base #>> ARRAY['authorityLimits',k]) THEN
-        result := jsonb_set(result, ARRAY['authorityLimits',k],
-          coalesce(p_base #> ARRAY['authorityLimits',k], '"board"'::jsonb), true);
+      IF public.plc22_initiation_authority_rank(overlay #>> ARRAY['authorityLimits',k])
+         > public.plc22_initiation_authority_rank(base #>> ARRAY['authorityLimits',k]) THEN
+        merged := jsonb_set(merged, ARRAY[k], overlay #> ARRAY['authorityLimits',k]);
       END IF;
     END LOOP;
+    result := jsonb_set(result, '{authorityLimits}', merged);
   END IF;
   result := jsonb_set(result, '{enabled}', to_jsonb(
-    coalesce((p_base ->> 'enabled')::boolean, true)
-    AND coalesce((p_overlay ->> 'enabled')::boolean, true)));
-  IF (CASE WHEN p_overlay ->> 'pmoMode' = 'directive'
-             AND NOT coalesce((p_base ->> 'directiveAdminActivated')::boolean, false)
+    coalesce((base ->> 'enabled')::boolean, false)
+    AND coalesce((overlay ->> 'enabled')::boolean, true)));
+  IF (CASE WHEN overlay ->> 'pmoMode' = 'directive'
+             AND NOT coalesce((base ->> 'directiveAdminActivated')::boolean, false)
            THEN public.plc22_initiation_pmo_mode_rank('controlling')
-           ELSE public.plc22_initiation_pmo_mode_rank(p_overlay ->> 'pmoMode') END)
-     <= public.plc22_initiation_pmo_mode_rank(p_base ->> 'pmoMode') THEN
-    result := jsonb_set(result, '{pmoMode}',
-      coalesce(p_base -> 'pmoMode', '"controlling"'::jsonb));
+           ELSE public.plc22_initiation_pmo_mode_rank(overlay ->> 'pmoMode') END)
+     > public.plc22_initiation_pmo_mode_rank(base ->> 'pmoMode') THEN
+    result := jsonb_set(result, '{pmoMode}', overlay -> 'pmoMode');
   END IF;
-  IF p_overlay ? 'ai' THEN
-    result := jsonb_set(result, '{ai}', jsonb_build_object(
-      'enabled', coalesce((p_base #>> '{ai,enabled}')::boolean, true)
-        AND coalesce((p_overlay #>> '{ai,enabled}')::boolean, true),
-      'draftOnly', true,
-      'requireSources', coalesce((p_base #>> '{ai,requireSources}')::boolean, false)
-        OR coalesce((p_overlay #>> '{ai,requireSources}')::boolean, false),
-      'requireConfidence', coalesce((p_base #>> '{ai,requireConfidence}')::boolean, false)
-        OR coalesce((p_overlay #>> '{ai,requireConfidence}')::boolean, false),
-      'partialDiff', coalesce((p_base #>> '{ai,partialDiff}')::boolean, false)
-        OR coalesce((p_overlay #>> '{ai,partialDiff}')::boolean, false),
-      'undoBeforeApproval', coalesce((p_base #>> '{ai,undoBeforeApproval}')::boolean, false)
-        OR coalesce((p_overlay #>> '{ai,undoBeforeApproval}')::boolean, false),
-      'surfaces', CASE WHEN jsonb_typeof(p_overlay #> '{ai,surfaces}') = 'array'
-        THEN coalesce((SELECT jsonb_agg(DISTINCT x) FROM (
-          SELECT jsonb_array_elements_text(coalesce(p_overlay #> '{ai,surfaces}', '[]'::jsonb)) AS x
+  IF overlay ? 'ai' THEN
+    ai := base -> 'ai';
+    ai := jsonb_set(ai, '{enabled}', to_jsonb(
+      coalesce((base #>> '{ai,enabled}')::boolean, false)
+      AND coalesce((overlay #>> '{ai,enabled}')::boolean, true)));
+    ai := jsonb_set(ai, '{draftOnly}', 'true'::jsonb);
+    FOREACH k IN ARRAY ARRAY['requireSources','requireConfidence',
+        'partialDiff','undoBeforeApproval'] LOOP
+      ai := jsonb_set(ai, ARRAY[k], to_jsonb(
+        coalesce((base #>> ARRAY['ai',k])::boolean, false)
+        OR coalesce((overlay #>> ARRAY['ai',k])::boolean, false)));
+    END LOOP;
+    IF jsonb_typeof(overlay #> '{ai,surfaces}') = 'array' THEN
+      ai := jsonb_set(ai, '{surfaces}', coalesce((
+        SELECT jsonb_agg(DISTINCT x) FROM (
+          SELECT jsonb_array_elements_text(overlay #> '{ai,surfaces}') AS x
           INTERSECT
-          SELECT jsonb_array_elements_text(coalesce(p_base #> '{ai,surfaces}',
-            public.plc22_initiation_policy_defaults() #> '{ai,surfaces}'))) u), '[]'::jsonb)
-        ELSE coalesce(p_base #> '{ai,surfaces}',
-          public.plc22_initiation_policy_defaults() #> '{ai,surfaces}') END,
-      'forbidden', coalesce((SELECT jsonb_agg(DISTINCT x) FROM (
-          SELECT jsonb_array_elements_text(coalesce(p_base #> '{ai,forbidden}',
-            public.plc22_initiation_policy_defaults() #> '{ai,forbidden}')) AS x
-          UNION SELECT jsonb_array_elements_text(coalesce(p_overlay #> '{ai,forbidden}', '[]'::jsonb))) u),
-        '[]'::jsonb)));
+          SELECT jsonb_array_elements_text(coalesce(base #> '{ai,surfaces}', '[]'::jsonb))) u),
+        '[]'::jsonb));
+    END IF;
+    ai := jsonb_set(ai, '{forbidden}', coalesce((
+      SELECT jsonb_agg(DISTINCT x) FROM (
+        SELECT jsonb_array_elements_text(coalesce(base #> '{ai,forbidden}', '[]'::jsonb)) AS x
+        UNION SELECT jsonb_array_elements_text(
+          CASE WHEN jsonb_typeof(overlay #> '{ai,forbidden}') = 'array'
+               THEN overlay #> '{ai,forbidden}' ELSE '[]'::jsonb END)) u),
+      '[]'::jsonb));
+    result := jsonb_set(result, '{ai}', ai);
   END IF;
   result := result || jsonb_build_object('silenceIsApproval', false,
-    'minutesIsDecision', false, 'liveVotesOnly', true);
+    'minutesIsDecision', false, 'liveVotesOnly', true,
+    'exceptionEscalationRequired', true);
   -- Admin/global-only decisions a lower layer cannot grant or swap.
   result := jsonb_set(result, '{directiveAdminActivated}',
-    coalesce(p_base -> 'directiveAdminActivated', 'false'::jsonb));
+    coalesce(base -> 'directiveAdminActivated', 'false'::jsonb));
   result := jsonb_set(result, '{defaultQuorumPolicyId}',
-    coalesce(p_base -> 'defaultQuorumPolicyId', 'null'::jsonb));
+    coalesce(base -> 'defaultQuorumPolicyId', 'null'::jsonb));
   result := jsonb_set(result, '{customRoles}',
-    coalesce(p_base -> 'customRoles', '[]'::jsonb));
-  RETURN result;
+    coalesce(base -> 'customRoles', '[]'::jsonb));
+  RETURN public.plc22_initiation_policy_complete(result);
 END $$;
 
 -- Authoritative stored policy for a project code: defaults, then the global
--- Admin layer sets policy, then tenant/project layers tighten only. Role
--- and user layers never carry committee governance.
+-- Admin layer sets policy (deep-completed from the base, so a partial
+-- nested document never replaces its siblings), then tenant/project
+-- layers tighten only. Role and user layers never carry governance.
 CREATE OR REPLACE FUNCTION public.plc22_initiation_policy(p_code text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public AS $$
-DECLARE policy jsonb := public.plc22_initiation_policy_defaults(); r record; seen_global boolean := false;
+DECLARE policy jsonb := public.plc22_initiation_policy_complete(
+    public.plc22_initiation_policy_defaults());
+  r record; seen_global boolean := false;
 BEGIN
   FOR r IN SELECT scope, value -> 'initiation' AS initiation
              FROM public.plc22_settings
@@ -494,13 +560,42 @@ BEGIN
             ORDER BY CASE scope WHEN 'global' THEN 1 WHEN 'tenant' THEN 2 ELSE 3 END
   LOOP
     IF r.scope = 'global' AND NOT seen_global THEN
-      policy := policy || coalesce(r.initiation, '{}'::jsonb);
+      -- Deep-apply: nested documents merge key by key over the base and
+      -- complete from it, exactly as the TypeScript applyGlobalLayer.
+      policy := public.plc22_initiation_policy_complete(
+        (policy || coalesce(r.initiation, '{}'::jsonb))
+        || jsonb_build_object(
+          'steeringRequiredFor', coalesce(policy -> 'steeringRequiredFor', '{}'::jsonb)
+            || coalesce(r.initiation -> 'steeringRequiredFor', '{}'::jsonb),
+          'businessCaseRequiredFor', coalesce(policy -> 'businessCaseRequiredFor', '{}'::jsonb)
+            || coalesce(r.initiation -> 'businessCaseRequiredFor', '{}'::jsonb),
+          'assuranceRequiredFor', coalesce(policy -> 'assuranceRequiredFor', '{}'::jsonb)
+            || coalesce(r.initiation -> 'assuranceRequiredFor', '{}'::jsonb),
+          'operationsRequiredFor', coalesce(policy -> 'operationsRequiredFor', '{}'::jsonb)
+            || coalesce(r.initiation -> 'operationsRequiredFor', '{}'::jsonb),
+          'authorityLimits', coalesce(policy -> 'authorityLimits', '{}'::jsonb)
+            || coalesce(r.initiation -> 'authorityLimits', '{}'::jsonb),
+          'ai', coalesce(policy -> 'ai', '{}'::jsonb)
+            || coalesce(r.initiation -> 'ai', '{}'::jsonb)
+            || jsonb_build_object('draftOnly', true),
+          'tolerances', jsonb_build_object(
+            'project', coalesce(policy #> '{tolerances,project}', '{}'::jsonb)
+              || coalesce(r.initiation #> '{tolerances,project}', '{}'::jsonb),
+            'stage', coalesce(policy #> '{tolerances,stage}', '{}'::jsonb)
+              || coalesce(r.initiation #> '{tolerances,stage}', '{}'::jsonb),
+            'workPackage', coalesce(policy #> '{tolerances,workPackage}', '{}'::jsonb)
+              || coalesce(r.initiation #> '{tolerances,workPackage}', '{}'::jsonb))
+            || CASE WHEN jsonb_typeof(r.initiation -> 'tolerances') = 'object'
+                    THEN (r.initiation -> 'tolerances')
+                         - 'project' - 'stage' - 'workPackage'
+                    ELSE '{}'::jsonb END));
       seen_global := true;
     ELSE
       policy := public.plc22_initiation_policy_merge(policy, coalesce(r.initiation, '{}'::jsonb));
     END IF;
   END LOOP;
-  policy := policy || jsonb_build_object('silenceIsApproval', false,
+  policy := public.plc22_initiation_policy_complete(policy)
+    || jsonb_build_object('silenceIsApproval', false,
     'minutesIsDecision', false, 'liveVotesOnly', true,
     'exceptionEscalationRequired', true);
   IF public.plc22_initiation_majority_rank(policy ->> 'majorityRule') = 0 THEN
@@ -508,15 +603,6 @@ BEGIN
   END IF;
   policy := jsonb_set(policy, '{quorumPercent}', to_jsonb(greatest(1, least(100,
     coalesce((policy ->> 'quorumPercent')::numeric, 50)))));
-  -- Partial stored ai/authorityLimits documents complete from defaults,
-  -- exactly as the TypeScript initiationSettings reader completes them.
-  policy := jsonb_set(policy, '{ai}',
-    (public.plc22_initiation_policy_defaults() -> 'ai')
-    || coalesce(policy -> 'ai', '{}'::jsonb)
-    || jsonb_build_object('draftOnly', true));
-  policy := jsonb_set(policy, '{authorityLimits}',
-    (public.plc22_initiation_policy_defaults() -> 'authorityLimits')
-    || coalesce(policy -> 'authorityLimits', '{}'::jsonb));
   IF policy ->> 'pmoMode' = 'directive'
      AND NOT coalesce((policy ->> 'directiveAdminActivated')::boolean, false) THEN
     policy := jsonb_set(policy, '{pmoMode}', '"controlling"'::jsonb);
@@ -832,6 +918,19 @@ BEGIN
       FROM public.plc22_initiation_decisions d WHERE d.package_id = p.id), '[]'::jsonb),
     'ai_drafts', coalesce((SELECT jsonb_agg(to_jsonb(d) ORDER BY d.created_at DESC)
       FROM public.plc22_initiation_ai_drafts d WHERE d.package_id = p.id), '[]'::jsonb),
+    -- Live tolerance-exception escalation records, each with its real
+    -- escalating actor and server-recorded time, so the interface can
+    -- select a prior record for the exception decision pack verbatim.
+    'exception_escalations', coalesce((SELECT jsonb_agg(jsonb_build_object(
+        'id', e.id, 'subject_ref', e.payload ->> 'subject_ref',
+        'escalated_by', e.actor_id,
+        'escalated_at', e.payload ->> 'escalated_at',
+        'recorded_at', e.created_at,
+        'tolerance', e.payload -> 'tolerance')
+        ORDER BY e.created_at DESC)
+      FROM public.plc22_events e
+      WHERE e.item_code = 'INIT-08' AND e.event = 'exception_escalated'
+        AND e.payload ->> 'package_id' = p.id::text), '[]'::jsonb),
     'policy', public.plc22_initiation_policy(p.code),
     'link_options', jsonb_build_object(
       'evidence', coalesce((SELECT jsonb_agg(jsonb_build_object('kind', 'evidence',
@@ -1081,6 +1180,11 @@ END $$;
 -- leave the base; abstain counts toward presence, never toward approval;
 -- silence is never approval. This reads the committee's own cast votes; the
 -- gate/quorum engines are read live in the decision door below.
+-- Display preview only: counted live votes against the committee
+-- snapshot. This is never a gate and never a decision; the sole
+-- quorum/majority/veto verdict for a committee decision is
+-- approval_quorum_evaluate on the existing quorum engine (#3528),
+-- evaluated live in plc22_steering_quorum_policy_eval.
 CREATE OR REPLACE FUNCTION public.plc22_steering_quorum(
   p_committee uuid, p_kind text, p_subject_ref text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -1089,7 +1193,8 @@ DECLARE c public.plc22_steering_committees; base int; needed int;
   eligible_votes int; majority_approved boolean; majority_rejected boolean;
 BEGIN
   SELECT * INTO c FROM public.plc22_steering_committees WHERE id = p_committee;
-  IF c IS NULL THEN RETURN jsonb_build_object('decision','no_committee','quorum_met',false); END IF;
+  IF c IS NULL THEN RETURN jsonb_build_object('decision','no_committee','quorum_met',false,
+    'preview_only', true, 'verdict_source', 'approval_quorum_evaluate'); END IF;
   SELECT count(*) INTO base FROM public.plc22_steering_members m
    WHERE m.committee_id = c.id AND m.status = 'active' AND m.voting
      AND NOT public.plc22_steering_non_voting(c.package_id, m.user_id)
@@ -1146,19 +1251,24 @@ BEGIN
     'deputy_may_vote', c.deputy_may_vote,
     'approve', approve, 'reject', reject,
     'abstain', abstain, 'vetoed', vetoed, 'counted', counted, 'votes', votes,
-    'live_votes', true, 'silence_is_approval', false);
+    'live_votes', true, 'silence_is_approval', false,
+    'preview_only', true, 'verdict_source', 'approval_quorum_evaluate');
 END $$;
 
 -- One live vote by its own authenticated voter. A deputy votes only as the
 -- named deputy inside a limited delegation (kinds and/or expiry). The chair,
 -- PMO, Admin and AI cast nobody else's vote.
+DROP FUNCTION IF EXISTS public.plc22_steering_vote(uuid, text, text, uuid, text, text, uuid);
 CREATE OR REPLACE FUNCTION public.plc22_steering_vote(
   p_package uuid, p_kind text, p_subject_ref text, p_on_behalf uuid,
-  p_vote text, p_reason text, p_meeting uuid) RETURNS jsonb
+  p_vote text, p_reason text, p_meeting uuid,
+  p_quorum_policy uuid DEFAULT NULL, p_quorum_round int DEFAULT 1) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE actor uuid := public.plc22_initiation_actor('view');
   p public.plc22_initiation_packages; c public.plc22_steering_committees;
   m public.plc22_steering_members; seat uuid := coalesce(p_on_behalf, actor);
+  policy jsonb; pol public.approval_quorum_policies; policy_id uuid := p_quorum_policy;
+  evaluation jsonb; preview jsonb; vote_id uuid; subject_id text;
 BEGIN
   IF p_kind NOT IN ('initiation_package','business_case','charter','stage_gate',
                     'exception','closure','benefits','steering') THEN
@@ -1225,8 +1335,9 @@ BEGIN
     (committee_id, package_id, kind, subject_ref, voter_id, on_behalf_of, vote, reason, meeting_id)
   VALUES (c.id, p.id, p_kind, btrim(p_subject_ref), actor, seat, p_vote,
           nullif(btrim(coalesce(p_reason, '')), ''), p_meeting)
-  ON CONFLICT (committee_id, kind, subject_ref, on_behalf_of) DO NOTHING;
-  IF NOT FOUND THEN
+  ON CONFLICT (committee_id, kind, subject_ref, on_behalf_of) DO NOTHING
+  RETURNING id INTO vote_id;
+  IF vote_id IS NULL THEN
     RAISE EXCEPTION 'initiation: this seat has already voted on this subject' USING ERRCODE = 'raise_exception'; END IF;
   INSERT INTO public.plc22_events (record_id, item_code, event, actor_id, payload)
   VALUES (NULL, 'INIT-08', 'steering_vote_cast', actor,
@@ -1236,7 +1347,42 @@ BEGIN
   VALUES ('plc22_steering_vote', 'steering_committee', c.id::text, actor,
           jsonb_build_object('kind', p_kind, 'subject_ref', p_subject_ref, 'seat', seat, 'vote', p_vote),
           p_reason, 'deliverables', 'api');
-  RETURN public.plc22_steering_quorum(c.id, p_kind, btrim(p_subject_ref));
+  -- The live vote is registered under the quorum policy at cast time
+  -- (the named policy, or the stored active default) and evaluated live
+  -- on the existing quorum engine; that evaluation is the only verdict.
+  -- With no policy bound yet the vote stands as a live steering vote and
+  -- is registered when the decision door binds its policy.
+  policy := public.plc22_initiation_policy(p.code);
+  IF policy_id IS NULL
+     AND coalesce(policy ->> 'defaultQuorumPolicyId', '')
+       ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
+    policy_id := (policy ->> 'defaultQuorumPolicyId')::uuid;
+  END IF;
+  preview := public.plc22_steering_quorum(c.id, p_kind, btrim(p_subject_ref));
+  IF policy_id IS NOT NULL AND p_vote <> 'recused' THEN
+    SELECT * INTO pol FROM public.approval_quorum_policies
+     WHERE id = policy_id AND is_active;
+    IF pol IS NULL THEN
+      RAISE EXCEPTION 'initiation: quorum policy not found or inactive' USING ERRCODE = 'raise_exception'; END IF;
+    IF NOT (seat = ANY (pol.eligible_user_ids)) THEN
+      RAISE EXCEPTION 'initiation: counted seat is not eligible under the quorum policy'
+        USING ERRCODE = 'raise_exception'; END IF;
+    subject_id := c.id::text || ':' || p_kind || ':' || btrim(p_subject_ref);
+    INSERT INTO public.approval_quorum_votes
+      (policy_id, subject_type, subject_id, round, voter_id, decision, note)
+    VALUES (pol.id, 'steering_committee', subject_id,
+      greatest(1, coalesce(p_quorum_round, 1)), seat,
+      CASE p_vote WHEN 'veto' THEN 'reject' ELSE p_vote END,
+      'Steering Committee live vote ' || vote_id::text || ' cast by ' || actor::text)
+    ON CONFLICT (policy_id, subject_type, subject_id, round, voter_id) DO NOTHING;
+    evaluation := public.approval_quorum_evaluate(jsonb_build_object(
+      'area', pol.area, 'register_key', pol.register_key,
+      'subject_type', 'steering_committee', 'subject_id', subject_id,
+      'round', greatest(1, coalesce(p_quorum_round, 1))));
+  END IF;
+  RETURN preview || jsonb_build_object(
+    'quorum_policy_id', policy_id, 'evaluation', evaluation,
+    'verdict', evaluation ->> 'state');
 END $$;
 
 -- Meetings: agenda, attendance and minutes. Minutes are a record, never a
@@ -1406,17 +1552,18 @@ BEGIN
   RETURN public.plc22_initiation_json(p.id);
 END $$;
 
--- Every committee decision binds a live quorum policy: a named policy, the
--- stored default policy id, or the stored committee policy snapshot
--- (quorum/majority/veto/deputy from stored settings) evaluated live on the
--- live vote rows. There is no unbound committee decision.
 -- Every committee decision binds an active quorum policy on the existing
--- quorum engine: a named policy from the decision pack, or the stored
--- active defaultQuorumPolicyId. Neither is optional and there is no
--- stored-snapshot fallback and no parallel calculator: the counted live
--- steering votes are registered into approval_quorum_votes under that
--- policy (seat as voter, deputy actor named in the note) and
--- approval_quorum_evaluate is read live; its state must match.
+-- quorum engine (#3528): a named policy from the decision pack, or the
+-- stored active defaultQuorumPolicyId. Neither is optional and there is
+-- no stored-snapshot fallback. The counted live steering votes are
+-- registered into approval_quorum_votes under that policy (seat as
+-- voter, deputy actor named in the note; a veto vote registers as the
+-- reject it is under the policy reject threshold) and
+-- approval_quorum_evaluate is read live. Its state is the sole
+-- quorum/majority/veto verdict: the local plc22_steering_quorum count
+-- travels only as a labelled preview and gates nothing. A recorded
+-- 'vetoed' outcome is the engine 'rejected' verdict with a counted veto
+-- vote on record; it is never a separate local verdict.
 CREATE OR REPLACE FUNCTION public.plc22_steering_quorum_policy_eval(
   p_committee uuid, p_kind text, p_subject_ref text, p_decision text,
   p_named_policy uuid, p_policy jsonb, p_quorum jsonb, p_round int DEFAULT 1)
@@ -1424,7 +1571,7 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public AS $$
 DECLARE c public.plc22_steering_committees; pol public.approval_quorum_policies;
   policy_id uuid := p_named_policy; qeval jsonb; source text;
-  expected text := CASE WHEN p_decision = 'vetoed' THEN 'rejected' ELSE p_decision END;
+  verdict text; veto_counted boolean;
 BEGIN
   SELECT * INTO c FROM public.plc22_steering_committees WHERE id = p_committee;
   IF c IS NULL THEN RAISE EXCEPTION 'initiation: committee not found' USING ERRCODE = 'raise_exception'; END IF;
@@ -1442,7 +1589,17 @@ BEGIN
    WHERE id = policy_id AND is_active;
   IF pol IS NULL THEN
     RAISE EXCEPTION 'initiation: quorum policy not found or inactive' USING ERRCODE = 'raise_exception'; END IF;
+  -- Counted votes are the live-valid seats: active, voting, not
+  -- conflicted, not a non-voting office, inside seat validity. Vote
+  -- validity is checked here; quorum/majority/veto are not recomputed.
   IF EXISTS (SELECT 1 FROM public.plc22_steering_votes v
+      JOIN public.plc22_steering_members m
+        ON m.committee_id = v.committee_id AND m.user_id = v.on_behalf_of
+       AND m.status = 'active' AND m.voting AND NOT m.conflict_declared
+       AND NOT public.plc22_steering_non_voting(c.package_id, m.user_id)
+       AND NOT public.plc22_steering_non_voting(c.package_id, v.voter_id)
+       AND (m.valid_from IS NULL OR m.valid_from <= now())
+       AND (m.valid_to IS NULL OR m.valid_to > now())
       WHERE v.committee_id = c.id AND v.kind = p_kind
         AND v.subject_ref = btrim(p_subject_ref) AND v.vote <> 'recused'
         AND NOT (v.on_behalf_of = ANY (pol.eligible_user_ids))) THEN
@@ -1456,6 +1613,13 @@ BEGIN
          CASE v.vote WHEN 'veto' THEN 'reject' ELSE v.vote END,
          'Steering Committee live vote ' || v.id::text || ' cast by ' || v.voter_id::text
     FROM public.plc22_steering_votes v
+    JOIN public.plc22_steering_members m
+      ON m.committee_id = v.committee_id AND m.user_id = v.on_behalf_of
+     AND m.status = 'active' AND m.voting AND NOT m.conflict_declared
+     AND NOT public.plc22_steering_non_voting(c.package_id, m.user_id)
+     AND NOT public.plc22_steering_non_voting(c.package_id, v.voter_id)
+     AND (m.valid_from IS NULL OR m.valid_from <= now())
+     AND (m.valid_to IS NULL OR m.valid_to > now())
    WHERE v.committee_id = c.id AND v.kind = p_kind
      AND v.subject_ref = btrim(p_subject_ref)
      AND v.vote IN ('approve','reject','abstain','veto')
@@ -1465,14 +1629,27 @@ BEGIN
     'subject_type', 'steering_committee',
     'subject_id', c.id::text || ':' || p_kind || ':' || btrim(p_subject_ref),
     'round', greatest(1, coalesce(p_round, 1))));
-  IF coalesce(qeval ->> 'state', '') <> expected THEN
-    RAISE EXCEPTION 'initiation: live quorum policy evaluation does not match this decision'
-      USING ERRCODE = 'raise_exception'; END IF;
+  verdict := coalesce(qeval ->> 'state', '');
+  SELECT EXISTS (SELECT 1 FROM public.plc22_steering_votes v
+    JOIN public.plc22_steering_members m
+      ON m.committee_id = v.committee_id AND m.user_id = v.on_behalf_of
+     AND m.status = 'active' AND m.voting AND NOT m.conflict_declared
+     AND NOT public.plc22_steering_non_voting(c.package_id, m.user_id)
+     AND NOT public.plc22_steering_non_voting(c.package_id, v.voter_id)
+    WHERE v.committee_id = c.id AND v.kind = p_kind
+      AND v.subject_ref = btrim(p_subject_ref) AND v.vote = 'veto')
+    INTO veto_counted;
+  IF NOT ((p_decision = 'approved' AND verdict = 'approved')
+       OR (p_decision = 'rejected' AND verdict = 'rejected')
+       OR (p_decision = 'vetoed' AND verdict = 'rejected' AND veto_counted)) THEN
+    RAISE EXCEPTION 'initiation: live quorum policy evaluation (%) does not match this decision (%)',
+      verdict, p_decision USING ERRCODE = 'raise_exception'; END IF;
   RETURN jsonb_build_object('source', source, 'quorum_policy_id', pol.id,
     'area', pol.area, 'register_key', pol.register_key, 'evaluation', qeval,
-    'quorum_percent', c.quorum_percent, 'majority_rule', c.majority_rule,
-    'veto_interests', coalesce(c.veto_interests, '["executive"]'::jsonb),
-    'deputy_may_vote', c.deputy_may_vote, 'committee_quorum', p_quorum);
+    'verdict', verdict, 'verdict_source', 'approval_quorum_evaluate',
+    'veto_counted', veto_counted,
+    'preview', coalesce(p_quorum, '{}'::jsonb)
+      || jsonb_build_object('preview_only', true));
 END $$;
 
 DROP FUNCTION IF EXISTS public.plc22_initiation_decide(uuid, text, text, jsonb, jsonb, text);
@@ -1485,7 +1662,7 @@ DECLARE actor uuid := public.plc22_initiation_actor('approve');
   p public.plc22_initiation_packages; committee public.plc22_steering_committees;
   is_sponsor boolean; is_chair boolean; new_project uuid; portfolio uuid; quorum jsonb;
   policy jsonb; steering_required boolean; links jsonb; follow_ups jsonb;
-  quorum_binding jsonb;
+  quorum_binding jsonb; decision_authority text;
 BEGIN
   IF p_decision NOT IN ('approved','returned','rejected') THEN
     RAISE EXCEPTION 'initiation: bad decision' USING ERRCODE = 'raise_exception'; END IF;
@@ -1520,39 +1697,55 @@ BEGIN
          @> to_jsonb(coalesce(p.payload #>> '{identity,risk}', ''))
     OR coalesce(policy #> '{steeringRequiredFor,types}', '[]'::jsonb)
          @> to_jsonb(coalesce(p.payload #>> '{identity,type}', ''));
-  -- Live votes only, cast by each voter on the frozen fingerprint subject.
+  -- Live votes only, cast by each voter on the frozen fingerprint
+  -- subject; the local count is a labelled preview, never the verdict.
   quorum := CASE WHEN committee.id IS NULL THEN '{}'::jsonb
     ELSE public.plc22_steering_quorum(committee.id, 'initiation_package', coalesce(p.fingerprint, p.id::text)) END;
-  -- Admin/PMO permission alone never approves. When policy requires a
-  -- Steering Committee, the Sponsor alone cannot bypass its quorate live
-  -- decision; the quorum policy binding is evaluated live either way.
+  -- Decision authority is explicit and never a fallback inside the
+  -- committee door. PRINCE2/PMI: the Board authorizes initiation when
+  -- policy forms a Steering Committee, and that committee decision
+  -- always binds an active quorum policy evaluated live on the quorum
+  -- engine. When policy forms no committee, the one accountable
+  -- Executive/primary Sponsor authorizes alone: an Executive decision,
+  -- named as such, not a committee decision and binding no quorum
+  -- policy. Returning the package for rework is neither: it authorizes
+  -- nothing, so the Sponsor or chair may return it without a committee
+  -- verdict, recorded as return_for_rework.
   IF p_decision = 'returned' THEN
     IF NOT (is_sponsor OR is_chair) THEN
-      RAISE EXCEPTION 'initiation: primary Sponsor or Steering chair returns the package'
+      RAISE EXCEPTION 'initiation: primary Sponsor or Steering chair returns the package for rework'
         USING ERRCODE = 'insufficient_privilege'; END IF;
-    quorum_binding := jsonb_build_object('source', 'sponsor_or_chair_return_no_approval',
-      'evaluation', quorum);
+    decision_authority := 'return_for_rework';
+    quorum_binding := jsonb_build_object(
+      'source', 'return_for_rework_not_committee_decision',
+      'decision_authority', decision_authority,
+      'preview', quorum || jsonb_build_object('preview_only', true));
   ELSIF steering_required THEN
-    IF committee.id IS NULL OR p_decision NOT IN ('approved','rejected')
-       OR coalesce(quorum ->> 'decision', '') <> p_decision
-       OR NOT coalesce((quorum ->> 'quorum_met')::boolean, false)
-       OR NOT (is_sponsor OR is_chair) THEN
-      RAISE EXCEPTION 'initiation: quorate Steering Committee decision required by stored policy; Sponsor alone cannot bypass it'
+    IF committee.id IS NULL OR NOT (is_sponsor OR is_chair) THEN
+      RAISE EXCEPTION 'initiation: Steering Committee decision required by stored policy; Sponsor alone cannot bypass it'
         USING ERRCODE = 'insufficient_privilege'; END IF;
+    decision_authority := 'steering_committee';
     quorum_binding := public.plc22_steering_quorum_policy_eval(committee.id,
       'initiation_package', coalesce(p.fingerprint, p.id::text), p_decision,
-      p_quorum_policy, policy, quorum, coalesce(p_quorum_round, 1));
+      p_quorum_policy, policy, quorum, coalesce(p_quorum_round, 1))
+      || jsonb_build_object('decision_authority', decision_authority);
+  ELSIF is_sponsor THEN
+    decision_authority := 'executive_sponsor_no_committee';
+    quorum_binding := jsonb_build_object(
+      'source', 'executive_decision_no_committee_required_by_policy',
+      'decision_authority', decision_authority,
+      'preview', quorum || jsonb_build_object('preview_only', true));
+  ELSIF is_chair AND committee.id IS NOT NULL THEN
+    -- A chair who is not the Executive records only a committee
+    -- decision, with its mandatory quorum policy and engine verdict.
+    decision_authority := 'steering_committee';
+    quorum_binding := public.plc22_steering_quorum_policy_eval(committee.id,
+      'initiation_package', coalesce(p.fingerprint, p.id::text), p_decision,
+      p_quorum_policy, policy, quorum, coalesce(p_quorum_round, 1))
+      || jsonb_build_object('decision_authority', decision_authority);
   ELSE
-    IF NOT is_sponsor AND NOT (is_chair AND p_decision IN ('approved','rejected')
-        AND coalesce(quorum ->> 'decision', '') = p_decision
-        AND coalesce((quorum ->> 'quorum_met')::boolean, false)) THEN
-      RAISE EXCEPTION 'initiation: primary Sponsor or quorate Steering Committee decision required'
-        USING ERRCODE = 'insufficient_privilege'; END IF;
-    quorum_binding := CASE WHEN committee.id IS NULL
-      THEN jsonb_build_object('source', 'sponsor_no_committee_required_by_policy')
-      ELSE public.plc22_steering_quorum_policy_eval(committee.id,
-        'initiation_package', coalesce(p.fingerprint, p.id::text), p_decision,
-        p_quorum_policy, policy, quorum, coalesce(p_quorum_round, 1)) END;
+    RAISE EXCEPTION 'initiation: primary Sponsor (Executive) or Steering Committee decision required'
+      USING ERRCODE = 'insufficient_privilege';
   END IF;
 
   INSERT INTO public.plc22_initiation_decisions
@@ -1560,6 +1753,7 @@ BEGIN
   VALUES (p.id, committee.id, 'initiation_package', coalesce(p.fingerprint, p.id::text),
           nullif(quorum_binding ->> 'quorum_policy_id', '')::uuid,
           jsonb_build_object('quorum_policy', quorum_binding,
+                             'decision_authority', decision_authority,
                              'version', p.version, 'fingerprint', p.fingerprint),
           p_decision, p_reason,
           coalesce(quorum -> 'votes', '[]'::jsonb), coalesce(quorum, '{}'::jsonb),
@@ -1735,21 +1929,31 @@ BEGIN
       'updated_at', rec.updated_at));
 END $$;
 
--- Record the escalation itself, by its actor, before commitment. The
--- steering decide door refuses an exception without this prior record.
+-- Record the escalation itself before commitment. The escalating actor
+-- and the escalation time are server-derived (the signed-in actor and
+-- now()); the client pack carries the tolerance numbers and the reason
+-- only, never a claimed actor or a render-time clock. The steering
+-- decide door refuses an exception without this prior record and reads
+-- it back with its real actor and time.
 CREATE OR REPLACE FUNCTION public.plc22_initiation_exception_escalate(
   p_id uuid, p_subject_ref text, p_pack jsonb)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public AS $$
 DECLARE actor uuid := public.plc22_initiation_actor('edit');
   p public.plc22_initiation_packages; checked jsonb; existing jsonb;
+  pack jsonb; tol jsonb;
 BEGIN
   IF nullif(btrim(coalesce(p_subject_ref, '')), '') IS NULL THEN
     RAISE EXCEPTION 'initiation: exception subject reference required' USING ERRCODE = 'raise_exception'; END IF;
   SELECT * INTO p FROM public.plc22_initiation_packages WHERE id = p_id FOR UPDATE;
   IF p IS NULL OR NOT public.plc22_initiation_visible(p.id, actor) THEN
     RAISE EXCEPTION 'initiation: package outside your scope' USING ERRCODE = 'insufficient_privilege'; END IF;
-  checked := public.plc22_initiation_exception_check(p.id, p_pack, actor);
+  tol := coalesce(p_pack -> 'tolerance', '{}'::jsonb);
+  pack := jsonb_build_object('tolerance', tol || jsonb_build_object(
+    'escalation', jsonb_build_object(
+      'byUserId', actor, 'at', now(),
+      'reason', coalesce(tol #>> '{escalation,reason}', ''))));
+  checked := public.plc22_initiation_exception_check(p.id, pack, actor);
   SELECT e.payload INTO existing FROM public.plc22_events e
    WHERE e.item_code = 'INIT-08' AND e.event = 'exception_escalated'
      AND e.payload ->> 'package_id' = p.id::text
@@ -1758,7 +1962,10 @@ BEGIN
    ORDER BY e.created_at DESC LIMIT 1;
   IF existing IS NOT NULL THEN
     RETURN jsonb_build_object('escalated', true, 'already_recorded', true,
-      'package_id', p.id, 'subject_ref', btrim(p_subject_ref), 'tolerance', checked);
+      'package_id', p.id, 'subject_ref', btrim(p_subject_ref),
+      'escalated_by', existing ->> 'escalated_by',
+      'escalated_at', existing ->> 'escalated_at',
+      'tolerance', existing -> 'tolerance');
   END IF;
   INSERT INTO public.plc22_events (record_id, item_code, event, actor_id, payload)
   VALUES (NULL, 'INIT-08', 'exception_escalated', actor,
@@ -1823,10 +2030,10 @@ BEGIN
   links := public.plc22_initiation_validate_links(p.id, p_links);
   follow_ups := public.plc22_initiation_validate_follow_ups(p.id, p_kind, p_follow_ups);
   -- Live votes, cast by each voter; the recorder cannot fabricate them.
+  -- The local count is a labelled preview only: the sole verdict is the
+  -- quorum-policy evaluation below, so no local quorum/majority/veto
+  -- calculation gates this decision before or beside the engine.
   quorum := public.plc22_steering_quorum(committee.id, p_kind, btrim(p_subject_ref));
-  IF coalesce(quorum ->> 'decision', '') <> p_decision
-     OR NOT coalesce((quorum ->> 'quorum_met')::boolean, false) THEN
-    RAISE EXCEPTION 'initiation: quorate Board decision required; silence is not approval' USING ERRCODE = 'raise_exception'; END IF;
   IF nullif(p_pack ->> 'meetingId', '') IS NOT NULL THEN
     SELECT * INTO mt FROM public.plc22_steering_meetings
      WHERE id = (p_pack ->> 'meetingId')::uuid AND committee_id = committee.id;
@@ -1843,8 +2050,11 @@ BEGIN
        AND (m.valid_from IS NULL OR m.valid_from <= mt.scheduled_at)
        AND (m.valid_to IS NULL OR m.valid_to > mt.scheduled_at)
      WHERE at.meeting_id = mt.id AND at.present AND NOT at.conflict_declared;
-    IF present_seats < (quorum ->> 'quorum_needed')::int THEN
-      RAISE EXCEPTION 'initiation: meeting attendance does not reach quorum' USING ERRCODE = 'raise_exception'; END IF;
+    -- Attendance is a presence record, not a second quorum calculator:
+    -- counted meeting votes need their voter present (checked next) and
+    -- the engine evaluation alone decides whether quorum is met.
+    IF present_seats = 0 THEN
+      RAISE EXCEPTION 'initiation: decision meeting has no present voting seat' USING ERRCODE = 'raise_exception'; END IF;
     IF EXISTS (SELECT 1 FROM public.plc22_steering_votes v
                 WHERE v.committee_id = committee.id AND v.kind = p_kind
                   AND v.subject_ref = btrim(p_subject_ref) AND v.vote <> 'recused'
@@ -1873,7 +2083,8 @@ BEGIN
   END IF;
   -- Every committee decision binds a named active quorum policy or the
   -- stored active default, evaluated live on the quorum engine; neither
-  -- named nor default is refused, with no snapshot fallback.
+  -- named nor default is refused, with no snapshot fallback. The engine
+  -- state is the sole quorum/majority/veto verdict for the decision.
   quorum_binding := public.plc22_steering_quorum_policy_eval(committee.id,
     p_kind, btrim(p_subject_ref), p_decision,
     nullif(p_pack ->> 'quorumPolicyId', '')::uuid, policy, quorum,
@@ -2185,7 +2396,7 @@ DO $$ DECLARE f text; BEGIN
     'public.plc22_initiation_list(text)','public.plc22_initiation_get(uuid)',
     'public.plc22_initiation_submit(uuid)',
     'public.plc22_steering_quorum(uuid,text,text)',
-    'public.plc22_steering_vote(uuid,text,text,uuid,text,text,uuid)',
+    'public.plc22_steering_vote(uuid,text,text,uuid,text,text,uuid,uuid,integer)',
     'public.plc22_steering_meeting_save(uuid,jsonb)',
     'public.plc22_initiation_decide(uuid,text,text,jsonb,jsonb,text,uuid,integer)',
     'public.plc22_initiation_activate(uuid,text)',
@@ -2200,6 +2411,7 @@ DO $$ DECLARE f text; BEGIN
     'public.plc22_initiation_pmo_mode_rank(text)',
     'public.plc22_initiation_authority_rank(text)',
     'public.plc22_initiation_risk_rank(text)',
+    'public.plc22_initiation_policy_complete(jsonb)',
     'public.plc22_initiation_policy_merge(jsonb,jsonb)',
     'public.plc22_initiation_policy(text)',
     'public.plc22_steering_non_voting(uuid,uuid)',

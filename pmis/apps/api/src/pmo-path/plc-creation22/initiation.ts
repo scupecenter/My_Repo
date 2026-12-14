@@ -133,12 +133,84 @@ export const PMO_MODE_RANK: Record<string, number> = {
 const AUTHORITY_RANK: Record<string, number> = {
   project_manager: 0, pm: 0, pmo: 1, sponsor: 2, board: 3 };
 const RISK_RANK: Record<string, number> = { low: 0, medium: 1, high: 2, critical: 3 };
+const strArr = (v: unknown): string[] =>
+  (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
+const unionArr = (a: unknown, b: unknown): string[] =>
+  [...new Set([...strArr(a), ...strArr(b)])];
+const REQUIRED_FOR_KEYS = ['steeringRequiredFor', 'businessCaseRequiredFor',
+  'assuranceRequiredFor', 'operationsRequiredFor'] as const;
+const TOLERANCE_LEVELS = ['project', 'stage', 'workPackage'] as const;
+const TOLERANCE_METRICS = ['costPct', 'scheduleDays', 'benefitShortfallPct'] as const;
+
+/**
+ * Deep completion of a partial stored initiation document: every nested
+ * key completes from the document itself first and the code defaults
+ * second, so a partial layer (for example authorityLimits with only
+ * costPct, tolerances with one level, or ai with only enabled) never
+ * drops a sibling key and never relaxes a constraint by omission. The
+ * SQL plc22_initiation_policy_complete is the exact mirror of this.
+ */
+export function completeInitiationPolicy(raw: unknown): Json {
+  const src = obj(raw);
+  const out: Json = { ...INITIATION_DEFAULTS, ...src };
+  for (const k of REQUIRED_FOR_KEYS) {
+    const d = obj(INITIATION_DEFAULTS[k]); const v = obj(src[k]);
+    const merged: Json = { ...d, ...v };
+    for (const dim of ['sizes', 'risks', 'types']) {
+      merged[dim] = Array.isArray(v[dim]) ? strArr(v[dim]) : strArr(d[dim]);
+    }
+    out[k] = merged;
+  }
+  out.authorityLimits = { ...obj(INITIATION_DEFAULTS.authorityLimits),
+    ...obj(src.authorityLimits) };
+  const tolSrc = obj(src.tolerances); const tol: Json = { ...tolSrc };
+  for (const level of TOLERANCE_LEVELS) {
+    tol[level] = { ...obj(obj(INITIATION_DEFAULTS.tolerances)[level]),
+      ...obj(tolSrc[level]) };
+  }
+  out.tolerances = tol;
+  out.ai = { ...obj(INITIATION_DEFAULTS.ai), ...obj(src.ai), draftOnly: true };
+  return out;
+}
+/** Deep-apply a global (Admin) layer over a completed base: nested
+ * documents merge key by key, so a partial nested document completes
+ * from the base instead of replacing it wholesale. */
+const applyGlobalLayer = (base: Json, overlay: Json): Json => {
+  const out: Json = { ...base, ...overlay };
+  for (const k of REQUIRED_FOR_KEYS) {
+    if (overlay[k] !== undefined) {
+      out[k] = { ...obj(base[k]), ...obj(overlay[k]) };
+    }
+  }
+  if (overlay.authorityLimits !== undefined) {
+    out.authorityLimits = { ...obj(base.authorityLimits),
+      ...obj(overlay.authorityLimits) };
+  }
+  if (overlay.tolerances !== undefined) {
+    const tol: Json = { ...obj(base.tolerances) };
+    for (const level of TOLERANCE_LEVELS) {
+      if (obj(overlay.tolerances)[level] !== undefined) {
+        tol[level] = { ...obj(obj(base.tolerances)[level]),
+          ...obj(obj(overlay.tolerances)[level]) };
+      }
+    }
+    for (const [level, v] of Object.entries(obj(overlay.tolerances))) {
+      if (!(TOLERANCE_LEVELS as readonly string[]).includes(level)) tol[level] = v;
+    }
+    out.tolerances = tol;
+  }
+  if (overlay.ai !== undefined) {
+    out.ai = { ...obj(base.ai), ...obj(overlay.ai), draftOnly: true };
+  }
+  return completeInitiationPolicy(out);
+};
 const authorityMin = (a: unknown, b: unknown): Json => {
-  // A partial stored document completes from defaults before capping, so
-  // a missing higher limit never lets a lower layer set an unbounded one.
+  // The base completes from defaults before capping, so a missing higher
+  // limit never lets a lower layer set an unbounded one, and every base
+  // key survives a partial overlay.
   const x = { ...obj(INITIATION_DEFAULTS.authorityLimits), ...obj(a) };
   const y = obj(b); const out: Json = { ...x };
-  for (const k of ['costPct', 'scheduleDays', 'benefitShortfallPct']) {
+  for (const k of TOLERANCE_METRICS) {
     if (typeof y[k] === 'number') {
       out[k] = typeof x[k] === 'number' ? Math.min(x[k] as number, y[k] as number) : y[k];
     }
@@ -150,10 +222,13 @@ const authorityMin = (a: unknown, b: unknown): Json => {
   return out;
 };
 const aiTighten = (a: unknown, b: unknown): Json => {
+  // A partial base ai document completes from defaults first, so its
+  // safeguards are the default safeguards, never written back as false.
   const x = { ...obj(INITIATION_DEFAULTS.ai), ...obj(a) };
   const y = obj(b); const out: Json = { ...x };
-  // AI can only be narrowed below: off stays off, safeguards stay on,
-  // surfaces only shrink, forbidden actions only grow, draft-only locked.
+  // AI can only be narrowed below: off stays off, safeguards stay on
+  // (OR), surfaces only shrink (intersection), forbidden actions only
+  // grow (union), draft-only locked.
   out.enabled = x.enabled === true && y.enabled !== false;
   out.draftOnly = true;
   for (const k of ['requireSources', 'requireConfidence', 'partialDiff', 'undoBeforeApproval']) {
@@ -162,33 +237,34 @@ const aiTighten = (a: unknown, b: unknown): Json => {
   if (Array.isArray(y.surfaces)) {
     const allowed = new Set(strArr(x.surfaces));
     out.surfaces = strArr(y.surfaces).filter((s) => allowed.has(s));
-  }
+  } else out.surfaces = strArr(x.surfaces);
   out.forbidden = unionArr(x.forbidden, y.forbidden);
   return out;
 };
-const strArr = (v: unknown): string[] =>
-  (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
-const unionArr = (a: unknown, b: unknown): string[] =>
-  [...new Set([...strArr(a), ...strArr(b)])];
 const requiredForUnion = (a: unknown, b: unknown): Json => {
-  const x = obj(a); const y = obj(b); const out: Json = { ...x, ...y };
+  const x = obj(a); const y = obj(b); const out: Json = { ...x };
   for (const k of ['sizes', 'risks', 'types']) out[k] = unionArr(x[k], y[k]);
   return out;
 };
 const toleranceMin = (a: unknown, b: unknown): Json => {
-  const x = obj(a); const y = obj(b); const out: Json = { ...x };
-  for (const level of ['project', 'stage', 'workPackage']) {
-    const xl = { ...obj(obj(INITIATION_DEFAULTS.tolerances)[level]), ...obj(x[level]) };
-    const yl = obj(y[level]); const merged: Json = { ...xl };
-    for (const k of ['costPct', 'scheduleDays', 'benefitShortfallPct']) {
+  // Every level and metric of the completed base survives; a partial
+  // overlay touches only the levels/metrics it names, each capped by
+  // min(base, overlay), and risk exposure only moves to a lower rank.
+  const base = completeInitiationPolicy({ tolerances: obj(a) }).tolerances as Json;
+  const y = obj(b); const out: Json = { ...base };
+  for (const level of TOLERANCE_LEVELS) {
+    const xl = obj(base[level]); const yl = obj(y[level]);
+    const merged: Json = { ...xl };
+    for (const k of TOLERANCE_METRICS) {
       if (typeof yl[k] === 'number') {
-        merged[k] = typeof xl[k] === 'number' ? Math.min(xl[k] as number, yl[k] as number) : yl[k];
+        merged[k] = typeof xl[k] === 'number'
+          ? Math.min(xl[k] as number, yl[k] as number) : yl[k];
       }
     }
     if ((RISK_RANK[str(yl.riskExposure)] ?? 99) < (RISK_RANK[str(xl.riskExposure)] ?? 99)) {
       merged.riskExposure = yl.riskExposure;
     }
-    if (Object.keys(yl).length) out[level] = merged;
+    out[level] = merged;
   }
   return out;
 };
@@ -204,7 +280,7 @@ const toleranceMin = (a: unknown, b: unknown): Json => {
  */
 export function mergeInitiationLayers(
   layers: Array<{ scope?: string; value?: Json }>): Json {
-  let policy: Json = { ...INITIATION_DEFAULTS };
+  let policy: Json = completeInitiationPolicy(INITIATION_DEFAULTS);
   let globalSeen = false;
   for (const layer of layers) {
     const scope = str(layer.scope) || 'global';
@@ -212,25 +288,27 @@ export function mergeInitiationLayers(
     const overlay = obj(obj(layer.value).initiation);
     if (!Object.keys(overlay).length) continue;
     if (scope === 'global' && !globalSeen) {
-      policy = { ...policy, ...overlay };
+      policy = applyGlobalLayer(policy, overlay);
       globalSeen = true;
       continue;
     }
-    const next: Json = { ...policy, ...overlay };
-    // Tighten-only merge against everything accumulated from higher layers.
+    // Tighten-only merge against the completed accumulated base: the
+    // result starts as the base itself, so every base key survives and
+    // a lower layer can only tighten the keys named below.
+    const base = completeInitiationPolicy(policy);
+    const next: Json = { ...base };
     if (typeof overlay.quorumPercent === 'number') {
-      next.quorumPercent = Math.max(num(policy.quorumPercent) || 50, overlay.quorumPercent);
-    } else next.quorumPercent = policy.quorumPercent;
-    next.majorityRule = majorityRank(overlay.majorityRule) > majorityRank(policy.majorityRule)
-      ? overlay.majorityRule : policy.majorityRule;
-    next.vetoInterests = unionArr(policy.vetoInterests, overlay.vetoInterests);
-    next.deputyMayVote = policy.deputyMayVote === true && overlay.deputyMayVote !== false
-      ? true : policy.deputyMayVote === true && overlay.deputyMayVote === undefined
-        ? true : false;
-    if (policy.deputyMayVote !== true) next.deputyMayVote = false;
-    for (const k of ['steeringRequiredFor', 'businessCaseRequiredFor',
-      'assuranceRequiredFor', 'operationsRequiredFor']) {
-      if (overlay[k] !== undefined) next[k] = requiredForUnion(policy[k], overlay[k]);
+      next.quorumPercent = Math.max(num(base.quorumPercent) || 50, overlay.quorumPercent);
+    }
+    if (majorityRank(overlay.majorityRule) > majorityRank(base.majorityRule)) {
+      next.majorityRule = overlay.majorityRule;
+    }
+    if (overlay.vetoInterests !== undefined) {
+      next.vetoInterests = unionArr(base.vetoInterests, overlay.vetoInterests);
+    }
+    next.deputyMayVote = base.deputyMayVote === true && overlay.deputyMayVote !== false;
+    for (const k of REQUIRED_FOR_KEYS) {
+      if (overlay[k] !== undefined) next[k] = requiredForUnion(base[k], overlay[k]);
     }
     for (const k of ['charterRequired', 'sponsorDeputyRequired',
       'seniorUserRequiredWhenSteering', 'seniorSupplierRequiredWhenSteering',
@@ -238,49 +316,51 @@ export function mergeInitiationLayers(
       'contractorRequiredWhenExternal', 'conflictRecusal',
       'delegationLimitsRequired', 'secretaryRequiredWhenSteering',
       'exceptionEscalationRequired']) {
-      if (policy[k] === true) next[k] = true;
+      next[k] = base[k] === true || overlay[k] === true;
     }
     for (const k of ['reviewDeadlineDays', 'escalationAfterDays',
       'decisionPackLeadDays', 'minutesDueDays', 'meetingCadenceDays']) {
-      if (typeof overlay[k] === 'number' && typeof policy[k] === 'number') {
-        next[k] = Math.min(policy[k] as number, overlay[k] as number);
-      } else if (overlay[k] === undefined) next[k] = policy[k];
+      if (typeof overlay[k] === 'number' && typeof base[k] === 'number') {
+        next[k] = Math.min(base[k] as number, overlay[k] as number);
+      }
     }
     if (overlay.tolerances !== undefined) {
-      next.tolerances = toleranceMin(policy.tolerances, overlay.tolerances);
+      next.tolerances = toleranceMin(base.tolerances, overlay.tolerances);
     }
     if (overlay.followUpsRequiredFor !== undefined) {
-      next.followUpsRequiredFor = unionArr(policy.followUpsRequiredFor, overlay.followUpsRequiredFor);
+      next.followUpsRequiredFor = unionArr(base.followUpsRequiredFor, overlay.followUpsRequiredFor);
     }
     if (overlay.traceRequired !== undefined) {
-      next.traceRequired = unionArr(policy.traceRequired, overlay.traceRequired);
+      next.traceRequired = unionArr(base.traceRequired, overlay.traceRequired);
     }
     // Cadence, authority limits, enabled, PMO mode and AI tighten only:
     // a lower layer meets more often, delegates less, switches nothing
     // back on, weakens no oversight and widens no AI surface.
     if ((CADENCE_RANK[str(overlay.meetingCadence)] ?? -1)
-        > (CADENCE_RANK[str(policy.meetingCadence)] ?? -1)) {
+        > (CADENCE_RANK[str(base.meetingCadence)] ?? -1)) {
       next.meetingCadence = overlay.meetingCadence;
-    } else next.meetingCadence = policy.meetingCadence;
-    if (overlay.authorityLimits !== undefined) {
-      next.authorityLimits = authorityMin(policy.authorityLimits, overlay.authorityLimits);
     }
-    next.enabled = policy.enabled === true && overlay.enabled !== false;
+    if (overlay.authorityLimits !== undefined) {
+      next.authorityLimits = authorityMin(base.authorityLimits, overlay.authorityLimits);
+    }
+    next.enabled = base.enabled === true && overlay.enabled !== false;
     const overlayModeRank = str(overlay.pmoMode) === 'directive'
-        && policy.directiveAdminActivated !== true
+        && base.directiveAdminActivated !== true
       ? PMO_MODE_RANK.controlling : (PMO_MODE_RANK[str(overlay.pmoMode)] ?? -1);
-    next.pmoMode = overlayModeRank > (PMO_MODE_RANK[str(policy.pmoMode)] ?? -1)
-      ? overlay.pmoMode : policy.pmoMode;
-    if (overlay.ai !== undefined) next.ai = aiTighten(policy.ai, overlay.ai);
+    if (overlayModeRank > (PMO_MODE_RANK[str(base.pmoMode)] ?? -1)) {
+      next.pmoMode = overlay.pmoMode;
+    }
+    if (overlay.ai !== undefined) next.ai = aiTighten(base.ai, overlay.ai);
     next.silenceIsApproval = false;
     next.minutesIsDecision = false;
     next.liveVotesOnly = true;
+    next.exceptionEscalationRequired = true;
     // Directive activation and the default quorum policy are Admin/global
     // decisions; a lower layer cannot grant or swap them.
-    next.directiveAdminActivated = policy.directiveAdminActivated;
-    next.defaultQuorumPolicyId = policy.defaultQuorumPolicyId ?? null;
-    next.customRoles = policy.customRoles;
-    policy = next;
+    next.directiveAdminActivated = base.directiveAdminActivated;
+    next.defaultQuorumPolicyId = base.defaultQuorumPolicyId ?? null;
+    next.customRoles = base.customRoles;
+    policy = completeInitiationPolicy(next);
   }
   return initiationSettings({ initiation: policy });
 }
@@ -336,6 +416,72 @@ export function validateInitiationPolicy(raw: Json): string[] {
   if (p.ai !== undefined && (typeof p.ai !== 'object' || p.ai === null || Array.isArray(p.ai))) {
     problems.push('ai must be a settings object');
   }
+  if (p.ai !== undefined && typeof p.ai === 'object' && p.ai !== null && !Array.isArray(p.ai)) {
+    const ai = obj(p.ai);
+    for (const k of ['enabled', 'requireSources', 'requireConfidence',
+      'partialDiff', 'undoBeforeApproval']) {
+      if (ai[k] !== undefined && typeof ai[k] !== 'boolean') {
+        problems.push(`ai.${k} must be a boolean`);
+      }
+    }
+    for (const k of ['surfaces', 'forbidden']) {
+      if (ai[k] !== undefined && (!Array.isArray(ai[k])
+        || (ai[k] as unknown[]).some((x) => typeof x !== 'string'))) {
+        problems.push(`ai.${k} must be an array of strings`);
+      }
+    }
+  }
+  // A partial initiation document is accepted and deep-completed on
+  // read/merge; what is present must still be well-typed, so a malformed
+  // nested value can never relax a higher constraint by omission.
+  if (p.tolerances !== undefined) {
+    if (typeof p.tolerances !== 'object' || p.tolerances === null || Array.isArray(p.tolerances)) {
+      problems.push('tolerances must be a settings object');
+    } else {
+      for (const level of TOLERANCE_LEVELS) {
+        const lvl = obj(p.tolerances)[level];
+        if (lvl === undefined) continue;
+        if (typeof lvl !== 'object' || lvl === null || Array.isArray(lvl)) {
+          problems.push(`tolerances.${level} must be a settings object`);
+          continue;
+        }
+        for (const k of TOLERANCE_METRICS) {
+          const v = obj(lvl)[k];
+          if (v !== undefined && !(typeof v === 'number' && v >= 0 && v <= 36500)) {
+            problems.push(`tolerances.${level}.${k} must be a non-negative number`);
+          }
+        }
+        const risk = obj(lvl).riskExposure;
+        if (risk !== undefined && !(str(risk) in RISK_RANK)) {
+          problems.push(`tolerances.${level}.riskExposure must name a risk rank`);
+        }
+      }
+    }
+  }
+  for (const k of REQUIRED_FOR_KEYS) {
+    if (p[k] === undefined) continue;
+    if (typeof p[k] !== 'object' || p[k] === null || Array.isArray(p[k])) {
+      problems.push(`${k} must be a settings object`);
+      continue;
+    }
+    for (const dim of ['sizes', 'risks', 'types']) {
+      const v = obj(p[k])[dim];
+      if (v !== undefined && (!Array.isArray(v)
+        || (v as unknown[]).some((x) => typeof x !== 'string'))) {
+        problems.push(`${k}.${dim} must be an array of strings`);
+      }
+    }
+  }
+  for (const k of ['charterRequired', 'sponsorDeputyRequired',
+    'seniorUserRequiredWhenSteering', 'seniorSupplierRequiredWhenSteering',
+    'qualityRequired', 'financeRequired', 'acceptanceRequired',
+    'contractorRequiredWhenExternal', 'conflictRecusal', 'deputyMayVote',
+    'delegationLimitsRequired', 'secretaryRequiredWhenSteering',
+    'directiveAdminActivated']) {
+    if (p[k] !== undefined && typeof p[k] !== 'boolean') {
+      problems.push(`${k} must be a boolean`);
+    }
+  }
   if (p.defaultQuorumPolicyId !== undefined && p.defaultQuorumPolicyId !== null
     && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
       .test(str(p.defaultQuorumPolicyId))) {
@@ -345,7 +491,7 @@ export function validateInitiationPolicy(raw: Json): string[] {
 }
 
 export function initiationSettings(raw: Json): Json {
-  const s = { ...INITIATION_DEFAULTS, ...obj(raw.initiation ?? raw) };
+  const s = completeInitiationPolicy(obj(raw.initiation ?? raw));
   // Locked safety rules cannot be relaxed by a lower settings layer.
   s.silenceIsApproval = false;
   s.minutesIsDecision = false;
@@ -355,9 +501,6 @@ export function initiationSettings(raw: Json): Json {
     s.majorityRule = 'simple_majority_of_eligible_votes';
   }
   s.quorumPercent = Math.max(1, Math.min(100, num(s.quorumPercent) || 50));
-  s.ai = { ...obj(INITIATION_DEFAULTS.ai), ...obj(s.ai), draftOnly: true };
-  s.authorityLimits = { ...obj(INITIATION_DEFAULTS.authorityLimits),
-    ...obj(s.authorityLimits) };
   if (s.pmoMode === 'directive' && s.directiveAdminActivated !== true) s.pmoMode = 'controlling';
   return s;
 }
@@ -617,8 +760,12 @@ export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): 
 }
 
 /** Preview only: the authoritative count is the live vote door in the
- * database (plc22_steering_vote + plc22_steering_quorum), where each voter
- * casts their own vote. This pure function never records a decision. */
+ * database (plc22_steering_vote), where each voter casts their own vote
+ * and the live votes are registered under the named/stored-default quorum
+ * policy. The sole quorum/majority/veto verdict for a committee decision
+ * is approval_quorum_evaluate on the existing quorum engine (#3528);
+ * this pure function is a display preview only, never a gate and never
+ * a decision. */
 export function steeringDecision(input: Json, settingsRaw: Json): Json {
   const settings = initiationSettings(settingsRaw);
   const members = arr(input.members); const votes = arr(input.votes);
@@ -711,7 +858,8 @@ export function steeringDecision(input: Json, settingsRaw: Json): Json {
     quorum_percent: num(settings.quorumPercent), majority_rule: majorityRule,
     veto_interests: vetoInterests, deputy_may_vote: settings.deputyMayVote === true,
     approve, reject, abstain, vetoed, counted, refused, silence_is_approval: false,
-    preview_only: true, live_votes_only: true, minutes_is_decision: false };
+    preview_only: true, verdict_source: 'approval_quorum_evaluate',
+    live_votes_only: true, minutes_is_decision: false };
 }
 
 const AI_FORBIDDEN_PATH = /(^|\.)(status|approval|approvedBy|activatedBy|decision|send|publish|verified|verifiedBy|evidence)(\.|$)/i;

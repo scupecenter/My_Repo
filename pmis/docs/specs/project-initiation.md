@@ -136,8 +136,9 @@ only after explicit Admin activation. No PMI/PRINCE2 compliance is claimed
 and no second methodology is introduced.
 
 Submission freezes the package and fingerprint and refuses mandatory
-deficiencies. Approval by the primary Sponsor, or the chair with a
-server-computed quorum, creates exactly one draft project, syncs project
+deficiencies. Approval by the primary Sponsor as the named Executive decision where
+policy forms no committee, or by the Steering Committee under its
+mandatory quorum policy where policy forms one, creates exactly one draft project, syncs project
 membership, forms the committee and leaves the package approved-inactive;
 activation is a separate act, and dissolution at closure/benefits/cancelled
 keeps history. AI/Ask is visible on the card, committee and PMO dashboard for
@@ -166,8 +167,9 @@ Votes are live: each voter casts their own vote through
 (decision kinds and/or expiry); seat validity, voting flag, veto right and
 conflict recusal are checked at vote time, abstention counts toward presence
 never approval, and silence or a missed deadline is never approval. Nobody —
-chair, PMO, Admin or AI/Ask — records votes for others. Quorum is read from
-the live vote rows (`plc22_steering_quorum`); a stage-gate decision must
+chair, PMO, Admin or AI/Ask — records votes for others. Live votes are registered under the bound quorum policy and the
+verdict is read from `approval_quorum_evaluate` alone
+(`plc22_steering_quorum` is a display preview only); a stage-gate decision must
 reference the live gate decision for the same project and match it, and a
 named quorum policy is evaluated live on the existing quorum engine with
 counted seats required to be eligible there. No parallel gate/quorum engine
@@ -207,7 +209,7 @@ the vote door by role, however `voting: true` is written.
 
 Every committee decision binds live reads by kind: `stage_gate` must
 reference the live gate decision for the same project and match it; every
-kind, including `initiation_package`, binds a named active quorum policy
+committee kind binds a named active quorum policy
 or the stored active `defaultQuorumPolicyId`, evaluated live through
 `approval_quorum_evaluate` on the existing quorum engine with the counted
 live steering votes registered under that policy. Neither named nor
@@ -247,3 +249,55 @@ replays do not duplicate notifications. No new tables are added; the
 dedupe column rides the already classified `plc22_outbox` (data-reset
 DELETE with project data, settings KEEP) and all doors remain definer-only
 under forced RLS.
+
+## INIT-08 final audit repair (same carrier, migrations 12082/12083)
+
+Partial stored initiation documents deep-complete identically in
+TypeScript (`completeInitiationPolicy` / `mergeInitiationLayers`) and SQL
+(`plc22_initiation_policy_complete` / `plc22_initiation_policy_merge` /
+`plc22_initiation_policy`): every base key survives a partial overlay, a
+lower layer tightens only, partial nested documents complete from the
+base then the defaults (the `scheduleDays` authority cap is the audit
+example), tolerances keep every level and metric at `min(base, overlay)`
+so the exception `policy_limit` is never null for a known level/metric,
+and AI safeguards OR over the completed base (never written back false)
+with surfaces intersected and forbidden actions unioned. Saving a
+partial document is accepted; malformed nested values are refused in
+both the TypeScript policy validation and the settings save door.
+
+A tolerance exception is recorded with server-derived actor and time:
+the interface sends numbers and reason only, `exception-escalate` stamps
+the signed-in actor and `now()`, and `plc22_initiation_json` exposes the
+live `exception_escalations` records so the interface selects a prior
+record and sends its real actor/time verbatim in the decision pack. No
+render-time clock and no claimed current user ever names an escalation.
+
+Decision authority on the initiation package is explicit, never a
+fallback inside the committee door. When stored policy forms a Steering
+Committee, approved/rejected is a committee decision and always binds a
+named active quorum policy or the stored active default. When policy
+forms no committee, approved/rejected by the one accountable
+Executive/primary Sponsor is an Executive decision
+(`executive_sponsor_no_committee`), named as such in code, pack,
+interface and this spec, binding no quorum policy because it is not a
+committee decision (PRINCE2 Board authorization applies where a Board
+is formed; the Executive remains the single accountable authorizer
+where none is). Returned is return for rework
+(`return_for_rework`) by the Sponsor or chair: it authorizes nothing,
+is not a committee decision, and binds no quorum policy. A chair who is
+not the Executive records only a committee decision with its mandatory
+policy. Every other steering kind is a committee decision with a
+mandatory policy.
+
+The existing quorum engine (#3528) is the sole quorum/majority/veto
+verdict for a committee decision: live votes are registered under the
+named or stored-default policy at cast time when a policy is bound (and
+at the decision door for any counted vote not yet registered), a veto
+vote registers as the reject it is under the policy reject threshold,
+and `approval_quorum_evaluate` state alone decides approved/rejected
+(a recorded `vetoed` is that engine `rejected` verdict with a counted
+veto vote on record). `plc22_steering_quorum` and the TypeScript
+`steeringDecision` remain display previews only (`preview_only: true`,
+`verdict_source: approval_quorum_evaluate`); neither gates a decision
+before or beside the engine, and meeting attendance is a presence
+record, not a second quorum calculator.

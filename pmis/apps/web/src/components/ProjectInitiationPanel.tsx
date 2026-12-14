@@ -74,6 +74,7 @@ export function ProjectInitiationPanel() {
   const [tolCommitment, setTolCommitment] = useState('');
   const [forecastRecordId, setForecastRecordId] = useState('');
   const [escalationReason, setEscalationReason] = useState('');
+  const [escalationRecordId, setEscalationRecordId] = useState('');
   const [attendance, setAttendance] = useState<Record<string, any>>({});
   const [aiPath, setAiPath] = useState('charter.purpose');
   const [aiAfter, setAiAfter] = useState('');
@@ -106,7 +107,6 @@ export function ProjectInitiationPanel() {
   const pm = assignments.find((a) => a.roleCode === 'project_manager')?.userId ?? '';
   const policy: Record<string, any> = dashboard.data?.settings ?? selected?.policy ?? {};
   const linkOptions: Record<string, any> = selected?.link_options ?? {};
-  const currentUserId: string = dashboard.data?.current_user_id ?? '';
   const nonVotingUser = (userId: string) => assignments.some((a) => a.userId === userId
     && NON_VOTING_ROLES.includes(a.roleCode)) || userId === secretaryId;
   const decisionLinks = [
@@ -117,14 +117,38 @@ export function ProjectInitiationPanel() {
   const decisionFollowUps = followUpTitle && followUpOwner && followUpDue
     ? [{ title: followUpTitle, ownerId: followUpOwner,
          dueAt: new Date(followUpDue).toISOString() }] : [];
-  const tolerancePack = {
+  // Recording a new escalation sends numbers and reason only: the
+  // escalating actor and time are server-derived, never the current
+  // user or a render-time clock claimed by this interface.
+  const newEscalationPack = {
     level: tolLevel, metric: tolMetric,
     forecast: Number(tolForecast), limit: Number(tolLimit),
     commitmentAt: tolCommitment ? new Date(tolCommitment).toISOString() : '',
     forecastRecordId,
-    escalation: { byUserId: currentUserId, at: new Date().toISOString(),
-      reason: escalationReason },
+    escalation: { reason: escalationReason },
   };
+  // The exception decision pack reads a prior escalation record back
+  // verbatim, with its real escalating actor and server-recorded time.
+  const escalationRecords: Array<Record<string, any>> =
+    selected?.exception_escalations ?? [];
+  const selectedEscalation = escalationRecords.find(
+    (r) => String(r.id) === escalationRecordId)
+    ?? escalationRecords.find((r) => r.subject_ref === subjectRef);
+  const decisionTolerancePack = selectedEscalation?.tolerance ? {
+    level: selectedEscalation.tolerance.level,
+    metric: selectedEscalation.tolerance.metric,
+    forecast: selectedEscalation.tolerance.forecast,
+    limit: selectedEscalation.tolerance.limit,
+    commitmentAt: selectedEscalation.tolerance.commitmentAt,
+    forecastRecordId: selectedEscalation.tolerance.forecastRecordId,
+    escalation: {
+      byUserId: selectedEscalation.tolerance.escalation?.byUserId
+        ?? selectedEscalation.escalated_by,
+      at: selectedEscalation.tolerance.escalation?.at
+        ?? selectedEscalation.escalated_at,
+      reason: selectedEscalation.tolerance.escalation?.reason ?? '',
+    },
+  } : undefined;
   const payload = useMemo(() => ({
     identity: { code: form.code, nameEn: form.nameEn, nameAr: form.nameAr, type: form.type,
       size: form.size, risk: form.risk, externalDelivery: assignments.some((a) => a.roleCode === 'contractor') },
@@ -379,12 +403,14 @@ export function ProjectInitiationPanel() {
             <button type="button" className="btn" data-testid="init-cast-vote"
               onClick={() => steeringVote.mutate({ id: selected.id, kind: decisionKind,
                 subjectRef, onBehalfOfUserId: voteSeat || undefined, vote: myVote, reason,
-                meetingId: decisionMeetingId || undefined })}>
+                meetingId: decisionMeetingId || undefined,
+                quorumPolicyId: quorumPolicyId || undefined })}>
               {L('Cast my live vote', 'إدلاء بصوتي الحي')}</button>
             <button type="button" className="btn" data-testid="init-cast-package-vote"
               onClick={() => steeringVote.mutate({ id: selected.id, kind: 'initiation_package',
                 subjectRef: selected.fingerprint ?? selected.id,
-                onBehalfOfUserId: voteSeat || undefined, vote: myVote, reason })}>
+                onBehalfOfUserId: voteSeat || undefined, vote: myVote, reason,
+                quorumPolicyId: quorumPolicyId || undefined })}>
               {L('Vote on initiation package', 'تصويت على حزمة التأسيس')}</button>
           </div>
           <ul>{(selected.votes ?? []).map((v: any) => (
@@ -475,17 +501,40 @@ export function ProjectInitiationPanel() {
                 <input className="input mt-1 block w-full" type="datetime-local"
                   data-testid="init-tol-commitment" value={tolCommitment}
                   onChange={(e) => setTolCommitment(e.target.value)} /></label>
-              <label className="block text-sm">{L('Escalation reason (recorded by me before commitment)', 'سبب التصعيد (يسجل بفاعلي قبل الالتزام)')}
+              <label className="block text-sm">{L('Escalation reason (actor and time are server-recorded)', 'سبب التصعيد (الفاعل والوقت يسجلان خادميًا)')}
                 <input className="input mt-1 block w-full" data-testid="init-escalation-reason"
                   value={escalationReason} onChange={(e) => setEscalationReason(e.target.value)} /></label>
               <button type="button" className="btn" data-testid="init-exception-escalate"
                 onClick={() => exceptionEscalate.mutate({ id: selected.id, subjectRef,
-                  pack: { tolerance: tolerancePack } })}>
-                {L('Record escalation before commitment', 'تسجيل التصعيد قبل الالتزام')}</button>
+                  pack: { tolerance: newEscalationPack } })}>
+                {L('Record escalation before commitment (server actor and time)', 'تسجيل التصعيد قبل الالتزام (فاعل ووقت خادميان)')}</button>
+              <label className="block text-sm">{L('Prior escalation record for the exception decision (real actor and time)', 'سجل تصعيد سابق لقرار الاستثناء (فاعل ووقت حقيقيان)')}
+                <select className="input mt-1 block w-full" data-testid="init-escalation-record"
+                  value={escalationRecordId}
+                  onChange={(e) => setEscalationRecordId(e.target.value)}>
+                  <option value="">{L('Select a recorded escalation', 'اختر تصعيدًا مسجلًا')}</option>
+                  {escalationRecords.map((r: any) => (
+                    <option key={r.id} value={r.id}>
+                      {r.subject_ref} · {r.escalated_by} · {r.escalated_at}
+                      {' '}· {r.tolerance?.level} {r.tolerance?.metric}
+                      {' '}{r.tolerance?.forecast}/{r.tolerance?.matched_limit ?? r.tolerance?.limit}
+                    </option>))}
+                </select></label>
+              {selectedEscalation ? (
+                <p data-testid="init-escalation-selected">
+                  {L('Escalated by', 'صعّد بواسطة')} {selectedEscalation.escalated_by}
+                  {' '}· {selectedEscalation.escalated_at}
+                  {' '}· {selectedEscalation.tolerance?.escalation?.reason}</p>
+              ) : (
+                <p>{L('Record the escalation first, then select its record here; the exception decision reads that prior record, never a fresh clock.',
+                  'سجل التصعيد أولًا ثم اختر سجله هنا؛ قرار الاستثناء يقرأ ذلك السجل السابق، لا وقتًا جديدًا.')}</p>)}
             </div>) : null}
           <label className="block text-sm">{L('Decision reason', 'سبب القرار')}
             <input className="input mt-1 block w-full" data-testid="init-reason" value={reason}
               onChange={(e) => setReason(e.target.value)} /></label>
+          <p data-testid="init-decision-authority-note">
+            {L('Approved/rejected on the initiation package is a Steering Committee decision with a mandatory quorum policy when policy forms a committee, or the one Executive/primary Sponsor decision when policy forms none. Returned is return for rework by the Sponsor or chair: it authorizes nothing and is not a committee decision.',
+              'الاعتماد/الرفض على حزمة التأسيس قرار لجنة عليا بسياسة نصاب إلزامية حين تشكل السياسة لجنة، أو قرار Executive/الراعي الرئيسي الواحد حين لا تشكل السياسة لجنة. الإرجاع إعادة عمل من الراعي أو الرئيس: لا يخول شيئًا وليس قرار لجنة.')}</p>
           <div className="flex flex-wrap gap-2">
             {(['approved', 'returned', 'rejected'] as const).map((decision) => (
               <button key={decision} type="button" className="btn" data-testid={`init-decide-${decision}`}
@@ -493,7 +542,9 @@ export function ProjectInitiationPanel() {
                   links: decisionLinks, followUps: decisionFollowUps,
                   quorumPolicyId: quorumPolicyId || undefined,
                   idempotencyKey: `decide-${selected.id}-${selected.version}-${decision}` })}>
-                {decision}</button>
+                {decision === 'returned'
+                  ? L('returned (return for rework, not a committee decision)', 'إرجاع (إعادة عمل، ليس قرار لجنة)')
+                  : decision}</button>
             ))}
             <select className="input" data-testid="init-steering-outcome" value={steeringOutcome}
               onChange={(e) => setSteeringOutcome(e.target.value)}>
@@ -508,7 +559,7 @@ export function ProjectInitiationPanel() {
                   meetingId: decisionMeetingId || undefined,
                   gateDecisionId: gateDecisionId || undefined,
                   quorumPolicyId: quorumPolicyId || undefined,
-                  tolerance: decisionKind === 'exception' ? tolerancePack : undefined },
+                  tolerance: decisionKind === 'exception' ? decisionTolerancePack : undefined },
                 idempotencyKey: `steering-${selected.id}-${decisionKind}-${subjectRef}-${steeringOutcome}` })}>
               {L('Record Steering gate decision', 'تسجيل قرار بوابة اللجنة')}</button>
             <button type="button" className="btn btn-accent" data-testid="init-activate"

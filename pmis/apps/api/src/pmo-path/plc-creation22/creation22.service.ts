@@ -57,7 +57,10 @@ const steeringVote = z.object({
   kind: z.enum(['initiation_package','business_case','charter','stage_gate','exception','closure','benefits','steering']),
   subjectRef: z.string().trim().min(1).max(300), onBehalfOfUserId: uuid.optional(),
   vote: z.enum(['approve','reject','abstain','veto','recused']),
-  reason: z.string().trim().max(2000).default(''), meetingId: uuid.optional() }).strict();
+  reason: z.string().trim().max(2000).default(''), meetingId: uuid.optional(),
+  // The live vote is registered under this policy (or the stored active
+  // default) at cast time and evaluated live on the quorum engine.
+  quorumPolicyId: uuid.optional(), quorumRound: z.number().int().min(1).optional() }).strict();
 const steeringMeeting = z.object({ meetingId: uuid.optional(),
   title: z.string().trim().min(1).max(300), scheduledAt: z.string().datetime(),
   agenda: z.array(z.string().trim().min(1).max(500)).max(100).default([]),
@@ -67,6 +70,8 @@ const steeringMeeting = z.object({ meetingId: uuid.optional(),
   attendance: z.array(z.object({ seatUserId: uuid, userId: uuid.optional(),
     present: z.boolean().default(false), conflictDeclared: z.boolean().default(false) }).strict()).max(200).default([]),
   idempotencyKey: z.string().max(128).optional() }).strict();
+// A prior escalation record, read back verbatim for the decision pack:
+// its escalating actor and time are the server-recorded ones.
 const tolerancePack = z.object({ level: z.enum(['project','stage','work_package']),
   metric: z.enum(['costPct', 'scheduleDays', 'benefitShortfallPct']),
   forecast: z.number(), limit: z.number(), commitmentAt: z.string().datetime(),
@@ -74,9 +79,18 @@ const tolerancePack = z.object({ level: z.enum(['project','stage','work_package'
   escalation: z.object({ byUserId: uuid, at: z.string().datetime(),
     reason: z.string().trim().min(3).max(2000) }).strict(),
 }).strict();
+// Recording a new escalation carries numbers and reason only: the actor
+// and time are server-derived in the database door, never claimed here.
+const escalationPack = z.object({ level: z.enum(['project','stage','work_package']),
+  metric: z.enum(['costPct', 'scheduleDays', 'benefitShortfallPct']),
+  forecast: z.number(), limit: z.number(), commitmentAt: z.string().datetime(),
+  forecastRecordId: uuid,
+  escalation: z.object({
+    reason: z.string().trim().min(3).max(2000) }).strict(),
+}).strict();
 const exceptionEscalate = z.object({
   subjectRef: z.string().trim().min(1).max(300),
-  pack: z.object({ tolerance: tolerancePack }).strict(),
+  pack: z.object({ tolerance: escalationPack }).strict(),
 }).strict();
 const steeringDecide = z.object({ kind: z.enum(['business_case','charter','stage_gate','exception','closure','benefits','steering']),
   subjectRef: z.string().trim().min(1).max(300),
@@ -268,7 +282,8 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
     await this.ctx(auth);
     const b = parse(steeringVote, raw);
     return this.store.steeringVote(parse(uuid, id), b.kind, b.subjectRef,
-      b.onBehalfOfUserId ?? null, b.vote, b.reason, b.meetingId ?? null);
+      b.onBehalfOfUserId ?? null, b.vote, b.reason, b.meetingId ?? null,
+      b.quorumPolicyId ?? null, b.quorumRound ?? 1);
   }
   async steeringMeetingSave(auth: AuthContext, id: string, raw: unknown) {
     await this.ctx(auth);
@@ -284,9 +299,10 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
   async initiationExceptionEscalate(auth: AuthContext, id: string, raw: unknown) {
     await this.ctx(auth);
     const b = parse(exceptionEscalate, raw);
-    // Records the escalation by its actor before commitment; the database
-    // door matches limit/forecast against package/policy and the live
-    // forecast owner record. Steering decide re-reads this record.
+    // Records the escalation before commitment with the server-derived
+    // actor and time; the database door matches limit/forecast against
+    // package/policy and the live forecast owner record. Steering decide
+    // re-reads this record from exception_escalations.
     return this.store.initiationExceptionEscalate(parse(uuid, id), b.subjectRef, b.pack);
   }
   async initiationSteeringDecide(auth: AuthContext, id: string, raw: unknown) {

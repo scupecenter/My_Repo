@@ -74,6 +74,7 @@ export interface InitiationPackage {
   steering_committee: Record<string, any> | null;
   decisions: Array<Record<string, any>>; ai_drafts: Array<Record<string, any>>;
   meetings?: Array<Record<string, any>>; votes?: Array<Record<string, any>>;
+  exception_escalations?: Array<Record<string, any>>;
   policy?: Record<string, any>; link_options?: Record<string, any>;
   validation?: Record<string, any>;
 }
