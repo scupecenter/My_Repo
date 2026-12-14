@@ -237,7 +237,10 @@ export function Pmo() {
               {t(`pmo.level_${l}`)}
             </button>
           ))}
-          <span className="ms-auto pb-1">
+          <span className="ms-auto flex items-center gap-2 pb-1">
+            <Link className="btn" data-testid="pmo-create-project" to="/pmo/plc-creation?from=pmo">
+              {t('pmo.create_project')}
+            </Link>
             <DashboardDensityToggle testid="pmo-density" />
           </span>
         </div>

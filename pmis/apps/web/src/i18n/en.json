@@ -1695,6 +1695,7 @@
     "level_delivery": "Delivery",
     "crumb_label": "You are here",
     "crumb_pmo": "PMO",
+    "create_project": "Create / initiate a project",
     "picker_label": "Project",
     "picker_all": "All projects",
     "totals_title": "Programme totals",
@@ -16097,6 +16098,7 @@
   },
   "projects": {
     "picker_title": "Choose a project",
+    "create_project": "Create / initiate a project",
     "picker_subtitle": "Projects available to you",
     "settings_title": "Multi Project",
     "settings_note": "Off by default. When on, people see only the projects they belong to. Existing roles and permissions do not change.",

@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
 import type { Plc22Ctx, Plc22Field, Plc22Op, Plc22Store } from './persisted';
+import {
+  INITIATION_ENTRY_POINTS, INITIATION_FIRST_SAVE_FIELDS, INITIATION_FORM_ROUTE,
+  INITIATION_LOCKED, INITIATION_OPS, assessAiInitiationDraft,
+  assessInitiationCard, assessInitiationRoleAction, assessSteeringCommittee,
+  assessSteeringDecision, buildInitiationContext, buildInitiationGeneratedViews,
+} from './project-initiation';
+export { INITIATION_OPS } from './project-initiation';
 
 /**
  * PLC-041..PLC-062 typed operations: one operation per item with real
@@ -19,7 +26,18 @@ export const PLC22_OPS: Plc22Op[] = [
   { op: 'draft-open', item: 'PLC-041', write: true, fields: [
     f('requestId', 'Accepted request id', 'معرف الطلب المقبول'),
     f('idempotencyKey', 'Idempotency key', 'مفتاح عدم التكرار'),
-    f('title', 'Project title', 'عنوان المشروع'),
+    f('entryPoint', 'Entry point (same form)', 'نقطة الدخول (نفس النموذج)', 'select',
+      ['projects-list', 'pmo', 'accepted-request']),
+    f('code', 'Project code (identity)', 'رمز المشروع (الهوية)'),
+    f('title', 'Project title (identity)', 'عنوان المشروع (الهوية)'),
+    f('projectType', 'Project type', 'نوع المشروع'),
+    f('size', 'Size', 'الحجم', 'select', ['small', 'medium', 'large']),
+    f('riskLevel', 'Risk level', 'مستوى الخطر', 'select', ['low', 'medium', 'high']),
+    f('portfolio', 'Portfolio', 'المحفظة'),
+    f('source', 'Source', 'المصدر', 'select',
+      ['accepted-request', 'manual', 'import', 'programme']),
+    f('plcTemplate', 'PLC template', 'قالب دورة الحياة'),
+    f('plcTemplateVersion', 'PLC template version', 'نسخة قالب دورة الحياة'),
     f('existingDraftId', 'Existing draft id for this request', 'مسودة موجودة لهذا الطلب')] },
   { op: 'creation-steps', item: 'PLC-042', write: true, fields: [
     f('completedSteps', 'Completed steps (comma separated)', 'خطوات مكتملة'),
@@ -48,6 +66,11 @@ export const PLC22_OPS: Plc22Op[] = [
     f('pinnedPolicy', 'Pinned policy', 'السياسة المثبتة'),
     f('creator', 'Creator', 'المنشئ'),
     f('approver', 'Approver', 'المعتمد'),
+    f('frozenVersion', 'Frozen initiation version', 'نسخة التأسيس المجمدة'),
+    f('initiationCardId', 'Initiation card record id', 'معرف بطاقة التأسيس'),
+    f('steeringCommitteeId', 'Steering Committee record id', 'معرف اللجنة التوجيهية'),
+    f('targetState', 'Target state', 'الحالة المستهدفة', 'select',
+      ['review', 'active']),
     f('autoApprove', 'Auto-approve requested', 'اعتماد آلي مطلوب', 'boolean')] },
   { op: 'activation-readiness', item: 'PLC-047', write: true, fields: [
     f('approved', 'Approved', 'معتمد', 'boolean'),
@@ -55,7 +78,10 @@ export const PLC22_OPS: Plc22Op[] = [
     f('members', 'Members (comma separated)', 'الأعضاء'),
     f('datesReady', 'Dates ready', 'التواريخ جاهزة', 'boolean'),
     f('budgetReady', 'Budget ready or exempted', 'الميزانية جاهزة أو معفاة', 'boolean'),
-    f('exemptionReason', 'Exemption reason', 'سبب الإعفاء')] },
+    f('exemptionReason', 'Exemption reason', 'سبب الإعفاء'),
+    f('steeringReady', 'Steering Committee formed', 'اللجنة التوجيهية مشكلة', 'boolean'),
+    f('plcCopyReady', 'PLC project copy ready (stages/gates)', 'نسخة دورة الحياة جاهزة', 'boolean'),
+    f('initiationComplete', 'Initiation card complete', 'بطاقة التأسيس مكتملة', 'boolean')] },
   { op: 'state-transition', item: 'PLC-048', write: true, fields: [
     f('from', 'From state', 'من حالة', 'select',
       ['draft','review','returned','approved-inactive','active','suspended','cancelled','closed','benefits']),
@@ -142,7 +168,11 @@ export const PLC22_OPS: Plc22Op[] = [
       ['public','internal','confidential','personal','financial'])] },
   { op: 'requirement-validate', item: 'PLC-059', write: true, fields: [
     f('requirementKind', 'Requirement kind', 'نوع الإلزامية', 'select',
-      ['always','optional','conditional']),
+      ['always','optional','conditional','not-applicable','exempted']),
+    f('naReason', 'Not-applicable reason', 'سبب عدم الانطباق', 'textarea'),
+    f('exemptionReason', 'Exemption reason', 'سبب الإعفاء', 'textarea'),
+    f('exemptionApprover', 'Exemption approver', 'معتمد الإعفاء'),
+    f('exemptionExpiresAt', 'Exemption expiry', 'انتهاء الإعفاء'),
     f('conditionMet', 'Condition met', 'الشرط متحقق', 'boolean'),
     f('reasonShown', 'Reason shown to user', 'سبب ظاهر', 'boolean'),
     f('valuePresent', 'Value present', 'القيمة مدخلة', 'boolean'),
@@ -182,7 +212,7 @@ const n = (b: Record<string, unknown>, k: string): number =>
   typeof b[k] === 'number' && Number.isFinite(b[k] as number) ? (b[k] as number) : 0;
 const bool = (b: Record<string, unknown>, k: string): boolean => b[k] === true;
 const list = (b: Record<string, unknown>, k: string): string[] =>
-  s(b, k).split(/[,\\n]/).map((x) => x.trim()).filter(Boolean);
+  s(b, k).split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
 const pairs = (b: Record<string, unknown>, k: string): Array<[string, string]> =>
   list(b, k).map((line) => {
     const i = line.indexOf('=');
@@ -221,23 +251,52 @@ async function save(store: Plc22Store, ctx: Plc22Ctx, item: string, kind: string
 
 export async function runPlc22(store: Plc22Store, ctx: Plc22Ctx, op: string,
   body: Record<string, unknown>, settings: Record<string, unknown>): Promise<unknown> {
-  const def = PLC22_OPS.find((o) => o.op === op);
+  const def = [...PLC22_OPS, ...INITIATION_OPS].find((o) => o.op === op);
   if (!def) throw new Error(`unknown operation ${op}`);
   const item = def.item;
   switch (op) {
     case 'draft-open': {
       const key = s(body, 'idempotencyKey');
-      const existing = s(body, 'existingDraftId');
-      const missing = [!s(body, 'requestId') && 'requestId', !key && 'idempotencyKey']
+      const requestId = s(body, 'requestId');
+      const missing = [!requestId && 'requestId', !key && 'idempotencyKey']
         .filter(Boolean) as string[];
-      const decision = missing.length ? 'blocked_missing'
-        : existing ? 'resumed_same_draft' : 'draft_opened';
+      const firstSave = Object.fromEntries(INITIATION_FIRST_SAVE_FIELDS
+        .map((k) => [k, s(body, k)]));
+      const missingFirstSave = INITIATION_FIRST_SAVE_FIELDS
+        .filter((k) => !s(body, k));
+      // One accepted request, one draft: resume by request id or by the
+      // idempotency key before creating anything (the database unique
+      // index on owner+item+kind+key is the second guard).
+      let existing = s(body, 'existingDraftId');
+      if (!existing && (requestId || key)) {
+        const prior = await store.listRecords(item, 'draft-open', null)
+          .catch(() => []);
+        const found = (prior as Array<Record<string, unknown>>).find((r) => {
+          const payload = (r.payload ?? {}) as Record<string, unknown>;
+          return (requestId && payload.requestId === requestId)
+            || (key && payload.idempotencyKey === key);
+        });
+        if (found) existing = String(found.id);
+      }
+      if (existing && !missing.length) {
+        return { decision: 'resumed_same_draft', missing, draftId: existing,
+          recordId: existing, resubmissionCreatesDuplicate: false,
+          sameForm: INITIATION_FORM_ROUTE, entryPoints: INITIATION_ENTRY_POINTS,
+          firstSave, missingFirstSave, oneRecordOneScreen: true };
+      }
+      const decision = missing.length ? 'blocked_missing' : 'draft_opened';
       const rec = await save(store, ctx, item, 'draft-open',
-        `Draft for request ${s(body, 'requestId')}`,
-        { ...body, decision, missing, oneRecordOneScreen: true },
-        missing.length ? 'pending' : 'done', key || undefined);
-      return { decision, missing, draftId: existing || rec.id,
-        resubmissionCreatesDuplicate: false, recordId: rec.id };
+        `Draft for request ${requestId}`,
+        { ...body, decision, missing, firstSave, missingFirstSave,
+          sameForm: INITIATION_FORM_ROUTE, oneRecordOneScreen: true,
+          state: 'draft', directActiveForbidden: true },
+        missing.length || missingFirstSave.length ? 'pending' : 'done',
+        key || undefined);
+      return { decision, missing, draftId: rec.id,
+        resubmissionCreatesDuplicate: false, recordId: rec.id,
+        sameForm: INITIATION_FORM_ROUTE, entryPoints: INITIATION_ENTRY_POINTS,
+        firstSave, missingFirstSave,
+        firstSaveComplete: missingFirstSave.length === 0 };
     }
     case 'creation-steps': {
       const steps = ['identity', 'lifecycle', 'scope-wbs', 'responsibilities',
@@ -296,7 +355,9 @@ export async function runPlc22(store: Plc22Store, ctx: Plc22Ctx, op: string,
         'pinnedPolicy', 'creator'].filter((k) => !s(body, k));
       const selfApprove = Boolean(s(body, 'approver'))
         && s(body, 'approver') === s(body, 'creator');
-      const decision = missing.length ? 'blocked_missing_freeze_parts'
+      const decision = s(body, 'targetState') === 'active'
+        ? 'refused_direct_activation'
+        : missing.length ? 'blocked_missing_freeze_parts'
         : selfApprove ? 'refused_creator_cannot_approve'
         : bool(body, 'autoApprove') && settings.autoApproveDefault !== true
           ? 'refused_no_default_auto_approval' : 'submitted_frozen';
@@ -308,15 +369,24 @@ export async function runPlc22(store: Plc22Store, ctx: Plc22Ctx, op: string,
         { ...body, decision, missing, fingerprint, frozen: decision === 'submitted_frozen' },
         decision === 'submitted_frozen' ? 'done' : 'pending');
       return { decision, missing, fingerprint,
-        frozenParts: ['record', 'plcVersion', 'matrix', 'decisionPath', 'pinnedPolicy'],
-        recordId: rec.id };
+        frozenParts: ['record', 'plcVersion', 'matrix', 'decisionPath', 'pinnedPolicy',
+          'initiationCard', 'steeringCommittee', 'rolesPermissionsMatrix'],
+        frozenVersion: s(body, 'frozenVersion') || fingerprint.slice(0, 12),
+        nextState: 'review', approvalSeparateFromActivation: true,
+        directActiveForbidden: true, recordId: rec.id };
     }
     case 'activation-readiness': {
       const missing = [!bool(body, 'approved') && 'approval',
         !s(body, 'owner') && 'owner',
         list(body, 'members').length === 0 && 'members',
         !bool(body, 'datesReady') && 'dates',
-        !bool(body, 'budgetReady') && !s(body, 'exemptionReason') && 'budget-or-exemption']
+        !bool(body, 'budgetReady') && !s(body, 'exemptionReason') && 'budget-or-exemption',
+        settings.initiationRequireSteeringForActivation === true
+          && !bool(body, 'steeringReady') && 'steering-committee',
+        settings.initiationRequirePlcCopyForActivation === true
+          && !bool(body, 'plcCopyReady') && 'plc-project-copy',
+        settings.initiationRequireCardCompleteForSubmit === true
+          && !bool(body, 'initiationComplete') && 'initiation-card']
         .filter(Boolean) as string[];
       const decision = missing.length ? 'approved_inactive_outside_execution'
         : 'ready_to_activate';
@@ -324,6 +394,10 @@ export async function runPlc22(store: Plc22Store, ctx: Plc22Ctx, op: string,
         'Activation readiness', { ...body, decision, missing },
         missing.length ? 'pending' : 'done');
       return { decision, missing, approvalSeparateFromActivation: true,
+        directActiveForbidden: true,
+        readinessList: ['approval', 'owner', 'members', 'dates',
+          'budget-or-exemption', 'steering-committee', 'plc-project-copy',
+          'initiation-card'],
         recordId: rec.id };
     }
     case 'state-transition': {
@@ -497,6 +571,12 @@ export async function runPlc22(store: Plc22Store, ctx: Plc22Ctx, op: string,
       const required = kind === 'always'
         || (kind === 'conditional' && bool(body, 'conditionMet'));
       const problems = [required && !bool(body, 'valuePresent') && 'required_value_missing',
+        kind === 'not-applicable' && !s(body, 'naReason') && 'not_applicable_reason_missing',
+        kind === 'exempted' && (!s(body, 'exemptionReason')
+          || !s(body, 'exemptionApprover')) && 'exemption_reason_or_approver_missing',
+        kind === 'exempted' && (!s(body, 'exemptionExpiresAt')
+          || Date.parse(s(body, 'exemptionExpiresAt')) <= Date.now())
+          && 'exemption_expired_or_missing',
         kind === 'conditional' && !bool(body, 'reasonShown') && 'reason_not_shown',
         s(body, 'startDate') && s(body, 'endDate')
           && s(body, 'endDate') < s(body, 'startDate') && 'end_before_start',
@@ -566,6 +646,105 @@ export async function runPlc22(store: Plc22Store, ctx: Plc22Ctx, op: string,
         displayValue: masked ? '•••' : s(body, 'value'),
         surfaces: ['ui', 'search', 'export', 'notification', 'ai', 'external'],
         recordId: rec.id };
+    }
+    case 'initiation-card': {
+      const entries = list(body, 'entries').map((line) => {
+        const [key, level, state, ownerRecordId, owner, reason,
+          exemptionApprover, exemptionExpiresAt] =
+          line.split('|').map((x) => x.trim());
+        return { key, level: level as never, state: state as never,
+          ownerRecordId, owner, reason, exemptionApprover, exemptionExpiresAt };
+      }).filter((e) => e.key);
+      const card = assessInitiationCard({ entries,
+        projectType: s(body, 'projectType'), size: s(body, 'size'),
+        riskLevel: s(body, 'riskLevel') });
+      const decision = card.complete ? 'initiation_card_complete'
+        : 'initiation_deficiencies_open';
+      const rec = await save(store, ctx, item, 'initiation-card',
+        `Initiation card ${s(body, 'project')}`,
+        { ...body, decision, card }, card.complete ? 'done' : 'pending');
+      return { decision, ...card, recordId: rec.id };
+    }
+    case 'initiation-generated-views': {
+      const views = buildInitiationGeneratedViews({
+        projectCode: s(body, 'projectCode'), title: s(body, 'title'),
+        frozenVersion: s(body, 'frozenVersion'), ownerId: s(body, 'ownerId'),
+        sponsorId: s(body, 'sponsorId'), scopeIn: list(body, 'scopeIn'),
+        scopeOut: list(body, 'scopeOut'), plcTemplate: s(body, 'plcTemplate'),
+        plcTemplateVersion: s(body, 'plcTemplateVersion') });
+      const decision = views.issuable ? 'generated_views_issuable'
+        : 'generated_views_blocked';
+      const rec = await save(store, ctx, item, 'initiation-generated-views',
+        `Brief/Charter/PID ${s(body, 'projectCode')}`,
+        { ...body, decision, views }, views.issuable ? 'done' : 'pending');
+      return { decision, ...views, recordId: rec.id };
+    }
+    case 'steering-committee': {
+      const members = list(body, 'members').map((line) => {
+        const i = line.lastIndexOf(':');
+        return { userId: i < 0 ? line : line.slice(0, i).trim(),
+          role: i < 0 ? 'member' : line.slice(i + 1).trim() };
+      }).filter((m) => m.userId);
+      const committee = assessSteeringCommittee({ members,
+        cadenceDays: n(body, 'cadenceDays') || undefined, settings });
+      const decision = committee.formed ? 'steering_committee_formed'
+        : 'steering_committee_incomplete';
+      const rec = await save(store, ctx, item, 'steering-committee',
+        `Steering Committee ${s(body, 'project')}`,
+        { ...body, decision, committee },
+        committee.formed ? 'done' : 'pending');
+      return { decision, ...committee, recordId: rec.id };
+    }
+    case 'steering-decision': {
+      const result = assessSteeringDecision({
+        committeeFormed: bool(body, 'committeeFormed'),
+        presentVoting: n(body, 'presentVoting'),
+        quorumNeeded: n(body, 'quorumNeeded'),
+        gateDecisionId: s(body, 'gateDecisionId'),
+        quorumPolicyId: s(body, 'quorumPolicyId'),
+        quorumMetOnEngine: bool(body, 'quorumMetOnEngine'),
+        decision: s(body, 'decision'), reason: s(body, 'reason') });
+      const decision = result.recorded ? 'steering_decision_recorded'
+        : 'steering_decision_refused';
+      const rec = await save(store, ctx, item, 'steering-decision',
+        `Steering decision ${s(body, 'project')}`,
+        { ...body, decision, result }, result.recorded ? 'done' : 'pending');
+      return { decision, ...result, recordId: rec.id };
+    }
+    case 'initiation-role-matrix': {
+      const result = assessInitiationRoleAction({ role: s(body, 'role'),
+        action: s(body, 'action'), creator: s(body, 'creator'),
+        actor: s(body, 'actor') });
+      const rec = await save(store, ctx, item, 'initiation-role-matrix',
+        `Role matrix ${s(body, 'role')}/${s(body, 'action')}`,
+        { ...body, ...result },
+        result.decision === 'allowed' ? 'done' : 'pending');
+      return { ...result, recordId: rec.id };
+    }
+    case 'ai-initiation-draft': {
+      const result = assessAiInitiationDraft({
+        proposedValues: s(body, 'proposedValues'), place: s(body, 'place'),
+        attributes: s(body, 'attributes'), relations: s(body, 'relations'),
+        diff: s(body, 'diff'), sources: s(body, 'sources'),
+        requestedAction: s(body, 'requestedAction'),
+        reviewer: s(body, 'reviewer'),
+        reviewerPermitted: bool(body, 'reviewerPermitted'),
+        reviewDecision: s(body, 'reviewDecision') });
+      const rec = await save(store, ctx, item, 'ai-initiation-draft',
+        `AI initiation draft ${s(body, 'project')}`,
+        { ...body, ...result, locked: INITIATION_LOCKED },
+        result.decision === 'draft_approved_by_human' ? 'done' : 'pending');
+      return { ...result, recordId: rec.id };
+    }
+    case 'initiation-context': {
+      const context = buildInitiationContext({ state: s(body, 'state'),
+        mandatoryOpen: n(body, 'mandatoryOpen'), nextGate: s(body, 'nextGate'),
+        steeringFormed: bool(body, 'steeringFormed'),
+        nextSteeringMeeting: s(body, 'nextSteeringMeeting') });
+      const rec = await save(store, ctx, item, 'initiation-context',
+        `Initiation context ${s(body, 'project')}`,
+        { ...body, context }, 'done');
+      return { decision: 'initiation_context', ...context, recordId: rec.id };
     }
     default:
       throw new Error(`unhandled operation ${op}`);

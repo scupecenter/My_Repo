@@ -7,11 +7,14 @@ import { parse } from '../../common/zod';
 import { DbService } from '../../db/db.service';
 import { Plc22Store, plc22Module, rejectForgedScope } from './persisted';
 import { PLC22_OPS, runPlc22 } from './creation22.dispatch';
+import { INITIATION_ENTRY_POINTS, INITIATION_FORM_ROUTE, INITIATION_LOCKED,
+  INITIATION_OPS, INITIATION_REQUIREMENTS, INITIATION_ROLE_MATRIX,
+  INITIATION_SETTINGS_DEFAULTS } from './project-initiation';
 
 export const PLC22_ITEMS = ["PLC-041", "PLC-042", "PLC-043", "PLC-044", "PLC-045", "PLC-046", "PLC-047", "PLC-048", "PLC-049", "PLC-050", "PLC-051", "PLC-052", "PLC-053", "PLC-054", "PLC-055", "PLC-056", "PLC-057", "PLC-058", "PLC-059", "PLC-060", "PLC-061", "PLC-062"] as const;
 export const PLC22_SETTINGS_KEY = 'plc22.creation';
-export const PLC22_DEFAULTS: Record<string, unknown> = { autoApproveDefault: false, intakeGateMandatory: true, draftExcludedFromExecution: true, settingsLevels: ['system','organization','portfolio','project-type','project','stage','package','record-type'], lockedHigherCannotRelax: true, dangerousCapabilitiesDefaultOn: false, evidenceMaxAgeDays: 365, sensitiveMaskByDefault: true };
-export const PLC22_OUT_OF_SCOPE = ['acceptance of a request is never project approval or activation','the creator never approves their own submission and there is no default auto-approval','an approved but inactive project stays outside execution','history is never deleted on suspend, cancel or reopen','a locked higher setting is never relaxed from a lower level','no silent third choice and no retroactive effect on a material setting change','expired or stale evidence is never accepted','sensitive fields stay masked without classification permission on every surface'] as const;
+export const PLC22_DEFAULTS: Record<string, unknown> = { ...INITIATION_SETTINGS_DEFAULTS, autoApproveDefault: false, intakeGateMandatory: true, draftExcludedFromExecution: true, settingsLevels: ['system','organization','portfolio','project-type','project','stage','package','record-type'], lockedHigherCannotRelax: true, dangerousCapabilitiesDefaultOn: false, evidenceMaxAgeDays: 365, sensitiveMaskByDefault: true };
+export const PLC22_OUT_OF_SCOPE = ['acceptance of a request is never project approval or activation','the creator never approves their own submission and there is no default auto-approval','an approved but inactive project stays outside execution','history is never deleted on suspend, cancel or reopen','a locked higher setting is never relaxed from a lower level','no silent third choice and no retroactive effect on a material setting change','expired or stale evidence is never accepted','sensitive fields stay masked without classification permission on every surface','AI/Ask proposes an initiation draft only and never submits, approves or activates','Steering Committee decisions are taken on the existing gate/quorum engine, never a parallel calculator','Brief, Charter and PID are generated views over the frozen version, never edited in place'] as const;
 
 const runBody = z.object({ op: z.string().trim().min(1).max(64), body: z.record(z.string(), z.unknown()).default({}) }).strict();
 const settingsSave = z.object({ scope: z.enum(['global','tenant','project','role','user']), scopeId: z.string().max(128).default(''),
@@ -67,7 +70,11 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
       scope: { user_id: ctx.scope.user_id, roles: ctx.scope.roles, regions: ctx.scope.regions, is_admin: ctx.scope.is_admin },
       grants: ctx.grants, settings, settingsLayers: resolved.layers ?? [],
       settingsScopes: ['global', 'tenant', 'project', 'role', 'user'],
-      operations: PLC22_OPS, outOfScope: PLC22_OUT_OF_SCOPE,
+      operations: [...PLC22_OPS, ...INITIATION_OPS], outOfScope: PLC22_OUT_OF_SCOPE,
+      initiation: { formRoute: INITIATION_FORM_ROUTE,
+        entryPoints: INITIATION_ENTRY_POINTS,
+        requirements: INITIATION_REQUIREMENTS,
+        roleMatrix: INITIATION_ROLE_MATRIX, locked: INITIATION_LOCKED },
     };
   }
 

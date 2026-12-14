@@ -41040,6 +41040,44 @@ paths:
     post:
       summary: Run one typed plc28 operation
       responses: { '200': { description: Operation result with persisted record id } }
+  /pmo/plc-creation/surface:
+    get:
+      summary: PLC creation22 + project initiation surface (one form from projects list or PMO)
+      responses: { '200': { description: Surface with stored settings, scope, grants, typed operations and initiation catalogue } }
+  /pmo/plc-creation/settings:
+    get:
+      summary: Resolve stored hierarchical plc22.creation settings (incl. initiation)
+      responses: { '200': { description: Resolved layers and effective settings } }
+    put:
+      summary: Save a plc22.creation settings layer with reason
+      responses: { '200': { description: Saved layer } }
+  /pmo/plc-creation/settings/rollback:
+    post:
+      summary: Roll back a plc22.creation settings layer
+      responses: { '200': { description: Rolled-back layer } }
+  /pmo/plc-creation/settings/export:
+    get:
+      summary: Export plc22.creation settings
+      responses: { '200': { description: Exported settings } }
+  /pmo/plc-creation/records:
+    get:
+      summary: List scoped plc22 records for an item (drafts, initiation card, steering committee)
+      responses: { '200': { description: Records } }
+    post:
+      summary: Create a scoped plc22 record with links
+      responses: { '200': { description: Record } }
+  /pmo/plc-creation/records/{id}/transition:
+    post:
+      summary: Transition a plc22 record with reason
+      responses: { '200': { description: Record } }
+  /pmo/plc-creation/tick:
+    post:
+      summary: Run the plc22 background trigger tick
+      responses: { '200': { description: Tick result } }
+  /pmo/plc-creation/run:
+    post:
+      summary: Run one typed plc22 / project-initiation operation (draft-open, initiation-card, generated Brief/Charter/PID, steering committee/decision on existing gate-quorum, role matrix, AI draft proposal, initiation context)
+      responses: { '200': { description: Operation result with persisted record id } }
 components:
   securitySchemes:
     cookieAuth:
