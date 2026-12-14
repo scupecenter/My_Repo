@@ -22,8 +22,9 @@ function readAllowlist(path: string): Map<string, string> {
   for (const line of readFileSync(path, "utf8").split("\n")) {
     const t = line.trim();
     if (!t || t.startsWith("#")) continue;
-    const [name, ...why] = t.split(/\s+#\s*/);
-    out.set(name.trim(), (why.join(" # ") || "").trim());
+    const parts = t.split(/\s+#\s*/);
+    const name = (parts[0] ?? "").trim();
+    if (name) out.set(name, parts.slice(1).join(" # ").trim());
   }
   return out;
 }
