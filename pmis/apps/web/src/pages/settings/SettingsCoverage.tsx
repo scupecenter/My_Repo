@@ -71,7 +71,7 @@ export function SettingsCoverage() {
       <div>
         <h3 className="mb-1 font-semibold">{t('coverage.switches')}</h3>
         {switches.length === 0 ? <p className="text-sm text-mute" data-testid="coverage-switches-empty">{t('coverage.empty')}</p> : (
-          <StandardTable screen="coverage-switches" testid="coverage-switches" rows={switches} rowId={(s) => s.key}
+          <StandardTable screen="coverage-switches" exportName="coverage-switches" testid="coverage-switches" rows={switches} rowId={(s) => s.key}
             rowTestId={(s) => `coverage-switch-${s.key}`}
             cols={[
               { id: 'key', label: t('coverage.key'), w: 280, cell: (s) => <span className="font-mono text-xs" dir="ltr">{s.key}</span>, text: (s) => s.key },
@@ -85,7 +85,7 @@ export function SettingsCoverage() {
       <div>
         <h3 className="mb-1 font-semibold">{t('coverage.settings')}</h3>
         {settings.length === 0 ? <p className="text-sm text-mute" data-testid="coverage-settings-empty">{t('coverage.empty')}</p> : (
-          <StandardTable screen="coverage-settings" testid="coverage-settings" rows={settings} rowId={(s) => s.key}
+          <StandardTable screen="coverage-settings" exportName="coverage-settings" testid="coverage-settings" rows={settings} rowId={(s) => s.key}
             rowTestId={(s) => `coverage-setting-${s.key}`}
             cols={[
               { id: 'key', label: t('coverage.key'), w: 280, cell: (s) => <span className="font-mono text-xs" dir="ltr">{s.key}</span>, text: (s) => s.key },
@@ -100,7 +100,7 @@ export function SettingsCoverage() {
       <div>
         <h3 className="mb-1 font-semibold">{t('coverage.backend')}</h3>
         {doors.length === 0 ? <p className="text-sm text-mute" data-testid="coverage-backend-empty">{t('coverage.empty')}</p> : (
-          <StandardTable screen="coverage-backend" testid="coverage-backend" rows={doors} rowId={(b) => b.door}
+          <StandardTable screen="coverage-backend" exportName="coverage-backend" testid="coverage-backend" rows={doors} rowId={(b) => b.door}
             rowTestId={(b) => `coverage-door-${b.door}`}
             cols={[
               { id: 'door', label: t('coverage.door'), w: 280, cell: (b) => <span className="font-mono text-xs" dir="ltr">{b.door}</span>, text: (b) => b.door },
