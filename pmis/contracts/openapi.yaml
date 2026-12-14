@@ -18,10 +18,12 @@ info:
     - 0.15.9883 (2026-12-13): Connect additions completion (migration 8083, mirror `db/sql/8083_connect_advanced_complete.sql`; Master 8414-8421). Additive, same guarded `connect.features.advanced`, master and sub-switches OFF by default: moderation channel reports, warn/remove/suspend (suspension enforced on send), appeals and repeat-offender view; eDiscovery permissioned search and a chain-of-custody manifest chained to the previous export, DLP built-in ID/key/phone patterns with warn/quarantine enforced on the write path; meeting transcript speaker/timestamp segments, summary/decisions artifacts (extractive, `ai_written:false` until the AI carrier merges), participant search, redaction and retention sweep; project/site channel lifecycle (membership sync, rename, archive, reopen) with site auto-create/rename/archive-on-close triggers; contextual thread open with deep link and timeline lookup; meeting-to-action extraction into proposed items with human confirm/edit/reject; channel analytics first-response, unanswered, inactive/health and moderator overview; edit-history edited marker, legal-hold flag and retention sweep. No new permission key, role or grant.
     - 0.15.9882 (2026-12-13): Connect advanced points (migration 8082, mirror `db/sql/8082_connect_advanced.sql`). Additive, master and every sub-switch OFF by default behind `connect.features.advanced` (Settings > Connect > Advanced): moderation/reporting (`msg_report`, auto-hide threshold, resolve hide/restore/dismiss), eDiscovery export consuming the merged legal hold dynamically (`connect_ediscovery_export`, manifest hash, E2E metadata only), DLP + attachment security (keyword/extension/hash/oversize, block/warn/quarantine, enforced by triggers), meeting recording/transcription/notes/action items with consent, project-channel automation (idempotent ensure by site context), contextual collaboration links, meeting-to-action items with optional task link, channel analytics with a privacy group floor, edit-history read over `message_versions`, and the E2E boundary policy (thread marking, device public-key fingerprint registry, server-content boundary honoured by the other doors). Retention, DND, digest and offline already existed and are not rebuilt. Settings `GET`/`PUT /settings/connect-advanced` (reason, If-Match, step-up, audited `connect_advanced_update`). No new permission key, role or grant.
     - 0.15.9667 (2026-12-13): one more UI design, `primer` (migration 9667, mirror `db/sql/9667_ui_brand_primer.sql`). Additive. `UiBrand` gains `primer` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`). Visual only; the six existing designs, the light/dark theme, the status colours and the storage are unchanged.
+    - 0.15.9629 (2026-12-11): PMO-13, the PMO type setting (decision PMO-D01; migration 9629, mirror `db/sql/9629_pmo_type_settings.sql`). Additive. The global setting `pmo.type` (`supportive`, `controlling`, `directive` or `strategic`, starting in `controlling`): the type changes governance behavior only — who approves, whether compliance is mandatory, whether the office manages directly — and never the feature set, so every feature and every setting stays available in every type and switching the type loses nothing. New `GET`/`PUT /settings/pmo-type` (`getPmoType`/`savePmoType`, `admin.settings` view/edit, reason, audited `pmo_type_update`); the GET also returns the governance of all four types for the Settings > Data > PMO type screen. Database doors `pmo_governance`, `pmo_types_all`, `pmo_type_get`, `pmo_type_set` (SECURITY DEFINER, owner pmis_definer, EXECUTE for pmis_app). No permission key, role, table or trigger change.
     - 0.15.11614 (2026-12-13, migration 11614, mirror `db/sql/11614_dashboard_portfolio_exceptions.sql`): server persistence for `dashboard.portfolio_exceptions` (full exception-first settings, off by default) with `GET`/`PUT /settings/dashboard/portfolio-exceptions` (read `dashboard.view`, write `admin.settings` edit, reason, If-Match, audited `portfolio_exceptions_update`). The rollup carries the accountable owner person, team and go-live date per project from the 9647 columns (`projects.owner_user_id`/`team_code`/`go_live_date`, null until an admin sets them). Additive; nothing changes until an admin enables it.
     - 0.15.9679 (2026-12-13, migration 9679, mirror `db/sql/9679_portfolio_registry_keys_primer_brand.sql`): `portfolio.insight` and `dashboard.portfolio_exceptions` declared in the central settings registry with their seed defaults (both off by default), and `primer` registered as the seventh `UiBrand` design (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`; visual only, status colours never change). Additive, no new path.
     - 0.15.9660 (2026-12-13, migration 9660, mirror `db/sql/9660_pmo_settings_registry_keys.sql`): the PMO settings keys `pmo.settings` and `pmo.telecom_metrics` declared in the central settings registry with their complete seed defaults (every behaviour switch off by default), and the programme-consistency check in `pmo_project_save` made dynamic so project creation works before the programme tables land. Additive, no new path.
     - 0.15.10947 (2026-12-13, migration 10947, mirror `db/sql/10947_portfolio_insight_pack.sql`): the portfolio insight pack HTTP surface — `GET`/`PUT /settings/dashboard/portfolio-insight` (read `dashboard.view`, write `admin.settings` edit, reason, If-Match, audited), `GET /portfolio/insight` plus stakeholder-engagement, benchmark, capability-map, contractor-360, coverage-layer and lessons reads, and `POST /portfolio/insight/{kind}` (admin.settings edit, reason, audited, central notifications), over the existing database doors. The setting `portfolio.insight` stays off by default exactly as seeded; while off every data door answers 404 `not_found` and the web section does not mount or query. Additive; nothing changes until an admin enables it.
+    - 0.15.9619 (2026-12-11): Team chat as an external integration kind (migration 9619, mirror db/sql/9619_external_integrations_teams.sql). Additive, off by default. Settings > Security > Integrations: kind teams joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, team_name, notify_on, message_format; secret JSON envelope {webhook_url, security_token?} stored encrypted, never returned). POST /settings/integrations/external/teams/notify posts a MessageCard to the incoming-webhook URL; GET /settings/integrations/external/teams/messages lists the log; public POST /integrations/teams/webhook (HMAC, signed job teams_inbound). Table teams_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
     - 0.15.10930 (2026-12-12): five governance automations (migration 10930, mirror `db/sql/10930_governance_automations.sql`). Additive, all OFF by default. `GET /settings/automation-flows` gains `governance`; `PUT /settings/automation-flows/governance-settings` saves complete settings with reason/audit; `GET /settings/automation-flows/governance-preview` counts candidates and writes nothing. Daily automation job runs approval escalation/auto-approval, duplicate merge, data-quality repair, quarantine release and permission renewal under thresholds, journal, audit and central notifications.
     - 0.15.10460 (2026-12-12, package I engine unification): `GET /engines/catalogue` (`getEngineCatalogue`) — the ONE relations catalogue (`register_links`) through a permission-filtered read door (a link is listed only when the caller holds `view` on both registers' modules) plus the shared graph/document-slot/e-sign vocabularies; `POST /engines/graph/validate` (`validateDependencyGraph`) — the one dependency graph engine (FS/SS/FF/SF + lag, cycle path, topological order, critical path, bounded impact; at most 500 nodes / 2000 edges, 422 on shape errors). No table, grant, role, setting or permission key change; nothing writes.
     - 0.15.9658 (2026-12-13): the automation settings keys registered in the central registry (migration 9658, mirror `db/sql/9658_settings_registry_automation_keys.sql`). Additive, no new path. `automation.orchestration` (4297) and `automation.governance` (10930) are declared once with their complete seed defaults (every switch OFF), validation, global scope, Arabic/English editor labels, owner doors, the Automation flows screen and where-used consumers, so the completeness check stays empty after the main-in union with the settings registry (9639-9657). No default changes and admin-set values are untouched; notifications stay central through `notify_emit`.
@@ -169,6 +171,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.9649 (2026-12-11): PMO reports (migration 9649, mirror `db/sql/9649_pmo_reports.sql`). Additive. The metrics dictionary (8 seeded metrics, each with definition, formula, inputs and coverage ratio; a direct count matches its drill-down count), the portfolio aggregation over the shared report scope (region, as-of and row security applied before aggregation), three OData v4 datasets (`pmo_metrics`, `pmo_portfolio`, `pmo_report_runs`) over the BI feed gate and the `odata.datasets` allowlist seam, and scheduled reports (due schedules run when the owner opens them; an hourly unattended pass runs while the `pmo.reports` switch is on). New paths: `GET/PUT/DELETE /pmo-reports/metrics/{key}`, `GET /pmo-reports/metrics/{key}/value`, `GET /pmo-reports/metrics/{key}/drill`, `GET /pmo-reports/portfolio`, `GET/PUT /pmo-reports/settings`, `GET/PUT /pmo-reports/schedules`, `DELETE /pmo-reports/schedules/{id}`, `POST /pmo-reports/schedules/{id}/run`, `GET /pmo-reports/runs/{id}`. The three datasets are served by the existing BI OData door; no OData path is added here. New schemas PmoMetric, PmoMetricInputRef, PmoMetricInput, PmoDictionary, PmoMetricValue, PmoDrill, PmoPortfolio, PmoReportSettings, PmoReportSettingsInput, PmoReportSchedule, PmoReportScheduleInput, PmoReportRun. Report outputs only; no mail, no file, no export format. Spec `docs/specs/pmo-09-reports.md`. The dictionary and the full `pmo.reports` settings are administered at Settings > Data > PMO metrics; one value door (`pmo_metric_value_unified`) serves live-computable metrics live and stored-value metrics from the dictionary tables, naming `value_source` and answering unavailable as null with a reason; `PmoDictionary` gains `stored_items`, `source` and `value_door`, `PmoMetricValue` gains `value_source`, `status`, `unavailable_reason` and `ref_date`, and kind gains `derived`.
     - 0.15.8022 (2026-11-30): the rest of the default auto-fill rules (FINAL-S2; migration 8022, mirror `db/sql/8022_autofill_rule_seeds.sql`). Additive. The setting `registers.link_derive` (0.15.8020, first defaults in 0.15.8021) gains the remaining agreed rules, ON and editable in Settings: an extension booking starts with the engineer, the driver and the guard of the booking it continues (`car_dispatcher.parent_booking_id` -> `engineer_user_id`, `driver_user_id`, `guard_user_id`), a top-up advance starts with the custodian and the engineer of the advance it continues (`financial_advances.parent_advance_id` -> `custodian_user_id`, `engineer_user_id`), and an HLC record starts with the team of its order (`hlc.procurement_record_id` -> procurement `team_id` -> `team_id`). Three optional fields are added (`car_dispatcher.guard_user_id`, `financial_advances.engineer_user_id`, `hlc.team_id`); templates pick them up. Idempotent append: rules a site wrote or edited are kept. No route, table, grant, role or permission change.
     - 0.15.8021 (2026-11-30): the default auto-read rules (FINAL-R2; migration 8021, mirror `db/sql/8021_auto_read_rule_seeds.sql`). Additive. The setting `registers.link_derive` (0.15.8020) ships empty and now gets its default set: an invoice reads PO/WO No. and PR No. of its order (`order_po_wo_no`, `order_pr_no`), a warehouse document reads PO/WO No. and PR No. of its order, a quality point reads the Team of its order, and a dismantle reads the RN number of its closing return note (`closing_rn_ref` from the warehouse `doc_no`). gecol, hlc, car_dispatcher and financial_advances keep the SHOW derive rules (0.15.363, 0.15.1090) instead, so nothing is typed twice. `ON CONFLICT DO NOTHING`: a site that already wrote rules keeps them. No route, table, grant, role or permission change.
     - 0.15.8019 (2026-11-28): the link health panel (L3; migration 8019, mirror `db/sql/8019_link_health.sql`). Additive, read only. New `GET /registers/links/health` (`getRegisterLinkHealth`, System Admin, the database refuses anyone else with 403): per active declared link the records (`rows`), those with a value (`with_value`), the dangling ids (`orphan_rows`, same rule as 0.15.512), the records with no value (`empty_rows`) and up to 20 example records of each kind (`orphans`, `empties`). Nothing is changed by the call; a record is fixed through its own form. No table, grant, role or permission change.
@@ -1019,12 +1022,12 @@ paths:
       operationId: saveExternalIntegration
       summary: Enable and configure one external integration (reason, audited)
       description: |
-        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira` or `release` (404 `not_found`
-        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 500 characters; leaving it out keeps the
+        0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
+        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
         stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
       x-db-path: ext_integration_save
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams]}}
       requestBody:
         required: true
         content:
@@ -1138,6 +1141,74 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/teams/notify:
+    post:
+      tags: [settings]
+      operationId: teamsNotify
+      summary: Post a notification to the team channel now (reason, audited)
+      description: |
+        0.15.9619. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_type, title, reason]
+              properties:
+                event_type: {type: string, enum: [task_created, task_completed, task_overdue, record_submitted, record_approved, sla_breach, release_published]}
+                entity_type: {type: string, enum: [task, record, site, contractor, invoice, document]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                title: {type: string, minLength: 1, maxLength: 300}
+                text: {type: string, maxLength: 2000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Posted (or recorded failed).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/teams/messages:
+    get:
+      tags: [settings]
+      operationId: listTeamsMessages
+      summary: The team chat message log
+      description: |
+        0.15.9619. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The team chat messages.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/teams/webhook:
+    post:
+      tags: [integrations]
+      operationId: teamsWebhook
+      summary: Inbound team channel webhook (public, HMAC-signed)
+      description: |
+        0.15.9619. Public. The channel signs the raw body with the configured security token (`Authorization: HMAC <base64>`; 401 on a bad signature or when inbound is not configured).
+      security: []
+      parameters:
+      - {name: Authorization, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /scim/v2/Users:
     post:
       tags: [integrations]
@@ -25330,6 +25401,49 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/pmo-type:
+    get:
+      tags: [settings]
+      operationId: getPmoType
+      summary: The PMO type setting (PMO-13, decision PMO-D01)
+      description: |
+        PMO-13. The effective PMO type (`supportive`, `controlling`, `directive` or `strategic`) with its governance behavior
+        (approval_routing, compliance_mandatory, direct_management, decision_rights) and its source (`global` when the `pmo.type`
+        row exists, `default` when it does not — the default is `controlling`), plus the governance of all four types (`types`) for
+        the settings page that compares them, and whether the caller may switch it (`can_edit`). The type changes governance behavior
+        only and never the feature set. Needs `admin.settings` view (403 `action_forbidden`). Read only; nothing is stored.
+      responses:
+        '200':
+          description: The PMO type.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoTypeSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: savePmoType
+      summary: Switch the PMO type (PMO-13, decision PMO-D01)
+      description: |
+        PMO-13. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Switching
+        changes the governance behavior only; no feature or setting is touched, so nothing is lost. Field errors (422 `validation_failed`):
+        `invalid` (an unknown type), `required` (a missing or short reason). One audit row `pmo_type_update` with the type before and after
+        and the reason.
+      x-db-path: pmo_type_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoTypeSaveInput'}
+      responses:
+        '200':
+          description: The switched type.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoTypeSaveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/system-values/{group}:
     parameters:
     - {name: group, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{2,30}$'}}
@@ -38296,6 +38410,307 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /pmo-reports/metrics:
+    get:
+      tags: [reports]
+      operationId: getPmoMetrics
+      summary: The metrics dictionary (0.15.9649)
+      description: 0.15.9649. The metrics of the dictionary, each with its definition, formula, inputs and coverage inputs, with the dictionary version for If-Match. A signed-in user with the dashboard view right.
+      responses:
+        '200':
+          description: The dictionary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDictionary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-reports/metrics/{key}:
+    get:
+      tags: [reports]
+      operationId: getPmoMetric
+      summary: One metric of the dictionary (0.15.9649)
+      description: 0.15.9649. One metric with its definition, formula, inputs and coverage inputs. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      responses:
+        '200':
+          description: The metric.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoMetric'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [reports]
+      operationId: putPmoMetric
+      summary: Save one metric (0.15.9649)
+      description: 0.15.9649. Saves one metric of the dictionary (System Admin, reason, If-Match version, audited as pmo_metric_save). A save that changes nothing is 409.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoMetricInput'}
+      responses:
+        '200':
+          description: The dictionary after the save.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDictionary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [reports]
+      operationId: deletePmoMetric
+      summary: Delete one metric (0.15.9649)
+      description: 0.15.9649. Deletes one metric of the dictionary (System Admin, reason, If-Match version, audited as pmo_metric_delete). A metric used by a schedule is 409.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 500}}
+      responses:
+        '200':
+          description: The dictionary after the delete.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDictionary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-reports/metrics/{key}/value:
+    get:
+      tags: [reports]
+      operationId: getPmoReportMetricValue
+      summary: The value of one metric (0.15.9649)
+      description: 0.15.9649. The value of one metric for a region and an as-of date, with its formula, inputs, numerator, denominator and coverage ratio. A weighted indicator shows its formula, inputs and coverage ratio; a direct count matches its drill-down count. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: as_of, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The value.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportMetricValue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-reports/metrics/{key}/drill:
+    get:
+      tags: [reports]
+      operationId: getPmoMetricDrill
+      summary: The drill-down of one metric (0.15.9649)
+      description: 0.15.9649. The records behind one metric, under the same predicates as its value, so the count matches the value of a direct metric. Unknown key is 404.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: as_of, in: query, required: false, schema: {type: string, format: date}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: The drill-down.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoDrill'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-reports/portfolio:
+    get:
+      tags: [reports]
+      operationId: getPmoReportPortfolio
+      summary: The portfolio aggregation (0.15.9649)
+      description: 0.15.9649. One row per site in scope with progress and planned percentages, and the totals (site count, measured count, coverage ratio, progress, planned, ahead). The region, the as-of date and the row security of the caller are applied before aggregation.
+      parameters:
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: as_of, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The portfolio.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportPortfolio'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-reports/settings:
+    get:
+      tags: [reports]
+      operationId: getPmoReportSettings
+      summary: The PMO reports setting (0.15.9649)
+      description: 0.15.9649. The switch that lets schedules marked unattended run without their owner, the default window and the row cap. Every signed-in user.
+      responses:
+        '200':
+          description: The setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [reports]
+      operationId: putPmoReportSettings
+      summary: Save the PMO reports setting (0.15.9649)
+      description: 0.15.9649. Saves the switch, the default window and the row cap (System Admin, reason, If-Match version, audited as pmo_reports_update). A save that changes nothing is 409.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoReportSettingsInput'}
+      responses:
+        '200':
+          description: The setting after the save.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-reports/schedules:
+    get:
+      tags: [reports]
+      operationId: getPmoReportSchedules
+      summary: The caller's report schedules (0.15.9649)
+      description: 0.15.9649. The caller's own schedules. Opening the schedules also runs the caller's due schedules in that same request.
+      responses:
+        '200':
+          description: The schedules.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/PmoReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [reports]
+      operationId: putPmoReportSchedule
+      summary: Save a report schedule (0.15.9649)
+      description: 0.15.9649. Saves one of the caller's own schedules (at most 20 per owner; the dashboard view right and the enabled + scheduled_enabled switches are required). A schedule names one report, at most 20 active metrics, at most one region inside the caller's regions, an optional from/to window, and at most 20 recipients restricted to report readers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoReportScheduleInput'}
+      responses:
+        '200':
+          description: The schedules after the save.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/PmoReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-reports/schedules/{id}:
+    delete:
+      tags: [reports]
+      operationId: deletePmoReportSchedule
+      summary: Delete a report schedule (0.15.9649)
+      description: 0.15.9649. Deletes one of the caller's own schedules. Another person's schedule is 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The schedules after the delete.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/PmoReportSchedule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-reports/schedules/{id}/run:
+    post:
+      tags: [reports]
+      operationId: runPmoReportSchedule
+      summary: Run a report schedule now (0.15.9649)
+      description: 0.15.9649. Runs one of the caller's own schedules now, as the owner, and records the run (the dashboard view right and the enabled + scheduled_enabled switches are required). A replay of the same due instant returns the run that is already there.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-reports/runs:
+    get:
+      tags: [reports]
+      operationId: getPmoReportRuns
+      summary: The report runs (0.15.9649)
+      description: 0.15.9649. The runs of the caller's own schedules, newest first; a System Admin sees all.
+      responses:
+        '200':
+          description: The runs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/PmoReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-reports/runs/{id}:
+    get:
+      tags: [reports]
+      operationId: getPmoReportRun
+      summary: One report run (0.15.9649)
+      description: 0.15.9649. One run of the caller's own schedules, with the computed snapshot. Another person's run is 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     cookieAuth:
@@ -46814,6 +47229,231 @@ components:
         updated_by: {type: [object, 'null'], additionalProperties: true}
         version: {type: integer}
         can_edit: {type: boolean}
+    PmoMetric:
+      type: object
+      required: [key, title_en, title_ar, definition_en, definition_ar, kind, formula, inputs, source, drill, unit, active]
+      properties:
+        key: {type: string}
+        title_en: {type: string}
+        title_ar: {type: string}
+        definition_en: {type: string}
+        definition_ar: {type: string}
+        kind: {type: string, enum: [direct, weighted, derived]}
+        formula: {type: string}
+        inputs:
+          type: array
+          items: {$ref: '#/components/schemas/PmoMetricInputRef'}
+        source: {type: string, enum: [sites, dash_project_status, dictionary]}
+        drill: {type: string, enum: [sites, values, none]}
+        unit: {type: string}
+        active: {type: boolean}
+    PmoMetricInputRef:
+      type: object
+      required: [name, source]
+      properties:
+        name: {type: string}
+        source: {type: string, enum: [sites, dash_project_status, dictionary]}
+    PmoMetricInput:
+      type: object
+      required: [title_en, title_ar, definition_en, definition_ar, kind, formula, inputs, source, drill, unit, active, reason]
+      properties:
+        title_en: {type: string, maxLength: 120}
+        title_ar: {type: string, maxLength: 120}
+        definition_en: {type: string, maxLength: 1000}
+        definition_ar: {type: string, maxLength: 1000}
+        kind: {type: string, enum: [direct, weighted, derived]}
+        formula: {type: string, maxLength: 500}
+        inputs:
+          type: array
+          items: {$ref: '#/components/schemas/PmoMetricInputRef'}
+        source: {type: string, enum: [sites, dash_project_status, dictionary]}
+        drill: {type: string, enum: [sites, values, none]}
+        unit: {type: string, maxLength: 20}
+        active: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    PmoDictionary:
+      type: object
+      required: [items, version]
+      properties:
+        items:
+          type: array
+          description: The reportable (live-computable) subset.
+          items: {$ref: '#/components/schemas/PmoMetric'}
+        stored_items:
+          type: array
+          description: Stored-value definitions from the dictionary tables (the single source when present).
+          items: {$ref: '#/components/schemas/PmoMetric'}
+        source: {type: string, enum: [dictionary_tables, setting]}
+        value_door: {type: string}
+        can_edit: {type: boolean}
+        version: {type: integer}
+    PmoReportMetricValue:
+      type: object
+      required: [key, kind, value, numerator, denominator, coverage_ratio, formula, inputs, unit, as_of, drill_count]
+      properties:
+        key: {type: string}
+        kind: {type: string, enum: [direct, weighted, derived]}
+        value: {type: [number, 'null']}
+        numerator: {type: [number, 'null']}
+        denominator: {type: [number, 'null']}
+        coverage_ratio: {type: [number, 'null']}
+        formula: {type: string}
+        inputs:
+          type: array
+          items: {$ref: '#/components/schemas/PmoMetricInputRef'}
+        unit: {type: string}
+        as_of: {type: string, format: date}
+        drill_count: {type: integer}
+        value_source: {type: string, enum: [live_compute, stored]}
+        status: {type: string, enum: [available, unavailable]}
+        unavailable_reason: {type: [string, 'null']}
+        ref_date: {type: [string, 'null'], format: date}
+    PmoDrill:
+      type: object
+      required: [key, count, rows]
+      properties:
+        key: {type: string}
+        count: {type: integer}
+        rows:
+          type: array
+          items: {type: object, additionalProperties: true}
+    PmoReportPortfolio:
+      type: object
+      required: [as_of, region_id, site_count, measured_count, coverage_ratio, progress_pct, planned_pct, ahead_pct, sites]
+      properties:
+        as_of: {type: string, format: date}
+        region_id: {type: [integer, 'null']}
+        site_count: {type: integer}
+        measured_count: {type: integer}
+        coverage_ratio: {type: [number, 'null']}
+        progress_pct: {type: [number, 'null']}
+        planned_pct: {type: [number, 'null']}
+        ahead_pct: {type: [number, 'null']}
+        truncated: {type: boolean}
+        max_rows: {type: integer}
+        sites:
+          type: array
+          items:
+            type: object
+            required: [site_id, site_code, site_name, region_id, progress_pct, planned_pct, measured]
+            properties:
+              site_id: {type: string, format: uuid}
+              site_code: {type: string}
+              site_name: {type: string}
+              site_name_ar: {type: [string, 'null']}
+              region_id: {type: integer}
+              project_phase: {type: [string, 'null']}
+              progress_pct: {type: [number, 'null']}
+              planned_pct: {type: [number, 'null']}
+              measured: {type: boolean}
+    PmoReportSettings:
+      type: object
+      required: [unattended, default_window_days, max_rows, version]
+      properties:
+        enabled: {type: boolean}
+        odata_enabled: {type: boolean}
+        scheduled_enabled: {type: boolean}
+        notify_on_run: {type: boolean}
+        notify_on_failure: {type: boolean}
+        drill_limit: {type: integer, minimum: 1, maximum: 500}
+        max_schedules_per_owner: {type: integer, minimum: 1, maximum: 100}
+        run_retention_days: {type: integer, minimum: 30, maximum: 3650}
+        unattended: {type: boolean}
+        default_window_days: {type: integer}
+        max_rows: {type: integer}
+        version: {type: integer}
+    PmoReportSettingsInput:
+      type: object
+      required: [unattended, default_window_days, max_rows, reason]
+      properties:
+        enabled: {type: boolean}
+        odata_enabled: {type: boolean}
+        scheduled_enabled: {type: boolean}
+        notify_on_run: {type: boolean}
+        notify_on_failure: {type: boolean}
+        drill_limit: {type: integer, minimum: 1, maximum: 500}
+        max_schedules_per_owner: {type: integer, minimum: 1, maximum: 100}
+        run_retention_days: {type: integer, minimum: 30, maximum: 3650}
+        unattended: {type: boolean}
+        default_window_days: {type: integer, minimum: 1, maximum: 365}
+        max_rows: {type: integer, minimum: 1, maximum: 1000}
+        reason: {type: string, minLength: 3, maxLength: 500}
+    PmoReportSchedule:
+      type: object
+      required: [id, name, cadence, spec, enabled, unattended, created_at, due, next_due_at, last_run_id, last_error]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        cadence: {type: string, enum: [daily, weekly, monthly]}
+        weekday: {type: integer, minimum: 0, maximum: 6}
+        day_of_month: {type: integer, minimum: 1, maximum: 28}
+        spec:
+          type: object
+          properties:
+            report_key: {type: string, enum: [portfolio]}
+            metrics:
+              type: array
+              items: {type: string}
+            regions:
+              type: array
+              items: {type: integer, minimum: 1, maximum: 99}
+            from: {type: string, format: date}
+            to: {type: string, format: date}
+            recipients:
+              type: array
+              maxItems: 20
+              description: Report readers only (users with the dashboard view right).
+              items: {type: string, format: uuid}
+        enabled: {type: boolean}
+        unattended: {type: boolean}
+        created_at: {type: string, format: date-time}
+        due: {type: boolean}
+        next_due_at: {type: string, format: date-time}
+        last_run_id: {type: [string, 'null'], format: uuid}
+        last_error: {type: [string, 'null']}
+    PmoReportScheduleInput:
+      type: object
+      required: [name, cadence]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, maxLength: 80}
+        cadence: {type: string, enum: [daily, weekly, monthly]}
+        weekday: {type: integer, minimum: 0, maximum: 6}
+        day_of_month: {type: integer, minimum: 1, maximum: 28}
+        spec:
+          type: object
+          properties:
+            report_key: {type: string, enum: [portfolio]}
+            metrics:
+              type: array
+              items: {type: string}
+            regions:
+              type: array
+              items: {type: integer, minimum: 1, maximum: 99}
+            from: {type: string, format: date}
+            to: {type: string, format: date}
+            recipients:
+              type: array
+              maxItems: 20
+              description: Report readers only (users with the dashboard view right).
+              items: {type: string, format: uuid}
+        enabled: {type: boolean}
+        unattended: {type: boolean}
+    PmoReportRun:
+      type: object
+      required: [id, schedule_id, owner_id, report_key, scope, status, result, error, idempotency_key, started_at, finished_at]
+      properties:
+        id: {type: string, format: uuid}
+        schedule_id: {type: [string, 'null'], format: uuid}
+        owner_id: {type: string, format: uuid}
+        report_key: {type: string}
+        scope: {type: object, additionalProperties: true}
+        status: {type: string, enum: [running, succeeded, failed]}
+        result: {type: [object, 'null'], additionalProperties: true}
+        error: {type: [string, 'null']}
+        idempotency_key: {type: string}
+        started_at: {type: string, format: date-time}
+        finished_at: {type: [string, 'null'], format: date-time}
     ContractorPerformanceRow:
       type: object
       required: [party_id, name, type, delay_days, issues_total, issues_open, snags, quality, orders, contract, level]
@@ -53872,6 +54512,113 @@ components:
         key: {type: string}
         scope: {type: string, enum: [system, global, project, user, device]}
         deleted: {type: boolean}
+    PmoType:
+      description: 'PMO-13 (decision PMO-D01). The PMO type: supportive, controlling, directive or strategic.'
+      type: string
+      enum: [supportive, controlling, directive, strategic]
+    PmoGovernance:
+      description: 'PMO-13 (decision PMO-D01). The governance behavior of one PMO type; gates_features and gates_settings are always false.'
+      type: object
+      required: [type, approval_routing, compliance_mandatory, direct_management, decision_rights, gates_features, gates_settings]
+      properties:
+        type: {$ref: '#/components/schemas/PmoType'}
+        approval_routing: {type: string, enum: [project, pmo_approval, pmo_decides, portfolio_board]}
+        compliance_mandatory: {type: boolean}
+        direct_management: {type: boolean}
+        decision_rights: {type: string, enum: [project, pmo, portfolio_board]}
+        gates_features: {type: boolean, const: false}
+        gates_settings: {type: boolean, const: false}
+    PmoTypeSetting:
+      description: 'PMO-13 (decision PMO-D01). The effective PMO type with its governance, its source and the governance of all four types.'
+      type: object
+      required: [type, governance, source, types, can_edit, governance_limits]
+      properties:
+        type: {$ref: '#/components/schemas/PmoType'}
+        governance: {$ref: '#/components/schemas/PmoGovernance'}
+        source: {type: string, enum: [global, default]}
+        types:
+          type: array
+          items: {$ref: '#/components/schemas/PmoGovernance'}
+        can_edit: {type: boolean}
+        governance_limits: {$ref: '#/components/schemas/PmoGovernanceLimits'}
+        behavior:
+          description: 'Behavioral PMO type (P0 point 7): the approver role this type routes to, the bilingual financial delegation matrix (role, limit, types it approves for), and the mandatory-compliance state. Doors: pmo_can_approve, pmo_compliance_check/require, pmo_delegation_matrix; the type and the governance limits save atomically through pmo_type_save_all.'
+          type: object
+          required: [type, governance, approver_role, delegation_matrix, compliance]
+          properties:
+            type: {$ref: '#/components/schemas/PmoType'}
+            governance: {$ref: '#/components/schemas/PmoGovernance'}
+            approver_role: {type: string, enum: [project_manager, programme_manager, pmo, portfolio_board]}
+            delegation_matrix: {type: object}
+            compliance: {type: object}
+    PmoGovernanceLimits:
+      description: 'Architecture P5. Financial delegation bands, management-by-exception tolerances and risk appetite/reserve. Every enforcement switch is OFF by default; while OFF the check doors (pmo_delegation_check, pmo_tolerance_check, pmo_risk_check) answer enforced=false.'
+      type: object
+      required: [version, enabled, financial_delegation, tolerances, risk]
+      properties:
+        version: {type: integer, minimum: 0}
+        enabled: {type: boolean, description: 'Master enforcement switch. OFF by default.'}
+        financial_delegation:
+          type: object
+          required: [enabled, currency, bands, require_second_approver_above]
+          properties:
+            enabled: {type: boolean}
+            currency: {type: string, pattern: '^[A-Z]{3}$'}
+            bands:
+              type: object
+              required: [project_manager, programme_manager, pmo, portfolio_board]
+              properties:
+                project_manager: {type: number, minimum: 0}
+                programme_manager: {type: number, minimum: 0}
+                pmo: {type: number, minimum: 0}
+                portfolio_board: {type: number, minimum: 0}
+            require_second_approver_above: {type: [number, 'null'], minimum: 0}
+        tolerances:
+          type: object
+          required: [enabled, cost_pct, schedule_days, scope_pct, benefit_pct, escalate_to]
+          properties:
+            enabled: {type: boolean}
+            cost_pct: {type: number, minimum: 0, maximum: 1000}
+            schedule_days: {type: number, minimum: 0, maximum: 3650}
+            scope_pct: {type: number, minimum: 0, maximum: 1000}
+            benefit_pct: {type: number, minimum: 0, maximum: 1000}
+            escalate_to: {type: string, enum: [programme_manager, pmo, portfolio_board]}
+        risk:
+          type: object
+          required: [enabled, appetite, max_single_exposure, reserve_pct, reserve_release_requires]
+          properties:
+            enabled: {type: boolean}
+            appetite: {type: string, enum: [low, moderate, high]}
+            max_single_exposure: {type: number, minimum: 0}
+            reserve_pct: {type: number, minimum: 0, maximum: 100}
+            reserve_release_requires: {type: string, enum: [programme_manager, pmo, portfolio_board]}
+        compliance:
+          description: 'Mandatory compliance checklist (P0 point 7). OFF by default; while enabled, every required check must be present and passed in controlling/directive/strategic (supportive is advisory).'
+          type: object
+          required: [enabled, required_checks]
+          properties:
+            enabled: {type: boolean}
+            required_checks:
+              type: array
+              maxItems: 50
+              items: {type: string, pattern: '^[a-z][a-z0-9_]{1,60}$'}
+    PmoTypeSaveInput:
+      type: object
+      required: [reason, type]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        type: {$ref: '#/components/schemas/PmoType'}
+        governance_limits: {$ref: '#/components/schemas/PmoGovernanceLimits'}
+    PmoTypeSaveResult:
+      type: object
+      required: [type, governance, previous_type, source]
+      properties:
+        type: {$ref: '#/components/schemas/PmoType'}
+        governance: {$ref: '#/components/schemas/PmoGovernance'}
+        previous_type: {$ref: '#/components/schemas/PmoType'}
+        source: {type: string, enum: [global]}
+        governance_limits: {$ref: '#/components/schemas/PmoGovernanceLimits'}
     SystemValuesInput:
       type: object
       required: [values]
