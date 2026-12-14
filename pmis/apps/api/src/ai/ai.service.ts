@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { ProblemException } from "../common/problem";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
@@ -35,6 +35,22 @@ const configBody = z.object({
   keep_text: z.boolean(),
   redact: z.array(z.string().min(1).max(100)).max(50),
   retention_days: z.number().int().min(7).max(3650),
+  memory: z.object({
+    session_ttl_hours: z.number().int().min(1).max(720),
+    max_turns: z.number().int().min(1).max(50),
+    max_sessions: z.number().int().min(1).max(100),
+    context_turns: z.number().int().min(0).max(50),
+    context_chars: z.number().int().min(0).max(60000),
+    emergency_stop: z.boolean(),
+  }).strict().optional(),
+}).strict();
+// The state document carries read-only fields (usage, enabled, has_key, version, can_edit, updated_*); a client may
+// round-trip the whole state back, so they are accepted here and stripped before the config door - never stored.
+const putBody = configBody.extend({
+  reason: z.string().trim().min(3).max(1000),
+  usage: z.unknown().optional(), enabled: z.unknown().optional(), has_key: z.unknown().optional(),
+  version: z.unknown().optional(), can_edit: z.unknown().optional(),
+  updated_at: z.unknown().optional(), updated_by: z.unknown().optional(),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 /** 9735: the semantic settings door (sources each off on their own, chunking knobs); saved through admin_set_ai_semantic. */
@@ -86,7 +102,10 @@ export class AiService {
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<AiState> {
-    const { reason, ...body } = parse(putBody, raw);
+    const parsed = parse(putBody, raw);
+    const { reason, ...rest } = parsed;
+    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined };
+    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by'] as const) delete body[k];
     await this.access.requireAdmin("ai", "edit");
     for (const kind of ["local", "external"] as const) {
       const p = body.providers[kind];

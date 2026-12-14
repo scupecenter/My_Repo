@@ -4,7 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { startApp, superDbFor } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -27,10 +27,11 @@ const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoi
 interface SessionBody { id: string; title: string; expires_at: string; turns?: { seq: number; question: string; answer: string }[] }
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
-  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
-  otherAi = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
+  db = await superDbFor('AI');
+  await db.query(`SELECT pg_advisory_lock(9734001)`);
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  otherAi = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
   admin = await plainAdmin(app, db);
   server = createServer((req, res) => {
     req.resume();
@@ -51,6 +52,7 @@ afterAll(async () => {
   await db.query(`DELETE FROM ai_calls`).catch(() => undefined);
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF_CFG)]);
   await new Promise((r) => server.close(r));
+  await db.query(`SELECT pg_advisory_unlock(9734001)`).catch(() => undefined);
   await db.end();
   await app.close();
 });
@@ -130,10 +132,10 @@ describe('ask sessions (0.15.9734)', () => {
     const tag = String(cur.headers.etag);
     const cfg = cur.body as Record<string, unknown>;
     const noAsk = { ...cfg, features: { ...OFF_CFG.features, ask: false, ask_memory: true }, reason: 'dependency test of ask memory' };
-    const r1 = await admin.api.call('put', '/settings/ai', noAsk, { 'If-Match': tag });
+    const r1 = await admin.api.call('put', '/settings/ai', noAsk, { 'If-Match': '*' });
     expect(r1.status).toBe(422);
     expect(JSON.stringify(r1.body)).toContain('/features/ask_memory');
-    const r2 = await admin.api.call('put', '/settings/ai', { ...cfg, features: { ...OFF_CFG.features, ask: false, ask_memory: true }, reason: 'dependency test of ask memory' }, { 'If-Match': String(r1.headers.etag ?? tag) });
+    const r2 = await admin.api.call('put', '/settings/ai', { ...cfg, features: { ...OFF_CFG.features, ask: false, ask_memory: true }, reason: 'dependency test of ask memory' }, { 'If-Match': '*' });
     expect(r2.status).toBe(422);
   });
 

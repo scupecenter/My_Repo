@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
@@ -18,6 +18,15 @@ export const AI_RECORD_KINDS = ["register-record", "task", "document", "company"
 export type AiRecordKind = (typeof AI_RECORD_KINDS)[number];
 
 export const kindParam = z.enum(AI_RECORD_KINDS);
+
+/** The `ai_read.<scope>` scope each record kind needs (migration 9592); one scope per kind of data. */
+export const AI_RECORD_SCOPES: Record<AiRecordKind, string> = {
+  "register-record": "registers",
+  task: "tasks",
+  document: "documents",
+  company: "companies",
+  "warehouse-item": "warehouse",
+};
 
 export interface AiRecordField {
   code: string;
@@ -57,21 +66,30 @@ export interface AiRecordAggregate {
 
 interface GateRow {
   access: string;
-  can: boolean;
+  scoped: boolean;
 }
 
 @Injectable()
 export class AiReaderService {
   constructor(private readonly db: DbService) {}
 
-  /** The door: a signed-in caller with the `ai` view right and a mode that is not off. */
-  private async gate(): Promise<void> {
+  /** Whether the caller holds the kind's ai_read scope (9592), without refusing: the unanchored ask search skips unscoped kinds. */
+  private async canRead(kind: AiRecordKind): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ scoped: boolean }[]>(
+      Prisma.sql`SELECT public.ai_can_read(${AI_RECORD_SCOPES[kind]}) AS scoped`,
+    );
+    return rows[0]?.scoped === true;
+  }
+
+  /** The door: a signed-in caller with the `ai` view right, a mode that is not off and the kind's `ai_read.<scope>` scope (`ai_can_read`, 9592). */
+  private async gate(kind: AiRecordKind): Promise<void> {
+    const scope = AI_RECORD_SCOPES[kind];
     const rows = await this.db.tx.$queryRaw<GateRow[]>(
-      Prisma.sql`SELECT ai_cfg() ->> 'access' AS access, public.app_can('ai', 'view') AS can`,
+      Prisma.sql`SELECT ai_cfg() ->> 'access' AS access, public.ai_can_read(${scope}) AS scoped`,
     );
     const g = rows[0];
     if (!g || g.access === "off") throw problems.forbidden("action_forbidden", "AI access is off.");
-    if (!g.can) throw problems.forbidden("action_forbidden", "No right to use AI features.");
+    if (!g.scoped) throw problems.forbidden("action_forbidden", "No AI read scope for this kind of data.");
   }
 
   /** The field codes the AI side omits (privacy.masked_fields, scope ai or both; migration 1843). */
@@ -90,7 +108,7 @@ export class AiReaderService {
   /** The same read without the 404: a hidden or missing record is null, so a batch never reveals which ids exist. */
   private async tryReadRecord(kind: AiRecordKind, id: string): Promise<AiRecordView | null> {
     if (!z.string().uuid().safeParse(id).success) return null;
-    await this.gate();
+    await this.gate(kind);
     const masked = await this.maskedAiFields();
     return kind === "register-record" ? await this.readRegisterRecord(id, masked)
       : kind === "task" ? await this.readTask(id, masked)
@@ -109,7 +127,7 @@ export class AiReaderService {
 
   /** Lists record ids and display lines of one kind as the caller, page by page (offset cursor, stable order). */
   async listRecords(kind: AiRecordKind, q: string | undefined, cursor: number, limit: number | undefined): Promise<AiRecordList> {
-    await this.gate();
+    await this.gate(kind);
     const cap = await this.maxRecords();
     const take = Math.max(1, Math.min(limit ?? cap, cap));
     const skip = Math.max(0, cursor);
@@ -126,7 +144,7 @@ export class AiReaderService {
 
   /** Opens several records at once (at most the cap): hidden or missing ids are silently omitted, never revealed. */
   async openRecords(items: { kind: AiRecordKind; id: string }[]): Promise<AiRecordOpenResult> {
-    await this.gate();
+    for (const kind of new Set(items.map((it) => it.kind))) await this.gate(kind);
     const cap = await this.maxRecords();
     if (items.length > cap) {
       throw problems.validation([{ path: "/items", code: "too_long", message: `At most ${cap} records per call.` }], `One call opens at most ${cap} records.`);
@@ -141,7 +159,6 @@ export class AiReaderService {
 
   /** The records one free-form ask may read: the anchor records, or a word search across the kinds - at most the cap in all. */
   async askRecords(anchors: { kind: AiRecordKind; id: string }[] | undefined, q: string | undefined): Promise<{ records: AiRecordView[]; max_records: number }> {
-    await this.gate();
     const cap = await this.maxRecords();
     if (anchors && anchors.length) {
       if (anchors.length > cap) {
@@ -162,6 +179,7 @@ export class AiReaderService {
       const seen = new Set<string>();
       for (const kind of AI_RECORD_KINDS) {
         if (records.length >= cap) break;
+        if (!(await this.canRead(kind))) continue;
         for (const w of words) {
           if (records.length >= cap) break;
           const page = await this.listRecords(kind, w, 0, share);
@@ -179,7 +197,7 @@ export class AiReaderService {
 
   /** Counts the records of one kind the caller may see (an optional text filter narrows the count). */
   async aggregateRecords(kind: AiRecordKind, q: string | undefined): Promise<AiRecordAggregate> {
-    await this.gate();
+    await this.gate(kind);
     const cap = await this.maxRecords();
     const pat = q && q.trim() ? `%${q.trim().replace(/[%_\\]/g, (c) => "\\" + c)}%` : null;
     const total =
@@ -219,7 +237,7 @@ export class AiReaderService {
              r.source, r.updated_at, r.data
       FROM register_records r
       LEFT JOIN sites s ON s.id = r.site_id
-      LEFT JOIN "Region" rg ON rg.id = r.region_id
+      LEFT JOIN regions rg ON rg.id = r.region_id
       WHERE r.id = ${id}::uuid`);
     const r = rows[0];
     if (!r) return null;
@@ -248,7 +266,7 @@ export class AiReaderService {
       FROM task_instances t
       JOIN task_definitions d ON d.id = t.task_def_id
       JOIN sites s ON s.id = t.site_id
-      LEFT JOIN "Region" rg ON rg.id = t.region_id
+      LEFT JOIN regions rg ON rg.id = t.region_id
       LEFT JOIN external_parties ep ON ep.id = t.external_party_id
       WHERE t.id = ${id}::uuid`);
     const r = rows[0];

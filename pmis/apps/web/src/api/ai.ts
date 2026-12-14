@@ -36,7 +36,7 @@ export const useAiSummarize = () => useMutation<AiAnswer, ApiError, { site_id: s
 });
 
 /** POST /ai/search (natural-language site search: the model maps the question to a closed filter; the API applies it as the caller and cites a sample). */
-export interface AiSearchAnswer extends AiAnswer { filter: { overall_status: string | null; region_id: number | null; overdue: true | null; q: string | null }; total: number }
+interface AiSearchAnswer extends AiAnswer { filter: { overall_status: string | null; region_id: number | null; overdue: true | null; q: string | null }; total: number }
 export const useAiSearch = () => useMutation<AiSearchAnswer, ApiError, { question: string }>({
   mutationFn: (body) => api.post('/ai/search', { body }),
 });
@@ -90,7 +90,7 @@ export const useSetAiSemantic = () => {
 /** Contract 0.15.9734 (migration 9734): ask memory - short multi-turn sessions for the free-form ask. A session belongs to
  *  its owner alone, lives 24 hours from its last turn (the daily sweep and any data reset wipe it) and needs the
  *  ask_memory feature switch (default off) next to ask. */
-export interface AiAskSessionSummary { id: string; title: string; created_at: string; updated_at: string; expires_at: string }
+export interface AiAskSessionSummary { id: string; title: string; created_at: string; updated_at: string; expires_at: string; state?: Record<string, unknown> }
 export interface AiAskTurn { seq: number; question: string; answer: string; sources: AiSource[]; created_at: string }
 export interface AiAskSession extends AiAskSessionSummary { turns: AiAskTurn[] }
 export const useAiAskSessions = (enabled: boolean) => useQuery({

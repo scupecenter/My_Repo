@@ -1,13 +1,13 @@
 # STATUS
 
-Generated from the master list on 2026-12-09 (14:24 EET export). One row per item: current status and the pull requests carrying it. 7401 items.
+Dated repository snapshot. Baseline: 7,401 master-list entries exported on 2026-12-09 at 14:24 EET. The table retains one separate repository-only entry and includes targeted corrections verified on 2026-12-10; it is not a fresh export or a live completion report.
 
 | Item | Status | PR |
 |---|---|---|
 | A1-18 | Carried by open PR | #2976 #3006 open |
 | A1-19 | Duplicate (see canonical row) |  |
 | A11Y-FIX-2617 | Carried by open PR | #2617 open |
-| ACCESS-SCREENS-GAPS | Carried by open PR | #2611 open |
+| ACCESS-SCREENS-GAPS | Carrier merged; item not reassessed | #2611 merged |
 | AGR-CHART-ENTRANCE-ANIM | Carried by open PR | #1905 #2903 open |
 | AGR-DOCS-REMOVE-PILOT | Done |  |
 | AGR-FROZEN-COLS-SITEHUB | Carried by open PR | #2905 open |
@@ -54,7 +54,7 @@ Generated from the master list on 2026-12-09 (14:24 EET export). One row per ite
 | AH71-G-B24 | Done |  |
 | AH71-G-B25 | Carried by open PR | #3066 #3068 open |
 | AH71-G-B26 | Carried by open PR | #3068 #3066 open |
-| AH71-G-C1 | Carried by open PR | #3043 open |
+| AH71-G-C1 | Carrier merged; item not reassessed | #3043 merged |
 | AH71-G-C10 | Carried by open PR | #3095 #3175 #3184 open |
 | AH71-G-C11 | Carried by open PR | #3052 open |
 | AH71-G-C12 | Carried by open PR | #3069 open |
@@ -161,7 +161,7 @@ Generated from the master list on 2026-12-09 (14:24 EET export). One row per ite
 | AUTO-FREEZE-MONTHEND | Carried by open PR | #1648 open |
 | AUTO-G1 | Carried by open PR | #2939 open |
 | AUTO-G1-CONSOLIDATED | Carried by open PR | #3633 open |
-| AUTO-G10 | Carried by open PR | #3155 open |
+| AUTO-G10 | Carrier merged; item not reassessed | #3155 merged |
 | AUTO-G11 | Carried by open PR | #3157 open |
 | AUTO-G12 | Carried by open PR | #3160 open |
 | AUTO-G13 | Dropped (recorded) |  |
@@ -180,7 +180,7 @@ Generated from the master list on 2026-12-09 (14:24 EET export). One row per ite
 | AUTO-GEN-ON-APPROVAL | Carried by open PR | #3154 open |
 | AUTO-MATRIX-HOLDERS-8REG | Carried by open PR | #3167 open |
 | AUTO-ONPICKED-3019 | Carried by open PR | #3172 #3019 open |
-| AUTO-SLA-HOURLY | Carried by open PR | #3150 open |
+| AUTO-SLA-HOURLY | Carrier merged; item not reassessed | #3150 merged |
 | AUTO-TASK-SOURCES-SEEDS-4REG | Carried by open PR | #3160 open |
 | AUTO-TRIG-BACKBONE | Carried by open PR | #1272 #2172 #1249 open |
 | BACKUP-RB3113-V1 | Carried by open PR |  |
@@ -446,7 +446,7 @@ Generated from the master list on 2026-12-09 (14:24 EET export). One row per ite
 | DB-Y | In progress |  |
 | DE-BATCH-2 | Carried by open PR | #1342 #1343 #1345 #1346 open |
 | DECISION-2668-VS-3359 | Done |  |
-| DEFECT-2758-DIRTY-GUARD | Carried by open PR | #3373 open |
+| DEFECT-2758-DIRTY-GUARD | Carrier merged; item not reassessed | #3373 merged |
 | DEFECT-3253-INBOX-COMPILE | In progress |  |
 | DEFECT-9402-EXPIRE-GATE | Done |  |
 | DEFECT-LOADING-POLISH-MARKERS | In progress |  |
@@ -1437,7 +1437,7 @@ Generated from the master list on 2026-12-09 (14:24 EET export). One row per ite
 | INT-EXEC-PR-A | In progress |  |
 | INT-EXEC-PR-B | In progress |  |
 | INVITE-EXPIRY-2826 | Carried by open PR | #2826 open |
-| ITEM-NO-HARD-CAPS | In progress |  |
+| ITEM-NO-HARD-CAPS | Partial: site-count change on main; broader volume limits open | #3789 merged; #3783 open |
 | K5-COMPANY-SCORE | Done |  |
 | KEYBOARD-ALT-1923 | Carried by open PR | #2637 #1923 open |
 | KEYBOARD-PLAN-PIN | Carried by open PR | #2637 open |
@@ -1477,7 +1477,7 @@ Generated from the master list on 2026-12-09 (14:24 EET export). One row per ite
 | LNK-24 | Carried by open PR | #2064 open |
 | LNK-25 | Carried by open PR | #2074 open |
 | LNK-26 | Carried by open PR | #2099 open |
-| LNK-27 | Carried by open PR | #2094 open |
+| LNK-27 | Carrier merged; item not reassessed | #2094 merged |
 | LNK-28 | Carried by open PR | #2084 open |
 | LNK-28-CRIT | Carried by open PR | #2976 open |
 | LNK-29 | Carried by open PR | #2081 open |
@@ -1574,7 +1574,7 @@ Generated from the master list on 2026-12-09 (14:24 EET export). One row per ite
 | MAPS-GOOGLE-PROVIDER | Carried by open PR | #3453 open |
 | MF-1207 | Carried by open PR | #2301 #2351 open |
 | MF-1207-HELD-TOKENS | Duplicate (see canonical row) |  |
-| MF-1404 | Carried by open PR | #2300 open |
+| MF-1404 | Carrier merged; item not reassessed | #2300 merged |
 | MF-1417 | Carried by open PR | #2298 #2805 open |
 | MF-1440-1442 | Carried by open PR | #1440 #1441 #1442 #2309 open |
 | MF-1444-1448 | Carried by open PR | #2308 open |

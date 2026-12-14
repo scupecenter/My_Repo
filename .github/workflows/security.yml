@@ -51,9 +51,12 @@ jobs:
       - name: Scan the pull request commits
         if: github.event_name == 'pull_request'
         run: gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1 --log-opts="HEAD^1..HEAD"
+      # HEAD only: without --log-opts gitleaks scans every fetched ref (--all), so a
+      # finding on an unmerged branch fails the main/weekly scan even when the main
+      # tree and history are clean. Pull request commits are scanned above, before merge.
       - name: Scan the full git history
         if: github.event_name != 'pull_request'
-        run: gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1
+        run: gitleaks detect --source . --config .gitleaks.toml --redact --verbose --exit-code 1 --log-opts="HEAD"
 
   sast:
     name: SAST (semgrep)
@@ -87,7 +90,7 @@ jobs:
           fail-build: true
           severity-cutoff: high
           output-format: table
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
         with:
           node-version: '24'
           cache: npm

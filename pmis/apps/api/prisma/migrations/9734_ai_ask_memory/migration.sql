@@ -30,6 +30,7 @@ CREATE TABLE public.ai_ask_sessions (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL DEFAULT (now() + interval '24 hours'),
+  state jsonb NOT NULL DEFAULT '{}'::jsonb,
   CONSTRAINT ai_ask_sessions_expiry CHECK (expires_at > created_at)
 );
 CREATE INDEX ai_ask_sessions_owner_idx ON public.ai_ask_sessions (user_id, expires_at);
@@ -67,22 +68,24 @@ BEGIN
   IF NOT coalesce((c -> 'features' ->> 'ask')::boolean, false) OR NOT coalesce((c -> 'features' ->> 'ask_memory')::boolean, false) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This AI feature is switched off.'));
   END IF;
-  IF NOT public.app_can('ai', 'view') THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'No right to use AI features.')); END IF;
+  IF NOT public.app_has_permission(public.app_actor(), 'ai', 'view') THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'No right to use AI features.')); END IF;
+  IF coalesce((c -> 'memory' ->> 'emergency_stop')::boolean, false) THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Ask memory is stopped by the emergency stop.')); END IF;
   RETURN a;
 END $$;
 
 -- Open a session. The 21st live session expires the caller's own oldest, so starting a conversation never fails.
 CREATE OR REPLACE FUNCTION public.ai_ask_session_create() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.ai_ask_memory_gate(); s public.ai_ask_sessions%ROWTYPE;
+DECLARE a uuid := public.ai_ask_memory_gate(); s public.ai_ask_sessions%ROWTYPE; mem jsonb := coalesce(public.ai_cfg() -> 'memory', '{}'::jsonb);
 BEGIN
-  -- grant-gate: the caller check is ai_ask_memory_gate() in the DECLARE above (signed-in actor, ai view right, ask + ask_memory switches, access not off); the rows written are the caller's own.
-  IF (SELECT count(*) FROM public.ai_ask_sessions WHERE user_id = a AND expires_at > now()) >= 20 THEN
+  -- grant-gate: the caller check is ai_ask_memory_gate() in the DECLARE above (signed-in actor, ai view right, ask + ask_memory switches, access not off, emergency stop off); the rows written are the caller's own.
+  IF (SELECT count(*) FROM public.ai_ask_sessions WHERE user_id = a AND expires_at > now()) >= coalesce((mem ->> 'max_sessions')::int, 20) THEN
     UPDATE public.ai_ask_sessions SET expires_at = now()
     WHERE id = (SELECT id FROM public.ai_ask_sessions WHERE user_id = a AND expires_at > now() ORDER BY created_at ASC LIMIT 1);
   END IF;
-  INSERT INTO public.ai_ask_sessions (user_id) VALUES (a) RETURNING * INTO s;
-  RETURN jsonb_build_object('id', s.id, 'title', s.title, 'created_at', s.created_at, 'expires_at', s.expires_at);
+  INSERT INTO public.ai_ask_sessions (user_id, expires_at) VALUES (a, now() + make_interval(hours => coalesce((mem ->> 'session_ttl_hours')::int, 24))) RETURNING * INTO s;
+  PERFORM public.log_audit_write('ai_ask_session_create', 'ai_ask_session', s.id::text, NULL, jsonb_build_object('expires_at', s.expires_at), '');
+  RETURN jsonb_build_object('id', s.id, 'title', s.title, 'created_at', s.created_at, 'expires_at', s.expires_at, 'state', s.state);
 END $$;
 
 -- Mine, newest first, at most 20, the expired excluded.
@@ -90,7 +93,7 @@ CREATE OR REPLACE FUNCTION public.ai_ask_session_list() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.ai_ask_memory_gate();
 BEGIN
-  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('id', s.id, 'title', s.title, 'created_at', s.created_at, 'updated_at', s.updated_at, 'expires_at', s.expires_at) ORDER BY s.updated_at DESC)
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('id', s.id, 'title', s.title, 'created_at', s.created_at, 'updated_at', s.updated_at, 'expires_at', s.expires_at, 'state', s.state) ORDER BY s.updated_at DESC)
     FROM (SELECT * FROM public.ai_ask_sessions WHERE user_id = a AND expires_at > now() ORDER BY updated_at DESC LIMIT 20) s), '[]'::jsonb);
 END $$;
 
@@ -103,24 +106,27 @@ BEGIN
   IF s.id IS NULL OR s.user_id <> a OR s.expires_at <= now() THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such session.')); END IF;
   SELECT coalesce(jsonb_agg(jsonb_build_object('seq', t.seq, 'question', t.question, 'answer', t.answer, 'sources', t.sources, 'created_at', t.created_at) ORDER BY t.seq), '[]'::jsonb)
     INTO turns FROM public.ai_ask_turns t WHERE t.session_id = s.id;
-  RETURN jsonb_build_object('id', s.id, 'title', s.title, 'created_at', s.created_at, 'updated_at', s.updated_at, 'expires_at', s.expires_at, 'turns', turns);
+  RETURN jsonb_build_object('id', s.id, 'title', s.title, 'created_at', s.created_at, 'updated_at', s.updated_at, 'expires_at', s.expires_at, 'state', s.state, 'turns', turns);
 END $$;
 
 -- Delete mine (one click, no reason; personal working data, like a draft). The turns go with it (CASCADE).
 CREATE OR REPLACE FUNCTION public.ai_ask_session_delete(p_id uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.ai_ask_memory_gate(); s public.ai_ask_sessions%ROWTYPE;
+DECLARE a uuid := public.app_actor(); s public.ai_ask_sessions%ROWTYPE;
 BEGIN
-  -- grant-gate: ai_ask_memory_gate() in the DECLARE above, plus the owner check below; only the caller's own session can be deleted.
+  -- grant-gate: signed-in actor plus the owner check below; only the caller's own session can be deleted, and deletion
+  -- stays available while the feature or the emergency stop is on (privacy: the owner can always erase working memory).
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO s FROM public.ai_ask_sessions WHERE id = p_id;
   IF s.id IS NULL OR s.user_id <> a THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such session.')); END IF;
   DELETE FROM public.ai_ask_sessions WHERE id = s.id;
+  PERFORM public.log_audit_write('ai_ask_session_delete', 'ai_ask_session', s.id::text, jsonb_build_object('title', s.title), NULL, '');
 END $$;
 
 -- Append one turn (the API calls this inside the ask flow, after the model answered). Refreshes the 24-hour expiry; the first turn names the session.
 CREATE OR REPLACE FUNCTION public.ai_ask_turn_append(p_session_id uuid, p_question text, p_answer text, p_sources jsonb, p_call_id uuid) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.ai_ask_memory_gate(); s public.ai_ask_sessions%ROWTYPE; v_seq integer;
+DECLARE a uuid := public.ai_ask_memory_gate(); s public.ai_ask_sessions%ROWTYPE; v_seq integer; mem jsonb := coalesce(public.ai_cfg() -> 'memory', '{}'::jsonb);
 BEGIN
   -- grant-gate: ai_ask_memory_gate() in the DECLARE above, plus the owner check below; a turn lands only on the caller's own live session.
   SELECT * INTO s FROM public.ai_ask_sessions WHERE id = p_session_id FOR UPDATE;
@@ -132,11 +138,13 @@ BEGIN
     PERFORM public.wfe_err1('/answer', 'invalid', 'The answer is at most 20000 characters.');
   END IF;
   v_seq := (SELECT coalesce(max(t.seq), 0) + 1 FROM public.ai_ask_turns t WHERE t.session_id = s.id);
-  IF v_seq > 50 THEN PERFORM public.wfe_err1('/turns', 'too_many', 'A session holds at most 50 turns; start a new session.'); END IF;
+  IF v_seq > coalesce((mem ->> 'max_turns')::int, 50) THEN PERFORM public.wfe_err1('/turns', 'too_many', 'A session holds at most the configured turns; start a new session.'); END IF;
   INSERT INTO public.ai_ask_turns (session_id, seq, question, answer, sources, call_id)
   VALUES (s.id, v_seq, left(p_question, 2000), left(p_answer, 20000), coalesce(p_sources, '[]'::jsonb), p_call_id);
-  UPDATE public.ai_ask_sessions SET updated_at = clock_timestamp(), expires_at = now() + interval '24 hours',
-    title = CASE WHEN title = '' THEN left(p_question, 120) ELSE title END
+  UPDATE public.ai_ask_sessions SET updated_at = clock_timestamp(),
+    expires_at = now() + make_interval(hours => coalesce((mem ->> 'session_ttl_hours')::int, 24)),
+    title = CASE WHEN title = '' THEN left(p_question, 120) ELSE title END,
+    state = jsonb_build_object('turn_count', v_seq, 'last_question', left(p_question, 500), 'last_sources', coalesce(p_sources, '[]'::jsonb), 'updated_at', clock_timestamp())
   WHERE id = s.id;
   RETURN v_seq;
 END $$;
@@ -159,7 +167,7 @@ COMMENT ON FUNCTION public.ai_ask_memory_tick() IS '9734: the daily sweep of exp
 -- default, the known-keys list and the error text (the stored value was never lost; it could not be changed any more).
 CREATE OR REPLACE FUNCTION public.ai_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false, "ask_memory": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false, "ask_memory": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365, "memory": {"session_ttl_hours": 24, "max_turns": 50, "max_sessions": 20, "context_turns": 10, "context_chars": 6000, "emergency_stop": false}}'::jsonb;
 BEGIN
   -- reader gate (tighten-only): a signed-in user (actor) or any signed job context; no anonymous caller reads the AI configuration.
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'ai config requires a session or a job' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -170,7 +178,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.admin_set_ai_config(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; res jsonb; known text[] := ARRAY['access','provider','providers','external_allowed','fallback','features','per_user_daily','global_daily','keep_text','redact','retention_days'];
+DECLARE cur jsonb; res jsonb; known text[] := ARRAY['access','provider','providers','external_allowed','fallback','features','per_user_daily','global_daily','keep_text','redact','retention_days','memory'];
         feats text[] := ARRAY['draft_text','summarize','nl_search','data_quality','doc_reading','ask','ask_memory']; prov text; p jsonb;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -209,6 +217,17 @@ BEGIN
       PERFORM public.wfe_err1(concat('/providers/', prov), 'invalid', 'A provider is {endpoint_url (http(s) URL or empty; external needs https), models (at most 20 names of 1..120 chars), default_model (empty or one of models), timeout_ms 3000..120000}.');
     END IF;
   END LOOP;
+  -- Memory settings (optional for older saves; ai_cfg() fills the defaults): bounded caps and the emergency stop.
+  IF p_body ? 'memory' AND (jsonb_typeof(p_body -> 'memory') <> 'object'
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'memory') x WHERE x NOT IN ('session_ttl_hours','max_turns','max_sessions','context_turns','context_chars','emergency_stop'))
+     OR coalesce((p_body -> 'memory' ->> 'session_ttl_hours')::int, 24) NOT BETWEEN 1 AND 720
+     OR coalesce((p_body -> 'memory' ->> 'max_turns')::int, 50) NOT BETWEEN 1 AND 50
+     OR coalesce((p_body -> 'memory' ->> 'max_sessions')::int, 20) NOT BETWEEN 1 AND 100
+     OR coalesce((p_body -> 'memory' ->> 'context_turns')::int, 10) NOT BETWEEN 0 AND 50
+     OR coalesce((p_body -> 'memory' ->> 'context_chars')::int, 6000) NOT BETWEEN 0 AND 60000
+     OR coalesce(jsonb_typeof(p_body -> 'memory' -> 'emergency_stop'), 'boolean') <> 'boolean') THEN
+    PERFORM public.wfe_err1('/memory', 'invalid', 'Memory settings are {session_ttl_hours 1..720, max_turns 1..50, max_sessions 1..100, context_turns 0..50, context_chars 0..60000, emergency_stop boolean}.');
+  END IF;
   -- The dependency (refuse, never a silent cascade): ask_memory needs ask, in the same save.
   IF coalesce((p_body -> 'features' ->> 'ask_memory')::boolean, false) AND NOT coalesce((p_body -> 'features' ->> 'ask')::boolean, false) THEN
     PERFORM public.wfe_err1('/features/ask_memory', 'invalid', 'Ask memory needs the ask feature: switch ask on with it, or switch ask_memory off.');
@@ -223,15 +242,15 @@ BEGIN
   RETURN res;
 END $$;
 
--- Data reset coverage (0152): a session is personal working memory, wiped on every reset like the inbox; KEEP does not apply.
+-- Data reset coverage (0152): a session is personal working memory, wiped with the notifications part like the inbox; KEEP does not apply.
 -- data_reset_plan() is patched in place (0361 pattern), never redefined.
 DO $$
-DECLARE def text;
+DECLARE def text; anchor text := '(''notifications'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''ai_ask_sessions''' IN def) = 0 THEN
-    IF position('''ps_manual_plans''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the delete-list anchor was not found'; END IF;
-    def := replace(def, '''ps_manual_plans''', '''ps_manual_plans'', ''ai_ask_sessions'', ''ai_ask_turns''');
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the notifications delete anchor was not found'; END IF;
+    def := replace(def, anchor, anchor || chr(10) || '    (''ai_ask_turns'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''), (''ai_ask_sessions'', ''delete'', ''notifications'', ''ARRAY[''''notifications'''']''),');
     EXECUTE def;
   END IF;
 END $$;
@@ -239,16 +258,14 @@ END $$;
 -- data_reset_core has two overloads; only the one with the table list carries the delete order (9120 pattern). The turns go
 -- first, then the sessions (children first, though the cascade would take them), next to the other transient working data.
 DO $$
-DECLARE r record; def text; found boolean := false;
+DECLARE r record; def text; marker text := '''baseline_entries'', ''baseline_versions'','; found boolean := false;
 BEGIN
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
     def := pg_get_functiondef(r.oid);
-    IF position('ai_ask_sessions' IN def) > 0 THEN
+    IF position('''ai_ask_sessions''' IN def) > 0 THEN
       found := true;
-    ELSIF position('DELETE FROM public.watches;' IN def) > 0 THEN
-      def := replace(def, 'DELETE FROM public.watches;',
-        'DELETE FROM public.watches;' || chr(10) || '  DELETE FROM public.ai_ask_turns;' || chr(10) || '  DELETE FROM public.ai_ask_sessions;');
-      EXECUTE def;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''ai_ask_turns'', ''ai_ask_sessions'', ' || marker);
       found := true;
     END IF;
   END LOOP;
@@ -256,7 +273,7 @@ BEGIN
     RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found'; END IF;
 END $$;
 
-INSERT INTO public.job_registry (code, label_en, label_ar, cadence) VALUES
+INSERT INTO job_registry (code, label_en, label_ar, cadence) VALUES
   ('ai_ask_memory', 'Ask memory session sweep', 'مسح جلسات المحادثة المنتهية للسؤال الحر', 'daily')
 ON CONFLICT (code) DO NOTHING;
 
@@ -280,17 +297,23 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.ai_ask_session_create(), public.ai_ask_session_list(), public.ai_ask_session_get(uuid), public.ai_ask_session_delete(uuid), public.ai_ask_turn_append(uuid, text, text, jsonb, uuid), public.ai_ask_memory_tick() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.ai_cfg(), public.admin_set_ai_config(jsonb, text, integer) TO pmis_app;
     REVOKE ALL ON FUNCTION public.ai_ask_memory_gate() FROM pmis_app;
-    REVOKE ALL ON public.ai_ask_sessions, public.ai_ask_turns FROM pmis_app;
   END IF;
   -- Dual REVOKE (the #586 security ruling): the sham_* roles are created by a later migration on existing databases, so guard separately.
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     REVOKE ALL ON FUNCTION public.ai_ask_memory_gate() FROM sham_app;
-    REVOKE ALL ON public.ai_ask_sessions, public.ai_ask_turns FROM sham_app;
   END IF;
 END $$;
+
+REVOKE ALL ON public.ai_ask_sessions, public.ai_ask_turns FROM sham_app, pmis_app;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('ai_ask_memory_applied', 'workflow', NULL,
         jsonb_build_object('feature', 'ask_memory', 'setting', 'ai.config',
           'note', 'Ask sessions: short multi-turn memory for the free-form ask. ai_ask_sessions and ai_ask_turns are door tables (RLS forced, definer-only policy, no app grant); the feature switch joins ai.config off by default; retention_days of 1662 restored to ai_cfg and admin_set_ai_config; the daily ai_ask_memory sweep deletes expired sessions; both tables wiped on data reset.'),
         'Ask memory (migration 9734): short multi-turn sessions for the free-form ask (ITEM-ASK-MEMORY). Off by default.');
+
+-- Settings registry (9639 pattern): ai.reader declared once so completeness stays empty and an admin sees it in one place.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('ai.reader', 'ai', 'object', '{"max_records": 20}'::jsonb, 'admin_set_ai_reader', '/settings/ai/config', 'AI record reader per-call record cap (migration 9587). Default 20 records per call.', 'ai reader settings (9587): declared with its seed default', now(), ARRAY['global'], '{"required_keys":["max_records"]}'::jsonb, '{"control":"json","section":"ai/config","label_en":"AI reader record cap","label_ar":"حد سجلات قارئ الذكاء الاصطناعي","order":110}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/ai/config","en":"AI settings screen","ar":"شاشة إعدادات الذكاء الاصطناعي"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;

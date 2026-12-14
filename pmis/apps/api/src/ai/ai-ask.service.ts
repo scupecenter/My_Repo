@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
@@ -35,6 +35,8 @@ export interface AskSessionSummary {
   created_at: string;
   updated_at: string;
   expires_at: string;
+  /** Structured dialogue state (turn count, last question, last sources), maintained by the turn door. */
+  state?: Record<string, unknown>;
 }
 
 /** A session with its turns, as the get door returns it. */
@@ -105,13 +107,18 @@ export class AiAskService {
     if (b.session_id) {
       // The get door verifies the owner and the expiry (404 otherwise); the memory budget is trimmed here.
       session = await this.getSession(b.session_id);
+      const cfgRows = await this.db.tx.$queryRaw<{ c: { memory?: { context_turns?: number; context_chars?: number } } }[]>(Prisma.sql`SELECT ai_cfg() AS c`);
+      const mem = cfgRows[0]?.c?.memory ?? {};
       const memory: AskTurn[] = [];
-      let budget = MEMORY_BUDGET;
-      for (const t of [...session.turns].reverse().slice(0, MEMORY_TURNS)) {
+      let budget = mem.context_chars ?? MEMORY_BUDGET;
+      for (const t of [...session.turns].reverse().slice(0, mem.context_turns ?? MEMORY_TURNS)) {
         const cost = t.question.length + t.answer.length;
         if (cost > budget) break;
         budget -= cost;
         memory.unshift(t);
+      }
+      if (session.state && Object.keys(session.state).length > 0) {
+        lines.push(`Dialogue state: ${JSON.stringify(session.state).slice(0, 1000)}`);
       }
       if (memory.length > 0) {
         lines.push("Conversation so far:");
@@ -135,19 +142,19 @@ export class AiAskService {
   /** Opens a session (owner: the caller; the 21st live session expires the caller's oldest). */
   async createSession(): Promise<AskSessionSummary> {
     const rows = await this.db.tx.$queryRaw<{ s: AskSessionSummary }[]>(Prisma.sql`SELECT ai_ask_session_create() AS s`);
-    return rows[0].s;
+    return rows[0]!.s;
   }
 
   /** The caller's live sessions, newest first. */
   async listSessions(): Promise<AskSessionSummary[]> {
     const rows = await this.db.tx.$queryRaw<{ s: AskSessionSummary[] }[]>(Prisma.sql`SELECT ai_ask_session_list() AS s`);
-    return rows[0].s ?? [];
+    return rows[0]?.s ?? [];
   }
 
   /** One session with its turns (owner only; anyone else gets the door's 404). */
   async getSession(id: string): Promise<AskSession> {
     const rows = await this.db.tx.$queryRaw<{ s: AskSession }[]>(Prisma.sql`SELECT ai_ask_session_get(${id}::uuid) AS s`);
-    return rows[0].s;
+    return rows[0]!.s;
   }
 
   /** Deletes the caller's own session (no reason; personal working data). */
