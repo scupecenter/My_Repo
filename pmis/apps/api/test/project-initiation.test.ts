@@ -117,9 +117,15 @@ describe('project initiation', () => {
     const refused = assessSteeringDecision({ committeeFormed: true,
       presentVoting: 3, quorumNeeded: 2, decision: 'go', reason: 'ready' });
     expect(refused.recorded).toBe(false); // no engine reference
-    const recorded = assessSteeringDecision({ committeeFormed: true,
+    const preview = assessSteeringDecision({ committeeFormed: true,
       presentVoting: 3, quorumNeeded: 2, gateDecisionId: 'gate-1',
       quorumMetOnEngine: true, decision: 'go', reason: 'ready' });
+    expect(preview.recorded).toBe(false);
+    expect(preview.previewOnly).toBe(true);
+    const recorded = assessSteeringDecision({ committeeFormed: true,
+      presentVoting: 3, quorumNeeded: 2, gateDecisionId: 'gate-1',
+      quorumMetOnEngine: true, decision: 'go', reason: 'ready',
+      liveVotesVerified: true });
     expect(recorded.recorded).toBe(true);
     expect(recorded.createsGateDecision).toBe(false);
   });
@@ -224,7 +230,7 @@ describe('project initiation', () => {
       { userId: 'e', role: 'secretary' },
       { userId: 'f', role: 'member', delegateFor: 'nobody' }] });
     expect(bad.formed).toBe(false);
-    const recused = assessSteeringDecision({ committeeFormed: true,
+    const recused = assessSteeringDecision({ committeeFormed: true, liveVotesVerified: true,
       presentVoting: 3, quorumNeeded: 2, gateDecisionId: 'gate-1',
       quorumMetOnEngine: true, decision: 'go', reason: 'ready',
       presentMemberIds: ['a', 'b'], delegateForIds: ['c'],
