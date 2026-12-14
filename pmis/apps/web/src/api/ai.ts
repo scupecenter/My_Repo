@@ -51,6 +51,66 @@ export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename:
   mutationFn: (body) => api.post('/ai/doc-reading', { body }),
 });
 
+/** 0.15.2020 (migration 2020): the AI write side. Off by default; the model only proposes, the asker approves, the existing services run it as that person. */
+export const WRITE_SCOPES = ['draft_records', 'comments', 'status_moves', 'documents'] as const;
+export type AiWriteScope = (typeof WRITE_SCOPES)[number];
+export interface AiWriteScopeConfig { enabled: boolean; approval_required: boolean; phase?: 'off' | 'pilot' | 'general'; pilot_users?: string[]; providers?: string[]; models?: string[] }
+export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, AiWriteScopeConfig>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean; emergency_stop?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean; qc?: { enabled: boolean; evidence_required?: boolean; quarantine_on_blocker?: boolean; anomaly_z?: number; max_age_hours?: number | null; required_fields?: string[]; duplicate_keys?: string[] }; ops?: { enabled: boolean; mode?: 'simulate_only'; max_records?: number; history_days?: number }; plc_external?: AiPlcExternalConfig; anomaly?: { enabled: boolean; refusals_per_hour: number; user_share_pct: number; off_hours: string; off_hours_max: number; provider_error_burst: number } }
+export interface AiWriteState {
+  can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean;
+  write?: AiWriteConfig; qc?: AiWriteConfig['qc']; ops?: AiWriteConfig['ops']; plc_external?: AiPlcExternalConfig; access?: 'off' | 'read' | 'read_write'; version?: number; has_key?: Record<string, boolean>; usage?: { today: number; mine_today: number };
+}
+export interface AiWriteRequest {
+  id: string; scope: AiWriteScope; kind: string; status: 'proposed' | 'running' | 'applied' | 'failed' | 'rejected' | 'expired'; approval_required: boolean;
+  target?: Record<string, unknown>; payload?: Record<string, unknown>; dry_run?: Record<string, unknown>; error_code?: string | null; created_at?: string; mine?: boolean; second_approved?: boolean;
+}
+export const useAiWriteState = () => useQuery({ queryKey: ['ai-write'], queryFn: () => api.get<AiWriteState>('/ai/write') });
+export const useSetAiWrite = () => {
+  const qc = useQueryClient();
+  return useMutation<AiWriteState, ApiError, { version: number; config: AiWriteConfig; reason: string }>({
+    mutationFn: ({ version, config, reason }) => api.put('/settings/ai/write', { version, body: { ...config, reason } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-write'] }); },
+  });
+};
+export const useSetAiWriteKey = () => {
+  const qc = useQueryClient();
+  return useMutation<AiWriteState, ApiError, { scope: AiWriteScope; key: string; reason: string }>({
+    mutationFn: (body) => api.put('/settings/ai/write/key', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-write'] }); },
+  });
+};
+export const useAiWriteRequests = (pending = false) => useQuery({ queryKey: ['ai-write-requests', pending], queryFn: () => api.get<{ items: AiWriteRequest[] }>('/ai/write/requests', { query: pending ? { pending: '1' } : undefined }) });
+export const useAiWritePropose = () => {
+  const qc = useQueryClient();
+  return useMutation<AiWriteRequest, ApiError, { scope: AiWriteScope; client_id: string; instruction: string; target: Record<string, string> }>({
+    mutationFn: (body) => api.post('/ai/write/propose', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-write-requests'] }); },
+  });
+};
+export const useAiWriteDecide = (action: 'approve' | 'reject' | 'second') => {
+  const qc = useQueryClient();
+  return useMutation<AiWriteRequest, ApiError, { id: string; reason?: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/ai/write/requests/${id}/${action}`, { body: reason ? { reason } : {} }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-write-requests'] }); },
+  });
+};
+
+export const useConfirmAiWrite = () => {
+  const qc = useQueryClient();
+  return useMutation<AiWriteState, ApiError, { version: number; reason: string }>({
+    mutationFn: ({ version, reason }) => api.post('/settings/ai/write/confirm', { version, body: { reason } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-write'] }); },
+  });
+};
+export const useAiGovernanceReview = () => useMutation<unknown, ApiError, { checked: string[]; findings: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/ai/write/review', { body }),
+});
+export interface AiOpsPlan { status: string; executed: boolean; steps: { step: number; kind: string; detail: string }[]; conflicts?: string[]; simulation: { records_affected: number; note: string }; loops: string[]; impact: { risk: string; approval_required: boolean }; activation: string }
+interface AiPlcConnector { key: string; name: string; owner: string; environment: string; tenant_id: string; enabled: boolean; sources: Record<string, boolean>; read_scope: string[]; destination_allowlist: string[]; classification: string; retention_hours: number }
+interface AiPlcExternalConfig { enabled: boolean; connectors?: AiPlcConnector[]; allowances?: Record<string, boolean>; kill_switches?: Record<string, boolean>; rate_limit_per_hour?: number; timeout_seconds?: number; cost_cap_per_day?: number }
+export interface AiPlcExternalAssess { ok: boolean; executed: boolean; read_only: boolean; external_write: boolean; source_enabled: boolean; kill_switch_active: boolean; problems: string[]; egress: { ok: boolean; send: { name: string; value: string }[]; dropped: string[]; problems: string[] } | null; facts: { state: string; values: unknown[]; usable_count: number }; manual_fallback: boolean }
+export const useAiPlcExternalAssess = () => useMutation<AiPlcExternalAssess, ApiError, { connector_key: string; source: string; destination: string; fields: { name: string; value: string; class: string; needed: boolean }[]; facts: unknown[] }>({
+  mutationFn: (body) => api.post('/ai/write/plc-external/assess', { body }),
+});
+export const useAiOpsPlan = () => useMutation<AiOpsPlan, ApiError, { instruction: string }>({
+  mutationFn: (body) => api.post('/ai/write/ops-plan', { body }),
+});
 /** Contract 0.15.9586: GET /ai/records/{kind}/{id} - the AI record reader: one record of any of the five kinds, read as the caller behind the ai right and the kind's ai_read scope (9592); masked field codes omitted; a hidden record is a 404. */
 export type AiRecordKind = 'register-record' | 'task' | 'document' | 'company' | 'warehouse-item';
 export interface AiRecordField { code: string; value: string | number | boolean | null }
@@ -59,4 +119,37 @@ export const useAiRecord = (kind: AiRecordKind | null, id: string | null) => use
   queryKey: ['ai-record', kind, id],
   enabled: !!kind && !!id,
   queryFn: () => api.get<AiRecordView>(`/ai/records/${kind}/${id}`),
+});
+
+/** Contract 0.15.9587: the multi-record path over the AI record reader - list one kind page by page, open several records at once, count one kind; every call is capped by the record cap kept in Settings (ai.reader.max_records). */
+/** AI platform (AI-02/SYS-04/05): the citation and visible query plan every deterministic number carries. */
+export interface AiNumberCitation { value: number; unit: string; metric: string; metric_version: string; definition: string; source: string; filters: Record<string, unknown>; as_of: string; record_count: number; formula: string; query_id: string; drilldown: string }
+export interface AiQueryPlan { intent: string; metric: string; metric_version: string; entities: string[]; joins: string[]; grain: string; filters: Record<string, unknown>; aggregations: string[]; order: string; limit: number; estimated_rows: number; estimated_cost: number; requires_confirmation: boolean; explanation: string }
+export interface AiRecordListItem { id: string; display: string }
+export interface AiRecordList { kind: AiRecordKind; items: AiRecordListItem[]; total: number; next_cursor: number | null; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
+export interface AiRecordOpenResult { records: AiRecordView[]; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
+export interface AiRecordAggregate { kind: AiRecordKind; total: number; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
+export const useAiRecordList = () => useMutation<AiRecordList, ApiError, { kind: AiRecordKind; q?: string; cursor?: number; limit?: number }>({
+  mutationFn: (body) => api.post('/ai/records/list', { body }),
+});
+export const useAiRecordOpen = () => useMutation<AiRecordOpenResult, ApiError, { items: { kind: AiRecordKind; id: string }[] }>({
+  mutationFn: (body) => api.post('/ai/records/open', { body }),
+});
+export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiError, { kind: AiRecordKind; q?: string }>({
+  mutationFn: (body) => api.post('/ai/records/aggregate', { body }),
+});
+
+/** AI platform settings (ai.reader.platform, off by default): hierarchy, kill switch, classification,
+ * citations, evaluation drift/incidents, orchestrator/tool registry/semantic layer, SEC controls. */
+export interface AiPlatformState { max_records: number; platform: Record<string, unknown>; version: number; can_edit: boolean; status?: Record<string, unknown> }
+export const useAiPlatform = (enabled = true) => useQuery({ queryKey: ['ai-platform'], enabled, queryFn: () => api.get<AiPlatformState>('/settings/ai/platform') });
+export const useSetAiPlatform = () => {
+  const qc = useQueryClient();
+  return useMutation<AiPlatformState, ApiError, { platform: Record<string, unknown>; reason: string; version?: number }>({
+    mutationFn: (body) => api.put('/settings/ai/platform', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-platform'] }); },
+  });
+};
+export const useAiPlatformSimulate = () => useMutation<Record<string, unknown>, ApiError, Record<string, unknown>>({
+  mutationFn: (body) => api.post('/settings/ai/platform/simulate', { body }),
 });

@@ -12,6 +12,8 @@ import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { normalizePlatform, platformGate, type AiPlatformSettings } from "./ai-platform";
+import { aiCostMeter, aiPlatformCallerContext, estimateCallCost } from "./ai-platform-context";
 
 const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading"] as const;
 export type AiFeature = (typeof FEATURES)[number];
@@ -97,7 +99,17 @@ export class AiService {
     return { items: await this.one<unknown[]>(Prisma.sql`SELECT ai_calls_of_day(${day ?? null}::date) AS r`) };
   }
 
-  private encKey() {
+  /** The AI platform settings in force (ai.reader.platform, 9587); off by default, safe-degraded if absent. */
+  async platformSettings(): Promise<AiPlatformSettings> {
+    try {
+      const cfg = await this.one<{ platform?: unknown } | null>(Prisma.sql`SELECT ai_reader_cfg() AS r`);
+      return normalizePlatform(cfg?.platform);
+    } catch {
+      return normalizePlatform(undefined);
+    }
+  }
+
+  encKey() {
     const k = parseEncKey(this.config.totpEncKey);
     if (!k) throw problems.badRequest("The encryption key is not configured.");
     return k;
@@ -115,6 +127,36 @@ export class AiService {
   }
 
   /**
+   * The write side's model call (migration 2020): the model only drafts a proposal. Uses the scope's own write token for the
+   * active provider (and the fallback provider while fallback is on and external is allowed), under the same endpoint locks as
+   * a read call. No ai_calls row: the proposal itself is the audit row (ai_write_requests). Throws when no model answers.
+   */
+  async runWrite(scope: string, prompt: string): Promise<{ text: string; provider: AiProviderKind; model: string }> {
+    const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
+    const enc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_write_key_enc(${scope}::text) AS r`);
+    if (!enc[0]?.r) throw new ProblemException(409, 'invalid_transition', { detail: "This scope has no write token yet." });
+    const token = decryptSecret(this.encKey(), "ai_write_keys", enc[0].r).toString("utf8");
+    const clean = redactText(prompt, cfg.redact ?? []);
+    const order: AiProviderKind[] = cfg.fallback ? [cfg.provider, cfg.provider === "local" ? "external" : "local"] : [cfg.provider];
+    let lastCode = "error";
+    for (const kind of order) {
+      const p = cfg.providers[kind];
+      const model = providerModel(p);
+      if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
+      if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
+      const endpointError = await checkAiEndpoint(kind, p.endpoint_url);
+      if (endpointError) { lastCode = `${kind}: endpoint ${endpointError}`.slice(0, 60); continue; }
+      try {
+        const reply = await callModel(kind, p, model, token, clean, {});
+        return { text: reply.text, provider: kind, model };
+      } catch (e) {
+        lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
+      }
+    }
+    throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });
+  }
+
+  /**
    * Runs one AI call for the signed-in user: the door checks the mode, the switches, the right, the provider lock and the
    * daily caps and writes the audit row; the model answer comes back as plain text (never saved anywhere by the client
    * itself). The active provider is tried first; while fallback is on, a failure retries once against the other provider
@@ -123,6 +165,15 @@ export class AiService {
    */
   async runFeature(feature: AiFeature, prompt: string, images: { mime: string; data_base64: string }[] = []): Promise<{ id: string; text: string }> {
     const { cfg, keys } = await this.connection();
+    // AI platform pre-flight with the real caller context (tenant/project/role/user)
+    // and the live cost soft stop; inert while the platform is off.
+    const platform = await this.platformSettings();
+    const caller = platform.enabled ? await aiPlatformCallerContext(this.db) : {};
+    const gate = platformGate(platform, {
+      ...caller, spent_today: aiCostMeter.spentToday(),
+      capability: feature, tool: "ai.feature.run", text: prompt, provider_kind: cfg.provider,
+    });
+    if (!gate.allowed) throw new ProblemException(403, "action_forbidden", { detail: gate.reason ?? "AI platform gate refused the call." });
     const clean = redactText(prompt, cfg.redact ?? []);
     const primary = cfg.provider;
     const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
@@ -137,6 +188,7 @@ export class AiService {
       try {
         const reply = await callModel(kind, p, model, keys[kind], clean, images.length ? { images } : {});
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${reply.text}::text)`);
+        aiCostMeter.record(estimateCallCost(Buffer.byteLength(clean) + imageBytes, reply.responseBytes, platform.limits.estimated_cost_per_1k_tokens));
         return { id: callId, text: reply.text };
       } catch (e) {
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
