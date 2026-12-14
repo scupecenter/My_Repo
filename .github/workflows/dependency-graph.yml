@@ -58,9 +58,11 @@ jobs:
         run: npm run graph
 
       - name: Publish the summary on the run page
+        if: always()
         run: cat pmis/docs/dev/dependency-graph/summary.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the generated graph
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
         with:
           name: dependency-graph
