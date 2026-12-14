@@ -11,3 +11,5 @@
 **سجل المراجعات:** جدول مراجعات الحوكمة الشهرية (KEEP، RLS قسري، منحة pmis_reset_owner، مستثنى من المسح) وباب تسجيل المراجعة.
 
 **باب الحالة:** أعمار المفاتيح مع استحقاق التدوير (90 يوماً)، التغيير المرحَّل، آخر مراجعة، عدّادات المقترحات الأسبوعية وأعلى أسباب الرفض.
+
+Write governance gains `proposal_ttl_hours` (1..168, default 24; stale proposals expire in the retention sweep), `maker_checker_scopes` (default status moves and documents: a second `ai.write` holder must confirm even while the global second-approver switch is off) and `require_reason` for approve/reject decisions. A region-scoped `ai.write` right may propose and decide; execution still runs as the asker through the domain doors. Relaxing any of these is a two-admin staged save.

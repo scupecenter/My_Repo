@@ -37,6 +37,9 @@ const configBody = z.object({
   global_daily_writes: z.number().int().min(1).max(50000),
   second_approver: z.boolean().optional(),
   emergency_stop: z.boolean().optional(),
+  proposal_ttl_hours: z.number().int().min(1).max(168).optional(),
+  maker_checker_scopes: z.array(z.enum(WRITE_SCOPES)).max(4).optional(),
+  require_reason: z.boolean().optional(),
   anomaly: anomalyBody.optional(),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();

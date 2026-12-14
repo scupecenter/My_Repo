@@ -55,13 +55,13 @@ export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename:
 export const WRITE_SCOPES = ['draft_records', 'comments', 'status_moves', 'documents'] as const;
 export type AiWriteScope = (typeof WRITE_SCOPES)[number];
 export interface AiWriteScopeConfig { enabled: boolean; approval_required: boolean; phase?: 'off' | 'pilot' | 'general'; pilot_users?: string[]; providers?: string[]; models?: string[] }
-export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, AiWriteScopeConfig>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean; emergency_stop?: boolean; anomaly?: { enabled: boolean; refusals_per_hour: number; user_share_pct: number; off_hours: string; off_hours_max: number; provider_error_burst: number } }
+export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, AiWriteScopeConfig>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean; emergency_stop?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean; anomaly?: { enabled: boolean; refusals_per_hour: number; user_share_pct: number; off_hours: string; off_hours_max: number; provider_error_burst: number } }
 export interface AiWriteState {
-  can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean;
+  can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean;
   write?: AiWriteConfig; access?: 'off' | 'read' | 'read_write'; version?: number; has_key?: Record<string, boolean>; usage?: { today: number; mine_today: number };
 }
 export interface AiWriteRequest {
-  id: string; scope: AiWriteScope; kind: string; status: 'proposed' | 'running' | 'applied' | 'failed' | 'rejected'; approval_required: boolean;
+  id: string; scope: AiWriteScope; kind: string; status: 'proposed' | 'running' | 'applied' | 'failed' | 'rejected' | 'expired'; approval_required: boolean;
   target?: Record<string, unknown>; payload?: Record<string, unknown>; dry_run?: Record<string, unknown>; error_code?: string | null; created_at?: string; mine?: boolean; second_approved?: boolean;
 }
 export const useAiWriteState = () => useQuery({ queryKey: ['ai-write'], queryFn: () => api.get<AiWriteState>('/ai/write') });
@@ -86,8 +86,8 @@ export const useAiWritePropose = () => {
 };
 export const useAiWriteDecide = (action: 'approve' | 'reject' | 'second') => {
   const qc = useQueryClient();
-  return useMutation<AiWriteRequest, ApiError, { id: string }>({
-    mutationFn: ({ id }) => api.post(`/ai/write/requests/${id}/${action}`, { body: {} }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-write-requests'] }); },
+  return useMutation<AiWriteRequest, ApiError, { id: string; reason?: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/ai/write/requests/${id}/${action}`, { body: reason ? { reason } : {} }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-write-requests'] }); },
   });
 };
 

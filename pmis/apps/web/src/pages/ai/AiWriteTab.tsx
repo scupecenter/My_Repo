@@ -19,6 +19,7 @@ export function AiWriteTab() {
   const [scope, setScope] = useState<AiWriteScope>('comments');
   const [instruction, setInstruction] = useState('');
   const [target, setTarget] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState('');
   const usable = WRITE_SCOPES.filter((s) => state.data?.scopes[s]);
   if (!state.data) return <QueryFallback queries={[state]} />;
   if (!state.data.can_write) return <p className="card p-3 text-sm" data-testid="aiw-off">{t('aiwrite.off')}</p>;
@@ -36,23 +37,24 @@ export function AiWriteTab() {
         <button className="btn btn-primary" data-testid="aiw-propose" disabled={propose.isPending || instruction.trim().length < 3 || !usable.includes(scope)} onClick={submit}>{t('aiwrite.propose')}</button>
         {propose.isError && <p className="text-sm text-danger" role="alert" data-testid="aiw-error">{errText(propose.error, t)}</p>}
       </div>
+      <input className="input w-full" data-testid="aiw-reason" placeholder={t('aiwrite.reason')} aria-label={t('aiwrite.reason')} value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
       <ul className="space-y-2" data-testid="aiw-list">
         {(list.data?.items ?? []).map((r) => (
           <li key={r.id} className="card space-y-1 p-3" data-testid={`aiw-row-${r.id}`}>
             <p className="font-medium">{t(`aiwrite.scope_${r.scope}`)} · <span data-testid={`aiw-status-${r.id}`}>{t(`aiwrite.status_${r.status}`)}</span></p>
             {r.dry_run && <pre className="whitespace-pre-wrap text-sm" dir="ltr" data-testid={`aiw-dry-${r.id}`}>{JSON.stringify(r.dry_run, null, 2)}</pre>}
             {r.status === 'failed' && <p className="text-sm text-danger">{r.error_code}</p>}
-            {r.status === 'proposed' && state.data.second_approver === true && !r.second_approved && <p className="text-sm" data-testid={`aiw-needs-second-${r.id}`}>{t('aiwrite.needs_second')}</p>}
+            {r.status === 'proposed' && (state.data.second_approver === true || (state.data.maker_checker_scopes ?? []).includes(r.scope)) && !r.second_approved && <p className="text-sm" data-testid={`aiw-needs-second-${r.id}`}>{t('aiwrite.needs_second')}</p>}
             {r.status === 'proposed' && (
-              <div className="flex gap-2">
-                <button className="btn btn-primary" data-testid={`aiw-approve-${r.id}`} disabled={approve.isPending || (state.data.second_approver === true && !r.second_approved)} onClick={() => approve.mutate({ id: r.id })}>{t('aiwrite.approve')}</button>
-                <button className="btn" data-testid={`aiw-reject-${r.id}`} disabled={reject.isPending} onClick={() => reject.mutate({ id: r.id })}>{t('aiwrite.reject')}</button>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-primary" data-testid={`aiw-approve-${r.id}`} disabled={approve.isPending || ((state.data.second_approver === true || (state.data.maker_checker_scopes ?? []).includes(r.scope)) && !r.second_approved) || (state.data.require_reason === true && reason.trim().length < 3)} onClick={() => approve.mutate({ id: r.id, reason: reason.trim() || undefined })}>{t('aiwrite.approve')}</button>
+                <button className="btn" data-testid={`aiw-reject-${r.id}`} disabled={reject.isPending || (state.data.require_reason === true && reason.trim().length < 3)} onClick={() => reject.mutate({ id: r.id, reason: reason.trim() || undefined })}>{t('aiwrite.reject')}</button>
               </div>
             )}
           </li>
         ))}
       </ul>
-      {state.data.second_approver === true && (pendingList.data?.items.length ?? 0) > 0 && (
+      {(state.data.second_approver === true || (state.data.maker_checker_scopes ?? []).length > 0) && (pendingList.data?.items.length ?? 0) > 0 && (
         <div className="space-y-2" data-testid="aiw-pending">
           <h3 className="font-medium">{t('aiwrite.pending_title')}</h3>
           <ul className="space-y-2">

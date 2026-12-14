@@ -55,7 +55,7 @@ BEGIN
   sd := '{"enabled": false, "approval_required": true, "phase": "off", "pilot_users": [], "providers": [], "models": []}'::jsonb;
   d := jsonb_build_object('enabled', false,
         'scopes', jsonb_build_object('draft_records', sd, 'comments', sd, 'status_moves', sd, 'documents', sd),
-        'per_user_daily_writes', 20, 'global_daily_writes', 500, 'second_approver', false, 'emergency_stop', false,
+        'per_user_daily_writes', 20, 'global_daily_writes', 500, 'second_approver', false, 'emergency_stop', false, 'proposal_ttl_hours', 24, 'maker_checker_scopes', '["status_moves", "documents"]'::jsonb, 'require_reason', false,
         'anomaly', '{"enabled": true, "refusals_per_hour": 20, "user_share_pct": 50, "off_hours": "22:00-06:00", "off_hours_max": 5, "provider_error_burst": 10}'::jsonb);
   w := c -> 'write';
   IF w IS NULL OR jsonb_typeof(w) <> 'object' THEN RETURN d; END IF;
@@ -92,7 +92,7 @@ BEGIN
   IF sc ->> 'phase' = 'pilot' AND NOT (coalesce(sc -> 'pilot_users', '[]'::jsonb) ? a::text) THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This scope is in pilot and you are not on its pilot list.'));
   END IF;
-  IF NOT public.app_can('ai', 'create'::"PermissionAction") THEN RAISE EXCEPTION 'AI writing needs the ai.write right' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.app_has_permission(public.app_actor(), 'ai', 'create') THEN RAISE EXCEPTION 'AI writing needs the ai.write right' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.ai_write_keys WHERE scope = p_scope) THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This scope has no write token yet.'));
   END IF;
@@ -151,7 +151,7 @@ BEGIN
   PERFORM public.calc_require_admin('ai', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled', 'scopes', 'per_user_daily_writes', 'global_daily_writes', 'second_approver', 'emergency_stop', 'anomaly'))
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled', 'scopes', 'per_user_daily_writes', 'global_daily_writes', 'second_approver', 'emergency_stop', 'anomaly', 'proposal_ttl_hours', 'maker_checker_scopes', 'require_reason'))
      OR jsonb_typeof(p_body -> 'enabled') <> 'boolean'
      OR (p_body ? 'second_approver' AND jsonb_typeof(p_body -> 'second_approver') <> 'boolean')
      OR jsonb_typeof(p_body -> 'scopes') <> 'object'
@@ -160,7 +160,10 @@ BEGIN
      OR (p_body ->> 'per_user_daily_writes')::numeric <> trunc((p_body ->> 'per_user_daily_writes')::numeric)
      OR jsonb_typeof(p_body -> 'global_daily_writes') <> 'number' OR (p_body ->> 'global_daily_writes')::numeric NOT BETWEEN 1 AND 50000
      OR (p_body ->> 'global_daily_writes')::numeric <> trunc((p_body ->> 'global_daily_writes')::numeric)
-     OR (p_body ? 'anomaly' AND jsonb_typeof(p_body -> 'anomaly') <> 'object') THEN
+     OR (p_body ? 'anomaly' AND jsonb_typeof(p_body -> 'anomaly') <> 'object')
+     OR (p_body ? 'require_reason' AND jsonb_typeof(p_body -> 'require_reason') <> 'boolean')
+     OR (p_body ? 'proposal_ttl_hours' AND (jsonb_typeof(p_body -> 'proposal_ttl_hours') <> 'number' OR (p_body ->> 'proposal_ttl_hours')::numeric NOT BETWEEN 1 AND 168))
+     OR (p_body ? 'maker_checker_scopes' AND (jsonb_typeof(p_body -> 'maker_checker_scopes') <> 'array' OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p_body -> 'maker_checker_scopes') v WHERE v NOT IN ('draft_records', 'comments', 'status_moves', 'documents')))) THEN
     PERFORM public.wfe_err1('/write', 'invalid', 'The write block is {enabled, scopes {draft_records, comments, status_moves, documents}, per_user_daily_writes 1..500, global_daily_writes 1..50000, second_approver, emergency_stop, anomaly}.');
   END IF;
   FOREACH sc IN ARRAY scopes LOOP
@@ -206,6 +209,10 @@ BEGIN
   cur := public.ai_write_cfg();
   IF NOT p_body ? 'second_approver' THEN p_body := p_body || jsonb_build_object('second_approver', cur -> 'second_approver'); END IF;
   IF NOT p_body ? 'anomaly' THEN p_body := p_body || jsonb_build_object('anomaly', cur -> 'anomaly'); END IF;
+  IF NOT p_body ? 'proposal_ttl_hours' THEN p_body := p_body || jsonb_build_object('proposal_ttl_hours', coalesce(cur -> 'proposal_ttl_hours', '24'::jsonb)); END IF;
+  IF NOT p_body ? 'maker_checker_scopes' THEN p_body := p_body || jsonb_build_object('maker_checker_scopes', coalesce(cur -> 'maker_checker_scopes', '["status_moves", "documents"]'::jsonb)); END IF;
+  IF NOT p_body ? 'require_reason' THEN p_body := p_body || jsonb_build_object('require_reason', coalesce(cur -> 'require_reason', 'false'::jsonb)); END IF;
+  IF NOT p_body ? 'emergency_stop' THEN p_body := p_body || jsonb_build_object('emergency_stop', coalesce(cur -> 'emergency_stop', 'false'::jsonb)); END IF;
   FOREACH sc IN ARRAY scopes LOOP
     ov := cur -> 'scopes' -> sc; nv := p_body -> 'scopes' -> sc;
     nv := nv || jsonb_build_object('phase', coalesce(nv -> 'phase', ov -> 'phase'), 'pilot_users', coalesce(nv -> 'pilot_users', ov -> 'pilot_users'),
@@ -216,6 +223,9 @@ BEGIN
   -- relaxing? any component toward more reach stages the whole change for a second admin
   IF (p_body ->> 'enabled')::boolean AND NOT (cur ->> 'enabled')::boolean THEN relaxing := true; END IF;
   IF NOT (p_body ->> 'second_approver')::boolean AND (cur ->> 'second_approver')::boolean THEN relaxing := true; END IF;
+  IF coalesce((p_body ->> 'proposal_ttl_hours')::int, 24) > coalesce((cur ->> 'proposal_ttl_hours')::int, 24) THEN relaxing := true; END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(cur -> 'maker_checker_scopes', '[]'::jsonb)) v WHERE NOT (coalesce(p_body -> 'maker_checker_scopes', '[]'::jsonb) ? v)) THEN relaxing := true; END IF;
+  IF NOT coalesce((p_body ->> 'require_reason')::boolean, false) AND coalesce((cur ->> 'require_reason')::boolean, false) THEN relaxing := true; END IF;
   IF (p_body ->> 'per_user_daily_writes')::int > (cur ->> 'per_user_daily_writes')::int
      OR (p_body ->> 'global_daily_writes')::int > (cur ->> 'global_daily_writes')::int THEN relaxing := true; END IF;
   IF NOT (p_body -> 'anomaly' ->> 'enabled')::boolean AND (cur -> 'anomaly' ->> 'enabled')::boolean THEN relaxing := true; END IF;
@@ -308,7 +318,7 @@ DECLARE c jsonb := public.ai_cfg(); w jsonb := public.ai_write_cfg(); adm boolea
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   adm := public.app_actor_is_admin('ai', 'edit');
-  usable := (c ->> 'access') = 'read_write' AND (w ->> 'enabled')::boolean;
+  usable := (c ->> 'access') = 'read_write' AND (w ->> 'enabled')::boolean AND NOT coalesce((w ->> 'emergency_stop')::boolean, false);
   FOREACH sc IN ARRAY ARRAY['draft_records', 'comments', 'status_moves', 'documents'] LOOP
     scfg := w -> 'scopes' -> sc;
     sj := sj || jsonb_build_object(sc, usable AND (scfg ->> 'enabled')::boolean AND coalesce(scfg ->> 'phase', 'off') <> 'off'
@@ -316,10 +326,10 @@ BEGIN
       AND EXISTS (SELECT 1 FROM public.ai_write_keys k WHERE k.scope = sc));
   END LOOP;
   IF NOT adm THEN
-    RETURN jsonb_build_object('can_write', public.app_can('ai', 'create'::"PermissionAction") AND usable, 'scopes', sj, 'can_edit', false, 'second_approver', (w ->> 'second_approver')::boolean);
+    RETURN jsonb_build_object('can_write', public.app_has_permission(public.app_actor(), 'ai', 'create') AND usable, 'scopes', sj, 'can_edit', false, 'second_approver', (w ->> 'second_approver')::boolean, 'proposal_ttl_hours', coalesce((w ->> 'proposal_ttl_hours')::int, 24), 'maker_checker_scopes', coalesce(w -> 'maker_checker_scopes', '["status_moves", "documents"]'::jsonb), 'require_reason', coalesce((w ->> 'require_reason')::boolean, false));
   END IF;
   RETURN jsonb_build_object(
-    'can_write', public.app_can('ai', 'create'::"PermissionAction") AND usable, 'scopes', sj, 'can_edit', public.app_actor_region_filter('ai', 'edit') IS NULL,
+    'can_write', public.app_has_permission(public.app_actor(), 'ai', 'create') AND usable, 'scopes', sj, 'can_edit', public.app_actor_region_filter('ai', 'edit') IS NULL,
     'second_approver', (w ->> 'second_approver')::boolean, 'write', w, 'access', c -> 'access', 'version', public.settings_etag('ai.config'),
     'has_key', (SELECT coalesce(jsonb_object_agg(k.scope, true), '{}'::jsonb) FROM public.ai_write_keys k),
     'keys', (SELECT coalesce(jsonb_object_agg(k.scope, jsonb_build_object('age_days', floor(extract(epoch FROM (now() - k.updated_at)) / 86400)::int, 'rotation_due', k.updated_at < now() - interval '90 days')), '{}'::jsonb) FROM public.ai_write_keys k),

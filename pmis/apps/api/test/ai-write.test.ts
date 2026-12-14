@@ -12,6 +12,7 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
+let admin2: Actor;
 let writer: Actor;
 let reader: Actor;
 let writer2: Actor;
@@ -28,10 +29,12 @@ const CFG_OFF = {
 const WRITE = {
   enabled: true,
   scopes: {
-    draft_records: { enabled: true, approval_required: true }, comments: { enabled: false, approval_required: true },
-    status_moves: { enabled: false, approval_required: true }, documents: { enabled: false, approval_required: true },
+    draft_records: { enabled: true, approval_required: true, phase: 'general', pilot_users: [], providers: ['local'], models: ['m'] },
+    comments: { enabled: false, approval_required: true, phase: 'off', pilot_users: [], providers: [], models: [] },
+    status_moves: { enabled: false, approval_required: true, phase: 'off', pilot_users: [], providers: [], models: [] },
+    documents: { enabled: false, approval_required: true, phase: 'off', pilot_users: [], providers: [], models: [] },
   },
-  per_user_daily_writes: 20, global_daily_writes: 500,
+  per_user_daily_writes: 20, global_daily_writes: 500, proposal_ttl_hours: 24, maker_checker_scopes: ['status_moves', 'documents'], require_reason: false,
 };
 
 beforeAll(async () => {
@@ -39,6 +42,7 @@ beforeAll(async () => {
   db = await superDbFor('AI');
   await db.query(`SELECT pg_advisory_lock(9734001)`);
   admin = await plainAdmin(app, db);
+  admin2 = await plainAdmin(app, db);
   writer = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai', 'create')], regions: [5], modules: null });
   writer2 = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai', 'create')], regions: [5], modules: null });
   reader = await actor(app, db, { level: 'view', grants: G('ai', 'view'), regions: [5], modules: null });
@@ -66,6 +70,16 @@ afterAll(async () => {
 
 const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
 const propose = (who: Actor, client_id: string) => who.api.call('post', '/ai/write/propose', { scope: 'draft_records', client_id, instruction: 'Create a draft record', target: {} });
+/** A relaxing governance save is staged; a second admin confirms it (9650 two-admin rule). */
+async function saveWrite(body: Record<string, unknown>) {
+  const r = await admin.api.call('put', '/settings/ai/write', { ...body, reason: REASON }, { 'If-Match': '*' });
+  if (r.status === 200 && (r.body as { staged?: unknown }).staged) {
+    const c = await admin2.api.call('post', '/settings/ai/write/confirm', { reason: REASON }, { 'If-Match': '*' });
+    expect(c.status).toBe(200);
+    return c;
+  }
+  return r;
+}
 
 describe('AI write', () => {
   it('is off by default: no scope is usable and a proposal is refused before any model call', async () => {
@@ -78,7 +92,7 @@ describe('AI write', () => {
     const tag = etag(st);
     expect((await writer.api.call('put', '/settings/ai/write', { ...WRITE, reason: REASON }, { 'If-Match': tag })).status).toBe(403);
     expect((await admin.api.call('put', '/settings/ai/write', { ...WRITE, scopes: { ...WRITE.scopes, nope: { enabled: true, approval_required: true } }, reason: REASON }, { 'If-Match': tag })).status).toBe(422);
-    const ok = await admin.api.call('put', '/settings/ai/write', { ...WRITE, reason: REASON }, { 'If-Match': '*' });
+    const ok = await saveWrite({ ...WRITE });
     expect(ok.status).toBe(200);
     expect(ok.body.write.scopes.draft_records.approval_required).toBe(true);
     const k = await admin.api.call('put', '/settings/ai/write/key', { scope: 'draft_records', key: 'sk-write-1234567890', reason: REASON });
@@ -120,7 +134,7 @@ describe('AI write', () => {
     const p = await propose(writer, 'client-rej-0001');
     const r = await writer.api.call('post', `/ai/write/requests/${p.body.id}/reject`, {});
     expect(r.body.status).toBe('rejected');
-    await admin.api.call('put', '/settings/ai/write', { ...WRITE, per_user_daily_writes: 1, reason: REASON }, { 'If-Match': '*' });
+    await saveWrite({ ...WRITE, per_user_daily_writes: 1 });
     expect((await propose(writer, 'client-cap-0001')).status).toBe(409);
   });
 });
@@ -129,7 +143,7 @@ describe('AI write second approver (optional, off by default)', () => {
   it('while on, the asker needs another holder of ai.write to confirm first; the asker never confirms their own; it still runs as the asker', async () => {
     const cur = await admin.api.call('get', '/ai/write');
     expect(cur.body.write.second_approver).toBe(false);
-    const on = await admin.api.call('put', '/settings/ai/write', { ...WRITE, per_user_daily_writes: 50, second_approver: true, reason: REASON }, { 'If-Match': '*' });
+    const on = await saveWrite({ ...WRITE, per_user_daily_writes: 50, second_approver: true });
     expect(on.status).toBe(200);
     reply = '{"kind":"record_create","register_key":"no_such_register","body":{"a":1}}';
     const p = await propose(writer, 'client-two-0001');
@@ -142,5 +156,20 @@ describe('AI write second approver (optional, off by default)', () => {
     const a = await writer.api.call('post', `/ai/write/requests/${p.body.id}/approve`, {});
     expect(a.status).toBe(200);
     expect(a.body.status).toBe('failed');
+  });
+});
+
+describe('AI write maker-checker scopes and proposal expiry', () => {
+  it('a maker-checker scope needs a second approver even with second_approver off; an expired proposal cannot be approved', async () => {
+    await saveWrite({ ...WRITE, per_user_daily_writes: 50, second_approver: false, maker_checker_scopes: ['draft_records'] });
+    reply = '{"kind":"record_create","register_key":"no_such_register","body":{"a":1}}';
+    const p = await propose(writer, 'client-maker-0001');
+    expect(p.status).toBe(201);
+    expect((await writer.api.call('post', `/ai/write/requests/${p.body.id}/approve`, {})).status).toBe(409);
+    expect((await writer2.api.call('get', '/ai/write/requests?pending=1')).body.items.map((r: { id: string }) => r.id)).toContain(p.body.id);
+    expect((await writer2.api.call('post', `/ai/write/requests/${p.body.id}/second`, {})).status).toBe(200);
+    await db.query(`UPDATE ai_write_requests SET created_at = now() - interval '25 hours' WHERE id = $1`, [p.body.id]);
+    expect((await writer.api.call('post', `/ai/write/requests/${p.body.id}/approve`, {})).status).toBe(409);
+    await saveWrite({ ...WRITE, per_user_daily_writes: 50, second_approver: false });
   });
 });
