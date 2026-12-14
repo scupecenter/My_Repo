@@ -1,3 +1,4 @@
+import { AiDesign48Mobile } from '@/pages/AiDesign48Mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -179,6 +180,7 @@ function staffRoutes() {
         <Route path="whats-new" element={<WhatsNew />} />
           <Route path="ai" element={<AiPage />} />
         <Route path="guide" element={<Guide />} />
+            <Route path="ai/design48/mobile" element={<AiDesign48Mobile />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
