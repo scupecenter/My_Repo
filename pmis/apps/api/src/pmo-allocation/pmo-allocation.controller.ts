@@ -34,6 +34,18 @@ export class PmoAllocationController {
     return this.svc.simulate(auth, body);
   }
 
+  @Post('reprioritization-preview')
+  @HttpCode(200)
+  reprioritizationPreview(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.reprioritizationPreview(auth, body);
+  }
+
+  @Post('reprioritization-decision')
+  @HttpCode(200)
+  reprioritizationDecision(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.reprioritizationDecision(auth, body);
+  }
+
   @Post('reallocation-preview')
   @HttpCode(200)
   reallocationPreview(@Auth() auth: AuthContext, @Body() body: unknown) {
