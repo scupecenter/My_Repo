@@ -149,13 +149,6 @@ export class Plc22Store {
       ORDER BY created_at DESC LIMIT ${Math.max(1, Math.min(limit, 200))}::int`);
   }
 
-}
-
-/** Reject any body that tries to smuggle scope or permissions. */
-export function rejectForgedScope(body: Record<string, unknown>): void {
-  for (const k of ['scope', 'permissions', 'tenantId', 'tenant_id', 'userId', 'user_id', 'roles', 'regions', 'grants']) {
-    if (k in body) throw new ProblemException(422, 'validation_failed', { detail: `${k} is server-derived and must not be sent.` });
-  }
   async initiationUsers(q?: string): Promise<unknown> {
     return this.one(Prisma.sql`SELECT plc22_initiation_users(${q ?? null}::text) AS r`);
   }
@@ -172,18 +165,27 @@ export function rejectForgedScope(body: Record<string, unknown>): void {
   async initiationSubmit(id: string): Promise<any> {
     return this.one(Prisma.sql`SELECT plc22_initiation_submit(${id}::uuid) AS r`);
   }
-  async initiationDecide(id: string, decision: string, reason: string, votes: unknown, quorum: unknown, links: unknown, followUps: unknown, idempotency?: string): Promise<any> {
+  async initiationDecide(id: string, decision: string, reason: string, links: unknown, followUps: unknown, idempotency?: string): Promise<any> {
     return this.one(Prisma.sql`SELECT plc22_initiation_decide(${id}::uuid, ${decision}::text, ${reason}::text,
-      ${JSON.stringify(votes)}::jsonb, ${JSON.stringify(quorum)}::jsonb, ${JSON.stringify(links)}::jsonb,
-      ${JSON.stringify(followUps)}::jsonb, ${idempotency ?? null}::text) AS r`);
+      ${JSON.stringify(links)}::jsonb, ${JSON.stringify(followUps)}::jsonb, ${idempotency ?? null}::text) AS r`);
   }
   async initiationActivate(id: string, reason: string): Promise<any> {
     return this.one(Prisma.sql`SELECT plc22_initiation_activate(${id}::uuid, ${reason}::text) AS r`);
   }
-  async initiationSteeringDecide(id: string, kind: string, decision: string, reason: string, votes: unknown, quorum: unknown, links: unknown, followUps: unknown, idempotency?: string): Promise<any> {
-    return this.one(Prisma.sql`SELECT plc22_initiation_steering_decide(${id}::uuid, ${kind}::text, ${decision}::text,
-      ${reason}::text, ${JSON.stringify(votes)}::jsonb, ${JSON.stringify(quorum)}::jsonb,
-      ${JSON.stringify(links)}::jsonb, ${JSON.stringify(followUps)}::jsonb, ${idempotency ?? null}::text) AS r`);
+  async steeringVote(id: string, kind: string, subjectRef: string, onBehalfOf: string | null,
+    vote: string, reason: string, meetingId: string | null): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_steering_vote(${id}::uuid, ${kind}::text, ${subjectRef}::text,
+      ${onBehalfOf}::uuid, ${vote}::text, ${reason}::text, ${meetingId}::uuid) AS r`);
+  }
+  async steeringMeetingSave(id: string, meeting: unknown): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_steering_meeting_save(${id}::uuid,
+      ${JSON.stringify(meeting)}::jsonb) AS r`);
+  }
+  async initiationSteeringDecide(id: string, kind: string, subjectRef: string, decision: string,
+    reason: string, links: unknown, followUps: unknown, pack: unknown, idempotency?: string): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_steering_decide(${id}::uuid, ${kind}::text,
+      ${subjectRef}::text, ${decision}::text, ${reason}::text, ${JSON.stringify(links)}::jsonb,
+      ${JSON.stringify(followUps)}::jsonb, ${JSON.stringify(pack)}::jsonb, ${idempotency ?? null}::text) AS r`);
   }
   async initiationAiDraftSave(id: string, changes: unknown, diff: unknown, baseVersion: number, idempotency?: string): Promise<any> {
     return this.one(Prisma.sql`SELECT plc22_initiation_ai_draft_save(${id}::uuid, ${JSON.stringify(changes)}::jsonb,
@@ -202,15 +204,6 @@ export function rejectForgedScope(body: Record<string, unknown>): void {
   async initiationTick(): Promise<any> {
     return this.one(Prisma.sql`SELECT plc22_initiation_tick() AS r`);
   }
-
-  /** The caller's own in-app notifications (unified centre), newest first. */
-  async myNotifications(userId: string, limit = 50): Promise<Array<Record<string, unknown>>> {
-    return this.db.tx.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
-      SELECT id, kind, title, body, link, module_key, read_at, created_at FROM notifications
-      WHERE user_id = ${userId}::uuid AND channel = 'in_app'
-      ORDER BY created_at DESC LIMIT ${Math.max(1, Math.min(limit, 200))}::int`);
-  }
-
 }
 
 /** Reject any body that tries to smuggle scope or permissions. */
