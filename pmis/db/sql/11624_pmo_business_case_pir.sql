@@ -693,7 +693,7 @@ BEGIN
                           THEN coalesce(nullif(d ->> 'next_due_date', '')::date,
                                 (d ->> 'declared_at')::date
                                   + make_interval(months => coalesce((cfg ->> 'declaration_cadence_months')::int, 12)))
-                          ELSE nullif(d ->> 'due_date', '')::date END)
+                          ELSE nullif(d ->> 'due_date', '')::date END)::date
                     + coalesce((cfg ->> 'declaration_overdue_grace_days')::int, 0) < current_date) THEN
     errs := errs || '"declarations_overdue"'::jsonb; END IF;
   IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(r.ethics_review -> 'conflicts', '[]'::jsonb)) c
@@ -1511,7 +1511,7 @@ BEGIN
                                THEN coalesce(nullif(d ->> 'next_due_date', '')::date,
                                      (d ->> 'declared_at')::date
                                        + make_interval(months => coalesce((cfg ->> 'declaration_cadence_months')::int, 12)))
-                               ELSE nullif(d ->> 'due_date', '')::date END)
+                               ELSE nullif(d ->> 'due_date', '')::date END)::date
                          + coalesce((cfg ->> 'declaration_overdue_grace_days')::int, 0) < current_date)) THEN
     PERFORM public.notify_emit(ARRAY[owner], 'pmo_ethics_escalation',
       'Ethics escalation: ' || NEW.title_en,
