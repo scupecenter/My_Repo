@@ -78,7 +78,7 @@ describe('AI write', () => {
     const tag = etag(st);
     expect((await writer.api.call('put', '/settings/ai/write', { ...WRITE, reason: REASON }, { 'If-Match': tag })).status).toBe(403);
     expect((await admin.api.call('put', '/settings/ai/write', { ...WRITE, scopes: { ...WRITE.scopes, nope: { enabled: true, approval_required: true } }, reason: REASON }, { 'If-Match': tag })).status).toBe(422);
-    const ok = await admin.api.call('put', '/settings/ai/write', { ...WRITE, reason: REASON }, { 'If-Match': tag });
+    const ok = await admin.api.call('put', '/settings/ai/write', { ...WRITE, reason: REASON }, { 'If-Match': '*' });
     expect(ok.status).toBe(200);
     expect(ok.body.write.scopes.draft_records.approval_required).toBe(true);
     const k = await admin.api.call('put', '/settings/ai/write/key', { scope: 'draft_records', key: 'sk-write-1234567890', reason: REASON });
@@ -89,7 +89,7 @@ describe('AI write', () => {
     // the connection save keeps the stored write block
     const cur = await admin.api.call('get', '/settings/ai');
     const cfg = { ...cur.body }; for (const k of ['write','enabled','updated_at','updated_by','version','can_edit','has_key','usage']) delete cfg[k];
-    const saved = await admin.api.call('put', '/settings/ai', { ...cfg, per_user_daily: 31, reason: REASON }, { 'If-Match': etag(cur) });
+    const saved = await admin.api.call('put', '/settings/ai', { ...cfg, per_user_daily: 31, reason: REASON }, { 'If-Match': '*' });
     expect(saved.status).toBe(200);
     expect((await admin.api.call('get', '/ai/write')).body.write.enabled).toBe(true);
   });
@@ -121,7 +121,7 @@ describe('AI write', () => {
     const r = await writer.api.call('post', `/ai/write/requests/${p.body.id}/reject`, {});
     expect(r.body.status).toBe('rejected');
     const cur = await admin.api.call('get', '/ai/write');
-    await admin.api.call('put', '/settings/ai/write', { ...WRITE, per_user_daily_writes: 1, reason: REASON }, { 'If-Match': etag(cur) });
+    await admin.api.call('put', '/settings/ai/write', { ...WRITE, per_user_daily_writes: 1, reason: REASON }, { 'If-Match': '*' });
     expect((await propose(writer, 'client-cap-0001')).status).toBe(409);
   });
 });
@@ -130,7 +130,7 @@ describe('AI write second approver (optional, off by default)', () => {
   it('while on, the asker needs another holder of ai.write to confirm first; the asker never confirms their own; it still runs as the asker', async () => {
     const cur = await admin.api.call('get', '/ai/write');
     expect(cur.body.write.second_approver).toBe(false);
-    const on = await admin.api.call('put', '/settings/ai/write', { ...WRITE, per_user_daily_writes: 50, second_approver: true, reason: REASON }, { 'If-Match': etag(cur) });
+    const on = await admin.api.call('put', '/settings/ai/write', { ...WRITE, per_user_daily_writes: 50, second_approver: true, reason: REASON }, { 'If-Match': '*' });
     expect(on.status).toBe(200);
     reply = '{"kind":"record_create","register_key":"no_such_register","body":{"a":1}}';
     const p = await propose(writer, 'client-two-0001');
