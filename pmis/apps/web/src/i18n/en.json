@@ -6053,10 +6053,6 @@
     "t_a_task_was_returned": "A task was returned",
     "t_review_the_type_of_a_contractor": "Review the type of a contractor",
     "t_a_task_was_reassigned_to_you": "A task was reassigned to you",
-    "t_wbs_node_assigned": "WBS node assigned to you",
-    "t_wbs_responsibility_assigned": "WBS responsibility assigned to you",
-    "t_control_account_assigned": "Control account assigned to you",
-    "t_wbs_structure_assigned": "WBS structure assigned to you",
     "t_a_task_of_yours_was_reassigned": "A task of yours was reassigned",
     "t_set_an_l2_holder_a_converted_task_is_held": "Set an L2 holder: a converted task is held",
     "t_set_an_l2_holder_a_converted_record_is_held": "Set an L2 holder: a converted record is held",
@@ -6129,7 +6125,13 @@
     "p_marketplace": "Marketplace: {{x}}",
     "p_sla_escalation": "SLA escalation: {{x}}",
     "p_reminder": "Reminder: {{x}}",
-    "p_photos_below_min": "Photos below the minimum at {{x}}"
+    "p_photos_below_min": "Photos below the minimum at {{x}}",
+    "t_a_report_source_turned_critical": "A report source turned critical",
+    "t_a_report_certification_is_expiring_soon": "A report certification is expiring soon",
+    "t_wbs_node_assigned": "WBS node assigned to you",
+    "t_wbs_responsibility_assigned": "WBS responsibility assigned to you",
+    "t_control_account_assigned": "Control account assigned to you",
+    "t_wbs_structure_assigned": "WBS structure assigned to you"
   },
   "tis": {
     "tab": "Time",
