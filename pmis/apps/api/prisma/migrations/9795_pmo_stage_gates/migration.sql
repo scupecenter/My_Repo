@@ -269,6 +269,7 @@ BEGIN
     'strategy', coalesce(value -> 'strategy', '{"fit_weight":30}'::jsonb),
     'contracts', coalesce(value -> 'contracts', '{"contractor_freshness_days":365}'::jsonb),
     'metrics', coalesce(value -> 'metrics', '{"scope_default":"all"}'::jsonb),
+    'portfolio', coalesce(value -> 'portfolio', '{"operator_enabled":false,"operator_can_manage_members":false,"operator_can_assign_projects":false,"operator_can_assign_sites":false}'::jsonb),
     'updated_at', updated_at,
     'updated_by', updated_by)
   INTO doc FROM public.settings WHERE key = 'pmo.settings';
@@ -281,6 +282,7 @@ BEGIN
     'strategy', '{"fit_weight":30}'::jsonb,
     'contracts', '{"contractor_freshness_days":365}'::jsonb,
     'metrics', '{"scope_default":"all"}'::jsonb,
+    'portfolio', '{"operator_enabled":false,"operator_can_manage_members":false,"operator_can_assign_projects":false,"operator_can_assign_sites":false}'::jsonb,
     'updated_at', NULL::timestamptz,
     'updated_by', NULL::uuid));
   -- #3871 document (pmo.maturity + stage-gate definitions/levels when present).
@@ -333,7 +335,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'required', 'message', 'A settings document is required.'))));
   END IF;
   is_demand := p_json ?| ARRAY['pmo_type', 'scoring_criteria', 'funding_ceiling', 'min_total_score'];
-  is_sections := p_json ?| ARRAY['export', 'allocation', 'reports', 'rounding', 'reconciliation', 'strategy', 'contracts', 'metrics'];
+  is_sections := p_json ?| ARRAY['export', 'allocation', 'reports', 'rounding', 'reconciliation', 'strategy', 'contracts', 'metrics', 'portfolio'];
   IF is_demand AND is_sections THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'invalid', 'message', 'Save the demand settings and the PMO sections separately; one version names one document.'))));
   END IF;
@@ -433,7 +435,8 @@ BEGIN
       'reconciliation', (cur -> 'reconciliation') || coalesce(p_json -> 'reconciliation', '{}'::jsonb),
       'strategy', (cur -> 'strategy') || coalesce(p_json -> 'strategy', '{}'::jsonb),
       'contracts', (cur -> 'contracts') || coalesce(p_json -> 'contracts', '{}'::jsonb),
-      'metrics', (cur -> 'metrics') || coalesce(p_json -> 'metrics', '{}'::jsonb)),
+      'metrics', (cur -> 'metrics') || coalesce(p_json -> 'metrics', '{}'::jsonb),
+      'portfolio', (cur -> 'portfolio') || coalesce(p_json -> 'portfolio', '{}'::jsonb)),
     updated_by = public.app_actor(), updated_at = now() WHERE key = 'pmo.settings';
   after := public.pmo_settings_json();
   PERFORM public.log_audit_write('pmo_settings_update', 'setting', 'pmo.settings', before, after - 'updated_at' - 'updated_by', btrim(p_reason));
@@ -767,7 +770,7 @@ BEGIN
   IF (SELECT d.decision FROM public.pmo_stage_gate_decisions d
       WHERE d.gate_key = k AND d.subject_kind = sk AND d.subject_id = sid
       ORDER BY d.round DESC LIMIT 1) = 'go'
-     AND NOT (t = 'directive' AND dec IN ('hold', 'recycle')) THEN
+     AND (t IS DISTINCT FROM 'directive' OR dec NOT IN ('hold', 'recycle')) THEN
     RAISE EXCEPTION 'gate already passed' USING ERRCODE = 'check_violation'; END IF;
   IF dec = 'go' AND EXISTS (SELECT 1 FROM public.pmo_stage_gate_definitions g WHERE g.is_active
     AND g.sequence < def.sequence AND
