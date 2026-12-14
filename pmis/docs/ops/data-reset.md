@@ -670,6 +670,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | task_level_voters | Task level votes. |
 | task_checklist_items | Checklist items of a task; they go with their task (0887). |
 | attendance_entries, attendance_adjustments | Clock-in and clock-out punches with GPS and their audited adjustments (M4, migration 9416); they go with their site. |
+| voice_notes | Voice notes on a site, a task or a snag, with their stored audio objects (M-voice, migration 2520); they go with their site. |
 | time_entries | Timesheet minutes per person, task and day (migration 1452); they go with their task. |
 | timesheet_weeks | Submitted timesheet weeks (migration 1452); deleted with the sites part. |
 | task_delay_periods | Delay periods (TRUNCATE, see Guards). |
@@ -683,6 +684,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| pmo_structure_nodes | Deleted with the sites part | The OBS/CBS/RBS/WPS structure trees per site (9921). |
+| pmo_wbs_raci | Deleted with the sites part | The RACI assignments of the WBS nodes (9921). |
+| pmo_control_accounts | Deleted with the sites part | The WBS control accounts per site (9921). |
+| launch_waves | Launch waves (migration 10946); project data, deleted with the sites part. |
+| launch_wave_sites | Sites of a launch wave (migration 10946); deleted with the sites part, before its wave. |
+| material_readiness | Material readiness by site and wave (migration 10946); deleted with the sites part. |
+| plan_scenarios | Plan scenarios, compare and promote (migration 10946); deleted with the sites part. |
 | search_index_entries | Search index entries; deleted with the sites part. |
 | score_history | Score evaluations; deleted with the sites part. |
 | attachments | Attachment records; deleted with the sites part. |
@@ -692,6 +700,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | report_alert_pending | The report alert pending clock (migration 0900): when a condition first held, per rule and target; deleted with the sites part. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |
+| pmo_wbs_dependencies | WBS dependencies between work packages. |
+| pmo_wbs_nodes | WBS work packages per site. |
+| pmo_schedule_runs | WBS schedule simulation runs (journal only). |
 | pmo_allocations | Dated allocations (migration 9669); they follow their site. |
 | pmo_allocation_simulations | Saved allocation simulations (migration 9669); they follow their region. |
 | pmo_allocation_simulation_items | The proposals of a saved allocation simulation (migration 9669); they follow their simulation. |
