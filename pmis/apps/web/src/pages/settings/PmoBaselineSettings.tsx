@@ -97,7 +97,7 @@ function EvmSettingsCard() {
   const settings: PmoEvmSettings | undefined = state?.settings;
   void settings;
   const save = useSavePmoEvmSettings();
-  if (!q.data) return null;
+  if (!q.data?.settings) return null;
   const st = q.data.settings;
   const methods = ["cpi", "cpi_spi", "budget_rate", "bottom_up"] as const;
   return (
@@ -175,7 +175,7 @@ function PlcToleranceCard() {
   const assessment: PlcToleranceAssessment | undefined = assess.data;
   void caps; void assessment;
   const [capsError, setCapsError] = useState("");
-  if (!q.data) return null;
+  if (!q.data?.settings) return null;
   const st = q.data.settings;
   const dimensions = ["time", "cost", "scope", "quality", "benefit", "risk"] as const;
   return (
@@ -274,7 +274,7 @@ function PlcGovernanceCard() {
   const assessment: PlcGovernanceAssessment | undefined = assess.data;
   void settings; void assessment;
   const [jsonError, setJsonError] = useState("");
-  if (!q.data) return null;
+  if (!q.data?.settings) return null;
   const st = q.data.settings;
   const policy: Record<string, unknown> = { ...st };
   delete policy.enabled;

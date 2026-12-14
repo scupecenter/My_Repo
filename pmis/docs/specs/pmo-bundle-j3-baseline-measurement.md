@@ -43,7 +43,7 @@ Migration 9686 patches the five `pmo_baseline` keys into the system-values catal
 
 ## 9. What this bundle does not claim
 
-No PMO-specific load evidence exists: main carries a real load run (`docs/ops/load-test.md`: 100 users/1000 sites, p95 744 ms) but nothing PMO-specific. This bundle makes no PMO load claim; acceptance checks run at N-project scale in tests, not as a live load run.
+no PMO-specific load evidence exists: main carries a real load run (`docs/ops/load-test.md`: 100 users/1000 sites, p95 744 ms) but nothing PMO-specific. This bundle makes no PMO load claim; acceptance checks run at N-project scale in tests, not as a live load run.
 
 ## 10. Dependencies
 
