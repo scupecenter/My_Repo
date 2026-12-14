@@ -93446,7 +93446,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getPortfolio: {
+    getPortfolioGrid: {
         parameters: {
             query?: never;
             header?: never;

@@ -258,7 +258,7 @@ BEGIN
 END $$;
 
 -- The tables are written only through the portfolio_* doors (owner pmis_definer): the app role keeps row-scoped reads and loses direct writes.
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.portfolios, public.portfolio_sites, public.portfolio_status_updates FROM pmis_app;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.portfolios, public.portfolio_sites, public.portfolio_status_updates FROM sham_app, pmis_app;
 
 GRANT SELECT, UPDATE ON public.portfolios, public.portfolio_sites, public.portfolio_status_updates TO pmis_reset_owner;
 

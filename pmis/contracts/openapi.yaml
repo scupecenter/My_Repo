@@ -36037,7 +36037,7 @@ paths:
       - { name: portfolio_id, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       tags: [portfolios]
-      operationId: getPortfolio
+      operationId: getPortfolioGrid
       summary: The roll-up grid of a portfolio (FT-02, 0.15.4253)
       description: One row per member site in the caller's dashboard regions — rolled-up status, progress bar (progress % from the Project Status engine, group_by 'site'), planned %, SPI and its RAG colour from the saved progress-RAG thresholds, priority, owner, start/end dates from the site's tasks, and the open-task workload. The header carries the portfolio totals and the latest status update. Needs `dashboard.view`.
       responses:
