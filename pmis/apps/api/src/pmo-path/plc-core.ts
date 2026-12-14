@@ -168,11 +168,11 @@ export function resolvePlcSetting(
   let winner: PlcSettingValue;
   switch (mode) {
     case 'system_only':
-      winner = sorted.find((v) => v.level === 'system') ?? sorted[0];
+      winner = (sorted.find((v) => v.level === 'system') ?? sorted[0]) as PlcSettingValue;
       break;
     case 'any_mandatory': {
       const mandatory = sorted.find((v) => v.value === true);
-      winner = mandatory ?? sorted[sorted.length - 1];
+      winner = (mandatory ?? sorted[sorted.length - 1]) as PlcSettingValue;
       break;
     }
     case 'narrowest': {
@@ -189,18 +189,18 @@ export function resolvePlcSetting(
     }
     case 'intersection': {
       const denied = sorted.find((v) => v.value === false);
-      winner = denied ?? sorted[sorted.length - 1];
+      winner = (denied ?? sorted[sorted.length - 1]) as PlcSettingValue;
       break;
     }
     case 'strictest': {
       const numeric = sorted.filter((v) => typeof v.value === 'number');
-      winner = numeric.length
+      winner = (numeric.length
         ? numeric.reduce((a, b) => ((b.value as number) > (a.value as number) ? b : a))
-        : sorted[0];
+        : sorted[0]) as PlcSettingValue;
       break;
     }
     default:
-      winner = sorted[sorted.length - 1];
+      winner = sorted[sorted.length - 1] as PlcSettingValue;
   }
 
   if (
@@ -329,7 +329,7 @@ export function createPlcDraftCopy(input: {
     templateCode: input.template.code,
     lifecycleVersion: input.template.version,
     stages,
-    currentStage: stages[0].code,
+    currentStage: stages[0]?.code ?? '',
     state: 'draft',
     createdBy: input.createdBy,
     fingerprint: plcFingerprint({ template: input.template.code, version: input.template.version, stages }),
@@ -384,7 +384,7 @@ export function submitPlcCopy(input: {
     if (isPlcSettingConflict(resolved)) {
       const [a, b] = resolved.sources;
       fail(
-        `settings conflict in ${s.category} with no declared precedence: ${a.source} (${a.level}) = ${JSON.stringify(a.value)} vs ${b.source} (${b.level}) = ${JSON.stringify(b.value)}; submit stopped`,
+        `settings conflict in ${s.category} with no declared precedence: ${a?.source} (${a?.level}) = ${JSON.stringify(a?.value)} vs ${b?.source} (${b?.level}) = ${JSON.stringify(b?.value)}; submit stopped`,
       );
     }
     policy[s.category] = resolved;
