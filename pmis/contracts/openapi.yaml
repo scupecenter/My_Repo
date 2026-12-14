@@ -40204,6 +40204,44 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
 
+  /pmo/wbs21/surface:
+    get:
+      summary: WBS21 surface (PLC-029..040, APPROVED38-26..32, AI-09.02, AI-09.04)
+      responses: { '200': { description: Surface with stored settings, scope, grants and typed operations } }
+  /pmo/wbs21/settings:
+    get:
+      summary: Resolve stored hierarchical wbs21 settings
+      responses: { '200': { description: Resolved layers and effective settings } }
+    put:
+      summary: Save a wbs21 settings layer with reason
+      responses: { '200': { description: Saved layer } }
+  /pmo/wbs21/settings/rollback:
+    post:
+      summary: Roll back a wbs21 settings layer
+      responses: { '200': { description: Rolled-back layer } }
+  /pmo/wbs21/settings/export:
+    get:
+      summary: Export wbs21 settings
+      responses: { '200': { description: Exported settings } }
+  /pmo/wbs21/records:
+    get:
+      summary: List scoped wbs21 records for an item
+      responses: { '200': { description: Records } }
+    post:
+      summary: Create a scoped wbs21 record with links
+      responses: { '200': { description: Record } }
+  /pmo/wbs21/records/{id}/transition:
+    post:
+      summary: Transition a wbs21 record with reason
+      responses: { '200': { description: Record } }
+  /pmo/wbs21/tick:
+    post:
+      summary: Run the wbs21 background trigger tick
+      responses: { '200': { description: Tick result } }
+  /pmo/wbs21/run:
+    post:
+      summary: Run one typed wbs21 operation
+      responses: { '200': { description: Operation result with persisted record id } }
 components:
   securitySchemes:
     cookieAuth:

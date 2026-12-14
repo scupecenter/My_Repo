@@ -26,6 +26,7 @@ export function PmoWbsPage() {
           <option value="">{t('sites.all_regions')}</option>
           {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(i18n.language === 'ar' && r.name_ar) || r.name_en}</option>)}
         </select>
+        <Link className="btn px-2 py-1 text-xs" to="/pmo-wbs/complete" data-testid="pmo-wbs-complete-link">WBS / workflow / launch planning</Link>
         <Link className="btn px-2 py-1 text-xs" to="/admin/settings/workflow/editor" data-testid="pmo-wbs-workflow-link">{t('pmoWbsPage.workflow_link')}</Link>
         <Link className="btn px-2 py-1 text-xs" to="/workload" data-testid="pmo-wbs-tasks-link">{t('pmoWbsPage.tasks_link')}</Link>
         <Link className="btn px-2 py-1 text-xs" to="/admin/settings/screens/wbs" data-testid="pmo-wbs-settings-link">{t('pmoWbsPage.settings_link')}</Link>

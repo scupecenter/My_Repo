@@ -20,6 +20,7 @@ import { LinkProposals } from '@/pages/LinkProposals';
 import { StatusUpdates } from '@/pages/StatusUpdates';
 import { Workload } from '@/pages/Workload';
 import { PmoWbsPage } from '@/pages/PmoWbs';
+import { PmoWbsComplete } from '@/pages/PmoWbsComplete';
 import { Capacity } from '@/pages/Capacity';
 import { PmoDemands } from '@/pages/PmoDemands';
 import { Dashboard } from '@/pages/Dashboard';
@@ -189,6 +190,7 @@ function staffRoutes() {
         <Route path="attendance" element={<Attendance />} />
         <Route path="workload" element={<Workload />} />
         <Route path="pmo-wbs" element={<PmoWbsPage />} />
+        <Route path="pmo-wbs/complete" element={<PmoWbsComplete />} />
         <Route path="capacity" element={<Capacity />} />
         <Route path="pmo-demands" element={<PmoDemands />} />
         <Route path="companies" element={<Companies />} />
