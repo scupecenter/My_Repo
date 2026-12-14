@@ -75,7 +75,7 @@ describe('the semantic settings door (0.15.9735)', () => {
 
   it('saves and audits; the same values again are a 409; a stale tag is a 412; a dim change answers reindex_required', async () => {
     const st = await readState();
-    const tag = String(st.headers.etag);
+    const tag = `"${(st.body as { semantic: { version: number } }).semantic.version}"`;
     const on = { ...OFF_SEM, sources: { ...OFF_SEM.sources, documents: true }, reason: 'open the documents door for the semantic test' };
     const ok = await putSemantic(on, tag);
     expect(ok.status).toBe(200);

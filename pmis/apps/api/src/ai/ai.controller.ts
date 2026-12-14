@@ -25,8 +25,10 @@ export class AiController {
   }
 
   @Put("settings/ai/semantic")
-  async setSemantic(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown): Promise<Record<string, unknown>> {
-    return this.svc.setSemantic(auth, ifMatch, body);
+  async setSemantic(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown>> {
+    const r = await this.svc.setSemantic(auth, ifMatch, body);
+    if (typeof r.version === "number") res.setHeader("ETag", etagHeader(r.version));
+    return r;
   }
 
   @Put("settings/ai/key")
