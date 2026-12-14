@@ -19,6 +19,7 @@ import { setVia, viaSchema } from '../common/via';
 import { resolveMentions } from '../common/mentions';
 import { evidenceDot } from '../site-master/site-master.service';
 import { normaliseNumber } from './duplicate-numbers';
+import { blockingNcrs, capaClosureErrorsFor, capaDueDate, failureEventKey, qualityCapaSettings, reinspectionGate, severityOpensNcr, type QualityCapaSettings } from './quality-capa.rules';
 import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
 import { DocumentsService } from '../documents/documents.service';
 import { FinanceControlsService } from '../finance-hub/finance-controls.service';
@@ -772,6 +773,12 @@ export class RegistersService {
       // Q267: a System Admin cancels an approved Quality snag record entered by mistake (its QC snag is cancelled with it; a closed QC snag is history)
       if (auth.state.isAdmin && r.register_key === 'quality' && r.record_type === 'snag' && r.state === 'approved' && r.is_current && !r.has_open
         && qcSnags.get(r.entity_id)?.status !== 'closed') actions.push('cancel_snag');
+      // B14 (F12): a failed QC or ITP inspection is re-inspected by whoever may create Quality records in its region (the create door decides again)
+      if (r.register_key === 'quality' && (r.record_type === 'qc' || r.record_type === 'itp') && r.is_current && r.state === 'approved'
+        && ['fail', 'rejected'].includes(String(r.data?.result ?? '').trim().toLowerCase()) && (await can(module, 'create', r.region_id))) actions.push('reinspect', 'raise_ncr');
+      // 11990: an open NCR closes only through the CAPA closure door (evidence, passed retest, effectiveness, independent reviewer)
+      if (r.register_key === 'quality' && r.record_type === 'ncr' && r.is_current && r.state !== 'voided'
+        && !['closed', 'verified'].includes(String(r.data?.ncr_status ?? '').trim().toLowerCase()) && (await can(module, 'approve', r.region_id))) actions.push('close_capa');
       // 0103 (0.15.22): a locked record is read-only for everyone but a System Admin (the database decides again)
       dto.locked = r.locked === true;
       dto.allowed_actions = dto.locked && !auth.state.isAdmin ? actions.filter((a) => !['edit', 'submit', 'void', 'new_version'].includes(a)) : actions;
@@ -1038,7 +1045,12 @@ export class RegistersService {
     if (action === 'reject' && (!body.note || body.note.trim() === '')) {
       throw new ProblemException(422, 'note_required', { detail: 'A rejection needs a note.', errors: [{ path: '/note', code: 'required', message: 'A note is required.' }] });
     }
-    await this.rowFor(auth, key, id);
+    const { row: transRow } = await this.rowFor(auth, key, id);
+    if (action === 'approve' && ['acceptance_tests', 'readiness_handover'].includes(key) && transRow.site_id) {
+      const blockers = blockingNcrs(await this.qualityCapa(), await this.openNcrs(transRow.site_id));
+      if (blockers.length) throw new ProblemException(409, 'conflict', {
+        detail: `A critical non-conformance is still open for this site (${blockers.join(', ')}); acceptance stays blocked until its CAPA closure is verified.` });
+    }
     await setVia(this.db.tx, body.via);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
     if (body.rejected_slots && action !== 'reject') {
@@ -1135,6 +1147,123 @@ export class RegistersService {
     await this.stepUp.require(auth);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
     await this.call(auth, Prisma.sql`SELECT qc_cancel_snag_record(${id}::uuid, ${version}::int, ${body.reason}::text, ${stepOk}::boolean) AS r`);
+    return this.get(auth, 'quality', id);
+  }
+
+  /**
+   * B14 (F12): re-inspection of a failed Quality inspection. A QC or ITP record whose result is Fail or Rejected gets a NEW record of the same type, site, party and
+   * description (stage, activity, point type, severity and team copied), result Pending, and `linked_record` naming the failed one. It goes through the normal create
+   * (reg_save_record), so every right, region, field rule and the L1/L2 route of a new record apply; the failed record is not touched (no state, owner or date change).
+   * Only the approved version in force is re-inspected. One open re-inspection per failed record: a second call while the first is still Pending answers 409.
+   */
+  async reinspect(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
+    const { row } = await this.rowFor(auth, 'quality', id);
+    const d = row.data;
+    const str = (k: string): string => (typeof d[k] === 'string' ? (d[k] as string).trim() : '');
+    if (row.record_type !== 'qc' && row.record_type !== 'itp') throw problems.validation([{ path: '/record_type', code: 'invalid', message: 'Only a QC or ITP inspection is re-inspected.' }]);
+    if (!['fail', 'rejected'].includes(str('result').toLowerCase())) throw problems.validation([{ path: '/data/result', code: 'invalid', message: 'Only an inspection with result Fail or Rejected is re-inspected.' }]);
+    if (row.state !== 'approved' || !row.is_current) throw problems.validation([{ path: '/state', code: 'invalid', message: 'Only an approved inspection (the version in force) is re-inspected.' }]);
+    const code = str('record_code');
+    if (!code) throw problems.validation([{ path: '/data/record_code', code: 'required', message: 'The inspection has no Record ID.' }]);
+    const prior = await this.db.tx.$queryRaw<{ code: string; result: string; state: string }[]>(Prisma.sql`
+      SELECT r.data ->> 'record_code' AS code, coalesce(r.data ->> 'result', '') AS result, r.state::text AS state
+      FROM register_records r WHERE r.register_key = 'quality' AND r.is_current AND r.state <> 'voided' AND r.data ->> 'linked_record' = ${code}::text
+        AND r.record_type IN ('qc', 'itp') AND app_region_read(r.is_global, r.region_id)`);
+    // One failure event, one open follow-up (quality-capa.rules): a pending
+    // re-inspection or an already passed one refuses a duplicate chain.
+    const gate = reinspectionGate(prior);
+    if (!gate.allowed) throw new ProblemException(409, 'conflict', {
+      detail: gate.code === 'failure_already_closed'
+        ? 'This failure already closed with a passed re-inspection.'
+        : 'This inspection already has a re-inspection that is still pending.' });
+    const next = `${code}-R${gate.next_round}`.slice(0, 100);
+    const data: Record<string, unknown> = { record_code: next, result: 'Pending', linked_record: code, failure_event_key: failureEventKey(code) };
+    for (const k of ['stage', 'activity', 'point_type', 'description', 'severity', 'team_id']) if (d[k] !== undefined && d[k] !== null && d[k] !== '') data[k] = d[k];
+    return this.create(auth, 'quality', { site_id: row.site_id ?? undefined, record_type: row.record_type, data, external_party_id: row.external_party_id });
+  }
+
+
+  /** 11990: the quality NCR/CAPA settings (ui.features section quality_capa; the seed fills a missing section). */
+  private async qualityCapa(): Promise<QualityCapaSettings> {
+    const cfg = await this.db.tx.$queryRaw<{ j: { sections?: { quality_capa?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
+    return qualityCapaSettings(cfg[0]?.j?.sections?.quality_capa);
+  }
+
+  private async openNcrs(siteId: string): Promise<{ code: string; severity: string; status: string; state: string }[]> {
+    return this.db.tx.$queryRaw<{ code: string; severity: string; status: string; state: string }[]>(Prisma.sql`
+      SELECT coalesce(r.data ->> 'record_code', '') AS code, coalesce(r.data ->> 'severity', '') AS severity,
+        coalesce(r.data ->> 'ncr_status', 'Open') AS status, r.state::text AS state
+      FROM register_records r WHERE r.register_key = 'quality' AND r.record_type = 'ncr' AND r.is_current
+        AND r.state <> 'voided' AND r.site_id = ${siteId}::uuid AND app_region_read(r.is_global, r.region_id)`);
+  }
+
+  /**
+   * 11990: a failed approved QC/ITP inspection raises its ONE non-conformance in the existing Quality register
+   * (record type ncr, linked_record = the failed code, failure_event_key = the idempotency key of the event).
+   * A repeat call answers the existing NCR instead of duplicating the chain. Severity, SLA due date and the
+   * contractor (external party) come from the settings and the failed record; root cause and the corrective /
+   * preventive actions are filled on the NCR record itself through the normal edit and L1/L2 route, whose
+   * transitions notify the holders. No parallel register or engine.
+   */
+  async raiseNcr(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
+    const { row } = await this.rowFor(auth, 'quality', id);
+    const d = row.data;
+    const str = (k: string): string => (typeof d[k] === 'string' ? (d[k] as string).trim() : '');
+    if (row.record_type !== 'qc' && row.record_type !== 'itp') throw problems.validation([{ path: '/record_type', code: 'invalid', message: 'Only a QC or ITP inspection raises a non-conformance.' }]);
+    if (!['fail', 'rejected'].includes(str('result').toLowerCase())) throw problems.validation([{ path: '/data/result', code: 'invalid', message: 'Only an inspection with result Fail or Rejected raises a non-conformance.' }]);
+    if (row.state !== 'approved' || !row.is_current) throw problems.validation([{ path: '/state', code: 'invalid', message: 'Only an approved inspection (the version in force) raises a non-conformance.' }]);
+    const code = str('record_code');
+    if (!code) throw problems.validation([{ path: '/data/record_code', code: 'required', message: 'The inspection has no Record ID.' }]);
+    const settings = await this.qualityCapa();
+    if (!severityOpensNcr(settings, str('severity'))) throw problems.validation([{ path: '/data/severity', code: 'invalid', message: 'This severity does not open a non-conformance under the quality settings.' }]);
+    const existing = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT r.id::text AS id FROM register_records r WHERE r.register_key = 'quality' AND r.record_type = 'ncr'
+        AND r.is_current AND r.state <> 'voided' AND r.data ->> 'failure_event_key' = ${failureEventKey(code)}::text
+        AND app_region_read(r.is_global, r.region_id) LIMIT 1`);
+    if (existing[0]) return this.get(auth, 'quality', existing[0].id);
+    const today = new Date().toISOString().slice(0, 10);
+    const data: Record<string, unknown> = {
+      record_code: `${code}-NCR`.slice(0, 100), linked_record: code, failure_event_key: failureEventKey(code),
+      severity: str('severity'), description: str('description'), ncr_status: 'Open',
+      raised_date: today, due_date: capaDueDate(settings, str('severity'), today),
+    };
+    for (const k of ['stage', 'activity', 'point_type', 'team_id']) if (d[k] !== undefined && d[k] !== null && d[k] !== '') data[k] = d[k];
+    return this.create(auth, 'quality', { site_id: row.site_id ?? undefined, record_type: 'ncr', data, external_party_id: row.external_party_id });
+  }
+
+  /**
+   * 11990: CAPA closure of an NCR. The caller is the reviewer and must be independent of the action owner and
+   * the raiser (when the setting is on); closure needs named evidence on the record, a passed approved
+   * re-inspection of the failed record, and an effectiveness check whose due date has arrived. Nothing else
+   * closes an NCR: a notification or an Ask answer never writes this state.
+   */
+  async closeCapa(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
+    const { row } = await this.rowFor(auth, 'quality', id);
+    if (row.record_type !== 'ncr') throw problems.validation([{ path: '/record_type', code: 'invalid', message: 'Only a non-conformance record closes through the CAPA door.' }]);
+    const d = row.data;
+    const str = (k: string): string => (typeof d[k] === 'string' ? (d[k] as string).trim() : '');
+    if (['closed', 'verified'].includes(str('ncr_status').toLowerCase())) throw new ProblemException(409, 'conflict', { detail: 'This non-conformance is already closed.' });
+    const failedCode = str('linked_record');
+    const retests = failedCode ? await this.db.tx.$queryRaw<{ code: string; result: string; state: string }[]>(Prisma.sql`
+      SELECT r.data ->> 'record_code' AS code, coalesce(r.data ->> 'result', '') AS result, r.state::text AS state
+      FROM register_records r WHERE r.register_key = 'quality' AND r.is_current AND r.state <> 'voided'
+        AND r.data ->> 'linked_record' = ${failedCode}::text AND r.record_type IN ('qc', 'itp')
+        AND app_region_read(r.is_global, r.region_id)`) : [];
+    const passed = retests.find((r) => ['pass', 'passed', 'accepted'].includes(r.result.trim().toLowerCase()) && r.state === 'approved');
+    const settings = await this.qualityCapa();
+    const errors = capaClosureErrorsFor(settings, {
+      action_owner_id: str('action_owner') || null,
+      raised_by_id: row.created_by,
+      reviewer_id: auth.user.id,
+      evidence_refs: str('evidence_refs') ? str('evidence_refs').split(/[\n,;]+/) : [],
+      retest: passed ?? (retests[0] ? { record_code: retests[0].code, result: retests[0].result, state: retests[0].state } : null),
+      effectiveness_check: str('effectiveness_check') || null,
+      effectiveness_due_date: str('effectiveness_due_date') || null,
+      today: new Date().toISOString().slice(0, 10),
+    });
+    if (errors.length) throw problems.validation(errors.map((e) => ({ path: '/data', code: e, message: `CAPA closure is refused: ${e}.` })));
+    await this.call<string>(auth, Prisma.sql`SELECT reg_save_record('quality'::text, ${id}::uuid, ${row.version}::int, NULL::uuid, NULL::text,
+      ${JSON.stringify({ ncr_status: 'Verified', closed_date: new Date().toISOString().slice(0, 10), verification: `Verified by ${auth.user.id}` })}::jsonb, NULL::jsonb, NULL::uuid, false)::text AS r`);
     return this.get(auth, 'quality', id);
   }
 
