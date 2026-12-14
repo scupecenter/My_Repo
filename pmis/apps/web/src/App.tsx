@@ -58,6 +58,7 @@ import { ReportCenter } from '@/pages/ReportCenter';
 import { ReportBuilderPage } from '@/pages/ReportBuilder';
 import { FinanceHubPage } from '@/pages/FinanceHub';
 import { ContractLifecycle } from '@/pages/ContractLifecycle';
+import { KnowledgeBase } from '@/pages/KnowledgeBase';
 import { CustomRegistersHub } from './pages/CustomRegistersHub';
 import { TemplatesPage } from '@/pages/Templates';
 import { DataHubMapping } from '@/pages/DataHubMapping';
@@ -228,6 +229,7 @@ function staffRoutes() {
         <Route path="reports/center" element={<ReportCenter />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="contract-lifecycle" element={<ContractLifecycle />} />
+        <Route path="knowledge-base" element={<KnowledgeBase />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="data-hub/templates" element={<TemplatesPage />} />
         <Route path="data-hub/master-import" element={<ReconciliationPage />} />

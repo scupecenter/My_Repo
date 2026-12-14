@@ -107,6 +107,8 @@ info:
     - 0.15.11711 (2026-12-13): report governance (migration 11711, mirror `db/sql/11711_report_governance.sql`). Additive. Definition versioning with an approval workflow (`GET/POST /reports/source-index/versions/{reportKey}`, submit/approve/reject, diff, rollback into a new draft; an approval supersedes the previous approved version), approval publishes the version (`published_at`), certification binds to the exact published version and hash and is flagged stale when a newer version is published, certification can require an approved version when the admin enables it, a quality monitor over source quality history (`GET /reports/source-index/quality-monitor`: trend, changes, flapping, critical-since and stale-measurement alerts), and the full governance settings (`GET/PUT /reports/source-index/governance/settings`, System Admin, reason, If-Match, audit). Certification, lineage and current quality status (10321) are not rebuilt.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9886 (2026-12-12): R3, the due-date escalation settings screen contract sync (migration 9886, mirror `db/sql/9886_due_date_escalation.sql`). Additive; documents what the server already answers: `GET`/`PUT /settings/due-date-escalation` (System Admin or a delegate of admin.settings; reason and If-Match on the write; ETag carries the version) edit the setting `due_dates.escalation` {enabled (default false), overdue_days, escalate_after_days, quiet_start, quiet_end, channels {in_app, email, push}}; external channels stay off, in-app only is written and the notification preferences decide further delivery. No table, grant or permission change.
+    - 0.15.2731 (2026-12-14): knowledge governance for AI sources (platform review point 4; migration 2731 expanded, mirror `db/sql/2731_kb_setting.sql`). Additive, off by default. Stored guarded setting `knowledge_base.governance` with `GET`/`PUT /settings/knowledge-governance` (reason, If-Match, audited); per-article lifecycle on the article row (owner, approval bound to the exact published version, review and expiry dates, conflicts, revocation) with `PUT /knowledge-base/articles/{id}/governance`; `POST /knowledge-base/governance/evaluate` (stored settings only, never from the request), `GET /knowledge-base/governance/citable` (the indexing and citation gate, citation carries slug, exact version and freshness) and `GET /knowledge-base/governance/deindex` (editors; every source an indexer must drop). A content edit stales the approval. No new table.
+    - 0.15.2730 (2026-12-02): N-135 Knowledge Base, SOP wiki (migrations 2730, 2731, 2732, mirrors `db/sql/2730_kb_core.sql`, `2731_kb_setting.sql`, `2732_kb_nav_search.sql`). Additive. `GET` and `POST /knowledge-base/articles`, `GET` and `PUT /knowledge-base/articles/{id}`, `POST /knowledge-base/articles/{id}/status`, `GET /knowledge-base/articles/{id}/revisions`, `POST /knowledge-base/articles/{id}/files`, `DELETE /knowledge-base/articles/{id}/files/{file_id}`, and `GET` and `PUT /settings/knowledge-base` (the switch, default off). Every signed-in user reads a published page of their audience while the module is on; the writers are the System Admin and an all-regions delegate of `document_types` edit (the Library > Forms right), always with a reason, If-Match on a change, audited with before and after. An attachment is a link to a Document Library file, downloaded through the existing `GET /files/{id}/download`. `SearchType` gains `knowledge`. New tables, keys and functions are listed in the pull request body. Decisions by Instinct as tech lead.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository answers 200 `ignored`, a known repository with a bad signature answers 401. `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (refused 409 `conflict` while PR links exist). Nothing is pushed back to GitHub. No role or grant change beyond the new tables.
@@ -1037,6 +1039,191 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /knowledge-base/articles/{id}/files/{file_id}:
+    delete:
+      tags: [knowledge-base]
+      operationId: detachKnowledgeBaseFile
+      summary: Remove an attached file from a page (reason, audited)
+      description: 'N-135. Editors only. The file itself stays in the Document Library.'
+      x-db-path: kb_file_detach
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: file_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200':
+          description: Removed.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /knowledge-base/articles/{id}/files:
+    post:
+      tags: [knowledge-base]
+      operationId: attachKnowledgeBaseFile
+      summary: Attach a Document Library file to a page (reason, audited)
+      description: 'N-135. Editors only. The file must exist and be readable by the editor (422 `unknown_file`); at most 30 per page; a file already attached is 409 `invalid_transition`. The file is not copied: readers download it through `GET /files/{id}/download`, with its own rights.'
+      x-db-path: kb_file_attach
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbAttachInput'}
+      responses:
+        '200':
+          description: Attached.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /knowledge-base/articles/{id}/revisions:
+    get:
+      tags: [knowledge-base]
+      operationId: listKnowledgeBaseRevisions
+      summary: The change history of a page, newest first
+      description: 'N-135. Editors only.'
+      x-db-path: kb_revisions
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The revisions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbRevisionList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /knowledge-base/articles/{id}/status:
+    post:
+      tags: [knowledge-base]
+      operationId: setKnowledgeBaseArticleStatus
+      summary: Publish, unpublish, archive or restore a page (reason, If-Match, audited)
+      description: 'N-135. Editors only. draft to published (needs an English body), published to draft, draft or published to archived, archived to draft. Anything else is 409 `invalid_transition`.'
+      x-db-path: kb_set_status
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbStatusInput'}
+      responses:
+        '200':
+          description: Done.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /knowledge-base/articles/{id}:
+    get:
+      tags: [knowledge-base]
+      operationId: getKnowledgeBaseArticle
+      summary: One page with its body and the files the caller may read
+      description: 'N-135. A page the caller may not read is the same 404 as an unknown id.'
+      x-db-path: kb_get
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [knowledge-base]
+      operationId: updateKnowledgeBaseArticle
+      summary: Change a page (reason, If-Match, audited)
+      description: 'N-135. Editors only. Only the fields sent change; a change that alters nothing is 409 `invalid_transition`. Every change writes a revision.'
+      x-db-path: kb_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbArticleInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /knowledge-base/articles:
+    get:
+      tags: [knowledge-base]
+      operationId: listKnowledgeBaseArticles
+      summary: The Knowledge Base pages the caller may read (titles and summaries)
+      description: 'N-135, migration 2730. A signed-in user sees published pages of their audience while the module is on; an editor (System Admin or an all-regions delegate of `document_types` edit) also sees drafts and archived pages and may filter by `status`. `route` returns the pages linked to a screen, the longest matching path first. `q` matches title, summary and body in either language (Arabic letters folded as in global search).'
+      x-db-path: kb_list
+      parameters:
+      - {name: q, in: query, schema: {type: string, maxLength: 200}}
+      - {name: route, in: query, schema: {type: string, maxLength: 300}}
+      - {name: category, in: query, schema: {type: string, maxLength: 60}}
+      - {name: status, in: query, description: 'Editors only; everyone else always gets published pages.', schema: {type: string, enum: [draft, published, archived]}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [knowledge-base]
+      operationId: createKnowledgeBaseArticle
+      summary: Write a new page (a draft; reason, audited)
+      description: 'N-135. Editors only (403 `action_forbidden`). Needs a slug and an English title (422 `validation_failed` with field paths; a slug already in use is `duplicate`). The page starts as a draft.'
+      x-db-path: kb_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbArticleInput'}
+      responses:
+        '201':
+          description: Created.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external:
     get:
       tags: [settings]
@@ -3316,6 +3503,170 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /knowledge-base/governance/evaluate:
+    post:
+      tags: [knowledge-base]
+      operationId: evaluateKnowledgeGovernance
+      summary: Governance verdicts from the stored settings
+      description: 'Platform review point 4, migration 2731. With no sources, verdicts of the published pages the caller may read; with sources, the same verdict shape for an external list. Settings are never taken from the request.'
+      x-db-path: kb_governance_evaluate
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbGovernanceEvaluateInput'}
+      responses:
+        '200':
+          description: Verdicts with citable and de-index ids.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbGovernanceEvaluate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /knowledge-base/governance/citable:
+    get:
+      tags: [knowledge-base]
+      operationId: listKnowledgeGovernanceCitable
+      summary: The indexing and citation gate
+      description: 'Published, readable, governance-approved sources only; each citation names slug, exact version and freshness. Empty while governance or the module is off.'
+      x-db-path: kb_governance_citable
+      responses:
+        '200':
+          description: Citable sources.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbGovernanceCitable'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /knowledge-base/governance/deindex:
+    get:
+      tags: [knowledge-base]
+      operationId: listKnowledgeGovernanceDeindex
+      summary: Every source an indexer must drop
+      description: 'Editors only (403 otherwise): unpublished, revoked, unowned, unapproved, stale-approved, review-overdue, expired and conflicted sources, each with its reason.'
+      x-db-path: kb_governance_deindex
+      responses:
+        '200':
+          description: Sources to de-index.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbGovernanceDeindex'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /knowledge-base/articles/{id}/governance:
+    put:
+      tags: [knowledge-base]
+      operationId: setKnowledgeGovernance
+      summary: Set owner, review and expiry dates, conflicts; approve, revoke or restore (reason, If-Match, audited)
+      description: 'Editors only. Approval needs a published page and an owner other than the approver, and binds to the exact new version; an owner change clears the approval; revoke de-indexes at once.'
+      x-db-path: kb_governance_set
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbGovernanceInput'}
+      responses:
+        '200':
+          description: The page with its governance verdict.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbArticleGoverned'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+
+  /settings/knowledge-base:
+    get:
+      tags: [settings]
+      operationId: getKnowledgeBaseSettings
+      summary: The Knowledge Base switch and Help button
+      description: 'N-135, migration 2731. Every signed-in user may read it. Default off.'
+      x-db-path: kb_settings_json
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setKnowledgeBaseSettings
+      summary: Turn the Knowledge Base on or off (reason, If-Match, audited)
+      description: 'N-135. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). A reason and If-Match; audited as `kb_settings_update` with before and after. Decision by Instinct as tech lead: off by default.'
+      x-db-path: admin_set_kb_settings
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/knowledge-governance:
+    get:
+      tags: [settings]
+      operationId: getKnowledgeGovernanceSettings
+      summary: The stored knowledge-governance settings
+      description: 'Platform review point 4, migration 2731. Every signed-in user may read it. Default off.'
+      x-db-path: kb_governance_settings_json
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbGovernanceSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setKnowledgeGovernanceSettings
+      summary: Save the knowledge-governance settings (reason, If-Match, audited)
+      description: 'A System Admin, or a delegate of `settings` edit for all regions. Audited as `kb_governance_settings_update`.'
+      x-db-path: admin_set_kb_governance_settings
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KbGovernanceSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KbGovernanceSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -43436,6 +43787,267 @@ components:
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: {type: [object, 'null'], properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
         can_edit: {type: boolean}
+    KbArticle:
+      description: 'N-135. A page with its body (a small Markdown subset) and the files the caller may read.'
+      allOf:
+        - $ref: '#/components/schemas/KbArticleSummary'
+        - type: object
+          required: [body_en, files, can_edit]
+          properties:
+            body_en: { type: string }
+            body_ar: { type: [string, 'null'] }
+            files: { type: array, items: { $ref: '#/components/schemas/KbFile' } }
+            can_edit: { type: boolean }
+    KbArticleInput:
+      description: 'N-135. The fields of a page. A new page needs `slug` and `title_en`; a change sends only the fields that change. `body_en` and `body_ar` are a small Markdown subset (headings, numbered and bulleted lists, bold, italic, links, a quote); raw HTML is shown as text.'
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          additionalProperties: false
+          properties:
+            slug: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,78}[a-z0-9]$' }
+            title_en: { type: string, minLength: 1, maxLength: 200 }
+            title_ar: { type: [string, 'null'], maxLength: 200 }
+            summary_en: { type: [string, 'null'], maxLength: 500 }
+            summary_ar: { type: [string, 'null'], maxLength: 500 }
+            body_en: { type: string, maxLength: 100000 }
+            body_ar: { type: [string, 'null'], maxLength: 100000 }
+            category: { type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,39}$' }
+            route: { type: [string, 'null'], pattern: '^/[A-Za-z0-9/_-]{0,198}$' }
+            roles: { type: array, items: { type: string }, maxItems: 40, description: 'Role codes (422 `unknown_role`).' }
+            sort: { type: integer, minimum: 0, maximum: 100000 }
+    KbArticleSummary:
+      type: object
+      description: 'N-135. A Knowledge Base page without its body.'
+      required: [id, slug, title_en, category, roles, sort, status, version, created_at, updated_at, file_count]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        title_en: { type: string }
+        title_ar: { type: [string, 'null'] }
+        summary_en: { type: [string, 'null'] }
+        summary_ar: { type: [string, 'null'] }
+        category: { type: string }
+        route: { type: [string, 'null'], description: 'The app path of the screen the page explains, such as /sites.' }
+        roles: { type: array, items: { type: string }, description: 'Role codes. Empty means every signed-in user.' }
+        sort: { type: integer }
+        status: { type: string, enum: [draft, published, archived] }
+        version: { type: integer, description: The ETag value. }
+        created_by: { $ref: '#/components/schemas/UserRef' }
+        created_at: { type: string, format: date-time }
+        updated_by: { $ref: '#/components/schemas/UserRef' }
+        updated_at: { type: string, format: date-time }
+        published_at: { type: [string, 'null'], format: date-time }
+        file_count: { type: integer }
+    KbAttachInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [file_id]
+          additionalProperties: false
+          properties:
+            file_id: { type: string, format: uuid }
+    KbFile:
+      type: object
+      description: 'N-135. A Document Library file attached to a page.'
+      required: [file_id, name, mime_type, size_bytes, added_at]
+      properties:
+        file_id: { type: string, format: uuid, description: 'Download it with GET /files/{id}/download.' }
+        name: { type: string }
+        mime_type: { type: string }
+        size_bytes: { type: integer }
+        added_at: { type: string, format: date-time }
+    KbList:
+      type: object
+      required: [enabled, can_edit, categories, items]
+      properties:
+        enabled: { type: boolean, description: 'The module switch. Off: only an editor sees pages.' }
+        can_edit: { type: boolean }
+        categories: { type: array, items: { type: string } }
+        items: { type: array, items: { $ref: '#/components/schemas/KbArticleSummary' } }
+    KbRevision:
+      type: object
+      required: [id, version, action, reason, at, title_en, status]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        action: { type: string, enum: [create, edit, publish, unpublish, archive, restore, attach, detach, governance] }
+        reason: { type: string }
+        by: { $ref: '#/components/schemas/UserRef' }
+        at: { type: string, format: date-time }
+        title_en: { type: string }
+        status: { type: string }
+    KbRevisionList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/KbRevision' } }
+    KbSettings:
+      type: object
+      description: 'N-135, migration 2731. The setting `knowledge_base.settings`.'
+      required: [enabled, help_button, default_enabled, default_help_button, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        help_button: { type: boolean, description: 'Show Help on a screen that has a published page linked to it.' }
+        default_enabled: { type: boolean, description: 'false' }
+        default_help_button: { type: boolean, description: 'true' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    KbSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, help_button]
+          additionalProperties: false
+          properties:
+            enabled: { type: boolean }
+            help_button: { type: boolean }
+    KbGovernanceSettings:
+      type: object
+      description: 'Platform review point 4, migration 2731. The stored setting `knowledge_base.governance`, off by default.'
+      required: [enabled, stale_after_days, expiry_warning_days, require_owner, require_approval, block_expired_citation, block_conflicted_citation, block_stale_citation, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        stale_after_days: { type: integer, minimum: 1, maximum: 3650 }
+        expiry_warning_days: { type: integer, minimum: 0, maximum: 365 }
+        require_owner: { type: boolean }
+        require_approval: { type: boolean }
+        block_expired_citation: { type: boolean }
+        block_conflicted_citation: { type: boolean }
+        block_stale_citation: { type: boolean }
+        labels: { type: object, required: [en, ar], properties: { en: { type: string }, ar: { type: string } } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    KbGovernanceSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, stale_after_days, expiry_warning_days, require_owner, require_approval, block_expired_citation, block_conflicted_citation, block_stale_citation]
+          additionalProperties: false
+          properties:
+            enabled: { type: boolean }
+            stale_after_days: { type: integer, minimum: 1, maximum: 3650 }
+            expiry_warning_days: { type: integer, minimum: 0, maximum: 365 }
+            require_owner: { type: boolean }
+            require_approval: { type: boolean }
+            block_expired_citation: { type: boolean }
+            block_conflicted_citation: { type: boolean }
+            block_stale_citation: { type: boolean }
+    KbGovernanceInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          additionalProperties: false
+          properties:
+            owner_id: { type: [string, 'null'], format: uuid }
+            review_at: { type: [string, 'null'], format: date-time }
+            expires_at: { type: [string, 'null'], format: date-time }
+            conflicts_with: { type: array, items: { type: string, format: uuid }, maxItems: 50 }
+            action: { type: string, enum: [approve, revoke, restore] }
+    KbGovernanceCitation:
+      type: object
+      required: [id, slug, version, updated_at, age_days, freshness, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: [string, 'null'] }
+        version: { type: [integer, 'null'] }
+        updated_at: { type: string, format: date-time }
+        age_days: { type: integer }
+        freshness: { type: string }
+        expires_at: { type: [string, 'null'], format: date-time }
+    KbGovernanceVerdict:
+      type: object
+      required: [id, status, citation_allowed, age_days, days_to_expiry, reasons, citation]
+      properties:
+        id: { type: string }
+        slug: { type: [string, 'null'] }
+        title_en: { type: string }
+        title_ar: { type: [string, 'null'] }
+        article_status: { type: string, enum: [draft, published, archived] }
+        status: { type: string, enum: [fresh, stale, expiring, expired, conflicted, unapproved, no_owner, revoked, review_due, unpublished] }
+        citation_allowed: { type: boolean }
+        age_days: { type: integer }
+        days_to_expiry: { type: [integer, 'null'] }
+        reasons: { type: array, items: { type: string } }
+        owner_id: { type: [string, 'null'], format: uuid }
+        approved_by: { type: [string, 'null'], format: uuid }
+        approved_at: { type: [string, 'null'], format: date-time }
+        approved_version: { type: [integer, 'null'] }
+        version: { type: integer }
+        review_at: { type: [string, 'null'], format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+        conflicts_with: { type: array, items: { type: string, format: uuid } }
+        revoked_at: { type: [string, 'null'], format: date-time }
+        updated_at: { type: string, format: date-time }
+        citation: { oneOf: [{ $ref: '#/components/schemas/KbGovernanceCitation' }, { type: 'null' }] }
+    KbGovernanceEvaluateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        sources:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, owner_id, approved_by, approved_at, expires_at, updated_at, conflicts_with]
+            properties:
+              id: { type: string, maxLength: 120 }
+              owner_id: { type: [string, 'null'], maxLength: 120 }
+              approved_by: { type: [string, 'null'], maxLength: 120 }
+              approved_at: { type: [string, 'null'], format: date-time }
+              expires_at: { type: [string, 'null'], format: date-time }
+              updated_at: { type: string, format: date-time }
+              conflicts_with: { type: array, items: { type: string, maxLength: 120 }, maxItems: 100 }
+              approved_version: { type: [integer, 'null'] }
+              version: { type: [integer, 'null'] }
+              review_at: { type: [string, 'null'], format: date-time }
+              revoked_at: { type: [string, 'null'], format: date-time }
+              slug: { type: [string, 'null'], maxLength: 120 }
+              status: { type: [string, 'null'], enum: [draft, published, archived, null] }
+    KbGovernanceEvaluate:
+      type: object
+      required: [enabled, verdicts, citable_ids, deindex_ids]
+      properties:
+        enabled: { type: boolean }
+        settings: { $ref: '#/components/schemas/KbGovernanceSettings' }
+        verdicts: { type: array, items: { $ref: '#/components/schemas/KbGovernanceVerdict' } }
+        citable_ids: { type: array, items: { type: string } }
+        deindex_ids: { type: array, items: { type: string } }
+    KbGovernanceCitable:
+      type: object
+      required: [enabled, items, citable_ids]
+      properties:
+        enabled: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/KbGovernanceVerdict' } }
+        citable_ids: { type: array, items: { type: string, format: uuid } }
+    KbGovernanceDeindex:
+      type: object
+      required: [enabled, items, deindex_ids]
+      properties:
+        enabled: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/KbGovernanceVerdict' } }
+        deindex_ids: { type: array, items: { type: string, format: uuid } }
+    KbArticleGoverned:
+      allOf:
+        - $ref: '#/components/schemas/KbArticle'
+        - type: object
+          required: [governance]
+          properties:
+            governance: { $ref: '#/components/schemas/KbGovernanceVerdict' }
+
+    KbStatusInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [status]
+          additionalProperties: false
+          properties:
+            status: { type: string, enum: [draft, published, archived] }
     MailModule:
       type: object
       required: [enabled, version, updated_at, updated_by]
