@@ -213,8 +213,8 @@ BEGIN
   IF NOT granted THEN PERFORM public.wf_err('not_found'); END IF;
   SELECT coalesce(jsonb_agg(jsonb_build_object(
       'id', i.id, 'project_id', i.project_id, 'milestone', i.milestone, 'planned_date', i.planned_date, 'kind', i.kind)
-    ORDER BY i.planned_date LIMIT 10), '[]'::jsonb)
-    INTO items FROM public.pmo_roadmap_items i WHERE i.portfolio_id = p_portfolio AND i.planned_date >= current_date;
+    ORDER BY i.planned_date), '[]'::jsonb)
+    INTO items FROM (SELECT * FROM public.pmo_roadmap_items WHERE portfolio_id = p_portfolio AND planned_date >= current_date ORDER BY planned_date LIMIT 10) i;
   roll := public.pmo_benefits_rollup_compute(p_portfolio, NULL, 'read');
   RETURN jsonb_build_object('portfolio_id', p_portfolio, 'role', 'read_only',
     'programme_count', (SELECT count(*)::int FROM public.pmo_programmes p WHERE p.portfolio_id = p_portfolio),
