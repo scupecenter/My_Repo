@@ -1141,12 +1141,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/sla-rules'],
   // Contract 0.15.85: the SLA status of every task and the explicit "no SLA" choice.
   // N-140: the Ask page (apps/api: ask)
-  ['get', '/ask/features'],
-  ['post', '/ask'],
-  ['post', '/ask/extensions'],
-  ['get', '/ask/shared/:token'],
-  ['get', '/settings/ask-features'],
   ['put', '/settings/ask-features'],
+  ['get', '/settings/ask-features'],
+  ['get', '/ask/shared/:token'],
+  ['post', '/ask/extensions'],
+  ['post', '/ask'],
+  ['get', '/ask/features'],
   ['get', '/settings/sla-tasks'],
   ['put', '/settings/sla-tasks/:task_code/no-sla'],
   ['get', '/issues/stopped-rows'],

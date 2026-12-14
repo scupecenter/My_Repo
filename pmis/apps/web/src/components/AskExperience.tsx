@@ -403,17 +403,15 @@ function AnswerBundle({
       )}
 
       {answer.table && answer.table.rows.length > 0 && (
-        <div className="overflow-x-auto" data-testid="ask-table">
-          <table className="w-full text-sm">
-            <thead>
-              <tr>{answer.table.columns.map((c) => <th key={c} className="p-1 text-start text-xs text-mute">{c}</th>)}</tr>
-            </thead>
-            <tbody>
-              {answer.table.rows.slice(0, 20).map((row, i) => (
-                <tr key={i}>{row.map((cell, k) => <td key={k} className="p-1">{cell ?? '—'}</td>)}</tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="overflow-x-auto" data-testid="ask-table" role="table" aria-label={answer.table.columns.join(', ')}>
+          <div role="row" className="flex gap-3 text-xs text-mute">
+            {answer.table.columns.map((c) => <span key={c} role="columnheader" className="min-w-24 p-1 text-start">{c}</span>)}
+          </div>
+          {answer.table.rows.slice(0, 20).map((row, i) => (
+            <div key={i} role="row" className="flex gap-3 text-sm">
+              {row.map((cell, k) => <span key={k} role="cell" className="min-w-24 p-1">{cell ?? '—'}</span>)}
+            </div>
+          ))}
         </div>
       )}
 

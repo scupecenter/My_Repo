@@ -6,8 +6,8 @@ import { api, ApiError } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** N-140 stage A (contract 0.15.3210): the guarded ask.features in Settings > Screens > Ask, off by default, saved with a reason and If-Match. */
-const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/screens/ask' });
+/** N-140 stage A (contract 0.15.3210): the guarded ask.features in Settings > Connect > Ask (the one Ask settings screen, 9939), off by default, saved with a reason and If-Match. */
+const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/connect/ask' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 
 describe('Ask settings', () => {
