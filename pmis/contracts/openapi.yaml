@@ -40565,14 +40565,23 @@ paths:
         Typed operations include `initiation-scope` (scope statement, requirements traced to a
         WBS package/phase, approval freezes the version) and `ai-creation-draft` (AI drafts for
         Task/Milestone/Workflow/WBS/Sequence with placement, values, attributes, relations,
-        owner, assignees, dates and dependencies; Review/Approve/Reject/Publish under the role
-        and permission matrix before official entry). The actor, role and approver are
-        server-derived from the signed-in user and their real grants; a request body never
-        supplies them and no reviewer/approver identity or grant is fabricated.
+        owner, assignees, dates and dependencies). `ai-creation-draft` is a persisted
+        multi-step session: `propose` or `generate` opens one session record, later
+        `edit`/`undo`/`review`/`approve`/`reject`/`publish` steps name `sessionId` and
+        `expectedVersion` (optimistic concurrency, 409 on a moved version) with an
+        idempotency key per step. `generate` runs only through the one existing
+        AiInterface (the AI system's own switches, caps, redaction and audit) and cites
+        only supplied sources; while the AI system is absent or off it refuses plainly.
+        Review/Approve/Reject/Publish run under the role and permission matrix before
+        official entry; approval is the only official entry and the AI never approves,
+        sends or activates. The actor, role and approver are server-derived from the
+        signed-in user and their real grants; a request body never supplies them and no
+        reviewer/approver identity or grant is fabricated.
       responses:
         '200': {description: 'Operation result with persisted record id'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:

@@ -25,7 +25,7 @@ describe('wbs21 operations', () => {
   it('sequence check blocks cycles, isolated and ownerless nodes before publish', () => {
     const bad = wbs21Decide('sequence-check', { nodes: 'A|owner\nB|\nC|owner', links: 'A>B\nB>A' }, cfg, []);
     expect(bad.decision).toBe('publish-blocked'); expect(bad.cycle).toBe(true);
-    expect(bad.isolated).toContain('C'); expect(bad.ownerless).toContain('B');
+    expect(bad.isolated as string[]).toContain('C'); expect(bad.ownerless as string[]).toContain('B');
     const ok = wbs21Decide('sequence-check', { nodes: 'A|o\nB|o', links: 'A>B' }, cfg, []);
     expect(ok.decision).toBe('sequence-valid');
   });
@@ -42,7 +42,7 @@ describe('wbs21 operations', () => {
     expect(tr.decision).toBe('transition-allowed'); expect(tr.sequenceCycleRuleAppliedToWorkflow).toBe(false);
     const chk = wbs21Decide('workflow-check', { states: 'start:draft\nreview\nend:done\nlost', transitions: 'draft>review|owner|notify\nreview>done||delete-all' }, cfg, []);
     expect(chk.decision).toBe('publish-blocked');
-    expect(chk.unreachable).toContain('lost'); expect(chk.disallowedAuto.length).toBe(1);
+    expect(chk.unreachable as string[]).toContain('lost'); expect((chk.disallowedAuto as unknown[]).length).toBe(1);
   });
   it('launch waves, material readiness, scenario promotion only with can_approve', () => {
     const waves = wbs21Decide('launch-waves', { sites: 'S1|W1|95\nS2|W1|80\nS3|W2|100' }, cfg, []);

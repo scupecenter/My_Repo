@@ -80,7 +80,7 @@ describe('init03 ai draft', () => {
     expect(out.writes).toBe(false);
     expect(out.official_entry).toBe(false);
     expect(out.ai_can_approve).toBe(false);
-    expect(out.items[0].diff).toContainEqual({ field: 'duration_days', before: 3, after: 5 });
+    expect(out.items[0]!.diff).toContainEqual({ field: 'duration_days', before: 3, after: 5 });
     expect(out.review.within_pm_tolerance).toBe(true);
     expect(out.dashboard?.draft_items).toBe(2);
   });

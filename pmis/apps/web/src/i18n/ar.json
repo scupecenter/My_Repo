@@ -16920,6 +16920,22 @@
     "new_record_title": "عنوان سجل جديد",
     "create_record": "إنشاء سجل",
     "due": "الاستحقاق",
-    "diff": "الفرق / الحمولة"
+    "diff": "الفرق / الحمولة",
+    "draft_review_title": "مراجعة مسودات الذكاء الاصطناعي",
+    "draft_review_note": "جلسات مسودة محفوظة مع فرق بصري. الاعتماد هو الدخول الرسمي الوحيد؛ الذكاء الاصطناعي لا يعتمد ولا يرسل ولا يفعّل أبدًا.",
+    "draft_none": "لا جلسات مسودة بعد. اقترح أو ولّد واحدة بعملية ai-creation-draft أعلاه.",
+    "draft_generated": "مولّدة بالذكاء الاصطناعي",
+    "draft_sources": "المصادر",
+    "draft_evidence": "الأدلة",
+    "draft_audit": "خطوات التدقيق",
+    "draft_field": "الحقل",
+    "draft_before": "قبل",
+    "draft_after": "المقترح",
+    "draft_diff_empty": "لا تغييرات في الحقول مقابل المشروع الحالي.",
+    "draft_review": "مراجعة",
+    "draft_approve": "اعتماد",
+    "draft_reject": "رفض",
+    "draft_undo": "تراجع عن التعديل",
+    "draft_publish": "نشر سير العمل"
   }
 }

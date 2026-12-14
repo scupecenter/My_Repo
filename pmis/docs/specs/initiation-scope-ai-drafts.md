@@ -64,10 +64,40 @@ flow through the existing doors:
   workflow engine; publishing is the first moment anything may
   activate, and only for an approved workflow draft.
 
+## Gap completion (same carrier, no new PR)
+
+- **Persisted multi-step draft sessions**: `propose`/`generate`
+  opens one ai48 session record (kind `ai-creation-draft-session`,
+  item PLC-031, migration 12074 widening the existing ai48 doors for
+  named participants only); `edit`/`undo`/`review`/`approve`/
+  `reject`/`publish` load that record across separate requests,
+  check `expectedVersion` (409 on a moved version), apply one human
+  step under the caller's real grants (approvals/change_control/
+  deliverables/workflow_versions resolved from the grid), and save
+  back with links (project/phase/package/relations/dependencies),
+  ai48 events, audit log and an append-only step log. Idempotency
+  keys replay per open and per step; a different payload under the
+  same key conflicts. Participants are fixed at proposal time and a
+  participant can never widen them. Review/decision notices ride
+  the existing ai48 outbox into the unified notification centre.
+- **Visual diff review screen**: `AiDraftReview` on the WBS
+  completion surface lists sessions with a before/after diff table
+  (struck-through before, proposed after), cited sources, evidence,
+  the audit step log and Review/Approve/Reject/Undo/Publish actions
+  naming the session and version read.
+- **Live AI generation**: `generate` runs only through the one
+  existing AiInterface (`loadAiInterface`, feature `writing` -> the
+  AI system's `draft_text`, its own switches/caps/redaction/audit);
+  no parallel model door, provider, key or switch. The answer must
+  be one JSON proposal citing only supplied sources (uncited
+  sources dropped, sourceless proposals refused); while the AI
+  system is absent or off, generation refuses plainly and manual
+  drafting still works. Generated output is a draft only.
+
 ## Still owed (named, not claimed)
 
-Persisted multi-step draft sessions across separate requests (today
-each wbs21 run carries the full proposal and persists its audited
-result record), the dedicated review screen with visual diff, and
-live AI generation wiring (the proposal contract is ready; no live
-model call is made by this slice).
+Checking, exact-head audit, CI, merging and operational acceptance
+remain separate; no completion claim. Official entry of an approved
+draft into the WBS/task/workflow saves remains the existing saves'
+step after approval (approval itself commits, sends and activates
+nothing).

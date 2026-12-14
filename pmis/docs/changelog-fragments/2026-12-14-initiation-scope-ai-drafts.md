@@ -19,3 +19,12 @@ no fabricated reviewer/approver or grant), a WBS draft names its
 parent relation, values/relations/assignees ride in the proposal and
 diff, `ai_draft` is documented in OpenAPI, and `ai48_notify` carries
 an explicit caller check.
+
+Gap completion in the same carrier: persisted multi-step draft
+sessions across requests (session record, expectedVersion conflict,
+per-step idempotency, named participants, audit step log, outbox
+notices, migration 12074), the visual diff review screen on the WBS
+completion surface, and live generation through the one existing
+AiInterface only (cited sources, plain refusal while AI is absent
+or off, draft only). No new PR, no new permission key, no parallel
+engine, no completion claim.

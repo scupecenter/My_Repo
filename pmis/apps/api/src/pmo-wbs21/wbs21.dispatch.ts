@@ -134,7 +134,10 @@ export const WBS21_OPS: Ai48Op[] = [
     F('author', 'Author (original author when approving)', 'المؤلف'),
     F('decision', 'Decision (approver is the signed-in user)', 'القرار', 'select', ['draft', 'approve'])] },
   { op: 'ai-creation-draft', item: 'PLC-031', write: true, fields: [
-    F('action', 'Action', 'الإجراء', 'select', ['propose', 'review', 'edit', 'undo', 'approve', 'reject', 'publish']),
+    F('action', 'Action', 'الإجراء', 'select', ['propose', 'generate', 'review', 'edit', 'undo', 'approve', 'reject', 'publish']),
+    F('sessionId', 'Draft session record id (steps after propose/generate)', 'معرف جلسة المسودة'),
+    F('expectedVersion', 'Session version read (optimistic concurrency)', 'إصدار الجلسة المقروء', 'number'),
+    F('participants', 'Reviewer/approver user ids (comma separated)', 'المراجع والمعتمد'),
     F('kind', 'Draft kind', 'نوع المسودة', 'select', ['task', 'milestone', 'workflow', 'wbs', 'sequence']),
     F('request', 'User request', 'طلب المستخدم', 'textarea'), F('title', 'Proposed title', 'العنوان المقترح'),
     F('project', 'Project code', 'رمز المشروع'), F('phase', 'Phase', 'المرحلة'),
@@ -211,6 +214,36 @@ const parseTasks = (s: string) => rows(s).map((r) => {
  * review/approve step the body only names the original author or
  * requester so separation of duties can be checked against the actor. */
 export interface Wbs21Identity { userId: string; isAdmin?: boolean }
+
+/** Parse the typed ai-creation-draft form body into a proposal plus
+ * the current-project values its diff is computed against. Shared by
+ * the pure decide preview and the persisted session service. */
+export function parseAiDraftBody(body: Body): {
+  proposal: AiDraftProposal; current: Record<string, string>;
+} {
+  const kv = (raw: string) => Object.fromEntries(lines(raw).map((l) => {
+    const i = l.indexOf('='); return [l.slice(0, i).trim(), l.slice(i + 1).trim()];
+  }).filter(([k]) => k));
+  return {
+    proposal: {
+      kind: str(body, 'kind') as AiDraftKind, requestText: str(body, 'request'),
+      title: str(body, 'title'),
+      placement: { projectCode: str(body, 'project'), phaseCode: str(body, 'phase'),
+        wbsPackageCode: str(body, 'packageCode') },
+      values: kv(opt(body, 'values')),
+      attributes: kv(opt(body, 'attributes')),
+      relations: lines(opt(body, 'relations')).map((l) => {
+        const i = l.indexOf(':');
+        return { type: l.slice(0, i).trim(), id: l.slice(i + 1).trim() };
+      }),
+      ownerId: str(body, 'owner'), assignees: csv(opt(body, 'assignees')),
+      startDate: str(body, 'start'), finishDate: str(body, 'finish'),
+      dependencies: csv(opt(body, 'dependencies')), evidence: lines(str(body, 'evidence')),
+      sources: lines(str(body, 'sources')),
+    },
+    current: kv(opt(body, 'current')),
+  };
+}
 
 export function wbs21Decide(kind: string, body: Body, settings: Record<string, unknown>, grants: string[], identity?: Wbs21Identity): Record<string, unknown> {
   const cfg = settings;
@@ -500,26 +533,7 @@ export function wbs21Decide(kind: string, body: Body, settings: Record<string, u
         frozen: result.status === 'approved' };
     }
     case 'ai-creation-draft': {
-      const kv = (raw: string) => Object.fromEntries(lines(raw).map((l) => {
-        const i = l.indexOf('='); return [l.slice(0, i).trim(), l.slice(i + 1).trim()];
-      }).filter(([k]) => k));
-      const proposal: AiDraftProposal = {
-        kind: str(body, 'kind') as AiDraftKind, requestText: str(body, 'request'),
-        title: str(body, 'title'),
-        placement: { projectCode: str(body, 'project'), phaseCode: str(body, 'phase'),
-          wbsPackageCode: str(body, 'packageCode') },
-        values: kv(opt(body, 'values')),
-        attributes: kv(opt(body, 'attributes')),
-        relations: lines(opt(body, 'relations')).map((l) => {
-          const i = l.indexOf(':');
-          return { type: l.slice(0, i).trim(), id: l.slice(i + 1).trim() };
-        }),
-        ownerId: str(body, 'owner'), assignees: csv(opt(body, 'assignees')),
-        startDate: str(body, 'start'), finishDate: str(body, 'finish'),
-        dependencies: csv(opt(body, 'dependencies')), evidence: lines(str(body, 'evidence')),
-        sources: lines(str(body, 'sources')),
-      };
-      const current = kv(opt(body, 'current'));
+      const { proposal, current } = parseAiDraftBody(body);
       const at = new Date().toISOString();
       const action = str(body, 'action');
       // The actor is the signed-in user and the role follows from the

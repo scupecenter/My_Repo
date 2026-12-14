@@ -202,7 +202,7 @@ export function init03AiDraftSettingsFromStored(
   const s: Init03AiDraftSettings = { ...INIT03_AI_DRAFT_DEFAULTS };
   for (const key of Object.keys(s) as (keyof Init03AiDraftSettings)[]) {
     const v = stored[key];
-    if (typeof v === typeof s[key]) (s as Record<string, unknown>)[key] = v;
+    if (typeof v === typeof s[key]) (s as unknown as Record<string, unknown>)[key] = v;
   }
   for (const key of INIT03_AI_DRAFT_LOCKED_KEYS) s[key] = true;
   // AI authority is not a setting: it can never be stored on.
