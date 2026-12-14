@@ -20,6 +20,7 @@ Table `voice_notes` (exactly one of site_id, task_id, snag_id; foreign keys casc
 - Purge is an administrator run, refused while retention is empty, returns the storage keys to delete.
 - The data reset of the sites part deletes notes with their site and their stored objects (plan row, cascaded list, stored-objects union patched).
 - Transcript is manual only.
+- Provider scope, default OFF: `voice.config` defaults to `enabled` false, `dictation_enabled` false, `commands_enabled` false, `tts_enabled` false and `provider` `browser` (not `external`). The browser `SpeechRecognition`/`webkitSpeechRecognition` path is therefore not invoked by default; it can run only after an administrator explicitly enables voice notes and dictation and the user starts push-to-talk, and any processing then is the browser vendor's. The `external` provider value is a stored setting only in this carrier: no code path here sends audio or transcripts to an external provider.
 
 ## Plan
 1. Migration and mirror. 2. API module (sniff, scan-then-row, range streaming). 3. OpenAPI and schema.d.ts. 4. Web: recorder, list, settings page, embeds on site, task drawer and snag. 5. Tests and docs.
