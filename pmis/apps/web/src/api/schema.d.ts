@@ -17043,6 +17043,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/pmo-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO type setting (PMO-13, decision PMO-D01)
+         * @description PMO-13. The effective PMO type (`supportive`, `controlling`, `directive` or `strategic`) with its governance behavior
+         *     (approval_routing, compliance_mandatory, direct_management, decision_rights) and its source (`global` when the `pmo.type`
+         *     row exists, `default` when it does not — the default is `controlling`), plus the governance of all four types (`types`) for
+         *     the settings page that compares them, and whether the caller may switch it (`can_edit`). The type changes governance behavior
+         *     only and never the feature set. Needs `admin.settings` view (403 `action_forbidden`). Read only; nothing is stored.
+         */
+        get: operations["getPmoType"];
+        /**
+         * Switch the PMO type (PMO-13, decision PMO-D01)
+         * @description PMO-13. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Switching
+         *     changes the governance behavior only; no feature or setting is touched, so nothing is lost. Field errors (422 `validation_failed`):
+         *     `invalid` (an unknown type), `required` (a missing or short reason). One audit row `pmo_type_update` with the type before and after
+         *     and the reason.
+         */
+        put: operations["savePmoType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/system-values/{group}": {
         parameters: {
             query?: never;
@@ -40412,6 +40443,97 @@ export interface components {
             /** @enum {string} */
             scope: "system" | "global" | "project" | "user" | "device";
             deleted: boolean;
+        };
+        /**
+         * @description PMO-13 (decision PMO-D01). The PMO type: supportive, controlling, directive or strategic.
+         * @enum {string}
+         */
+        PmoType: "supportive" | "controlling" | "directive" | "strategic";
+        /** @description PMO-13 (decision PMO-D01). The governance behavior of one PMO type; gates_features and gates_settings are always false. */
+        PmoGovernance: {
+            type: components["schemas"]["PmoType"];
+            /** @enum {string} */
+            approval_routing: "project" | "pmo_approval" | "pmo_decides" | "portfolio_board";
+            compliance_mandatory: boolean;
+            direct_management: boolean;
+            /** @enum {string} */
+            decision_rights: "project" | "pmo" | "portfolio_board";
+            /** @constant */
+            gates_features: false;
+            /** @constant */
+            gates_settings: false;
+        };
+        /** @description PMO-13 (decision PMO-D01). The effective PMO type with its governance, its source and the governance of all four types. */
+        PmoTypeSetting: {
+            type: components["schemas"]["PmoType"];
+            governance: components["schemas"]["PmoGovernance"];
+            /** @enum {string} */
+            source: "global" | "default";
+            types: components["schemas"]["PmoGovernance"][];
+            can_edit: boolean;
+            governance_limits: components["schemas"]["PmoGovernanceLimits"];
+            /** @description Behavioral PMO type (P0 point 7): the approver role this type routes to, the bilingual financial delegation matrix (role, limit, types it approves for), and the mandatory-compliance state. Doors: pmo_can_approve, pmo_compliance_check/require, pmo_delegation_matrix; the type and the governance limits save atomically through pmo_type_save_all. */
+            behavior?: {
+                type: components["schemas"]["PmoType"];
+                governance: components["schemas"]["PmoGovernance"];
+                /** @enum {string} */
+                approver_role: "project_manager" | "programme_manager" | "pmo" | "portfolio_board";
+                delegation_matrix: Record<string, never>;
+                compliance: Record<string, never>;
+            };
+        };
+        /** @description Architecture P5. Financial delegation bands, management-by-exception tolerances and risk appetite/reserve. Every enforcement switch is OFF by default; while OFF the check doors (pmo_delegation_check, pmo_tolerance_check, pmo_risk_check) answer enforced=false. */
+        PmoGovernanceLimits: {
+            version: number;
+            /** @description Master enforcement switch. OFF by default. */
+            enabled: boolean;
+            financial_delegation: {
+                enabled: boolean;
+                currency: string;
+                bands: {
+                    project_manager: number;
+                    programme_manager: number;
+                    pmo: number;
+                    portfolio_board: number;
+                };
+                require_second_approver_above: number | null;
+            };
+            tolerances: {
+                enabled: boolean;
+                cost_pct: number;
+                schedule_days: number;
+                scope_pct: number;
+                benefit_pct: number;
+                /** @enum {string} */
+                escalate_to: "programme_manager" | "pmo" | "portfolio_board";
+            };
+            risk: {
+                enabled: boolean;
+                /** @enum {string} */
+                appetite: "low" | "moderate" | "high";
+                max_single_exposure: number;
+                reserve_pct: number;
+                /** @enum {string} */
+                reserve_release_requires: "programme_manager" | "pmo" | "portfolio_board";
+            };
+            /** @description Mandatory compliance checklist (P0 point 7). OFF by default; while enabled, every required check must be present and passed in controlling/directive/strategic (supportive is advisory). */
+            compliance?: {
+                enabled: boolean;
+                required_checks: string[];
+            };
+        };
+        PmoTypeSaveInput: {
+            reason: string;
+            type: components["schemas"]["PmoType"];
+            governance_limits?: components["schemas"]["PmoGovernanceLimits"];
+        };
+        PmoTypeSaveResult: {
+            type: components["schemas"]["PmoType"];
+            governance: components["schemas"]["PmoGovernance"];
+            previous_type: components["schemas"]["PmoType"];
+            /** @enum {string} */
+            source: "global";
+            governance_limits?: components["schemas"]["PmoGovernanceLimits"];
         };
         SystemValuesInput: {
             values: {
@@ -76642,6 +76764,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScopedSettingDeleteResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PMO type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoTypeSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoTypeSaveInput"];
+            };
+        };
+        responses: {
+            /** @description The switched type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoTypeSaveResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
