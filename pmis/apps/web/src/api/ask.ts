@@ -62,3 +62,11 @@ export function useShareAskAnswer(threadId: string) {
     mutationFn: (b) => api.post(`/connect/ask/threads/${threadId}/share`, { body: b }),
   });
 }
+
+/** One Ask extension action (`POST /ask/extensions`); each extension is off by default server-side.
+ * PLATREV-20261213-06/07/10/11 surface: multi_step / compare / save_share / research. */
+export function useAskExtension() {
+  return useMutation<Record<string, unknown>, ApiError, Record<string, unknown>>({
+    mutationFn: (body) => api.post('/ask/extensions', { body }),
+  });
+}

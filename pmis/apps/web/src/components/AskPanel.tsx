@@ -8,6 +8,7 @@ import { ApiError } from '@/api/client';
 import { useAskFeatures, useAskMessages, useAskQuestion, useAskThreads, useDropAskThread, useShareAskAnswer } from '@/api/ask';
 import { useMessageThreads } from '@/api/msg';
 import { EmptyState, LoadingSkeleton } from './States';
+import { AskModesPanel } from './AskModesPanel';
 
 /**
  * 8080 (design docs/spec/connect-ask.md): the top-bar Ask button and its panel. A conversation, not a page: questions
@@ -50,6 +51,7 @@ function AskPanel() {
         </div>
         {threads.isPending && <LoadingSkeleton rows={3} />}
         {threads.data && threads.data.length === 0 && <EmptyState testid="ask-list-empty" title={t('ask.empty')} hint={t('ask.empty_hint')} />}
+        <AskModesPanel />
         {(threads.data ?? []).map((th) => (
           <div key={th.id} className="flex items-center gap-1 rounded px-1 py-1.5 hover:bg-hover">
             <button className="flex-1 text-start text-sm" data-testid={`ask-thread-${th.id}`} onClick={() => setThreadId(th.id)}>{th.title}</button>
