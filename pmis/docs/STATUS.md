@@ -70,6 +70,7 @@ Common conditions for all six: start only in the end phase on a frozen final can
 
 | Item | Status | PR |
 |---|---|---|
+| Quality NCR/CAPA (11990) | Done | Failure -> NCR -> root cause -> CAPA -> retest -> independent verification in the Quality register; critical NCR blocks acceptance; PR #3719 pending check/merge |
 | A1-18 | Carried by open PR | #2976 #3006 open |
 | A1-19 | Duplicate (see canonical row) |  |
 | A11Y-FIX-2617 | Carried by open PR | #2617 open |
