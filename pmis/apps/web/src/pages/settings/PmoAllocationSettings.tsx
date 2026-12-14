@@ -58,6 +58,28 @@ function PmoAllocationCarrierSettings() {
   const loaded: Values = { default_mode: (src.default_mode as never) ?? 'hours', default_weekly_hours: (src.default_weekly_hours as never) ?? 40, over_allocation_pct: (src.over_allocation_pct as never) ?? 100, request_ttl_days: (src.request_ttl_days as never) ?? 14, simulation_weeks: (src.simulation_weeks as never) ?? 12, notify_decisions: (src.notify_decisions as never) ?? false, reallocation_enabled: (src.reallocation_enabled as never) ?? false, reallocation_go_live_weight: (src.reallocation_go_live_weight as never) ?? 60, reallocation_capacity_weight: (src.reallocation_capacity_weight as never) ?? 40, reallocation_min_score: (src.reallocation_min_score as never) ?? 50, reallocation_horizon_weeks: (src.reallocation_horizon_weeks as never) ?? 8, qualification_guard_enabled: (src.qualification_guard_enabled as never) ?? false, qualification_mode: (src.qualification_mode as never) ?? ((src.qualification_guard_enabled as never) ? 'block' : 'off'), critical_skill_codes: (src.critical_skill_codes as never) ?? [], critical_skill_requirements: (src.critical_skill_requirements as never) ?? [], qualification_warn_days: (src.qualification_warn_days as never) ?? 30, qualification_waiver_enabled: (src.qualification_waiver_enabled as never) ?? true, qualification_waiver_max_days: (src.qualification_waiver_max_days as never) ?? 366, qualification_notify_enabled: (src.qualification_notify_enabled as never) ?? false, qualification_warn_only: (src.qualification_warn_only as never) ?? ((src.qualification_mode as never) === 'warn'), qualification_min_levels: (src.qualification_min_levels as never) ?? {}, qualification_proof_required_skills: (src.qualification_proof_required_skills as never) ?? [], qualification_certificate_codes: (src.qualification_certificate_codes as never) ?? {}, initiation_ai_draft_enabled: (src.initiation_ai_draft_enabled as never) ?? false };
   const v = draft ?? loaded;
   const set = (next: Values) => setDraft(next);
+  // One requirement, two views: editing either the requirements list or the
+  // per-skill maps rewrites the other view, so a cleared value stays cleared.
+  type Req = Values['critical_skill_requirements'][number];
+  const fromRequirements = (base: Values, requirements: Req[]): Values => ({
+    ...base, critical_skill_requirements: requirements,
+    critical_skill_codes: [...new Set([...(base.critical_skill_codes ?? []), ...requirements.map((r) => r.skill_code)])],
+    qualification_min_levels: Object.fromEntries(requirements.filter((r) => r.min_level).map((r) => [r.skill_code, r.min_level as string])),
+    qualification_proof_required_skills: requirements.filter((r) => r.mandatory_certificate).map((r) => r.skill_code),
+    qualification_certificate_codes: Object.fromEntries(requirements.filter((r) => r.certificate_code).map((r) => [r.skill_code, r.certificate_code as string])),
+  });
+  const fromMaps = (base: Values): Values => {
+    const codes = [...new Set([...Object.keys(base.qualification_min_levels ?? {}),
+      ...(base.qualification_proof_required_skills ?? []), ...Object.keys(base.qualification_certificate_codes ?? {})])];
+    const requirements = codes.map((code) => {
+      const old = (base.critical_skill_requirements ?? []).find((r) => r.skill_code === code);
+      return { skill_code: code, min_level: base.qualification_min_levels?.[code] ?? null,
+        mandatory_certificate: (base.qualification_proof_required_skills ?? []).includes(code) || !!base.qualification_certificate_codes?.[code],
+        certificate_code: base.qualification_certificate_codes?.[code] ?? null,
+        require_evidence: old?.require_evidence ?? false, require_expiry: old?.require_expiry ?? false };
+    });
+    return fromRequirements(base, requirements);
+  };
   const canEdit = q.data.can_edit !== false;
   return (
     <section className="card space-y-3 p-4" data-testid="page-pmoAllocSet-settings">
@@ -147,27 +169,26 @@ function PmoAllocationCarrierSettings() {
                 require_evidence: (parts[3] ?? '').toLowerCase() === 'evidence',
                 require_expiry: (parts[4] ?? '').toLowerCase() === 'expiry',
               }));
-            set({ ...v, critical_skill_requirements: requirements,
-              critical_skill_codes: [...new Set([...(v.critical_skill_codes ?? []), ...requirements.map((r) => r.skill_code)])] });
+            set(fromRequirements(v, requirements));
           }} />
         <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.critical_skill_requirements_hint')}</span>
       </label>
       <label className="block text-sm font-semibold">{t('pmoAllocSet.qualification_min_levels')}
         <input type="text" className="input mt-1 w-96 font-normal" disabled={!canEdit}
           data-testid="pmoAllocSet-qualification_min_levels" value={Object.entries(v.qualification_min_levels ?? {}).map(([k, lvl]) => `${k}:${lvl}`).join(', ')}
-          onChange={(e) => set({ ...v, qualification_min_levels: Object.fromEntries(e.target.value.split(',').map((pair) => pair.split(':').map((x) => x.trim())).filter(([k, lvl]) => /^[a-z0-9_]{2,30}$/.test(k ?? '') && ['Awareness', 'Practitioner', 'Advanced', 'Trainer'].includes(lvl ?? ''))) })} />
+          onChange={(e) => set(fromMaps({ ...v, qualification_min_levels: Object.fromEntries(e.target.value.split(',').map((pair) => pair.split(':').map((x) => x.trim())).filter(([k, lvl]) => /^[a-z0-9_]{2,30}$/.test(k ?? '') && ['Awareness', 'Practitioner', 'Advanced', 'Trainer'].includes(lvl ?? ''))) }))} />
         <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.qualification_min_levels_hint')}</span>
       </label>
       <label className="block text-sm font-semibold">{t('pmoAllocSet.qualification_proof_required_skills')}
         <input type="text" className="input mt-1 w-96 font-normal" disabled={!canEdit}
           data-testid="pmoAllocSet-qualification_proof_required_skills" value={(v.qualification_proof_required_skills ?? []).join(', ')}
-          onChange={(e) => set({ ...v, qualification_proof_required_skills: e.target.value.split(',').map((c) => c.trim().toLowerCase()).filter((c) => /^[a-z0-9_]{2,30}$/.test(c)) })} />
+          onChange={(e) => set(fromMaps({ ...v, qualification_proof_required_skills: e.target.value.split(',').map((c) => c.trim().toLowerCase()).filter((c) => /^[a-z0-9_]{2,30}$/.test(c)) }))} />
         <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.qualification_proof_required_skills_hint')}</span>
       </label>
       <label className="block text-sm font-semibold">{t('pmoAllocSet.qualification_certificate_codes')}
         <input type="text" className="input mt-1 w-96 font-normal" disabled={!canEdit}
           data-testid="pmoAllocSet-qualification_certificate_codes" value={Object.entries(v.qualification_certificate_codes ?? {}).map(([k, c]) => `${k}:${c}`).join(', ')}
-          onChange={(e) => set({ ...v, qualification_certificate_codes: Object.fromEntries(e.target.value.split(',').map((pair) => pair.split(':').map((x) => x.trim().toLowerCase())).filter(([k, c]) => /^[a-z0-9_]{2,30}$/.test(k ?? '') && /^[a-z0-9_]{2,60}$/.test(c ?? ''))) })} />
+          onChange={(e) => set(fromMaps({ ...v, qualification_certificate_codes: Object.fromEntries(e.target.value.split(',').map((pair) => pair.split(':').map((x) => x.trim().toLowerCase())).filter(([k, c]) => /^[a-z0-9_]{2,30}$/.test(k ?? '') && /^[a-z0-9_]{2,60}$/.test(c ?? ''))) }))} />
         <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.qualification_certificate_codes_hint')}</span>
       </label>
       <label className="block text-sm font-semibold">{t('pmoAllocSet.qualification_warn_days')}

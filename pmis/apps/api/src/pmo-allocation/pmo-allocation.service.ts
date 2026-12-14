@@ -275,19 +275,23 @@ export class PmoAllocationService {
     // Qualification keys are optional on the wire: an older settings form
     // keeps the stored guard instead of silently switching it off.
     const cur = await this.getSettings();
+    // A sent requirements list is authoritative: the maps derive from it,
+    // so clearing a requirement on the screen is not resurrected from the
+    // stored maps (and vice versa the maps alone still work for older forms).
+    const reqSent = parsed.critical_skill_requirements !== undefined;
     const qual = effectiveQualificationSettings({
       qualification_guard_enabled: parsed.qualification_guard_enabled ?? cur.qualification_guard_enabled ?? false,
       qualification_warn_only: parsed.qualification_warn_only ?? cur.qualification_warn_only ?? false,
       qualification_mode: parsed.qualification_mode ?? cur.qualification_mode,
       critical_skill_codes: parsed.critical_skill_codes ?? cur.critical_skill_codes ?? [],
       qualification_warn_days: parsed.qualification_warn_days ?? cur.qualification_warn_days ?? 30,
-      qualification_min_levels: parsed.qualification_min_levels ?? cur.qualification_min_levels ?? {},
-      qualification_proof_required_skills: parsed.qualification_proof_required_skills ?? cur.qualification_proof_required_skills ?? [],
+      qualification_min_levels: reqSent ? {} : parsed.qualification_min_levels ?? cur.qualification_min_levels ?? {},
+      qualification_proof_required_skills: reqSent ? [] : parsed.qualification_proof_required_skills ?? cur.qualification_proof_required_skills ?? [],
       critical_skill_requirements: (parsed.critical_skill_requirements ?? cur.critical_skill_requirements ?? [])
         .map((r) => ({ skill_code: r.skill_code, min_level: r.min_level ?? null,
           mandatory_certificate: r.mandatory_certificate ?? false, certificate_code: r.certificate_code ?? null,
           require_evidence: r.require_evidence ?? false, require_expiry: r.require_expiry ?? false })),
-      qualification_certificate_codes: parsed.qualification_certificate_codes ?? cur.qualification_certificate_codes ?? {},
+      qualification_certificate_codes: reqSent ? {} : parsed.qualification_certificate_codes ?? cur.qualification_certificate_codes ?? {},
       qualification_waiver_enabled: parsed.qualification_waiver_enabled ?? cur.qualification_waiver_enabled ?? true,
       qualification_waiver_max_days: parsed.qualification_waiver_max_days ?? cur.qualification_waiver_max_days ?? 366,
       qualification_notify_enabled: parsed.qualification_notify_enabled ?? cur.qualification_notify_enabled ?? false,
@@ -423,12 +427,18 @@ export class PmoAllocationService {
         alternatives: eligibleAlternatives({
           candidates: (eligibleBySkill.get(g.skill_code) ?? []).map((x) => ({
             person_id: x.person_id, person_name: x.person_name, level: x.level,
-            valid_until: x.valid_until, certificate_no: x.certificate_no, proof_ref: x.proof_ref })),
+            valid_until: x.valid_until, certificate_no: x.certificate_no, proof_ref: x.proof_ref,
+            certificate_code: (x as { certificate_code?: string | null }).certificate_code ?? x.certificate_no,
+            evidence_ref: (x as { evidence_ref?: string | null }).evidence_ref ?? x.proof_ref ?? x.certificate_no })),
           exclude_person_id: g.person_id, end_date: endDate ?? new Date().toISOString().slice(0, 10),
           min_level: (cfg.qualification_min_levels ?? {})[g.skill_code] ?? null,
           proof_required: (cfg.qualification_proof_required_skills ?? []).includes(g.skill_code),
           certificate_code: (cfg.qualification_certificate_codes ?? {})[g.skill_code] ?? null,
-          require_expiry: (cfg.qualification_proof_required_skills ?? []).includes(g.skill_code),
+          require_evidence: (cfg.critical_skill_requirements ?? [])
+            .some((r) => r.skill_code === g.skill_code && (r.require_evidence || r.mandatory_certificate)),
+          require_expiry: (cfg.qualification_proof_required_skills ?? []).includes(g.skill_code)
+            || (cfg.critical_skill_requirements ?? [])
+              .some((r) => r.skill_code === g.skill_code && (r.require_expiry || r.mandatory_certificate)),
         }) })) };
   }
 
@@ -439,14 +449,14 @@ export class PmoAllocationService {
       reason: z.string().trim().min(3).max(1000),
       valid_from: date, valid_until: date,
     }).strict(), body ?? {});
-    void auth;
+    await this.stepUp.require(auth);
     return this.call(Prisma.sql`SELECT pmo_qual_exemption_grant(${b.person_id}::uuid, ${b.skill_code}::text,
       ${b.authority}::text, ${b.reason}::text, ${b.valid_from}::date, ${b.valid_until}::date) AS j`);
   }
 
   async revokeExemption(auth: AuthContext, id: string, body: unknown): Promise<unknown> {
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), body ?? {});
-    void auth;
+    await this.stepUp.require(auth);
     return this.call(Prisma.sql`SELECT pmo_qual_exemption_revoke(${this.id(id)}::uuid, ${b.reason}::text) AS j`);
   }
 

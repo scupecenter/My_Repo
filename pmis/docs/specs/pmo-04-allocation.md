@@ -189,9 +189,19 @@ collapse; kind `pmo_allocation`, no parallel engine). An expiring
 qualification inside the warn window after the allocation end warns
 for renewal before it lapses, in both modes.
 
-Approved waiver/exemptions (`pmo_qualification_waiver/exemptions`, RLS forced, definer
+The Competencies register owner (8616) records proof as `certificate_no`
+(with `competency`, `competency_level`, `holder_user`/`employee_no`,
+`expiry_date`); a named `certificate_code` must match that recorded
+certificate number, and a mandatory certificate also demands it as
+evidence with a recorded expiry — level or expiry alone is never proof,
+and no expiry is never silently permanent where proof is required. The
+database guard and gap report name `proof_missing`, `evidence_missing`
+and `expiry_missing` distinctly instead of collapsing them into expired.
+
+Approved waiver/exemptions (`pmo_qualification_exemptions`, RLS forced, definer
 doors only, data-reset covered): `POST
-/pmo/allocations/qualification-waiver/exemptions` is System Admin (the
+/pmo/allocations/qualification-waivers` (alias `qualification-exemptions`)
+is System Admin (the
 Sponsor/Board authority of the role matrix) with step-up and a
 reason, never for oneself, only for a stored critical skill, at most
 the stored maximum days, and only while waiver/exemptions are enabled; revoke

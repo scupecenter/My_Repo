@@ -28,3 +28,11 @@ holders never listed), contract and mocks in step; merged with current
 main, conflicts resolved.
 
 PMI-07 completion: warn-only setting, minimum level per skill, certificate/proof-required skills (no expiry never silently permanent), approved dated exemptions (Sponsor/Board, reason, audit, notification), live-register gap report with alternatives and renewal dates, pre-assignment warning on the allocation screen, DB guard and screen/unit tests in step.
+
+PMI-07 audit completion: database guard and gap report enforce
+require_evidence/require_expiry from the stored requirements and name
+proof_missing/evidence_missing/expiry_missing; proof is the register
+owner's certificate_no (8616), verified by DB tests seeding only owner
+fields; waivers are critical-skill only, duration-capped by the stored
+maximum, step-up on grant/revoke; clearing requirements on the settings
+screen clears the derived maps.

@@ -674,6 +674,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_allocations | Dated allocations (migration 9669); they follow their site. |
 | pmo_allocation_simulations | Saved allocation simulations (migration 9669); they follow their region. |
 | pmo_allocation_simulation_items | The proposals of a saved allocation simulation (migration 9669); they follow their simulation. |
+| pmo_qualification_exemptions | Approved qualification waivers (migration 9669); they follow their person. |
 | change_requests | Change Control. |
 | rf_design_records | RF & Design register. |
 | acquisition_candidates | Acquisition register. |

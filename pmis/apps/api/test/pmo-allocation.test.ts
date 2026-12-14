@@ -238,7 +238,9 @@ describe('pmo allocation', () => {
       return rows[0]!.id;
     };
     const qualifiedRow = await seed(personId, { competency_level: 'Advanced', assessed_date: '2026-01-01',
-      expiry_date: '2028-06-30', certificate_code: 'civil_cert', evidence_ref: 'doc:qualified' });
+      expiry_date: '2028-06-30', certificate_no: 'civil_cert' });
+    const noProofRow = await seed(reader.user.id, { competency_level: 'Advanced', assessed_date: '2026-01-01',
+      expiry_date: '2028-06-30' });
     const expiredRow = await seed(requester.user.id, { competency_level: 'Practitioner', assessed_date: '2024-01-01',
       expiry_date: '2026-01-01' });
     try {
@@ -255,6 +257,11 @@ describe('pmo allocation', () => {
         start_date: '2027-02-01', end_date: '2027-02-05' }));
       expect(refused.status).toBe(422);
       expect(JSON.stringify(refused.body)).toContain('qualification_below_min_level');
+      // level and expiry are not proof: no certificate_no refuses, named
+      const noProof = await req(requester, base({ person_id: reader.user.id, hours: 10,
+        start_date: '2027-02-01', end_date: '2027-02-05' }));
+      expect(noProof.status).toBe(422);
+      expect(JSON.stringify(noProof.body)).toContain('qualification_certificate_missing');
       // warn mode assigns with the warning named and notifies the person once
       await put({ qualification_mode: 'warn', critical_skill_requirements: requirement,
         qualification_waiver_enabled: true, qualification_notify_enabled: true });
@@ -280,6 +287,10 @@ describe('pmo allocation', () => {
         valid_from: '2027-01-01', valid_until: '2027-03-31', reason: 'Renewal booked, sponsor approved' });
       expect(waiver.status).toBe(201);
       expect(waiver.body).toMatchObject({ skill_code: 'civil', authority: 'steering_board' });
+      const nonCriticalWaiver = await admin.api.call('post', '/pmo/allocations/qualification-waivers', {
+        person_id: requester.user.id, skill_code: 'survey', authority: 'steering_board',
+        valid_from: '2027-01-01', valid_until: '2027-03-31', reason: 'Not a critical skill' });
+      expect(nonCriticalWaiver.status).toBe(422);
       const selfWaiver = await admin.api.call('post', '/pmo/allocations/qualification-waivers', {
         person_id: personId, skill_code: 'civil', authority: 'steering_board',
         valid_from: '2027-01-01', valid_until: '2027-03-31', reason: 'Self approval attempt' });
@@ -295,6 +306,7 @@ describe('pmo allocation', () => {
         .map((r) => [r.person_id, r.status]));
       expect(byPerson[personId]).toBe('eligible');
       expect(byPerson[requester.user.id]).toBe('exempt');
+      expect(byPerson[reader.user.id]).toBe('certificate_missing');
       expect(gaps.body.report.waived).toBeGreaterThanOrEqual(1);
       // reassign to an ineligible person is refused by the same guard
       const okAlloc = await req(requester, base({ person_id: personId, hours: 10,
@@ -303,7 +315,7 @@ describe('pmo allocation', () => {
       const reassign = await admin.api.call('post', `/pmo/allocations/${okAlloc.body.id}/resolve`, {
         version: 1, action: 'reassign', person_id: reader.user.id, reason: REASON });
       expect(reassign.status).toBe(422);
-      expect(JSON.stringify(reassign.body)).toContain('qualification_missing');
+      expect(JSON.stringify(reassign.body)).toContain('qualification_certificate_missing');
       // revoking the waiver restores the block
       const revoked = await admin.api.call('post',
         `/pmo/allocations/qualification-waivers/${waiver.body.id}/revoke`,
@@ -314,10 +326,13 @@ describe('pmo allocation', () => {
         start_date: '2027-02-15', end_date: '2027-02-19' }));
       expect(refusedAgain.status).toBe(422);
     } finally {
-      await put({ qualification_mode: 'off', critical_skill_codes: [], critical_skill_requirements: [],
+      const cleared = await put({ qualification_mode: 'off', critical_skill_codes: [], critical_skill_requirements: [],
         qualification_waiver_enabled: true, qualification_notify_enabled: false });
+      // clearing the requirements clears the derived maps too (no resurrection)
+      expect(cleared.body).toMatchObject({ critical_skill_codes: [], critical_skill_requirements: [],
+        qualification_min_levels: {}, qualification_proof_required_skills: [], qualification_certificate_codes: {} });
       await db.query(`DELETE FROM pmo_qualification_exemptions WHERE skill_code = 'civil'`);
-      await db.query(`DELETE FROM register_records WHERE id = ANY($1::uuid[])`, [[qualifiedRow, expiredRow]]);
+      await db.query(`DELETE FROM register_records WHERE id = ANY($1::uuid[])`, [[qualifiedRow, expiredRow, noProofRow]]);
     }
   });
 

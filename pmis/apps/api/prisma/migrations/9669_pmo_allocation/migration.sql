@@ -304,7 +304,7 @@ CREATE TABLE public.pmo_qualification_exemptions (
   authority text NOT NULL CHECK (authority IN ('executive_sponsor', 'steering_board')),
   reason text NOT NULL CHECK (char_length(btrim(reason)) BETWEEN 3 AND 1000),
   valid_from date NOT NULL,
-  valid_until date NOT NULL CHECK (valid_until >= valid_from AND valid_until - valid_from <= 365),
+  valid_until date NOT NULL CHECK (valid_until >= valid_from AND valid_until - valid_from <= 729),
   approved_by uuid NOT NULL REFERENCES public.users(id),
   revoked_by uuid REFERENCES public.users(id),
   revoked_at timestamptz,
@@ -513,7 +513,7 @@ END $$;
 -- The same verdict as qualification.rules.ts; off by default.
 CREATE OR REPLACE FUNCTION public.pmo_alloc_qualification_guard(p_person uuid, p_skill text, p_end date, p_start date DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE cfg jsonb := public.pmo_allocation_cfg(); emp text; ok boolean; min_level text; proof_req boolean; cert_code text; mode text; status text; ex_until date; valid_until date;
+DECLARE cfg jsonb := public.pmo_allocation_cfg(); emp text; ok boolean; min_level text; proof_req boolean; evidence_req boolean; expiry_req boolean; cert_code text; mode text; status text; ex_until date; valid_until date; req jsonb;
 BEGIN
   mode := coalesce(cfg ->> 'qualification_mode',
     CASE WHEN NOT coalesce((cfg ->> 'qualification_guard_enabled')::boolean, false) THEN 'off'
@@ -536,11 +536,18 @@ BEGIN
       'warning', true, 'waiver_until', ex_until, 'warnings',
       jsonb_build_array('qualification_exempt:' || lower(p_skill) || ':' || ex_until::text));
   END IF;
-  min_level := cfg -> 'qualification_min_levels' ->> lower(p_skill);
+  SELECT r INTO req FROM jsonb_array_elements(coalesce(cfg -> 'critical_skill_requirements', '[]'::jsonb)) r
+   WHERE lower(r ->> 'skill_code') = lower(p_skill) LIMIT 1;
+  min_level := coalesce(cfg -> 'qualification_min_levels' ->> lower(p_skill), req ->> 'min_level');
   proof_req := EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(cfg -> 'qualification_proof_required_skills', '[]'::jsonb)) c
-                        WHERE lower(c) = lower(p_skill));
-  cert_code := lower(coalesce(cfg -> 'qualification_certificate_codes' ->> lower(p_skill), ''));
+                        WHERE lower(c) = lower(p_skill))
+               OR coalesce((req ->> 'mandatory_certificate')::boolean, false);
+  cert_code := lower(coalesce(cfg -> 'qualification_certificate_codes' ->> lower(p_skill), req ->> 'certificate_code', ''));
   IF cert_code <> '' THEN proof_req := true; END IF;
+  -- The register owner (8616) records proof as certificate_no; a mandatory
+  -- certificate therefore also demands that evidence and a recorded expiry.
+  evidence_req := proof_req OR coalesce((req ->> 'require_evidence')::boolean, false);
+  expiry_req := proof_req OR coalesce((req ->> 'require_expiry')::boolean, false);
   SELECT employee_id INTO emp FROM public.users WHERE id = p_person;
   SELECT EXISTS (SELECT 1 FROM public.register_records r
                  WHERE r.register_key = 'staff_competencies' AND r.is_current AND r.state = 'approved'
@@ -554,7 +561,8 @@ BEGIN
                           WHEN 'Practitioner' THEN 2 ELSE 1 END)
                    AND (NOT proof_req OR nullif(btrim(coalesce(r.data ->> 'certificate_code', r.data ->> 'certificate_no', r.data ->> 'proof_ref', r.data ->> 'evidence_ref', '')), '') IS NOT NULL)
                    AND (cert_code = '' OR lower(coalesce(r.data ->> 'certificate_code', r.data ->> 'certificate_no', '')) = cert_code)
-                   AND (CASE WHEN proof_req THEN (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$'
+                   AND (NOT evidence_req OR nullif(btrim(coalesce(r.data ->> 'certificate_no', r.data ->> 'proof_ref', r.data ->> 'evidence_ref', '')), '') IS NOT NULL)
+                   AND (CASE WHEN expiry_req THEN (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$'
                                   AND (r.data ->> 'expiry_date')::date >= p_end
                              ELSE coalesce(r.data ->> 'expiry_date', '') !~ '^\d{4}-\d{2}-\d{2}$'
                                   OR (r.data ->> 'expiry_date')::date >= p_end END)) INTO ok;
@@ -562,7 +570,19 @@ BEGIN
     INTO valid_until FROM public.register_records r
    WHERE r.register_key = 'staff_competencies' AND r.is_current AND r.state = 'approved'
      AND lower(coalesce(r.data ->> 'competency', '')) = lower(p_skill)
-     AND ((r.data ->> 'holder_user') = p_person::text OR (emp IS NOT NULL AND (r.data ->> 'employee_no') = emp));
+     AND ((r.data ->> 'holder_user') = p_person::text OR (emp IS NOT NULL AND (r.data ->> 'employee_no') = emp))
+     AND (min_level IS NULL OR CASE r.data ->> 'competency_level'
+            WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3
+            WHEN 'Practitioner' THEN 2 WHEN 'Awareness' THEN 1 ELSE 0 END
+          >= CASE min_level WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3
+            WHEN 'Practitioner' THEN 2 ELSE 1 END)
+     AND (NOT proof_req OR nullif(btrim(coalesce(r.data ->> 'certificate_code', r.data ->> 'certificate_no', r.data ->> 'proof_ref', r.data ->> 'evidence_ref', '')), '') IS NOT NULL)
+     AND (cert_code = '' OR lower(coalesce(r.data ->> 'certificate_code', r.data ->> 'certificate_no', '')) = cert_code)
+     AND (NOT evidence_req OR nullif(btrim(coalesce(r.data ->> 'certificate_no', r.data ->> 'proof_ref', r.data ->> 'evidence_ref', '')), '') IS NOT NULL)
+     AND (CASE WHEN expiry_req THEN (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$'
+                    AND (r.data ->> 'expiry_date')::date >= p_end
+               ELSE coalesce(r.data ->> 'expiry_date', '') !~ '^\d{4}-\d{2}-\d{2}$'
+                    OR (r.data ->> 'expiry_date')::date >= p_end END);
   IF ok THEN
     status := CASE WHEN valid_until IS NOT NULL
       AND valid_until <= p_end + coalesce((cfg ->> 'qualification_warn_days')::int, 30)
@@ -593,8 +613,33 @@ BEGIN
               WHEN 'Practitioner' THEN 2 WHEN 'Awareness' THEN 1 ELSE 0 END
             >= CASE min_level WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3 WHEN 'Practitioner' THEN 2 ELSE 1 END)
       THEN 'below_min_level'
-    WHEN cert_code <> '' AND valid_until IS NOT NULL AND valid_until >= p_end THEN 'certificate_missing'
-    WHEN proof_req AND valid_until IS NULL THEN 'proof_no_expiry'
+    WHEN cert_code <> '' AND EXISTS (SELECT 1 FROM public.register_records r
+      WHERE r.register_key = 'staff_competencies' AND r.is_current AND r.state = 'approved'
+        AND lower(coalesce(r.data ->> 'competency', '')) = lower(p_skill)
+        AND ((r.data ->> 'holder_user') = p_person::text OR (emp IS NOT NULL AND (r.data ->> 'employee_no') = emp))
+        AND (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$' AND (r.data ->> 'expiry_date')::date >= p_end
+        AND lower(coalesce(r.data ->> 'certificate_code', r.data ->> 'certificate_no', '')) <> cert_code)
+      THEN 'certificate_missing'
+    WHEN proof_req AND EXISTS (SELECT 1 FROM public.register_records r
+      WHERE r.register_key = 'staff_competencies' AND r.is_current AND r.state = 'approved'
+        AND lower(coalesce(r.data ->> 'competency', '')) = lower(p_skill)
+        AND ((r.data ->> 'holder_user') = p_person::text OR (emp IS NOT NULL AND (r.data ->> 'employee_no') = emp))
+        AND (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$' AND (r.data ->> 'expiry_date')::date >= p_end
+        AND nullif(btrim(coalesce(r.data ->> 'certificate_no', r.data ->> 'proof_ref', r.data ->> 'evidence_ref', '')), '') IS NULL)
+      THEN 'proof_missing'
+    WHEN evidence_req AND EXISTS (SELECT 1 FROM public.register_records r
+      WHERE r.register_key = 'staff_competencies' AND r.is_current AND r.state = 'approved'
+        AND lower(coalesce(r.data ->> 'competency', '')) = lower(p_skill)
+        AND ((r.data ->> 'holder_user') = p_person::text OR (emp IS NOT NULL AND (r.data ->> 'employee_no') = emp))
+        AND (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$' AND (r.data ->> 'expiry_date')::date >= p_end
+        AND nullif(btrim(coalesce(r.data ->> 'certificate_no', r.data ->> 'proof_ref', r.data ->> 'evidence_ref', '')), '') IS NULL)
+      THEN 'evidence_missing'
+    WHEN expiry_req AND EXISTS (SELECT 1 FROM public.register_records r
+      WHERE r.register_key = 'staff_competencies' AND r.is_current AND r.state = 'approved'
+        AND lower(coalesce(r.data ->> 'competency', '')) = lower(p_skill)
+        AND ((r.data ->> 'holder_user') = p_person::text OR (emp IS NOT NULL AND (r.data ->> 'employee_no') = emp))
+        AND coalesce(r.data ->> 'expiry_date', '') !~ '^\d{4}-\d{2}-\d{2}$')
+      THEN CASE WHEN proof_req THEN 'proof_no_expiry' ELSE 'expiry_missing' END
     ELSE 'expired' END;
   IF mode = 'warn' THEN
     RETURN jsonb_build_object('status', status, 'mode', mode, 'eligible', true, 'blocked', false,
@@ -650,9 +695,14 @@ BEGIN
     PERFORM public.wfe_err1('/reason', 'invalid', 'A reason of 3 to 1000 characters.'); END IF;
   IF NOT coalesce((public.pmo_allocation_cfg() ->> 'qualification_waiver_enabled')::boolean, true) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Qualification waivers are off in settings.')); END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(public.pmo_allocation_cfg() -> 'critical_skill_codes', '[]'::jsonb)) c
+                  WHERE lower(c) = lower(p_skill))
+     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(public.pmo_allocation_cfg() -> 'critical_skill_requirements', '[]'::jsonb)) r
+                  WHERE lower(r ->> 'skill_code') = lower(p_skill)) THEN
+    PERFORM public.wfe_err1('/skill_code', 'invalid', 'An exemption is only for a stored critical skill.'); END IF;
   IF p_from IS NULL OR p_until IS NULL OR p_until < p_from
-     OR p_until - p_from >= coalesce((public.pmo_allocation_cfg() ->> 'qualification_waiver_max_days')::int, 366) THEN
-    PERFORM public.wfe_err1('/valid_until', 'invalid', 'A dated exemption of at most 366 days.'); END IF;
+     OR p_until - p_from + 1 > coalesce((public.pmo_allocation_cfg() ->> 'qualification_waiver_max_days')::int, 366) THEN
+    PERFORM public.wfe_err1('/valid_until', 'invalid', 'A dated exemption within the stored maximum days.'); END IF;
   INSERT INTO public.pmo_qualification_exemptions (person_id, skill_code, authority, reason, valid_from, valid_until, approved_by)
     VALUES (p_person, lower(p_skill), p_authority, btrim(p_reason), p_from, p_until, actor) RETURNING id INTO eid;
   PERFORM public.log_audit_write('pmo_qualification_exemption_grant', 'pmo_qualification_exemption', eid::text, NULL,
@@ -715,7 +765,8 @@ BEGIN
       'valid_until', CASE WHEN (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$' THEN r.data ->> 'expiry_date' END,
       'critical', true,
       'status', CASE
-        WHEN EXISTS (SELECT 1 FROM public.pmo_qualification_exemptions e
+        WHEN coalesce((cfg ->> 'qualification_waiver_enabled')::boolean, true)
+             AND EXISTS (SELECT 1 FROM public.pmo_qualification_exemptions e
                       WHERE e.person_id = coalesce(hu.id, eu.id) AND lower(e.skill_code) = lower(r.data ->> 'competency')
                         AND e.revoked_at IS NULL AND e.valid_from <= end_d AND e.valid_until >= end_d) THEN 'exempt'
         WHEN (cfg -> 'qualification_min_levels' ->> lower(r.data ->> 'competency')) IS NOT NULL
@@ -728,12 +779,26 @@ BEGIN
              AND lower(coalesce(r.data ->> 'certificate_code', r.data ->> 'certificate_no', ''))
                  <> lower(cfg -> 'qualification_certificate_codes' ->> lower(r.data ->> 'competency'))
           THEN 'certificate_missing'
-        WHEN EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(cfg -> 'qualification_proof_required_skills', '[]'::jsonb)) c
+        WHEN (EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(cfg -> 'qualification_proof_required_skills', '[]'::jsonb)) c
                       WHERE lower(c) = lower(r.data ->> 'competency'))
+              OR EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(cfg -> 'critical_skill_requirements', '[]'::jsonb)) q
+                      WHERE lower(q ->> 'skill_code') = lower(r.data ->> 'competency')
+                        AND (coalesce((q ->> 'mandatory_certificate')::boolean, false)
+                             OR coalesce(q ->> 'certificate_code', '') <> '')))
              AND nullif(btrim(coalesce(r.data ->> 'certificate_no', r.data ->> 'proof_ref', r.data ->> 'evidence_ref', '')), '') IS NULL
           THEN 'proof_missing'
-        WHEN EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(cfg -> 'qualification_proof_required_skills', '[]'::jsonb)) c
+        WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(cfg -> 'critical_skill_requirements', '[]'::jsonb)) q
+                      WHERE lower(q ->> 'skill_code') = lower(r.data ->> 'competency')
+                        AND coalesce((q ->> 'require_evidence')::boolean, false))
+             AND nullif(btrim(coalesce(r.data ->> 'certificate_no', r.data ->> 'proof_ref', r.data ->> 'evidence_ref', '')), '') IS NULL
+          THEN 'evidence_missing'
+        WHEN (EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(cfg -> 'qualification_proof_required_skills', '[]'::jsonb)) c
                       WHERE lower(c) = lower(r.data ->> 'competency'))
+              OR EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(cfg -> 'critical_skill_requirements', '[]'::jsonb)) q
+                      WHERE lower(q ->> 'skill_code') = lower(r.data ->> 'competency')
+                        AND (coalesce((q ->> 'mandatory_certificate')::boolean, false)
+                             OR coalesce(q ->> 'certificate_code', '') <> ''
+                             OR coalesce((q ->> 'require_expiry')::boolean, false))))
              AND coalesce(r.data ->> 'expiry_date', '') !~ '^\d{4}-\d{2}-\d{2}$'
           THEN 'proof_no_expiry'
         WHEN (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$' AND (r.data ->> 'expiry_date')::date < end_d THEN 'expired'
