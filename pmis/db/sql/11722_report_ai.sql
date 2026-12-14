@@ -1,7 +1,7 @@
 -- ---------------------------------------------------------------------------------------------------------------------
--- 10142_report_ai: AI features of the intelligence center (R1-11, wave 5; correction 22:40).
--- Mirror: db/sql/10142_report_ai.sql (kept identical to prisma/migrations/10142_report_ai/migration.sql).
--- Stacked on #3799 (AI Ask, migration 9588): the existing AI system is consumed, no parallel AI is built.
+-- 11722_report_ai: AI features of the intelligence center (R1-11, wave 5; correction 22:40).
+-- Mirror: db/sql/11722_report_ai.sql (kept identical to prisma/migrations/11722_report_ai/migration.sql).
+-- Re-founded on current main after 11720/11721 (lexicographic migration order: the former 10142 ran before the 1661 AI foundation): the existing AI system is consumed, no parallel AI is built.
 --
 -- WHY. The intelligence center needs an AI layer over its seven domains — natural-language query, executive
 -- summary, anomaly and early warning, variance explanation — and the system already has a complete AI system
@@ -36,11 +36,11 @@ SELECT set_config('app.region_ids', '*', true);
 
 -- The audit rows may name the four new features.
 ALTER TABLE ai_calls DROP CONSTRAINT ai_calls_feature_check;
-ALTER TABLE ai_calls ADD CONSTRAINT ai_calls_feature_check CHECK (feature IN ('draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'));
+ALTER TABLE ai_calls ADD CONSTRAINT ai_calls_feature_check CHECK (feature IN ('draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'));
 
 CREATE OR REPLACE FUNCTION ai_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false, "report_summary": false, "report_anomaly": false, "report_variance": false, "report_nl_query": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": []}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "report_summary": false, "report_anomaly": false, "report_variance": false, "report_nl_query": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365}'::jsonb;
 BEGIN
   -- reader gate (tighten-only): a signed-in user (actor) or any signed job context; no anonymous caller reads the AI configuration.
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'ai config requires a session or a job' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -51,8 +51,8 @@ END $$;
 
 CREATE OR REPLACE FUNCTION admin_set_ai_config(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; res jsonb; known text[] := ARRAY['access','provider','providers','external_allowed','fallback','features','per_user_daily','global_daily','keep_text','redact'];
-        feats text[] := ARRAY['draft_text','summarize','nl_search','data_quality','doc_reading','ask','report_summary','report_anomaly','report_variance','report_nl_query']; prov text; p jsonb;
+DECLARE cur jsonb; res jsonb; known text[] := ARRAY['access','provider','providers','external_allowed','fallback','features','per_user_daily','global_daily','keep_text','redact','retention_days'];
+        feats text[] := ARRAY['draft_text','summarize','nl_search','data_quality','doc_reading','report_summary','report_anomaly','report_variance','report_nl_query']; prov text; p jsonb;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('ai', true);
@@ -71,8 +71,9 @@ BEGIN
      OR jsonb_typeof(p_body ->> 'global_daily') <> 'number' OR (p_body ->> 'global_daily')::int NOT BETWEEN 1 AND 100000
      OR jsonb_typeof(p_body -> 'keep_text') <> 'boolean'
      OR jsonb_typeof(p_body -> 'redact') <> 'array' OR jsonb_array_length(p_body -> 'redact') > 50
-     OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_body -> 'redact') e WHERE jsonb_typeof(e.value) <> 'string' OR char_length(e.value #>> '{}') NOT BETWEEN 1 AND 100) THEN
-    PERFORM public.wfe_err1('/config', 'invalid', 'The AI configuration is {access off|read|read_write, provider local|external, providers {local, external} each {endpoint_url (http(s) URL or empty; external needs https), models (at most 20 names), default_model (empty or one of models), timeout_ms 3000..120000}, external_allowed, fallback, features {draft_text, summarize, nl_search, data_quality, doc_reading, ask, report_summary, report_anomaly, report_variance, report_nl_query}, per_user_daily 1..1000, global_daily 1..100000, keep_text, redact (at most 50 short texts)}.');
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_body -> 'redact') e WHERE jsonb_typeof(e.value) <> 'string' OR char_length(e.value #>> '{}') NOT BETWEEN 1 AND 100)
+     OR jsonb_typeof(p_body -> 'retention_days') <> 'number' OR (p_body ->> 'retention_days')::int NOT BETWEEN 7 AND 3650 THEN
+    PERFORM public.wfe_err1('/config', 'invalid', 'The AI configuration is {access off|read|read_write, provider local|external, providers {local, external} each {endpoint_url (http(s) URL or empty; external needs https), models (at most 20 names), default_model (empty or one of models), timeout_ms 3000..120000}, external_allowed, fallback, features {draft_text, summarize, nl_search, data_quality, doc_reading, report_summary, report_anomaly, report_variance, report_nl_query}, per_user_daily 1..1000, global_daily 1..100000, keep_text, redact (at most 50 short texts), retention_days 7..3650}.');
   END IF;
   FOREACH prov IN ARRAY ARRAY['local', 'external'] LOOP
     p := p_body -> 'providers' -> prov;
@@ -105,7 +106,7 @@ DECLARE a uuid := public.app_actor(); c jsonb := public.ai_cfg(); keep boolean; 
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF (c ->> 'access') = 'off' THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'AI is switched off.')); END IF;
-  IF p_feature IS NULL OR p_feature NOT IN ('draft_text','summarize','nl_search','data_quality','doc_reading','ask','report_summary','report_anomaly','report_variance','report_nl_query')
+  IF p_feature IS NULL OR p_feature NOT IN ('draft_text','summarize','nl_search','data_quality','doc_reading','report_summary','report_anomaly','report_variance','report_nl_query')
      OR NOT coalesce((c -> 'features' ->> p_feature)::boolean, false) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This AI feature is switched off.'));
   END IF;
@@ -132,7 +133,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('reports.ai',
         '{"kill_switch": false, "require_confirmation": true, "summary_max_chars": 4000, "anomaly_bands": {}}'::jsonb,
-        'Report AI controls (10142, R1-11): kill switch, human confirmation before sending, summary length, anomaly bands. Changed only through admin_set_report_ai_config.',
+        'Report AI controls (11722, R1-11): kill switch, human confirmation before sending, summary length, anomaly bands. Changed only through admin_set_report_ai_config.',
         now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -191,7 +192,9 @@ CREATE INDEX report_ai_anomalies_open ON report_ai_anomalies (status, severity, 
 CREATE INDEX report_ai_anomalies_metric ON report_ai_anomalies (metric_key, as_of DESC);
 
 ALTER TABLE report_ai_outputs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE report_ai_outputs FORCE ROW LEVEL SECURITY;
 ALTER TABLE report_ai_anomalies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE report_ai_anomalies FORCE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
@@ -461,9 +464,43 @@ END $$;
 REVOKE ALL ON FUNCTION report_ai_anomaly_link_output(uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION report_ai_anomaly_link_output(uuid, uuid) TO pmis_app;
 
+
+-- Ownership, data-reset KEEP and door grants (11722).
+DO $$
+DECLARE t text; f text; def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''report_ai_outputs''' IN def) = 0 THEN
+    IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the access_requests anchor was not found'; END IF;
+    def := replace(def, '''access_requests''', '''access_requests''', ''report_ai_outputs'', ''report_ai_anomalies''');
+    EXECUTE def;
+  END IF;
+  FOREACH t IN ARRAY ARRAY['report_ai_outputs','report_ai_anomalies'] LOOP
+    EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+      EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+    END IF;
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY['ai_cfg()','admin_set_ai_config(jsonb,text,integer)','ai_call_begin(text,text,text,integer,text)',
+    'report_ai_cfg()','admin_set_report_ai_config(jsonb,text,integer)','report_ai_metric_values(text[])',
+    'report_ai_output_record(text,uuid,jsonb,uuid,text,jsonb,text,text)','report_ai_output_confirm(uuid,text)',
+    'report_ai_output_send(uuid,text)','report_ai_output_discard(uuid,text)','report_ai_outputs_json()',
+    'report_ai_anomaly_record(text,date,numeric,numeric,numeric,text,uuid)','report_ai_anomalies_json()',
+    'report_ai_anomaly_acknowledge(uuid,text)','report_ai_anomaly_dismiss(uuid,text)','report_ai_anomaly_link_output(uuid,uuid)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('report_ai_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 10142, 'setting', 'reports.ai',
+        jsonb_build_object('migration', 11722, 'setting', 'reports.ai',
           'features', ARRAY['report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'],
           'note', 'AI features of the intelligence center: natural-language query through AI Ask, executive summary, anomaly and early warning feeding the alert engine, variance explainer, full AI settings and guardrails, a full audit row per AI output, human confirmation before sending, kill switch. The existing AI system is consumed; no parallel AI is built. Off by default.'),
-        'AI features of the intelligence center (migration 10142, R1-11).');
+        'AI features of the intelligence center (migration 11722, R1-11).');

@@ -6,7 +6,7 @@ import { etagHeader } from '../common/etag';
 import { ReportAiService } from './report-ai.service';
 
 /**
- * AI features of the intelligence center (R1-11, A1..A5; contract 0.15.11721, migrations 10142 and 11721; re-founded on Report Center 11720). The existing AI system is consumed, no parallel AI is built: every call runs through the
+ * AI features of the intelligence center (R1-11, A1..A5; contract 0.15.11721, migrations 11722 and 11721; re-founded on Report Center 11720). The existing AI system is consumed, no parallel AI is built: every call runs through the
  * AI door (mode, switches, right, caps, ai_calls audit) and every output gets a full audit row. A human
  * must confirm generated content before it is sent anywhere; the kill switch stops every endpoint here.
  */

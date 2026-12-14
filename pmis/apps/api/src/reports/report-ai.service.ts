@@ -98,7 +98,7 @@ interface ViewRow {
 }
 
 /**
- * AI features of the intelligence center (R1-11, A1..A5; migrations 10142 and 11721; re-founded on Report Center 11720). The
+ * AI features of the intelligence center (R1-11, A1..A5; migrations 11722 and 11721; re-founded on Report Center 11720). The
  * existing AI system is consumed, no parallel AI is built: every call runs through AiService.runFeature
  * (mode, switches, right, provider lock, daily caps, ai_calls audit) and every output gets a full audit
  * row in report_ai_outputs.

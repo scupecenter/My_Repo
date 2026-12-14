@@ -8,7 +8,7 @@ import { G } from './reg-helpers';
 import { actor, type Actor } from './wf-helpers';
 
 /**
- * AI features of the intelligence center (R1-11, A1..A5; contract 0.15.11721, migrations 10142 and 11721; re-founded on Report Center 11720). Every call runs through the AI door and every output gets a full audit row; a human must
+ * AI features of the intelligence center (R1-11, A1..A5; contract 0.15.11721, migrations 11722 and 11721; re-founded on Report Center 11720). Every call runs through the AI door and every output gets a full audit row; a human must
  * confirm generated content before it is sent; the kill switch stops every endpoint. The PMO-09 dictionary
  * is not on this stack, so the metric-grounded paths answer honestly (definition-only summary, deferred
  * scan, variance 404) — they activate when the dictionary lands. The suite puts both settings back.
