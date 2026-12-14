@@ -149,26 +149,12 @@ export class DataQualityService {
     if (region !== null && regions !== null && !regions.includes(region)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'Not one of your regions.' }]);
     if (!cfg.enabled) return { enabled: false, max_rows: cfg.max_rows, checks: [], anomalies: [] };
     const on = DQ_CHECKS.filter((c) => cfg.checks.includes(c) && (asked === undefined || asked === c));
-    const scope = (alias: string): Prisma.Sql => {
-      const c: Prisma.Sql[] = [];
-      if (regions !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ANY(${regions}::int[])`);
-      if (region !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ${region}`);
-      return c.length ? Prisma.sql` AND ${Prisma.join(c, ' AND ')}` : Prisma.empty;
-    };
-    // DI-8 (10210): register records may be global (region_id NULL): a global record is readable in every region
-    // scope, so the register check keeps it instead of dropping it the way the plain scope would.
-    const scopeGlobal = (alias: string): Prisma.Sql => {
-      const c: Prisma.Sql[] = [];
-      if (regions !== null) c.push(Prisma.sql`(${Prisma.raw(alias)}.region_id IS NULL OR ${Prisma.raw(alias)}.region_id = ANY(${regions}::int[]))`);
-      if (region !== null) c.push(Prisma.sql`(${Prisma.raw(alias)}.region_id IS NULL OR ${Prisma.raw(alias)}.region_id = ${region})`);
-      return c.length ? Prisma.sql` AND ${Prisma.join(c, ' AND ')}` : Prisma.empty;
-    };
     const lim = cfg.max_rows;
     const out: DataQualityCheckResult[] = [];
-    for (const check of on) out.push(await this.run(check, cfg, scope, scopeGlobal, lim));
+    for (const check of on) out.push(await this.run(check, cfg, regions, region, lim));
     let perRegister: { key: string; stale: number }[] = [];
     if (trends.freshness_enabled && (asked === undefined || asked === 'register_stale')) {
-      const fresh = await this.runFreshness(trends, scope, lim);
+      const fresh = await this.runFreshness(trends, regions, region, lim);
       out.push(fresh.result);
       perRegister = fresh.perRegister;
     }
@@ -225,7 +211,15 @@ export class DataQualityService {
   }
 
   /** The freshness check (C5-8): current register records not updated for X days, X per register from the trends setting. */
-  private async runFreshness(trends: DataQualityTrendsDto, scope: (a: string) => Prisma.Sql, lim: number): Promise<{ result: DataQualityCheckResult; perRegister: { key: string; stale: number }[] }> {
+  private async runFreshness(trends: DataQualityTrendsDto, regions: number[] | null, region: number | null, lim: number): Promise<{ result: DataQualityCheckResult; perRegister: { key: string; stale: number }[] }> {
+    // The caller's visible regions (requireRegions in report): a region-scoped caller only ever counts
+    // register records inside those regions, exactly like every other check.
+    const scope = (alias: string): Prisma.Sql => {
+      const c: Prisma.Sql[] = [];
+      if (regions !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ANY(${regions}::int[])`);
+      if (region !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ${region}`);
+      return c.length ? Prisma.sql` AND ${Prisma.join(c, ' AND ')}` : Prisma.empty;
+    };
     const days = (k: string): number => (REGISTER_KEY.test(k) && trends.freshness_days[k] !== undefined ? trends.freshness_days[k]! : trends.freshness_default_days);
     // The CASE is built from validated register keys only (the setting enforces the same shape); never user input.
     const keys = Object.keys(trends.freshness_days).filter((k) => REGISTER_KEY.test(k));
@@ -300,7 +294,22 @@ export class DataQualityService {
     return (await this.db.tx.$queryRaw<{ r: { deleted: number; rolled_up: number } }[]>(Prisma.sql`SELECT data_quality_snapshot_prune() AS r`))[0]!.r;
   }
 
-  private async run(check: Check, cfg: DataQualitySettingsDto, scope: (a: string) => Prisma.Sql, scopeGlobal: (a: string) => Prisma.Sql, lim: number): Promise<DataQualityCheckResult> {
+  private async run(check: Check, cfg: DataQualitySettingsDto, regions: number[] | null, region: number | null, lim: number): Promise<DataQualityCheckResult> {
+    // The caller's visible regions (requireRegions in report) limit every read below, register records included.
+    const scope = (alias: string): Prisma.Sql => {
+      const c: Prisma.Sql[] = [];
+      if (regions !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ANY(${regions}::int[])`);
+      if (region !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ${region}`);
+      return c.length ? Prisma.sql` AND ${Prisma.join(c, ' AND ')}` : Prisma.empty;
+    };
+    // DI-8 (10210): register records may be global (region_id NULL): a global record is readable in every region
+    // scope, so the register check keeps it instead of dropping it the way the plain scope would.
+    const scopeGlobal = (alias: string): Prisma.Sql => {
+      const c: Prisma.Sql[] = [];
+      if (regions !== null) c.push(Prisma.sql`(${Prisma.raw(alias)}.region_id IS NULL OR ${Prisma.raw(alias)}.region_id = ANY(${regions}::int[]))`);
+      if (region !== null) c.push(Prisma.sql`(${Prisma.raw(alias)}.region_id IS NULL OR ${Prisma.raw(alias)}.region_id = ${region})`);
+      return c.length ? Prisma.sql` AND ${Prisma.join(c, ' AND ')}` : Prisma.empty;
+    };
     const fin = (rows: (Row & { total: bigint | number })[]): DataQualityCheckResult => ({
       check, count: rows.length ? Number(rows[0]!.total) : 0, truncated: rows.length ? Number(rows[0]!.total) > rows.length : false,
       rows: rows.map((r) => { const { total: _t, ...rest } = r; void _t; return rest; }),

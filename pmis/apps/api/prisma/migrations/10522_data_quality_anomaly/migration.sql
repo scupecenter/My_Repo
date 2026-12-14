@@ -265,7 +265,7 @@ BEGIN
     is_new := true;
   END IF;
   IF is_new THEN
-    PERFORM public.log_system_write(CASE WHEN sev = 'critical' THEN 'error' ELSE 'warning' END, 'data_quality',
+    PERFORM public.log_system_write(CASE WHEN sev = 'critical' THEN 'error' ELSE 'warn' END, 'data_quality',
       CASE WHEN exp_low IS NULL THEN format('Anomaly in %s: %s at %s', p_check, kind_v, latest_count)
            ELSE format('Anomaly in %s: %s at %s (expected %s to %s)', p_check, kind_v, latest_count, exp_low, exp_high) END,
       jsonb_build_object('check', p_check, 'kind', kind_v, 'count', latest_count, 'expected_low', exp_low, 'expected_high', exp_high, 'z', z_v, 'scope', p_scope, 'register_key', coalesce(p_register, '')),
