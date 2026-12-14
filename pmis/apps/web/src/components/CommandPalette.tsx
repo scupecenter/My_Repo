@@ -13,7 +13,6 @@ import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
 import { loadShortcutPrefs, saveShortcutPrefs, validShortcutKey, type ShortcutPrefs } from '@/lib/shortcuts';
 import { ASK_SURFACES, loadAskPresence, saveAskPresence, type AskPresencePrefs, type AskShowMode } from '@/lib/askPresence';
-import { normalizeAskExperience, useAskFeatures } from '@/api/ask';
 import { useAskGate } from './AskPanel';
 
 const MAX_IDS = 500;

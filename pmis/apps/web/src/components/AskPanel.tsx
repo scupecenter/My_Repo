@@ -51,12 +51,27 @@ export function askSurfaceFor(pathname: string): AskSurface {
   return 'centres';
 }
 
+/** The person's own Ask presence preferences (show mode, panel side/width,
+ * mobile entry, excluded surfaces). They can only hide an entry, never grant
+ * a capability: the gate above (admin visibility, role permission and
+ * membership scope) always wins. */
+export function useAskPresence(): AskPresencePrefs {
+  const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
+  useEffect(() => {
+    const h = () => setPresence(loadAskPresence());
+    window.addEventListener('ask:presence', h);
+    return () => window.removeEventListener('ask:presence', h);
+  }, []);
+  return presence;
+}
+
 /** The single gate every Ask entry (header, navigation, contextual, palette,
  * record) shares. Fails closed while any read is pending or in error. */
 export function useAskGate(): {
   visible: boolean; pending: boolean; experience: AskExperience; visibility: AskVisibility; surface: AskSurface;
 } {
   const loc = useLocation();
+  const presence = useAskPresence();
   const features = useAskFeatures();
   const availability = useAiAskAvailability();
   const me = useMe(true);
@@ -74,7 +89,7 @@ export function useAskGate(): {
   const visible = features.data?.enabled === true
     && availability.data?.available === true
     && visibility.show && !visibility.excluded_surfaces.includes(surface)
-    && !isAskExcluded(loadAskPresence(), surface)
+    && !isAskExcluded(presence, surface)
     && canViewModule(me.data, 'ai') && inScope;
   return { visible, pending: features.isPending, experience, visibility, surface };
 }
@@ -83,10 +98,11 @@ const SHORTCUT_LABEL: Record<AskVisibility['shortcut'], string | null> = {
   'ctrl+shift+k': 'Ctrl+Shift+K', 'ctrl+.': 'Ctrl+.', 'ctrl+/': 'Ctrl+/', 'alt+a': 'Alt+A', none: null,
 };
 const SIZE_CLASS: Record<AskVisibility['size'], string> = {
-  sm: 'max-h-[70dvh] md:max-h-[70dvh] md:w-[min(360px,94vw)]',
-  md: 'max-h-[85dvh] md:max-h-[80dvh] md:w-[min(460px,94vw)]',
-  lg: 'max-h-[92dvh] md:max-h-[88dvh] md:w-[min(560px,94vw)]',
+  sm: 'max-h-[70dvh] md:max-h-[70dvh]',
+  md: 'max-h-[85dvh] md:max-h-[80dvh]',
+  lg: 'max-h-[92dvh] md:max-h-[88dvh]',
 };
+
 
 /**
  * The header entry + the one panel. The shell renders both header slots;
@@ -100,20 +116,7 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
   const loc = useLocation();
   const connect = useConnectAskFeatures();
   const { visible, pending, experience, visibility, surface } = useAskGate();
-  const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
-  useEffect(() => {
-    const h = () => setPresence(loadAskPresence());
-    window.addEventListener('ask:presence', h);
-    return () => window.removeEventListener('ask:presence', h);
-  }, []);
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const h = () => setKeyboardOpen(window.innerHeight - vv.height > 150);
-    vv.addEventListener('resize', h);
-    return () => vv.removeEventListener('resize', h);
-  }, []);
+  const presence = useAskPresence();
   const [open, setOpen] = useState(false);
   const [context, setContext] = useState<AskContext | null>(null);
   const [tab, setTab] = useState<'ask' | 'conversations'>('ask');
@@ -129,7 +132,7 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
   }, [owner]);
   const panelOpen = open && visible;
   useEffect(() => {
-    if (!owner || !visible || visibility.shortcut === 'none') return;
+    if (!owner || !visible || visibility.shortcut === 'none' || isAskExcluded(presence, surface)) return;
     const h = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
@@ -146,16 +149,17 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [owner, visible, visibility.shortcut, surface, loc.pathname]);
+  }, [owner, visible, visibility.shortcut, surface, loc.pathname, presence]);
   useEffect(() => {
     if (!panelOpen) return;
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [panelOpen]);
-  // Zero layout shift (QAL-16/24): reserve the header slot while flags load.
+  // Zero layout shift (QAL-16/24): the header slot is reserved from first
+  // paint while the feature flags load, at the button's own size.
   if (owner && pending) return <span aria-hidden data-testid="ask-reserved" className="hidden min-h-11 min-w-[7.5rem] md:inline-flex" />;
-  if (!owner || !visible) return null;
+  if (!owner || !visible || isAskExcluded(presence, surface)) return null;
   const shortcut = SHORTCUT_LABEL[visibility.shortcut];
   return (
     <>
@@ -175,17 +179,6 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
           {shortcut && <kbd className="mono px-1 text-xs">{shortcut}</kbd>}
         </button>
       )}
-      {owner && visible && experience.mobile_entry && presence.show === 'full' && presence.mobileEntry === 'fab' && !panelOpen && !keyboardOpen && (
-        <button
-          type="button"
-          className={`btn btn-accent fixed bottom-24 z-40 min-h-12 rounded-full px-4 shadow md:hidden ${presence.panelSide === 'start' ? 'start-4' : 'end-4'}`}
-          style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
-          data-testid="ask-fab"
-          aria-label={t('ask.title')}
-          aria-expanded={panelOpen}
-          onClick={() => { setContext(null); setOpen(true); }}
-        >
-          <Sparkles size={16} aria-hidden />{t('ask.title')}
         </button>
       )}
       {panelOpen && (
@@ -197,7 +190,7 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
           data-size={visibility.size}
           data-surface={surface}
           data-connect-surface
-          className={`card fixed inset-x-0 bottom-0 z-50 flex flex-col overflow-y-auto rounded-t-2xl p-3 shadow-xl md:inset-x-auto md:bottom-auto md:top-16 md:rounded-2xl ${presence.panelSide === 'start' ? 'md:start-4' : 'md:end-4'} ${SIZE_CLASS[visibility.size]}`}
+          className={`card fixed inset-x-0 bottom-0 z-50 flex flex-col overflow-y-auto rounded-t-2xl p-3 shadow-xl md:inset-x-auto md:bottom-auto md:top-16 md:w-[min(var(--ask-panel-w),94vw)] md:rounded-2xl ${presence.panelSide === 'start' ? 'md:start-4' : 'md:end-4'} ${SIZE_CLASS[visibility.size]}`}
           style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', '--ask-panel-w': `${presence.panelWidth}px` } as CSSProperties}
         >
           <div className="mb-2 flex items-center gap-2">
@@ -238,7 +231,21 @@ export function AskNavEntry({ variant }: { variant: 'tabbar' | 'drawer' }) {
   const { t } = useTranslation();
   const loc = useLocation();
   const { visible, experience, surface } = useAskGate();
-  if (!visible || !experience.mobile_entry) return null;
+  const presence = useAskPresence();
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const h = () => setKeyboardOpen(window.innerHeight - vv.height > 150);
+    vv.addEventListener('resize', h);
+    return () => vv.removeEventListener('resize', h);
+  }, []);
+  // The personal mobile-entry preference governs this restricted navigation
+  // entry (never a floating button); hidden, an excluded surface or an open
+  // keyboard hides it.
+  if (!visible || !experience.mobile_entry || presence.show !== 'full'
+    || presence.mobileEntry === 'hidden' || isAskExcluded(presence, surface)
+    || (variant === 'tabbar' && keyboardOpen)) return null;
   const open = () => openAsk({ surface, screen: loc.pathname });
   if (variant === 'drawer') {
     return (
@@ -269,6 +276,7 @@ export function AskContextBar() {
   const { t } = useTranslation();
   const loc = useLocation();
   const { visible, experience, surface } = useAskGate();
+  const presence = useAskPresence();
   const [sel, setSel] = useState<{ path: string; selection: AskContext['selection'] }>({ path: '', selection: [] });
   useEffect(() => {
     const h = (e: Event) => setSel({ path: window.location.pathname, selection: (e as CustomEvent<AskContext['selection']>).detail ?? [] });
@@ -277,12 +285,6 @@ export function AskContextBar() {
   }, []);
   const selection = sel.path === loc.pathname ? sel.selection : [];
   const surfaceOn = (experience as unknown as Record<string, unknown>)[surface] !== false;
-  const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
-  useEffect(() => {
-    const h = () => setPresence(loadAskPresence());
-    window.addEventListener('ask:presence', h);
-    return () => window.removeEventListener('ask:presence', h);
-  }, []);
   if (!visible || !experience.contextual || !surfaceOn) return null;
   if (presence.show === 'commands' || isAskExcluded(presence, surface)) return null;
   if (loc.pathname.startsWith('/ask') || loc.pathname.startsWith('/login')) return null;
