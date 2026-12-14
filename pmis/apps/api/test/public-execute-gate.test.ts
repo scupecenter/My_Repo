@@ -66,7 +66,15 @@ describe("PUBLIC EXECUTE gate (has_function_privilege)", () => {
           ORDER BY 1`,
       )
     ).rows.map((r) => r.name as string);
-    const unclassified = rows.filter((name) => !allow.has(name));
+    // No-RLS by design (0003_region_rls): identity tables carry no site data and are
+    // write-protected by privileges, backstop triggers and idm_* functions. They are
+    // classified here, not in rls-allowlist.txt, whose entries must also be app-write-closed.
+    const identityByDesign = new Set([
+      'users', 'groups', 'group_members', 'delegations', 'delegation_grants', 'delegation_regions',
+      'user_role_assignments', 'user_role_assignment_modules', 'user_role_assignment_profiles',
+      'user_role_assignment_regions',
+    ]);
+    const unclassified = rows.filter((name) => !allow.has(name) && !identityByDesign.has(name));
     expect(unclassified, `tables without RLS and not in tools/rls-allowlist.txt: ${unclassified.join(", ")}`).toEqual([]);
   });
 

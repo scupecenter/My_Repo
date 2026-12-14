@@ -83,18 +83,9 @@ inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC and from p
 inbound_keys # inbound integration keys; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
 inbound_requests # inbound request log; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
 
-# Identity/permission internals measured without RLS at runtime by the PUBLIC-execute gate
-# (isolated-test repair item 8): read through the definer permission resolvers (app_can,
-# app_resolve_permissions, deleg_*); classification only, no grant change. Enabling RLS or
-# narrowing grants here is owed by the identity owner carrier.
-users # identity internals; read through definer resolvers, no RLS at runtime (item 8 gate harvest)
-groups # identity internals; read through definer resolvers, no RLS at runtime (item 8 gate harvest)
-group_members # identity internals; read through definer resolvers, no RLS at runtime (item 8 gate harvest)
-delegations # delegation internals; read through deleg_* definer resolvers, no RLS at runtime (item 8 gate harvest)
-delegation_grants # delegation internals; read through deleg_* definer resolvers, no RLS at runtime (item 8 gate harvest)
-delegation_regions # delegation internals; read through deleg_* definer resolvers, no RLS at runtime (item 8 gate harvest)
-user_role_assignments # permission internals; read through app_resolve_permissions, no RLS at runtime (item 8 gate harvest)
-user_role_assignment_modules # permission internals; read through app_resolve_permissions, no RLS at runtime (item 8 gate harvest)
-user_role_assignment_profiles # permission internals; read through app_resolve_permissions, no RLS at runtime (item 8 gate harvest)
-user_role_assignment_regions # permission internals; read through app_resolve_permissions, no RLS at runtime (item 8 gate harvest)
+# Measured without RLS at runtime by the PUBLIC-execute gate (isolated-test repair item 8).
+# The identity tables (users, groups, delegations, user_role_assignments + children) are
+# no-RLS by design (0003_region_rls: write-protected by privileges, backstop triggers and
+# idm_* functions) and are classified in the gate test, not here: listing them here would
+# demand app_grants write revokes that the identity write path does not allow.
 job_runs # job run log; REVOKE ALL from sham_app/pmis_app in app_grants.sql, definer only (0045)
