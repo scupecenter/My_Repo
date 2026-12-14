@@ -184,27 +184,27 @@ export function ContractLifecycle() {
                 <input type="checkbox" data-testid="cl-filter-expiring" checked={expiring} onChange={(e) => setExpiring(e.target.checked)} />{t('cl.expiring_only')}
               </label>
             </div>
-            <table className="w-full text-sm">
-              <thead><tr className="text-start text-mute">
-                <th>{t('cl.ref')}</th><th>{t('cl.title_en')}</th><th>{t('cl.contractor')}</th><th>{t('cl.site')}</th>
-                <th>{t('cl.value')}</th><th>{t('cl.end_date')}</th><th>{t('cl.days_left')}</th><th>{t('cl.state')}</th>
-              </tr></thead>
-              <tbody>
+            <div className="text-sm">
+              <div className="grid grid-cols-8 gap-2 text-start text-mute">
+                <span>{t('cl.ref')}</span><span>{t('cl.title_en')}</span><span>{t('cl.contractor')}</span><span>{t('cl.site')}</span>
+                <span>{t('cl.value')}</span><span>{t('cl.end_date')}</span><span>{t('cl.days_left')}</span><span>{t('cl.state')}</span>
+              </div>
+              <ul>
                 {list.data.items.map((c) => (
-                  <tr key={c.id} className="border-t">
-                    <td><button className="font-semibold hover:underline" data-testid={`cl-open-${c.contract_ref}`} onClick={() => setSelectedId(c.id)}>{c.contract_ref}</button></td>
-                    <td>{c.title_en}</td>
-                    <td>{c.contractor_name ?? '—'}</td>
-                    <td>{c.site_name ?? '—'}</td>
-                    <td>{c.contract_value.toLocaleString()} {c.currency}</td>
-                    <td>{c.end_date ?? '—'}</td>
-                    <td className={c.days_to_expiry !== null && c.days_to_expiry <= 14 ? 'text-lateInk' : ''}>{c.days_to_expiry ?? '—'}</td>
-                    <td>{t(`cl.state_${c.state}`)}</td>
-                  </tr>
+                  <li key={c.id} className="grid grid-cols-8 gap-2 border-t py-1">
+                    <span><button className="font-semibold hover:underline" data-testid={`cl-open-${c.contract_ref}`} onClick={() => setSelectedId(c.id)}>{c.contract_ref}</button></span>
+                    <span>{c.title_en}</span>
+                    <span>{c.contractor_name ?? '—'}</span>
+                    <span>{c.site_name ?? '—'}</span>
+                    <span>{c.contract_value.toLocaleString()} {c.currency}</span>
+                    <span>{c.end_date ?? '—'}</span>
+                    <span className={c.days_to_expiry !== null && c.days_to_expiry <= 14 ? 'text-lateInk' : ''}>{c.days_to_expiry ?? '—'}</span>
+                    <span>{t(`cl.state_${c.state}`)}</span>
+                  </li>
                 ))}
-                {list.data.items.length === 0 && <tr><td colSpan={8} className="py-3 text-mute">{t('cl.empty')}</td></tr>}
-              </tbody>
-            </table>
+                {list.data.items.length === 0 && <li className="py-3 text-mute">{t('cl.empty')}</li>}
+              </ul>
+            </div>
             <p className="text-xs text-mute">{t('cl.count', { count: list.data.total })}</p>
           </section>
         </>

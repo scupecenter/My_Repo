@@ -197,7 +197,14 @@ BEGIN
   RETURN jsonb_build_object('id',nid,'version',ver); END $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.site_esg_assessments, public.asset_lifecycle TO pmis_definer;
-GRANT SELECT ON public.sites, public.projects, public.project_members TO pmis_definer;
+GRANT SELECT ON public.sites TO pmis_definer;
+-- Lexical order runs 10948 before projects/project_members exist on a fresh install
+-- (like 10947 before the 9639 registry): grant them only when present here; 9927 in
+-- this carrier grants them again after they exist, so a fresh install ends granted.
+DO $$ BEGIN
+  IF to_regclass('public.projects') IS NOT NULL THEN GRANT SELECT ON public.projects TO pmis_definer; END IF;
+  IF to_regclass('public.project_members') IS NOT NULL THEN GRANT SELECT ON public.project_members TO pmis_definer; END IF;
+END $$;
 GRANT SELECT, DELETE ON public.site_esg_assessments, public.asset_lifecycle TO pmis_reset_owner;
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY['site_esg_asset_settings()', 'site_esg_asset_settings_state()', 'admin_set_site_esg_asset_settings(jsonb,text,integer)', 'site_esg_asset_gate()', 'site_esg_asset_scope_visible(text)', 'site_esg_asset_json()', 'site_esg_asset_save(text,jsonb,text)', 'site_esg_json(text)', 'asset_lifecycle_json()'] LOOP
@@ -212,25 +219,33 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('site_esg_asset_applied','workflow',NULL,jsonb_build_object('migration',10948,'note','Site ESG assessments and asset lifecycle with warranty and maintenance. Off by default.'),
  'Telecom portfolio points 34-35 (migration 10948): site ESG and asset lifecycle pack, off by default.');
 
--- Settings registry declaration for the key seeded above (the registry of
--- 9639 runs before this migration in lexical order; declared with its seed
--- shape, complete settings, so the completeness check stays empty).
+-- Settings registry declaration for the key seeded above, declared with its seed
+-- shape, complete settings, so the completeness check stays empty. Guarded like
+-- 10947: on a fresh install lexical order runs 10948 before the 9639 registry,
+-- so 9927 in this carrier declares the key there; on an existing install the
+-- insert below runs.
+DO $$ BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    EXECUTE $reg$
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('site.esg_asset', 'site', 'object', '{"enabled": false, "diesel_co2e_kg_per_litre": 2.68, "grid_co2e_kg_per_kwh": 0.5, "esg_target_score": 70, "warranty_alert_days": 60, "maintenance_alert_days": 30, "notify_admins": true}'::jsonb, 'admin_set_site_esg_asset_settings', '/settings/screens/contract-lifecycle', 'Site ESG and asset lifecycle settings: emission factors, ESG target, warranty and maintenance alert windows (migration 10948). Off by default.', 'site ESG asset registry (10948): key seeded by 10948, declared with its seed shape', now(), ARRAY['global'], '{"required_keys":["enabled","diesel_co2e_kg_per_litre","grid_co2e_kg_per_kwh","esg_target_score","warranty_alert_days","maintenance_alert_days","notify_admins"]}'::jsonb, '{"control":"json","section":"screens/contract-lifecycle","label_en":"Site ESG / asset settings","label_ar":"إعدادات ESG للموقع والأصول","order":121}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/contract-lifecycle","en":"Contract lifecycle settings screen","ar":"شاشة إعدادات دورة حياة العقود"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+    $reg$;
+  END IF;
+END $$;
 
 -- Data reset classification: the site ESG / asset lifecycle tables are deleted with the sites
 -- part (patched in place and idempotently like 9613/9636; the reset role
 -- already holds SELECT/DELETE above).
 DO $$
 DECLARE def text;
-  marker text := '(''document_site_overrides'', ''delete'', ''documents'', ''ARRAY[''''documents'''']''),';
+  marker text := '(''task_level_voters'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''site_esg_assessments''' IN def) = 0 THEN
     IF position(marker IN def) = 0 THEN
-      RAISE EXCEPTION 'data_reset_plan: the document_site_overrides row was not found';
+      RAISE EXCEPTION 'data_reset_plan: the task_level_voters row was not found';
     END IF;
     def := replace(def, marker, marker
       || ' (''site_esg_assessments'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),'
@@ -246,9 +261,9 @@ BEGIN
     def := pg_get_functiondef(r.oid);
     IF position('''site_esg_assessments''' IN def) > 0 THEN
       found := true;
-    ELSIF position('''register_record_locks'', ''register_records'',' IN def) > 0 THEN
-      def := replace(def, '''register_record_locks'', ''register_records'',',
-        '''register_record_locks'', ''site_esg_assessments'', ''asset_lifecycle'', ''register_records'',');
+    ELSIF position('''team_scope_checks'', ''comment_mentions'', ' IN def) > 0 THEN
+      def := replace(def, '''team_scope_checks'', ''comment_mentions'', ',
+        '''team_scope_checks'', ''comment_mentions'', ''site_esg_assessments'', ''asset_lifecycle'', ');
       EXECUTE def;
       found := true;
     END IF;
