@@ -5,7 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
-    - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change.
+    - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change. AI platform layer (AI-01/AI-02/AI-12/SYS/SEC, same migration): ai.reader.platform settings (hierarchy, multi-level emergency stop, classification/no-training/residency, citations, orchestrator/tool registry/semantic layer, drift/incidents, SEC controls; all off by default) behind GET/PUT /settings/ai/platform and POST /settings/ai/platform/simulate; list/open/aggregate also return citation and query_plan for every number.
     - 0.15.9939 (2026-12-14): Ask complete (migration 9939, mirror `db/sql/9939_ask_complete.sql`; Master 8447-8653, carrier #1986). Additive. One Ask experience clearly present on every suitable surface (header button and anchored panel, command palette Ctrl/Cmd+K, Ctrl/Cmd+Shift+K direct, contextual bar on Connect/reports/records/tables/centres, one mobile entry with bottom sheet), governed by the single ask.features settings set including per-surface experience visibility (all on by default once Ask is on). POST /ask accepts a visible context envelope (surface/screen/entity/selection/filters/period/locale), multi-turn history and state, and returns one answer bundle: narrative, table, chart, query/operation plan, preview, quick actions, follow-ups, context, state, and clarification options when the question is ambiguous (nothing executes before clarification). Writing (draft/rewrite/summarize/translate, always a human-reviewed draft) and voice (editable transcript in, read-aloud out) are extensions off by default; answer feedback is audited. The one integration point stays AskService.answerQuestion/answerConnectThread behind the one AiInterface; no parallel answer path and no second Ask settings set. Ask itself stays off by default.
     - 0.15.11620 (2026-12-13, migration 11620, mirror `db/sql/11620_pmo_gate_assurance.sql`): gate assurance register (independent assurer, separation of duties, expiry), unified decision register for gate/waiver/reprioritization/investment decisions with rationale and evidence links, gate analytics and evidence-pack completeness; off-by-default `pmo.gate_assurance` settings. No new path.
     - 0.15.9795 (2026-12-11): PMO-03, stage gates + decision rights + maturity ladder (migration 9795, mirror `db/sql/9795_pmo_stage_gates.sql`; spec `docs/spec/pmo-stage-gates.md`). Additive. Five seeded gates (idea, business case, plan, execution, closure) with entry and exit evidence; one documented decision (`go`, `kill`, `hold`, `recycle`) per gate moves a project or a site, and the latest decision per gate is the state. Decision rights read the live PMO type setting `pmo.type` (starts controlling; the editor is PMO-13): System Admins always decide; a gate with an attached quorum policy is decided by its voters through the existing quorum engine (area `pmo_stage_gate`); under Strategic the portfolio gates stay with System Admins; under Supportive the linked goal owner decides, or a settings admin, and exit evidence is guidance; under Controlling a settings admin approves, compliance evidence is mandatory and a passed gate is locked; under Directive a settings admin decides and manages directly and may hold or recycle a passed gate to reopen it. Quorum votes are scoped to the gate (`quorum_subject_id`), and a recorded decision is delivered through the unified notification engine to the System Admins, the linked goal owner and the attached quorum voters, except the decider. Decisions may link an existing goal (OKRs, 4245) and the state carries its health. Maturity ladder 1-5 with an editable target (default 3). `GET /pmo/stage-gates/settings` and `PUT /pmo/stage-gates/settings/maturity` (settings edit, reason, step-up, If-Match, audited `pmo_maturity_update`), `POST /pmo/stage-gates/definitions`, `GET /pmo/stage-gates/state`, `POST/GET /pmo/stage-gates/decisions`, `GET /pmo/stage-gates/decision-rights`, `GET /pmo/stage-gates/maturity`, `POST /pmo/stage-gates/maturity/assessments`. No new permission key, role or grant.
@@ -20032,6 +20032,39 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [kind], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, q: { type: string, maxLength: 200, description: 'Optional text filter on the display columns.' } } } } } }
       responses:
         '200': { description: 'The caller-visible count and the cap in force.', content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordAggregate' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/platform:
+    get:
+      operationId: getAiPlatform
+      summary: AI platform settings and status (0.15.9587, off by default)
+      description: 'The one AI platform settings object (ai.reader.platform): hierarchy, multi-level emergency stop, classification/no-training/residency, citations and query plan, orchestrator/tool registry/semantic layer, evaluation drift/incidents and SEC controls, with the tool/metric catalogue and OWASP LLM control map. System Admin door.'
+      tags: [AI]
+      responses:
+        '200': { description: 'Platform settings, version and status.', content: { application/json: { schema: { $ref: '#/components/schemas/AiPlatformState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      operationId: setAiPlatform
+      summary: Save AI platform settings (0.15.9587, audited)
+      description: 'Saves ai.reader.platform through admin_set_ai_platform (System Admin, reason, If-Match version, audit ai_platform_update). Every switch is off by default; invalid settings are 422 and nothing is saved.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [platform, reason], properties: { platform: { type: object, additionalProperties: true }, reason: { type: string, minLength: 3, maxLength: 1000 }, version: { type: integer, minimum: 0 } } } } } }
+      responses:
+        '200': { description: 'Saved platform settings and status.', content: { application/json: { schema: { $ref: '#/components/schemas/AiPlatformState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/platform/simulate:
+    post:
+      operationId: simulateAiPlatform
+      summary: Simulate the AI platform gate, plan, drift and incident response (0.15.9587)
+      description: 'Dry-run only (System Admin): the platform gate decision, orchestrator plan validation, semantic-metric check, evaluation drift report and incident response for the given inputs. No model call and no data change.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: 'Gate, plan, drift, incident and status.', content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -41803,6 +41836,52 @@ components:
         id: { type: string, format: uuid }
         display: { type: string }
         fields: { type: array, items: { $ref: '#/components/schemas/AiRecordField' } }
+    AiNumberCitation:
+      type: object
+      required: [value, unit, metric, metric_version, definition, source, filters, as_of, record_count, formula, query_id, drilldown]
+      description: '0.15.9587. The citation every deterministic AI number carries (AI-02.02).'
+      properties:
+        value: { type: number }
+        unit: { type: string }
+        metric: { type: string }
+        metric_version: { type: string }
+        definition: { type: string }
+        source: { type: string }
+        filters: { type: object, additionalProperties: true }
+        as_of: { type: string, format: date-time }
+        record_count: { type: integer }
+        formula: { type: string }
+        query_id: { type: string }
+        drilldown: { type: string }
+    AiQueryPlan:
+      type: object
+      required: [intent, metric, metric_version, entities, joins, grain, filters, aggregations, order, limit, estimated_rows, estimated_cost, requires_confirmation, explanation]
+      description: '0.15.9587. The visible query plan behind a deterministic AI number (AI-02.03).'
+      properties:
+        intent: { type: string }
+        metric: { type: string }
+        metric_version: { type: string }
+        entities: { type: array, items: { type: string } }
+        joins: { type: array, items: { type: string } }
+        grain: { type: string }
+        filters: { type: object, additionalProperties: true }
+        aggregations: { type: array, items: { type: string } }
+        order: { type: string }
+        limit: { type: integer }
+        estimated_rows: { type: integer }
+        estimated_cost: { type: number }
+        requires_confirmation: { type: boolean }
+        explanation: { type: string }
+    AiPlatformState:
+      type: object
+      required: [max_records, platform, version, can_edit]
+      description: '0.15.9587. AI platform settings (ai.reader.platform, off by default) with status.'
+      properties:
+        max_records: { type: integer }
+        platform: { type: object, additionalProperties: true }
+        version: { type: integer }
+        can_edit: { type: boolean }
+        status: { type: object, additionalProperties: true }
     AiRecordListItem:
       type: object
       required: [id, display]
@@ -41811,7 +41890,7 @@ components:
         display: { type: string }
     AiRecordList:
       type: object
-      required: [kind, items, total, next_cursor, max_records]
+      required: [kind, items, total, next_cursor, max_records, citation, query_plan]
       description: 'One page of the AI record list (0.15.9587): ids and display labels, the caller-visible total, the next offset cursor (null at the end) and the record cap in force.'
       properties:
         kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
@@ -41819,21 +41898,27 @@ components:
         total: { type: integer }
         next_cursor: { type: [integer, 'null'] }
         max_records: { type: integer }
+        citation: { $ref: '#/components/schemas/AiNumberCitation' }
+        query_plan: { $ref: '#/components/schemas/AiQueryPlan' }
     AiRecordOpenResult:
       type: object
-      required: [records, max_records]
+      required: [records, max_records, citation, query_plan]
       description: 'The records one open call could read (0.15.9587): hidden or missing ids are omitted, never revealed; the cap in force comes along.'
       properties:
         records: { type: array, items: { $ref: '#/components/schemas/AiRecordView' } }
         max_records: { type: integer }
+        citation: { $ref: '#/components/schemas/AiNumberCitation' }
+        query_plan: { $ref: '#/components/schemas/AiQueryPlan' }
     AiRecordAggregate:
       type: object
-      required: [kind, total, max_records]
+      required: [kind, total, max_records, citation, query_plan]
       description: 'The caller-visible count of one record kind (0.15.9587) and the record cap in force.'
       properties:
         kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
         total: { type: integer }
         max_records: { type: integer }
+        citation: { $ref: '#/components/schemas/AiNumberCitation' }
+        query_plan: { $ref: '#/components/schemas/AiQueryPlan' }
     AiState:
       allOf:
         - $ref: '#/components/schemas/AiConfig'

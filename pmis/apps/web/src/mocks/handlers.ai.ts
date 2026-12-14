@@ -39,7 +39,7 @@ export const aiHandlers = [
     const take = Math.max(1, Math.min(b.limit ?? cap, cap));
     const skip = Math.max(0, b.cursor ?? 0);
     const items = all.slice(skip, skip + take);
-    return HttpResponse.json({ kind: b.kind, items, total: all.length, next_cursor: skip + items.length < all.length ? skip + items.length : null, max_records: cap });
+    return HttpResponse.json({ kind: b.kind, items, total: all.length, next_cursor: skip + items.length < all.length ? skip + items.length : null, max_records: cap, citation: { value: 1, unit: 'records', metric: 'ai.record_count', metric_version: 'v1', definition: 'mock', source: 'mock', filters: {}, as_of: new Date().toISOString(), record_count: 1, formula: 'count', query_id: 'mock', drilldown: '/ai/records/aggregate' }, query_plan: { intent: 'mock', metric: 'ai.record_count', metric_version: 'v1', entities: [], joins: [], grain: 'one kind', filters: {}, aggregations: [], order: 'stable', limit: 20, estimated_rows: 1, estimated_cost: 0, requires_confirmation: false, explanation: 'mock' } });
   }),
   http.post(`${B}/ai/records/open`, async ({ request }) => {
     const denied = guard();
@@ -50,13 +50,29 @@ export const aiHandlers = [
     const records = b.items
       .filter((it) => (KINDS as readonly string[]).includes(it.kind))
       .map((it) => ({ kind: it.kind, id: it.id, display: `Mock ${it.kind}`, fields: [{ code: 'name', value: `Mock ${it.kind}` }] }));
-    return HttpResponse.json({ records, max_records: cap });
+    return HttpResponse.json({ records, max_records: cap, citation: { value: 1, unit: 'records', metric: 'ai.record_count', metric_version: 'v1', definition: 'mock', source: 'mock', filters: {}, as_of: new Date().toISOString(), record_count: 1, formula: 'count', query_id: 'mock', drilldown: '/ai/records/aggregate' }, query_plan: { intent: 'mock', metric: 'ai.record_count', metric_version: 'v1', entities: [], joins: [], grain: 'one kind', filters: {}, aggregations: [], order: 'stable', limit: 20, estimated_rows: 1, estimated_cost: 0, requires_confirmation: false, explanation: 'mock' } });
   }),
   http.post(`${B}/ai/records/aggregate`, async ({ request }) => {
     const denied = guard();
     if (denied) return denied;
     const b = (await request.json()) as { kind: string; q?: string };
     if (!(KINDS as readonly string[]).includes(b.kind)) return problem(422, 'validation_failed', 'Validation failed');
-    return HttpResponse.json({ kind: b.kind, total: b.q && !`mock ${b.kind}`.includes(b.q.toLowerCase()) ? 0 : 1, max_records: 20 });
+    return HttpResponse.json({ kind: b.kind, total: b.q && !`mock ${b.kind}`.includes(b.q.toLowerCase()) ? 0 : 1, max_records: 20, citation: { value: 1, unit: 'records', metric: 'ai.record_count', metric_version: 'v1', definition: 'mock', source: 'mock', filters: {}, as_of: new Date().toISOString(), record_count: 1, formula: 'count', query_id: 'mock', drilldown: '/ai/records/aggregate' }, query_plan: { intent: 'mock', metric: 'ai.record_count', metric_version: 'v1', entities: [], joins: [], grain: 'one kind', filters: {}, aggregations: [], order: 'stable', limit: 20, estimated_rows: 1, estimated_cost: 0, requires_confirmation: false, explanation: 'mock' } });
+  }),
+  http.get(`${B}/settings/ai/platform`, () => {
+    const denied = guard();
+    if (denied) return denied;
+    return HttpResponse.json({ max_records: 20, platform: { enabled: false }, version: 1, can_edit: true, status: { enabled: false, tools: [], metrics: [] } });
+  }),
+  http.put(`${B}/settings/ai/platform`, async ({ request }) => {
+    const denied = guard();
+    if (denied) return denied;
+    const b = (await request.json()) as { platform: Record<string, unknown> };
+    return HttpResponse.json({ max_records: 20, platform: b.platform, version: 2, can_edit: true, status: { enabled: b.platform.enabled === true, tools: [], metrics: [] } });
+  }),
+  http.post(`${B}/settings/ai/platform/simulate`, async () => {
+    const denied = guard();
+    if (denied) return denied;
+    return HttpResponse.json({ gate: { allowed: true }, plan: null, drift: null, incident: null });
   }),
 ];

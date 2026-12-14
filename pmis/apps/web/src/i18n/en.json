@@ -15791,6 +15791,8 @@
     "key_ph": "The API key of the provider",
     "key_note": "The key is stored encrypted and is never shown again.",
     "save_title": "Save the AI settings",
+    "platform_title": "AI platform (all off by default)",
+    "platform_note": "Hierarchy, emergency stop, classification/no-training/residency, citations and query plan, orchestrator/tool registry/semantic layer, drift/incidents and SEC controls. One JSON settings object; invalid JSON is not saved.",
     "kill_title": "Switch AI off",
     "calls_title": "Calls today",
     "c_when": "When",

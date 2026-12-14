@@ -31,3 +31,27 @@ Three endpoints over the same reader - the same gate (ai right, the kind's ai_re
 
 ### The record cap
 The most records one call may touch is `ai.reader.max_records` (migration 9587, seeded 20, a guarded settings key). No default cap exists anywhere in code: the endpoints read the cap on every call through `ai_reader_max_records()`, so a change takes effect on the next call without a deploy. A System Admin changes it through `admin_set_ai_reader(max_records, reason, If-Match version)` - audited `ai_reader_update`, same door shape as the masking list (1843). `ai_reader_state()` is the read side for the admin screen.
+
+
+## AI platform layer (AI-01, AI-02, AI-12, SYS, SEC)
+
+One deterministic core (`apps/api/src/ai/ai-platform.ts`) under Ask and the AI features; Ask is a
+surface over it, never a second engine. Settings live once in `ai.reader.platform` (migration 9587),
+every switch off by default, saved through `PUT /settings/ai/platform` (admin, reason, If-Match,
+audit `ai_platform_update`), read through `GET /settings/ai/platform` and dry-run through
+`POST /settings/ai/platform/simulate`.
+
+- Hierarchy global -> tenant -> project -> role -> user with provenance, preview and rollback snapshot.
+- Multi-level emergency stop: global, tenant, project, capability, tool, automation, user, role, provider.
+- Data classification (public/internal/sensitive/restricted), secret block, PII redaction,
+  no training on customer data by default, residency with no silent fallback region.
+- Every deterministic number carries a citation (value, metric + version, definition, source,
+  filters, as-of, record count, formula, query id, drill-down) and a visible query plan;
+  list/open/aggregate return both. Uncited numbers in a narrative are detected for blocking.
+- Semantic metric catalogue and tool registry with strict contracts; the orchestrator validates a
+  proposed plan (steps, approvals, idempotency, tool origin) before anything runs.
+- Evaluation drift (pass/citation/latency/cost) with alert or rollback, and incident response
+  (restricted leak, wrong number, unauthorized change, injection, cost runaway, provider outage).
+- SEC controls: prompt-injection guard, output sanitization, file-scan quarantine, cache
+  invalidation on settings/permission change, deletion propagation to derived stores, consumption
+  limits, supply-chain inventory, and the OWASP LLM01-10 control map in the status answer.
