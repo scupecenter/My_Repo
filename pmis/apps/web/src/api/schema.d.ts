@@ -47544,6 +47544,9 @@ export interface components {
             overdue_escalation_days?: number;
             recurrence_escalation_count?: number;
             ai_draft_enabled?: boolean;
+            initiation?: {
+                [key: string]: unknown;
+            };
         };
         UiContractLifecycle: {
             /** @description The contract lifecycle module switch (default true). */
