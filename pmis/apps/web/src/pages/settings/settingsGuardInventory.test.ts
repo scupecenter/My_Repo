@@ -43,6 +43,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'PmoExportSettings.tsx',
   'PmoMetricsSettings.tsx',
   'PmoReportsSettings.tsx',
+  'PmoType.tsx',
   'PortfolioSettings.tsx',
   'RagThresholds.tsx',
   'RegistryKeyCards.tsx',

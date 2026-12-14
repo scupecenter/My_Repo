@@ -14,6 +14,7 @@ info:
     - 0.15.9883 (2026-12-13): Connect additions completion (migration 8083, mirror `db/sql/8083_connect_advanced_complete.sql`; Master 8414-8421). Additive, same guarded `connect.features.advanced`, master and sub-switches OFF by default: moderation channel reports, warn/remove/suspend (suspension enforced on send), appeals and repeat-offender view; eDiscovery permissioned search and a chain-of-custody manifest chained to the previous export, DLP built-in ID/key/phone patterns with warn/quarantine enforced on the write path; meeting transcript speaker/timestamp segments, summary/decisions artifacts (extractive, `ai_written:false` until the AI carrier merges), participant search, redaction and retention sweep; project/site channel lifecycle (membership sync, rename, archive, reopen) with site auto-create/rename/archive-on-close triggers; contextual thread open with deep link and timeline lookup; meeting-to-action extraction into proposed items with human confirm/edit/reject; channel analytics first-response, unanswered, inactive/health and moderator overview; edit-history edited marker, legal-hold flag and retention sweep. No new permission key, role or grant.
     - 0.15.9882 (2026-12-13): Connect advanced points (migration 8082, mirror `db/sql/8082_connect_advanced.sql`). Additive, master and every sub-switch OFF by default behind `connect.features.advanced` (Settings > Connect > Advanced): moderation/reporting (`msg_report`, auto-hide threshold, resolve hide/restore/dismiss), eDiscovery export consuming the merged legal hold dynamically (`connect_ediscovery_export`, manifest hash, E2E metadata only), DLP + attachment security (keyword/extension/hash/oversize, block/warn/quarantine, enforced by triggers), meeting recording/transcription/notes/action items with consent, project-channel automation (idempotent ensure by site context), contextual collaboration links, meeting-to-action items with optional task link, channel analytics with a privacy group floor, edit-history read over `message_versions`, and the E2E boundary policy (thread marking, device public-key fingerprint registry, server-content boundary honoured by the other doors). Retention, DND, digest and offline already existed and are not rebuilt. Settings `GET`/`PUT /settings/connect-advanced` (reason, If-Match, step-up, audited `connect_advanced_update`). No new permission key, role or grant.
     - 0.15.9667 (2026-12-13): one more UI design, `primer` (migration 9667, mirror `db/sql/9667_ui_brand_primer.sql`). Additive. `UiBrand` gains `primer` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`). Visual only; the six existing designs, the light/dark theme, the status colours and the storage are unchanged.
+    - 0.15.9629 (2026-12-11): PMO-13, the PMO type setting (decision PMO-D01; migration 9629, mirror `db/sql/9629_pmo_type_settings.sql`). Additive. The global setting `pmo.type` (`supportive`, `controlling`, `directive` or `strategic`, starting in `controlling`): the type changes governance behavior only — who approves, whether compliance is mandatory, whether the office manages directly — and never the feature set, so every feature and every setting stays available in every type and switching the type loses nothing. New `GET`/`PUT /settings/pmo-type` (`getPmoType`/`savePmoType`, `admin.settings` view/edit, reason, audited `pmo_type_update`); the GET also returns the governance of all four types for the Settings > Data > PMO type screen. Database doors `pmo_governance`, `pmo_types_all`, `pmo_type_get`, `pmo_type_set` (SECURITY DEFINER, owner pmis_definer, EXECUTE for pmis_app). No permission key, role, table or trigger change.
     - 0.15.11614 (2026-12-13, migration 11614, mirror `db/sql/11614_dashboard_portfolio_exceptions.sql`): server persistence for `dashboard.portfolio_exceptions` (full exception-first settings, off by default) with `GET`/`PUT /settings/dashboard/portfolio-exceptions` (read `dashboard.view`, write `admin.settings` edit, reason, If-Match, audited `portfolio_exceptions_update`). The rollup carries the accountable owner person, team and go-live date per project from the 9647 columns (`projects.owner_user_id`/`team_code`/`go_live_date`, null until an admin sets them). Additive; nothing changes until an admin enables it.
     - 0.15.9679 (2026-12-13, migration 9679, mirror `db/sql/9679_portfolio_registry_keys_primer_brand.sql`): `portfolio.insight` and `dashboard.portfolio_exceptions` declared in the central settings registry with their seed defaults (both off by default), and `primer` registered as the seventh `UiBrand` design (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`; visual only, status colours never change). Additive, no new path.
     - 0.15.9660 (2026-12-13, migration 9660, mirror `db/sql/9660_pmo_settings_registry_keys.sql`): the PMO settings keys `pmo.settings` and `pmo.telecom_metrics` declared in the central settings registry with their complete seed defaults (every behaviour switch off by default), and the programme-consistency check in `pmo_project_save` made dynamic so project creation works before the programme tables land. Additive, no new path.
@@ -25203,6 +25204,49 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ScopedSettingDeleteResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/pmo-type:
+    get:
+      tags: [settings]
+      operationId: getPmoType
+      summary: The PMO type setting (PMO-13, decision PMO-D01)
+      description: |
+        PMO-13. The effective PMO type (`supportive`, `controlling`, `directive` or `strategic`) with its governance behavior
+        (approval_routing, compliance_mandatory, direct_management, decision_rights) and its source (`global` when the `pmo.type`
+        row exists, `default` when it does not — the default is `controlling`), plus the governance of all four types (`types`) for
+        the settings page that compares them, and whether the caller may switch it (`can_edit`). The type changes governance behavior
+        only and never the feature set. Needs `admin.settings` view (403 `action_forbidden`). Read only; nothing is stored.
+      responses:
+        '200':
+          description: The PMO type.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoTypeSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: savePmoType
+      summary: Switch the PMO type (PMO-13, decision PMO-D01)
+      description: |
+        PMO-13. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Switching
+        changes the governance behavior only; no feature or setting is touched, so nothing is lost. Field errors (422 `validation_failed`):
+        `invalid` (an unknown type), `required` (a missing or short reason). One audit row `pmo_type_update` with the type before and after
+        and the reason.
+      x-db-path: pmo_type_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoTypeSaveInput'}
+      responses:
+        '200':
+          description: The switched type.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoTypeSaveResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -54201,6 +54245,113 @@ components:
         key: {type: string}
         scope: {type: string, enum: [system, global, project, user, device]}
         deleted: {type: boolean}
+    PmoType:
+      description: 'PMO-13 (decision PMO-D01). The PMO type: supportive, controlling, directive or strategic.'
+      type: string
+      enum: [supportive, controlling, directive, strategic]
+    PmoGovernance:
+      description: 'PMO-13 (decision PMO-D01). The governance behavior of one PMO type; gates_features and gates_settings are always false.'
+      type: object
+      required: [type, approval_routing, compliance_mandatory, direct_management, decision_rights, gates_features, gates_settings]
+      properties:
+        type: {$ref: '#/components/schemas/PmoType'}
+        approval_routing: {type: string, enum: [project, pmo_approval, pmo_decides, portfolio_board]}
+        compliance_mandatory: {type: boolean}
+        direct_management: {type: boolean}
+        decision_rights: {type: string, enum: [project, pmo, portfolio_board]}
+        gates_features: {type: boolean, const: false}
+        gates_settings: {type: boolean, const: false}
+    PmoTypeSetting:
+      description: 'PMO-13 (decision PMO-D01). The effective PMO type with its governance, its source and the governance of all four types.'
+      type: object
+      required: [type, governance, source, types, can_edit, governance_limits]
+      properties:
+        type: {$ref: '#/components/schemas/PmoType'}
+        governance: {$ref: '#/components/schemas/PmoGovernance'}
+        source: {type: string, enum: [global, default]}
+        types:
+          type: array
+          items: {$ref: '#/components/schemas/PmoGovernance'}
+        can_edit: {type: boolean}
+        governance_limits: {$ref: '#/components/schemas/PmoGovernanceLimits'}
+        behavior:
+          description: 'Behavioral PMO type (P0 point 7): the approver role this type routes to, the bilingual financial delegation matrix (role, limit, types it approves for), and the mandatory-compliance state. Doors: pmo_can_approve, pmo_compliance_check/require, pmo_delegation_matrix; the type and the governance limits save atomically through pmo_type_save_all.'
+          type: object
+          required: [type, governance, approver_role, delegation_matrix, compliance]
+          properties:
+            type: {$ref: '#/components/schemas/PmoType'}
+            governance: {$ref: '#/components/schemas/PmoGovernance'}
+            approver_role: {type: string, enum: [project_manager, programme_manager, pmo, portfolio_board]}
+            delegation_matrix: {type: object}
+            compliance: {type: object}
+    PmoGovernanceLimits:
+      description: 'Architecture P5. Financial delegation bands, management-by-exception tolerances and risk appetite/reserve. Every enforcement switch is OFF by default; while OFF the check doors (pmo_delegation_check, pmo_tolerance_check, pmo_risk_check) answer enforced=false.'
+      type: object
+      required: [version, enabled, financial_delegation, tolerances, risk]
+      properties:
+        version: {type: integer, minimum: 0}
+        enabled: {type: boolean, description: 'Master enforcement switch. OFF by default.'}
+        financial_delegation:
+          type: object
+          required: [enabled, currency, bands, require_second_approver_above]
+          properties:
+            enabled: {type: boolean}
+            currency: {type: string, pattern: '^[A-Z]{3}$'}
+            bands:
+              type: object
+              required: [project_manager, programme_manager, pmo, portfolio_board]
+              properties:
+                project_manager: {type: number, minimum: 0}
+                programme_manager: {type: number, minimum: 0}
+                pmo: {type: number, minimum: 0}
+                portfolio_board: {type: number, minimum: 0}
+            require_second_approver_above: {type: [number, 'null'], minimum: 0}
+        tolerances:
+          type: object
+          required: [enabled, cost_pct, schedule_days, scope_pct, benefit_pct, escalate_to]
+          properties:
+            enabled: {type: boolean}
+            cost_pct: {type: number, minimum: 0, maximum: 1000}
+            schedule_days: {type: number, minimum: 0, maximum: 3650}
+            scope_pct: {type: number, minimum: 0, maximum: 1000}
+            benefit_pct: {type: number, minimum: 0, maximum: 1000}
+            escalate_to: {type: string, enum: [programme_manager, pmo, portfolio_board]}
+        risk:
+          type: object
+          required: [enabled, appetite, max_single_exposure, reserve_pct, reserve_release_requires]
+          properties:
+            enabled: {type: boolean}
+            appetite: {type: string, enum: [low, moderate, high]}
+            max_single_exposure: {type: number, minimum: 0}
+            reserve_pct: {type: number, minimum: 0, maximum: 100}
+            reserve_release_requires: {type: string, enum: [programme_manager, pmo, portfolio_board]}
+        compliance:
+          description: 'Mandatory compliance checklist (P0 point 7). OFF by default; while enabled, every required check must be present and passed in controlling/directive/strategic (supportive is advisory).'
+          type: object
+          required: [enabled, required_checks]
+          properties:
+            enabled: {type: boolean}
+            required_checks:
+              type: array
+              maxItems: 50
+              items: {type: string, pattern: '^[a-z][a-z0-9_]{1,60}$'}
+    PmoTypeSaveInput:
+      type: object
+      required: [reason, type]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        type: {$ref: '#/components/schemas/PmoType'}
+        governance_limits: {$ref: '#/components/schemas/PmoGovernanceLimits'}
+    PmoTypeSaveResult:
+      type: object
+      required: [type, governance, previous_type, source]
+      properties:
+        type: {$ref: '#/components/schemas/PmoType'}
+        governance: {$ref: '#/components/schemas/PmoGovernance'}
+        previous_type: {$ref: '#/components/schemas/PmoType'}
+        source: {type: string, enum: [global]}
+        governance_limits: {$ref: '#/components/schemas/PmoGovernanceLimits'}
     SystemValuesInput:
       type: object
       required: [values]
