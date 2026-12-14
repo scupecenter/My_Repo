@@ -1,4 +1,6 @@
 import { Design48MobileController } from './ai-design48/mobile.controller';
+import { PerfController } from './perf/perf.controller';
+import { PerfService } from './perf/perf.service';
 import { Design48MobileService } from './ai-design48/mobile.service';
 import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
@@ -382,6 +384,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       Design48MobileController, // ai-design48 mobile wiring
+      PerfController, // perf ui wiring (PERF-08/09/10)
       ...BI_CONTROLLERS,
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
@@ -470,6 +473,7 @@ GuestAccessController,
     ],
     providers: [
       Design48MobileService, // ai-design48 mobile wiring
+      PerfService, // perf ui wiring (PERF-08/09/10)
       ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)

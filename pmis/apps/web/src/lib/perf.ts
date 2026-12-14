@@ -17,12 +17,17 @@ export interface PerfSettings {
   /** Rows/cards a main-screen skeleton reserves before data arrives. */
   skeletonRows: number;
   skeletonCards: number;
+  /** Fixed skeleton geometry (px): the reserved box equals the final box, so layout does not shift. */
+  skeletonRowHeightPx: number;
+  skeletonCardHeightPx: number;
   /** Modern image formats offered first, in order, when a variant URL exists. */
   imageFormats: readonly ('avif' | 'webp')[];
   /** Candidate widths (px) for responsive image variants, smallest first. */
   imageWidths: readonly number[];
   /** `sizes` used when a caller does not give its own. */
   imageSizes: string;
+  /** Non-critical images load lazily; critical ones never do (no setting may change that). */
+  lazyNonCriticalImages: boolean;
 }
 
 export const PERF_DEFAULTS: PerfSettings = {
@@ -31,9 +36,12 @@ export const PERF_DEFAULTS: PerfSettings = {
   filterDebounceMs: 300,
   skeletonRows: 5,
   skeletonCards: 4,
+  skeletonRowHeightPx: 48,
+  skeletonCardHeightPx: 96,
   imageFormats: ['avif', 'webp'],
   imageWidths: [320, 640, 960, 1280],
   imageSizes: '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw',
+  lazyNonCriticalImages: true,
 };
 
 const clampInt = (v: unknown, lo: number, hi: number, fallback: number): number => {
@@ -47,16 +55,19 @@ export function resolvePerfSettings(partial?: Partial<PerfSettings> | null): Per
   const formats = (p.imageFormats ?? PERF_DEFAULTS.imageFormats).filter(
     (f, i, all): f is 'avif' | 'webp' => (f === 'avif' || f === 'webp') && all.indexOf(f) === i,
   );
-  const widths = [...new Set((p.imageWidths ?? PERF_DEFAULTS.imageWidths).map((w) => clampInt(w, 16, 3840, 0)).filter((w) => w > 0))].sort((a, b) => a - b);
+  const widths = [...new Set((p.imageWidths ?? PERF_DEFAULTS.imageWidths).filter((w) => typeof w === 'number' && Number.isFinite(w) && w > 0).map((w) => clampInt(w, 16, 3840, 0)))].sort((a, b) => a - b);
   return {
     dedupeGet: p.dedupeGet !== false,
     searchDebounceMs: clampInt(p.searchDebounceMs, 0, 2000, PERF_DEFAULTS.searchDebounceMs),
     filterDebounceMs: clampInt(p.filterDebounceMs, 0, 2000, PERF_DEFAULTS.filterDebounceMs),
     skeletonRows: clampInt(p.skeletonRows, 1, 20, PERF_DEFAULTS.skeletonRows),
     skeletonCards: clampInt(p.skeletonCards, 1, 12, PERF_DEFAULTS.skeletonCards),
+    skeletonRowHeightPx: clampInt(p.skeletonRowHeightPx, 24, 160, PERF_DEFAULTS.skeletonRowHeightPx),
+    skeletonCardHeightPx: clampInt(p.skeletonCardHeightPx, 48, 320, PERF_DEFAULTS.skeletonCardHeightPx),
     imageFormats: formats.length ? formats : PERF_DEFAULTS.imageFormats,
     imageWidths: widths.length ? widths : PERF_DEFAULTS.imageWidths,
-    imageSizes: typeof p.imageSizes === 'string' && p.imageSizes.trim() ? p.imageSizes.trim() : PERF_DEFAULTS.imageSizes,
+    imageSizes: typeof p.imageSizes === 'string' && p.imageSizes.trim() && p.imageSizes.length <= 300 ? p.imageSizes.trim() : PERF_DEFAULTS.imageSizes,
+    lazyNonCriticalImages: p.lazyNonCriticalImages !== false,
   };
 }
 

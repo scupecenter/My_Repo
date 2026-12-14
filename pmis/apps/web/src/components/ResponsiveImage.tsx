@@ -58,7 +58,7 @@ export function ResponsiveImage({
       width={width}
       height={height}
       sizes={sizes ?? settings.imageSizes}
-      loading={critical ? 'eager' : 'lazy'}
+      loading={critical || !settings.lazyNonCriticalImages ? 'eager' : 'lazy'}
       decoding={critical ? 'sync' : 'async'}
       fetchPriority={critical ? 'high' : 'auto'}
       data-critical={critical ? '1' : '0'}

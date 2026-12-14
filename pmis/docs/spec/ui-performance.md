@@ -17,9 +17,17 @@ updates, no streaming.
   debounced through the one shared `useDebouncedValue` (`lib/perf.ts`): search 250 ms, filter 300 ms.
 
 ## Settings
-`lib/perf.ts` is the one place: `PERF_DEFAULTS` plus `resolvePerfSettings`, which clamps any partial or
-unsafe input to a complete safe object (debounce 0-2000 ms, skeleton rows/cards bounded, image formats
-AVIF then WebP, widths sorted and bounded, a default `sizes`). No server setting or migration is added.
+`lib/perf.ts` is the one client place: `PERF_DEFAULTS` plus `resolvePerfSettings`, which clamps any partial or
+unsafe input to a complete safe object (debounce 0-2000 ms, skeleton rows/cards and fixed heights bounded,
+image formats AVIF then WebP, widths sorted and bounded, a default `sizes`, lazy non-critical images on).
+The stored completion (PERF-20261213-08/09/10) keeps those settings hierarchically in the one existing
+settings store under `perf.ui` (global -> tenant -> project -> role -> user, migration 12083, no new table):
+`GET /perf/settings` serves the caller's effective settings to any signed-in person and the client applies
+them at boot; shared-layer edits need edit on `admin.settings`, the user layer is server-derived, and every
+save is versioned, history-kept, audited, rollback-able and exportable. The surface is `/perf/settings`
+with a live preview per item; `POST /perf/plan` returns the compute-only decision (dedupe key, debounce
+schedule, skeleton geometry, image plan) under the caller's effective settings. Strict bodies: scope and
+permissions are server-derived and never trusted.
 
 ## Skeletons and states
 `ScreenSkeleton` (header, cards, rows at final sizes, `role=status`, `aria-busy`, polite live region) is
@@ -38,17 +46,17 @@ gains list/table/cards variants at fixed heights; `EmptyState`/`ErrorState` can 
   was open) lands on `RouteErrorBoundary`: the fixed-size error state (`route-error`, role=alert) with a
   retry that reloads the page, because React caches a failed lazy import. Every Routes block is wrapped.
 - Wired: sign-in background (first image critical, the rest lazy), sign-in logo (critical), media viewer
-  (eager), library thumbnails (lazy, fixed 400x300 box; the server already serves smaller WebP/JPEG
-  thumbnails in small/medium sizes).
+  (critical through `ResponsiveImage`, never lazy, reserved box from the stored pixel size), library
+  thumbnails (lazy through `ResponsiveImage`, fixed 400x300 box; the server already serves smaller
+  WebP/JPEG thumbnails in small/medium sizes).
 - Routes: every non-critical page is a lazy chunk; login, session gates, shell, home and portal stay in
   the entry chunk.
 
 ## Remaining gaps
 - Server-side AVIF generation for media thumbnails and sign-in background/logo variants does not exist
-  yet (thumbnails are WebP/JPEG by setting); the client offers AVIF as soon as variant URLs exist.
-  Adding it needs a media-settings/migration change, outside this UI slice.
-- Not every list screen passes an explicit skeleton height yet; the shared variants and `QueryFallback`
-  height/variant props are the adoption path.
+  yet (thumbnails are WebP/JPEG by setting); the client offers AVIF as soon as variant URLs exist and
+  never guesses a variant URL. Checking, exact-head audit, merging and operational acceptance remain
+  separate gates; no acceptance is claimed here.
 
 ## Tests
 Two concurrent GETs = one network request and no cache after settle; mutations never share; scope

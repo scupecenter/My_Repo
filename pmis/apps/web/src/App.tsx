@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { setPasswordChangeHandler } from '@/api/client';
+import { loadPerfSettingsOnce } from '@/api/perfSettings';
 import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
@@ -28,6 +29,7 @@ const PeopleAdminLayout = lazy(() => import('@/components/PeopleAdmin').then((m)
 const StaffRegistry = lazy(() => import('@/pages/StaffRegistry').then((m) => ({ default: m.StaffRegistry })));
 const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default: m.Approvals })));
 const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field })));
+const PerfSettings = lazy(() => import('@/pages/PerfSettings').then((m) => ({ default: m.PerfSettings })));
 const Attendance = lazy(() => import('@/pages/Attendance').then((m) => ({ default: m.Attendance })));
 const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox })));
 const LinkProposals = lazy(() => import('@/pages/LinkProposals').then((m) => ({ default: m.LinkProposals })));
@@ -154,6 +156,7 @@ function gated(session: Session) {
 /** A guest account sees only the calm read-only portal (spec `docs/spec/client-readonly-portal.md`); the staff shell never renders for it. */
 function GuestOrStaff() {
   const me = useMe(true);
+  useEffect(() => { if (me.data) void loadPerfSettingsOnce(); }, [me.data]);
   if (me.isLoading || !me.data) return <ScreenSkeleton testid="gate-loading" />;
   if (guestAssignment(me.data)) {
     return (
@@ -181,6 +184,7 @@ function staffRoutes() {
           <Route path="ai" element={<AiPage />} />
         <Route path="guide" element={<Guide />} />
             <Route path="ai/design48/mobile" element={<AiDesign48Mobile />} />
+        <Route path="perf/settings" element={<PerfSettings />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />

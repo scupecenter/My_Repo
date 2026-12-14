@@ -17618,6 +17618,106 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /perf/settings:
+    get:
+      tags: [settings]
+      operationId: getPerfSettings
+      summary: The caller's effective safe-performance settings (PERF-20261213-08/09/10)
+      description: |
+        Stored hierarchical settings under `perf.ui` (global, tenant, project, role, user; migration
+        12083, no new table) for duplicate-request prevention, stale-search cancellation and debounce,
+        fixed-dimension skeletons, and modern images with lazy loading and a safe fallback. Any signed-in
+        person may read the effective settings; the client applies them at boot. Read only.
+      parameters:
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      responses:
+        '200':
+          description: Effective settings, defaults, layers, scopes and operations.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: savePerfSettings
+      summary: Save one stored safe-performance settings layer (PERF-20261213-08/09/10)
+      description: |
+        Shared layers need edit on `admin.settings`; the user layer id is server-derived from the caller.
+        Strict body (scope, scopeId, value, reason); scope and permissions in the body are never trusted.
+        Every save is versioned, history-kept and audited `perf_settings_save`.
+      x-db-path: perf_settings_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [scope, value, reason], properties: {scope: {type: string, enum: [global, tenant, project, role, user]}, scopeId: {type: string, maxLength: 128}, value: {type: object, additionalProperties: true}, reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200':
+          description: The saved layer with its new version.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /perf/settings/rollback:
+    post:
+      tags: [settings]
+      operationId: rollbackPerfSettings
+      summary: Roll one safe-performance settings layer back to a stored version
+      x-db-path: perf_settings_rollback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [scope, toVersion, reason], properties: {scope: {type: string, enum: [global, tenant, project, role, user]}, scopeId: {type: string, maxLength: 128}, toVersion: {type: integer, minimum: 1}, reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200':
+          description: The rolled-back layer with its new version.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /perf/settings/export:
+    get:
+      tags: [settings]
+      operationId: exportPerfSettings
+      summary: Export the effective safe-performance settings and their layers
+      description: Needs view on `admin.settings`. Read only.
+      parameters:
+      - {name: project, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 32}}
+      responses:
+        '200':
+          description: The export payload.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /perf/plan:
+    post:
+      tags: [settings]
+      operationId: perfPlan
+      summary: Compute-only safe-performance decision under the caller's effective settings
+      description: |
+        One operation per item: `dedupe-key` and `debounce-plan` (PERF-20261213-08), `skeleton-plan`
+        (PERF-20261213-09), `image-plan` (PERF-20261213-10). Strict body; nothing is stored or written.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [op], properties: {op: {type: string, enum: [dedupe-key, debounce-plan, skeleton-plan, image-plan]}, body: {type: object, additionalProperties: true}}}
+      responses:
+        '200':
+          description: The computed plan.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/resolved:
     get:
       tags: [settings]

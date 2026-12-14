@@ -25,11 +25,11 @@ export function LoadingSkeleton({ rows, variant = 'list', testid = 'state-loadin
       <span className="sr-only">{t('common.loading')}</span>
       {variant === 'cards' && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden>
-          {Array.from({ length: perfSettings().skeletonCards }, (_, i) => <div key={i} className={`h-24 ${block}`} />)}
+          {Array.from({ length: perfSettings().skeletonCards }, (_, i) => <div key={i} style={{ height: perfSettings().skeletonCardHeightPx }} className={block} />)}
         </div>
       )}
       {variant === 'table' && <div className={`h-10 ${block}`} aria-hidden />}
-      {Array.from({ length: count }, (_, i) => <div key={i} aria-hidden className={`${variant === 'table' ? 'h-12' : 'h-8'} ${block}`} />)}
+      {Array.from({ length: count }, (_, i) => <div key={i} aria-hidden style={{ height: perfSettings().skeletonRowHeightPx }} className={block} />)}
     </div>
   );
 }
@@ -46,10 +46,10 @@ export function ScreenSkeleton({ testid = 'screen-loading' }: { testid?: string 
         <div className={`h-4 w-96 max-w-full ${block}`} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden>
-        {Array.from({ length: perfSettings().skeletonCards }, (_, i) => <div key={i} className={`h-24 ${block}`} />)}
+        {Array.from({ length: perfSettings().skeletonCards }, (_, i) => <div key={i} style={{ height: perfSettings().skeletonCardHeightPx }} className={block} />)}
       </div>
       <div className="space-y-2" aria-hidden>
-        {Array.from({ length: perfSettings().skeletonRows }, (_, i) => <div key={i} className={`h-12 ${block}`} />)}
+        {Array.from({ length: perfSettings().skeletonRows }, (_, i) => <div key={i} style={{ height: perfSettings().skeletonRowHeightPx }} className={block} />)}
       </div>
     </div>
   );
