@@ -234,7 +234,7 @@ export function PmoFeaturesSettings() {
             <tbody>
               {refs.dependencies.map((d) => (
                 <tr key={d.key} data-testid={`pmo-features-ref-${d.key}`}>
-                  <td className="py-1 pr-2">{d.carrier} — {d.note}</td>
+                  <td className="py-1 pe-2">{d.carrier} — {d.note}</td>
                   <td className="py-1">{d.present ? t("pmoFeatures.ref_present") : t("pmoFeatures.ref_missing")}</td>
                 </tr>
               ))}
