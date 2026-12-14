@@ -249,6 +249,7 @@ REVOKE ALL ON pmo_ai_drafts FROM sham_app, pmis_app;  -- 11624: AI drafts only t
 REVOKE ALL ON pmo_allocations, pmo_allocation_simulations, pmo_allocation_simulation_items, pmo_workforce_plan FROM sham_app, pmis_app;  -- 9669: PMO allocation only through the pmo_alloc_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_funding_sources, pmo_funding_disbursements, pmo_fx_rates, pmo_budget_cost_class, pmo_ledger_entries, pmo_ledger_matches FROM sham_app, pmis_app;  -- 9613: PMO finance only through the pmo_finance_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_demands, pmo_demand_scores, pmo_funding_scenarios FROM sham_app, pmis_app;  -- 9612: PMO demand intake, scoring and funding scenarios only through the pmo_demand_* / pmo_funding_* definer doors (owner pmis_definer)
+REVOKE ALL ON voice_notes FROM sham_app, pmis_app;  -- 2520: voice notes are read and written only through voice_add, voice_list, voice_get and the other voice_* functions (owner pmis_definer)
 REVOKE ALL ON ai_governance_reviews FROM PUBLIC;  -- 9661: the review table belongs to the definer; the explicit grants below restore exactly what the migration grants
 GRANT SELECT, INSERT, UPDATE ON ai_governance_reviews TO pmis_definer;
 GRANT SELECT, UPDATE ON ai_governance_reviews TO pmis_reset_owner;
