@@ -6147,6 +6147,8 @@
     "p_returned_note": "أُعيد {{x}} مع ملاحظة",
     "p_nobody_level": "{{x}}: لا أحد يستطيع التصرف في مستوى {{y}}.",
     "t_a_new_site_was_approved": "تم اعتماد موقع جديد",
+    "t_a_report_source_turned_critical": "أصبح مصدر تقرير حرجًا",
+    "t_a_report_certification_is_expiring_soon": "شهادة اعتماد تقرير توشك على الانتهاء",
     "t_your_structure_proposal_was_rejected": "تم رفض مقترح الهيكل الخاص بك",
     "t_a_structure_proposal_waits_for_review": "مقترح هيكل بانتظار المراجعة",
     "t_your_structure_proposal_was_applied": "تم تطبيق مقترح الهيكل الخاص بك",
