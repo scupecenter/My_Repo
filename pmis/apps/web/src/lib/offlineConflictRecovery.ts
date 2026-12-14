@@ -15,7 +15,7 @@
  * Complete settings (stored with the field/mobile settings): an admin only
  * chooses, activates and adds data; no coding is ever needed.
  */
-const OFFLINE_CONFLICT_RECOVERY_SETTINGS_KEY = 'mobile.offline_conflict_recovery';
+// Settings key: mobile.offline_conflict_recovery (see changelog fragment).
 
 export interface OfflineConflictRecoverySettings {
   /** Master switch. Default off: every conflict is manual review, as before. */
