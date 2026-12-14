@@ -1,4 +1,4 @@
--- 9795_pmo_stage_gates (PMO-03, contract 0.15.9906): stage gates + decision rights + maturity ladder.
+-- 9795_pmo_stage_gates (PMO-03, contract 0.15.9795): stage gates + decision rights + maturity ladder.
 -- Mirror: db/sql/9795_pmo_stage_gates.sql (kept byte-identical).
 --
 -- WHAT THIS ADDS. Five seeded gates (idea, business case, plan, execution, closure) with entry and exit

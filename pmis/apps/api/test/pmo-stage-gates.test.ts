@@ -321,7 +321,7 @@ describe('pmo stage gates (migration 9795)', () => {
       // Directive manages directly and may hold a passed gate to reopen it; Supportive treats
       // exit evidence as guidance. Switching loses nothing: the decision log only grows.
       const setType = async (type: string) => {
-        await db.query(`INSERT INTO public.settings (key, value) VALUES ('pmo.type', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        await db.query(`INSERT INTO public.settings (key, value, updated_at) VALUES ('pmo.type', $1::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
           [JSON.stringify(type)]);
       };
       const tSite = await makeSite(db);
@@ -454,7 +454,7 @@ describe('pmo stage gates (migration 9795)', () => {
       risk: { enabled: false, appetite: 'low', max_single_exposure: 0, reserve_pct: 0, reserve_release_requires: 'pmo' } };
     await db.query(`INSERT INTO public.settings (key, value, description, updated_at)
       VALUES ('pmo.governance_limits', $1::jsonb, 'P5 gate test', now())
-      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(cfg)]);
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(cfg)]);
     try {
       const refused = await api.call('post', '/pmo/stage-gates/decisions', {
         gate_key: 'idea', subject_kind: 'site', subject_id: site.id, decision: 'go',
@@ -468,8 +468,8 @@ describe('pmo stage gates (migration 9795)', () => {
       });
       expect(within.status, JSON.stringify(within.body)).toBe(200);
     } finally {
-      await db.query(`UPDATE public.settings SET value = value || '{"enabled": false}'::jsonb
-        WHERE key = 'pmo.governance_limits'`);
+      await db.query(`UPDATE public.settings SET value = value || '{"enabled": false}'::jsonb,
+        updated_at = now() WHERE key = 'pmo.governance_limits'`);
     }
   });
 

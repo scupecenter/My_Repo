@@ -3169,7 +3169,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Stage gates settings — PMO type, maturity target, gates, ladder (0.15.9906)
+         * Stage gates settings — PMO type, maturity target, gates, ladder (0.15.9795)
          * @description Every signed-in user with the dashboard view may read it. `type` is the live PMO type setting (read-only here; the editor is PMO-13). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
          */
         get: operations["getStageGateSettings"];
@@ -3190,7 +3190,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set the maturity target level (reason, step-up, If-Match, audited) (0.15.9906)
+         * Set the maturity target level (reason, step-up, If-Match, audited) (0.15.9795)
          * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Audited `pmo_maturity_update`.
          */
         put: operations["setStageGateMaturity"];
@@ -3211,7 +3211,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Save a stage gate definition (0.15.9906)
+         * Save a stage gate definition (0.15.9795)
          * @description A System Admin, or a delegate of `settings` edit. The gate key is stable; a gate with a quorum policy must name a policy of area `pmo_stage_gate`. Spec `docs/spec/pmo-stage-gates.md`.
          */
         post: operations["saveStageGateDefinition"];
@@ -3229,7 +3229,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The gate state of a project or a site (0.15.9906)
+         * The gate state of a project or a site (0.15.9795)
          * @description Dashboard view. Status is `in_flight`, `held`, `killed` or `complete`; the current gate is the first gate without a `go`. Linked goals carry their health.
          */
         get: operations["getStageGateState"];
@@ -3249,13 +3249,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the gate decisions of a project or a site (0.15.9906)
+         * List the gate decisions of a project or a site (0.15.9795)
          * @description Dashboard view. Append-only log, oldest first.
          */
         get: operations["listStageGateDecisions"];
         put?: never;
         /**
-         * Record a documented gate decision (0.15.9906)
+         * Record a documented gate decision (0.15.9795)
          * @description Any signed-in user may attempt it; the SQL door refuses callers without the decision right for the live PMO type (403 `action_forbidden`). A `go` needs the previous gate passed and the exit evidence; a gate with an attached quorum policy needs the quorum `approved` for a `go` and `rejected` for a `kill`. Decisions are append-only.
          */
         post: operations["saveStageGateDecision"];
@@ -3273,7 +3273,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Who may decide a gate under the live PMO type (0.15.9906)
+         * Who may decide a gate under the live PMO type (0.15.9795)
          * @description Dashboard view. The rule in words, the quorum policy and its eligible voters when one is attached, and whether the caller may decide.
          */
         get: operations["getStageGateDecisionRights"];
@@ -3293,7 +3293,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The maturity of a project or a site against the target (0.15.9906)
+         * The maturity of a project or a site against the target (0.15.9795)
          * @description Dashboard view. The current level is the latest assessment; the target is the `pmo.maturity` setting.
          */
         get: operations["getStageGateMaturity"];
@@ -3315,7 +3315,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Assess the maturity of a project or a site (0.15.9906)
+         * Assess the maturity of a project or a site (0.15.9795)
          * @description A System Admin, or a delegate of `settings` edit. Level 1 to 5 with a note (3+ characters). Audited `pmo_maturity_assess`.
          */
         post: operations["assessStageGateMaturity"];
@@ -26022,7 +26022,7 @@ export interface components {
             label_en: string;
             label_ar?: string | null;
         };
-        /** @description 0.15.9906. One stage gate (migration 9795). */
+        /** @description 0.15.9795. One stage gate (migration 9795). */
         StageGateDefinition: {
             gate_key: string;
             sequence: number;
@@ -26050,7 +26050,7 @@ export interface components {
             is_active?: boolean;
             reason?: string;
         };
-        /** @description 0.15.9906. Stage gates settings (migration 9795). */
+        /** @description 0.15.9795. Stage gates settings (migration 9795). */
         StageGateSettings: {
             /** @description Read-only PMO type from #3865; null until it merges. */
             type: string | null;
@@ -26068,7 +26068,7 @@ export interface components {
             target_level: number;
             reason: string;
         };
-        /** @description 0.15.9906. One documented gate decision (migration 9795). */
+        /** @description 0.15.9795. One documented gate decision (migration 9795). */
         StageGateDecision: {
             /** Format: uuid */
             id: string;
@@ -26146,7 +26146,7 @@ export interface components {
             } | null;
             can_approve?: components["schemas"]["StageGateCanApprove"];
         };
-        /** @description 0.15.9906. Who may decide a gate under the live PMO type (migration 9795). */
+        /** @description 0.15.9795. Who may decide a gate under the live PMO type (migration 9795). */
         StageGateDecisionRights: {
             gate_key: string;
             /** @enum {string} */
@@ -26172,7 +26172,7 @@ export interface components {
             can_decide: boolean;
             can_approve?: components["schemas"]["StageGateCanApprove"];
         };
-        /** @description 0.15.9906. The gate state of a project or a site (migration 9795). */
+        /** @description 0.15.9795. The gate state of a project or a site (migration 9795). */
         StageGateState: {
             /** @enum {string} */
             subject_kind: "project" | "site";
@@ -26190,7 +26190,7 @@ export interface components {
             }[];
             maturity: components["schemas"]["StageGateMaturity"];
         };
-        /** @description 0.15.9906. One gate inside a gate state (migration 9795). */
+        /** @description 0.15.9795. One gate inside a gate state (migration 9795). */
         StageGateStateGate: {
             gate_key: string;
             sequence: number;
@@ -26210,7 +26210,7 @@ export interface components {
             quorum_subject_id?: string;
             next_round: number;
         };
-        /** @description 0.15.9906. One rung of the maturity ladder (migration 9795). */
+        /** @description 0.15.9795. One rung of the maturity ladder (migration 9795). */
         StageGateMaturityLevel: {
             level: number;
             name_en: string;
@@ -26219,7 +26219,7 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** @description 0.15.9906. The maturity of a project or a site against the target (migration 9795). */
+        /** @description 0.15.9795. The maturity of a project or a site against the target (migration 9795). */
         StageGateMaturity: {
             /** @enum {string} */
             subject_kind: "project" | "site";
@@ -26230,7 +26230,7 @@ export interface components {
             levels: components["schemas"]["StageGateMaturityLevel"][];
             assessments: components["schemas"]["StageGateMaturityAssessment"][];
         };
-        /** @description 0.15.9906. One maturity assessment (migration 9795). */
+        /** @description 0.15.9795. One maturity assessment (migration 9795). */
         StageGateMaturityAssessment: {
             /** Format: uuid */
             id: string;

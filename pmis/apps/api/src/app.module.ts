@@ -530,7 +530,7 @@ GuestAccessController,
       ContractorsController,
       CompanyScoreController,
       AdvancedOpsController, // 9120 GAP2-06..09
-      PmoStageGatesController, // 0.15.9906 (PMO-03 stage gates)
+      PmoStageGatesController, // 0.15.9795 (PMO-03 stage gates)
       CompanyRecordsController, CompanyOnboardingController,
       PresenceController,
       SavedViewsController,
@@ -634,7 +634,7 @@ GuestAccessService,
       ContractorPerformanceService,
       CompanyScoreService,
       AdvancedOpsService, // 9120 GAP2-06..09
-      PmoStageGatesService, // 0.15.9906 (PMO-03 stage gates)
+      PmoStageGatesService, // 0.15.9795 (PMO-03 stage gates)
       SavedViewsService, FilterCatalogService,
       ReportLibraryService, // C1-1 (migration 10260)
       ReportTemplatesService, // C1-2 (migration 10261)
