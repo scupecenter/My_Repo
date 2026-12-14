@@ -1610,7 +1610,14 @@
     "shortcuts_enabled": "الاختصارات مفعّلة",
     "shortcut_palette": "Ctrl+",
     "shortcut_ask": "Ctrl+Shift+ (Ask)",
-    "shortcut_invalid": "حرف أو رقم واحد، وليس B (محجوز)."
+    "shortcut_invalid": "حرف أو رقم واحد، وليس B (محجوز).",
+    "copied": "نُسخ الرابط",
+    "copy_failed": "تعذر نسخ الرابط",
+    "copy_link": "نسخ رابط هذه الصفحة",
+    "create": "إنشاء",
+    "type_create": "إنشاء",
+    "type_page": "صفحة",
+    "type_site": "موقع"
   },
   "login": {
     "title": "تسجيل الدخول إلى {{name}}",
