@@ -14,8 +14,7 @@ VALUES ('pmo.value_control',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
 
--- Settings registry declaration (9639): the key seeded above is declared with its owner door and screen.
-INSERT INTO public.settings_registry
-  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('pmo.value_control', 'pmo', 'object', '{"enabled": false}'::jsonb, 'admin_save_setting', '/settings/data/registry', 'Value economics, early warning, health index, control tower, infra readiness gate and reprioritization, off by default (migration 11615).', 'pmo settings registry: key seeded in this migration, declared with its seed shape', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"data/registry","label_en":"PMO value control","label_ar":"التحكم في القيمة","order":122}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/registry","en":"PMO value control","ar":"التحكم في القيمة"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
+-- The settings_registry declaration for pmo.value_control lives in
+-- 9948_pmo_value_control_registry_guard: 11615 sorts before 9639_settings_registry
+-- in lexical migration order, so settings_registry does not exist yet when this
+-- migration runs on an empty database (the 9940 pattern).
