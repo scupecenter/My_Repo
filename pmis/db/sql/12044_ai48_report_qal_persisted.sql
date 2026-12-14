@@ -1,4 +1,4 @@
--- 12044_ai48_report-qal_persisted: persisted completion for AI-03.17 QAL-08 QAL-19 QAL-22 QAL-24 QAL-25 QAL-28.
+-- 12044_ai48_report_qal_persisted: persisted completion for AI-03.17 QAL-08 QAL-19 QAL-22 QAL-24 QAL-25 QAL-28.
 -- ai48 persisted core: hierarchical stored settings, scoped records, event log,
 -- notification outbox with DLQ, background trigger tick. Idempotent: the same
 -- core is carried by each ai-design48 carrier under its own migration number;
