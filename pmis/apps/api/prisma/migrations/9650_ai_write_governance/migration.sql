@@ -55,7 +55,7 @@ BEGIN
   sd := '{"enabled": false, "approval_required": true, "phase": "off", "pilot_users": [], "providers": [], "models": []}'::jsonb;
   d := jsonb_build_object('enabled', false,
         'scopes', jsonb_build_object('draft_records', sd, 'comments', sd, 'status_moves', sd, 'documents', sd),
-        'per_user_daily_writes', 20, 'global_daily_writes', 500, 'second_approver', false,
+        'per_user_daily_writes', 20, 'global_daily_writes', 500, 'second_approver', false, 'emergency_stop', false,
         'anomaly', '{"enabled": true, "refusals_per_hour": 20, "user_share_pct": 50, "off_hours": "22:00-06:00", "off_hours_max": 5, "provider_error_burst": 10}'::jsonb);
   w := c -> 'write';
   IF w IS NULL OR jsonb_typeof(w) <> 'object' THEN RETURN d; END IF;
@@ -81,6 +81,9 @@ BEGIN
   END IF;
   IF (c ->> 'access') <> 'read_write' OR NOT (w ->> 'enabled')::boolean OR NOT (w -> 'scopes' -> p_scope ->> 'enabled')::boolean THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'AI writing is switched off for this scope.'));
+  END IF;
+  IF coalesce((w ->> 'emergency_stop')::boolean, false) THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'AI writing is stopped by the emergency stop.'));
   END IF;
   sc := w -> 'scopes' -> p_scope;
   IF coalesce(sc ->> 'phase', 'off') = 'off' THEN
@@ -148,7 +151,7 @@ BEGIN
   PERFORM public.calc_require_admin('ai', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled', 'scopes', 'per_user_daily_writes', 'global_daily_writes', 'second_approver', 'anomaly'))
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled', 'scopes', 'per_user_daily_writes', 'global_daily_writes', 'second_approver', 'emergency_stop', 'anomaly'))
      OR jsonb_typeof(p_body -> 'enabled') <> 'boolean'
      OR (p_body ? 'second_approver' AND jsonb_typeof(p_body -> 'second_approver') <> 'boolean')
      OR jsonb_typeof(p_body -> 'scopes') <> 'object'
@@ -158,7 +161,7 @@ BEGIN
      OR jsonb_typeof(p_body -> 'global_daily_writes') <> 'number' OR (p_body ->> 'global_daily_writes')::numeric NOT BETWEEN 1 AND 50000
      OR (p_body ->> 'global_daily_writes')::numeric <> trunc((p_body ->> 'global_daily_writes')::numeric)
      OR (p_body ? 'anomaly' AND jsonb_typeof(p_body -> 'anomaly') <> 'object') THEN
-    PERFORM public.wfe_err1('/write', 'invalid', 'The write block is {enabled, scopes {draft_records, comments, status_moves, documents}, per_user_daily_writes 1..500, global_daily_writes 1..50000, second_approver, anomaly}.');
+    PERFORM public.wfe_err1('/write', 'invalid', 'The write block is {enabled, scopes {draft_records, comments, status_moves, documents}, per_user_daily_writes 1..500, global_daily_writes 1..50000, second_approver, emergency_stop, anomaly}.');
   END IF;
   FOREACH sc IN ARRAY scopes LOOP
     IF jsonb_typeof(p_body -> 'scopes' -> sc) <> 'object'

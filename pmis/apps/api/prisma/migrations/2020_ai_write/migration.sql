@@ -74,7 +74,7 @@ CREATE OR REPLACE FUNCTION ai_write_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE c jsonb := public.ai_cfg(); w jsonb; d jsonb;
 BEGIN
-  d := '{"enabled": false, "scopes": {"draft_records": {"enabled": false, "approval_required": true}, "comments": {"enabled": false, "approval_required": true}, "status_moves": {"enabled": false, "approval_required": true}, "documents": {"enabled": false, "approval_required": true}}, "per_user_daily_writes": 20, "global_daily_writes": 500, "second_approver": false}'::jsonb;
+  d := '{"enabled": false, "scopes": {"draft_records": {"enabled": false, "approval_required": true}, "comments": {"enabled": false, "approval_required": true}, "status_moves": {"enabled": false, "approval_required": true}, "documents": {"enabled": false, "approval_required": true}}, "per_user_daily_writes": 20, "global_daily_writes": 500, "second_approver": false, "emergency_stop": false}'::jsonb;
   w := c -> 'write';
   IF w IS NULL OR jsonb_typeof(w) <> 'object' THEN RETURN d; END IF;
   RETURN d || w;
@@ -87,7 +87,7 @@ DECLARE c jsonb := public.ai_cfg(); w jsonb := public.ai_write_cfg(); adm boolea
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   adm := public.app_actor_is_admin('ai', 'edit');
-  usable := (c ->> 'access') = 'read_write' AND (w ->> 'enabled')::boolean;
+  usable := (c ->> 'access') = 'read_write' AND (w ->> 'enabled')::boolean AND NOT coalesce((w ->> 'emergency_stop')::boolean, false);
   FOREACH sc IN ARRAY ARRAY['draft_records', 'comments', 'status_moves', 'documents'] LOOP
     sj := sj || jsonb_build_object(sc, usable AND (w -> 'scopes' -> sc ->> 'enabled')::boolean AND EXISTS (SELECT 1 FROM public.ai_write_keys k WHERE k.scope = sc));
   END LOOP;
@@ -107,20 +107,22 @@ CREATE OR REPLACE FUNCTION admin_set_ai_write_config(p_body jsonb, p_reason text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur jsonb; sc text; scopes text[] := ARRAY['draft_records', 'comments', 'status_moves', 'documents'];
 BEGIN
+  -- grant-gate: admin only. app_actor() must be signed in and calc_require_admin('ai') passes before any write; a reason is required.
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('ai', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled', 'scopes', 'per_user_daily_writes', 'global_daily_writes', 'second_approver'))
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled', 'scopes', 'per_user_daily_writes', 'global_daily_writes', 'second_approver', 'emergency_stop'))
      OR jsonb_typeof(p_body -> 'enabled') <> 'boolean'
      OR (p_body ? 'second_approver' AND jsonb_typeof(p_body -> 'second_approver') <> 'boolean')
+     OR (p_body ? 'emergency_stop' AND jsonb_typeof(p_body -> 'emergency_stop') <> 'boolean')
      OR jsonb_typeof(p_body -> 'scopes') <> 'object'
      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'scopes') x WHERE x <> ALL (scopes))
      OR jsonb_typeof(p_body -> 'per_user_daily_writes') <> 'number' OR (p_body ->> 'per_user_daily_writes')::numeric NOT BETWEEN 1 AND 500
      OR (p_body ->> 'per_user_daily_writes')::numeric <> trunc((p_body ->> 'per_user_daily_writes')::numeric)
      OR jsonb_typeof(p_body -> 'global_daily_writes') <> 'number' OR (p_body ->> 'global_daily_writes')::numeric NOT BETWEEN 1 AND 50000
      OR (p_body ->> 'global_daily_writes')::numeric <> trunc((p_body ->> 'global_daily_writes')::numeric) THEN
-    PERFORM public.wfe_err1('/write', 'invalid', 'The write block is {enabled, scopes {draft_records, comments, status_moves, documents} each {enabled, approval_required}, per_user_daily_writes 1..500, global_daily_writes 1..50000, second_approver (optional true or false)}.');
+    PERFORM public.wfe_err1('/write', 'invalid', 'The write block is {enabled, scopes {draft_records, comments, status_moves, documents} each {enabled, approval_required}, per_user_daily_writes 1..500, global_daily_writes 1..50000, second_approver, emergency_stop (optional true or false)}.');
   END IF;
   FOREACH sc IN ARRAY scopes LOOP
     IF jsonb_typeof(p_body -> 'scopes' -> sc) <> 'object'
@@ -143,6 +145,7 @@ END $$;
 CREATE OR REPLACE FUNCTION admin_set_ai_write_key(p_scope text, p_enc text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  -- grant-gate: admin only. app_actor() must be signed in and calc_require_admin('ai') passes before the key is stored; a reason is required.
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('ai', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -178,6 +181,9 @@ BEGIN
   IF p_scope IS NULL OR p_scope NOT IN ('draft_records', 'comments', 'status_moves', 'documents') THEN
     PERFORM public.wfe_err1('/scope', 'invalid', 'The scope is draft_records, comments, status_moves or documents.');
   END IF;
+  IF coalesce((w ->> 'emergency_stop')::boolean, false) THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'AI writing is stopped by the emergency stop.'));
+  END IF;
   IF (c ->> 'access') <> 'read_write' OR NOT (w ->> 'enabled')::boolean OR NOT (w -> 'scopes' -> p_scope ->> 'enabled')::boolean THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'AI writing is switched off for this scope.'));
   END IF;
@@ -196,6 +202,7 @@ CREATE OR REPLACE FUNCTION ai_write_propose(p_client_id text, p_scope text, p_ki
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); g jsonb; r public.ai_write_requests%ROWTYPE;
 BEGIN
+  -- grant-gate: the caller gate. ai_write_gate() checks the signed-in actor, the AI write switch and the caller's right for the scope before any row is written; the row is owned by app_actor().
   g := public.ai_write_gate(p_scope, true);
   SELECT * INTO r FROM public.ai_write_requests WHERE user_id = a AND client_id = p_client_id;
   IF NOT FOUND THEN
@@ -213,6 +220,7 @@ CREATE OR REPLACE FUNCTION ai_write_decide(p_id uuid, p_approve boolean, p_reaso
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); r public.ai_write_requests%ROWTYPE;
 BEGIN
+  -- grant-gate: owner decision. app_actor() must be signed in and the request row is read only where user_id is that actor.
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO r FROM public.ai_write_requests WHERE id = p_id AND user_id = a FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
@@ -236,6 +244,7 @@ CREATE OR REPLACE FUNCTION ai_write_second(p_id uuid, p_reason text) RETURNS jso
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); r public.ai_write_requests%ROWTYPE;
 BEGIN
+  -- grant-gate: second approver. app_actor() must be signed in, the second-approver setting must be on, the actor must not be the requester, and ai_write_gate() checks the AI write right for the scope.
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT (public.ai_write_cfg() ->> 'second_approver')::boolean THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'A second approval is not switched on.')); END IF;
   SELECT * INTO r FROM public.ai_write_requests WHERE id = p_id FOR UPDATE;
@@ -252,6 +261,7 @@ CREATE OR REPLACE FUNCTION ai_write_finish(p_id uuid, p_ok boolean, p_error text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); r public.ai_write_requests%ROWTYPE;
 BEGIN
+  -- grant-gate: owner result. app_actor() must be signed in and only the request row of that actor can be finished.
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   UPDATE public.ai_write_requests SET status = CASE WHEN p_ok THEN 'applied' ELSE 'failed' END, finished_at = clock_timestamp(),
          error_code = left(p_error, 120), result = p_result
@@ -284,6 +294,7 @@ CREATE OR REPLACE FUNCTION ai_retention_tick() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE days int; n int; m int;
 BEGIN
+  -- grant-gate: signed job context. The retention job is the only caller: app_ctx() must name job_name ai_retention.
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'ai_retention' THEN RAISE EXCEPTION 'not the ai_retention job' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: the named signed job
   days := coalesce((public.ai_cfg() ->> 'retention_days')::int, 365);
   days := greatest(7, least(3650, days));

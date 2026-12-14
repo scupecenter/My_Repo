@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiWriteState, useSetAiWrite, useSetAiWriteKey, WRITE_SCOPES, type AiWriteConfig, type AiWriteScope } from '@/api/ai';
+import { useAiWriteState, useConfirmAiWrite, useSetAiWrite, useSetAiWriteKey, WRITE_SCOPES, type AiWriteConfig, type AiWriteScope } from '@/api/ai';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
@@ -13,7 +13,8 @@ import { useToast } from '@/components/Toast';
 export function AiWriteSettings() {
   const { t } = useTranslation();
   const toast = useToast();
-  const q = useAiWriteState(), set = useSetAiWrite(), setKey = useSetAiWriteKey();
+  const q = useAiWriteState(), set = useSetAiWrite(), setKey = useSetAiWriteKey(), confirm = useConfirmAiWrite();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [draft, setDraft] = useState<AiWriteConfig | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [keyScope, setKeyScope] = useState<AiWriteScope | null>(null);
@@ -37,17 +38,26 @@ export function AiWriteSettings() {
             <span className="min-w-40 font-medium">{t(`aiwrite.scope_${s}`)}</span>
             <label className="flex items-center gap-1"><input type="checkbox" data-testid={`aiwset-on-${s}`} checked={cfg.scopes[s].enabled} onChange={(e) => setS(s, { enabled: e.target.checked })} />{t('aiwrite.set_on')}</label>
             <label className="flex items-center gap-1"><input type="checkbox" data-testid={`aiwset-appr-${s}`} checked={s === 'status_moves' || cfg.scopes[s].approval_required} disabled={s === 'status_moves'} onChange={(e) => setS(s, { approval_required: e.target.checked })} />{t('aiwrite.set_appr')}</label>
+            <label className="flex items-center gap-1">{t('aiwrite.set_phase')}
+              <select className="input w-28" data-testid={`aiwset-phase-${s}`} value={cfg.scopes[s].phase ?? 'off'} onChange={(e) => setS(s, { phase: e.target.value as 'off' | 'pilot' | 'general' })}>
+                <option value="off">{t('aiwrite.phase_off')}</option><option value="pilot">{t('aiwrite.phase_pilot')}</option><option value="general">{t('aiwrite.phase_general')}</option>
+              </select></label>
             <span className="text-sm text-mute" data-testid={`aiwset-key-${s}`}>{cur.has_key?.[s] ? t('aiwrite.set_has_key') : t('aiwrite.set_no_key')}</span>
             <button className="btn" data-testid={`aiwset-keybtn-${s}`} onClick={() => setKeyScope(s)}>{t('aiwrite.set_key')}</button>
           </li>
         ))}
       </ul>
       <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-second" checked={cfg.second_approver === true} onChange={(e) => setC({ second_approver: e.target.checked })} />{t('aiwrite.set_second')}</label>
+      <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-emergency" checked={cfg.emergency_stop === true} onChange={(e) => setC({ emergency_stop: e.target.checked })} />{t('aiwrite.set_emergency')}</label>
       <p className="text-sm text-mute">{t('aiwrite.set_second_note')}</p>
       <div className="flex flex-wrap gap-4">
         <label>{t('aiwrite.set_user_cap')} <input className="input w-24" type="number" min={1} max={500} data-testid="aiwset-user-cap" value={cfg.per_user_daily_writes} onChange={(e) => setC({ per_user_daily_writes: Number(e.target.value) })} /></label>
         <label>{t('aiwrite.set_global_cap')} <input className="input w-28" type="number" min={1} max={50000} data-testid="aiwset-global-cap" value={cfg.global_daily_writes} onChange={(e) => setC({ global_daily_writes: Number(e.target.value) })} /></label>
       </div>
+      {cfg.anomaly && <p className="text-sm text-mute" data-testid="aiwset-anomaly">{t('aiwrite.set_anomaly', { n: cfg.anomaly.refusals_per_hour })}</p>}
+      <button className="btn" data-testid="aiwset-confirm" onClick={() => setConfirmOpen(true)}>{t('aiwrite.set_confirm')}</button>
+      <FormDialog open={confirmOpen} onClose={() => setConfirmOpen(false)} title={t('aiwrite.set_confirm')} testid="aiwset-confirm-dialog" busy={confirm.isPending} error={confirm.isError ? errText(confirm.error, t) : null} submitLabel={t('aiwrite.set_confirm')}
+        onSubmit={(reason) => confirm.mutate({ version: cur.version ?? 0, reason }, { onSuccess: () => { toast(t('settings.audited')); setConfirmOpen(false); } })} />
       <button className="btn btn-primary" data-testid="aiwset-save" disabled={!dirty || !ok} onClick={() => setSaveOpen(true)}>{t('aiwrite.set_save')}</button>
       <FormDialog open={saveOpen} onClose={() => setSaveOpen(false)} title={t('aiwrite.set_title')} testid="aiwset-dialog" busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t('aiwrite.set_save')}
         onSubmit={(reason) => set.mutate({ version: cur.version ?? 0, config: cfg, reason }, { onSuccess: () => { toast(t('settings.audited')); setSaveOpen(false); setDraft(null); } })} />

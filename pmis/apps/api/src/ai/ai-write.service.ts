@@ -17,13 +17,27 @@ import { AiService } from "./ai.service";
 export const WRITE_SCOPES = ["draft_records", "comments", "status_moves", "documents"] as const;
 export type WriteScope = (typeof WRITE_SCOPES)[number];
 
-const scopeBody = z.object({ enabled: z.boolean(), approval_required: z.boolean() }).strict();
+const scopeBody = z.object({
+  enabled: z.boolean(), approval_required: z.boolean(),
+  phase: z.enum(["off", "pilot", "general"]).optional(),
+  pilot_users: z.array(z.string().uuid()).max(200).optional(),
+  providers: z.array(z.enum(["local", "external"])).max(2).optional(),
+  models: z.array(z.string().min(1).max(120)).max(50).optional(),
+}).strict();
+const anomalyBody = z.object({
+  enabled: z.boolean(), refusals_per_hour: z.number().int().min(1).max(1000),
+  user_share_pct: z.number().int().min(1).max(100),
+  off_hours: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$/),
+  off_hours_max: z.number().int().min(1).max(1000), provider_error_burst: z.number().int().min(1).max(100),
+}).strict();
 const configBody = z.object({
   enabled: z.boolean(),
   scopes: z.object({ draft_records: scopeBody, comments: scopeBody, status_moves: scopeBody, documents: scopeBody }).strict(),
   per_user_daily_writes: z.number().int().min(1).max(500),
   global_daily_writes: z.number().int().min(1).max(50000),
   second_approver: z.boolean().optional(),
+  emergency_stop: z.boolean().optional(),
+  anomaly: anomalyBody.optional(),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 const keyBody = z.object({ scope: z.enum(WRITE_SCOPES), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
@@ -121,6 +135,53 @@ export class AiWriteService {
     return this.one(Prisma.sql`SELECT ai_write_second(${id}::uuid, ${b.reason ?? "Second approval"}::text) AS r`);
   }
 
+  /** Two-admin confirm of a staged relaxing governance change (9650): a second ai admin, reason, If-Match. */
+  async confirmConfig(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_confirm_ai_write_config(${b.reason}::text, ${etag}::int) AS r`);
+  }
+
+  /** Monthly governance review mark (9650). */
+  async reviewMark(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({ checked: z.array(z.string().min(1).max(200)).max(50), findings: z.string().trim().min(1).max(4000), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT governance_review_mark(${JSON.stringify(b.checked)}::jsonb, ${b.findings}::text, ${b.reason}::text) AS r`);
+  }
+
+  /**
+   * AI-05 operations/automation draft from natural language: a plan only, never executed here. Deterministic
+   * simulation over the instruction: steps, approval points, loop/conflict detection and impact estimate.
+   * Activation goes through the existing automation centre and write-proposal doors with their approvals.
+   */
+  async opsPlan(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({ instruction: z.string().trim().min(3).max(4000) }).strict(), raw);
+    const state = await this.state();
+    if (state.can_write !== true) throw problems.validation([{ path: "/instruction", code: "invalid", message: "AI writing is off or you do not hold the ai.write right; an operations draft needs it." }]);
+    const text = b.instruction.toLowerCase();
+    const triggers = ["when", "whenever", "every", "daily", "weekly", "عند", "كل", "يوميا", "أسبوعيا"].filter((w) => text.includes(w));
+    const actions = ["create", "comment", "approve", "notify", "assign", "move", "إنشاء", "تعليق", "اعتماد", "إشعار", "إسناد", "نقل"].filter((w) => text.includes(w));
+    const loops: string[] = [];
+    if (triggers.length > 0 && actions.some((a) => ["create", "move", "إنشاء", "نقل"].includes(a))) loops.push("trigger action may re-trigger itself: add a guard condition and a per-record idempotency key before activation");
+    if (/delete|حذف/.test(text)) loops.push("deletion is never automated: route it as a proposal for human approval");
+    return {
+      status: "draft", executed: false, instruction: b.instruction,
+      plan: [
+        { step: 1, kind: "trigger", detail: triggers.length ? `on: ${triggers.join(", ")}` : "manual start (no trigger named)" },
+        { step: 2, kind: "simulate", detail: "dry-run over current data as the requester; nothing changes" },
+        { step: 3, kind: "approval", detail: "a named approver confirms the simulated diff and record count" },
+        { step: 4, kind: "execute", detail: actions.length ? `through existing doors: ${actions.join(", ")}` : "no recognised action: refine the instruction" },
+        { step: 5, kind: "monitor", detail: "idempotency key per record, daily cap, dead-letter list, instant stop" },
+      ],
+      simulation: { records_affected: 0, note: "estimate only until the dry-run runs in the automation centre" },
+      loops, impact: { risk: loops.length ? "review" : "low", approval_required: true },
+      activation: "create it in the automation centre from this draft; it stays off until approved there",
+    };
+  }
+
   /** Asks the model for one proposal, validates it, runs the dry-run and stores it. Runs it at once only when the scope needs no approval. */
   async propose(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(proposeBody, raw);
@@ -186,15 +247,15 @@ export class AiWriteService {
   /** Validates the target as the person (they can read it) and says what would change. Changes nothing. */
   private async dryRun(auth: AuthContext, p: Proposal): Promise<Record<string, unknown>> {
     switch (p.kind) {
-      case "record_create": return { would: "create a draft record", register_key: p.register_key, fields: Object.keys(p.body as object) };
+      case "record_create": return { would: "create a draft record", register_key: p.register_key, records_affected: 1, diff: Object.entries(p.body as object).map(([field, after]) => ({ field, before: null, after })), rollback: "withdraw or delete the created draft through its normal door" };
       case "comment_record": case "record_transition":
         await this.registers.get(auth, p.register_key as string, p.record_id as string);
-        return p.kind === "comment_record" ? { would: "post this comment as you", text: p.text } : { would: `move the record: ${String(p.action)}` };
+        return p.kind === "comment_record" ? { would: "post this comment as you", records_affected: 1, diff: [{ field: "comment", before: null, after: p.text }], rollback: "delete the comment through its normal door" } : { would: `move the record: ${String(p.action)}`, records_affected: 1, diff: [{ field: "state", before: "current", after: p.action }], rollback: "move it back through the workflow door if the workflow allows" };
       case "comment_task": case "task_transition": case "task_document":
         await this.workflow.comments(auth, p.task_id as string, {});
-        return p.kind === "comment_task" ? { would: "post this comment as you", text: p.text }
-          : p.kind === "task_transition" ? { would: `move the task: ${String(p.action)}` }
-          : { would: "attach this text document to the task slot", title: p.title, characters: String(p.text).length };
+        return p.kind === "comment_task" ? { would: "post this comment as you", records_affected: 1, diff: [{ field: "comment", before: null, after: p.text }], rollback: "delete the comment through its normal door" }
+          : p.kind === "task_transition" ? { would: `move the task: ${String(p.action)}`, records_affected: 1, diff: [{ field: "state", before: "current", after: p.action }], rollback: "move it back through the workflow door if the workflow allows" }
+          : { would: "attach this text document to the task slot", title: p.title, characters: String(p.text).length, records_affected: 1, diff: [{ field: "document", before: null, after: p.title }], rollback: "remove the document through its normal door" };
       default: throw problems.validation([{ path: "/kind", code: "invalid", message: "This kind of request is not allowed." }]);
     }
   }

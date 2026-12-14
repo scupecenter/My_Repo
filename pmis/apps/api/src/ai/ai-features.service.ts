@@ -115,7 +115,7 @@ export class AiFeaturesService {
    */
   async search(body: unknown): Promise<{ id: string; text: string; filter: SiteFilter; total: number; sources: AiSource[] }> {
     const b = parse(searchBody, body);
-    const regions = await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM "Region" ORDER BY id`);
+    const regions = await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions ORDER BY id`);
     const prompt = [
       "Map the question to a site filter. Answer with ONLY a JSON object, no prose, no code fences.",
       'Shape: {"overall_status": "not_started"|"in_progress"|"on_hold"|"completed"|"cancelled"|null, "region_id": number|null, "overdue": true|null, "q": "short search text"|null}',
@@ -263,7 +263,7 @@ export class AiFeaturesService {
     const rows = await this.db.tx.$queryRaw<SiteRow[]>(Prisma.sql`
       SELECT s.id::text, s.site_code, s.name, s.name_ar, s.overall_status::text,
              s.current_milestone, s.next_milestone, s.updated_at, r.name_en AS region
-      FROM sites s LEFT JOIN "Region" r ON r.id = s.region_id
+      FROM sites s LEFT JOIN regions r ON r.id = s.region_id
       WHERE s.id = ${siteId}::uuid`);
     if (!rows[0]) throw problems.notFound("The site does not exist or is not visible to you.");
     return rows[0];
