@@ -13597,6 +13597,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/draft-text": {
         parameters: {
             query?: never;
@@ -75986,6 +75987,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     };
     getAiPlatform: {
         parameters: {
