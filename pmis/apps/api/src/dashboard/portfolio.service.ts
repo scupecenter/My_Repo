@@ -130,10 +130,9 @@ export class PortfolioService {
   }
 
   /** GET /project-portfolios: every portfolio with the codes of its projects (P-03, contract 0.15.9343). */
-  async listPortfolios(auth: AuthContext) {
-    await this.access.requireModuleView(auth, "dashboard");
-    await this.requireEnabled();
+  async listPortfolios(_auth: AuthContext) {
     const regions = await this.access.requireRegions("portfolio", "view");
+    await this.requireEnabled();
     // P-L22: a project code is listed only when the caller can see one of its sites (all regions: every project)
     const rows = await this.db.tx.$queryRaw<PortfolioRow[]>`
       SELECT pf.id, pf.code, pf.name_en, pf.name_ar, pf.is_active,

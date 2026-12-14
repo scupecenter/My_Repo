@@ -8,8 +8,9 @@
  *     portfolio's progress is the site-weighted mean of its projects' progress, never a second computation;
  *   - moving a project to another portfolio moves its figures with it, and taking it out leaves it under `unassigned`;
  *   - a region-restricted caller sees only the sites of their own regions in the portfolio rollup;
+ *   - a portfolio.view-only reader (no dashboard.view) lists portfolios with out-of-region project codes hidden;
  *   - while the hub setting is off the portfolio list and rollup answer 404, and without the portfolio.view grant they
- *     answer 403.
+ *     answer 403 with no project codes leaked.
  */
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
@@ -129,6 +130,23 @@ describe('portfolios unify projects (P-03)', () => {
     const denied = await reader.api.call('get', '/project-portfolios/rollup');
     expect(denied.status).toBe(403);
     expect(JSON.stringify(denied.body)).not.toContain('PMIS');
+  });
+
+  it('lists portfolios for a portfolio.view-only reader, hiding out-of-region project codes, and refuses a caller without it', async () => {
+    // The viewer holds portfolio.view alone (region 1, no dashboard.view): the contract
+    // requires portfolio.view only, exactly like the rollup above.
+    const res = await viewer.api.call('get', '/project-portfolios');
+    expect(res.status).toBe(200);
+    const all = (res.body as { code: string; project_codes: string[] }[]).find((p) => p.code === 'ALL');
+    expect(all).toBeTruthy();
+    // PMIS has region-1 sites; SECOND has none, so its code stays hidden.
+    expect(all!.project_codes).toEqual(['PMIS']);
+    // The reader holds dashboard.view but no portfolio.view: refused, nothing leaked.
+    const denied = await reader.api.call('get', '/project-portfolios');
+    expect(denied.status).toBe(403);
+    expect(JSON.stringify(denied.body)).not.toContain('PMIS');
+    expect(JSON.stringify(denied.body)).not.toContain('SECOND');
+    expect(JSON.stringify(denied.body)).not.toContain('project_codes');
   });
 
   it('moves a project between portfolios, and taking it out leaves it under unassigned', async () => {
