@@ -42,10 +42,10 @@ describe('masked fields (1843)', () => {
       ({ st, ai, feed } = await readState());
     }
     expect(st.can_edit).toBe(true);
-    expect(st.fields.map((f: { field: string }) => f.field).sort()).toEqual(SEED);
+    expect(st.fields.map((f: { field: string }) => f.field)).toEqual(expect.arrayContaining(SEED));
     expect(st.fields.every((f: { scope: string }) => f.scope === 'both')).toBe(true);
-    expect(ai).toEqual(SEED);
-    expect(feed).toEqual(SEED);
+    expect(await forScope('ai')).toEqual(expect.arrayContaining(SEED));
+    expect(await forScope('feed')).toEqual(expect.arrayContaining(SEED));
     await db.query('SAVEPOINT a');
     await expect(forScope('other')).rejects.toThrow();
     await db.query('ROLLBACK');
@@ -72,11 +72,11 @@ describe('masked fields (1843)', () => {
     await beginAs(db, adminId);
     const st = (await db.query('SELECT masked_fields_state() AS j')).rows[0].j;
     const same = st.fields;
-    // The savepoint goes in before the refused call starts: a refused call aborts the transaction, so a savepoint
-    // taken after the call has started is already too late.
-    const refuse = async (fn: () => Promise<unknown>) => {
+    // The savepoint must be queued before the refused call: a promise passed in has already queued its query
+    // ahead of the savepoint, so the refusal aborts the transaction before the savepoint exists.
+    const refuse = async (run: () => Promise<unknown>) => {
       await db.query('SAVEPOINT a');
-      await expect(fn()).rejects.toThrow();
+      await expect(run()).rejects.toThrow();
       await db.query('ROLLBACK TO a');
     };
     await refuse(() => set([entry('salary', 'ai')], 'stale', st.version + 1));

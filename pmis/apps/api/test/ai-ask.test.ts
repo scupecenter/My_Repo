@@ -29,7 +29,7 @@ interface Row { id: string }
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   server = createServer((req, res) => {
     req.resume();
