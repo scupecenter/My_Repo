@@ -16,6 +16,7 @@ import {
   type OutboundKind,
 } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { SmsChannelCard } from "./SmsChannelCard";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { OutboundChannelsCard } from "./OutboundChannelsCard";
@@ -79,6 +80,7 @@ export function OutboundSettings() {
   return (
     <div className="space-y-4" data-testid="outbound-settings">
       <OutboundChannelsCard />
+      <SmsChannelCard />
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.title")}</legend>
         <SaveModelNote model="button" />

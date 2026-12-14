@@ -1691,6 +1691,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo-reports/runs/:x'],
   ['get', '/bi/odata/$metadata'],
   // PMO-13 (migration 9629; apps/api: settings): PMO type setting routes.
+  ['post', '/project-portfolios'],
+  ['post', '/project-portfolios/assign'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
