@@ -195,7 +195,7 @@ test('release key generation: off by default, resolver whitelists and clamps', (
   assert.deepEqual(s.release.android.keyGeneration, {
     enabled: false, keySizeBits: 4096, validityYears: 25,
     notifyOnGenerate: false, lastGeneratedAt: '', lastFingerprint: '',
-    lastSerial: '', source: '', persisted: false,
+    lastSerial: '', source: '', persisted: false, persistedAt: '',
   });
   const on = resolveConnectMobileSettings({
     release: { android: { keyGeneration: {
@@ -207,7 +207,7 @@ test('release key generation: off by default, resolver whitelists and clamps', (
   assert.deepEqual(on.release.android.keyGeneration, {
     enabled: true, keySizeBits: 3072, validityYears: 50,
     notifyOnGenerate: true, lastGeneratedAt: '2026-12-12T10:00:00Z', lastFingerprint: 'AA:BB',
-    lastSerial: '01:02', source: 'imported', persisted: true,
+    lastSerial: '01:02', source: 'imported', persisted: true, persistedAt: '',
   });
   const bad = resolveConnectMobileSettings({
     release: { android: { keyGeneration: {
@@ -219,7 +219,7 @@ test('release key generation: off by default, resolver whitelists and clamps', (
   assert.deepEqual(bad.release.android.keyGeneration, {
     enabled: false, keySizeBits: 4096, validityYears: 1,
     notifyOnGenerate: false, lastGeneratedAt: '', lastFingerprint: '',
-    lastSerial: '', source: '', persisted: false,
+    lastSerial: '', source: '', persisted: false, persistedAt: '',
   });
   const junk = resolveConnectMobileSettings({ release: { android: { keyGeneration: 'on' } } });
   assert.deepEqual(junk.release.android.keyGeneration, s.release.android.keyGeneration);

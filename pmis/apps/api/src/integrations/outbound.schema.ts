@@ -69,7 +69,7 @@ export const outboundChannelSchema = z
   .object({
     reason,
     enabled: z.boolean(),
-    provider: z.enum(["default", "custom"]).default("default"),
+    provider: z.enum(["default", "twilio", "vonage", "custom"]).default("default"),
     sender: z.string().trim().max(100).default(""),
     secret: z.string().min(8).max(500).optional(),
     clear_key: z.boolean().default(false),
