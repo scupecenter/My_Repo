@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { fmtDate } from '@/lib/time';
 
 const RAG_CLASS: Record<string, string> = { on_track: 'bg-openBg text-openInk', at_risk: 'bg-waitBg text-waitInk', off_track: 'bg-lateBg text-lateInk' };
@@ -56,32 +57,40 @@ export function PortfolioDetail() {
         </span>}
       </div>
       {!p.rows.length ? <EmptyState testid="portfolio-empty" title={t('portfolios.empty_grid')} /> : (
-        <table className="card w-full text-sm" data-testid="portfolio-grid">
-          <thead><tr className="text-start text-mute">
-            <th className="p-2 text-start font-semibold">{t('portfolios.site')}</th><th className="text-start font-semibold">{t('portfolios.status')}</th>
-            <th className="text-start font-semibold">{t('portfolios.progress')}</th><th className="text-start font-semibold">{t('portfolios.planned')}</th>
-            <th className="text-start font-semibold">SPI</th><th className="text-start font-semibold">{t('portfolios.priority')}</th>
-            <th className="text-start font-semibold">{t('portfolios.owner')}</th><th className="text-start font-semibold">{t('portfolios.start')}</th>
-            <th className="text-start font-semibold">{t('portfolios.end')}</th><th className="text-start font-semibold">{t('portfolios.open_tasks')}</th><th />
-          </tr></thead>
-          <tbody>
-            {p.rows.map((r: PortfolioSiteRow) => (
-              <tr key={r.site.id} data-testid={`portfolio-row-${r.site.id}`} className="border-t border-line">
-                <td className="p-2"><Link to={`/sites/${r.site.id}`} className="font-semibold underline">{r.site.code}</Link><div className="text-xs text-mute">{r.site.name}</div></td>
-                <td>{r.status}</td>
-                <td><Progress pct={r.progress_pct ?? null} /></td>
-                <td className="mono">{r.planned_pct == null ? '—' : `${r.planned_pct.toFixed(1)}%`}</td>
-                <td className="mono">{r.spi == null ? '—' : r.spi.toFixed(3)} {r.rag && <span className={`chip ${RAG_CLASS[r.rag]}`}>{t(`portfolios.health_${r.rag}`)}</span>}</td>
-                <td>{p.can_edit ? <PrioritySelect row={r} portfolioId={p.id} /> : t(`portfolios.priority_${r.priority}`)}</td>
-                <td>{r.owner.display_name} <span className="mono text-xs text-mute">({r.owner.employee_id})</span></td>
-                <td className="mono">{fmtDate(r.start_date, i18n.language)}</td>
-                <td className="mono">{fmtDate(r.end_date, i18n.language)}</td>
-                <td className="mono">{r.open_tasks}{r.overdue_tasks > 0 && <span className="chip ms-1 bg-lateBg text-lateInk">{t('portfolios.overdue', { count: r.overdue_tasks })}</span>}</td>
-                <td className="p-2 text-end">{p.can_edit && <RemoveSiteButton portfolioId={p.id} siteId={r.site.id} />}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable<PortfolioSiteRow>
+          screen="portfolio-detail" testid="portfolio-grid" exportName="portfolio-sites"
+          rows={p.rows} rowId={(r) => r.site.id} rowTestId={(r) => `portfolio-row-${r.site.id}`}
+          cols={[
+            { id: 'site', label: t('portfolios.site'), w: 200, pinned: true, multi: true,
+              cell: (r) => <><Link to={`/sites/${r.site.id}`} className="font-semibold underline">{r.site.code}</Link><div className="text-xs text-mute">{r.site.name}</div></>,
+              text: (r) => `${r.site.code} ${r.site.name}` },
+            { id: 'status', label: t('portfolios.status'), w: 140, cell: (r) => r.status, text: (r) => r.status },
+            { id: 'progress', label: t('portfolios.progress'), w: 170,
+              cell: (r) => <Progress pct={r.progress_pct ?? null} />,
+              text: (r) => r.progress_pct == null ? '' : `${r.progress_pct.toFixed(1)}%` },
+            { id: 'planned', label: t('portfolios.planned'), w: 110,
+              cell: (r) => <span className="mono">{r.planned_pct == null ? '—' : `${r.planned_pct.toFixed(1)}%`}</span>,
+              text: (r) => r.planned_pct == null ? '' : `${r.planned_pct.toFixed(1)}%` },
+            { id: 'spi', label: 'SPI', w: 170, multi: true,
+              cell: (r) => <span className="mono">{r.spi == null ? '—' : r.spi.toFixed(3)} {r.rag && <span className={`chip ${RAG_CLASS[r.rag]}`}>{t(`portfolios.health_${r.rag}`)}</span>}</span>,
+              text: (r) => r.spi == null ? '' : r.spi.toFixed(3) },
+            { id: 'priority', label: t('portfolios.priority'), w: 150,
+              cell: (r) => p.can_edit ? <PrioritySelect row={r} portfolioId={p.id} /> : t(`portfolios.priority_${r.priority}`),
+              text: (r) => t(`portfolios.priority_${r.priority}`) },
+            { id: 'owner', label: t('portfolios.owner'), w: 220,
+              cell: (r) => <>{r.owner.display_name} <span className="mono text-xs text-mute">({r.owner.employee_id})</span></>,
+              text: (r) => `${r.owner.display_name} ${r.owner.employee_id ?? ''}` },
+            { id: 'start', label: t('portfolios.start'), w: 120,
+              cell: (r) => <span className="mono">{fmtDate(r.start_date, i18n.language)}</span>, text: (r) => r.start_date ?? '' },
+            { id: 'end', label: t('portfolios.end'), w: 120,
+              cell: (r) => <span className="mono">{fmtDate(r.end_date, i18n.language)}</span>, text: (r) => r.end_date ?? '' },
+            { id: 'open_tasks', label: t('portfolios.open_tasks'), w: 170, multi: true,
+              cell: (r) => <span className="mono">{r.open_tasks}{r.overdue_tasks > 0 && <span className="chip ms-1 bg-lateBg text-lateInk">{t('portfolios.overdue', { count: r.overdue_tasks })}</span>}</span>,
+              text: (r) => String(r.open_tasks) },
+            { id: 'actions', label: '', w: 120, action: true,
+              cell: (r) => p.can_edit ? <RemoveSiteButton portfolioId={p.id} siteId={r.site.id} /> : null, text: () => '' },
+          ] as StdCol<PortfolioSiteRow>[]}
+        />
       )}
       {p.can_edit && <AddSiteForm portfolioId={p.id} memberIds={new Set(p.rows.map((r) => r.site.id))} />}
       {p.can_edit && <StatusForm portfolioId={p.id} />}

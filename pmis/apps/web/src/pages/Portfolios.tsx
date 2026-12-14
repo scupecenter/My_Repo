@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useCreatePortfolio, useDeletePortfolio, usePortfolios } from '@/api/portfolios';
-import type { UserPickerItem } from '@/api/types';
+import type { PortfolioSummary, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 /**
  * FT-02: the portfolios — named groupings of sites for leadership roll-up reporting.
@@ -26,20 +27,26 @@ export function Portfolios() {
       <PageHeader title={t('portfolios.title')} subtitle={t('portfolios.subtitle')} />
       {canCreate && <div><button className="btn" data-testid="portfolios-new" onClick={() => setCreating(true)}>{t('portfolios.new')}</button></div>}
       {!items.length ? <EmptyState testid="portfolios-empty" title={t('portfolios.empty')} /> : (
-        <table className="card w-full text-sm" data-testid="portfolios-table">
-          <thead><tr className="text-start text-mute"><th className="p-2 text-start font-semibold">{t('portfolios.name')}</th><th className="text-start font-semibold">{t('portfolios.owner')}</th><th className="text-start font-semibold">{t('portfolios.sites')}</th><th className="text-start font-semibold">{t('portfolios.latest_status')}</th><th /></tr></thead>
-          <tbody>
-            {items.map((p) => (
-              <tr key={p.id} data-testid={`portfolio-row-${p.id}`} className="border-t border-line">
-                <td className="p-2"><Link to={`/portfolios/${p.id}`} className="font-semibold underline">{p.name}</Link>{p.description && <div className="text-xs text-mute">{p.description}</div>}</td>
-                <td>{p.owner.display_name} <span className="mono text-xs text-mute">({p.owner.employee_id})</span></td>
-                <td className="mono">{p.site_count}</td>
-                <td>{p.latest_status ? <span className="chip bg-card2">{t(`portfolios.health_${p.latest_status.health}`)}</span> : '—'}</td>
-                <td className="p-2 text-end">{p.can_edit && <button className="btn px-2 py-1 text-xs" data-testid={`portfolio-delete-${p.id}`} disabled={del.isPending} onClick={() => del.mutate(p.id)}>{t('portfolios.delete')}</button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable<PortfolioSummary>
+          screen="portfolios" testid="portfolios-table" exportName="portfolios"
+          rows={items} rowId={(p) => p.id} rowTestId={(p) => `portfolio-row-${p.id}`}
+          cols={[
+            { id: 'name', label: t('portfolios.name'), w: 280, pinned: true, multi: true,
+              cell: (p) => <><Link to={`/portfolios/${p.id}`} className="font-semibold underline">{p.name}</Link>{p.description && <div className="text-xs text-mute">{p.description}</div>}</>,
+              text: (p) => `${p.name} ${p.description ?? ''}` },
+            { id: 'owner', label: t('portfolios.owner'), w: 220,
+              cell: (p) => <>{p.owner.display_name} <span className="mono text-xs text-mute">({p.owner.employee_id})</span></>,
+              text: (p) => `${p.owner.display_name} ${p.owner.employee_id ?? ''}` },
+            { id: 'sites', label: t('portfolios.sites'), w: 100,
+              cell: (p) => <span className="mono">{p.site_count}</span>, text: (p) => String(p.site_count) },
+            { id: 'latest_status', label: t('portfolios.latest_status'), w: 160,
+              cell: (p) => p.latest_status ? <span className="chip bg-card2">{t(`portfolios.health_${p.latest_status.health}`)}</span> : '—',
+              text: (p) => p.latest_status ? t(`portfolios.health_${p.latest_status.health}`) : '' },
+            { id: 'actions', label: '', w: 120, action: true,
+              cell: (p) => p.can_edit ? <button className="btn px-2 py-1 text-xs" data-testid={`portfolio-delete-${p.id}`} disabled={del.isPending} onClick={() => del.mutate(p.id)}>{t('portfolios.delete')}</button> : null,
+              text: () => '' },
+          ] as StdCol<PortfolioSummary>[]}
+        />
       )}
       {creating && <CreatePortfolioDialog onClose={() => setCreating(false)} />}
     </div>

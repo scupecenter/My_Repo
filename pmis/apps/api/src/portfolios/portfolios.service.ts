@@ -199,9 +199,10 @@ export class PortfoliosService {
         SELECT dash_project_status(NULL::date, NULL::int, NULL::uuid, 'site'::text, NULL::uuid, ${excl}::boolean) AS r`));
       const ps = ((out[0]?.r ?? {}) as Json).ps as Json | undefined;
       card = ((ps ?? {}).card ?? {}) as Json;
+      const num = (v: unknown): number | null => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Number(v));
       psRows = (((ps ?? {}).rows ?? []) as Json[]).map((x) => ({
-        key: String(x.key ?? ''), progress_pct: x.progress_pct === null ? null : Number(x.progress_pct),
-        planned_pct: x.planned_pct === null ? null : Number(x.planned_pct), spi: x.spi === null ? null : Number(x.spi),
+        key: String(x.key ?? ''), progress_pct: num(x.progress_pct),
+        planned_pct: num(x.planned_pct), spi: num(x.spi),
       }));
     }
     const byCode = new Map(psRows.map((x) => [x.key, x]));
