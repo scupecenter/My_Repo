@@ -38,7 +38,10 @@ describe('initiationPayload', () => {
     const out = initiationPayload({ ...emptyIni, problem: 'Activation delays',
       assumption: 'Demand holds', sponsorId: 's1', executiveId: 'e1', seniorUserId: 'u1',
       seniorSupplierId: 'v1', pmId: 'pm1', purpose: 'Deliver capacity', scope: 'All regions',
-      mandate: 'Inside tolerance', budgetCap: '2000' }) as any;
+      mandate: 'Inside tolerance', budgetCap: '2000' }) as {
+      initiation: { sponsors: unknown; charter: { executive_id: string; senior_user_id: string;
+        senior_supplier_id: string; pm_id: string; signed_by_sponsor: boolean;
+        financial: { budget_cap: number } } } };
     expect(out.initiation.sponsors).toEqual([{ user_id: 's1', lead: true, deputy_id: null }]);
     expect(out.initiation.charter).toMatchObject({ executive_id: 'e1', senior_user_id: 'u1',
       senior_supplier_id: 'v1', pm_id: 'pm1' });
