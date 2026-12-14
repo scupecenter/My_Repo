@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runPlc22 } from '../src/pmo-path/plc-creation22/creation22.dispatch';
 import {
-  INITIATION_OPS, assessAiInitiationDraft, assessInitiationCard,
+  INITIATION_ITEMS, INITIATION_OPS, assessAiInitiationDraft, assessInitiationCard,
   assessInitiationRoleAction, assessSteeringCommittee, assessSteeringDecision,
   buildInitiationContext, buildInitiationGeneratedViews,
 } from '../src/pmo-path/plc-creation22/project-initiation';
@@ -179,5 +179,116 @@ describe('project initiation', () => {
     expect(c.pmoQueue).toBe('initiation_queue');
     expect(c.excludedFrom).toContain('indicators');
     expect(String(c.acceptanceContext)).toContain('go-live never substitutes');
+  });
+
+  it('INIT-01 tailoring: locked entries never downgrade, NA or exempt; settings raise', () => {
+    expect(INITIATION_ITEMS.steeringCommittee).toBe('INIT-06');
+    expect(INITIATION_ITEMS.unifiedReferenceTotal).toBe(429);
+    const card = assessInitiationCard({ size: 'small', riskLevel: 'low',
+      projectType: 'external regulatory service',
+      settings: { initiationMandatoryKeys: ['resources'] },
+      entries: [
+        { key: 'acceptance', level: 'optional', state: 'not_applicable', reason: 'skip' },
+        { key: 'steering_committee', level: 'optional' },
+      ] }) as { initiationItem: string;
+        rows: Array<Record<string, unknown>>;
+        deficiencies: Array<Record<string, unknown>> };
+    expect(card.initiationItem).toBe('INIT-01');
+    const row = (k: string) => card.rows.find((r) => r.key === k)!;
+    expect(row('acceptance').level).toBe('mandatory');
+    expect(row('procurement').level).toBe('mandatory');
+    expect(row('stakeholders').level).toBe('mandatory');
+    expect(row('handover_closure').level).toBe('mandatory');
+    expect(row('resources').level).toBe('mandatory');
+    expect(card.deficiencies.map((d) => d.key)).toContain('acceptance');
+    expect(card.deficiencies.map((d) => d.key)).toContain('steering_committee');
+  });
+
+  it('INIT-06 steering: delegate, substitute and conflict recusal', async () => {
+    const committee = assessSteeringCommittee({ members: [
+      { userId: 'a', role: 'chair' }, { userId: 'b', role: 'executive' },
+      { userId: 'c', role: 'member' }, { userId: 'd', role: 'project_manager' },
+      { userId: 'e', role: 'secretary' },
+      { userId: 'f', role: 'member', delegateFor: 'c' },
+      { userId: 'g', role: 'member', substituteFor: 'b' },
+      { userId: 'h', role: 'observer', conflictDeclared: true }] }) as
+      Record<string, unknown>;
+    expect(committee.formed).toBe(true);
+    expect(committee.initiationItem).toBe('INIT-06');
+    expect(committee.explicitNewItem).toBe(true);
+    expect(committee.unifiedReferenceTotal).toBe(429);
+    expect(committee.votingMembers).toBe(3);
+    const bad = assessSteeringCommittee({ members: [
+      { userId: 'a', role: 'chair' }, { userId: 'b', role: 'sponsor' },
+      { userId: 'c', role: 'member' }, { userId: 'd', role: 'project_manager' },
+      { userId: 'e', role: 'secretary' },
+      { userId: 'f', role: 'member', delegateFor: 'nobody' }] });
+    expect(bad.formed).toBe(false);
+    const recused = assessSteeringDecision({ committeeFormed: true,
+      presentVoting: 3, quorumNeeded: 2, gateDecisionId: 'gate-1',
+      quorumMetOnEngine: true, decision: 'go', reason: 'ready',
+      presentMemberIds: ['a', 'b'], delegateForIds: ['c'],
+      conflictedMemberIds: ['b', 'c'] }) as Record<string, unknown>;
+    expect(recused.effectivePresent).toBe(1);
+    expect(recused.recorded).toBe(false);
+    const store = fakeStore();
+    const viaDispatch = await runPlc22(store as never, ctx, 'steering-committee', {
+      project: 'P1', cadenceDays: 30,
+      members: ['a:chair', 'b:executive', 'c:member', 'd:project_manager',
+        'e:secretary', 'f:member:delegateFor=c'].join('\n') },
+      settings) as Record<string, unknown>;
+    expect(viaDispatch.formed).toBe(true);
+    expect(viaDispatch.initiationItem).toBe('INIT-06');
+  });
+
+  it('roles: executive, engineer, admin and user; admin has no approval bypass', () => {
+    expect(assessInitiationRoleAction({ role: 'executive', action: 'approve_frozen' }).decision).toBe('allowed');
+    expect(assessInitiationRoleAction({ role: 'engineer', action: 'edit_initiation' }).decision).toBe('allowed');
+    expect(assessInitiationRoleAction({ role: 'engineer', action: 'approve_frozen' }).decision).toBe('refused_by_matrix');
+    expect(assessInitiationRoleAction({ role: 'admin', action: 'administer_settings' }).decision).toBe('allowed');
+    expect(assessInitiationRoleAction({ role: 'admin', action: 'approve_frozen' }).decision)
+      .toBe('refused_admin_no_approval_bypass');
+    expect(assessInitiationRoleAction({ role: 'user', action: 'view' }).decision).toBe('allowed');
+    expect(assessInitiationRoleAction({ role: 'user', action: 'activate' }).decision).toBe('refused_by_matrix');
+  });
+
+  it('INIT-08 context links acceptance/handover/closure/benefits with blockers', () => {
+    const c = buildInitiationContext({ state: 'closed', mandatoryOpen: 0,
+      acceptanceRecordId: 'acc-1', handoverRecordId: 'ho-1',
+      closureRecordId: 'cl-1', benefitReviewId: 'ben-1',
+      benefitOwner: 'sponsor-1', benefitReviewDate: '2027-03-01' }) as
+      { initiationItem: string; blockers: string[];
+        links: Array<Record<string, unknown>>;
+        dashboardCard: Record<string, unknown> };
+    expect(c.initiationItem).toBe('INIT-08');
+    expect(c.blockers).toEqual([]);
+    expect(c.links.every((l) => l.linked)).toBe(true);
+    expect(c.dashboardCard.benefitReviewLinked).toBe(true);
+    const blocked = buildInitiationContext({ state: 'benefits' }) as
+      { blockers: string[] };
+    expect(blocked.blockers.join(' ')).toMatch(/acceptance/);
+    expect(blocked.blockers.join(' ')).toMatch(/benefits follow-up/);
+  });
+
+  it('AI draft review is per server-derived user permission, not a body claim', async () => {
+    const store = fakeStore();
+    const body = { project: 'P1', proposedValues: 'size=large',
+      place: 'initiation-card', attributes: 'riskLevel',
+      relations: 'portfolio north', diff: 'size medium -> large',
+      sources: 'demand req-1', requestedAction: 'propose_draft',
+      reviewer: 'someone-else', reviewerPermitted: false,
+      reviewDecision: 'approve' };
+    const approved = await runPlc22(store as never, ctx, 'ai-initiation-draft',
+      body, settings) as Record<string, unknown>;
+    expect(approved.decision).toBe('draft_approved_by_human');
+    expect(approved.serverDerivedReviewer).toBe('user-1');
+    expect(approved.applied).toBe(false);
+    const noGrantCtx = { auth: {}, scope: { user_id: 'user-2', roles: [],
+      regions: null, is_admin: false }, grants: [] } as never;
+    const refused = await runPlc22(store as never, noGrantCtx,
+      'ai-initiation-draft', body, settings) as Record<string, unknown>;
+    expect(refused.decision).toBe('draft_proposal_incomplete');
+    expect(String((refused.problems as string[]).join(' ')))
+      .toMatch(/permitted human reviewer/);
   });
 });

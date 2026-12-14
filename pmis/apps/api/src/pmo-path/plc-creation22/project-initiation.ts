@@ -18,6 +18,23 @@ import { PLC_TELECOM_TEMPLATE } from '../plc-core';
  * sources) for a permitted human to review and approve; it never submits,
  * approves or activates.
  */
+/**
+ * Initiation scope on this carrier: INIT-01 (one flow/card, classification
+ * and tailoring), INIT-06 (Steering Committee as an explicit formation —
+ * the one new item that takes the unified reference total to 429) and
+ * INIT-08 (acceptance / handover / closure / benefit links). The plc22
+ * item codes on the operations below remain the persisted-door and
+ * permission-grid keys of this carrier; INIT-06 is not a second register,
+ * table or decision engine.
+ */
+export const INITIATION_ITEMS = {
+  flowCard: 'INIT-01',
+  steeringCommittee: 'INIT-06',
+  acceptanceHandoverClosureBenefits: 'INIT-08',
+  steeringCommitteeIsExplicitNewItem: true,
+  unifiedReferenceTotal: 429,
+} as const;
+
 export const INITIATION_FORM_ROUTE = '/pmo/plc-creation';
 export const INITIATION_ENTRY_POINTS = [
   { from: 'projects-list', route: `${INITIATION_FORM_ROUTE}?from=projects-list` },
@@ -32,6 +49,11 @@ export const INITIATION_SETTINGS_DEFAULTS: Record<string, unknown> = {
   steeringMinVotingMembers: 3,
   steeringQuorumFraction: 0.5,
   steeringMeetingCadenceDays: 30,
+  steeringApprovalMode: 'quorum',
+  steeringDelegateAllowed: true,
+  steeringSubstituteAllowed: true,
+  steeringConflictRecusalRequired: true,
+  initiationMandatoryKeys: [] as string[],
   aiInitiationDraftOnly: true,
 };
 
@@ -118,29 +140,57 @@ export interface InitiationDeficiency {
  * reason, approver and a future expiry. Optional gaps never block.
  * Safety / acceptance / separation-of-duties can never be exempted.
  */
+/** Entries that can never be downgraded, marked not-applicable or exempted. */
+export const INITIATION_LOCKED_MANDATORY = [
+  'identity', 'steering_committee', 'roles_permissions', 'acceptance',
+] as const;
+
 export function assessInitiationCard(input: {
   entries: InitiationEntry[];
   projectType?: string;
   size?: string;
   riskLevel?: string;
   now?: string;
+  settings?: Record<string, unknown>;
 }): Record<string, unknown> {
   const now = input.now ? Date.parse(input.now) : Date.now();
   const byKey = new Map(input.entries.map((e) => [e.key, e]));
   const deficiencies: InitiationDeficiency[] = [];
+  // Tailoring (INIT-01): classification (type/size/risk) and the stored
+  // plc22.creation settings only ever raise an entry to mandatory; a
+  // caller-supplied level can never downgrade a mandatory default, and
+  // the locked entries stay mandatory under every tailoring.
+  const settingsMandatory = new Set(
+    Array.isArray(input.settings?.initiationMandatoryKeys)
+      ? (input.settings.initiationMandatoryKeys as unknown[]).map(String)
+      : String(input.settings?.initiationMandatoryKeys ?? '')
+        .split(',').map((x) => x.trim()).filter(Boolean));
+  const type = (input.projectType ?? '').toLowerCase();
+  const external = /external|vendor|contract|outsourc/.test(type);
+  const regulatory = /regulat|compliance|licen[cs]e|safety/.test(type);
+  const operational = /operation|service|support|maintenance/.test(type);
   const rows = INITIATION_REQUIREMENTS.map((req) => {
     const e = byKey.get(req.key) ?? { key: req.key };
-    let level: InitiationRequirementLevel = e.level ?? req.defaultLevel;
-    if (req.key === 'risks' && (input.riskLevel === 'high' || input.riskLevel === 'medium' || input.size === 'large')) level = 'mandatory';
-    if ((req.key === 'resources' || req.key === 'procurement') && input.size === 'large') level = 'mandatory';
+    let level: InitiationRequirementLevel =
+      req.defaultLevel === 'mandatory' || e.level === 'mandatory'
+        ? 'mandatory' : 'optional';
+    if ((INITIATION_LOCKED_MANDATORY as readonly string[]).includes(req.key)) level = 'mandatory';
+    if (settingsMandatory.has(req.key)) level = 'mandatory';
+    if (req.key === 'risks' && (input.riskLevel === 'high' || input.riskLevel === 'medium' || input.size === 'large' || regulatory)) level = 'mandatory';
+    if ((req.key === 'resources' || req.key === 'procurement') && (input.size === 'large' || external)) level = 'mandatory';
+    if (req.key === 'stakeholders' && (external || regulatory)) level = 'mandatory';
+    if (req.key === 'handover_closure' && (operational || input.size === 'large')) level = 'mandatory';
     const state: InitiationEntryState = e.state
       ?? (e.ownerRecordId ? 'satisfied' : 'missing');
     let problem = '';
     if (state === 'satisfied' && !e.ownerRecordId) problem = 'satisfied needs a linked owner record, not a copied plan';
     if (state === 'missing') problem = 'owner record not linked yet';
-    if (state === 'not_applicable' && !e.reason?.trim()) problem = 'not-applicable needs a shown reason';
+    if (state === 'not_applicable'
+      && (INITIATION_LOCKED_MANDATORY as readonly string[]).includes(req.key)) {
+      problem = 'this requirement can never be not-applicable';
+    } else if (state === 'not_applicable' && !e.reason?.trim()) problem = 'not-applicable needs a shown reason';
     if (state === 'exempted') {
-      if (['acceptance', 'steering_committee', 'roles_permissions'].includes(req.key)) {
+      if ((INITIATION_LOCKED_MANDATORY as readonly string[]).includes(req.key)) {
         problem = 'this requirement can never be exempted';
       } else if (!e.reason?.trim() || !e.exemptionApprover?.trim()) {
         problem = 'exemption needs reason and approver';
@@ -165,6 +215,10 @@ export function assessInitiationCard(input: {
     return row;
   });
   return {
+    initiationItem: INITIATION_ITEMS.flowCard,
+    classification: { projectType: input.projectType ?? null,
+      size: input.size ?? null, riskLevel: input.riskLevel ?? null },
+    tailoring: 'type/size/risk and stored settings only raise entries to mandatory; locked entries never downgrade, never not-applicable, never exempted',
     rows, deficiencies,
     complete: deficiencies.length === 0,
     mandatoryOpen: deficiencies.length,
@@ -184,14 +238,19 @@ export function assessInitiationCard(input: {
 /** Role / permission matrix for initiation. AI/Ask is draft-proposal only. */
 export const INITIATION_ROLE_MATRIX: Record<string, string[]> = {
   sponsor: ['create_draft', 'edit_initiation', 'exempt', 'steering_member', 'view'],
+  executive: ['approve_frozen', 'exempt', 'steering_member', 'steering_decide', 'view', 'view_audit'],
   steering_chair: ['steering_chair', 'steering_decide', 'approve_frozen', 'view'],
   steering_member: ['steering_member', 'steering_decide', 'view'],
+  steering_secretary: ['edit_initiation', 'review', 'view'],
   project_manager: ['create_draft', 'edit_initiation', 'submit', 'view'],
   pmo: ['create_draft', 'edit_initiation', 'review', 'activate', 'view', 'view_audit'],
+  engineer: ['edit_initiation', 'review', 'view'],
   finance: ['edit_initiation', 'review', 'view'],
   risk_owner: ['edit_initiation', 'review', 'view'],
   resource_manager: ['edit_initiation', 'review', 'view'],
   operations_lead: ['review', 'view'],
+  admin: ['administer_settings', 'review', 'view', 'view_audit'],
+  user: ['create_draft', 'view'],
   viewer: ['view'],
   ai_ask: ['ai_propose_draft'],
 };
@@ -207,11 +266,25 @@ export function assessInitiationRoleAction(input: {
   if (input.action === 'approve_frozen' && input.creator && input.actor === input.creator) {
     decision = 'refused_creator_cannot_approve';
   }
+  if (input.role === 'admin'
+    && ['approve_frozen', 'activate', 'steering_decide', 'exempt'].includes(input.action)) {
+    // Admin administers settings and audit; approval, activation and
+    // steering decisions stay with their owners on the quorum engine.
+    decision = 'refused_admin_no_approval_bypass';
+  }
   return { decision, role: input.role, action: input.action, matrix: INITIATION_ROLE_MATRIX,
     serverGridStillApplies: true };
 }
 
-export interface SteeringMember { userId: string; role: string; voting?: boolean }
+export interface SteeringMember {
+  userId: string; role: string; voting?: boolean;
+  /** This person sits as the named delegate of a voting member. */
+  delegateFor?: string;
+  /** This person is the named substitute of a voting member. */
+  substituteFor?: string;
+  /** Declared conflict of interest: recused from the affected decision. */
+  conflictDeclared?: boolean;
+}
 
 /**
  * Steering Committee formation. Decisions themselves are NOT calculated
@@ -224,25 +297,69 @@ export function assessSteeringCommittee(input: {
   settings?: Record<string, unknown>;
 }): Record<string, unknown> {
   const minVoting = Number(input.settings?.steeringMinVotingMembers ?? 3) || 3;
-  const quorumFraction = Number(input.settings?.steeringQuorumFraction ?? 0.5) || 0.5;
+  const rawFraction = Number(input.settings?.steeringQuorumFraction ?? 0.5);
+  const quorumFraction = rawFraction > 0 && rawFraction <= 1 ? rawFraction : 0.5;
+  const delegateAllowed = input.settings?.steeringDelegateAllowed !== false;
+  const substituteAllowed = input.settings?.steeringSubstituteAllowed !== false;
   const roles = new Set(input.members.map((m) => m.role));
   const voting = input.members.filter((m) => m.voting !== false
-    && ['chair', 'sponsor', 'member'].includes(m.role));
+    && ['chair', 'sponsor', 'executive', 'member'].includes(m.role)
+    && !m.delegateFor && !m.substituteFor);
+  const votingIds = new Set(voting.map((m) => m.userId));
   const problems: string[] = [];
   if (!roles.has('chair')) problems.push('chair required');
-  if (!roles.has('sponsor')) problems.push('sponsor (executive) required');
+  if (!roles.has('sponsor') && !roles.has('executive')) problems.push('sponsor (executive) required');
   if (!roles.has('project_manager')) problems.push('project manager required (non-voting presenter)');
   if (!roles.has('secretary')) problems.push('secretary required for minutes and decisions');
   if (voting.length < minVoting) problems.push(`at least ${minVoting} voting members required`);
   const ids = input.members.map((m) => m.userId);
   if (new Set(ids).size !== ids.length) problems.push('a person holds one committee seat');
+  for (const m of input.members) {
+    if (m.delegateFor) {
+      if (!delegateAllowed) problems.push('delegates are disabled by settings');
+      if (!votingIds.has(m.delegateFor)) problems.push(`delegate ${m.userId} must name a voting member`);
+      if (m.delegateFor === m.userId) problems.push('a member cannot delegate to themselves');
+    }
+    if (m.substituteFor) {
+      if (!substituteAllowed) problems.push('substitutes are disabled by settings');
+      if (!votingIds.has(m.substituteFor)) problems.push(`substitute ${m.userId} must name a voting member`);
+      if (m.substituteFor === m.userId) problems.push('a member cannot substitute for themselves');
+    }
+    if (m.delegateFor && m.substituteFor) {
+      problems.push(`${m.userId} cannot be both delegate and substitute on one seat`);
+    }
+  }
+  const cadenceDays = input.cadenceDays
+    ?? Number(input.settings?.steeringMeetingCadenceDays ?? 30);
+  if (!(cadenceDays > 0)) problems.push('meeting cadence must be positive');
   return {
+    initiationItem: INITIATION_ITEMS.steeringCommittee,
+    explicitNewItem: true,
+    unifiedReferenceTotal: INITIATION_ITEMS.unifiedReferenceTotal,
     formed: problems.length === 0, problems,
     members: input.members, votingMembers: voting.length,
+    delegates: input.members.filter((m) => m.delegateFor)
+      .map((m) => ({ userId: m.userId, delegateFor: m.delegateFor })),
+    substitutes: input.members.filter((m) => m.substituteFor)
+      .map((m) => ({ userId: m.userId, substituteFor: m.substituteFor })),
+    conflictDeclared: input.members.filter((m) => m.conflictDeclared)
+      .map((m) => m.userId),
     quorumNeeded: Math.max(1, Math.ceil(voting.length * quorumFraction)),
-    cadenceDays: input.cadenceDays ?? Number(input.settings?.steeringMeetingCadenceDays ?? 30),
+    quorumFraction,
+    approvalMode: String(input.settings?.steeringApprovalMode ?? 'quorum'),
+    cadenceDays,
     decisionEngine: 'existing_gate_quorum', parallelEngine: false,
     meetingRecord: 'minutes, attendance, decisions and actions link to the committee record',
+    relations: [
+      'steering_committee -> project initiation card (INIT-01)',
+      'steering_decision -> existing gate decision / quorum policy (reference only)',
+      'steering_committee -> PMO queue and Dashboard context',
+    ],
+    triggers: [
+      'committee_formed -> initiation card steering entry may be satisfied; activation still separate',
+      'meeting_due -> notify chair, secretary and members through the notification outbox',
+      'conflict_declared -> member recused from that decision and its quorum count',
+    ],
   };
 }
 
@@ -255,17 +372,44 @@ export function assessSteeringDecision(input: {
   quorumMetOnEngine?: boolean;
   decision?: string;
   reason?: string;
+  /** Voting members present, when named; delegates/substitutes sit for them. */
+  presentMemberIds?: string[];
+  delegateForIds?: string[];
+  substituteForIds?: string[];
+  conflictedMemberIds?: string[];
+  settings?: Record<string, unknown>;
 }): Record<string, unknown> {
   const problems: string[] = [];
   if (!input.committeeFormed) problems.push('committee is not formed');
-  if (input.presentVoting < input.quorumNeeded) problems.push('quorum not present');
+  const conflicted = new Set(input.conflictedMemberIds ?? []);
+  const seated = new Set([
+    ...(input.presentMemberIds ?? []),
+    ...(input.delegateForIds ?? []),
+    ...(input.substituteForIds ?? []),
+  ]);
+  // A conflicted member is recused: their seat never counts toward quorum
+  // for that decision, whether they attend in person or by delegate.
+  const effectivePresent = seated.size
+    ? [...seated].filter((id) => !conflicted.has(id)).length
+    : Math.max(0, input.presentVoting - conflicted.size);
+  if (input.settings?.steeringDelegateAllowed === false
+    && (input.delegateForIds?.length ?? 0) > 0) {
+    problems.push('delegates are disabled by settings');
+  }
+  if (input.settings?.steeringSubstituteAllowed === false
+    && (input.substituteForIds?.length ?? 0) > 0) {
+    problems.push('substitutes are disabled by settings');
+  }
+  if (effectivePresent < input.quorumNeeded) problems.push('quorum not present');
   if (!input.gateDecisionId && !input.quorumPolicyId) {
     problems.push('decision must reference the existing gate decision or quorum policy that took it');
   }
   if (!input.quorumMetOnEngine) problems.push('quorum must be met on the existing engine, never calculated here');
   if (!input.decision?.trim() || !input.reason?.trim()) problems.push('decision and reason required');
   return {
+    initiationItem: INITIATION_ITEMS.steeringCommittee,
     recorded: problems.length === 0, problems,
+    effectivePresent, recused: [...conflicted],
     decisionEngine: 'existing_gate_quorum', createsGateDecision: false,
     gateDecisionId: input.gateDecisionId ?? null,
     quorumPolicyId: input.quorumPolicyId ?? null,
@@ -318,9 +462,35 @@ export function buildInitiationGeneratedViews(input: {
 export function buildInitiationContext(input: {
   state: string; mandatoryOpen?: number; nextGate?: string;
   steeringFormed?: boolean; nextSteeringMeeting?: string;
+  acceptanceRecordId?: string; handoverRecordId?: string;
+  closureRecordId?: string; benefitReviewId?: string;
+  benefitOwner?: string; benefitReviewDate?: string;
 }): Record<string, unknown> {
   const inPreparation = ['draft', 'review', 'returned', 'approved-inactive'].includes(input.state);
+  // INIT-08: typed links to the records that own acceptance, handover,
+  // closure and benefits — linked, never copied into the initiation card.
+  const link = (kind: string, id?: string) => ({
+    kind, recordId: id ?? null, linked: Boolean(id?.trim()),
+    route: id?.trim()
+      ? `${INITIATION_FORM_ROUTE}?record=${encodeURIComponent(id.trim())}`
+      : `${INITIATION_FORM_ROUTE}?initiation=${kind}`,
+  });
+  const links = [
+    link('acceptance_test', input.acceptanceRecordId),
+    link('handover', input.handoverRecordId),
+    link('closure', input.closureRecordId),
+    link('benefit_review', input.benefitReviewId),
+  ];
+  const blockers: string[] = [];
+  if (['closed', 'benefits'].includes(input.state)) {
+    if (!input.acceptanceRecordId?.trim()) blockers.push('technical acceptance record must be linked before closure; go-live never substitutes it');
+    if (!input.handoverRecordId?.trim()) blockers.push('handover record must be linked before closure');
+    if (!input.benefitOwner?.trim() || !input.benefitReviewDate?.trim()) {
+      blockers.push('benefits follow-up owner and review date required before closure');
+    }
+  }
   return {
+    initiationItem: INITIATION_ITEMS.acceptanceHandoverClosureBenefits,
     state: input.state,
     pmoQueue: inPreparation ? 'initiation_queue' : 'portfolio',
     dashboardCard: {
@@ -329,9 +499,28 @@ export function buildInitiationContext(input: {
       nextGate: input.nextGate ?? null,
       steeringFormed: input.steeringFormed ?? false,
       nextSteeringMeeting: input.nextSteeringMeeting ?? null,
+      acceptanceLinked: links[0].linked,
+      handoverLinked: links[1].linked,
+      closureLinked: links[2].linked,
+      benefitReviewLinked: links[3].linked,
     },
     excludedFrom: inPreparation
       ? ['project-switcher', 'execution', 'indicators', 'global-search', 'operational-reports'] : [],
+    links, blockers,
+    benefitFollowUp: { owner: input.benefitOwner ?? null,
+      reviewDate: input.benefitReviewDate ?? null },
+    relations: [
+      'requirement -> acceptance_test (trace, plc-requirement-trace)',
+      'acceptance -> handover -> closure (separate evidence, separate decisions)',
+      'closure -> benefit_review (owner and review date before closure)',
+      'initiation_context -> PMO queue and Dashboard card (context only)',
+    ],
+    triggers: [
+      'acceptance_linked -> re-assess initiation card and gate pack',
+      'handover_ready -> notify operations lead and PMO queue; closure never automatic',
+      'benefit_review_due -> notify benefit owner through the notification outbox',
+    ],
+    automation: 'existing plc22 trigger tick + notification outbox; no parallel engine',
     acceptanceContext: 'requirement -> acceptance -> handover -> closure trace (plc-requirement-trace); go-live never substitutes acceptance',
     closureContext: 'closure readiness assessed here; the closure decision stays with its owner, never automatic',
     directActiveForbidden: true,
@@ -353,6 +542,10 @@ export function assessAiInitiationDraft(input: {
   const forbidden = ['submit', 'approve', 'activate', 'send', 'exempt', 'steering_decide']
     .includes(input.requestedAction ?? '');
   if (forbidden) problems.push('AI/Ask never submits, sends, approves, exempts or activates');
+  if (['approve', 'reject'].includes(input.reviewDecision ?? '')
+    && !(input.reviewer && input.reviewerPermitted)) {
+    problems.push('review/approve needs a permitted human reviewer (server-derived permission)');
+  }
   const reviewed = Boolean(input.reviewer && input.reviewerPermitted
     && ['approve', 'reject'].includes(input.reviewDecision ?? ''));
   return {
@@ -394,7 +587,7 @@ export const INITIATION_OPS: Plc22Op[] = [
     f('plcTemplateVersion', 'PLC template version', 'نسخة قالب دورة الحياة')] },
   { op: 'steering-committee', item: 'PLC-045', write: true, fields: [
     f('project', 'Project code', 'رمز المشروع'),
-    f('members', 'Members: userId:role per line (chair/sponsor/project_manager/secretary/member/observer)', 'الأعضاء', 'textarea'),
+    f('members', 'Members: userId:role[:delegateFor|substituteFor|conflict] per line (chair/sponsor/executive/project_manager/secretary/member/observer)', 'الأعضاء والمفوضون والبدلاء وتعارض المصالح', 'textarea'),
     f('cadenceDays', 'Meeting cadence days', 'دورية الاجتماعات بالأيام', 'number')] },
   { op: 'steering-decision', item: 'PLC-046', write: true, fields: [
     f('project', 'Project code', 'رمز المشروع'),
@@ -404,6 +597,10 @@ export const INITIATION_OPS: Plc22Op[] = [
     f('gateDecisionId', 'Existing gate decision id', 'معرف قرار البوابة القائم'),
     f('quorumPolicyId', 'Existing quorum policy id', 'معرف سياسة النصاب القائمة'),
     f('quorumMetOnEngine', 'Quorum met on existing engine', 'النصاب متحقق في المحرك القائم', 'boolean'),
+    f('presentMemberIds', 'Present voting member ids (comma separated)', 'معرفات الأعضاء المصوتين الحاضرين'),
+    f('delegateForIds', 'Seats sat by delegate (comma separated)', 'مقاعد يشغلها مفوض'),
+    f('substituteForIds', 'Seats sat by substitute (comma separated)', 'مقاعد يشغلها بديل'),
+    f('conflictedMemberIds', 'Conflicted member ids, recused (comma separated)', 'معرفات الأعضاء ذوي تعارض المصالح'),
     f('decision', 'Decision', 'القرار', 'textarea'),
     f('reason', 'Reason', 'السبب', 'textarea')] },
   { op: 'initiation-role-matrix', item: 'PLC-048', write: true, fields: [
@@ -411,7 +608,7 @@ export const INITIATION_OPS: Plc22Op[] = [
     f('action', 'Action', 'الإجراء', 'select',
       ['create_draft', 'edit_initiation', 'submit', 'approve_frozen', 'activate',
        'exempt', 'steering_chair', 'steering_member', 'steering_decide',
-       'review', 'view', 'view_audit', 'ai_propose_draft']),
+       'review', 'view', 'view_audit', 'administer_settings', 'ai_propose_draft']),
     f('creator', 'Creator', 'المنشئ'),
     f('actor', 'Actor', 'المنفذ')] },
   { op: 'ai-initiation-draft', item: 'PLC-059', write: true, fields: [
@@ -434,5 +631,11 @@ export const INITIATION_OPS: Plc22Op[] = [
     f('mandatoryOpen', 'Mandatory deficiencies open', 'نواقص إلزامية مفتوحة', 'number'),
     f('nextGate', 'Next PLC gate', 'بوابة دورة الحياة التالية'),
     f('steeringFormed', 'Steering Committee formed', 'اللجنة التوجيهية مشكلة', 'boolean'),
-    f('nextSteeringMeeting', 'Next steering meeting', 'الاجتماع التوجيهي التالي')] },
+    f('nextSteeringMeeting', 'Next steering meeting', 'الاجتماع التوجيهي التالي'),
+    f('acceptanceRecordId', 'Acceptance record id', 'معرف سجل القبول'),
+    f('handoverRecordId', 'Handover record id', 'معرف سجل التسليم'),
+    f('closureRecordId', 'Closure record id', 'معرف سجل الإغلاق'),
+    f('benefitReviewId', 'Benefit review record id', 'معرف سجل مراجعة المنافع'),
+    f('benefitOwner', 'Benefits follow-up owner', 'مالك متابعة المنافع'),
+    f('benefitReviewDate', 'Benefits review date', 'تاريخ مراجعة المنافع')] },
 ];
