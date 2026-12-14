@@ -240,7 +240,7 @@ describe('sign-in and security log', () => {
     const next = await api.call('get', `/security-log?limit=1&cursor=${page.body.page.next_cursor}`);
     expect(next.body.items[0].id).toBeLessThan(page.body.items[0].id);
     expect((await api.call('get', '/security-log?event=nonsense')).status).toBe(422);
-    // pmis_app cannot read the table directly
+    // sham_app cannot read the table directly
     const app2 = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_LOGS });
     await app2.connect();
     await expect(app2.query('SELECT * FROM security_log LIMIT 1')).rejects.toThrow(/permission denied/);
@@ -252,7 +252,7 @@ describe('sign-in and security log', () => {
     const u = await makeUser(db, { assigned: true });
     const uapi = new Api(app);
     await request(uapi, u.email, u.password);
-    const list = await api.call('get', '/admin/sessions', undefined, { 'X-PMIS-Live': '1' });
+    const list = await api.call('get', '/admin/sessions', undefined, { 'X-Sham-Live': '1' });
     expect(list.status).toBe(200);
     const s = list.body.items.find((x: { user: { id: string } }) => x.user.id === u.id);
     expect(s).toBeTruthy();
@@ -276,7 +276,7 @@ describe('sign-in and security log', () => {
 async function request(a: Api, id: string, pw: string): Promise<void> {
   const r = await (await import('supertest')).default(a.app.getHttpServer()).post('/api/v1/auth/local/login').set('X-Forwarded-For', a.ip).set('User-Agent', UA_IPHONE).send({ identifier: id, password: pw });
   if (r.status !== 200) throw new Error(`login failed ${r.status}`);
-  a.token = (r.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('pmis_session='))!.split(';')[0]!.slice('pmis_session='.length);
+  a.token = (r.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('sham_session='))!.split(';')[0]!.slice('sham_session='.length);
   a.csrf = r.body.csrf_token;
 }
 
@@ -365,17 +365,17 @@ describe('retention', () => {
     const api = await loggedIn(app, admin);
     const cur = await api.call('get', '/settings/log-retention');
     expect(cur.status).toBe(200);
-    expect(cur.body).toMatchObject({ system_log_days: 365, security_log_days: 730, audit_log_years: 10 });
+    expect(cur.body).toMatchObject({ system_log_days: 365, security_log_days: 730, audit_log_days: 365 });
     const etag = cur.headers.etag as string;
-    const low = await api.call('put', '/settings/log-retention', { reason: 'too short', system_log_days: 30, security_log_days: 100 }, { 'If-Match': etag });
+    const low = await api.call('put', '/settings/log-retention', { reason: 'too short', system_log_days: 30, security_log_days: 100, audit_log_days: 365 }, { 'If-Match': etag });
     expect(low.status).toBe(422);
     expect(low.body.errors.map((e: { path: string }) => e.path)).toEqual(expect.arrayContaining(['/system_log_days', '/security_log_days']));
-    expect((await api.call('put', '/settings/log-retention', { reason: 'x years', system_log_days: 365, security_log_days: 730, audit_log_years: 5 }, { 'If-Match': etag })).status).toBe(422);
-    const noStep = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730 }, { 'If-Match': etag });
+    expect((await api.call('put', '/settings/log-retention', { reason: 'below the audit floor', system_log_days: 365, security_log_days: 730, audit_log_days: 300 }, { 'If-Match': etag })).status).toBe(422);
+    const noStep = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730, audit_log_days: 365 }, { 'If-Match': etag });
     expect(noStep.status).toBe(401);
     expect(noStep.body.code).toBe('step_up_required');
     expect((await api.stepUp(admin.password)).status).toBe(200);
-    const reduced = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730 }, { 'If-Match': etag });
+    const reduced = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730, audit_log_days: 365 }, { 'If-Match': etag });
     expect(reduced.status).toBe(200);
     expect(reduced.body.system_log_days).toBe(200);
     const audit = await lastAudit('log_retention_reduced');
@@ -384,7 +384,7 @@ describe('retention', () => {
     expect((await db.query(`SELECT 1 FROM security_alerts WHERE rule = 'retention_reduced' AND severity = 'critical' AND (detail ->> 'audit_id')::bigint = $1`, [audit.id])).rowCount).toBe(1);
     // raising needs no step-up
     const fresh = await loggedIn(app, admin);
-    const raised = await fresh.call('put', '/settings/log-retention', { reason: 'back to a year', system_log_days: 365, security_log_days: 730 }, { 'If-Match': String(reduced.headers.etag) });
+    const raised = await fresh.call('put', '/settings/log-retention', { reason: 'back to a year', system_log_days: 365, security_log_days: 730, audit_log_days: 365 }, { 'If-Match': String(reduced.headers.etag) });
     expect(raised.status).toBe(200);
     expect((await lastAudit('log_retention_set')).after.system_log_days).toBe(365);
 
@@ -392,7 +392,7 @@ describe('retention', () => {
     await app.get(JobRunsService).purge();
     const left = await db.query(`SELECT message FROM system_log WHERE source = 'test' ORDER BY message`);
     expect(left.rows.map((r) => r.message)).toEqual(['young row']);
-    // the security log loses nothing younger than its retention, and the audit log is never purged
+    // the security log loses nothing younger than its retention; the audit purge archives only the expired prefix (1844)
     expect((await api.call('get', '/security-log/integrity')).body.status).toBe('ok');
     const runs = await api.call('get', '/admin/job-runs?name=log_purge');
     expect(runs.body.items[0]).toMatchObject({ name: 'log_purge', outcome: 'ok' });
@@ -477,7 +477,7 @@ describe('exports, System Log, deployments and the activity report', () => {
     const { api, admin } = await adminApi(app, db);
     const sys = await api.call('get', '/system-log?limit=5');
     expect(sys.status).toBe(200);
-    await db.query(`SELECT log_deployment('0.10.0', 'abcdef1234567', ARRAY['0045_logs_core'], 'installer-test', 'pmis-test')`);
+    await db.query(`SELECT log_deployment('0.10.0', 'abcdef1234567', ARRAY['0045_logs_core'], 'installer-test', 'sham-test')`);
     const dep = await api.call('get', '/admin/deployments');
     expect(dep.status).toBe(200);
     expect(dep.body.items[0]).toMatchObject({ version: '0.10.0', git_sha: 'abcdef1234567', migrations: ['0045_logs_core'], by: 'installer-test' });
@@ -500,7 +500,7 @@ describe('exports, System Log, deployments and the activity report', () => {
   });
 });
 
-describe('pmis_app writes no log', () => {
+describe('sham_app writes no log', () => {
   it('cannot insert, update or delete the Audit Log, the System Log or the security log, nor forge a chain entry', async () => {
     const c = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_LOGS });
     await c.connect();

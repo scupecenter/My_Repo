@@ -66,8 +66,25 @@ describe('W5: the allow-list of the forms (sanitize.ts)', () => {
 
   it("the owner's CW forms (design/forms/templates) pass the template check", () => {
     for (const f of ['DN', 'RN', 'PAC', 'FAC']) {
-      const tpl = readFileSync(join(__dirname, '..', '..', '..', 'design', 'forms', 'templates', `GSDN_CW_${f}.tpl.html`), 'utf8');
+      const tpl = readFileSync(join(__dirname, '..', '..', '..', 'design', 'forms', 'templates', `PMIS_CW_${f}.tpl.html`), 'utf8');
       expect(checkTemplate(tpl), f).toEqual([]);
     }
+  });
+});
+
+/** L-4: a template full of unclosed tags is scanned in time proportional to its size (it used to grow with the square of it). */
+describe('unclosed tags stay linear', () => {
+  it('renders 200 KB of unclosed {{ tags and keeps the output of the old scanner', () => {
+    const t0 = Date.now();
+    const r = renderForm('{{{ab '.repeat(20000) + '{{#if '.repeat(20000), { a: 1 });
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(r.html.length).toBeGreaterThan(0);
+    expect(renderForm('{{#if a}}Y{{else}}N{{/if}}{{x}}{{{y}}}', { a: 1, x: '<', y: 'z' }).html).toBe('Y&lt;z');
+  });
+  it('drops an unclosed or oddly closed script without a pattern per tag', () => {
+    const t0 = Date.now();
+    sanitizeHtml('<p>a</p><script>' + 'x</scrip '.repeat(20000));
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(sanitizeHtml('a<SCRIPT>bad</script  >b').html).toBe('ab');
   });
 });

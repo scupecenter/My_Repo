@@ -1,4 +1,4 @@
-// Service worker of GSDN Workspace for Web Push (item 13). It only shows a fixed, generic notice and opens the inbox. The push message carries no
+// Service worker of Sham PMIS for Web Push (item 13). It only shows a fixed, generic notice and opens the inbox. The push message carries no
 // site, task or record text; the detail is read in the app after sign-in. The bell and the e-mail are not affected.
 // Only a same-origin path may be opened: '//evil.example' and '/\\evil.example' start with '/' but leave the site.
 const safeUrl = (value) => {
@@ -8,7 +8,7 @@ const safeUrl = (value) => {
 self.addEventListener('push', (event) => {
   let url = '/inbox';
   try { const d = event.data ? event.data.json() : null; if (d) url = safeUrl(d.url); } catch (_e) { /* fixed notice below */ }
-  event.waitUntil(self.registration.showNotification('GSDN Workspace', { body: 'You have a new notification. / لديك إشعار جديد.', tag: 'gsdn-notification', renotify: true, data: { url }, dir: 'auto' }));
+  event.waitUntil(self.registration.showNotification('Sham PMIS', { body: 'You have a new notification. / لديك إشعار جديد.', tag: 'gsdn-notification', renotify: true, data: { url }, dir: 'auto' }));
 });
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
@@ -23,8 +23,10 @@ self.addEventListener('notificationclick', (event) => {
  * It never touches /api/: no answer of the server is stored here, so nothing of one person can reach another on a shared device. The lists a person sees
  * offline are kept by the app itself in a database of that person (see src/lib/fieldOutbox.ts) and wiped on sign-out.
  * It is registered by the app only while the setting ui.features > field_pwa.enabled is on, and removed when it is turned off. */
-const SHELL = 'gsdn-field-shell-v1';
+const SHELL = 'sham-field-shell-v1';
 const SHELL_FILES = ['/index.html', '/manifest.webmanifest', '/icons/icon-192.png'];
+/* Caches with the alternate field prefix are also deleted, so the shell cache does not leak. */
+const LEGACY_PREFIX = 'gsdn-field-';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
@@ -32,12 +34,12 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('gsdn-field-') && k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => (k.startsWith('sham-field-') || k.startsWith(LEGACY_PREFIX)) && k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 
 self.addEventListener('message', (e) => {
-  if (e.data && e.data.type === 'wipe') e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('gsdn-field-')).map((k) => caches.delete(k)))));
+  if (e.data && e.data.type === 'wipe') e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('sham-field-') || k.startsWith(LEGACY_PREFIX)).map((k) => caches.delete(k)))));
 });
 
 self.addEventListener('fetch', (e) => {

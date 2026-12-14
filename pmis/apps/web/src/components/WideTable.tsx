@@ -31,7 +31,7 @@ export interface WideTotals<R> { numeric: (key: string) => boolean; value: (key:
 /** One numeric column's figure at the foot of the table, with its function picker (remembered per table and column on the device). */
 export function WideTotalCell<R>({ col, label, rows, totals }: { col: string; label: string; rows: readonly R[]; totals: WideTotals<R> }) {
   const { t, i18n } = useTranslation();
-  const k = `pmis.totals.${totals.storeKey}.${col}`;
+  const k = `sham.totals.${totals.storeKey}.${col}`;
   const [fn, setFn] = useState<TotalFn>(() => { const v = loadPref<string>(k, 'sum'); return (TOTAL_FNS as readonly string[]).includes(v) ? (v as TotalFn) : 'sum'; });
   const n = computeTotal(rows.map((r) => totals.value(col, r)), fn);
   return (

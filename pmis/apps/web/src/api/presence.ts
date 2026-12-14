@@ -6,13 +6,13 @@ import { usePollMs } from './uiFeatures';
 /**
  * Soft "… is editing this record" notice (contract 0.15.246, migration 0345; owner request 2026-11-27, research item 17). Advisory only:
  * nothing is locked. While the caller has a record open for editing, a heartbeat (30 s) keeps their row fresh (stale after 2 minutes), a stop
- * call removes it at once when the editor closes, and a poll (30 s, `X-PMIS-Live: 1`, so the timer never extends the idle timeout) lists the
+ * call removes it at once when the editor closes, and a poll (30 s, `X-Sham-Live: 1`, so the timer never extends the idle timeout) lists the
  * other current editors. V1 covers register records (kind `record`). The interval is the setting ui.features polling.presence_seconds (0.15.849).
  */
 export type EditPresenceEditor = { id: string; display_name: string; employee_id: string | null; since: string };
 
 const KEY = (kind: string, id: string) => ['edit-presence', kind, id] as const;
-const LIVE = { headers: { 'X-PMIS-Live': '1' } };
+const LIVE = { headers: { 'X-Sham-Live': '1' } };
 
 export function useEditPresence(kind: 'record' | 'task', id: string | null | undefined, editing: boolean) {
   const qc = useQueryClient();

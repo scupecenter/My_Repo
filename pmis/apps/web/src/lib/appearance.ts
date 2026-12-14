@@ -1,6 +1,6 @@
 /**
  * Appearance profiles (owner approval 2026-11-27, the improvement proposal items 1-3; migration 0241, contract 0.15.230).
- * Eight dimensions, each changeable alone, applied at once on <html> as data-ui-* attributes; the token blocks live in styles/appearance.css.
+ * Fourteen dimensions, each changeable alone, applied at once on <html> as data-ui-* attributes; the token blocks live in styles/appearance.css.
  * The effective set comes from the server (GET /me user.appearance: own choices, else the organization defaults); the last seen set is cached
  * so a reload does not flash. Independent of the UI design (brand) and of the light/dark theme.
  */
@@ -19,6 +19,8 @@ export const APPEARANCE_OPTIONS = {
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings hides the rarely used tabs (basic) or shows every tab (advanced, the default)
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel (a drag snaps to the nearest)
+  show_confirmations: ['on', 'off'], // 9641: confirmation dialogs shown (on) or skipped for bulk actions (off)
+  confirm_countdown: ['0', '3', '5', '8', '10', '15', '30'], // 9641: seconds a destructive confirmation waits (0 = no delay)
 } as const;
 
 export type AppearanceKey = keyof typeof APPEARANCE_OPTIONS;
@@ -26,7 +28,7 @@ export type Appearance = Partial<{ [K in AppearanceKey]: (typeof APPEARANCE_OPTI
 
 /** The built-in standard of every dimension (ui_pref_defaults() in the database). */
 export const APPEARANCE_DEFAULTS: Required<Appearance> = {
-  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced',
+  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', show_confirmations: 'on', confirm_countdown: '0',
 };
 
 /** The ready-made profiles of proposal item 1; the theme flips for `night` are saved through the profile like the theme button. */
@@ -37,7 +39,7 @@ export const APPEARANCE_PRESETS: Record<'classic' | 'comfortable' | 'night' | 'c
   compact: { theme: 'light', prefs: { density: 'compact', font_scale: 'small', radius: 'sharp', motion: 'reduced', icon_style: 'light', menu_style: 'rail', accent: 'default', contrast: 'standard' } },
 };
 
-const KEY = 'pmis.appearance';
+const KEY = 'sham.appearance';
 
 export const isAppearanceValue = (k: AppearanceKey, v: unknown): v is string =>
   typeof v === 'string' && (APPEARANCE_OPTIONS[k] as readonly string[]).includes(v);
@@ -65,6 +67,7 @@ export function paint(prefs: Appearance): void {
   const el = document.documentElement;
   for (const k of Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]) {
     const v = prefs[k];
+    if (k === 'show_confirmations' || k === 'confirm_countdown') continue; // read by lib/confirmPrefs, no CSS attribute
     // `motion` reuses the unified motion system (#274: data-motion + styles/motion.css): the profile's
     // `reduced` forces reduced; `full` (the standard) leaves the browser choice (Settings > Screens > Motion).
     if (k === 'motion') {

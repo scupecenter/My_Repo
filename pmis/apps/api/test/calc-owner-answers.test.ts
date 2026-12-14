@@ -7,6 +7,7 @@ import { JobsService } from '../src/jobs/jobs.service';
 import { startApp, superDbCalc2 } from './helpers';
 import { actor, makeTask, plainAdmin, setCell } from './wf-helpers';
 import type { Actor, Site } from './wf-helpers';
+import { regRow, regPatch } from './legacy-rows';
 
 /**
  * Migration 0018, owner answers Q76 to Q82 (the calculation layer). The whole file runs in its own database (TEST_DATABASE_URL_CALC2, see
@@ -27,12 +28,12 @@ afterAll(async () => {
   await app.close();
 });
 
-const permit = (site: Site, type: string, o: { status?: string; from?: string | null; to?: string | null; stop?: boolean; lifted?: string | null; hse?: object | null } = {}) =>
-  db.query(
-    `INSERT INTO permit_records (site_id, region_id, permit_type, status, valid_from, valid_to, stop_work, stop_lifted_date, hse_checks)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-    [site.id, site.region, type, o.status ?? 'Approved', o.from ?? null, o.to ?? null, o.stop ?? false, o.lifted ?? null, o.hse ? JSON.stringify(o.hse) : null],
-  );
+/** 3991: a permit is an approved permits_hse register record. */
+const permit = async (site: Site, type: string, o: { status?: string; from?: string | null; to?: string | null; stop?: boolean; lifted?: string | null; hse?: object | null } = {}) => {
+  const r = await regRow(db, 'permits_hse', site.id, site.region, {
+    permit_type: type, status: o.status ?? 'Approved', valid_from: o.from, valid_to: o.to, stop_work: o.stop ?? false, stop_lifted_date: o.lifted, hse_checks: o.hse });
+  return { rows: [{ id: r.id }] };
+};
 
 const gate = async (site: Site, code: string) =>
   (await q<{ status: string; gate_date: string | null; reasons: { kind: string; ref_code: string | null }[] }>(db, 'SELECT status, gate_date::text AS gate_date, reasons FROM gate_eval($1, $2)', [site.id, code]))[0]!;
@@ -69,15 +70,15 @@ describe('Q77: Commissioning Power Safe stays yes/no and gate G6 has no conditio
     const site = await newSite(db);
     const ms5 = await wd(db, -4);
     await makeTask(db, site, 'MS5', 'approved', { actualDate: ms5 });
+    const rd = (await q<{ id: string }>(db,
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, state, is_current, version_no, data, approved_at) VALUES (gen_random_uuid(), 'readiness_handover', $1, $2, 'approved', true, 1, '{}'::jsonb, now()) RETURNING id`, [site.id, site.region]))[0]!.id;
     for (const v of [false, null, true]) {
-      await db.query(
-        `INSERT INTO readiness_handover (site_id, region_id, commissioning_power_safe) VALUES ($1, $2, $3)
-         ON CONFLICT (site_id) DO UPDATE SET commissioning_power_safe = EXCLUDED.commissioning_power_safe`, [site.id, site.region, v]);
+      await db.query(`UPDATE register_records SET data = $2::jsonb WHERE id = $1`, [rd, JSON.stringify(v ? { commissioning_power_safe_date: ms5 } : {})]);
       expect(await gate(site, 'G6')).toMatchObject({ status: 'open', gate_date: ms5 });
     }
-    // the field is still a yes/no
-    const col = await q<{ data_type: string }>(db, `SELECT data_type FROM information_schema.columns WHERE table_name = 'readiness_handover' AND column_name = 'commissioning_power_safe'`);
-    expect(col[0]!.data_type).toBe('boolean');
+    // the yes/no is the presence of the Commissioning Power Safe Date on the approved register record (3991: the typed projection table is retired)
+    const col = await q<{ field_type: string }>(db, `SELECT field_type FROM register_fields WHERE register_key = 'readiness_handover' AND code = 'commissioning_power_safe_date'`);
+    expect(col[0]!.field_type).toBe('date');
   });
 });
 
@@ -94,7 +95,7 @@ describe('Q78: the PTW HSE checks are information only; stop work still holds th
       await permit(site, 'PTW - CW', { from: await wd(db, -7), to: await wd(db, 30), hse: { jsa_tra: 'Open', toolbox_talk: 'Open', work_at_height: 'Open' } });
       const g = await gate(site, 'G3');
       expect(g.status).toBe('open');                                          // every HSE check is still Open and the gate does not care
-      expect((await q<{ d: string }>(db, `SELECT permit_start(p)::text AS d FROM permit_records p WHERE site_id = $1 AND permit_type = 'PTW - CW'`, [site.id]))[0]!.d).toBe(await wd(db, -7));
+      expect((await q<{ d: string }>(db, `SELECT permit_start(r.data ->> 'status', NULLIF(r.data ->> 'valid_from', '')::date, r.data ->> 'permit_type', coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false), NULLIF(r.data ->> 'stop_lifted_date', '')::date)::text AS d FROM register_records r WHERE r.register_key = 'permits_hse' AND r.site_id = $1 AND r.data ->> 'permit_type' = 'PTW - CW'`, [site.id]))[0]!.d).toBe(await wd(db, -7));
     } finally {
       await db.query(`DELETE FROM settings WHERE key = 'calc.ptw_hse_check_keys'`);
     }
@@ -107,7 +108,7 @@ describe('Q78: the PTW HSE checks are information only; stop work still holds th
     const g = await gate(site, 'G3');
     expect(g.status).toBe('blocked');
     expect(g.reasons.map((r) => r.kind)).toContain('stop_work');
-    await db.query(`UPDATE permit_records SET stop_lifted_date = $2 WHERE site_id = $1 AND permit_type = 'PTW - CW'`, [site.id, await wd(db, -3)]);
+    await regPatch(db, 'permits_hse', site.id, { stop_lifted_date: await wd(db, -3) }, { permit_type: 'PTW - CW' });
     expect((await gate(site, 'G3')).status).toBe('open');
   });
 });
@@ -259,10 +260,10 @@ describe('Q81: a gate locks the tasks of the next stage until it opens', () => {
     expect(audit[0]!.after).toMatchObject({ gate: 'G3', open_tasks_kept_open: 2 });
     // refreshing again, or one more register change, does not repeat the alert
     await db.query('SELECT calc_refresh_site($1)', [f.site.id]);
-    await db.query(`UPDATE permit_records SET remark = 'seen' WHERE site_id = $1`, [f.site.id]);
+    await regPatch(db, 'permits_hse', f.site.id, { remark: 'seen' });
     expect((await alerts()).length).toBe(sent.length);
     // the stop work is lifted: the gate is open again and the tasks were never touched
-    await db.query(`UPDATE permit_records SET stop_lifted_date = $2 WHERE site_id = $1 AND stop_work`, [f.site.id, await wd(db, -1)]);
+    await regPatch(db, 'permits_hse', f.site.id, { stop_lifted_date: await wd(db, -1) }, { stop_work: true });
     expect((await gate(f.site, 'G3')).status).toBe('open');
     expect((await alerts()).length).toBe(sent.length);
   });
@@ -352,7 +353,7 @@ describe('Q84: the daily job applies due SLA versions and reminds the System Adm
   it('is off in the test configuration, and loadConfig defaults it on except in tests', () => {
     expect(jobs().enabled).toBe(false);
     expect(jobs().nextRun).toBeNull();
-    const env = { DATABASE_URL: 'postgresql://x', LOG_HMAC_KEY: 'a'.repeat(32), TOTP_ENC_KEY: 'b'.repeat(64), FILE_ENC_KEY: 'c'.repeat(64), PMIS_CONTEXT_KEY: 'd'.repeat(64) };
+    const env = { DATABASE_URL: 'postgresql://x', LOG_HMAC_KEY: 'a'.repeat(32), TOTP_ENC_KEY: 'b'.repeat(64), FILE_ENC_KEY: 'c'.repeat(64), SHAM_CONTEXT_KEY: 'd'.repeat(64) };
     expect(loadConfig({ ...env, NODE_ENV: 'production' }).jobsEnabled).toBe(true);
     expect(loadConfig({ ...env, NODE_ENV: 'test' }).jobsEnabled).toBe(false);
     expect(loadConfig({ ...env, NODE_ENV: 'production', JOBS_ENABLED: 'false' }).jobsEnabled).toBe(false);

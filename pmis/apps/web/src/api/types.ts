@@ -132,6 +132,10 @@ export type UiAsset = S['UiAsset'];
 export type UiPublicIdentity = S['UiPublicIdentity'];
 export type DashboardFinanceReaders = S['DashboardFinanceReaders'];
 export type UiBrand = S['UiBrand'];
+export type FieldForms = S['FieldForms'];
+export type FieldFormKind = S['FieldFormKind'];
+export type FieldFormField = S['FieldFormField'];
+export type FieldFormSubmission = S['FieldFormSubmission'];
 export type CapacityPlanSettings = S['CapacityPlanSettings'];
 export type CapacityPlan = S['CapacityPlan'];
 export type CapacityCell = S['CapacityCell'];
@@ -184,6 +188,8 @@ export type NotificationPolicyInput = S['NotificationPolicyInput'];
 export type NotificationPolicyRow = S['NotificationPolicyRow'];
 export type NotificationThresholds = S['NotificationThresholds'];
 export type NotificationTypeDef = S['NotificationTypeDef'];
+export type LogLegalHold = S['LogLegalHold'];
+export type LogLegalHoldInput = S['LogLegalHoldInput'];
 export type LogRetention = S['LogRetention'];
 export type LogRetentionInput = S['LogRetentionInput'];
 export type SecurityEvent = S['SecurityEvent'];
@@ -229,7 +235,88 @@ export type DepartmentRef = S['DepartmentRef'];
 export type MessageContacts = S['MessageContacts'];
 export type MessageThreadSummary = S['MessageThreadSummary'];
 export type MessageItem = S['MessageItem'];
+export type MessageReactionSummary = S['MessageReactionSummary'];
+export type MessagingReactions = S['MessagingReactions'];
+export type MessagingReactionsState = S['MessagingReactionsState'];
 export type MessageThread = S['MessageThread'];
+export type MessageAttachment = S['MessageAttachment'];
+export type MessageLink = S['MessageLink'];
+export type MessageLinkInput = S['MessageLinkInput'];
+export type MessageRead = S['MessageRead'];
+export type MessageSearchHit = S['MessageSearchHit'];
+export type MessageSearchPage = S['MessageSearchPage'];
+export type ConnectSearch = S['ConnectSearch'];
+export type ConnectSearchState = S['ConnectSearchState'];
+export type ConnectPins = S['ConnectPins'];
+/** 8082: hand-typed until the next schema regen (the contract is the source: ConnectAdvanced). */
+export interface ConnectAdvanced {
+  enabled?: boolean; moderation_enabled?: boolean; moderation_categories?: string[];
+  moderation_auto_hide_threshold?: number; moderation_hide_reporter_from_author?: boolean;
+  ediscovery_enabled?: boolean; ediscovery_max_messages?: number; ediscovery_include_attachments?: boolean;
+  ediscovery_include_edit_history?: boolean; ediscovery_require_reason?: boolean;
+  dlp_enabled?: boolean; dlp_action?: 'block' | 'warn' | 'quarantine'; dlp_keywords?: string[];
+  dlp_blocked_extensions?: string[]; dlp_blocked_hashes?: string[]; dlp_max_attachment_mb?: number;
+  dlp_scan_attachments?: boolean; meeting_artifacts_enabled?: boolean; recording_enabled?: boolean;
+  transcription_enabled?: boolean; meeting_notes_enabled?: boolean; action_items_enabled?: boolean;
+  artifact_retention_days?: number; transcription_languages?: string[]; require_participant_consent?: boolean;
+  project_channels_enabled?: boolean; project_channel_auto_create?: boolean;
+  project_channel_name_template?: string; project_channel_welcome?: string;
+  contextual_enabled?: boolean; contextual_kinds?: string[]; meeting_to_action_enabled?: boolean;
+  action_default_due_days?: number; action_require_owner?: boolean; analytics_enabled?: boolean;
+  analytics_min_group_size?: number; analytics_max_days?: number; edit_history_enabled?: boolean;
+  edit_history_show_bodies_to?: 'participants' | 'author_admin'; edit_history_max_versions?: number;
+  moderation_suspend_days?: number; moderation_appeal_window_days?: number;
+  dlp_pattern_ids?: boolean; dlp_pattern_keys?: boolean; dlp_pattern_phones?: boolean;
+  meeting_summary_enabled?: boolean; project_channel_archive_on_close?: boolean;
+  project_channel_sync_members?: boolean; analytics_unanswered_hours?: number;
+  analytics_inactive_days?: number; edit_history_retention_days?: number;
+  e2e_enabled?: boolean; e2e_allowed_kinds?: string[]; e2e_require_for_external?: boolean;
+  e2e_metadata_only_export?: boolean; e2e_allow_moderation_metadata?: boolean;
+}
+export type ConnectAdvancedState = ConnectAdvanced & {
+  updated_at: string | null; updated_by: { display_name: string } | null; version: number; can_edit: boolean;
+};
+export type ConnectPinsState = S['ConnectPinsState'];
+export type ConnectChannelThreads = S['ConnectChannelThreads'];
+export type PresenceRef = S['PresenceRef'];
+export type ConnectLinkPreviews = S['ConnectLinkPreviews'];
+export type ConnectLinkPreviewsState = S['ConnectLinkPreviewsState'];
+export type LinkPreview = S['LinkPreview'];
+export type ConnectDrafts = S['ConnectDrafts'];
+export type ConnectDraftsState = S['ConnectDraftsState'];
+export type MessageDraft = S['MessageDraft'];
+export type MessageDraftMark = S['MessageDraftMark'];
+export type ConnectExternalChannels = S['ConnectExternalChannels'];
+export type ConnectExternalChannelsState = S['ConnectExternalChannelsState'];
+
+/** The Ask assistant surface (8080): the guarded setting, a conversation summary, a cited message and the door results. */
+export type ConnectAsk = S['ConnectAsk'];
+export type ConnectAskState = S['ConnectAskState'];
+export type AskCitation = S['AskCitation'];
+export type AskMessage = S['AskMessage'];
+export type AskThreadSummary = S['AskThreadSummary'];
+export type AskQuestionResult = S['AskQuestionResult'];
+export type AskShareResult = S['AskShareResult'];
+export type ExternalChannelGuests = S['ExternalChannelGuests'];
+export type ExternalAcceptResult = S['ExternalAcceptResult'];
+export type ExternalReceiveResult = S['ExternalReceiveResult'];
+export type ConnectPresence = S['ConnectPresence'];
+export type ConnectPresenceState = S['ConnectPresenceState'];
+export type ConnectChannelThreadsState = S['ConnectChannelThreadsState'];
+export type ChannelThreadMark = S['ChannelThreadMark'];
+export type ChannelThreadRoot = S['ChannelThreadRoot'];
+export type ChannelThreadRootList = S['ChannelThreadRootList'];
+export type MessagingFeatures = S['MessagingFeatures'];
+export type MessagingFeaturesState = S['MessagingFeaturesState'];
+export type ChannelFeatures = S['ChannelFeatures'];
+export type ChannelFeaturesState = S['ChannelFeaturesState'];
+export type Meeting = S['Meeting'];
+export type MeetingSummary = S['MeetingSummary'];
+export type MeetingParticipant = S['MeetingParticipant'];
+export type MeetingDecision = S['MeetingDecision'];
+export type MeetingFeatures = S['MeetingFeatures'];
+export type MeetingFeaturesState = S['MeetingFeaturesState'];
+export type PresenceEntry = S['PresenceEntry'];
 export type AnnouncementAudience = S['AnnouncementAudience'];
 export type AnnouncementInput = S['AnnouncementInput'];
 export type AnnouncementSummary = S['AnnouncementSummary'];
@@ -284,7 +371,7 @@ export type ImportBatchOutcome = S['ImportBatchOutcome'];
 /** A batch answered by a send or a decision carries what the call did. */
 export type ImportBatchResult = ImportBatch & { outcome?: ImportBatchOutcome };
 export type UploadWarning = S['UploadWarning'];
-/** The answer of an upload: a TPL-MASTER file answers the first batch plus every batch of the file (`parts`) and what GSDN Workspace ignored or skipped (`warnings`). */
+/** The answer of an upload: a TPL-MASTER file answers the first batch plus every batch of the file (`parts`) and what Sham PMIS ignored or skipped (`warnings`). */
 export type UploadedBatch = ImportBatch & { parts?: ImportBatch[]; warnings?: UploadWarning[] };
 /** The path of the review screen of a batch: a stream batch has no register. */
 /** The page of a batch. 0.15.3: an upload still being checked that has no register (a TPL-MASTER file) opens under Templates. */
@@ -304,6 +391,12 @@ export type AlertRule = S['AlertRule'];
 export type AlertRuleInput = S['AlertRuleInput'];
 export type AlertRuleSaved = S['AlertRuleSaved'];
 export type AlertRulesResponse = S['AlertRulesResponse'];
+export type AutomationFlow = S['AutomationFlow'];
+export type AutomationFlowInput = S['AutomationFlowInput'];
+export type AutomationFlowSaved = S['AutomationFlowSaved'];
+export type AutomationFlowsResponse = S['AutomationFlowsResponse'];
+export type AutomationFlowPreview = S['AutomationFlowPreview'];
+export type AutomationFlowLog = S['AutomationFlowLog'];
 export type AlertRuleRun = { id: number; rule_id: string; rule_code: string; kind: string; run_at: string; fired: number };
 export type AlertRuleTemplate = AlertRulesResponse['catalogue']['templates'][number];
 
@@ -313,6 +406,46 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+
+/** 0.15.1661 (migration 1661): the AI configuration of Settings > AI. access off by default (no read, no write); the keys are never returned. */
+export type AiProviderKind = 'local' | 'external';
+export interface AiProviderCfg {
+  endpoint_url: string;
+  models: string[];
+  default_model: string;
+  timeout_ms: number;
+}
+export interface AiConfig {
+  access: 'off' | 'read' | 'read_write';
+  provider: AiProviderKind;
+  providers: { local: AiProviderCfg; external: AiProviderCfg };
+  external_allowed: boolean;
+  fallback: boolean;
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean };
+  per_user_daily: number;
+  global_daily: number;
+  keep_text: boolean;
+  redact: string[];
+  retention_days: number;
+}
+export interface AiState extends AiConfig {
+  enabled: boolean;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number;
+  can_edit: boolean;
+  has_key: { local: boolean; external: boolean };
+  usage: { today: number; mine_today: number };
+}
+export interface AiCallRow {
+  id: string; feature: string; provider: AiProviderKind; model: string; status: string; error_code: string | null;
+  request_bytes: number; response_bytes: number; created_at: string; finished_at: string | null;
+  user: { id: string; display_name: string; employee_id: string | null } | null;
+  prompt_text: string | null; response_text: string | null;
+}
+export type EmailInSettings = S['EmailInSettings'];
+export type EmailInDrafts = S['EmailInDrafts'];
+export type EmailInDraft = EmailInDrafts['items'][number];
 export type WarehouseLots = S['WarehouseLots'];
 export type LotLevel = S['LotLevel'];
 export type StockMovementLot = S['StockMovementLot'];

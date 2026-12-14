@@ -11,6 +11,7 @@ import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
 import { quickCreateItems, recordClaimOps, siteContext } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
+import { loadShortcutPrefs, saveShortcutPrefs, validShortcutKey, type ShortcutPrefs } from '@/lib/shortcuts';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -102,6 +103,8 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const meId = useSession().data?.user?.id;
   const listId = useId();
   const [q, setQ] = useState('');
+  const [shortcutPrefs, setShortcutPrefs] = useState<ShortcutPrefs>(() => loadShortcutPrefs());
+  const [shortcutError, setShortcutError] = useState(false);
   const [active, setActive] = useState(0);
   const term = q.trim();
   const ids = siteIdTokens(term);
@@ -169,7 +172,14 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
     const claimOps = recordClaimOps(record, meId);
     if (claimOps.includes('claim')) actions.push({ testid: 'palette-claim', run: () => doClaim('claim'), content: t('drawer.claim'), icon: 'holder', badge: t('palette.type_action') });
     if (claimOps.includes('release')) actions.push({ testid: 'palette-release', run: () => doClaim('release'), content: t('drawer.release'), icon: 'holder', badge: t('palette.type_action') });
-    const shown = actions.filter((o) => (typeof o.content === 'string' ? o.content : '').toLowerCase().includes(term.toLowerCase()));
+    if (term.length >= 2) actions.push({
+      testid: 'palette-ask-about',
+      run: () => { window.dispatchEvent(new CustomEvent('sham:ask-open', { detail: { question: term } })); finish(); },
+      content: t('palette.ask_about', { q: term }),
+      icon: 'link',
+      badge: t('palette.type_action'),
+    });
+    const shown = actions.filter((o) => o.testid === 'palette-ask-about' || (typeof o.content === 'string' ? o.content : '').toLowerCase().includes(term.toLowerCase()));
     if (shown.length > 0) sections.push({ key: 'actions', heading: t('palette.actions'), options: shown });
     const groups = term.length >= 2 ? (search.data?.groups ?? []) : [];
     for (const type of SEARCH_GROUP_ORDER) {
@@ -207,7 +217,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim/60" />
-        <Dialog.Content data-testid="palette" className="card fixed inset-x-3 top-4 z-50 mx-auto box-border max-h-[calc(100dvh-2rem)] w-auto max-w-[560px] overflow-x-hidden overflow-y-auto p-3 sm:top-24 sm:max-h-[70vh]" style={{ maxWidth: 'min(560px, calc(100vw - 1.5rem))' }}>
+        <Dialog.Content data-testid="palette" className="card fixed inset-x-0 top-24 z-50 mx-auto max-h-[70vh] w-[min(560px,92vw)] overflow-y-auto p-3 pop">
           <Dialog.Title className="sr-only">{t('palette.title')}</Dialog.Title>
           <Dialog.Description className="sr-only">{t('palette.placeholder')}</Dialog.Description>
           <div className="flex items-center gap-2">
@@ -262,6 +272,22 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
             <span><kbd className="chip">↵</kbd> {t('palette.key_open')}</span>
             <span><kbd className="chip">Esc</kbd> {t('palette.key_close')}</span>
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2 text-xs text-mute" data-testid="palette-shortcut-settings">
+            <label className="flex items-center gap-1">
+              <input type="checkbox" data-testid="palette-shortcuts-enabled" checked={shortcutPrefs.enabled}
+                onChange={(e) => { const p = { ...shortcutPrefs, enabled: e.target.checked }; setShortcutPrefs(p); saveShortcutPrefs(p); }} />
+              {t('palette.shortcuts_enabled')}
+            </label>
+            <label className="flex items-center gap-1">{t('palette.shortcut_palette')}
+              <input className="input w-10 px-1 py-0 text-center" data-testid="palette-shortcut-palette-key" maxLength={1} value={shortcutPrefs.paletteKey} dir="ltr"
+                onChange={(e) => { const k = e.target.value.toLowerCase(); if (!validShortcutKey(k)) { setShortcutError(true); return; } setShortcutError(false); const p = { ...shortcutPrefs, paletteKey: k }; setShortcutPrefs(p); saveShortcutPrefs(p); }} />
+            </label>
+            <label className="flex items-center gap-1">{t('palette.shortcut_ask')}
+              <input className="input w-10 px-1 py-0 text-center" data-testid="palette-shortcut-ask-key" maxLength={1} value={shortcutPrefs.askKey} dir="ltr"
+                onChange={(e) => { const k = e.target.value.toLowerCase(); if (!validShortcutKey(k)) { setShortcutError(true); return; } setShortcutError(false); const p = { ...shortcutPrefs, askKey: k }; setShortcutPrefs(p); saveShortcutPrefs(p); }} />
+            </label>
+            {shortcutError && <span role="alert" className="text-lateInk" data-testid="palette-shortcut-error">{t('palette.shortcut_invalid')}</span>}
+          </div>
           {!loading && flat.length === 0 && term.length > 0 && <p className="p-2 text-mute">{t('palette.empty')}</p>}
         </Dialog.Content>
       </Dialog.Portal>

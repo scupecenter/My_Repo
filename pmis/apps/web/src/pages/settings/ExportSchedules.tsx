@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { useExportParts } from '@/api/admin';
 import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSaveExportSchedule, useSetExportUnattended, type ExportScheduleInput } from '@/api/exportSchedules';
 import { errText } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
+import { QueryError, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false };
 
@@ -42,6 +43,8 @@ export function ExportSchedulesScreen() {
       <h2 className="font-bold">{t('exportSchedules.title')}</h2>
       <p className="rounded bg-waitBg p-2 text-sm text-waitInk" data-testid="es-note">{t('exportSchedules.note')}</p>
       <div className="space-y-1 rounded border border-line p-3 text-sm" data-testid="es-switch">
+        {sw.isError && <QueryError error={sw.error} onRetry={() => void sw.refetch()} testid="es-switch-state-error" />}
+        {!sw.isError && <>
         <div className="font-semibold">{t('exportSchedules.switch_title')}: <span data-testid="es-switch-state">{sw.data?.enabled ? t('exportSchedules.switch_on') : t('exportSchedules.switch_off')}</span></div>
         <p className="text-mute">{t('exportSchedules.switch_note')}</p>
         {sw.data?.can_edit && (
@@ -54,6 +57,7 @@ export function ExportSchedulesScreen() {
             {setSw.error && <span className="text-bad" data-testid="es-switch-error">{errText(setSw.error, t)}</span>}
           </div>
         )}
+        </>}
       </div>
       {q.data.length === 0 ? <p className="text-sm text-mute" data-testid="es-none">{t('exportSchedules.none')}</p> : (
         <table className="w-full text-sm" data-testid="es-table">
@@ -93,7 +97,7 @@ export function ExportSchedulesScreen() {
           {f.spec?.pack === 'weekly' && (
             <label className="flex items-center gap-2" title={t('exportSchedules.pack_format_hint')}>{t('exportSchedules.pack_format')}
               <select className="input" value={f.spec.format ?? 'xlsx'} data-testid="es-pack-format" onChange={(e) => setF({ ...f, spec: { pack: 'weekly', format: e.target.value === 'pdf' ? 'pdf' : 'xlsx' } })}>
-                <option value="xlsx">Excel (xlsx)</option><option value="pdf">PDF</option>
+                <option value="xlsx">Spreadsheet (xlsx)</option><option value="pdf">PDF</option>
               </select>
             </label>
           )}
@@ -106,9 +110,9 @@ export function ExportSchedulesScreen() {
               ))}
             </div>
           </fieldset>}
-          <label className="flex items-center gap-2"><input type="checkbox" checked={f.enabled !== false} onChange={(e) => setF({ ...f, enabled: e.target.checked })} data-testid="es-enabled" />{t('exportSchedules.enabled')}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={f.mail === true} onChange={(e) => setF({ ...f, mail: e.target.checked })} data-testid="es-mail" />{t('exportSchedules.mail')}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={f.unattended === true} onChange={(e) => setF({ ...f, unattended: e.target.checked })} data-testid="es-unattended" />{t('exportSchedules.unattended')}</label>
+          <Switch label={t('exportSchedules.enabled')} checked={f.enabled !== false} onChange={(e) => setF({ ...f, enabled: e.target.checked })} data-testid="es-enabled" />
+          <Switch label={t('exportSchedules.mail')} checked={f.mail === true} onChange={(e) => setF({ ...f, mail: e.target.checked })} data-testid="es-mail" />
+          <Switch label={t('exportSchedules.unattended')} checked={f.unattended === true} onChange={(e) => setF({ ...f, unattended: e.target.checked })} data-testid="es-unattended" />
           {f.unattended && !sw.data?.enabled && <p className="text-warn" data-testid="es-unattended-off">{t('exportSchedules.unattended_off')}</p>}
           {save.error && <p className="text-bad" data-testid="es-save-error">{errText(save.error, t)}</p>}
           <div className="flex gap-2">
