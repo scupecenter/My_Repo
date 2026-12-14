@@ -16222,7 +16222,13 @@
     "c_bytes": "Bytes out/in"
   },
   "ai": {
-    "record": { "button": "What AI may read", "title": "Record as AI reads it", "close": "Close", "loading": "Reading…", "denied": "AI may not read this record." },
+    "record": {
+      "button": "What AI may read",
+      "title": "Record as AI reads it",
+      "close": "Close",
+      "loading": "Reading…",
+      "denied": "AI may not read this record."
+    },
     "title": "AI",
     "off": "AI is off. An admin turns it on in Settings > AI; until then this screen runs nothing.",
     "tab": {
@@ -16558,5 +16564,38 @@
   "ask.chat_private_note": "Private to you. Nothing is posted to this chat unless you share it.",
   "ask.share_confirm": "Confirm share",
   "ask.share_confirm_note": "This exact answer, with its citations, will be posted to this chat:",
-  "ask.chat_hint": "Private Ask in this chat - or type /ask <question> in the reply box."
+  "ask.chat_hint": "Private Ask in this chat - or type /ask <question> in the reply box.",
+  "ai48": {
+    "loading": "Loading…",
+    "scope": "Your scope",
+    "regions": "Regions",
+    "all_regions": "all",
+    "items": "Items",
+    "out_of_scope": "Out of scope",
+    "settings": "Stored hierarchical settings",
+    "settings_layers": "Layers",
+    "layer": "Layer",
+    "scope_id": "Scope id (project/role)",
+    "settings_value": "Settings value",
+    "reason": "Reason",
+    "save_settings": "Save settings",
+    "rollback_version": "Rollback to version",
+    "rollback": "Rollback",
+    "export": "Export",
+    "saved": "Settings saved.",
+    "operation": "Operation",
+    "run": "Run",
+    "records": "Records",
+    "new_record_title": "New record title",
+    "create_record": "Create record",
+    "due": "Due",
+    "diff": "Diff / payload",
+    "mobile_panel": "Connect Mobile AI",
+    "online": "Online",
+    "offline": "Offline",
+    "queued": "Queued drafts",
+    "draft_body": "Draft body",
+    "queue_offline": "Queue offline draft",
+    "sync_now": "Sync now"
+  }
 }
