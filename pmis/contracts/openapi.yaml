@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.11990
+  version: 0.15.12223
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.11990 (2026-12-14, migration 11990, mirror `db/sql/11990_quality_ncr_capa.sql`): quality failure, NCR and CAPA effectiveness wired into the existing Quality register (record types qc/itp/snag/ncr; no parallel register or engine, PLC-022/078/132). Re-inspection of a failed approved QC/ITP record (`POST /registers/quality/records/{record_id}/reinspect`, 201, one open follow-up per failure event, 409 while pending or after a passed re-inspection) and bulk submit/approve/return through the per-record doors. New `POST /registers/quality/records/{record_id}/ncr` (201): the ONE non-conformance of a failed inspection (`<code>-NCR`, `linked_record` = failed code, `failure_event_key` idempotency key, severity/SLA due date/contractor carried; a repeat call answers the existing NCR). Root cause, corrective/preventive action, owner, evidence and effectiveness live on the NCR record (new Quality fields). New `POST /registers/quality/records/{record_id}/capa-close`: closure needs named evidence, a passed approved retest, an effectiveness check whose due date arrived and a reviewer independent of owner and raiser; a notification or an Ask answer never closes an NCR. A critical open NCR blocks acceptance/readiness approval for its site (409). Settings `ui.features.quality_capa` (`UiQualityCapa`: enabled, ncr_severities, sla_days, critical_blocks_acceptance, independent_reviewer, effectiveness_days, recheck_required). `RegisterRecord.allowed_actions` gains `reinspect`, `raise_ncr`, `close_capa`. Register transitions keep notifying holders; the same records read in reports, AI record reading and mobile through the register doors.
@@ -29723,6 +29723,67 @@ paths:
         '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/initiation-ai-drafts:
+    post:
+      tags: [registers]
+      operationId: createInitiationQualityDraft
+      summary: Save a governed initiation quality AI draft (INIT-AI, 12223)
+      description: 'Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The saved draft with its lifecycle status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [registers]
+      operationId: listInitiationQualityDrafts
+      summary: List saved initiation quality AI drafts (12223)
+      parameters:
+      - {name: initiation_card_ref, in: query, required: false, schema: {type: string}}
+      - {name: status, in: query, required: false, schema: {type: string, enum: [draft, in_review, approved, rejected, undone]}}
+      responses:
+        '200': {description: Drafts visible to the caller (own, or review/approve scope)., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /registers/quality/initiation-ai-drafts/{id}:
+    get:
+      tags: [registers]
+      operationId: getInitiationQualityDraft
+      summary: One saved initiation quality AI draft (12223)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The draft., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /registers/quality/initiation-ai-drafts/{id}/transition:
+    post:
+      tags: [registers]
+      operationId: transitionInitiationQualityDraft
+      summary: Review, approve, reject or undo an initiation quality AI draft (12223)
+      description: 'Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [submit_review, approve, reject, undo]}
+                current_version: {type: integer, minimum: 0}
+                reason: {type: string, maxLength: 1000}
+      responses:
+        '200': {description: The draft after the transition, with triggers., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/quality/roles:
     post:
@@ -61808,6 +61869,7 @@ components:
         overdue_escalation_days: { type: integer, minimum: 0, maximum: 3650, description: CAPA overdue days before escalation (default 7). }
         recurrence_escalation_count: { type: integer, minimum: 1, maximum: 100, description: Repeat NCR count that escalates severity/CAPA (default 3). }
         ai_draft_enabled: { type: boolean, description: 'Governed initiation quality AI drafts (default false; draft only, AI never closes or accepts).' }
+        initiation: { type: object, additionalProperties: true, description: 'Stored initiation Quality settings (12223): enabled, plan_required, min_acceptance_criteria, min_qc_checkpoints, require_measurable_criteria, require_independent_effectiveness_reviewer, ai_draft_enabled, notify_on_blocked.' }
     UiContractLifecycle:
       type: object
       description: '0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice.'

@@ -189,6 +189,28 @@ export class RegistersController {
     return this.registers.initiationQualityAiDraft(auth, (body ?? {}) as Record<string, unknown>);
   }
 
+  @Post('quality/initiation-ai-drafts')
+  @HttpCode(200)
+  initiationQualityDraftCreate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.registers.initiationQualityDraftCreate(auth, (body ?? {}) as Record<string, unknown>);
+  }
+
+  @Get('quality/initiation-ai-drafts')
+  initiationQualityDraftList(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.registers.initiationQualityDraftList(auth, q);
+  }
+
+  @Get('quality/initiation-ai-drafts/:id')
+  initiationQualityDraftGet(@Param('id') id: string) {
+    return this.registers.initiationQualityDraftGet(id);
+  }
+
+  @Post('quality/initiation-ai-drafts/:id/transition')
+  @HttpCode(200)
+  initiationQualityDraftTransition(@Param('id') id: string, @Body() body: unknown) {
+    return this.registers.initiationQualityDraftTransition(id, (body ?? {}) as Record<string, unknown>);
+  }
+
   @Post('quality/roles')
   @HttpCode(200)
   initiationQualityRoles(@Body() body: unknown) {

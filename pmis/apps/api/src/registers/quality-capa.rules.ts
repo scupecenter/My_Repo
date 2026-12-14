@@ -97,6 +97,14 @@ export interface QualityCapaSettings {
   overdue_escalation_days: number;
   recurrence_escalation_count: number;
   ai_draft_enabled: boolean;
+  /** Stored initiation Quality/Acceptance settings (12223). */
+  initiation: {
+    enabled: boolean; plan_required: boolean;
+    min_acceptance_criteria: number; min_qc_checkpoints: number;
+    require_measurable_criteria: boolean;
+    require_independent_effectiveness_reviewer: boolean;
+    ai_draft_enabled: boolean; notify_on_blocked: boolean;
+  };
 }
 export const QUALITY_CAPA_SEED: QualityCapaSettings = {
   enabled: true,
@@ -109,6 +117,12 @@ export const QUALITY_CAPA_SEED: QualityCapaSettings = {
   overdue_escalation_days: 7,
   recurrence_escalation_count: 3,
   ai_draft_enabled: false,
+  initiation: {
+    enabled: true, plan_required: true, min_acceptance_criteria: 1,
+    min_qc_checkpoints: 1, require_measurable_criteria: true,
+    require_independent_effectiveness_reviewer: true,
+    ai_draft_enabled: false, notify_on_blocked: true,
+  },
 };
 export function qualityCapaSettings(section: unknown): QualityCapaSettings {
   const o = section && typeof section === "object" && !Array.isArray(section) ? (section as Record<string, unknown>) : {};
@@ -130,6 +144,22 @@ export function qualityCapaSettings(section: unknown): QualityCapaSettings {
     overdue_escalation_days: days(o.overdue_escalation_days, QUALITY_CAPA_SEED.overdue_escalation_days),
     recurrence_escalation_count: Math.min(100, Math.max(1, days(o.recurrence_escalation_count, QUALITY_CAPA_SEED.recurrence_escalation_count))),
     ai_draft_enabled: bool("ai_draft_enabled"),
+    initiation: (() => {
+      const s = o.initiation && typeof o.initiation === "object" && !Array.isArray(o.initiation)
+        ? (o.initiation as Record<string, unknown>) : {};
+      const seed = QUALITY_CAPA_SEED.initiation;
+      const b = (k: keyof typeof seed) => (typeof s[k] === "boolean" ? (s[k] as boolean) : (seed[k] as boolean));
+      const n = (k: "min_acceptance_criteria" | "min_qc_checkpoints") =>
+        (typeof s[k] === "number" && Number.isFinite(s[k]) ? Math.min(200, Math.max(0, Math.round(s[k] as number))) : seed[k]);
+      return {
+        enabled: b("enabled"), plan_required: b("plan_required"),
+        min_acceptance_criteria: n("min_acceptance_criteria"),
+        min_qc_checkpoints: n("min_qc_checkpoints"),
+        require_measurable_criteria: b("require_measurable_criteria"),
+        require_independent_effectiveness_reviewer: b("require_independent_effectiveness_reviewer"),
+        ai_draft_enabled: b("ai_draft_enabled"), notify_on_blocked: b("notify_on_blocked"),
+      };
+    })(),
   };
 }
 

@@ -4,6 +4,7 @@ import {
   buildInitiationQualityAiDraft, transitionInitiationQualityAiDraft, validateInitiationQualitySettings,
   type InitiationQualityPlan,
 } from "../src/registers/initiation-quality.rules";
+import { qualityCapaSettings } from "../src/registers/quality-capa.rules";
 
 const plan: InitiationQualityPlan = {
   project_ref: "P1", initiation_card_ref: "INIT-1", plc_stage_ref: "initiation", plc_gate_ref: "gate-0",
@@ -86,5 +87,15 @@ describe("role authority 318-320 + NCR report/acceptance (PMI-02/INIT-05)", () =
       blocking_ncr_codes: ["QC-1-NCR"], open_condition_keys: ["c1"] }).may_accept).toBe(false);
     expect(initiationAcceptanceGate({ criteria: [{ ref: "AC1", measure: "VSWR<=1.5", evidence_ref: "sweep-1" }],
       blocking_ncr_codes: [], open_condition_keys: [] }).may_accept).toBe(true);
+  });
+});
+
+describe("persisted initiation quality settings (12223)", () => {
+  it("quality_capa carries the initiation object with AI drafts off by default", () => {
+    const capa = qualityCapaSettings(undefined);
+    expect(capa.initiation.enabled).toBe(true);
+    expect(capa.initiation.ai_draft_enabled).toBe(false);
+    expect(qualityCapaSettings({ initiation: { ai_draft_enabled: true, min_qc_checkpoints: 3 } })
+      .initiation).toMatchObject({ ai_draft_enabled: true, min_qc_checkpoints: 3 });
   });
 });

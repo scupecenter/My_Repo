@@ -1284,7 +1284,8 @@ export class RegistersService {
     void auth;
     const capa = await this.qualityCapa();
     try {
-      const verdict = assessInitiationQualityPlan(body.plan as InitiationQualityPlan, body.settings as never, capa);
+      const verdict = assessInitiationQualityPlan(body.plan as InitiationQualityPlan,
+        { ...capa.initiation, ...(body.settings as object ?? {}) } as never, capa);
       const roles = assessInitiationQualityRoleHolders((body.role_holders as never) ?? {});
       const gate = body.acceptance ? initiationAcceptanceGate(body.acceptance as never) : null;
       const problemsList = [...verdict.problems, ...roles.problems, ...(gate?.problems ?? [])];
@@ -1293,7 +1294,7 @@ export class RegistersService {
         dashboard_row: { ...verdict.dashboard_row, ready: problemsList.length === 0 },
         triggers: verdict.triggers, acceptance_gate: gate,
         permissions: INITIATION_QUALITY_PERMISSIONS,
-        settings: effectiveInitiationQualitySettings(body.settings ?? {}),
+        settings: effectiveInitiationQualitySettings({ ...capa.initiation, ...(body.settings as object ?? {}) }),
         quality_capa_settings: capa, caller_scope: { regions: regions ?? 'all' } };
     } catch (e) {
       throw problems.validation([{ path: '/plan', code: 'invalid', message: e instanceof Error ? e.message : 'Initiation assessment refused.' }]);
@@ -1332,7 +1333,7 @@ export class RegistersService {
     const capa = await this.qualityCapa();
     try {
       const draft = buildInitiationQualityAiDraft({ ...body, proposed_by: auth.user.id,
-        settings: { ai_draft_enabled: capa.ai_draft_enabled === true } } as never);
+        settings: { ai_draft_enabled: capa.ai_draft_enabled === true || capa.initiation.ai_draft_enabled } } as never);
       return { preview_only: true, writes: false, draft,
         review_roles: ['quality', 'senior_user', 'senior_supplier', 'assurance'],
         approve_roles: ['executive_sponsor', 'steering_board', 'senior_user', 'acceptance'],
@@ -1341,6 +1342,40 @@ export class RegistersService {
     } catch (e) {
       throw problems.validation([{ path: '/draft', code: 'invalid', message: e instanceof Error ? e.message : 'AI draft refused.' }]);
     }
+  }
+
+  /** INIT-AI persisted (12223): save in the one initiation draft store. */
+  async initiationQualityDraftCreate(auth: AuthContext, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const preview = await this.initiationQualityAiDraft(auth, body) as { draft: Record<string, unknown> };
+    const payload = { ...preview.draft, surface_link: '/registers/quality' };
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT initiation_draft_save('quality', ${JSON.stringify(payload)}::jsonb) AS j`);
+    return { preview_only: false, writes: true, draft: rows[0]!.j,
+      permissions: INITIATION_QUALITY_PERMISSIONS, caller_scope: { user_id: auth.user.id } };
+  }
+  async initiationQualityDraftList(auth: AuthContext, q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const regions = await this.access.regions('quality', 'view');
+    if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for initiation drafts.');
+    void auth;
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT initiation_draft_list('quality',
+        ${typeof q.initiation_card_ref === 'string' ? q.initiation_card_ref : null}::text,
+        ${typeof q.status === 'string' ? q.status : null}::text) AS j`);
+    return rows[0]!.j;
+  }
+  async initiationQualityDraftGet(id: string): Promise<Record<string, unknown>> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT initiation_draft_get(${id}::uuid) AS j`);
+    return rows[0]!.j;
+  }
+  async initiationQualityDraftTransition(id: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT initiation_draft_transition(${id}::uuid, ${String(body.action ?? '')}::text,
+        ${typeof body.current_version === 'number' ? body.current_version : null}::int,
+        ${typeof body.reason === 'string' ? body.reason : null}::text) AS j`);
+    return rows[0]!.j;
   }
 
   async initiationQualityRoles(body: Record<string, unknown>): Promise<Record<string, unknown>> {
