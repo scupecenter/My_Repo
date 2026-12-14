@@ -888,7 +888,9 @@ BEGIN
       v_cov := CASE WHEN (v_pf ->> 'measured_count')::int > 0 THEN round((v_pf ->> 'planned_count')::numeric / (v_pf ->> 'measured_count')::numeric, 6) ELSE NULL END;
     END IF;
   END IF;
-  IF coalesce(v_den, 0) = 0 THEN v_val := NULL; v_cov := NULL; END IF;
+  -- A direct count of an empty scope is a truthful 0 (coverage stays NULL);
+  -- only a weighted ratio is unavailable when its denominator is 0.
+  IF coalesce(v_den, 0) = 0 THEN v_cov := NULL; IF v_kind <> 'direct' THEN v_val := NULL; END IF; END IF;
   RETURN jsonb_build_object('key', p_key, 'kind', v_kind, 'value', v_val, 'numerator', v_num, 'denominator', v_den,
     'coverage_ratio', v_cov, 'formula', v_entry ->> 'formula', 'inputs', v_entry -> 'inputs', 'unit', v_entry ->> 'unit',
     'as_of', v_as_of, 'drill_count', v_drill);
