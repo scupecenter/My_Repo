@@ -1,0 +1,565 @@
+/**
+ * Project Life Cycle (PLC) finance tolerance rules — carrier #3914.
+ *
+ * #3914 owns baseline, cost matching and earned value (migrations
+ * 9680-9686, 9923). PLC (#3916) owns the life-cycle template/version and
+ * the per-project copy; this module is the finance contract PLC consumes
+ * from #3914, never a second finance engine: variance numbers come from
+ * evmAnalysis/varianceBreach in pmo-evm.rules.ts, and earned value stays
+ * behind its validity gate (approved baseline + cost match) exactly as
+ * docs/specs/pmo-bundle-j3-baseline-measurement.md states.
+ *
+ * Binding rules (Instinct notes, 2026-12-14):
+ * - tolerance caps are narrowest-wins across levels, absolute and
+ *   relative, whichever bites first; a locked higher cap is never
+ *   loosened by a lower level (PLC-069);
+ * - inside tolerance the project manager manages and reports; a forecast
+ *   breach escalates BEFORE commitment; an actual breach stops anything
+ *   that would increase it until a decision (PLC-070, PLC-T39); silence
+ *   and timeout are never approval;
+ * - splitting requests to slip under a cap is detected cumulatively;
+ *   a baseline variance opens a decision and never rewrites the
+ *   baseline (PLC-071, PLC-T40);
+ * - a financial entry is corrected by a reversing entry, never deleted
+ *   or rewritten (PLC-T47, PLC-090);
+ * - AI/Ask is proposal + diff + draft only, and no write outside the
+ *   system in the first release.
+ *
+ * This module is pure: it decides and builds records, it writes nothing.
+ * The SQL doors in this carrier enforce the same rules again server-side
+ * in the following waves; no migration is added here, so the 11720
+ * numbering collision between #3916 and #4015 is untouched by this slice.
+ */
+import { evmAnalysis, varianceBreach, type EacMethod, type EvmInput } from './pmo-evm.rules';
+
+function fail(message: string): never {
+  throw new Error(`plc finance: ${message}`);
+}
+
+function finite(value: number, label: string): number {
+  if (!Number.isFinite(value)) fail(`${label} must be a finite number`);
+  return value;
+}
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+/* ------------------------------------------------------------------ */
+/* PLC-069: tolerance limits, narrowest cap wins                       */
+/* ------------------------------------------------------------------ */
+
+export const PLC_TOLERANCE_DIMENSIONS = [
+  'time',
+  'cost',
+  'scope',
+  'quality',
+  'benefit',
+  'risk',
+] as const;
+export type PlcToleranceDimension = (typeof PLC_TOLERANCE_DIMENSIONS)[number];
+
+/** Hierarchy, highest first; project/stage/package sit within higher caps. */
+export const PLC_TOLERANCE_LEVELS = [
+  'system',
+  'organisation',
+  'portfolio',
+  'project_type',
+  'project',
+  'stage',
+  'wbs_package',
+] as const;
+export type PlcToleranceLevel = (typeof PLC_TOLERANCE_LEVELS)[number];
+
+export interface PlcToleranceCap {
+  level: PlcToleranceLevel;
+  dimension: PlcToleranceDimension;
+  /** Source label shown when a locked cap refuses a looser lower value. */
+  source: string;
+  /** Absolute cap in the dimension's unit (currency for cost/benefit). */
+  absolute?: number | null;
+  /** Relative cap, percent of the baseline value; whichever bites first. */
+  relativePct?: number | null;
+  /** Unit/currency the cap is expressed in; mixed units never combine. */
+  unit: string;
+  /** A locked cap cannot be loosened by any lower level. */
+  locked?: boolean;
+}
+
+export interface PlcResolvedTolerance {
+  dimension: PlcToleranceDimension;
+  unit: string;
+  /** Effective cap: min of every level's absolute and relative cap. */
+  cap: number;
+  /** Which form bit first at the binding level. */
+  bindingForm: 'absolute' | 'relative';
+  bindingLevel: PlcToleranceLevel;
+  bindingSource: string;
+  locked: boolean;
+}
+
+/**
+ * Resolve the effective tolerance for one dimension. Every defined cap
+ * applies: the narrowest wins, and within a cap the absolute and the
+ * relative form both apply, whichever is smaller. A relative cap with
+ * no baseline value is refused, never read as zero or as unlimited.
+ */
+export function resolvePlcTolerance(
+  dimension: PlcToleranceDimension,
+  caps: PlcToleranceCap[],
+  baselineValue: number | null,
+): PlcResolvedTolerance {
+  const mine = caps.filter((c) => c.dimension === dimension);
+  if (mine.length === 0) fail(`no tolerance cap defined for ${dimension}; safe default is closed`);
+  const unit = mine[0].unit;
+  let best: PlcResolvedTolerance | null = null;
+  for (const cap of mine) {
+    if (cap.unit !== unit) {
+      fail(`tolerance unit mismatch for ${dimension}: ${cap.source} uses ${cap.unit}, expected ${unit}`);
+    }
+    const forms: { form: 'absolute' | 'relative'; value: number }[] = [];
+    if (cap.absolute != null) {
+      forms.push({ form: 'absolute', value: Math.abs(finite(cap.absolute, 'absolute cap')) });
+    }
+    if (cap.relativePct != null) {
+      if (baselineValue === null || !Number.isFinite(baselineValue) || baselineValue === 0) {
+        fail(
+          `relative tolerance cap from ${cap.source} needs a non-zero baseline value; ` +
+            'it is never read as zero or unlimited',
+        );
+      }
+      forms.push({
+        form: 'relative',
+        value: (Math.abs(finite(cap.relativePct, 'relative cap')) / 100) * Math.abs(baselineValue),
+      });
+    }
+    if (forms.length === 0) fail(`tolerance cap from ${cap.source} defines neither absolute nor relative`);
+    for (const f of forms) {
+      if (best === null || f.value < best.cap) {
+        best = {
+          dimension,
+          unit,
+          cap: r2(f.value),
+          bindingForm: f.form,
+          bindingLevel: cap.level,
+          bindingSource: cap.source,
+          locked: cap.locked === true,
+        };
+      }
+    }
+  }
+  return best as PlcResolvedTolerance;
+}
+
+/**
+ * A lower level may tighten a tolerance, never loosen a locked higher
+ * cap. Returns the refusal naming the locking source, or null if the
+ * proposed cap is allowed.
+ */
+export function plcToleranceLooseningRefusal(
+  caps: PlcToleranceCap[],
+  proposed: PlcToleranceCap,
+  baselineValue: number | null,
+): string | null {
+  const proposedLevel = PLC_TOLERANCE_LEVELS.indexOf(proposed.level);
+  const lockedHigher = caps.filter(
+    (c) =>
+      c.dimension === proposed.dimension &&
+      c.locked === true &&
+      PLC_TOLERANCE_LEVELS.indexOf(c.level) < proposedLevel,
+  );
+  if (lockedHigher.length === 0) return null;
+  const locked = resolvePlcTolerance(proposed.dimension, lockedHigher, baselineValue);
+  const mine = resolvePlcTolerance(proposed.dimension, [proposed], baselineValue);
+  if (mine.cap <= locked.cap) return null;
+  return (
+    `${proposed.dimension} tolerance ${mine.cap} ${mine.unit} from ${proposed.source} loosens ` +
+    `the locked cap ${locked.cap} ${locked.unit} from ${locked.bindingSource} (${locked.bindingLevel}); refused`
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* PLC-070 / PLC-T39: forecast escalates, actual stops                 */
+/* ------------------------------------------------------------------ */
+
+export type PlcCommitmentVerdict =
+  | 'within_tolerance_pm_manages_and_reports'
+  | 'forecast_breach_escalate_before_commitment'
+  | 'actual_breach_stop_increasing_until_decision';
+
+export interface PlcCommitmentAssessment {
+  verdict: PlcCommitmentVerdict;
+  dimension: PlcToleranceDimension;
+  cap: number;
+  unit: string;
+  forecastDeviation: number;
+  actualDeviation: number;
+  /** True only inside tolerance; a breach is never committable silently. */
+  mayCommit: boolean;
+  /** Escalation target named for the decision; null inside tolerance. */
+  escalateTo: string | null;
+}
+
+/**
+ * Judge a proposed commitment against the resolved tolerance. Forecast
+ * and actual are judged separately: a forecast breach escalates before
+ * any commitment is made, an actual breach stops anything that would
+ * increase it until an explicit decision. Silence or an expired
+ * deadline is never approval, so neither appears as an input here.
+ */
+export function assessPlcCommitment(input: {
+  tolerance: PlcResolvedTolerance;
+  /** Deviation the commitment is forecast to reach, in the cap's unit. */
+  forecastDeviation: number;
+  /** Deviation already actual before this commitment. */
+  actualDeviation: number;
+  escalateTo: string;
+}): PlcCommitmentAssessment {
+  const { tolerance } = input;
+  const forecast = Math.abs(finite(input.forecastDeviation, 'forecast deviation'));
+  const actual = Math.abs(finite(input.actualDeviation, 'actual deviation'));
+  if (!input.escalateTo.trim()) fail('an escalation target must be named before judging a commitment');
+  const base = {
+    dimension: tolerance.dimension,
+    cap: tolerance.cap,
+    unit: tolerance.unit,
+    forecastDeviation: r2(forecast),
+    actualDeviation: r2(actual),
+  };
+  if (actual > tolerance.cap) {
+    return {
+      ...base,
+      verdict: 'actual_breach_stop_increasing_until_decision',
+      mayCommit: false,
+      escalateTo: input.escalateTo,
+    };
+  }
+  if (forecast > tolerance.cap) {
+    return {
+      ...base,
+      verdict: 'forecast_breach_escalate_before_commitment',
+      mayCommit: false,
+      escalateTo: input.escalateTo,
+    };
+  }
+  return { ...base, verdict: 'within_tolerance_pm_manages_and_reports', mayCommit: true, escalateTo: null };
+}
+
+/**
+ * The decision that releases an escalated commitment must be explicit,
+ * by someone other than the requester, and current: an expired or
+ * silent approval releases nothing.
+ */
+export function assertPlcEscalationDecision(input: {
+  assessment: PlcCommitmentAssessment;
+  decision: 'approved' | 'rejected' | 'pending' | 'timed_out' | null;
+  requesterId: string;
+  deciderId: string | null;
+}): void {
+  if (input.assessment.mayCommit) return;
+  if (input.decision !== 'approved') {
+    fail(
+      `commitment stays blocked (${input.assessment.verdict}); ` +
+        'silence, timeout and rejection are never approval',
+    );
+  }
+  if (!input.deciderId) fail('an approving decider must be named');
+  if (input.deciderId === input.requesterId) fail('the requester never approves their own escalation');
+}
+
+/* ------------------------------------------------------------------ */
+/* PLC-071 / PLC-T40: anti-splitting, cumulative detection             */
+/* ------------------------------------------------------------------ */
+
+export interface PlcToleranceRequest {
+  id: string;
+  projectId: string;
+  stageCode: string;
+  wbsPackageId: string;
+  dimension: PlcToleranceDimension;
+  /** Signed amount in the cap's unit; detection uses magnitude. */
+  amount: number;
+  requesterId: string;
+  purpose: string;
+  /** ISO timestamp; the window is judged on request time. */
+  requestedAt: string;
+}
+
+export interface PlcSplittingFinding {
+  splittingDetected: boolean;
+  /** Requests counted together: same project, stage, package, dimension. */
+  countedRequestIds: string[];
+  cumulativeAmount: number;
+  cap: number;
+  unit: string;
+  /** Each request alone was within the cap but together they breach it. */
+  eachWithinCapAlone: boolean;
+}
+
+/**
+ * Detect request splitting: requests for the same project, stage, WBS
+ * package and dimension inside the window are summed cumulatively, so
+ * slicing one commitment into pieces under the cap is caught and
+ * escalated as one breach. Requests outside the window, or for another
+ * project/stage/package/dimension, are not counted together.
+ */
+export function detectPlcRequestSplitting(input: {
+  tolerance: PlcResolvedTolerance;
+  requests: PlcToleranceRequest[];
+  windowDays: number;
+  now: string;
+}): PlcSplittingFinding {
+  const now = Date.parse(input.now);
+  if (!Number.isFinite(now)) fail('now must be an ISO timestamp');
+  if (!(input.windowDays > 0)) fail('the cumulative window must be a positive number of days');
+  const windowStart = now - input.windowDays * 24 * 60 * 60 * 1000;
+  const mine = input.requests.filter((r) => r.dimension === input.tolerance.dimension);
+  if (mine.length === 0) {
+    return {
+      splittingDetected: false,
+      countedRequestIds: [],
+      cumulativeAmount: 0,
+      cap: input.tolerance.cap,
+      unit: input.tolerance.unit,
+      eachWithinCapAlone: true,
+    };
+  }
+  const anchor = mine[0];
+  const counted = mine.filter((r) => {
+    const at = Date.parse(r.requestedAt);
+    return (
+      r.projectId === anchor.projectId &&
+      r.stageCode === anchor.stageCode &&
+      r.wbsPackageId === anchor.wbsPackageId &&
+      Number.isFinite(at) &&
+      at >= windowStart &&
+      at <= now
+    );
+  });
+  const cumulative = counted.reduce((sum, r) => sum + Math.abs(finite(r.amount, 'request amount')), 0);
+  const eachWithin = counted.every((r) => Math.abs(r.amount) <= input.tolerance.cap);
+  return {
+    splittingDetected: counted.length > 1 && eachWithin && cumulative > input.tolerance.cap,
+    countedRequestIds: counted.map((r) => r.id),
+    cumulativeAmount: r2(cumulative),
+    cap: input.tolerance.cap,
+    unit: input.tolerance.unit,
+    eachWithinCapAlone: eachWithin,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* PLC-071: baseline variance opens a decision, never rewrites         */
+/* ------------------------------------------------------------------ */
+
+export interface PlcBaselineVariance {
+  /** The frozen baseline version the variance is measured against. */
+  baselineVersion: number;
+  dimension: PlcToleranceDimension;
+  planned: number;
+  forecast: number;
+  actual: number;
+  cause: string;
+  impact: string;
+  correction: string;
+  /** A variance always opens a decision record; it edits nothing prior. */
+  opensDecision: true;
+  rewritesBaseline: false;
+}
+
+/**
+ * Record a variance against the baseline: planned, forecast and actual
+ * stay separate, cause/impact/correction are required, and the record
+ * opens a decision instead of writing over the baseline or the past.
+ */
+export function recordPlcBaselineVariance(input: {
+  baselineVersion: number;
+  dimension: PlcToleranceDimension;
+  planned: number;
+  forecast: number;
+  actual: number;
+  cause: string;
+  impact: string;
+  correction: string;
+}): PlcBaselineVariance {
+  if (!Number.isInteger(input.baselineVersion) || input.baselineVersion < 1) {
+    fail('a variance is measured against a numbered frozen baseline version');
+  }
+  for (const [label, value] of [
+    ['cause', input.cause],
+    ['impact', input.impact],
+    ['correction', input.correction],
+  ] as const) {
+    if (!value.trim()) fail(`a baseline variance needs a stated ${label}`);
+  }
+  return {
+    baselineVersion: input.baselineVersion,
+    dimension: input.dimension,
+    planned: r2(finite(input.planned, 'planned')),
+    forecast: r2(finite(input.forecast, 'forecast')),
+    actual: r2(finite(input.actual, 'actual')),
+    cause: input.cause.trim(),
+    impact: input.impact.trim(),
+    correction: input.correction.trim(),
+    opensDecision: true,
+    rewritesBaseline: false,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* PLC-T47 / PLC-090: reversing entry, never delete                    */
+/* ------------------------------------------------------------------ */
+
+export interface PlcFinancialEntry {
+  id: string;
+  projectId: string;
+  stageCode: string;
+  wbsPackageId: string;
+  amount: number;
+  currency: string;
+  kind: 'original' | 'reversal';
+  /** Set on a reversal: the entry it reverses. */
+  reversesEntryId?: string | null;
+  /** Set once an original has been reversed; a second reversal refuses. */
+  reversedByEntryId?: string | null;
+}
+
+export interface PlcReversingEntry extends PlcFinancialEntry {
+  kind: 'reversal';
+  reversesEntryId: string;
+  reason: string;
+  actorId: string;
+  /** Deterministic: re-submitting the same reversal duplicates nothing. */
+  idempotencyKey: string;
+}
+
+/**
+ * Build the reversing entry for a financial entry. The original is
+ * never deleted or rewritten: the reversal is a new entry with the
+ * negated amount, the same project/stage/package/currency, a stated
+ * reason and actor, and a deterministic idempotency key so a retried
+ * batch reverses once. An entry already reversed, and a reversal
+ * itself, cannot be reversed again.
+ */
+export function buildPlcReversingEntry(input: {
+  original: PlcFinancialEntry;
+  reversalId: string;
+  reason: string;
+  actorId: string;
+}): PlcReversingEntry {
+  const { original } = input;
+  if (original.kind === 'reversal') {
+    fail('a reversing entry is never reversed; post a new original entry instead');
+  }
+  if (original.reversedByEntryId) {
+    fail(`entry ${original.id} is already reversed by ${original.reversedByEntryId}; no second reversal`);
+  }
+  if (!input.reason.trim()) fail('a reversal needs a stated reason');
+  if (!input.actorId.trim()) fail('a reversal needs a named actor');
+  if (!input.reversalId.trim() || input.reversalId === original.id) {
+    fail('the reversing entry needs its own new id');
+  }
+  return {
+    id: input.reversalId,
+    projectId: original.projectId,
+    stageCode: original.stageCode,
+    wbsPackageId: original.wbsPackageId,
+    amount: r2(-finite(original.amount, 'entry amount')),
+    currency: original.currency,
+    kind: 'reversal',
+    reversesEntryId: original.id,
+    reversedByEntryId: null,
+    reason: input.reason.trim(),
+    actorId: input.actorId,
+    idempotencyKey: `plc-finance:reversal:${original.id}`,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* EVM link: forecast cost deviation judged before commitment          */
+/* ------------------------------------------------------------------ */
+
+export interface PlcEvmToleranceAssessment {
+  /** Earned value behind its gate: unavailable is never read as zero. */
+  evmAvailable: boolean;
+  unavailableReasons: string[];
+  costVariancePct: number | null;
+  scheduleVariancePct: number | null;
+  varianceBreach: boolean;
+  /** Forecast overrun at completion (EAC - BAC), null when unavailable. */
+  forecastCostDeviation: number | null;
+  assessment: PlcCommitmentAssessment | null;
+}
+
+/**
+ * Judge forecast cost deviation from earned value against the cost
+ * tolerance, using this carrier's own evmAnalysis. When earned value
+ * is unavailable (no approved baseline, no cost match, incomplete
+ * labour cost, no progress source) the result says so with reasons and
+ * no commitment verdict is declared: unavailable is never within
+ * tolerance by default.
+ */
+export function assessPlcEvmAgainstTolerance(input: {
+  evm: EvmInput;
+  method?: EacMethod;
+  /** Reasons from pmo_evm_status; empty means earned value is valid. */
+  unavailableReasons: string[];
+  costTolerance: PlcResolvedTolerance;
+  varianceThresholdPct: number;
+  escalateTo: string;
+}): PlcEvmToleranceAssessment {
+  if (input.costTolerance.dimension !== 'cost') fail('earned value is judged against the cost tolerance');
+  if (input.unavailableReasons.length > 0) {
+    return {
+      evmAvailable: false,
+      unavailableReasons: [...input.unavailableReasons],
+      costVariancePct: null,
+      scheduleVariancePct: null,
+      varianceBreach: false,
+      forecastCostDeviation: null,
+      assessment: null,
+    };
+  }
+  const analysis = evmAnalysis(input.evm, input.method ?? 'cpi_spi');
+  const forecastDeviation =
+    analysis.estimate_at_completion === null
+      ? null
+      : r2(analysis.estimate_at_completion - input.evm.bac);
+  const actualDeviation = r2(Math.max(0, input.evm.ac - input.evm.ev));
+  return {
+    evmAvailable: true,
+    unavailableReasons: [],
+    costVariancePct: analysis.cost_variance_pct,
+    scheduleVariancePct: analysis.schedule_variance_pct,
+    varianceBreach: varianceBreach(input.evm, input.varianceThresholdPct),
+    forecastCostDeviation: forecastDeviation,
+    assessment:
+      forecastDeviation === null
+        ? null
+        : assessPlcCommitment({
+            tolerance: input.costTolerance,
+            forecastDeviation,
+            actualDeviation,
+            escalateTo: input.escalateTo,
+          }),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* AI / external guard (first release)                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * AI/Ask may propose a finance change as a diff/draft for an authorised
+ * human; it never commits, approves or posts. No write outside the
+ * system in the first release: external finance data is governed read.
+ */
+export function assertPlcFinanceWriteAllowed(input: {
+  actorKind: 'human' | 'ai' | 'external_system';
+  action: 'propose_draft' | 'commit' | 'approve' | 'post_entry' | 'write_external';
+}): void {
+  if (input.action === 'write_external') {
+    fail('no write outside the system in the first release; external finance data is governed read');
+  }
+  if (input.actorKind !== 'human' && input.action !== 'propose_draft') {
+    fail('AI/Ask and external systems propose a diff/draft only; a human commits, approves and posts');
+  }
+}
