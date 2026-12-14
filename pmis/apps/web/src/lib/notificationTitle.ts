@@ -92,7 +92,8 @@ const EXACT: Record<string, string> = {
   "Allocation committed": "t_allocation_committed",
   "Allocation released": "t_allocation_released",
   "Allocation cancelled": "t_allocation_cancelled",
-  "Allocation resolved": "t_allocation_resolved"
+  "Allocation resolved": "t_allocation_resolved",
+  "External channel": "t_external_channel"
 };
 
 const PATTERNS: [RegExp, string][] = [
@@ -111,6 +112,9 @@ const PATTERNS: [RegExp, string][] = [
   [/^(.+) was returned with a note$/, 'p_returned_note'],
   [/^(.+): nobody can act on the (.+) level\.$/, 'p_nobody_level'],
   [/^A field trip request needs attention: (.+)$/, 'p_field_trip_needs_attention'],
+  [/^Demand (.+)$/, 'p_demand_assignment'],
+  [/^Updated: (.+)$/, 'p_meeting_updated'],
+  [/^Cancelled: (.+)$/, 'p_meeting_cancelled'],
 ];
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {

@@ -11,6 +11,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'status_updates', to: '/status-updates', icon: 'weekly', group: 'work' },
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', group: 'home' },
   { key: 'pmo', to: '/pmo', icon: 'dashboard', group: 'home' },
+  // Ask (3210/9939): drawn while ask.features is on (Shell filters it while off); one entry beside Connect
+  { key: 'ask', to: '/ask', icon: 'ask', group: 'work' },
   { key: 'messages', to: '/messages', icon: 'message', group: 'work' },
   // 0.15.1661: the AI screen (one tab per feature); opens for anyone with the ai module view right
   { key: 'ai', to: '/ai', icon: 'message', group: 'work' },
@@ -29,6 +31,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'calendar_connectors', to: '/registers/calendar_connectors', icon: 'handover', group: 'registers' },
   { key: 'site_daily_reports', to: '/registers/site_daily_reports', icon: 'handover', group: 'registers' },
   { key: 'contract_boq', to: '/registers/contract_boq', icon: 'handover', group: 'registers' },
+  { key: 'contract_lifecycle', to: '/contract-lifecycle', icon: 'handover', group: 'registers' }, // PMO-12 (9636): contract lifecycle
   { key: 'acceptance_tests', to: '/registers/acceptance_tests', icon: 'handover', group: 'registers' },
   { key: 'warranty_dlp', to: '/registers/warranty_dlp', icon: 'handover', group: 'registers' },
   { key: 'tenders', to: '/registers/tenders', icon: 'handover', group: 'registers' },
