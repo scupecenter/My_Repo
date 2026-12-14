@@ -37,12 +37,6 @@ export function AskButton() {
   const features = useAskFeatures();
   const connect = useConnectAskFeatures();
   const [open, setOpen] = useState(false);
-  const [initialQ, setInitialQ] = useState('');
-  useEffect(() => {
-    const h = (e: Event) => { setInitialQ(String((e as CustomEvent).detail?.question ?? '')); setOpen(true); };
-    window.addEventListener('sham:ask-open', h);
-    return () => window.removeEventListener('sham:ask-open', h);
-  }, []);
   const [context, setContext] = useState<AskContext | null>(null);
   const [tab, setTab] = useState<'ask' | 'conversations'>('ask');
   const experience = normalizeAskExperience(
@@ -92,13 +86,6 @@ export function AskButton() {
         >
           <Sparkles size={16} aria-hidden />{t('ask.title')}
         </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} data-testid="ask-panel" data-connect-surface className={`card z-50 ${PANEL_W} flex max-h-[70vh] flex-col p-2`}>
-          {open && <AskPanel initialQ={initialQ} />}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
       )}
       {open && (
         <div
@@ -186,9 +173,9 @@ export function AskContextBar() {
   );
 }
 
-function AskPanel({ initialQ = '' }: { initialQ?: string }) {
+function AskPanel() {
   const { t } = useTranslation();
-  const [threadId, setThreadId] = useState<string | null>(initialQ ? '' : null);
+  const [threadId, setThreadId] = useState<string | null>(null);
   const threads = useAskThreads();
   const drop = useDropAskThread();
   if (threadId === null) {
@@ -209,15 +196,15 @@ function AskPanel({ initialQ = '' }: { initialQ?: string }) {
       </div>
     );
   }
-  return <AskConversation threadId={threadId || null} fresh={threadId === ''} initialQ={initialQ} onOpened={setThreadId} onBack={() => setThreadId(null)} />;
+  return <AskConversation threadId={threadId || null} fresh={threadId === ''} onOpened={setThreadId} onBack={() => setThreadId(null)} />;
 }
 
-function AskConversation({ threadId, fresh, initialQ = '', onOpened, onBack }: { threadId: string | null; fresh: boolean; initialQ?: string; onOpened: (id: string) => void; onBack: () => void }) {
+function AskConversation({ threadId, fresh, onOpened, onBack }: { threadId: string | null; fresh: boolean; onOpened: (id: string) => void; onBack: () => void }) {
   const { t, i18n } = useTranslation();
   const features = useConnectAskFeatures();
   const messages = useAskMessages(threadId);
   const ask = useAskQuestion();
-  const [text, setText] = useState(initialQ);
+  const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
   const rows = messages.data ?? [];
   const waiting = ask.isPending || (rows.length > 0 && rows[rows.length - 1]!.role === 'question');

@@ -122,13 +122,8 @@ function ShellFrame() {
     const h = (e: KeyboardEvent) => {
       const prefs = loadShortcutPrefs();
       if (!prefs.enabled) return;
-      if (matchesModShortcut(e, prefs.askKey, true)) { e.preventDefault(); window.dispatchEvent(new CustomEvent('sham:ask-open')); }
+      if (matchesModShortcut(e, prefs.askKey, true)) { e.preventDefault(); openAsk({ surface: 'web', screen: window.location.pathname }); }
       else if (matchesModShortcut(e, prefs.paletteKey, false)) { e.preventDefault(); setPalette(true); }
-      if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyK') return;
-      e.preventDefault();
-      // Ctrl/Cmd+K: command palette/search. Ctrl/Cmd+Shift+K: Ask directly (QAL-20, physical key: works on an Arabic layout).
-      if (e.shiftKey) openAsk({ surface: 'web', screen: window.location.pathname });
-      else setPalette(true);
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);

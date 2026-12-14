@@ -12,8 +12,6 @@ import { quickCreateItems, recordClaimOps, siteContext } from '@/lib/quickCreate
 import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
 import { loadShortcutPrefs, saveShortcutPrefs, validShortcutKey, type ShortcutPrefs } from '@/lib/shortcuts';
-import { useNavigate } from 'react-router-dom';
-import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
 import { normalizeAskExperience, useAskFeatures } from '@/api/ask';
 
 const MAX_IDS = 500;
@@ -148,6 +146,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       const recOpt = (r: (typeof memory.pins)[number], kind: string): Option => ({ testid: `palette-${kind}-${r.code}`, run: () => go(r.path), content: <span className="block"><span className="mono">{r.code}</span> <span className="text-xs text-mute">{r.name}</span></span>, icon: 'site', badge: t('palette.type_site') });
       if (memory.pins.length > 0) sections.push({ key: 'pinned', heading: t('palette.pinned'), options: memory.pins.map((r) => recOpt(r, 'pin')) });
       if (recent.length > 0) sections.push({ key: 'recent', heading: t('palette.recent'), options: recent.map((r) => recOpt(r, 'recent')) });
+    }
     if (askOn && term.length >= 2) {
       sections.push({
         key: 'ask',
