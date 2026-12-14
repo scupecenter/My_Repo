@@ -362,6 +362,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| report_source_stats | Cached source freshness/quality metrics (migration 10321); report governance configuration, kept. |
+| report_certifications | Certified reports and their terms (migration 10321); kept. |
+| report_certification_log | Certification history (migration 10321); kept. |
+| report_lineage_snapshots | Lineage snapshot per report run (migration 10321); kept. |
+| report_definition_versions | Report definition versions and approval state (migration 11711); kept. |
+| report_definition_version_log | Definition version history (migration 11711); kept. |
+| report_source_quality_history | Source quality history for the monitor (migration 11711); kept. |
 | workflow_definitions | KEEP | Workflow versions. |
 | marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
