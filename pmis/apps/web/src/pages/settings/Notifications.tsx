@@ -25,6 +25,7 @@ import { NotificationQuietSummaryCard } from '@/components/NotificationQuietSumm
 import { NotificationChannelFailureCard } from '@/components/NotificationChannelFailureCard';
 import { NotificationAlertDedupeCard } from '@/components/NotificationAlertDedupeCard';
 import { NotificationIntelligenceCard } from '@/components/NotificationIntelligenceCard';
+import { PmiCommunicationsCard } from '@/components/PmiCommunicationsCard';
 
 type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; follow: boolean; work_days: number[]; thresholds: Record<keyof NotificationThresholds, number | ''>; matrix: NotificationPolicyRow[] };
 /** The eight channels of the matrix (migration 9623): in-app and email as before, plus sms, whatsapp, telegram, web push, webhook and chat. All six new ones are off by default. */
@@ -195,6 +196,7 @@ export function Notifications() {
       <NotificationQuietSummaryCard />
       <NotificationChannelFailureCard />
       <NotificationIntelligenceCard />
+      <PmiCommunicationsCard />
       <NotificationAlertDedupeCard />
       <div className="flex gap-2">
         <button className="btn btn-accent" data-testid="np-save" data-sui-save="" disabled={Object.keys(local).length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>

@@ -20,6 +20,19 @@ export class NotificationsController {
     return this.svc.conflictResolution(auth, body);
   }
 
+  /** PMI/PRINCE2 communications (12112): plan is dry, dispatch goes through the centralized unit. */
+  @Post('pmi-communications/plan')
+  @HttpCode(200)
+  pmiCommunicationsPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.pmiCommunications(auth, body, false);
+  }
+
+  @Post('pmi-communications/dispatch')
+  @HttpCode(200)
+  pmiCommunicationsDispatch(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.pmiCommunications(auth, body, true);
+  }
+
   @Post('read-all')
   @HttpCode(204)
   async readAll(@Auth() auth: AuthContext): Promise<void> {
@@ -60,6 +73,26 @@ export class NotificationIntelligenceController {
   @Put('settings/notification-intelligence')
   async set(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = (await this.svc.setIntelligenceSettings(auth, ifMatch, body)) as { version: number };
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+}
+
+/** PMI/PRINCE2 communications settings (migration 12112). */
+@Controller()
+export class PmiCommunicationsSettingsController {
+  constructor(private readonly svc: NotificationsService) {}
+
+  @Get('settings/pmi-communications')
+  async get(@Res({ passthrough: true }) res: Response) {
+    const r = (await this.svc.pmiCommunicationsState()) as { version: number };
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/pmi-communications')
+  async set(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.svc.savePmiCommunicationsSettings(auth, ifMatch, body)) as { version: number };
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }

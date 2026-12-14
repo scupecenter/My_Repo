@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -14,6 +14,10 @@ import {
   fatigueState, planConflictResolution, scoreAndCollapse, withIntelligenceDefaults,
   type IntelligenceItem, type NotificationIntelligenceSettings,
 } from './notification-intelligence';
+import { NotificationCenterService } from './notification-center.service';
+import {
+  planCommunications, pmiCommunicationsSettings, type PmiCommunicationsSettings,
+} from './pmi-communications.rules';
 
 /** The kinds the contract lists; any other kind written by the database is shown as `system`. */
 const KINDS = new Set([
@@ -115,7 +119,8 @@ function dto(r: Row): NotificationDto {
  */
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService,
+    @Optional() private readonly center?: NotificationCenterService) {}
 
   /** The notifications of `me` that the caller may still see (personal ones have no module). */
   private async visible(me: string): Promise<Prisma.Sql> {
@@ -261,6 +266,106 @@ export class NotificationsService {
         dedupe_window_hours: settings.conflict_dedupe_window_hours, actor: auth.user.id,
       })}::jsonb) AS j`);
     return { ...out[0]!.j, explain: plan.explain, dedupe_key: plan.dedupe_key };
+  }
+
+  /** PMI/PRINCE2 communications settings (12112): off by default. */
+  async pmiCommunicationsCfg(): Promise<PmiCommunicationsSettings> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+        Prisma.sql`SELECT notifications_pmi_communications_state() AS j`);
+      return pmiCommunicationsSettings(rows[0]?.j);
+    } catch { return pmiCommunicationsSettings(null); }
+  }
+  async pmiCommunicationsState(): Promise<unknown> {
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT notifications_pmi_communications_state() AS j`);
+    return rows[0]!.j;
+  }
+  async savePmiCommunicationsSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<unknown> {
+    const quadrant = z.enum(['manage_closely', 'keep_satisfied', 'keep_informed', 'monitor']);
+    const b = parse(z.object({
+      enabled: z.boolean(),
+      channels: z.array(z.string().max(40)).min(1).max(8),
+      cadence_days: z.object({
+        manage_closely: z.number().int().min(1).max(365), keep_satisfied: z.number().int().min(1).max(365),
+        keep_informed: z.number().int().min(1).max(365), monitor: z.number().int().min(1).max(365),
+      }).strict(),
+      ack_required_quadrants: z.array(quadrant).max(4),
+      escalation_sla_hours: z.number().int().min(1).max(720),
+      quiet_hours_respected: z.boolean(),
+      fatigue_cap_per_day: z.number().int().min(1).max(1000),
+      connect_thread_enabled: z.boolean(),
+      ask_context_enabled: z.boolean(),
+      mobile_enabled: z.boolean(),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    const { reason, ...cfg } = b;
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_set_notifications_pmi_communications(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${etag}::int) AS j`);
+    return rows[0]!.j;
+  }
+
+  /**
+   * Plan (dry) or dispatch one PMI/PRINCE2 communication event. Planning
+   * never sends. Dispatch sends only the planned `send` in-app messages
+   * through the one centralized notifications unit (NotificationCenter
+   * emit -> notify()), so policy, quiet hours and personal layers govern
+   * them exactly as every other notice; other channels stay with their
+   * existing transports and are reported, not re-implemented.
+   */
+  async pmiCommunications(auth: AuthContext, raw: unknown, dispatch: boolean): Promise<unknown> {
+    const b = parse(z.object({
+      event: z.object({
+        root_event_id: z.string().trim().min(1).max(200),
+        kind: z.enum(['checkpoint', 'exception', 'highlight', 'decision', 'stage_gate', 'engagement_review']),
+        project_ref: z.string().trim().min(1).max(120),
+        period: z.string().trim().min(1).max(60),
+        source_ref: z.string().trim().min(1).max(300),
+        decision_ref: z.string().trim().max(200).optional(),
+        critical: z.boolean().optional(),
+        elapsed_hours: z.number().min(0).max(100000).optional(),
+        sent_keys: z.array(z.string().max(400)).max(2000).optional(),
+        acknowledged_ids: z.array(z.string().max(200)).max(2000).optional(),
+      }).strict(),
+      stakeholders: z.array(z.object({
+        id: z.string().trim().min(1).max(200),
+        group: z.string().trim().min(1).max(120),
+        influence: z.number().min(0).max(5).nullable(),
+        interest: z.number().min(0).max(5).nullable(),
+        channels: z.array(z.string().max(40)).max(8).optional(),
+        language: z.enum(['ar', 'en']).optional(),
+        owner_id: z.string().max(200).optional(),
+        last_contact_at: z.string().datetime({ offset: true }).nullable().optional(),
+        sent_today: z.number().int().min(0).max(10000).optional(),
+      }).strict()).min(1).max(1000),
+      title: z.string().trim().max(300).optional(),
+      body: z.string().trim().max(4000).optional(),
+      link: z.string().trim().max(500).optional(),
+      entity_id: uuidSchema.optional(),
+    }).strict(), raw);
+    const cfg = await this.pmiCommunicationsCfg();
+    const plan = planCommunications(cfg, b.event, b.stakeholders, new Date());
+    if (!dispatch) return { dry_run: true, ...plan };
+    await this.access.requireAdmin('settings', 'edit');
+    if (!this.center) throw new ProblemException(503, 'service_unavailable', { detail: 'The centralized notifications unit is not available.' });
+    const recipients = [...new Set(plan.messages
+      .filter((m) => m.decision === 'send' && m.channel === 'in_app')
+      .map((m) => m.stakeholder_id)
+      .filter((id) => /^[0-9a-f-]{36}$/i.test(id)))];
+    let written = 0;
+    if (recipients.length && b.entity_id) {
+      written = await this.center.emit({
+        event: `pmi_${b.event.kind}`, entity: 'project', entity_id: b.entity_id,
+        recipients, title: b.title ?? `PMI ${b.event.kind} — ${b.event.project_ref}`,
+        body: b.body ?? b.event.source_ref, link: b.link ?? null,
+      });
+    }
+    await this.audit(auth, 'pmi_communications_dispatch', b.entity_id ?? null, null,
+      { root_event_id: b.event.root_event_id, summary: plan.summary, written });
+    return { dry_run: false, ...plan, written, recipients: recipients.length };
   }
 
   async readAll(auth: AuthContext): Promise<void> {

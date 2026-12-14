@@ -1045,3 +1045,21 @@ export const useSetCalendarEngine = () => {
   });
 };
 export type { NotificationIntelligenceState };
+
+/** PMI/PRINCE2 communications & engagement (12112): quadrant cadence over the centralized unit. Off by default. */
+export interface PmiCommunicationsState {
+  enabled: boolean; channels: string[];
+  cadence_days: { manage_closely: number; keep_satisfied: number; keep_informed: number; monitor: number };
+  ack_required_quadrants: string[]; escalation_sla_hours: number;
+  quiet_hours_respected: boolean; fatigue_cap_per_day: number;
+  connect_thread_enabled: boolean; ask_context_enabled: boolean; mobile_enabled: boolean;
+  version: number; can_edit: boolean;
+}
+export const usePmiCommunications = () => useQuery({ queryKey: ['pmi-communications'], retry: false, queryFn: () => api.get<PmiCommunicationsState>('/settings/pmi-communications') });
+export const useSetPmiCommunications = () => {
+  const qc = useQueryClient();
+  return useMutation<PmiCommunicationsState, ApiError, { version: number; reason: string } & Omit<PmiCommunicationsState, 'version' | 'can_edit'>>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/pmi-communications', { version, body }),
+    onSettled: () => refresh(qc, 'pmi-communications'),
+  });
+};
