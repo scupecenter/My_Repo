@@ -1062,6 +1062,7 @@ export const settingsHandlers = [
     const a = apiPerfState.alerts.find((x) => x.id === params.id);
     if (a) a.status = 'acknowledged';
     return HttpResponse.json(apiPerfView());
+  }),
   http.get(`${B}/settings/coverage`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(coverageView()); }),
   http.post(`${B}/settings/coverage/backend-doors`, async ({ request }) => {
     const b = await body<{ door?: string; kind?: string; ui_route?: string; label_en?: string; label_ar?: string; reason?: string }>(request);
@@ -1070,6 +1071,7 @@ export const settingsHandlers = [
     const i = coverageDoors.findIndex((d) => d.door === row.door);
     if (i >= 0) coverageDoors[i] = row; else coverageDoors.push(row);
     return HttpResponse.json({ backend: coverageView().backend });
+  }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');

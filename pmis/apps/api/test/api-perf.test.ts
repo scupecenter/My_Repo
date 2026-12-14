@@ -90,7 +90,7 @@ describe('api perf measurement core (11987)', () => {
     let ran = 0;
     const fakeTx = {
       site: { findMany: async () => { ran++; return [{ id: 1 }]; } },
-      $queryRaw: async () => { ran++; return [{ n: 1 }]; },
+      $queryRaw: async (..._args: unknown[]) => { ran++; return [{ n: 1 }]; },
     };
     const perf = new RequestPerf('GET', '/sites', cfg({ nplus1_threshold: 2 }), true);
     await runWithPerf(perf, async () => {

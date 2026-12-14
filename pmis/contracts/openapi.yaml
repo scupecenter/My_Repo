@@ -23059,7 +23059,7 @@ paths:
       summary: API performance settings, per-route p50/p95/p99 and aggregated alerts (9612)
       parameters: [{name: window_hours, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 2160, default: 24}}]
       responses:
-        '200': {description: Settings, routes and alerts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'Settings, routes and alerts.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
     put:
       tags: [settings]
@@ -23082,7 +23082,7 @@ paths:
         required: true
         content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}}}
       responses:
-        '200': {description: Settings, routes and alerts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'Settings, routes and alerts.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/client-errors/alerts:
