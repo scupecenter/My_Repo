@@ -185,27 +185,42 @@ END $$;
 -- The path's counters, in one read: demands, projects from demands, gate delivery, automation,
 -- ticks, settlements and the last reconciliation.
 CREATE OR REPLACE FUNCTION public.pmo_path_metrics() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE gate_total bigint := 0; flows_n bigint := 0; flows_on bigint := 0; fires_n bigint := 0;
+BEGIN
+  -- The gate decisions table is created by a later-numbered migration (9795);
+  -- the automation registry is 4297. Both are read only when present, so this
+  -- migration applies in number order on a fresh database.
+  IF to_regclass('public.pmo_stage_gate_decisions') IS NOT NULL THEN
+    EXECUTE 'SELECT count(*) FROM public.pmo_stage_gate_decisions' INTO gate_total;
+  END IF;
+  IF to_regclass('public.automation_flows') IS NOT NULL THEN
+    EXECUTE $q$SELECT count(*) FROM public.automation_flows WHERE trigger ->> 'kind' = 'pmo_event'$q$ INTO flows_n;
+    EXECUTE $q$SELECT count(*) FROM public.automation_flows WHERE trigger ->> 'kind' = 'pmo_event' AND enabled$q$ INTO flows_on;
+  END IF;
+  IF to_regclass('public.automation_flow_fires') IS NOT NULL THEN
+    EXECUTE 'SELECT count(*) FROM public.automation_flow_fires' INTO fires_n;
+  END IF;
+  RETURN jsonb_build_object(
     'demands_by_status', (SELECT coalesce(jsonb_object_agg(status, n), '{}'::jsonb)
       FROM (SELECT status, count(*) AS n FROM public.pmo_demands GROUP BY status) s),
     'demands_total', (SELECT count(*) FROM public.pmo_demands),
     'projects_from_demands', (SELECT count(*) FROM public.pmo_demand_projects),
-    'gate_decisions_total', (SELECT count(*) FROM public.pmo_stage_gate_decisions),
+    'gate_decisions_total', gate_total,
     'gate_deliveries', (SELECT coalesce(jsonb_object_agg(execution_state, n), '{}'::jsonb)
       FROM (SELECT execution_state, count(*) AS n FROM public.pmo_gate_decision_deliveries GROUP BY execution_state) s),
     'gate_kill_recorded', (SELECT count(*) FROM public.pmo_gate_execution_queue WHERE requested_action = 'kill' AND state = 'pending_manual'),
     'gate_hold_recorded', (SELECT count(*) FROM public.pmo_gate_execution_queue WHERE requested_action = 'hold' AND state = 'pending_manual'),
-    'automation_flows', (SELECT count(*) FROM public.automation_flows WHERE trigger ->> 'kind' = 'pmo_event'),
-    'automation_flows_enabled', (SELECT count(*) FROM public.automation_flows WHERE trigger ->> 'kind' = 'pmo_event' AND enabled),
-    'automation_fires', (SELECT count(*) FROM public.automation_flow_fires),
+    'automation_flows', flows_n,
+    'automation_flows_enabled', flows_on,
+    'automation_fires', fires_n,
     'tick_runs_24h', (SELECT coalesce(jsonb_object_agg(status, n), '{}'::jsonb)
       FROM (SELECT status, count(*) AS n FROM public.pmo_tick_runs WHERE started_at >= now() - interval '24 hours' GROUP BY status) s),
     'settlements_by_status', (SELECT coalesce(jsonb_object_agg(status, n), '{}'::jsonb)
       FROM (SELECT status, count(*) AS n FROM public.pmo_settlements GROUP BY status) s),
     'last_reconciliation', (SELECT to_jsonb(r) FROM (SELECT * FROM public.pmo_reconciliation_runs ORDER BY created_at DESC LIMIT 1) r),
-    'measured_at', now())
-$$;
+    'measured_at', now());
+END $$;
 
 DO $$
 DECLARE f text;

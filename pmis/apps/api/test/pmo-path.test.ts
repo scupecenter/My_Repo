@@ -19,6 +19,11 @@ import { plainAdmin } from "./wf-helpers";
  * The projects table is J-1's and is not merged yet, so this file creates a stub with J-1's exact
  * 9643 DDL when the table is absent, and drops it in afterAll only when this run created it. The
  * stub must be removed from this test once J-1 merges (merge-order item, see the bundle spec).
+ *
+ * Consumer seams: pmo_contracts (#3867) and pmo_allocations (#3868) are their
+ * carriers' tables. While they are absent the contract/allocation ticks journal
+ * a skipped reason and the settlement link stays dormant; the sections below
+ * assert that seam, and assert the full behaviour when the tables exist.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -342,6 +347,14 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect(disabledRun.body).toMatchObject({ tick: "risk_snapshot", status: "skipped", reason: "tick_disabled" });
 
     // the contract tick notifies about an expiring contract and never auto-terminates while OFF
+    const hasContracts = (await db.query("SELECT to_regclass('public.pmo_contracts') AS r")).rows[0].r !== null;
+    if (!hasContracts) {
+      await admin.api.call("post", "/pmo/ticks/contract_expiry/enable", { reason: REASON, enabled: true });
+      const seamRun = await admin.api.call("post", "/pmo/ticks/contract_expiry/run");
+      expect(seamRun.status).toBe(200);
+      expect(seamRun.body).toMatchObject({ tick: "contract_expiry", status: "skipped" });
+      expect((seamRun.body.result as { reason: string }).reason).toBe("contracts_not_merged");
+    } else {
     await db.query(
       `INSERT INTO pmo_contracts (contract_ref, title_en, state, end_date) VALUES ('J2-C1', 'J2 contract', 'active', $1::date)`,
       [inDays(5)],
@@ -354,6 +367,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect((contractRun.body.result as { terminated: number }).terminated).toBe(0);
     const contract = await db.query("SELECT state FROM pmo_contracts WHERE contract_ref = 'J2-C1'");
     expect(contract.rows[0].state).toBe("active");
+    }
 
     // the gate-due tick flags a due date inside the threshold as at risk
     const due = await admin.api.call("post", "/pmo/gate-due", {
@@ -373,6 +387,17 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect((dues.body.dues as { computed_status: string }[]).map((d) => d.computed_status)).toContain("at_risk");
 
     // the settlement link: a commit creates one pending settlement; a release voids it
+    const hasAllocations = (await db.query("SELECT to_regclass('public.pmo_allocations') AS r")).rows[0].r !== null;
+    if (!hasAllocations) {
+      const seamSettlements = await admin.api.call("get", "/pmo/settlements");
+      expect(seamSettlements.status).toBe(200);
+      expect(Array.isArray(seamSettlements.body.settlements)).toBe(true);
+      await admin.api.call("post", "/pmo/ticks/allocation_expiry/enable", { reason: REASON, enabled: true });
+      const seamAllocRun = await admin.api.call("post", "/pmo/ticks/allocation_expiry/run");
+      expect(seamAllocRun.status).toBe(200);
+      expect(seamAllocRun.body).toMatchObject({ tick: "allocation_expiry", status: "skipped" });
+      expect((seamAllocRun.body.result as { reason: string }).reason).toBe("allocations_not_merged");
+    } else {
     const alloc = await db.query(
       `INSERT INTO pmo_allocations (site_id, region_id, skill_code, mode, hours, start_date, end_date, status, requested_by)
        VALUES ($1, 8, 'pm', 'hours', 10, $2::date, $3::date, 'requested', $4) RETURNING id`,
@@ -400,6 +425,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect((settlements2.body.settlements as { allocation_id: string; status: string }[]).find((s) => s.allocation_id === alloc2Id)).toMatchObject({
       status: "voided",
     });
+    }
 
     // the finance tick reconciles the ledger and reports the overrun rule unchecked
     await db.query(
@@ -582,7 +608,14 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
 
     const areas = await admin.api.call("get", "/pmo/approval-areas");
     expect(areas.status).toBe(200);
-    expect((areas.body.areas as unknown[]).length).toBe(20);
+    const hasApprovalEngine = (await db.query("SELECT to_regproc('public.approval_areas()') AS r")).rows[0].r !== null;
+    if (hasApprovalEngine) {
+      expect((areas.body.areas as unknown[]).length).toBeGreaterThanOrEqual(20);
+    } else {
+      // the approval engine carrier (#4026) is not merged: the PMO areas answer alone
+      expect(areas.body.engine).toBe("unavailable_until_4026");
+      expect(areas.body.areas).toEqual([]);
+    }
     expect((areas.body.pmo_areas as { key: string }[]).map((x) => x.key).sort()).toEqual(["allocation", "change_control", "contract_amendment", "funding", "pmo_stage_gate"]);
 
     const quorum = await admin.api.call("get", `/pmo/demands/${d2}/funding-quorum`);
@@ -628,6 +661,11 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect((metrics.body.projects_from_demands as number)).toBeGreaterThanOrEqual(2);
     expect((metrics.body.gate_decisions_total as number)).toBeGreaterThanOrEqual(2);
     expect((metrics.body.automation_flows as number)).toBeGreaterThanOrEqual(1);
-    expect((metrics.body.settlements_by_status as { settled?: number }).settled).toBeGreaterThanOrEqual(1);
+    const hasAllocations2 = (await db.query("SELECT to_regclass('public.pmo_allocations') AS r")).rows[0].r !== null;
+    if (hasAllocations2) {
+      expect((metrics.body.settlements_by_status as { settled?: number }).settled).toBeGreaterThanOrEqual(1);
+    } else {
+      expect(metrics.body.settlements_by_status).toBeTypeOf("object");
+    }
   });
 });

@@ -68,6 +68,7 @@ registry/tree mismatches all fail).
 | 9656 | code_integrity | main |
 | 9657 | settings_registry_main_keys | main |
 | 9658 | settings_registry_automation_keys | main |
+| 9659 | settings_registry_connect_keys | main |
 | 9660 | pmo_settings_registry_keys | #3870 |
 | 9661 | installer_upgrade_rollback | #3912 |
 | 9662 | license_activation | #3912 |
@@ -95,6 +96,7 @@ registry/tree mismatches all fail).
 | 9685 | scenario_identity | #3914 |
 | 9686 | baseline_settings_counters | #3914 |
 | 9687 | pmo_settings_registry_keys | #3825 |
+| 9688 | notification_alert_dedupe | main |
 | 9690 | pmo_programmes | #3915 |
 | 9691 | pmo_project_dependencies | #3915 |
 | 9692 | pmo_change_control | #3915 |
@@ -111,6 +113,7 @@ registry/tree mismatches all fail).
 | 9793 | integration_silence_enforcement | #3862 |
 | 9794 | pmo_cross_project_risk | #3869 |
 | 9795 | pmo_stage_gates | #3871 |
+| 9796 | pmo_path_late_binding | #3916 |
 | 9880 | register_feed_dispatch | main |
 | 9885 | due_date_alerts | main (notif ord 70) |
 | 9886 | due_date_escalation | main (notif ord 71/72) |
@@ -133,7 +136,7 @@ registry/tree mismatches all fail).
 | 9936 | construction_registers | #3335 (renumbered from 9928, pmo_content_library #4011 keeper) |
 | 9937 | ai_ask_settings | #3799 (renumbered from 9929, benefit_owner_after_closure #3864 keeper) |
 | 9938 | engine_settings_registry | #4029 |
-| 9939 | pmo_project_save_guard_settings_registry | #4028, #4029 |
+| 9939 | ask_complete | main |
 | 9887 | pmo_demand_registry_isolation | #3863 |
 | 9888 | pmo_type_registry_guard | #3865 |
 | 9889 | pmo_finance_registry_guard | #3872 |
@@ -157,7 +160,10 @@ registry/tree mismatches all fail).
 | 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
 | 10930 | governance_automations | #3471 |
 | 10947 | portfolio_insight_pack | main |
+| 10970 | label_drafts_score_schema | main |
 | 11614 | dashboard_portfolio_exceptions | main |
+| 11620 | pmo_gate_assurance | main |
+| 11986 | ask_additions | main |
 
 ## Resolved collisions (2026-12-12)
 

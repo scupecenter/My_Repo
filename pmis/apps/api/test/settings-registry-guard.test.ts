@@ -31,6 +31,8 @@ const BOOL_TRUE_EXEMPT = new Set([
   "calc.baseline_include_d1", "calc.rfi_not_before_gate",
   // Seeded true on main by 10260 before registration in 9657 (display preferences, not feature switches).
   "reports.library.suggest_tags", "reports.library.show_counts",
+  // Engine sub-switches whose catalogue default is true (9930/9932); their master switches default false.
+  "search_engine.fuzzy_enabled", "contract_engine.strict_unknown_fields",
 ]);
 
 interface Row { kind: string; def: string; screen: string | null }

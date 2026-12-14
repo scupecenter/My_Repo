@@ -257,8 +257,19 @@ describe('GET /users and GET /users/{id}', () => {
     expect(all.body.items[0]).toMatchObject({ local_sign_in: true, must_change_password: false });
     expect(all.body.items[0]).not.toHaveProperty('password_hash');
 
-    const byEmp = await api.call('get', `/users?q=${made[1]!.employeeId}`);
-    expect(byEmp.body.items.map((u: { id: string }) => u.id)).toContain(made[1]!.id);
+    // Search by employee ID is a substring search across name/e-mail/employee ID/phone, and test
+    // employee IDs are short random numbers: other users can match the same digits and push the
+    // made user past the first page (default limit 50, ordered by name). Page through every
+    // result instead of assuming the first page holds it.
+    const byEmpIds: string[] = [];
+    let empCursor: string | null = null;
+    do {
+      const byEmp = await api.call('get', `/users?q=${made[1]!.employeeId}&limit=200${empCursor ? `&cursor=${encodeURIComponent(empCursor)}` : ''}`);
+      expect(byEmp.status).toBe(200);
+      byEmpIds.push(...byEmp.body.items.map((u: { id: string }) => u.id));
+      empCursor = byEmp.body.page.next_cursor;
+    } while (empCursor);
+    expect(byEmpIds).toContain(made[1]!.id);
     const pending = await api.call('get', `/users?q=${tag}&status=pending_assignment`);
     expect(pending.body.page.total).toBe(2);
     expect((await api.call('get', '/users?status=bogus')).status).toBe(422);

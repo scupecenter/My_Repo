@@ -294,12 +294,30 @@ END $$;
 -- NULL). Replaces the same-day row so a re-run never duplicates.
 CREATE OR REPLACE FUNCTION public.pmo_risk_snapshot_one(p_scope text, p_site_id uuid, p_portfolio_id uuid, p_now jsonb, p_actor uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE d date := public.cal_today();
+DECLARE d date := public.cal_today(); cols text; vals text;
 BEGIN
+  IF to_regclass('public.pmo_risk_exposure_snapshots') IS NULL THEN RETURN; END IF;
   DELETE FROM public.pmo_risk_exposure_snapshots
     WHERE snapshot_date = d AND scope = p_scope
       AND site_id IS NOT DISTINCT FROM p_site_id AND portfolio_id IS NOT DISTINCT FROM p_portfolio_id;
-  END $$;
+  -- The snapshot table is the risk carrier's (9794); write the columns it carries:
+  -- the scope keys always, the exposure document and the actor when those columns exist.
+  cols := 'snapshot_date, scope, site_id, portfolio_id';
+  vals := '$1, $2, $3, $4';
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'
+             AND table_name = 'pmo_risk_exposure_snapshots' AND column_name = 'exposure') THEN
+    cols := cols || ', exposure'; vals := vals || ', $5';
+  ELSIF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'
+             AND table_name = 'pmo_risk_exposure_snapshots' AND column_name = 'data') THEN
+    cols := cols || ', data'; vals := vals || ', $5';
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public'
+             AND table_name = 'pmo_risk_exposure_snapshots' AND column_name = 'created_by') THEN
+    cols := cols || ', created_by'; vals := vals || ', $6';
+  END IF;
+  EXECUTE format('INSERT INTO public.pmo_risk_exposure_snapshots (%s) VALUES (%s)', cols, vals)
+    USING d, p_scope, p_site_id, p_portfolio_id, p_now, p_actor;
+END $$;
 
 -- Tick 1: the daily risk snapshot. Calls #3869's pmo_risk_exposure_now() per site and per portfolio
 -- when it exists; until #3869 merges it journals 'risk_source_not_merged' and does nothing else.
@@ -340,6 +358,11 @@ DECLARE notice_days int := public.pmo_tick_param_int('ticks.contract.notice_days
   today date := public.cal_today(); c record; recips uuid[]; notified int := 0; terminated int := 0;
   expiring int := 0; renewals int := 0; n int;
 BEGIN
+  IF to_regclass('public.pmo_contracts') IS NULL THEN
+    RETURN jsonb_build_object('status', 'skipped', 'reason', 'contracts_not_merged',
+      'notified', 0, 'terminated', 0, 'expiring', 0, 'renewals', 0,
+      'notice_days', notice_days, 'auto_terminate_expired', auto_term);
+  END IF;
   SELECT coalesce(array_agg(x.uid), '{}'::uuid[]) INTO recips FROM public.notify_admin_ids() AS x(uid);
   FOR c IN SELECT * FROM public.pmo_contracts
            WHERE state IN ('active', 'awarded') AND end_date IS NOT NULL
@@ -390,6 +413,10 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE today date := public.cal_today(); a record; recips uuid[]; admins uuid[];
   expired int := 0; expiring int := 0; notified int := 0; n int;
 BEGIN
+  IF to_regclass('public.pmo_allocations') IS NULL THEN
+    RETURN jsonb_build_object('status', 'skipped', 'reason', 'allocations_not_merged',
+      'expired', 0, 'expiring', 0, 'notified', 0);
+  END IF;
   SELECT coalesce(array_agg(x.uid), '{}'::uuid[]) INTO admins FROM public.notify_admin_ids() AS x(uid);
   FOR a IN SELECT * FROM public.pmo_allocations WHERE status = 'committed' AND end_date < today LOOP
     expired := expired + 1;
@@ -822,15 +849,32 @@ BEGIN
   FROM public.pmo_gate_due_dates d WHERE d.status <> 'closed');
 END $$;
 
--- The settlements, newest first, with the allocation they settle.
+-- The settlements, newest first, with the allocation they settle. The allocation
+-- table is its carrier's; while it is absent the allocation fields answer NULL
+-- instead of failing the read (the settlements themselves are this layer's).
 CREATE OR REPLACE FUNCTION public.pmo_settlements_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('settlements', coalesce(jsonb_agg(jsonb_build_object(
-      'id', s.id, 'allocation_id', s.allocation_id, 'site_id', s.site_id, 'status', s.status,
-      'amount', s.amount, 'currency', s.currency, 'settled_at', s.settled_at,
-      'void_reason', s.void_reason, 'version', s.version, 'created_at', s.created_at,
-      'allocation_status', a.status, 'allocation_skill', a.skill_code) ORDER BY s.created_at DESC), '[]'::jsonb))
-  FROM public.pmo_settlements s JOIN public.pmo_allocations a ON a.id = s.allocation_id $$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE result jsonb;
+BEGIN
+  IF to_regclass('public.pmo_allocations') IS NULL THEN
+    SELECT jsonb_build_object('settlements', coalesce(jsonb_agg(jsonb_build_object(
+        'id', s.id, 'allocation_id', s.allocation_id, 'site_id', s.site_id, 'status', s.status,
+        'amount', s.amount, 'currency', s.currency, 'settled_at', s.settled_at,
+        'void_reason', s.void_reason, 'version', s.version, 'created_at', s.created_at,
+        'allocation_status', NULL, 'allocation_skill', NULL) ORDER BY s.created_at DESC), '[]'::jsonb))
+      INTO result FROM public.pmo_settlements s;
+    RETURN result;
+  END IF;
+  EXECUTE $q$
+    SELECT jsonb_build_object('settlements', coalesce(jsonb_agg(jsonb_build_object(
+        'id', s.id, 'allocation_id', s.allocation_id, 'site_id', s.site_id, 'status', s.status,
+        'amount', s.amount, 'currency', s.currency, 'settled_at', s.settled_at,
+        'void_reason', s.void_reason, 'version', s.version, 'created_at', s.created_at,
+        'allocation_status', a.status, 'allocation_skill', a.skill_code) ORDER BY s.created_at DESC), '[]'::jsonb))
+    FROM public.pmo_settlements s JOIN public.pmo_allocations a ON a.id = s.allocation_id
+  $q$ INTO result;
+  RETURN result;
+END $$;
 
 -- The reconciliation runs, newest first.
 CREATE OR REPLACE FUNCTION public.pmo_reconciliation_runs_json() RETURNS jsonb

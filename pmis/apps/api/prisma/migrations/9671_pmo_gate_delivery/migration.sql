@@ -191,7 +191,7 @@ END $$;
 -- the System Admins are the fallback, and they hold the decision right when no one else is named.
 CREATE OR REPLACE FUNCTION public.pmo_gate_decision_recipients(p_decision_id uuid) RETURNS uuid[]
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r public.pmo_stage_gate_decisions%ROWTYPE; ids uuid[] := '{}'; v uuid; voters uuid[];
+DECLARE r record; ids uuid[] := '{}'; v uuid; voters uuid[];
 BEGIN
   SELECT * INTO r FROM public.pmo_stage_gate_decisions WHERE id = p_decision_id;
   IF NOT FOUND THEN RETURN '{}'::uuid[]; END IF;
@@ -220,7 +220,7 @@ END $$;
 -- escalated to the System Admins; nothing is executed here.
 CREATE OR REPLACE FUNCTION public.pmo_gate_decision_notify(p_decision_id uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r public.pmo_stage_gate_decisions%ROWTYPE;
+DECLARE r record;
   recips uuid[]; new_recips uuid[]; n int := 0; already int := 0;
   title text; body text; exec_state text; admin_ids uuid[]; automation_error text;
 BEGIN

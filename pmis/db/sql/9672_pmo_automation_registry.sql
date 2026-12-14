@@ -86,7 +86,11 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.automation_flows x WHERE x.code = p_code) THEN
     PERFORM public.wf_err('duplicate', jsonb_build_object('detail', 'A flow with this code exists.'));
   END IF;
-    PERFORM public.log_audit_write('pmo_automation_flow_create', 'automation_flow', rid::text, NULL,
+  INSERT INTO public.automation_flows (code, name_en, name_ar, trigger, conditions, actions, enabled, created_by, updated_by)
+  VALUES (p_code, btrim(p_name_en), btrim(p_name_ar),
+          jsonb_build_object('kind', 'pmo_event', 'event', p_kind), NULL, p_actions, false, a, a)
+  RETURNING id INTO rid;
+  PERFORM public.log_audit_write('pmo_automation_flow_create', 'automation_flow', rid::text, NULL,
     jsonb_build_object('code', p_code, 'kind', p_kind, 'enabled', false), why);
   RETURN jsonb_build_object('id', rid, 'code', p_code, 'kind', p_kind, 'version', 1, 'enabled', false);
 END $$;
@@ -137,7 +141,9 @@ BEGIN
   FOR f IN SELECT * FROM public.automation_flows x
            WHERE x.enabled AND x.trigger ->> 'kind' = 'pmo_event' AND x.trigger ->> 'event' = p_kind ORDER BY x.code LOOP
     flows_n := flows_n + 1;
-        IF NOT FOUND THEN CONTINUE; END IF;
+    INSERT INTO public.automation_flow_fires (rule_id, period_key, target)
+    VALUES (f.id, period_key, target) ON CONFLICT (rule_id, period_key, target) DO NOTHING;
+    IF NOT FOUND THEN CONTINUE; END IF;
     fired_n := fired_n + 1;
     BEGIN
       FOR act IN SELECT e FROM jsonb_array_elements(f.actions) e LOOP

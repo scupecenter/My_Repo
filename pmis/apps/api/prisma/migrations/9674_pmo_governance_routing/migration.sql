@@ -265,7 +265,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.pmo_maturity_assess(p_subject_kind text, p_subject_id uuid, p_level int, p_note text, p_evidence jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); why text := nullif(btrim(coalesce(p_reason, '')), '');
-  r public.pmo_maturity_assessments%ROWTYPE;
+  r record;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -284,7 +284,10 @@ BEGIN
   IF p_subject_kind = 'project' AND to_regclass('public.projects') IS NOT NULL THEN
     IF NOT EXISTS (SELECT 1 FROM public.projects WHERE id = p_subject_id) THEN PERFORM public.wf_err('not_found'); END IF;
   END IF;
-    PERFORM public.log_audit_write('pmo_maturity_assess', 'pmo_maturity_assessment', r.id::text, NULL,
+  INSERT INTO public.pmo_maturity_assessments (subject_kind, subject_id, level, assessed_by, note, evidence)
+  VALUES (p_subject_kind, p_subject_id, p_level, a, btrim(p_note), coalesce(p_evidence, '{}'::jsonb))
+  RETURNING * INTO r;
+  PERFORM public.log_audit_write('pmo_maturity_assess', 'pmo_maturity_assessment', r.id::text, NULL,
     jsonb_build_object('subject_kind', p_subject_kind, 'subject_id', p_subject_id, 'level', p_level), why);
   RETURN jsonb_build_object('id', r.id, 'subject_kind', p_subject_kind, 'subject_id', p_subject_id,
     'level', p_level, 'assessed_at', r.assessed_at);

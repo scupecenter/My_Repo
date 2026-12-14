@@ -7,3 +7,4 @@ export * from './offline-store.js';
 export * from './push.js';
 export * from './bearer.js';
 export * from './attendance.js';
+export * from './perf.js';
