@@ -13386,6 +13386,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/records/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one record for the AI as the caller (0.15.9586, citations spec)
+         * @description The one AI record read path. Needs a mode that is not off, the caller's `ai` view right and the kind's `ai_read.<scope>` scope (`ai_can_read`, migration 9592); a missing right or scope is 403. The read runs as the caller (row security), masked field codes are omitted, and a hidden or missing record answers the same 404. Read only; no model call.
+         */
+        get: operations["getAiRecord"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/identity": {
         parameters: {
             query?: never;
@@ -30472,6 +30492,16 @@ export interface components {
                 mine_today?: number;
             };
         };
+        AiRecordField: {
+            code: string;
+            value: string | number | boolean | null;
+        AiRecordView: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            /** Format: uuid */
+            id: string;
+            display: string;
+            fields: components["schemas"]["AiRecordField"][];
         AiCallRow: {
             /** Format: uuid */
             id?: string;
@@ -72411,6 +72441,34 @@ export interface operations {
                 };
                 content?: never;
             };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The record kind; each kind needs its own ai_read scope (registers, tasks, documents, companies, warehouse). */
+                kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record as addressable fields. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
