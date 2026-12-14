@@ -191,9 +191,13 @@ PMI tools are integrated in one system with no compliance claim.
 
 Stored `plc22.creation` initiation policy is authoritative: the global Admin
 layer sets quorum percent, majority rule, veto interests, deputy voting,
-meeting cadence, required-for sets and tolerances; tenant/project/role
-layers may only tighten them, and the user settings layer (saved with
-`deliverables.view`) can never carry or relax governance policy. A package
+meeting cadence, authority limits, enabled, PMO mode, AI settings,
+required-for sets and tolerances; tenant/project layers may only tighten
+every one of them (more frequent cadence, smaller authority limits, no
+switching back on, no weaker PMO mode, no wider AI surface), and the role
+and user settings layers can never carry or relax governance policy — one
+rule in the TypeScript merge, the settings save/resolve doors and
+`plc22_initiation_policy`. A package
 payload that disagrees with stored quorum/majority/cadence/deputy policy is
 a mandatory deficiency, and the committee snapshot is taken from stored
 settings in the database door, never from the payload. Veto belongs only to
@@ -203,8 +207,13 @@ the vote door by role, however `voting: true` is written.
 
 Every committee decision binds live reads by kind: `stage_gate` must
 reference the live gate decision for the same project and match it; every
-kind binds a named quorum policy, the stored default policy id, or the
-stored committee policy snapshot evaluated live on live vote rows.
+kind, including `initiation_package`, binds a named active quorum policy
+or the stored active `defaultQuorumPolicyId`, evaluated live through
+`approval_quorum_evaluate` on the existing quorum engine with the counted
+live steering votes registered under that policy. Neither named nor
+stored default is refused; there is no committee-snapshot fallback and no
+parallel calculator. The interface passes `quorumPolicyId` on both decide
+doors.
 Decision links must be live records of this package/project (evidence
 record; Business Case and Charter as this package's owned/signed sections
 or live records of that kind), and follow-ups are mandatory per stored
@@ -217,7 +226,10 @@ A tolerance exception matches its limit to the package tolerance capped by
 stored policy, matches its forecast to a live forecast owner record for
 this package/project documented before escalation, and requires the
 escalation recorded by its actor before commitment through
-`exception-escalate`; the decide door re-reads that record. AI Draft
+`exception-escalate`; the decide door re-reads that prior record whoever
+its authorized actor was (for example the Project Manager), so the
+chair/primary Sponsor recording the Board decision need not be the
+escalating actor, and the pack must name that actor and time exactly. AI Draft
 Review/Approve always needs a different human, with no Admin maker
 exception. Meeting attendance is per seat: the attendee is the member or
 their named deputy, the seat is live at the meeting time, one person
