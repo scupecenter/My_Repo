@@ -114,8 +114,8 @@ export class AiReaderService {
              r.source, r.updated_at, r.data
       FROM register_records r
       LEFT JOIN sites s ON s.id = r.site_id
-      LEFT JOIN "Region" rg ON rg.id = r.region_id
-      WHERE r.id = ${id}::uuid`);
+      LEFT JOIN regions rg ON rg.id = r.region_id
+      WHERE r.id = ${id}::uuid AND app_region_read(r.is_global, r.region_id)`);
     const r = rows[0];
     if (!r) return null;
     const fields = [
@@ -143,7 +143,7 @@ export class AiReaderService {
       FROM task_instances t
       JOIN task_definitions d ON d.id = t.task_def_id
       JOIN sites s ON s.id = t.site_id
-      LEFT JOIN "Region" rg ON rg.id = t.region_id
+      LEFT JOIN regions rg ON rg.id = t.region_id
       LEFT JOIN external_parties ep ON ep.id = t.external_party_id
       WHERE t.id = ${id}::uuid`);
     const r = rows[0];
