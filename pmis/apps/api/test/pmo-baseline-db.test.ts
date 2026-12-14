@@ -175,7 +175,7 @@ describe("pmo baseline and measurement", () => {
     const scn = await admin.api.call("post", "/pmo-baseline/scenarios", { code: "j3tst-scn-a", kind: "combined", label: "J3 test scenario", reason: "j3 test scenario" });
     expect(scn.status).toBe(201);
     const scnId = scn.body.id as string;
-    expect((await admin.api.call("post", `/pmo-baseline/scenarios/${scnId}/status`, { status: "archived", reason: "j3 test status" })).status).toBe(422);
+    expect((await admin.api.call("post", `/pmo-baseline/scenarios/${scnId}/status`, { status: "archived", reason: "j3 test status" })).status).toBe(412); // precondition_failed: draft activates before archiving
     const linked = await admin.api.call("post", `/pmo-baseline/scenarios/${scnId}/links`, { source_kind: "funding", source_id: "fund-1", reason: "j3 test link" });
     expect(linked.status).toBe(200);
     const linked2 = await admin.api.call("post", `/pmo-baseline/scenarios/${scnId}/links`, { source_kind: "simulation", source_id: "sim-1", reason: "j3 test link" });
@@ -183,7 +183,7 @@ describe("pmo baseline and measurement", () => {
     expect(linked2.body.refs).toHaveLength(2);
     expect((await admin.api.call("post", `/pmo-baseline/scenarios/${scnId}/status`, { status: "active", reason: "j3 test status" })).status).toBe(200);
     expect((await admin.api.call("post", `/pmo-baseline/scenarios/${scnId}/status`, { status: "archived", reason: "j3 test status" })).status).toBe(200);
-    expect((await admin.api.call("post", `/pmo-baseline/scenarios/${scnId}/links`, { source_kind: "funding", source_id: "fund-2", reason: "j3 test link" })).status).toBe(422);
+    expect((await admin.api.call("post", `/pmo-baseline/scenarios/${scnId}/links`, { source_kind: "funding", source_id: "fund-2", reason: "j3 test link" })).status).toBe(412); // precondition_failed: archived takes no links
 
     // the rollup takes any number of project ids, and the unscoped rollup carries the versions
     const { randomUUID } = await import("node:crypto");

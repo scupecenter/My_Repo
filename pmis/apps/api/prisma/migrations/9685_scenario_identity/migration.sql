@@ -72,8 +72,7 @@ BEGIN
   RETURN jsonb_build_object('id', s.id, 'code', s.code, 'kind', s.kind, 'label', s.label, 'status', s.status,
     'created_at', s.created_at, 'archived_at', s.archived_at,
     'refs', (SELECT coalesce(jsonb_agg(jsonb_build_object('source_kind', r.source_kind, 'source_id', r.source_id)
-      ORDER BY r.source_kind, r.source_id), '[]'::jsonb) FROM public.pmo_scenario_refs r WHERE r.scenario_id = s.id),
-    'can_write', public.app_user_is_system_admin(public.app_actor()));
+      ORDER BY r.source_kind, r.source_id), '[]'::jsonb) FROM public.pmo_scenario_refs r WHERE r.scenario_id = s.id));
 END $$;
 
 -- Create one scenario identity. The code is the stable handle both sides link by.
