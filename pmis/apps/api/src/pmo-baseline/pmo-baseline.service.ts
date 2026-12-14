@@ -115,7 +115,7 @@ export class PmoBaselineService {
     await this.access.requireAdmin("admin.settings", "view");
   }
 
-  private async siteRead(siteId: string) {
+  private async siteRead(_siteId: string) {
     const regs = await this.access.regions("sites", "view");
     if (regs !== null && regs.length === 0) {
       throw problems.notFound("The site does not exist or is not visible to you.");
@@ -607,7 +607,8 @@ export class PmoBaselineService {
     } catch (e) {
       this.plcRefuse("/scope_ref", (e as Error).message);
     }
-    const { matrix: _matrix, ...policy } = state.settings;
+    const policy: Record<string, unknown> = { ...state.settings };
+    delete policy.matrix;
     return this.call(
       Prisma.sql`SELECT plc_decision_create(${JSON.stringify({
         ...b,

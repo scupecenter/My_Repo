@@ -27,7 +27,6 @@ const root = join(__dirname, "..", "..", "..");
 const src = (f: string) => readFileSync(join(root, "apps", "api", "src", "pmo-baseline", f), "utf8");
 const svc = src("pmo-baseline.service.ts");
 const ctl = src("pmo-baseline.controller.ts");
-const schema = src("pmo-baseline.schema.ts");
 const mig = (n: string) =>
   readFileSync(join(root, "apps", "api", "prisma", "migrations", n, "migration.sql"), "utf8");
 const mirror = (n: string) => readFileSync(join(root, "db", "sql", `${n}.sql`), "utf8");
