@@ -340,15 +340,13 @@ function AiSemanticSection({ state, enabled }: { state: AiSemanticState | null; 
           <input type="checkbox" data-testid="aiset-sem-emergency-stop" checked={!!sem.emergency_stop} onChange={(e) => setDraft({ ...sem, emergency_stop: e.target.checked })} />{t('aiset.sem_emergency_stop')}
         </label>
       </div>
-      <table className="w-full text-sm" data-testid="aiset-sem-status">
-        <thead><tr><th>{t('aiset.sem_st_source')}</th><th>{t('aiset.sem_st_indexed')}</th><th>{t('aiset.sem_st_run')}</th><th>{t('aiset.sem_st_status')}</th></tr></thead>
-        <tbody>
-          {SEM_SOURCES.map((s) => {
-            const st = state.sources[{ documents: 'document', messages: 'message', mail: 'mail', calendar: 'calendar', dashboards: 'dashboard' }[s]];
-            return <tr key={s} data-testid={`aiset-sem-st-${s}`}><td>{t(`aiset.sem_src_${s}`)}</td><td dir="ltr">{st?.indexed_count ?? 0}</td><td>{st?.last_run_at ? fmtDateTime(st.last_run_at, i18n.language) : '-'}</td><td>{st?.last_status ?? 'never'}</td></tr>;
-          })}
-        </tbody>
-      </table>
+      <div className="w-full text-sm" role="table" data-testid="aiset-sem-status">
+        <div role="row" className="grid grid-cols-4 gap-2 font-medium"><span role="columnheader">{t('aiset.sem_st_source')}</span><span role="columnheader">{t('aiset.sem_st_indexed')}</span><span role="columnheader">{t('aiset.sem_st_run')}</span><span role="columnheader">{t('aiset.sem_st_status')}</span></div>
+        {SEM_SOURCES.map((s) => {
+          const st = state.sources[{ documents: 'document', messages: 'message', mail: 'mail', calendar: 'calendar', dashboards: 'dashboard' }[s]];
+          return <div key={s} role="row" className="grid grid-cols-4 gap-2" data-testid={`aiset-sem-st-${s}`}><span role="cell">{t(`aiset.sem_src_${s}`)}</span><span role="cell" dir="ltr">{st?.indexed_count ?? 0}</span><span role="cell">{st?.last_run_at ? fmtDateTime(st.last_run_at, i18n.language) : '-'}</span><span role="cell">{st?.last_status ?? 'never'}</span></div>;
+        })}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-accent ms-auto" data-testid="aiset-sem-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>
       </div>

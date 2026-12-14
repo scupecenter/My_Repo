@@ -350,16 +350,22 @@ BEGIN
   END IF;
 END $$;
 
--- data_reset_core(): the delete order gains the index tables (chunks before state; the state rows are re-seeded by the tick on its next run).
+-- data_reset_core has two overloads; only the one with the table list carries the delete order (9734/9120 pattern).
+-- The index tables go before watches (chunks before state; the state rows are re-seeded by the tick on its next run).
 DO $$
-DECLARE def text;
+DECLARE r record; def text; marker text := '''notifications'', ''watches'', '; found boolean := false;
 BEGIN
-  def := pg_get_functiondef('public.data_reset_core()'::regprocedure);
-  IF position('ai_semantic_chunks' IN def) = 0 THEN
-    IF position('DELETE FROM public.watches;' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found'; END IF;
-    def := replace(def, 'DELETE FROM public.watches;', 'DELETE FROM public.ai_semantic_chunks; DELETE FROM public.ai_semantic_state; DELETE FROM public.watches;');
-    EXECUTE def;
-  END IF;
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''ai_semantic_chunks''' IN def) > 0 THEN
+      found := true;
+    ELSIF position(marker IN def) > 0 THEN
+      EXECUTE replace(def, marker, '''notifications'', ''ai_semantic_chunks'', ''ai_semantic_state'', ''watches'', ');
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN
+    RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found'; END IF;
 END $$;
 
 INSERT INTO public.ai_semantic_state (source_kind)
