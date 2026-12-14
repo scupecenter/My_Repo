@@ -25,7 +25,6 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'SystemValues.tsx', 'TaskSourceRules.tsx', 'TeamScopeMatch.tsx', 'TrainingMode.tsx',
   'ViewLog.tsx', 'WarrantyDefaultMonths.tsx', 'WeatherSettings.tsx', 'WikiPagesSettings.tsx',
   'AiSettings.tsx',
-  'AiWriteSettings.tsx',
   'ApprovalLimits.tsx',
   'CompanyScoreSettings.tsx',
   'ConnectMobileSettings.tsx',
@@ -65,7 +64,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   // dirty-only: each saves through its own dialog or button, never through the guard
-  'ExpiryRadar.tsx', 'WarehouseLots.tsx',
+  'AiWriteSettings.tsx', 'ExpiryRadar.tsx', 'WarehouseLots.tsx',
 ];
 const EXCLUDED: Record<string, string> = {
   // the edit state only selects the row whose edit dialog is open: the dialog is a FormDialog, which guards its own typed input
