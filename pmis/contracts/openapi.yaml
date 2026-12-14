@@ -38790,6 +38790,7 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
   /settings/board-pack:
     get:
+      tags: [pmo]
       operationId: getBoardPackSettings
       summary: Board pack settings (11722)
       responses:
@@ -38809,6 +38810,7 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
     put:
+      tags: [pmo]
       operationId: setBoardPackSettings
       summary: Save board pack settings
       requestBody:
@@ -38824,6 +38826,7 @@ paths:
               schema: { type: object, additionalProperties: true }
   /pmo-reports/metrics/telecom/compute:
     post:
+      tags: [pmo]
       operationId: computeTelecomMetrics
       summary: Compute the twelve telecom metric keys
       requestBody:
@@ -38839,6 +38842,7 @@ paths:
               schema: { type: object, additionalProperties: true }
   /reports/board-packs:
     get:
+      tags: [pmo]
       operationId: listBoardPacks
       summary: Governance board packs and schedule
       responses:
@@ -38848,6 +38852,7 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
     post:
+      tags: [pmo]
       operationId: renderBoardPack
       summary: Render a governance board pack
       requestBody:
