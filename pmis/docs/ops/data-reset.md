@@ -536,6 +536,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | external_channel_invites | KEEP | An external-channel guest invite (8078): the invited email, who invited, and the accept/revoke state; kept with its channel. The token itself is never stored. |
 | ask_threads | KEEP | An Ask assistant conversation, per person and private (8080): kept with its asker; the retention sweep drops old ones, a reset does not. |
 | ask_messages | KEEP | A question or a cited answer in an Ask conversation (8080): kept with its thread; the retention sweep drops old ones, a reset does not. |
+| ask_saved_chats | KEEP | A saved Ask chat, per person (3240): kept with its owner; expiry drops old ones, a reset does not. |
+| ask_chat_shares | KEEP | A permission-scoped share of a saved Ask chat (11986): kept with its chat. |
 | message_reports | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
 | connect_ediscovery_exports | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
 | connect_dlp_events | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |

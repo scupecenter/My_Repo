@@ -60,6 +60,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'MeetingsSettings.tsx',
   'MessagingSettings.tsx',
   'ReactionsSettings.tsx',
+  'AskSettings.tsx',
   'StageGatesSettings.tsx',
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
