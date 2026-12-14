@@ -86,7 +86,7 @@ describe('AI write', () => {
     expect(row[0]?.key_enc).toMatch(/^v1:/);
     // the connection save keeps the stored write block
     const cur = await admin.api.call('get', '/settings/ai');
-    const { write: _w, enabled: _e, updated_at: _u, updated_by: _b, version: _v, can_edit: _c, has_key: _h, usage: _s, ...cfg } = cur.body;
+    const cfg = { ...cur.body }; for (const k of ['write','enabled','updated_at','updated_by','version','can_edit','has_key','usage']) delete cfg[k];
     const saved = await admin.api.call('put', '/settings/ai', { ...cfg, per_user_daily: 31, reason: REASON }, { 'If-Match': etag(cur) });
     expect(saved.status).toBe(200);
     expect((await admin.api.call('get', '/ai/write')).body.write.enabled).toBe(true);
