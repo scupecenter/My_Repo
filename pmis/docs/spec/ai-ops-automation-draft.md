@@ -1,4 +1,4 @@
-# AI-05 operations manager and automation draft (migration 9944)
+# AI-05 operations manager and automation draft (migration 12103)
 
 Off by default: `ai.config.write.ops = {enabled: false, mode: "simulate_only",
 max_records: 100, history_days: 30}`, changed only through the AI write settings door

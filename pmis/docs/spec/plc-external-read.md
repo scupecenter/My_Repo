@@ -4,7 +4,7 @@ Carrier #3807 (AI write governance). The pure rules in
 `apps/api/src/ai/plc-external-read.rules.ts` are now wired to stored settings
 and doors; no new PR, table, permission key or migration number.
 
-- Stored settings `plc_external` inside the AI write config (migration 9944
+- Stored settings `plc_external` inside the AI write config (migration 12103
   extended in place, mirror byte-identical): **off by default**, no connector,
   no sensitive-class allowance. Admin save only (reason, If-Match, step-up,
   audit); enabling it or releasing the global kill switch is relaxing and

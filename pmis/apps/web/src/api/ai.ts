@@ -120,3 +120,36 @@ export const useAiRecord = (kind: AiRecordKind | null, id: string | null) => use
   enabled: !!kind && !!id,
   queryFn: () => api.get<AiRecordView>(`/ai/records/${kind}/${id}`),
 });
+
+/** Contract 0.15.9587: the multi-record path over the AI record reader - list one kind page by page, open several records at once, count one kind; every call is capped by the record cap kept in Settings (ai.reader.max_records). */
+/** AI platform (AI-02/SYS-04/05): the citation and visible query plan every deterministic number carries. */
+export interface AiNumberCitation { value: number; unit: string; metric: string; metric_version: string; definition: string; source: string; filters: Record<string, unknown>; as_of: string; record_count: number; formula: string; query_id: string; drilldown: string }
+export interface AiQueryPlan { intent: string; metric: string; metric_version: string; entities: string[]; joins: string[]; grain: string; filters: Record<string, unknown>; aggregations: string[]; order: string; limit: number; estimated_rows: number; estimated_cost: number; requires_confirmation: boolean; explanation: string }
+export interface AiRecordListItem { id: string; display: string }
+export interface AiRecordList { kind: AiRecordKind; items: AiRecordListItem[]; total: number; next_cursor: number | null; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
+export interface AiRecordOpenResult { records: AiRecordView[]; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
+export interface AiRecordAggregate { kind: AiRecordKind; total: number; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
+export const useAiRecordList = () => useMutation<AiRecordList, ApiError, { kind: AiRecordKind; q?: string; cursor?: number; limit?: number }>({
+  mutationFn: (body) => api.post('/ai/records/list', { body }),
+});
+export const useAiRecordOpen = () => useMutation<AiRecordOpenResult, ApiError, { items: { kind: AiRecordKind; id: string }[] }>({
+  mutationFn: (body) => api.post('/ai/records/open', { body }),
+});
+export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiError, { kind: AiRecordKind; q?: string }>({
+  mutationFn: (body) => api.post('/ai/records/aggregate', { body }),
+});
+
+/** AI platform settings (ai.reader.platform, off by default): hierarchy, kill switch, classification,
+ * citations, evaluation drift/incidents, orchestrator/tool registry/semantic layer, SEC controls. */
+export interface AiPlatformState { max_records: number; platform: Record<string, unknown>; version: number; can_edit: boolean; status?: Record<string, unknown> }
+export const useAiPlatform = (enabled = true) => useQuery({ queryKey: ['ai-platform'], enabled, queryFn: () => api.get<AiPlatformState>('/settings/ai/platform') });
+export const useSetAiPlatform = () => {
+  const qc = useQueryClient();
+  return useMutation<AiPlatformState, ApiError, { platform: Record<string, unknown>; reason: string; version?: number }>({
+    mutationFn: (body) => api.put('/settings/ai/platform', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-platform'] }); },
+  });
+};
+export const useAiPlatformSimulate = () => useMutation<Record<string, unknown>, ApiError, Record<string, unknown>>({
+  mutationFn: (body) => api.post('/settings/ai/platform/simulate', { body }),
+});

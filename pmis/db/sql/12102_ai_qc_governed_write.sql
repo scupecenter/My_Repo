@@ -1,4 +1,4 @@
--- 9943: AI-04 unified QC settings (qc block, off by default) + governed-write state exposure.
+-- 12102: AI-04 unified QC settings (qc block, off by default) + governed-write state exposure.
 -- Mirror: apps/api/prisma/migrations/9943_ai_qc_governed_write/migration.sql and db/sql/9943_ai_qc_governed_write.sql (byte-identical).
 -- Everything added here is off by default and changes only through admin_set_ai_write_config
 -- (ai admin, all regions, reason, If-Match, audit); no new setting key, no new table.

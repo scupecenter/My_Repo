@@ -4,7 +4,14 @@ info:
   version: 0.15.11986
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9949 (2026-12-14): offline conflict inbox completion (migration 9949, mirror `db/sql/9949_offline_conflict_inbox.sql`). Additive, off by default: `UiFieldPwa` gains optional `conflict_enabled`, `conflict_auto_merge`, `conflict_manual_fields`, `conflict_attachment_fields`, `conflict_keep_both`, `conflict_notify_owner`, `conflict_max_retries`, `conflict_backoff_base_seconds`, `conflict_backoff_cap_seconds` (Settings > Screens > Field mode). While `conflict_enabled` is off the Field queue offers no conflict resolution and nothing is overwritten; while on, per-field keep-mine/keep-server/merge rebases onto the current server version with the resolution audit and owner-notify flag in the queued edit. No new path, permission, role or grant.
+    - 0.15.9942 (2026-12-14): the Data quality trends settings key registered in the central registry (migration 9942, mirror `db/sql/9942_data_quality_trends_registry.sql`). Additive, no new path. `data_quality.trends` (seeded by migration 10521, which replays before 9639 creates `settings_registry`, so the declaration lives here after 9640) is declared once with its exact seed default (freshness off, 30 days, thresholds empty, warn at 80%, weekly summary, notify off, 365-day snapshot retention), global scope, owner door `admin_set_data_quality_trends`, its Data quality screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty. No default changes; admin-set values are untouched. No permission, role or grant change.
+    - 0.15.10948 (2026-12-13): Site ESG and asset lifecycle (migration 10948, mirror `db/sql/10948_site_esg_asset_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`site.esg_asset`): site ESG assessments with CO2e and score, and asset lifecycle with warranty and maintenance due flags. New paths `GET`/`PUT /site-esg-asset/settings` (the pack settings; save needs `contract_lifecycle` edit plus `admin.settings` edit in SQL, a reason, and is audited), `GET /site-esg-asset` (settings plus assessments and assets; 404 `not_found` while the pack is off), `GET /site-esg-asset/esg` (the ESG picture, optional `period`), `GET /site-esg-asset/assets` (the warranty/maintenance picture) and `POST /site-esg-asset/{kind}` (kind `site_esg_assessment` or `asset_lifecycle`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships through its site; an unresolvable site reference is visible only to a System Admin. Settings are edited in Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle, and the records are shown and added on the contract lifecycle page.
+    - 0.15.9927 (2026-12-12): Construction pack (migration 9927, mirror `db/sql/9927_construction_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`construction.pack`): delay recovery, claims, extension-of-time notices with deadlines, HSE safety with LTIFR, and final account with handover checklist. New paths `GET`/`PUT /construction/settings` (the pack settings; save needs `admin.settings` edit, a reason, and is audited), `GET /construction` (settings plus delay recovery, claims, EOT notices, HSE events and final accounts; 404 `not_found` while the pack is off), `GET /construction/deadlines` (overdue notices, responses, recovery and HSE actions, final accounts due, LTIFR against target) and `POST /construction/{kind}` (kind `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Settings are edited in Settings > Screens > Contract lifecycle > Construction pack. Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin.
+    - 0.15.9636 (2026-12-11, PMO-12): the contract lifecycle (migration 9636, mirror `db/sql/9636_pmo_contract_lifecycle.sql`). Additive. `ui.features` gains the section `contract_lifecycle` (`UiContractLifecycle`: enabled, expiry and renewal warning days, the critical window, the default currency, the amendment approval levels, reason required; Settings > Screens > Contract lifecycle — while `enabled` is off every contract lifecycle door answers 403 `module_forbidden`) (PMO type owned solely by #3865; no copy here). A stored value without a section takes the seed.
     - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
+    - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change. AI platform layer (AI-01/AI-02/AI-12/SYS/SEC, same migration): ai.reader.platform settings (hierarchy, multi-level emergency stop, classification/no-training/residency, citations, orchestrator/tool registry/semantic layer, drift/incidents, SEC controls; all off by default) behind GET/PUT /settings/ai/platform and POST /settings/ai/platform/simulate; list/open/aggregate also return citation and query_plan for every number.
+    - 0.15.9940 (2026-12-14): the data quality settings keys (`data_quality.trends` from migration 10521, `data_quality.anomaly` from migration 10522) registered in the central registry (migration 9940, mirror `db/sql/9940_data_quality_registry_guard.sql`), so the completeness check stays empty. Additive, both switches stay off by default, no route or shape change.
     - 0.15.9939 (2026-12-14): Ask complete (migration 9939, mirror `db/sql/9939_ask_complete.sql`; Master 8447-8653, carrier #1986). Additive. One Ask experience clearly present on every suitable surface (header button and anchored panel, command palette Ctrl/Cmd+K, Ctrl/Cmd+Shift+K direct, contextual bar on Connect/reports/records/tables/centres, one mobile entry with bottom sheet), governed by the single ask.features settings set including per-surface experience visibility (all on by default once Ask is on). POST /ask accepts a visible context envelope (surface/screen/entity/selection/filters/period/locale), multi-turn history and state, and returns one answer bundle: narrative, table, chart, query/operation plan, preview, quick actions, follow-ups, context, state, and clarification options when the question is ambiguous (nothing executes before clarification). Writing (draft/rewrite/summarize/translate, always a human-reviewed draft) and voice (editable transcript in, read-aloud out) are extensions off by default; answer feedback is audited. The one integration point stays AskService.answerQuestion/answerConnectThread behind the one AiInterface; no parallel answer path and no second Ask settings set. Ask itself stays off by default.
     - 0.15.11620 (2026-12-13, migration 11620, mirror `db/sql/11620_pmo_gate_assurance.sql`): gate assurance register (independent assurer, separation of duties, expiry), unified decision register for gate/waiver/reprioritization/investment decisions with rationale and evidence links, gate analytics and evidence-pack completeness; off-by-default `pmo.gate_assurance` settings. No new path.
     - 0.15.9795 (2026-12-11): PMO-03, stage gates + decision rights + maturity ladder (migration 9795, mirror `db/sql/9795_pmo_stage_gates.sql`; spec `docs/spec/pmo-stage-gates.md`). Additive. Five seeded gates (idea, business case, plan, execution, closure) with entry and exit evidence; one documented decision (`go`, `kill`, `hold`, `recycle`) per gate moves a project or a site, and the latest decision per gate is the state. Decision rights read the live PMO type setting `pmo.type` (starts controlling; the editor is PMO-13): System Admins always decide; a gate with an attached quorum policy is decided by its voters through the existing quorum engine (area `pmo_stage_gate`); under Strategic the portfolio gates stay with System Admins; under Supportive the linked goal owner decides, or a settings admin, and exit evidence is guidance; under Controlling a settings admin approves, compliance evidence is mandatory and a passed gate is locked; under Directive a settings admin decides and manages directly and may hold or recycle a passed gate to reopen it. Quorum votes are scoped to the gate (`quorum_subject_id`), and a recorded decision is delivered through the unified notification engine to the System Admins, the linked goal owner and the attached quorum voters, except the decider. Decisions may link an existing goal (OKRs, 4245) and the state carries its health. Maturity ladder 1-5 with an editable target (default 3). `GET /pmo/stage-gates/settings` and `PUT /pmo/stage-gates/settings/maturity` (settings edit, reason, step-up, If-Match, audited `pmo_maturity_update`), `POST /pmo/stage-gates/definitions`, `GET /pmo/stage-gates/state`, `POST/GET /pmo/stage-gates/decisions`, `GET /pmo/stage-gates/decision-rights`, `GET /pmo/stage-gates/maturity`, `POST /pmo/stage-gates/maturity/assessments`. No new permission key, role or grant.
@@ -54,7 +61,11 @@ info:
     - 0.15.9647 (2026-12-13, migration 9647, mirror `db/sql/9647_pmo_telecom_metrics.sql`): twelve bilingual telecom definitions join the one metrics dictionary (On-Air planned/actual/rate/forecast, grid_power, optical_fiber, CW, TE, HOTO, cost per On-Air not-recomputable until finance cost, contractor share/late), nullable project owner/team/go-live fields, and the off-by-default `pmo.telecom_metrics` settings. No new path; the dictionary read serves the new rows.
     - 0.15.9643 (2026-12-11): PMO foundation (migrations 9643-9646, mirrors `db/sql/9643_pmo_projects_portfolio.sql`, `db/sql/9644_pmo_strategy.sql`, `db/sql/9645_pmo_metrics.sql`, `db/sql/9646_pmo_benefits_contractor_alerts.sql`; spec `docs/spec/pmo-foundation.md`). Additive. One portfolio model (decision Q-1): `GET /pmo/portfolios`, `POST /pmo/portfolios`, `GET`/`PUT /pmo/portfolios/{portfolio_id}`, `GET /pmo/portfolios/{portfolio_id}/projects`, `GET /pmo/portfolios/{portfolio_id}/rollup` (`ref_date`, `partial`/`excluded`), `GET`/`POST /pmo/portfolios/{portfolio_id}/members`, `POST /pmo/portfolios/{portfolio_id}/members/remove`, `GET /pmo/portfolios/{portfolio_id}/sites`. The project object: `GET`/`POST /pmo/projects`, `GET`/`PUT /pmo/projects/{project_id}`, `POST /pmo/projects/{project_id}/sites`, `POST /pmo/projects/{project_id}/sites/remove`, `GET /pmo/member-projects` (the membership filter, F-03). The strategic layer: `GET`/`POST /pmo/strategies`, `GET`/`PUT /pmo/strategies/{strategy_id}`, `GET`/`POST /pmo/strategies/{strategy_id}/goals`, `POST /pmo/strategies/{strategy_id}/goals/remove`, `GET /pmo/projects/{project_id}/strategic-fit`, `POST /pmo/projects/{project_id}/terminate`, `GET /pmo/terminations/{termination_id}`, `POST /pmo/terminations/{termination_id}/rerun`, `POST /pmo/rebalance-runs`, `GET /pmo/rebalance-runs/{run_id}`. The shared metrics dictionary: `GET /pmo/metrics/definitions`, `GET /pmo/metrics/{key}/value`, `POST /pmo/metrics/compute`, `GET /pmo/reconciliation`, `GET /pmo/regions`, `GET /pmo/regions/{region_id}/sites` (`return_to` is `/pmo`). The benefit link: `GET`/`POST /pmo/benefit-goal-links`, `GET`/`POST /pmo/benefit-reviews` (422 `validation_failed` `unmerged_dependency` until the benefits register of #3864 merges). The contractor check `GET /pmo/contractor-check` and the alerts `GET /pmo/alerts` (budget `unavailable`, never zero). The settings document `GET`/`PUT /settings/pmo`. Reads are gated in SQL by portfolio membership; writes need `admin.settings` edit, a reason and If-Match where the row is versioned, and are audited. Dependencies on unmerged PRs (#2488, #3488, #3870, #3865, #3866, #3874, #3459/#3350) are recorded in the pull request. Merge order #2488, then #3488, then #3870.
     - 0.15.11986 (2026-12-13): Ask additions depth (migration 11986, mirror `db/sql/11986_ask_additions.sql`). Additive, every extension still off by default. Multi-step plans are visible with read/write classification, checkpoints (`pause_after_steps`, `resume_from`), trace and confirm-before-write; compare carries cited numeric deltas/reasons and markdown export; convert proposals carry owner/due/linked record/duplicate flag and hand off to the owning proposal/decision door when merged (no duplicate path); the Arabic telecom glossary gains CW/TE/HOTO/On-Air/grid_power/optical_fiber, synonyms, versioning and import/export; saved chats gain bookmark, list, permission-scoped share to named users/groups with expiry/revoke and access re-checked at open, while external token share is a separate switch off by default; research returns a cited dossier with gaps, contradictions, confidence and limits (external sources off by default, never invented).
+    - 0.15.10522 (2026-12-12): C5-9, automatic anomaly detection in quality checks (migration 10522, mirror `db/sql/10522_data_quality_anomaly.sql`): a rolling baseline (mean + standard deviation) over the daily snapshots of C5-8, per check — a jump (spike), a collapse, or a stop of the updates (stalled); the board marks the check anomalous with the expected range and the deviation; `GET`/`PUT /settings/data-quality/anomaly` (setting `data_quality.anomaly`, audited `data_quality_anomaly_update`), `GET /reports/data-quality/anomalies` and `POST /reports/data-quality/anomalies/{id}/acknowledge` (audited). The notice goes through the unified notifications (off by default), muted inside a maintenance window; one open anomaly per check, scope, register and kind. Before C5-8 lands the scan answers nothing. Additive: one setting, one table, four doors.
+    - 0.15.10521 (2026-12-12): C5-8, the Data quality board gains a freshness check, threshold alerts and daily trend snapshots (general + PMO; migration 10521, mirror `db/sql/10521_data_quality_trends.sql`): `register_stale` (current register records not updated for X days, X per register, default 30; rows link to their register record), `GET`/`PUT /settings/data-quality/trends` (setting `data_quality.trends`, audited `data_quality_trends_update`), `GET /reports/data-quality/trend` and `GET /reports/data-quality/trend.csv` (the daily series with the day-over-day delta), `GET /reports/data-quality/alerts` (warning at 80% of the threshold, critical at the breach, one alert per check per day, notified through the unified notifications when on, muted inside a maintenance window) and `POST /reports/data-quality/snapshots/prune` (weekly rollup after 90 days, retention 365 days). After each board run the service writes one idempotent snapshot row per check per day and evaluates the thresholds, only when the caller sees all regions. Additive: one setting, two tables, six doors.
+    - 0.15.10210 (2026-12-12): data intake DI-8, the Data quality report gains three checks (item #934; migration 10210, mirror `db/sql/10210_data_quality_dq8.sql`). Additive. `register_required_empty`: current records in an open state with a required field missing, by the V4 submission rule (missing key or JSON null; an empty string counts as present); rows carry the record, the register and the missing field codes only, never values, and link to the record. `intake_waiting`: one row per kind with names waiting in the review queue, the pending and conflict counts and the age of the oldest waiting name; rows link to the review queue filtered by that kind. `pmo_data_freshness`: approved baselines older than 90 days, and sites whose latest approved baseline has no cost match or a match older than 30 days (the EVM data age, from `pmo_baseline_cost_matches` of bundle J-3, migration 9681); it answers no rows until the PMO tables land. All three are independent toggles inside the existing `data_quality.report` card, default OFF, with the same admin change (reason, If-Match, audit) as today; the register check covers the risk, benefit and contract registers the moment their register_fields rows exist. The register scan runs per register over the (register_key, region_id, state) index and the GIN (data) index, capped by max_rows. No new setting, no table, no permission change.
     - 0.15.4731 (2026-12-02): contract payment installments and end reminders (R13 and R14; migration 4731, mirror `db/sql/4731_contract_payment_end_reminders.sql`). Additive and off by default from Settings. Group membership gains an end date: `PATCH /groups/{id}/members/{userId}` (`setGroupMemberEnd`, through the guarded new function `idm_group_set_member_end` of migration 4731). Contract payment installments every 6 or 12 months and reminders before delegations, roles and group memberships end; both reminder sources are edited on Settings > Alerts > Expiry radar (`contract_payments` and `delegation_ends` of `GET`/`PUT /settings/expiry-radar`, off by default, lead days and end-date toggles, absent keys preserved on save). Two documented EXECUTE grants to the application role (`idm_group_set_member_end(uuid, uuid, date, text)` and `admin_set_expiry_radar_reminders(jsonb, jsonb, text)`); no new table grant. Numbered above 4730 so the in-place `expiry_radar_notify` patch applies after 3032/3822 and the reminders door after 4730 (`admin_set_expiry_radar`).
+    - 0.15.11712 (2026-12-13): scheduling calendar and delivery subscriptions (migration 11712, mirror `db/sql/11712_report_calendar_subscriptions.sql`). Additive. `GET /exports/schedules/calendar` expands the caller's schedules and subscriptions over a window of at most 62 days, grouped by day with load, weekend and holiday flags (holiday policy flag/skip/next working day), same-hour and recipient conflicts, missed-run alerts, pause from the calendar, and definition-version pin/follow per subscription. Delivery subscriptions (`GET/PUT /exports/subscriptions`, `DELETE /exports/subscriptions/{id}`) define their own cadence, send hour, format, channel, digest grouping and saved-layout descriptor for a report, a saved design or a pack; off by default, delivery runs through the existing schedule/export engine and re-checks grants at send time. Full calendar settings at `GET/PUT /exports/calendar/settings` (System Admin, reason, If-Match, audit). Scheduling, retries, alerts, scheduled packs and schedule self-subscribe keep their own carriers and are not rebuilt.
     - 0.15.9418 (2026-12-02): M9 Attendance off-site approval workflow (migration 9418, mirror `db/sql/9418_attendance_approvals.sql`; spec `docs/plans/specs/m9-attendance-approvals.md`). Additive, no new table, no new permission key. `GET /admin/attendance/approvals` gains `status`/`from`/`to` (admin.settings, or attendance.read for the regions of the grant): the punches waiting for a decision with their age and an `overdue` flag, or the decided ones of a date range, with the counts `pending` and `overdue`. New `POST /admin/attendance/entries/decide-many` (admin.settings): one decision and one reason for 1 to 50 punches, all or nothing, one audit row each. The attendance setting gains `approval_sla_hours` (default 48) and `approval_notify` (default true), the latter gating the existing notices (the existing kind `approval_due` to the approvers when a punch waits, the existing kind `system` to the person on a decision). Nothing is decided automatically.
     - 0.15.10261 (2026-12-12, migration 10261, mirror `db/sql/10261_report_templates.sql`): report definition templates (C1-2) — a complete saved report definition (screen, filter tree, columns and order, layout, default format, schedule cadence, default recipients) shared at organisation, team or project scope, with every version kept, archive instead of delete and one default template per team or project (`GET /reports/templates`, `GET /reports/templates/default`, `GET /reports/templates/{id}`, `/versions`, `/uses`; `POST /reports/templates`, `/default`, `/{id}/publish`, `/{id}/archive`, `/{id}/instantiate`, `/{id}/reapply`). Instantiating creates the caller's own saved view through sv_save and re-applying is explicit, so editing a template never changes reports already created from it; managing templates needs the reports.manage_templates action, every write needs a reason and is audited, and writes go only through the report_template_* definer doors (dual-role revoke in `app_grants.sql`). Additive; no existing report path, grant or visibility rule changes.
     - 0.15.10260 (2026-12-12, migration 10260, mirror `db/sql/10260_report_folders_tags.sql`): report library organisation (C1-1) — hierarchical folders and a unified tag registry over the reports the caller may read (`GET /reports/library`, `GET /reports/library/suggest`); folder and tag create/rename, tag merge, folder/tag delete and report assignment (`POST /reports/library/folders`, `/folders/{id}/delete`, `/tags`, `/tags/merge`, `/tags/{id}/delete`, `/assign-folder`, `/assign-tags`) are audited, need a reason and their own right, and write only through the report_* definer doors (dual-role revoke in `app_grants.sql`); Settings > Data > Report library carries the complete bilingual settings screen. Additive; no existing report path, grant or visibility rule changes.
@@ -103,6 +114,7 @@ info:
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.9668 (2026-12-13): N-063, the union of 4038 and 5066 (migration 9668, mirror `db/sql/9668_notification_channel_kinds_after_chat.sql`). Additive. 5066 re-created the destination kind CHECK and `admin_save_outbound_destination` with (webhook, email, chat) only, which dropped the messenger channel kinds of 4038; 9668 restores the union (webhook, email, chat, whatsapp, sms, telegram, mock) in both places with the same asserted, idempotent patch as 4038. No contract shape change: the `kind` enum already listed the union. No table, permission key, role or grant.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
+    - 0.15.9907 (2026-12-12, R1-3): scheduled reports and report/PMO alerts (migrations 0896 and 0900, mirrors `db/sql/0896_report_scheduling.sql` and `db/sql/0900_report_alerts.sql`). Additive. The scheduled exports gain a send hour per schedule (`send_time` 0..23 Libya time, default 08:00), recipients (1 to 20 active users holding read grants on the report, checked at save and at every run; whoever loses the grant is dropped and the drop is logged), a kind (`report`, or a scheduled PMO pack: `pmo_portfolio_pack`, `pmo_gate_pack`, `pmo_benefits_pack` — a pack starts only when its backing content has landed, otherwise the schedule stays due and is retried), soft delete (`deleted`, listed for restore, never runs) and an alert slot on the schedule (`alert` {metric, op, value, pending_minutes 0..1440, cooldown_hours 1..720, channels in_app|mail|both}). Pause/resume is the existing `enabled` switch. A first failure keeps the schedule due for one retry; the second failure records the error and notifies the owner (`report_schedule_failed`). Ownership transfer (`export_schedule_transfer`, owner or System Admin, the new owner active with read grants, audited) and auto-pause of the schedules of owners who are no longer active. New paths `POST /exports/schedules/test-send` (start a draft now, without saving or marking it) and `POST /exports/schedules/{id}/transfer`. The alert-rules engine (0342) gains the kinds `report_threshold` (a register count crossing a threshold; a filtered view or an unknown source never fires), `pmo_evm_variance`, `pmo_risk_threshold`, `pmo_budget_overrun` and `pmo_capacity_crisis` (one metric from the PMO dictionary for today; no dictionary or no value today means the visible `awaiting_source` state (`AlertRulesResponse.source_states`, shown in Settings > Alert rules) and a skip log row (audit `alert_rule_skip`, once per rule, day and reason)), `pmo_gate_due` and `pmo_benefits_review_due` (a count of gates / benefit reviews due inside `window_days`, default 7). Every new kind takes `op`, `value`, `pending_minutes` (default 0) and `cooldown_hours` (default 24) and `channels` (in_app|mail|both, default in_app); a hit is recorded in `report_alert_hits` and the pending clock in `report_alert_pending`. New tables `report_alert_hits` and `report_alert_pending`; no permission key, role or grant change beyond the new functions.
     - 0.15.9103 (2026-12-06, GAP2-16): staff registry completion (migration 9103, mirror `db/sql/9103_staff_registry_status_import.sql`). Deactivate/reactivate are real (`people_set_staff_status`, administrator only, reason, step-up, If-Match, audited; deactivation disables the linked account and revokes its sessions, refused `last_admin`/`self_beneficiary`; reactivation is registry-only). New `POST /staff-registry/bulk-deactivate` (one step-up, done/skipped/failed) and `GET /staff-registry/import/template` (issued TPL-STAFF). `POST /staff-registry/import` is two-phase: `mode=preview` returns the diff (new/changed/unchanged/error) and writes nothing, `mode=apply` with a reason imports the valid rows only and answers the batch ID and counts; absent rows untouched, a status change of an existing row is an error row, a missing/invalid `_tpl` or retired version is 422 `template_rejected` and logged. No table, permission key, role or RLS change.
     - 0.15.4297 (2026-12-07, I-1 stage 1): the automation rules (migration 4297, mirror `db/sql/4297_automation_flows.sql`; spec I-1, PR #3070). Additive. One rule = trigger + conditions + actions, a Settings row (System Admin, reason, If-Match, audited `automation_flow_create`/`automation_flow_update`); rules start OFF. Triggers (closed): `state_changed` {register_key, to [submitted, in_review, approved, returned]} (the spec words map onto the version's lifecycle marks: submitted = submitted_at set and past entry, returned = entry with return_count > 0), `date_reached` {register_key, date_field, days_before 0..365, days_after 0..365}, `record_idle` {register_key, state, days 1..3650} (the live version, not only approved ones), `weekly_status_missing` {}. Conditions are a filter tree in the saved-views grammar on screen `register-<key>`, compiled server-side (FilterCatalogService); a weekly rule takes none. Actions (1..10): `notify` {audience system_admin|module|group|role|ball_holder, EN/AR templates with {{record}}, {{region}}, {{state}}, {{days}}, {{due}}, {{field}}, {{register}}, {{week}}} (in-app, kind `alert_rule`, so the mail opt-in applies unchanged), `link_proposal` {link_trigger_id} (what the named enabled link trigger would propose for the record, one proposal per trigger and source version, entry holders told), `pm_draft` {schedule_id} (one entry draft from a pm.schedules schedule when due, as the System actor, then the schedule moves on; claimed once per rule, schedule and due date). New `GET /settings/automation-flows` (`getAutomationFlows`, System Admin: the rules, the alert rules of the two reused kinds and the link triggers read through, plus the form catalogues), `POST /settings/automation-flows` (`createAutomationFlow`), `PUT /settings/automation-flows/{id}` (`updateAutomationFlow`, If-Match, code immutable), `GET /settings/automation-flows/{id}/preview` (`getAutomationFlowPreview`: what the rule would do today, writes nothing, targets already fired in the period left out) and `GET /settings/automation-flows/{id}/log` (`getAutomationFlowLog`: the fire log). The daily job reads the rules after the link triggers (`automation_flows` step): pending targets narrowed by the compiled conditions, fired one by one (one fire per rule, period key and target), then the PM drafts. A rule never writes an approved record in place. No new right, role, grant or mail kind.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
@@ -13674,6 +13686,71 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/FinanceHubOutstanding'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /exports/schedules/calendar:
+    get:
+      tags: [exports]
+      operationId: getScheduleCalendar
+      summary: Scheduling calendar (0.15.11712)
+      description: 0.15.11712. The caller's schedules and subscriptions expanded over a window of at most 62 days (the month/week calendar surface navigates this window), grouped by day with load, weekend and holiday flags, same-hour and recipient conflicts, and missed runs. Pause/resume and reschedule (send hour) act from the calendar through the existing schedule/subscription save doors; missed-run alerts notify the owner once per due instant from the hourly pass.
+      parameters:
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The calendar., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /exports/calendar/settings:
+    get:
+      tags: [exports]
+      operationId: getCalendarSettings
+      summary: Calendar and subscription settings (0.15.11712)
+      description: 0.15.11712. Full calendar settings (switches, conflict threshold, weekend days, holidays and holiday policy, missed-run alert hours, subscription cap, default send hour, digest, format/channel choices and definition-version mode), with the version for If-Match.
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [exports]
+      operationId: saveCalendarSettings
+      summary: Save calendar and subscription settings (0.15.11712)
+      description: 0.15.11712. System Admin only, with a reason and If-Match; before/after audit.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /exports/subscriptions:
+    get:
+      tags: [exports]
+      operationId: listDeliverySubscriptions
+      summary: Delivery subscriptions of the caller (0.15.11712)
+      description: 0.15.11712. Each subscription with its next due day.
+      responses:
+        '200': {description: The subscriptions., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [exports]
+      operationId: saveDeliverySubscription
+      summary: Save a delivery subscription (0.15.11712)
+      description: 0.15.11712. Own cadence, format, channel, digest and saved layout for a report, design or pack. Off by default in Settings.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The subscription., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /exports/subscriptions/{id}:
+    delete:
+      tags: [exports]
+      operationId: removeDeliverySubscription
+      summary: Remove a delivery subscription (0.15.11712)
+      description: 0.15.11712. Only the subscriber removes their own subscription; the row stays hidden.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /exports/schedules:
     get:
       tags: [exports]
@@ -13763,6 +13840,49 @@ paths:
               schema: {$ref: '#/components/schemas/ExportScheduleList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+
+  /exports/schedules/test-send:
+    post:
+      tags: [exports]
+      operationId: testSendExportSchedule
+      summary: Test-send a schedule draft before saving it (0.15.9907)
+      description: 0.15.9907. Starts the export of the draft schedule now, in the caller's own session, without saving the schedule or marking it. The body is an ExportScheduleInput (without `id`); recipients, when given, are checked the same way as on save. The mailed copy goes to the owner, as for a scheduled run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExportScheduleInput'}
+      responses:
+        '202':
+          description: The test export started.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TestSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /exports/schedules/{id}/transfer:
+    post:
+      tags: [exports]
+      operationId: transferExportSchedule
+      summary: Transfer a schedule to a new owner (0.15.9907)
+      description: 0.15.9907. The owner or a System Admin; the new owner must be active and hold read grants on the report. Audited as `export_schedule_transfer`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScheduleTransferInput'}
+      responses:
+        '200':
+          description: The caller's schedules after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportScheduleList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /exports/master:
     post:
       tags: [exports]
@@ -20084,6 +20204,75 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/records/list:
+    post:
+      operationId: aiRecordsList
+      summary: List records of one kind for the AI features (0.15.9587, citations spec)
+      description: 'The multi-record read path over the same reader as GET /ai/records/{kind}/{id}: rows are listed as the caller (row security is the gate, no definer bypass), so the total and the items only ever cover records the caller may see. The page is at most the record cap kept in Settings (ai.reader.max_records); the answer carries the cap in force. Paginate with the returned next_cursor (an offset) until it is null. Needs the ai view right, the per-kind ai_read scope (9592) and a mode that is not off.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [kind], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, q: { type: string, maxLength: 200, description: 'Optional text filter on the display columns.' }, cursor: { type: integer, minimum: 0, default: 0 }, limit: { type: integer, minimum: 1, maximum: 10000, description: 'Requested page size; the answer is capped at the record cap in force.' } } } } } }
+      responses:
+        '200': { description: 'One page of record ids and display labels, the caller-visible total and the cap in force.', content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/records/open:
+    post:
+      operationId: aiRecordsOpen
+      summary: Open several records at once for the AI features (0.15.9587, citations spec)
+      description: 'Reads up to the record cap (ai.reader.max_records) of records in one call through the same reader as GET /ai/records/{kind}/{id}: every read runs as the caller with masked fields omitted. A hidden or missing id is silently omitted from the answer, so the caller can never tell it apart from one that does not exist. More ids than the cap is 422 naming the cap. Needs the ai view right, the per-kind ai_read scope (9592) and a mode that is not off.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, minItems: 1, maxItems: 10000, items: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, id: { type: string, maxLength: 64 } } } } } } } } }
+      responses:
+        '200': { description: 'The records the caller may see, in request order, and the cap in force.', content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordOpenResult' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/records/aggregate:
+    post:
+      operationId: aiRecordsAggregate
+      summary: Count records of one kind for the AI features (0.15.9587, citations spec)
+      description: 'The aggregate over the same reader: counts the records of one kind the caller may see, optionally narrowed by a text filter. The count runs as the caller (row security is the gate, no definer bypass). Needs the ai view right, the per-kind ai_read scope (9592) and a mode that is not off.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [kind], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, q: { type: string, maxLength: 200, description: 'Optional text filter on the display columns.' } } } } } }
+      responses:
+        '200': { description: 'The caller-visible count and the cap in force.', content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordAggregate' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/platform:
+    get:
+      operationId: getAiPlatform
+      summary: AI platform settings and status (0.15.9587, off by default)
+      description: 'The one AI platform settings object (ai.reader.platform): hierarchy, multi-level emergency stop, classification/no-training/residency, citations and query plan, orchestrator/tool registry/semantic layer, evaluation drift/incidents and SEC controls, with the tool/metric catalogue and OWASP LLM control map. System Admin door.'
+      tags: [AI]
+      responses:
+        '200': { description: 'Platform settings, version and status.', content: { application/json: { schema: { $ref: '#/components/schemas/AiPlatformState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      operationId: setAiPlatform
+      summary: Save AI platform settings (0.15.9587, audited)
+      description: 'Saves ai.reader.platform through admin_set_ai_platform (System Admin, reason, If-Match version, audit ai_platform_update). Every switch is off by default; invalid settings are 422 and nothing is saved.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [platform, reason], properties: { platform: { type: object, additionalProperties: true }, reason: { type: string, minLength: 3, maxLength: 1000 }, version: { type: integer, minimum: 0 } } } } } }
+      responses:
+        '200': { description: 'Saved platform settings and status.', content: { application/json: { schema: { $ref: '#/components/schemas/AiPlatformState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/platform/simulate:
+    post:
+      operationId: simulateAiPlatform
+      summary: Simulate the AI platform gate, plan, drift and incident response (0.15.9587)
+      description: 'Dry-run only (System Admin): the platform gate decision, orchestrator plan validation, semantic-metric check, evaluation drift report and incident response for the given inputs. No model call and no data change.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: 'Gate, plan, drift, incident and status.', content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/identity:
     get:
       tags: [settings]
@@ -20444,14 +20633,100 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/data-quality/trends:
+    get:
+      tags: [settings]
+      operationId: getDataQualityTrendsSettings
+      summary: The Data quality trends settings (C5-8)
+      description: Every signed-in user may read them (the report screen uses them). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+      x-db-path: data_quality_trends_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityTrendsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setDataQualityTrendsSettings
+      summary: Set the Data quality trends settings (reason, step-up, If-Match, audited) (C5-8)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_trends_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_data_quality_trends
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DataQualityTrendsSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityTrendsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/data-quality/anomaly:
+    get:
+      tags: [settings]
+      operationId: getDataQualityAnomalySettings
+      summary: The Data quality anomaly settings (C5-9)
+      description: Every signed-in user may read them (the report screen uses them). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+      x-db-path: data_quality_anomaly_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAnomalySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setDataQualityAnomalySettings
+      summary: Set the Data quality anomaly settings (reason, step-up, If-Match, audited) (C5-9)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_anomaly_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_data_quality_anomaly
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DataQualityAnomalySettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAnomalySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/data-quality:
     get:
       tags: [reports]
       operationId: getDataQualityReport
       summary: The read-only Data quality report (0.15.538)
-      description: Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist.
+      description: Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist. Since 0.15.10210 the report also has `register_required_empty` (required register fields missing), `intake_waiting` (names waiting in the review queue, with the age of the oldest) and `pmo_data_freshness` (stale approved baselines and stale EVM data).
       parameters:
-      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos]}}
+      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness, register_stale]}}
       - {name: region_id, in: query, schema: {type: integer}}
       responses:
         '200':
@@ -20461,6 +20736,121 @@ paths:
               schema: {$ref: '#/components/schemas/DataQualityReport'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/trend:
+    get:
+      tags: [reports]
+      operationId: getDataQualityTrend
+      summary: The daily trend series of one data quality check (C5-8)
+      description: Needs the `sites` view. Returns the daily snapshots of one check (oldest first) with the day-over-day delta of the last two days. At most 400 days.
+      parameters:
+      - {name: check, in: query, required: true, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale]}}
+      - {name: scope, in: query, schema: {type: string, enum: [general, pmo]}}
+      - {name: register_key, in: query, schema: {type: string}}
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The series.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityTrendSeries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/trend.csv:
+    get:
+      tags: [reports]
+      operationId: getDataQualityTrendCsv
+      summary: The daily trend series of one data quality check as CSV (C5-8)
+      description: Needs the `sites` view. The same series as `GET /reports/data-quality/trend`, as `check,date,count` rows.
+      parameters:
+      - {name: check, in: query, required: true, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale]}}
+      - {name: scope, in: query, schema: {type: string, enum: [general, pmo]}}
+      - {name: register_key, in: query, schema: {type: string}}
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The CSV.
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/alerts:
+    get:
+      tags: [reports]
+      operationId: getDataQualityAlerts
+      summary: The threshold alerts of the Data quality board (C5-8)
+      description: A settings viewer only. The newest alerts first, with a count per severity.
+      parameters:
+      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale]}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The alerts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAlerts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/snapshots/prune:
+    post:
+      tags: [reports]
+      operationId: pruneDataQualitySnapshots
+      summary: Roll old Data quality snapshots up weekly and delete what is past the retention (C5-8)
+      description: A System Admin, or a delegate of `settings` edit for all regions, with a step-up. Snapshots older than 90 days keep one row per check, scope and register per ISO week (the latest day); anything older than the retention is deleted.
+      x-step-up: true
+      x-db-path: data_quality_snapshot_prune
+      responses:
+        '200':
+          description: What the prune removed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityPruneResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/data-quality/anomalies:
+    get:
+      tags: [reports]
+      operationId: getDataQualityAnomalies
+      summary: The anomaly list of the Data quality board (C5-9)
+      description: A settings viewer only. The newest anomalies first, with a count per status.
+      parameters:
+      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale]}}
+      - {name: status, in: query, schema: {type: string, enum: [open, acknowledged, muted]}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The anomalies.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAnomalies'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/anomalies/{id}/acknowledge:
+    post:
+      tags: [reports]
+      operationId: acknowledgeDataQualityAnomaly
+      summary: Acknowledge one open anomaly (C5-9)
+      description: A System Admin, or a delegate of `settings` edit for all regions, with a step-up. Idempotent and audited (`data_quality_anomaly_acknowledged`).
+      x-step-up: true
+      x-db-path: data_quality_anomaly_acknowledge
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The anomaly.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAnomaly'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /media/items:
     get:
@@ -42134,6 +42524,11 @@ components:
         enabled: { type: boolean }
         mail: { type: boolean, description: '0.15.584. Mail the owner when the export is done or failed.' }
         unattended: { type: boolean, description: '0.15.584. Start it when due without the owner signed in (only while the system switch is ON).' }
+        send_time: { type: integer, minimum: 0, maximum: 23, description: '0.15.9907. The send hour, Libya time (default 08:00). Without it the schedule is due at midnight, as before.' }
+        recipients: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: '0.15.9907. At most 20 active users holding read grants on the report; empty means the owner only.' }
+        kind: { type: string, enum: [report, pmo_portfolio_pack, pmo_gate_pack, pmo_benefits_pack], description: '0.15.9907. A register view or Master export, or one of the scheduled PMO packs.' }
+        deleted: { type: boolean, description: '0.15.9907. Soft delete: listed with deleted true for restore, never runs.' }
+        alert: { $ref: '#/components/schemas/ExportScheduleAlert' }
     ExportSchedule:
       type: object
       required: [id, name, cadence, spec, enabled, created_at, next_due_at, due]
@@ -42154,12 +42549,42 @@ components:
         enabled: { type: boolean }
         mail: { type: boolean, description: '0.15.584.' }
         unattended: { type: boolean, description: '0.15.584.' }
+        send_time: { type: integer, description: '0.15.9907. The send hour, Libya time.' }
+        recipients: { type: array, items: { type: string, format: uuid }, description: '0.15.9907.' }
+        kind: { type: string, enum: [report, pmo_portfolio_pack, pmo_gate_pack, pmo_benefits_pack], description: '0.15.9907.' }
+        deleted: { type: boolean, description: '0.15.9907. Soft-deleted; listed for restore, never runs.' }
+        retries: { type: integer, description: '0.15.9907. 1 while a failed schedule waits for its one retry.' }
+        alert: { $ref: '#/components/schemas/ExportScheduleAlert' }
         created_at: { type: string }
         last_started_at: { type: [string, 'null'] }
         last_job_id: { type: [string, 'null'], format: uuid }
         last_error: { type: [string, 'null'] }
         next_due_at: { type: string, format: date-time }
         due: { type: boolean }
+    ExportScheduleAlert:
+      type: object
+      description: '0.15.9907. The alert slot of a schedule (0896); the general-engine alternative is the report_threshold alert rule (0900).'
+      additionalProperties: false
+      required: [metric, op, value]
+      properties:
+        metric: { type: string, description: 'count, or a numeric column code (only count is evaluated by the run path).' }
+        op: { type: string, enum: [gt, gte, lt, lte] }
+        value: { type: number }
+        pending_minutes: { type: integer, minimum: 0, maximum: 1440, description: 'Fire only when the condition has held this long (default 0).' }
+        cooldown_hours: { type: integer, minimum: 1, maximum: 720, description: 'Do not fire again within this long after a hit (default 24).' }
+        channels: { type: string, enum: [in_app, mail, both], description: 'Default in_app.' }
+    ScheduleTransferInput:
+      type: object
+      additionalProperties: false
+      required: [new_owner_id, reason]
+      properties:
+        new_owner_id: { type: string, format: uuid }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    TestSendResult:
+      type: object
+      required: [job_id]
+      properties:
+        job_id: { type: [string, 'null'], format: uuid, description: 'The started export job.' }
     ExportUnattended:
       type: object
       description: '0.15.584. The system switch `export.unattended`.'
@@ -44072,6 +44497,89 @@ components:
         id: { type: string, format: uuid }
         display: { type: string }
         fields: { type: array, items: { $ref: '#/components/schemas/AiRecordField' } }
+    AiNumberCitation:
+      type: object
+      required: [value, unit, metric, metric_version, definition, source, filters, as_of, record_count, formula, query_id, drilldown]
+      description: '0.15.9587. The citation every deterministic AI number carries (AI-02.02).'
+      properties:
+        value: { type: number }
+        unit: { type: string }
+        metric: { type: string }
+        metric_version: { type: string }
+        definition: { type: string }
+        source: { type: string }
+        filters: { type: object, additionalProperties: true }
+        as_of: { type: string, format: date-time }
+        record_count: { type: integer }
+        formula: { type: string }
+        query_id: { type: string }
+        drilldown: { type: string }
+    AiQueryPlan:
+      type: object
+      required: [intent, metric, metric_version, entities, joins, grain, filters, aggregations, order, limit, estimated_rows, estimated_cost, requires_confirmation, explanation]
+      description: '0.15.9587. The visible query plan behind a deterministic AI number (AI-02.03).'
+      properties:
+        intent: { type: string }
+        metric: { type: string }
+        metric_version: { type: string }
+        entities: { type: array, items: { type: string } }
+        joins: { type: array, items: { type: string } }
+        grain: { type: string }
+        filters: { type: object, additionalProperties: true }
+        aggregations: { type: array, items: { type: string } }
+        order: { type: string }
+        limit: { type: integer }
+        estimated_rows: { type: integer }
+        estimated_cost: { type: number }
+        requires_confirmation: { type: boolean }
+        explanation: { type: string }
+    AiPlatformState:
+      type: object
+      required: [max_records, platform, version, can_edit]
+      description: '0.15.9587. AI platform settings (ai.reader.platform, off by default) with status.'
+      properties:
+        max_records: { type: integer }
+        platform: { type: object, additionalProperties: true }
+        version: { type: integer }
+        can_edit: { type: boolean }
+        status: { type: object, additionalProperties: true }
+    AiRecordListItem:
+      type: object
+      required: [id, display]
+      properties:
+        id: { type: string, format: uuid }
+        display: { type: string }
+    AiRecordList:
+      type: object
+      required: [kind, items, total, next_cursor, max_records, citation, query_plan]
+      description: 'One page of the AI record list (0.15.9587): ids and display labels, the caller-visible total, the next offset cursor (null at the end) and the record cap in force.'
+      properties:
+        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
+        items: { type: array, items: { $ref: '#/components/schemas/AiRecordListItem' } }
+        total: { type: integer }
+        next_cursor: { type: [integer, 'null'] }
+        max_records: { type: integer }
+        citation: { $ref: '#/components/schemas/AiNumberCitation' }
+        query_plan: { $ref: '#/components/schemas/AiQueryPlan' }
+    AiRecordOpenResult:
+      type: object
+      required: [records, max_records, citation, query_plan]
+      description: 'The records one open call could read (0.15.9587): hidden or missing ids are omitted, never revealed; the cap in force comes along.'
+      properties:
+        records: { type: array, items: { $ref: '#/components/schemas/AiRecordView' } }
+        max_records: { type: integer }
+        citation: { $ref: '#/components/schemas/AiNumberCitation' }
+        query_plan: { $ref: '#/components/schemas/AiQueryPlan' }
+    AiRecordAggregate:
+      type: object
+      required: [kind, total, max_records, citation, query_plan]
+      description: 'The caller-visible count of one record kind (0.15.9587) and the record cap in force.'
+      properties:
+        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
+        total: { type: integer }
+        max_records: { type: integer }
+        citation: { $ref: '#/components/schemas/AiNumberCitation' }
+        query_plan: { $ref: '#/components/schemas/AiQueryPlan' }
     AiState:
       allOf:
         - $ref: '#/components/schemas/AiConfig'
@@ -49854,6 +50362,15 @@ components:
         sync_seconds: { type: integer, minimum: 15, maximum: 600 }
         show_distance: { type: boolean, description: '0.15.846. Optional (default true). Field mode shows the distance to each site and offers Nearest first.' }
         distance_unit: { type: string, enum: [km, mi], description: '0.15.846. Optional (default km). The unit of the distance in Field mode.' }
+        conflict_enabled: { type: boolean, description: '0.15.9949. Optional (default false). The offline conflict inbox in the Field queue.' }
+        conflict_auto_merge: { type: boolean, description: '0.15.9949. Optional (default false). Auto-merge fields only one side changed.' }
+        conflict_manual_fields: { type: array, items: { type: string, maxLength: 200 }, maxItems: 200, description: '0.15.9949. Optional (default []). Fields that always need a manual choice.' }
+        conflict_attachment_fields: { type: array, items: { type: string, maxLength: 200 }, maxItems: 200, description: '0.15.9949. Optional (default []). Attachment fields; both versions kept.' }
+        conflict_keep_both: { type: boolean, description: '0.15.9949. Optional (default true). Keep both versions in the resolution record.' }
+        conflict_notify_owner: { type: boolean, description: '0.15.9949. Optional (default true). Notify the record owner on resolution.' }
+        conflict_max_retries: { type: integer, minimum: 0, maximum: 50, description: '0.15.9949. Optional (default 5).' }
+        conflict_backoff_base_seconds: { type: integer, minimum: 1, maximum: 86400, description: '0.15.9949. Optional (default 30).' }
+        conflict_backoff_cap_seconds: { type: integer, minimum: 1, maximum: 604800, description: '0.15.9949. Optional (default 1800).' }
     UiMap:
       type: object
       description: '0.15.341. The site map on real tiles (Settings > Screens > Map). `enabled` is the switch (off by default); `tile_url` is empty (no tiles, the outline map stays) or a path on this server with {z}, {x} and {y}, such as /tiles/{z}/{x}/{y}.png: never another host, so the Content-Security-Policy is unchanged. Tiles are served by the customer server (self-hosted); no external account or key.'
@@ -49969,8 +50486,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry] }
-        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365, overdue_days? 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855).' }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry, report_threshold, pmo_evm_variance, pmo_risk_threshold, pmo_gate_due, pmo_benefits_review_due, pmo_budget_overrun, pmo_capacity_crisis] }
+        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365, overdue_days? 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855) 0.15.9907: report_threshold {source? (a bare register key), metric (count or a column code), op, value} and the PMO kinds {metric (a dictionary key), scope?, op, value} for pmo_evm_variance, pmo_risk_threshold, pmo_budget_overrun, pmo_capacity_crisis, and {value (the count that fires), window_days? 1..365 default 7, op} for pmo_gate_due and pmo_benefits_review_due. Every 0.15.9907 kind takes pending_minutes? 0..1440 (default 0), cooldown_hours? 1..720 (default 24) and channels? in_app|mail|both (default in_app).' }
         audience: { type: object, additionalProperties: true, description: '{"type":"system_admin"} or {"type":"module","module":"<module key>"}.' }
         title_en: { type: string, maxLength: 200 }
         title_ar: { type: string, maxLength: 200 }
@@ -49987,7 +50504,7 @@ components:
       required: [code, kind, params, audience, title_en, title_ar, body_en, body_ar]
       properties:
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry] }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry, report_threshold, pmo_evm_variance, pmo_risk_threshold, pmo_gate_due, pmo_benefits_review_due, pmo_budget_overrun, pmo_capacity_crisis] }
         params: { type: object, additionalProperties: true }
         audience: { type: object, additionalProperties: true }
         title_en: { type: string, maxLength: 200 }
@@ -50005,11 +50522,20 @@ components:
         version: { type: integer }
     AlertRulesResponse:
       type: object
-      required: [rules, catalogue]
+      required: [rules, source_states, catalogue]
       properties:
         rules:
           type: array
           items: { $ref: '#/components/schemas/AlertRule' }
+        source_states:
+          type: array
+          description: 'Per report/PMO kind, whether its source has landed: ready, or awaiting_source while the PMO dictionary/gates/benefit reviews are absent (the rule is shown waiting and each skipped run is logged, never silent).'
+          items:
+            type: object
+            required: [kind, state]
+            properties:
+              kind: { type: string }
+              state: { type: string, enum: [ready, awaiting_source] }
         catalogue:
           type: object
           required: [kinds, kpis, audiences, registers, modules, templates]
@@ -52785,7 +53311,7 @@ components:
       required: [enabled, checks, required_site_fields, max_rows, version, can_edit]
       properties:
         enabled: { type: boolean }
-        checks: { type: array, items: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos] } }
+        checks: { type: array, items: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness] } }
         required_site_fields: { type: array, items: { type: string, enum: [name_ar, latitude, longitude, address, site_type, site_scenario, sub_region, cluster_id, rf_survey_date, acquisition_date, project_phase] } }
         max_rows: { type: integer, minimum: 10, maximum: 500 }
         updated_at: { type: [string, 'null'], format: date-time }
@@ -52810,16 +53336,151 @@ components:
       properties:
         enabled: { type: boolean }
         max_rows: { type: integer }
+        anomalies: { type: array, items: { $ref: '#/components/schemas/DataQualityAnomaly' }, description: 'The anomalies of this board run (C5-8 snapshots scanned by C5-9); empty when the setting is off or there is nothing to flag.' }
         checks:
           type: array
           items:
             type: object
             required: [check, count, truncated, rows]
             properties:
-              check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos] }
+              check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness, register_stale] }
               count: { type: integer }
               truncated: { type: boolean }
               rows: { type: array, items: { type: object, additionalProperties: true } }
+    DataQualityTrendsSettings:
+      type: object
+      description: 'C5-8. Setting `data_quality.trends` (migration 10521).'
+      required: [freshness_enabled, freshness_default_days, freshness_days, thresholds, threshold_warn_pct, summary_frequency, threshold_notify, snapshot_retention_days, pmo_register_keys, maintenance_mute_until, version, can_edit]
+      properties:
+        freshness_enabled: { type: boolean }
+        freshness_default_days: { type: integer, minimum: 1, maximum: 365 }
+        freshness_days: { type: object, additionalProperties: { type: integer, minimum: 1, maximum: 365 } }
+        thresholds: { type: object, additionalProperties: { type: number, exclusiveMinimum: 0, maximum: 1000000 } }
+        threshold_warn_pct: { type: integer, minimum: 1, maximum: 99 }
+        summary_frequency: { type: string, enum: [daily, weekly] }
+        threshold_notify: { type: boolean }
+        snapshot_retention_days: { type: integer, minimum: 30, maximum: 1825 }
+        pmo_register_keys: { type: array, items: { type: string } }
+        maintenance_mute_until: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    DataQualityTrendsSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [freshness_enabled, freshness_default_days, freshness_days, thresholds, threshold_warn_pct, summary_frequency, threshold_notify, snapshot_retention_days, pmo_register_keys, maintenance_mute_until]
+          additionalProperties: false
+          properties:
+            reason: { type: string }
+            freshness_enabled: { type: boolean }
+            freshness_default_days: { type: integer }
+            freshness_days: { type: object, additionalProperties: { type: integer } }
+            thresholds: { type: object, additionalProperties: { type: number } }
+            threshold_warn_pct: { type: integer }
+            summary_frequency: { type: string, enum: [daily, weekly] }
+            threshold_notify: { type: boolean }
+            snapshot_retention_days: { type: integer }
+            pmo_register_keys: { type: array, items: { type: string } }
+            maintenance_mute_until: { type: [string, 'null'] }
+    DataQualityTrendPoint:
+      type: object
+      required: [date, count]
+      properties:
+        date: { type: string, format: date }
+        count: { type: integer }
+    DataQualityTrendSeries:
+      type: object
+      required: [check, scope, register_key, points, delta]
+      properties:
+        check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_stale] }
+        scope: { type: string, enum: [general, pmo] }
+        register_key: { type: string }
+        points: { type: array, items: { $ref: '#/components/schemas/DataQualityTrendPoint' } }
+        delta: { type: [integer, 'null'], description: 'The last day minus the day before, or null with fewer than two days.' }
+    DataQualityAlertItem:
+      type: object
+      required: [id, check_key, counted_at, count, threshold, severity, notified, muted, scope, register_key]
+      properties:
+        id: { type: string, format: uuid }
+        check_key: { type: string }
+        counted_at: { type: string, format: date-time }
+        count: { type: integer }
+        threshold: { type: number }
+        severity: { type: string, enum: [warning, critical] }
+        notified: { type: boolean }
+        muted: { type: boolean }
+        scope: { type: string, enum: [general, pmo] }
+        register_key: { type: string }
+    DataQualityAlerts:
+      type: object
+      required: [items, counts]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DataQualityAlertItem' } }
+        counts: { type: object, additionalProperties: { type: integer } }
+    DataQualityPruneResult:
+      type: object
+      required: [deleted, rolled_up]
+      properties:
+        deleted: { type: integer }
+        rolled_up: { type: integer }
+    DataQualityAnomalySettings:
+      type: object
+      description: 'C5-9. Setting `data_quality.anomaly` (migration 10522).'
+      required: [enabled, sensitivity, default_sensitivity, notify, maintenance_until, min_history_days, baseline_days, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        sensitivity: { type: object, additionalProperties: { type: number, minimum: 0.5, maximum: 10 } }
+        default_sensitivity: { type: number, minimum: 0.5, maximum: 10 }
+        notify: { type: boolean }
+        maintenance_until: { type: [string, 'null'], format: date-time }
+        min_history_days: { type: integer, minimum: 7, maximum: 90 }
+        baseline_days: { type: integer, minimum: 7, maximum: 180 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    DataQualityAnomalySettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, sensitivity, default_sensitivity, notify, maintenance_until, min_history_days, baseline_days]
+          additionalProperties: false
+          properties:
+            reason: { type: string }
+            enabled: { type: boolean }
+            sensitivity: { type: object, additionalProperties: { type: number } }
+            default_sensitivity: { type: number }
+            notify: { type: boolean }
+            maintenance_until: { type: [string, 'null'] }
+            min_history_days: { type: integer }
+            baseline_days: { type: integer }
+    DataQualityAnomaly:
+      type: object
+      required: [id, check_key, detected_at, count, expected_low, expected_high, mean, stddev, z, kind, severity, status, scope, register_key, notified]
+      properties:
+        id: { type: string, format: uuid }
+        check_key: { type: string }
+        detected_at: { type: string, format: date-time }
+        count: { type: integer }
+        expected_low: { type: [number, 'null'] }
+        expected_high: { type: [number, 'null'] }
+        mean: { type: [number, 'null'] }
+        stddev: { type: [number, 'null'] }
+        z: { type: [number, 'null'], description: 'How many standard deviations the count is from the rolling mean; null for a stalled check.' }
+        kind: { type: string, enum: [spike, collapse, stalled] }
+        severity: { type: string, enum: [warning, critical] }
+        status: { type: string, enum: [open, acknowledged, muted] }
+        scope: { type: string, enum: [general, pmo] }
+        register_key: { type: string }
+        notified: { type: boolean }
+    DataQualityAnomalies:
+      type: object
+      required: [items, counts]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DataQualityAnomaly' } }
+        counts: { type: object, additionalProperties: { type: integer } }
     MediaSettings:
       type: object
       description: '0.15.292. Setting `media.gallery` (migration 0396).'
@@ -61544,8 +62205,8 @@ components:
         per_user_daily_writes: { type: integer, minimum: 1, maximum: 500 }
         global_daily_writes: { type: integer, minimum: 1, maximum: 50000 }
         second_approver: { type: boolean, description: 'Optional, off by default. When on, another holder of ai.write confirms a proposal before its asker can approve it.' }
-        qc: { type: object, description: 'AI-04 unified QC, off by default (9943).', properties: { enabled: { type: boolean }, evidence_required: { type: boolean }, quarantine_on_blocker: { type: boolean }, anomaly_z: { type: number }, max_age_hours: { type: [integer, 'null'] }, required_fields: { type: array, items: { type: string } }, duplicate_keys: { type: array, items: { type: string } } } }
-        ops: { type: object, description: 'AI-05 operations/automation draft, off by default, simulate_only (9944).', properties: { enabled: { type: boolean }, mode: { type: string, enum: [simulate_only] }, max_records: { type: integer }, history_days: { type: integer } } }
+        qc: { type: object, description: 'AI-04 unified QC, off by default (12102).', properties: { enabled: { type: boolean }, evidence_required: { type: boolean }, quarantine_on_blocker: { type: boolean }, anomaly_z: { type: number }, max_age_hours: { type: [integer, 'null'] }, required_fields: { type: array, items: { type: string } }, duplicate_keys: { type: array, items: { type: string } } } }
+        ops: { type: object, description: 'AI-05 operations/automation draft, off by default, simulate_only (12103).', properties: { enabled: { type: boolean }, mode: { type: string, enum: [simulate_only] }, max_records: { type: integer }, history_days: { type: integer } } }
     AiWriteConfigPut:
       allOf:
         - $ref: '#/components/schemas/AiWriteConfig'

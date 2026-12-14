@@ -218,7 +218,7 @@ export class AiWriteService {
       max_records: ops.max_records }) as unknown as Record<string, unknown>;
   }
 
-  /** PLC-117..125 stored external-read settings (9944 extended in place): off by default, admin-set only. */
+  /** PLC-117..125 stored external-read settings (12103 extended in place): off by default, admin-set only. */
   private plcExternalConfig(state: Record<string, unknown>): PlcExternalSettings {
     const w = (state.write ?? {}) as Record<string, unknown>;
     const ext = (state.plc_external ?? w.plc_external ?? {}) as Partial<PlcExternalSettings>;
@@ -264,7 +264,7 @@ export class AiWriteService {
     return r as unknown as Record<string, unknown>;
   }
 
-  /** QC settings from the state door (9943): off by default, admin-set only. */
+  /** QC settings from the state door (12102): off by default, admin-set only. */
   private qcConfig(state: Record<string, unknown>): QcConfig {
     const w = (state.write ?? {}) as Record<string, unknown>;
     const qc = (state.qc ?? w.qc ?? {}) as Partial<QcConfig>;

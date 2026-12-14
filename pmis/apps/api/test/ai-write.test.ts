@@ -85,7 +85,7 @@ describe('AI write', () => {
   it('is off by default: no scope is usable and a proposal is refused before any model call', async () => {
     expect((await admin.api.call('get', '/ai/write')).body).toMatchObject({ can_write: false, can_edit: true });
     expect((await propose(writer, 'client-off-0001')).status).toBe(409);
-    // AI-04 QC and governed preview are off by default too (9943).
+    // AI-04 QC and governed preview are off by default too (12102).
     expect((await writer.api.call('post', '/ai/write/qc', { records: [{ id: 'r1', fields: {} }] })).status).toBe(422);
     expect((await writer.api.call('post', '/ai/write/preview', { scope: 'draft_records', proposal: { kind: 'record_create', register_key: 'x', body: {} } })).status).toBe(422);
     // AI-05 ops/automation draft is off by default (9942, simulate_only).
