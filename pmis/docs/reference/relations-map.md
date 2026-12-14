@@ -7,6 +7,8 @@ The state of the GECOL and HLC links is the state on main when this was written;
 2026-11-28 (0.15.824, migration 0593): the progress engine also reads (derived, no constraint) `sites` × `task_instances` × the weight set in force to build the per-site complexity coefficient `_dscf`, which scales the cross-site Project Status figures; see `docs/spec/rules.md` §6.2.
 2026-11-28 (0.15.825): the weekly status draft endpoint reads (derived, no constraint, nothing stored) `sites` × `stage_definitions` × `task_instances` × `task_definitions` × `issues` × `issue_task_map` plus the SLA colour of 0.15.87 to assemble the per-site weekly status draft; see `docs/specs/b5-weekly-site-status-draft.md`.
 
+2026-12-11 (0.15.9669, migration 9669): the dated allocation reads (derived, no constraint) `sites` × `capacity.plan` (the weekly hours per person and the skills in force) × `staff_competencies` (the competencies a person holds, best level) to match a skill to a person; a committed allocation writes `pmo_allocations` (site, region, person, skill, mode, hours or percentage, dated span, status) and a saved simulation writes `pmo_allocation_simulations` × `pmo_allocation_simulation_items`; a simulation itself reads only and never writes. See `docs/specs/pmo-04-allocation.md`.
+
 ## 1. Two kinds of link
 
 1. **Foreign keys.** A real `REFERENCES` constraint (appendix, section 5: 300 of them). The database refuses a dangling id.
@@ -168,6 +170,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 **Role dialog tabs (N-042).** No new table and no new link. Layout only: the same role fields and the same `PATCH /roles/{id}` body, in three sections.
 **Personal record templates (0741).** `user_record_templates` holds the caller's own templates (register key, name, record type, plain values). It links to `users` (owner) only. It holds no record, site, party or file id, so it creates no link between registers. Starting a record from a template or a previous record copies plain values into the form; the normal create still runs.
+
+- Knowledge Base (N-135): `kb_article_files.file_id` points to `document_files.id` (RESTRICT); `kb_articles.route` is an app path, not a foreign key; `kb_articles.roles` holds role codes.
 
 ## 4. Gaps and proposals
 
