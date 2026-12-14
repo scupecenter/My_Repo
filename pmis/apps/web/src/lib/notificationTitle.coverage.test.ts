@@ -47,6 +47,8 @@ const CALLER_SUPPLIED = new Set([
   'btrim(p_subject)', 'subj', 't.subject',
   // 2120_meetings: the RSVP notice carries the meeting title the organizer wrote (caller-supplied, like p_title).
   'm.title',
+  // 12085_engines_hub_persisted: the outbox dispatch writes the title the caller stored (p_title), like p_title above.
+  'o.title',
 ]);
 
 describe('every fixed server notification title has a translation', () => {

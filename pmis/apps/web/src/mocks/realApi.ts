@@ -8,6 +8,16 @@ import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  ['get', '/settings/engines-hub/surface'], // ENG-27 engines hub (12085)
+  ['get', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
+  ['put', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/settings/rollback'], // ENG-27 engines hub (12085)
+  ['get', '/settings/engines-hub/settings/export'], // ENG-27 engines hub (12085)
+  ['get', '/settings/engines-hub/records'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/records'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/records/:id/transition'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/tick'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/run'], // ENG-27 engines hub (12085)
   // Engine package I: relations catalogue door (incl. the admin orchestration registry screen) and graph validation.
   ['get', '/engines/catalogue'],
   ['post', '/engines/graph/validate'],
@@ -923,6 +933,13 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/data-quality'],
   ['put', '/settings/data-quality'],
   ['get', '/reports/data-quality'],
+  // C5-8 (migration 10521): the Data quality trends settings, trend series, threshold alerts and snapshot prune.
+  ['get', '/settings/data-quality/trends'],
+  ['put', '/settings/data-quality/trends'],
+  ['get', '/reports/data-quality/trend'],
+  ['get', '/reports/data-quality/trend.csv'],
+  ['get', '/reports/data-quality/alerts'],
+  ['post', '/reports/data-quality/snapshots/prune'],
   ['get', '/media/settings'],
   ['put', '/media/settings'],
   ['get', '/media/items'],
