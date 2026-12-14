@@ -306,7 +306,7 @@ export const useAskShared = (token: string | undefined) =>
   });
 
 /** PMI/PRINCE2 report Ask context (topic 9): sourced, proposal-only. */
-export interface PmiReportAskContext {
+interface PmiReportAskContext {
   mode: 'proposal_only'; official: false;
   template_key: string; project_ref: string; period: string; dedupe_key: string;
   decision_ref: string | null; tolerance_ref: string | null; stage_ref: string | null;
