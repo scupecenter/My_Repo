@@ -402,7 +402,7 @@ export function ProjectInitiationPanel() {
                 {(linkOptions.gate_decisions ?? []).map((x: any) => (
                   <option key={x.ref} value={x.ref}>{x.decision} · {x.ref}</option>))}
               </select></label>
-            <label className="block text-sm">{L('Quorum policy (named or stored default)', 'سياسة النصاب (مسماة أو افتراضية مخزنة)')}
+            <label className="block text-sm">{L('Quorum policy (required: named active or stored active default)', 'سياسة النصاب (إلزامية: مسماة نشطة أو افتراضية مخزنة نشطة)')}
               <select className="input mt-1 block w-full" data-testid="init-quorum-policy"
                 value={quorumPolicyId} onChange={(e) => setQuorumPolicyId(e.target.value)}>
                 <option value="">{L('Stored default quorum policy', 'سياسة النصاب الافتراضية المخزنة')}
@@ -491,6 +491,7 @@ export function ProjectInitiationPanel() {
               <button key={decision} type="button" className="btn" data-testid={`init-decide-${decision}`}
                 onClick={() => decide.mutate({ id: selected.id, decision, reason,
                   links: decisionLinks, followUps: decisionFollowUps,
+                  quorumPolicyId: quorumPolicyId || undefined,
                   idempotencyKey: `decide-${selected.id}-${selected.version}-${decision}` })}>
                 {decision}</button>
             ))}
