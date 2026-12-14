@@ -372,6 +372,7 @@ export const authHandlers = [
     const c = cred(accountKeyOf(u));
     if (!c?.tf?.on) return TF_NOT_ON();
     c.tf = { ...freshTf(), enforced: !!c.tf.enforced };
+    if (db().session?.account === accountKeyOf(u)) db().session = null; // 0911 (S-9): the reset signs the user out everywhere
     save();
     return HttpResponse.json({ two_factor: 'pending_enrolment', ...codeBody(c.tf) });
   }),

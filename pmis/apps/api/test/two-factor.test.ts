@@ -654,6 +654,8 @@ describe('turning off and reset', () => {
     expect(st).toMatchObject({ required: true, secret_enc: null, n: 0 });
     const open = await db.query('SELECT 1 FROM user_sessions WHERE user_id = $1 AND revoked_at IS NULL', [e.user.id]);
     expect(open.rowCount).toBe(0);
+    const why = await db.query('SELECT DISTINCT revoke_reason FROM user_sessions WHERE user_id = $1 AND revoked_at IS NOT NULL', [e.user.id]);
+    expect(why.rows.map((x: { revoke_reason: string }) => x.revoke_reason)).toContain('two_factor_reset'); // S-9: the reset signs the user out everywhere
     const audit = await db.query(`SELECT before, after, reason FROM audit_log WHERE action = 'two_factor_reset' AND entity_id = $1`, [e.user.id]);
     expect(audit.rows[0].before).toMatchObject({ two_factor: 'on', recovery_codes_remaining: 10 });
     expect(audit.rows[0].after).toMatchObject({ two_factor: 'pending_enrolment', recovery_codes_remaining: 0 });
