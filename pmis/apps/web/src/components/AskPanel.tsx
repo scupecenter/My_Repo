@@ -55,7 +55,7 @@ export function askSurfaceFor(pathname: string): AskSurface {
  * mobile entry, excluded surfaces). They can only hide an entry, never grant
  * a capability: the gate above (admin visibility, role permission and
  * membership scope) always wins. */
-export function useAskPresence(): AskPresencePrefs {
+function useAskPresence(): AskPresencePrefs {
   const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
   useEffect(() => {
     const h = () => setPresence(loadAskPresence());
@@ -177,8 +177,6 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
         >
           <Sparkles size={16} aria-hidden />{t('ask.title')}
           {shortcut && <kbd className="mono px-1 text-xs">{shortcut}</kbd>}
-        </button>
-      )}
         </button>
       )}
       {panelOpen && (
