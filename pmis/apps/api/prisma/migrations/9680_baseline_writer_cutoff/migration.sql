@@ -185,9 +185,14 @@ BEGIN
   IF p_milestone_code !~ '^MS(10|[1-9])$' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/milestone_code', 'code', 'invalid', 'message', 'A milestone code MS1 to MS10.'))));
   END IF;
-  INSERT INTO public.baseline_entries (version_id, site_id, region_id, milestone_code, baseline_date)
-  VALUES (p_version_id, p_site_id, s.region_id, p_milestone_code, p_baseline_date)
-  ON CONFLICT (version_id, site_id, milestone_code) DO UPDATE SET baseline_date = EXCLUDED.baseline_date;
+  -- The unique constraint on (version_id, site_id, milestone_code) is deferrable, so it cannot
+  -- arbitrate ON CONFLICT; the version row lock above serialises writers of this version.
+  UPDATE public.baseline_entries SET baseline_date = p_baseline_date
+   WHERE version_id = p_version_id AND site_id = p_site_id AND milestone_code = p_milestone_code;
+  IF NOT FOUND THEN
+    INSERT INTO public.baseline_entries (version_id, site_id, region_id, milestone_code, baseline_date)
+    VALUES (p_version_id, p_site_id, s.region_id, p_milestone_code, p_baseline_date);
+  END IF;
   IF EXISTS (
     SELECT 1 FROM public.baseline_entries a JOIN public.baseline_entries b
       ON b.version_id = a.version_id AND b.site_id = a.site_id
