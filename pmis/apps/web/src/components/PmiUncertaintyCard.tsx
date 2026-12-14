@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePmiUncertaintySettings, useSavePmiUncertaintySettings, useSimulatePmiUncertainty } from '@/api/pmoBaseline';
+import { usePmiUncertaintySettings, useSavePmiUncertaintySettings, useSimulatePmiUncertainty, type PmiUncertaintyResult, type PmiUncertaintySettings } from '@/api/pmoBaseline';
 
 /**
  * PMI uncertainty simulation (12113) inside PMO baseline settings: dry
@@ -17,7 +17,9 @@ export function PmiUncertaintyCard() {
   const [baselineRef, setBaselineRef] = useState('');
   const [target, setTarget] = useState('');
   const [drivers, setDrivers] = useState('[{"id":"d1","label":"Driver 1","kind":"duration_days","optimistic":10,"most_likely":14,"pessimistic":24}]');
-  const cfg = settings.data;
+  const cfg: PmiUncertaintySettings | undefined = settings.data;
+  const result: PmiUncertaintyResult | undefined = simulate.data;
+  void result;
   if (!cfg) return null;
   if (!cfg.enabled) {
     return cfg.can_edit ? (

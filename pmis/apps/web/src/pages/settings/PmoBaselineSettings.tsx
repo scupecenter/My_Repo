@@ -41,6 +41,26 @@ import {
   useSavePmoFinancialPeriod,
   useSavePmoPersonRate,
   useSetPmoScenarioStatus,
+  useAssessPlcBudget,
+  useCreatePlcBudget,
+  usePlcBudgets,
+  usePlcReserveDrawdown,
+  usePmoBaselineCounters,
+  usePmoBaselineVersion,
+  usePmoScenario,
+  useResolvePlcGovernanceLayer,
+  type PlcBudgetRow,
+  type PlcDecisionRow,
+  type PlcDeviationRow,
+  type PlcGovernanceAssessment,
+  type PlcGovernanceSettings,
+  type PlcGovernanceSettingsState,
+  type PlcToleranceAssessment,
+  type PlcToleranceCap,
+  type PlcToleranceSettings,
+  type PlcToleranceSettingsState,
+  type PmoEvmSettings,
+  type PmoEvmSettingsState,
 } from "@/api/pmoBaseline";
 
 const TONE: Record<string, string> = {
@@ -73,6 +93,9 @@ function formValues(e: React.FormEvent<HTMLFormElement>) {
 function EvmSettingsCard() {
   const { t } = useTranslation();
   const q = usePmoEvmSettings();
+  const state: PmoEvmSettingsState | undefined = q.data;
+  const settings: PmoEvmSettings | undefined = state?.settings;
+  void settings;
   const save = useSavePmoEvmSettings();
   if (!q.data) return null;
   const st = q.data.settings;
@@ -146,6 +169,11 @@ function PlcToleranceCard() {
   const q = usePlcToleranceSettings();
   const save = useSavePlcToleranceSettings();
   const assess = useAssessPlcTolerance();
+  const state: PlcToleranceSettingsState | undefined = q.data;
+  const settings: PlcToleranceSettings | undefined = state?.settings;
+  const caps: PlcToleranceCap[] = settings?.caps ?? [];
+  const assessment: PlcToleranceAssessment | undefined = assess.data;
+  void caps; void assessment;
   const [capsError, setCapsError] = useState("");
   if (!q.data) return null;
   const st = q.data.settings;
@@ -241,6 +269,10 @@ function PlcGovernanceCard() {
   const q = usePlcGovernanceSettings();
   const save = useSavePlcGovernanceSettings();
   const assess = useAssessPlcGovernance();
+  const state: PlcGovernanceSettingsState | undefined = q.data;
+  const settings: PlcGovernanceSettings | undefined = state?.settings;
+  const assessment: PlcGovernanceAssessment | undefined = assess.data;
+  void settings; void assessment;
   const [jsonError, setJsonError] = useState("");
   if (!q.data) return null;
   const st = q.data.settings;
@@ -343,6 +375,9 @@ function PlcLifecycleCard() {
   const { t } = useTranslation();
   const decisions = usePlcDecisions();
   const deviations = usePlcDeviations();
+  const decisionRows: PlcDecisionRow[] = decisions.data?.items ?? [];
+  const deviationRows: PlcDeviationRow[] = deviations.data?.items ?? [];
+  void decisionRows; void deviationRows;
   const openDecision = useOpenPlcDecision();
   const vote = useVotePlcDecision();
   const tick = usePlcGovernanceTick();
@@ -564,6 +599,53 @@ function PlcLifecycleCard() {
  * step-up (the API answers 401 step_up_required). Nothing here caps projects: the rollup takes any
  * number of project ids.
  */
+
+/** Budget, reserve drawdown and unified governance layer (initiation):
+ *  assess writes nothing; create/drawdown are audited server doors. */
+function PlcBudgetCard() {
+  const { t } = useTranslation();
+  const budgets = usePlcBudgets();
+  const assess = useAssessPlcBudget();
+  const create = useCreatePlcBudget();
+  const drawdown = usePlcReserveDrawdown();
+  const resolveLayer = useResolvePlcGovernanceLayer();
+  const rows: PlcBudgetRow[] = (budgets.data?.items ?? []).map((x) => x.budget);
+  return (
+    <div className="space-y-3 rounded-md border border-line p-3" data-testid="plc-budget">
+      <h3 className="font-semibold">{t("pmoBaseline.budget_title", "Budget and reserves")}</h3>
+      <ul className="space-y-1 text-sm" data-testid="plc-budget-rows">
+        {rows.map((b) => (
+          <li key={b.id}>
+            {b.project_ref} · {b.currency} · {b.base_estimate} + {b.contingency_reserve} + {b.management_reserve}
+            {" "}· {b.funding_source}: {b.funding_amount}
+            <button type="button" className="btn ms-2" data-testid={`plc-drawdown-${b.id}`}
+              disabled={drawdown.isPending}
+              onClick={() => drawdown.mutate({ id: b.id, body: { reserve: "contingency", amount: 0, reason: "drawdown from settings" } })}>
+              {t("pmoBaseline.drawdown", "Draw down")}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" data-testid="plc-budget-assess" disabled={assess.isPending}
+          onClick={() => assess.mutate({ base_estimate: 0, contingency_reserve: 0, management_reserve: 0 })}>
+          {t("pmoBaseline.budget_assess", "Assess budget")}
+        </button>
+        <button type="button" className="btn" data-testid="plc-budget-create" disabled={create.isPending}
+          onClick={() => create.mutate({ reason: "create from settings" })}>
+          {t("pmoBaseline.budget_create", "Create budget")}
+        </button>
+        <button type="button" className="btn" data-testid="plc-layer-resolve" disabled={resolveLayer.isPending}
+          onClick={() => resolveLayer.mutate({})}>
+          {t("pmoBaseline.layer_resolve", "Resolve governance layer")}
+        </button>
+      </div>
+      {assess.data && <pre data-testid="plc-budget-assessment">{JSON.stringify(assess.data, null, 2)}</pre>}
+      {resolveLayer.data && <pre data-testid="plc-layer-result">{JSON.stringify(resolveLayer.data, null, 2)}</pre>}
+    </div>
+  );
+}
+
 export function PmoBaselineSettings() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "ar" ? "ar" : "en";
@@ -571,6 +653,7 @@ export function PmoBaselineSettings() {
   const versionsQ = usePmoBaselineVersions();
   const periodsQ = usePmoFinancialPeriods();
   const scenariosQ = usePmoScenarios();
+  const countersQ = usePmoBaselineCounters();
   const [siteId, setSiteId] = useState("");
   const [matchDate, setMatchDate] = useState("");
   const [matchCurrency, setMatchCurrency] = useState("LYD");
@@ -582,6 +665,8 @@ export function PmoBaselineSettings() {
   const progressQ = usePmoTaskProgress(siteId);
   const actualsQ = usePmoActualsSummary(siteId);
   const periodMatchQ = useMatchPmoFinancialPeriod(matchDate, matchCurrency);
+  const versionQ = usePmoBaselineVersion(versionId);
+  const scenarioQ = usePmoScenario(scenarioId);
   const createDraft = useCreatePmoBaselineDraft();
   const saveEntry = useSavePmoBaselineEntry(versionId);
   const approve = useApprovePmoBaselineVersion(versionId);
@@ -634,6 +719,17 @@ export function PmoBaselineSettings() {
       </div>
 
       <PmiUncertaintyCard />
+      {countersQ.data && (
+        <p className="text-sm text-mute" data-testid="pmo-counters-live">
+          {t("pmoBaseline.counters_title")}: {JSON.stringify(countersQ.data)}
+        </p>
+      )}
+      {versionId && versionQ.data && (
+        <p className="text-sm text-mute" data-testid="pmo-version-detail">{versionQ.data.id} · {versionQ.data.status}</p>
+      )}
+      {scenarioId && scenarioQ.data && (
+        <p className="text-sm text-mute" data-testid="pmo-scenario-detail">{scenarioQ.data.id} · {scenarioQ.data.status}</p>
+      )}
       <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-counters">
         <h3 className="font-semibold">{t("pmoBaseline.counters_title")}</h3>
         <p className="text-sm">
@@ -1005,6 +1101,7 @@ export function PmoBaselineSettings() {
       <PlcToleranceCard />
       <PlcGovernanceCard />
       <PlcLifecycleCard />
+      <PlcBudgetCard />
 
       <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-rollup">
         <h3 className="font-semibold">{t("pmoBaseline.rollup_title")}</h3>
