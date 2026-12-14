@@ -13397,6 +13397,98 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    "/ai/records/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List records of one kind for the AI features (0.15.9587, citations spec)
+         * @description The multi-record read path over the same reader as GET /ai/records/{kind}/{id}: rows are listed as the caller (row security is the gate, no definer bypass), so the total and the items only ever cover records the caller may see. The page is at most the record cap kept in Settings (ai.reader.max_records); the answer carries the cap in force. Paginate with the returned next_cursor (an offset) until it is null. Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open several records at once for the AI features (0.15.9587, citations spec)
+         * @description Reads up to the record cap (ai.reader.max_records) of records in one call through the same reader as GET /ai/records/{kind}/{id}: every read runs as the caller with masked fields omitted. A hidden or missing id is silently omitted from the answer, so the caller can never tell it apart from one that does not exist. More ids than the cap is 422 naming the cap. Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsOpen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/aggregate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count records of one kind for the AI features (0.15.9587, citations spec)
+         * @description The aggregate over the same reader: counts the records of one kind the caller may see, optionally narrowed by a text filter. The count runs as the caller (row security is the gate, no definer bypass). Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsAggregate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    };
+    "/settings/ai/platform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAiPlatform"];
+        put: operations["setAiPlatform"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/platform/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["simulateAiPlatform"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/settings/identity": {
         parameters: {
@@ -30976,6 +31068,81 @@ export interface components {
             id: string;
             display: string;
             fields: components["schemas"]["AiRecordField"][];
+        };
+        AiNumberCitation: {
+            value: number;
+            unit: string;
+            metric: string;
+            metric_version: string;
+            definition: string;
+            source: string;
+            filters: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            as_of: string;
+            record_count: number;
+            formula: string;
+            query_id: string;
+            drilldown: string;
+        };
+        AiQueryPlan: {
+            intent: string;
+            metric: string;
+            metric_version: string;
+            entities: string[];
+            joins: string[];
+            grain: string;
+            filters: {
+                [key: string]: unknown;
+            };
+            aggregations: string[];
+            order: string;
+            limit: number;
+            estimated_rows: number;
+            estimated_cost: number;
+            requires_confirmation: boolean;
+            explanation: string;
+        };
+        AiPlatformState: {
+            max_records: number;
+            platform: {
+                [key: string]: unknown;
+            };
+            version: number;
+            can_edit: boolean;
+            status?: {
+                [key: string]: unknown;
+            };
+        };
+        AiRecordListItem: {
+            /** Format: uuid */
+            id: string;
+            display: string;
+        };
+        AiRecordList: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            items: components["schemas"]["AiRecordListItem"][];
+            total: number;
+            next_cursor: number | null;
+            max_records: number;
+            citation: components["schemas"]["AiNumberCitation"];
+            query_plan: components["schemas"]["AiQueryPlan"];
+        };
+        AiRecordOpenResult: {
+            records: components["schemas"]["AiRecordView"][];
+            max_records: number;
+            citation: components["schemas"]["AiNumberCitation"];
+            query_plan: components["schemas"]["AiQueryPlan"];
+        };
+        AiRecordAggregate: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            total: number;
+            max_records: number;
+            citation: components["schemas"]["AiNumberCitation"];
+            query_plan: components["schemas"]["AiQueryPlan"];
         };
         AiCallRow: {
             /** Format: uuid */
@@ -72551,6 +72718,190 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    aiRecordsList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                    /** @default 0 */
+                    cursor?: number;
+                    /** @description Requested page size; the answer is capped at the record cap in force. */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description One page of record ids and display labels, the caller-visible total and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** @enum {string} */
+                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                        id: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The records the caller may see, in request order, and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordOpenResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsAggregate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The caller-visible count and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordAggregate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    };
+    getAiPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiPlatformState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setAiPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    platform: {
+                        [key: string]: unknown;
+                    };
+                    reason: string;
+                    version?: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiPlatformState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    simulateAiPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
