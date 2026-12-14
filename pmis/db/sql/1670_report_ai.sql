@@ -1,7 +1,7 @@
 -- ---------------------------------------------------------------------------------------------------------------------
--- 11722_report_ai: AI features of the intelligence center (R1-11, wave 5; correction 22:40).
--- Mirror: db/sql/11722_report_ai.sql (kept identical to prisma/migrations/11722_report_ai/migration.sql).
--- Re-founded on current main after 11720/11721 (lexicographic migration order: the former 10142 ran before the 1661 AI foundation): the existing AI system is consumed, no parallel AI is built.
+-- 1670_report_ai: AI features of the intelligence center (R1-11, wave 5; correction 22:40).
+-- Mirror: db/sql/1670_report_ai.sql (kept identical to prisma/migrations/1670_report_ai/migration.sql).
+-- Re-founded on current main (lexicographic migration order: 1670 runs after the 1661/1662 AI foundation; the former 10142/11722 ran before it): the existing AI system is consumed, no parallel AI is built.
 --
 -- WHY. The intelligence center needs an AI layer over its seven domains — natural-language query, executive
 -- summary, anomaly and early warning, variance explanation — and the system already has a complete AI system
@@ -133,7 +133,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('reports.ai',
         '{"kill_switch": false, "require_confirmation": true, "summary_max_chars": 4000, "anomaly_bands": {}}'::jsonb,
-        'Report AI controls (11722, R1-11): kill switch, human confirmation before sending, summary length, anomaly bands. Changed only through admin_set_report_ai_config.',
+        'Report AI controls (1670, R1-11): kill switch, human confirmation before sending, summary length, anomaly bands. Changed only through admin_set_report_ai_config.',
         now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -465,7 +465,7 @@ REVOKE ALL ON FUNCTION report_ai_anomaly_link_output(uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION report_ai_anomaly_link_output(uuid, uuid) TO pmis_app;
 
 
--- Ownership, data-reset KEEP and door grants (11722).
+-- Ownership, data-reset KEEP and door grants (1670).
 DO $$
 DECLARE t text; f text; def text;
 BEGIN
@@ -500,7 +500,7 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('report_ai_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 11722, 'setting', 'reports.ai',
+        jsonb_build_object('migration', 1670, 'setting', 'reports.ai',
           'features', ARRAY['report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'],
           'note', 'AI features of the intelligence center: natural-language query through AI Ask, executive summary, anomaly and early warning feeding the alert engine, variance explainer, full AI settings and guardrails, a full audit row per AI output, human confirmation before sending, kill switch. The existing AI system is consumed; no parallel AI is built. Off by default.'),
-        'AI features of the intelligence center (migration 11722, R1-11).');
+        'AI features of the intelligence center (migration 1670, R1-11).');
