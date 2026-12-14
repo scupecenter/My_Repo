@@ -273,7 +273,7 @@ export class MasterExportService {
 
   // ------------------------------------------------------------------ start
   /** `notify` (0659): the owner gets a mail (kind export_ready) when this export is done or failed; set only by a scheduled export whose `mail` flag is on. */
-  async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string }): Promise<Record<string, unknown>> {
+  async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string; scheduleId?: string; mail?: boolean }): Promise<Record<string, unknown>> {
     const perMinute = limit('rate.export_per_minute'); // 0913 (S-3)
     if (perMinute > 0) {
       const wait = await this.limiter.hit(`export:${auth.user.id}`, perMinute);
@@ -450,7 +450,7 @@ export class MasterExportService {
   }
 
   // ------------------------------------------------------------------ the worker
-  private schedule(id: string, auth: AuthContext, scope: Scope, notify?: { name: string }): void {
+  private schedule(id: string, auth: AuthContext, scope: Scope, notify?: { name: string; scheduleId?: string; mail?: boolean }): void {
     const p = this.work(id, auth, scope, notify).catch((e) => this.log.warn(`master export ${id}: ${e instanceof Error ? e.message : String(e)}`)).finally(() => this.running.delete(p));
     this.running.add(p);
   }
@@ -471,7 +471,7 @@ export class MasterExportService {
     }, { maxWait: 10_000, timeout: 10_000 }).catch(() => undefined);
   }
 
-  private async work(id: string, auth: AuthContext, scope: Scope, notify?: { name: string }): Promise<void> {
+  private async work(id: string, auth: AuthContext, scope: Scope, notify?: { name: string; scheduleId?: string; mail?: boolean }): Promise<void> {
     await new Promise((r) => setTimeout(r, 25)); // the request transaction that created the job commits first
     const pack = scope.export_kind === 'site_pack';
     const tmp = join(tmpdir(), `sham-master-${id}.${pack ? 'zip' : 'xlsx'}`);
@@ -501,13 +501,22 @@ export class MasterExportService {
         await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'done', 1, ${rowCount}::int, ${size}::bigint, ${key}::text, NULL)`);
         await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('master_export.done', 'master_export', ${id}::text, NULL,
           ${JSON.stringify({ kind: scope.export_kind, parts: scope.parts, view: scope.view, regions: scope.regions, site_id: scope.site_id ?? null, row_count: rowCount, sheets: counts, size_bytes: size })}::jsonb, NULL)`);
-        if (notify) await this.notifyOwner(auth, id, notify.name, true, rowCount, null);
+        if (notify && notify.mail !== false) await this.notifyOwner(auth, id, notify.name, true, rowCount, null);
+        // R1-3 (0900): the schedule alert slot is evaluated with the row count this run produced; a failing
+        // evaluation never fails the export that already finished.
+        if (notify?.scheduleId) {
+          await this.db.tx.$executeRaw`SAVEPOINT sham_schedule_alert`;
+          try {
+            await this.db.tx.$executeRaw(Prisma.sql`SELECT report_schedule_alert_evaluate(${notify.scheduleId}::uuid, ${rowCount}::bigint)`);
+            await this.db.tx.$executeRaw`RELEASE SAVEPOINT sham_schedule_alert`;
+          } catch { await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT sham_schedule_alert`; }
+        }
       }, 600_000);
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(() => undefined);
-      if (notify) await this.inContext(auth, () => this.notifyOwner(auth, id, notify.name, false, 0, msg)).catch(() => undefined);
+      if (notify && notify.mail !== false) await this.inContext(auth, () => this.notifyOwner(auth, id, notify.name, false, 0, msg)).catch(() => undefined);
       await this.syslog.write('error', 'master export failed', { job_id: id, error: msg });
     } finally {
       await fs.rm(tmp, { force: true }).catch(() => undefined);
@@ -922,3 +931,4 @@ function unionRegions(list: (number[] | null)[]): number[] | null {
   if (list.some((x) => x === null)) return null;
   return [...new Set(list.flat() as number[])];
 }
+
