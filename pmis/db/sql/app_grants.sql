@@ -249,3 +249,4 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON pmo_contracts, pmo_contract_amendments T
 GRANT SELECT, INSERT ON pmo_contract_events TO sham_app;  -- 9636: contract lifecycle history is append-only for the app role
 REVOKE ALL ON construction_delay_recovery, construction_claims, construction_eot_notices, construction_hse_events, construction_final_accounts FROM sham_app, pmis_app;  -- 9927: construction pack only through the construction definer doors (owner pmis_definer)
 REVOKE ALL ON site_esg_assessments, asset_lifecycle FROM sham_app, pmis_app;  -- 10948: site ESG / asset lifecycle only through the site-esg-asset definer doors (owner pmis_definer)
+REVOKE ALL ON initiation_ai_drafts FROM sham_app, pmis_app;  -- 12224: initiation AI drafts only through the initiation_draft_* definer doors (owner pmis_definer)

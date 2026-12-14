@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePmiCommunications, useSetPmiCommunications, type PmiCommunicationsState } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
+import { InitiationDraftsPanel } from '@/components/InitiationDraftsPanel';
 
 /**
  * Settings > Notifications: PMI/PRINCE2 communications & stakeholder
@@ -138,6 +139,9 @@ function Card({ s }: { s: PmiCommunicationsState }) {
         onClick={() => save.mutate({ version: s.version, reason, ...d })}>
         {ar ? 'حفظ' : 'Save'}
       </button>
+      <InitiationDraftsPanel endpoint="/notifications/initiation-communications/ai-drafts"
+        testid="initiation-communications-drafts"
+        titleAr="مسودات تأسيس الاتصالات المحفوظة" titleEn="Saved initiation communications AI drafts" />
     </section>
   );
 }

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.12086
+  version: 0.15.12224
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.12112 (2026-12-14, migration 12112, mirror `db/sql/12112_pmi_communications.sql`): PMI/PRINCE2 communications & stakeholder engagement over the one centralized notifications unit and merged Connect/Ask — quadrant cadence (portfolio-insight thresholds), acknowledgement, fatigue cap, SLA escalation, PLC dedupe so checkpoint/exception events never message twice; exception requires a decision reference. Off by default (`notifications.pmi_communications`). New `GET/PUT /settings/pmi-communications`, `POST /notifications/pmi-communications/plan|dispatch`. No new permission key, no parallel sender or stakeholder store.
@@ -18288,6 +18288,67 @@ paths:
         '200': {description: Readiness verdict with problems, warnings, dashboard row and triggers., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /notifications/initiation-communications/ai-drafts:
+    post:
+      tags: [notifications]
+      operationId: createInitiationCommunicationsDraft
+      summary: Save a governed initiation communications AI draft (INIT-AI, 12224)
+      description: 'Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The saved draft with its lifecycle status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [notifications]
+      operationId: listInitiationCommunicationsDrafts
+      summary: List saved initiation communications AI drafts (12224)
+      parameters:
+      - {name: initiation_card_ref, in: query, required: false, schema: {type: string}}
+      - {name: status, in: query, required: false, schema: {type: string, enum: [draft, in_review, approved, rejected, undone]}}
+      responses:
+        '200': {description: Drafts visible to the caller (own, or review/approve scope)., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /notifications/initiation-communications/ai-drafts/{id}:
+    get:
+      tags: [notifications]
+      operationId: getInitiationCommunicationsDraft
+      summary: One saved initiation communications AI draft (12224)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The draft., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /notifications/initiation-communications/ai-drafts/{id}/transition:
+    post:
+      tags: [notifications]
+      operationId: transitionInitiationCommunicationsDraft
+      summary: Review, approve, reject or undo an initiation communications AI draft (12224)
+      description: 'Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [submit_review, approve, reject, undo]}
+                current_version: {type: integer, minimum: 0}
+                reason: {type: string, maxLength: 1000}
+      responses:
+        '200': {description: The draft after the transition, with triggers., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /notifications/pmi-communications/plan:
     post:
       tags: [notifications]

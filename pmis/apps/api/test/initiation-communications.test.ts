@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   INITIATION_COMMUNICATIONS_PERMISSIONS, assessInitiationCommunicationsPlan,
   assertInitiationCommunicationsDraftApproved, buildInitiationCommunicationsAiDraft,
-  planInitiationDispatch, transitionInitiationCommunicationsAiDraft,
+  effectiveInitiationCommunicationsSettings, planInitiationDispatch, transitionInitiationCommunicationsAiDraft,
   validateInitiationCommunicationsSettings, type InitiationCommunicationsPlan,
 } from "../src/notifications/initiation-communications.rules";
 
@@ -80,5 +80,12 @@ describe("initiation communications AI draft governance", () => {
     expect(planned.messages.length).toBeGreaterThan(0);
     expect(transitionInitiationCommunicationsAiDraft(approved, "undo", approver).revert_patch)
       .toEqual({ channels: ["in_app"] });
+  });
+});
+
+describe("persisted initiation communications draft store contract (12224)", () => {
+  it("stored initiation settings default with AI drafts off", () => {
+    expect(effectiveInitiationCommunicationsSettings(undefined).ai_draft_enabled).toBe(false);
+    expect(effectiveInitiationCommunicationsSettings({ ai_draft_enabled: true }).ai_draft_enabled).toBe(true);
   });
 });

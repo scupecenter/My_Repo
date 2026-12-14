@@ -19,7 +19,8 @@ import {
   planCommunications, pmiCommunicationsSettings, COMMUNICATION_ROLES, type PmiCommunicationsSettings,
 } from './pmi-communications.rules';
 import {
-  assessInitiationCommunicationsPlan, effectiveInitiationCommunicationsSettings,
+  assessInitiationCommunicationsPlan, buildInitiationCommunicationsAiDraft,
+  effectiveInitiationCommunicationsSettings, INITIATION_COMMUNICATIONS_PERMISSIONS,
   INITIATION_COMMUNICATION_EVENTS,
 } from './initiation-communications.rules';
 
@@ -444,6 +445,66 @@ export class NotificationsService {
       pmiCommunicationsSettings(stored),
     );
     return { dry_run: true, official: false, ...verdict };
+  }
+
+  /** INIT-AI persisted (12224): governed communications draft saved in
+   * the one initiation draft store, under the caller's dashboard scope
+   * and the stored initiation.ai_draft_enabled switch. Draft only:
+   * approval is a separate human door; dispatch stays centralized. */
+  async initiationCommunicationsDraftCreate(auth: AuthContext, raw: unknown): Promise<unknown> {
+    const regions = await this.access.regions('dashboard', 'view');
+    if (regions !== null && regions.length === 0) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The initiation communications draft needs dashboard view scope.' });
+    }
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT notifications_pmi_communications_state() AS j`).catch(() => []);
+    const stored = (rows[0]?.j ?? {}) as Record<string, unknown>;
+    const settings = effectiveInitiationCommunicationsSettings(stored.initiation);
+    let draft: Record<string, unknown>;
+    try {
+      draft = buildInitiationCommunicationsAiDraft({
+        ...((raw ?? {}) as Record<string, unknown>), proposed_by: auth.user.id,
+        settings: { ai_draft_enabled: settings.ai_draft_enabled } } as never) as unknown as Record<string, unknown>;
+    } catch (e) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: e instanceof Error ? e.message : 'AI draft refused.' });
+    }
+    const payload = { ...draft, surface_link: '/settings/notifications' };
+    const saved = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT initiation_draft_save('communications', ${JSON.stringify(payload)}::jsonb) AS j`);
+    return { preview_only: false, writes: true, draft: saved[0]!.j,
+      permissions: INITIATION_COMMUNICATIONS_PERMISSIONS,
+      review_roles: ['pmo_controlling', 'senior_user', 'assurance'],
+      approve_roles: ['executive_sponsor', 'steering_board', 'senior_user'],
+      forbidden_ai_actions: ['approve', 'submit', 'send', 'activate', 'dispatch'],
+      caller_scope: { user_id: auth.user.id, regions: regions ?? 'all' } };
+  }
+  async initiationCommunicationsDraftList(auth: AuthContext, q: Record<string, unknown>): Promise<unknown> {
+    const regions = await this.access.regions('dashboard', 'view');
+    if (regions !== null && regions.length === 0) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Initiation drafts need dashboard view scope.' });
+    }
+    void auth;
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT initiation_draft_list('communications',
+        ${typeof q.initiation_card_ref === 'string' ? q.initiation_card_ref : null}::text,
+        ${typeof q.status === 'string' ? q.status : null}::text) AS j`);
+    return rows[0]!.j;
+  }
+  async initiationCommunicationsDraftGet(id: string): Promise<unknown> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT initiation_draft_get(${id}::uuid) AS j`);
+    return rows[0]!.j;
+  }
+  async initiationCommunicationsDraftTransition(id: string, raw: unknown): Promise<unknown> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const b = (raw ?? {}) as Record<string, unknown>;
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT initiation_draft_transition(${id}::uuid, ${String(b.action ?? '')}::text,
+        ${typeof b.current_version === 'number' ? b.current_version : null}::int,
+        ${typeof b.reason === 'string' ? b.reason : null}::text) AS j`);
+    return rows[0]!.j;
   }
 
   async readAll(auth: AuthContext): Promise<void> {

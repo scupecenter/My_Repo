@@ -34,6 +34,29 @@ export class NotificationsController {
     return this.svc.initiationCommunicationsAssess(auth, body);
   }
 
+  /** INIT-AI persisted (12224): save a governed draft; human review/approve doors. */
+  @Post('initiation-communications/ai-drafts')
+  @HttpCode(200)
+  initiationCommunicationsDraftCreate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.initiationCommunicationsDraftCreate(auth, body);
+  }
+
+  @Get('initiation-communications/ai-drafts')
+  initiationCommunicationsDraftList(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.initiationCommunicationsDraftList(auth, q);
+  }
+
+  @Get('initiation-communications/ai-drafts/:id')
+  initiationCommunicationsDraftGet(@Param('id') id: string) {
+    return this.svc.initiationCommunicationsDraftGet(id);
+  }
+
+  @Post('initiation-communications/ai-drafts/:id/transition')
+  @HttpCode(200)
+  initiationCommunicationsDraftTransition(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.initiationCommunicationsDraftTransition(id, body);
+  }
+
   @Post('pmi-communications/dispatch')
   @HttpCode(200)
   pmiCommunicationsDispatch(@Auth() auth: AuthContext, @Body() body: unknown) {
