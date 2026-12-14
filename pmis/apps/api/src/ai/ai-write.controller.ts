@@ -27,6 +27,37 @@ export class AiWriteController {
     return this.svc.setKey(auth, body);
   }
 
+  @Post("settings/ai/write/confirm")
+  @HttpCode(200)
+  async confirm(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.confirmConfig(auth, ifMatch, body);
+    if (typeof r.version === "number") res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Post("settings/ai/write/review")
+  @HttpCode(201)
+  review(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.reviewMark(auth, body);
+  }
+
+  @Post("ai/write/ops-plan")
+  @HttpCode(200)
+  opsPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.opsPlan(auth, body);
+  }
+
+
+  @Get("ai/write/plc-external/settings")
+  plcExternalSettings() {
+    return this.svc.plcExternalSettings();
+  }
+
+  @Post("ai/write/plc-external/assess")
+  @HttpCode(200)
+  plcExternalAssess(@Body() body: unknown) {
+    return this.svc.plcExternalAssess(body);
+  }
 
   @Post("ai/write/qc")
   @HttpCode(200)

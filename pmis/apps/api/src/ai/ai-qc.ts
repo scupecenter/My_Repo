@@ -3,7 +3,7 @@
  * Findings carry a severity (blocker | warning | note). A blocker quarantines the record: it must not
  * enter official outputs and it is never finally approved automatically; a person decides, and any
  * correction goes through the governed write proposal path (diff, preview, approval, audit, rollback).
- * Everything is off by default through ai.config.write.qc (migration 9943).
+ * Everything is off by default through ai.config.write.qc (migration 9946).
  */
 export type QcSeverity = "blocker" | "warning" | "note";
 export interface QcFinding { record_id: string; rule: string; severity: QcSeverity; detail: string }

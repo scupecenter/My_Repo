@@ -1,4 +1,4 @@
-# AI-04 unified QC and governed write (migration 9943)
+# AI-04 unified QC and governed write (migration 9946)
 
 Off by default: `ai.config.write.qc = {enabled: false, evidence_required: true,
 quarantine_on_blocker: true, anomaly_z: 3.5, max_age_hours: null, required_fields: [],

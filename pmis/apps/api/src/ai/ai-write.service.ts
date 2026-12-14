@@ -14,28 +14,73 @@ import { RegistersService } from "../registers/registers.service";
 import { WorkflowService } from "../workflow/workflow.service";
 import { AiService } from "./ai.service";
 import { evaluateOutputQc, evaluateQc, QC_DEFAULTS, type QcConfig } from "./ai-qc";
+import { planOps } from "./ai-ops";
+import { plcExternalAssess, PLC_EXTERNAL_SETTINGS_DEFAULT, PLC_EXTERNAL_STORAGE, type PlcExternalSettings } from "./plc-external-read.rules";
 
 export const WRITE_SCOPES = ["draft_records", "comments", "status_moves", "documents"] as const;
 export type WriteScope = (typeof WRITE_SCOPES)[number];
 
-const scopeBody = z.object({ enabled: z.boolean(), approval_required: z.boolean() }).strict();
+const scopeBody = z.object({
+  enabled: z.boolean(), approval_required: z.boolean(),
+  phase: z.enum(["off", "pilot", "general"]).optional(),
+  pilot_users: z.array(z.string().uuid()).max(200).optional(),
+  providers: z.array(z.enum(["local", "external"])).max(2).optional(),
+  models: z.array(z.string().min(1).max(120)).max(50).optional(),
+}).strict();
+const anomalyBody = z.object({
+  enabled: z.boolean(), refusals_per_hour: z.number().int().min(1).max(1000),
+  user_share_pct: z.number().int().min(1).max(100),
+  off_hours: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]-([01][0-9]|2[0-3]):[0-5][0-9]$/),
+  off_hours_max: z.number().int().min(1).max(1000), provider_error_burst: z.number().int().min(1).max(100),
+}).strict();
 const qcBody = z.object({
   enabled: z.boolean(), evidence_required: z.boolean().optional(), quarantine_on_blocker: z.boolean().optional(),
   anomaly_z: z.number().min(1).max(10).optional(), max_age_hours: z.number().int().min(1).max(8760).nullable().optional(),
   required_fields: z.array(z.string().min(1).max(80)).max(50).optional(),
   duplicate_keys: z.array(z.string().min(1).max(80)).max(20).optional(),
 }).strict();
+const opsBody = z.object({
+  enabled: z.boolean(), mode: z.literal("simulate_only").optional(),
+  max_records: z.number().int().min(1).max(1000).optional(), history_days: z.number().int().min(1).max(365).optional(),
+}).strict();
+const plcDataClass = z.enum(["public", "internal", "confidential", "personal", "financial", "sensitive_location"]);
+const plcConnectorBody = z.object({
+  key: z.string().min(1).max(80).regex(/^[a-z0-9_.-]+$/), name: z.string().trim().min(1).max(120),
+  owner: z.string().trim().min(1).max(120), environment: z.string().trim().min(1).max(40),
+  tenant_id: z.string().trim().min(1).max(120), enabled: z.boolean(),
+  sources: z.record(z.string().min(1).max(80), z.boolean()),
+  read_scope: z.array(z.string().min(1).max(80)).min(1).max(50),
+  destination_allowlist: z.array(z.string().min(1).max(253).regex(/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i)).min(1).max(50),
+  classification: plcDataClass, retention_hours: z.number().int().min(1).max(720),
+}).strict();
+const plcExternalBody = z.object({
+  enabled: z.boolean(),
+  connectors: z.array(plcConnectorBody).max(50).optional(),
+  allowances: z.object({ public: z.boolean().optional(), internal: z.boolean().optional(),
+    confidential: z.boolean().optional(), personal: z.boolean().optional(),
+    financial: z.boolean().optional(), sensitive_location: z.boolean().optional() }).strict().optional(),
+  kill_switches: z.object({ global: z.boolean().optional(), tenant: z.boolean().optional(),
+    project: z.boolean().optional(), connector: z.boolean().optional(),
+    model: z.boolean().optional(), capability: z.boolean().optional() }).strict().optional(),
+  rate_limit_per_hour: z.number().int().min(1).max(100000).optional(),
+  timeout_seconds: z.number().int().min(1).max(600).optional(),
+  cost_cap_per_day: z.number().min(0).max(1000000).optional(),
+}).strict().refine((b) => new Set((b.connectors ?? []).map((x) => x.key)).size === (b.connectors ?? []).length,
+  { message: "connector keys must be unique" });
 const configBody = z.object({
   enabled: z.boolean(),
   scopes: z.object({ draft_records: scopeBody, comments: scopeBody, status_moves: scopeBody, documents: scopeBody }).strict(),
   per_user_daily_writes: z.number().int().min(1).max(500),
   global_daily_writes: z.number().int().min(1).max(50000),
   second_approver: z.boolean().optional(),
+  emergency_stop: z.boolean().optional(),
   proposal_ttl_hours: z.number().int().min(1).max(168).optional(),
   maker_checker_scopes: z.array(z.enum(WRITE_SCOPES)).max(4).optional(),
   require_reason: z.boolean().optional(),
-  emergency_stop: z.boolean().optional(),
   qc: qcBody.optional(),
+  ops: opsBody.optional(),
+  plc_external: plcExternalBody.optional(),
+  anomaly: anomalyBody.optional(),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 const keyBody = z.object({ scope: z.enum(WRITE_SCOPES), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
@@ -133,8 +178,93 @@ export class AiWriteService {
     return this.one(Prisma.sql`SELECT ai_write_second(${id}::uuid, ${b.reason ?? "Second approval"}::text) AS r`);
   }
 
+  /** Two-admin confirm of a staged relaxing governance change (9661): a second ai admin, reason, If-Match. */
+  async confirmConfig(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_confirm_ai_write_config(${b.reason}::text, ${etag}::int) AS r`);
+  }
 
-  /** QC settings from the state door (9943): off by default, admin-set only. */
+  /** Monthly governance review mark (9661). */
+  async reviewMark(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({ checked: z.array(z.string().min(1).max(200)).max(50), findings: z.string().trim().min(1).max(4000), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT governance_review_mark(${JSON.stringify(b.checked)}::jsonb, ${b.findings}::text, ${b.reason}::text) AS r`);
+  }
+
+  /**
+   * AI-05 operations manager + natural-language automation draft: a multi-step plan and a historical
+   * simulation only, never executed here, off by default (ops block, simulate_only), running with the
+   * requester's permissions only. Activation goes through the automation centre / governed proposals.
+   */
+  async opsPlan(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      instruction: z.string().trim().min(3).max(4000),
+      history: z.array(z.object({ at: z.string().max(60), kind: z.string().min(1).max(80),
+        record_id: z.string().max(120).optional(), detail: z.string().max(500).optional() }).strict()).max(1000).optional(),
+      existing: z.array(z.object({ id: z.string().min(1).max(120), trigger: z.string().min(1).max(80),
+        action: z.string().min(1).max(80), target: z.string().max(120).optional() }).strict()).max(200).optional(),
+    }).strict(), raw);
+    const state = await this.state();
+    const w = (state.write ?? {}) as Record<string, unknown>;
+    const ops = (state.ops ?? w.ops ?? {}) as { enabled?: boolean; max_records?: number };
+    if (ops.enabled !== true || state.can_write !== true) {
+      throw problems.validation([{ path: "/instruction", code: "invalid", message: "AI operations drafts are off (ops block) or you do not hold the ai.write right." }]);
+    }
+    return planOps(b.instruction, { requester_id: auth.user.id, history: b.history, existing: b.existing,
+      max_records: ops.max_records }) as unknown as Record<string, unknown>;
+  }
+
+  /** PLC-117..125 stored external-read settings (9947 extended in place): off by default, admin-set only. */
+  private plcExternalConfig(state: Record<string, unknown>): PlcExternalSettings {
+    const w = (state.write ?? {}) as Record<string, unknown>;
+    const ext = (state.plc_external ?? w.plc_external ?? {}) as Partial<PlcExternalSettings>;
+    return { ...PLC_EXTERNAL_SETTINGS_DEFAULT, ...ext,
+      allowances: { ...PLC_EXTERNAL_SETTINGS_DEFAULT.allowances, ...(ext.allowances ?? {}) },
+      kill_switches: { ...PLC_EXTERNAL_SETTINGS_DEFAULT.kill_switches, ...(ext.kill_switches ?? {}) },
+      connectors: ext.connectors ?? [] };
+  }
+
+  /** Stored PLC external-read settings for the settings surface; admin (can_edit) only, secrets never live here. */
+  async plcExternalSettings(): Promise<Record<string, unknown>> {
+    const state = await this.state();
+    if (state.can_edit !== true) throw problems.validation([{ path: "/plc_external", code: "invalid", message: "PLC external-read settings are admin only." }]);
+    return { plc_external: this.plcExternalConfig(state), read_only: true, external_write: false,
+      training_allowed: false, storage: PLC_EXTERNAL_STORAGE } as unknown as Record<string, unknown>;
+  }
+
+  /**
+   * PLC-117..125 governed external read assess (compute-only): connector, allowlist, allowances and
+   * kill switches come from the stored settings only - the body cannot supply or widen them (strict
+   * schema). Nothing is fetched, sent, written or stored; caller-supplied facts are reconciled and
+   * labelled, absence is unavailable with manual fallback, never an estimate.
+   */
+  async plcExternalAssess(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      connector_key: z.string().min(1).max(80), source: z.string().min(1).max(80),
+      destination: z.string().min(1).max(253),
+      fields: z.array(z.object({ name: z.string().min(1).max(120), value: z.string().max(4000),
+        class: plcDataClass, needed: z.boolean() }).strict()).max(100),
+      facts: z.array(z.object({ value: z.unknown(), source: z.string().min(1).max(120),
+        ref: z.string().max(500).nullable(), retrieved_at: z.string().max(60), valid_until: z.string().max(60),
+        freshness_limit_hours: z.number().min(0).max(8760),
+        source_confidence: z.number().min(0).max(1), extraction_confidence: z.number().min(0).max(1) }).strict()).max(50),
+      cache: z.object({ project_id: z.string().min(1).max(120), permission_fingerprint: z.string().min(1).max(200),
+        version: z.string().min(1).max(120), stored_at: z.string().max(60),
+        ttl_hours: z.number().min(0).max(8760), revoked: z.boolean().optional() }).strict().optional(),
+    }).strict(), raw);
+    const state = await this.state();
+    const cfg = this.plcExternalConfig(state);
+    if (!cfg.enabled || state.can_write !== true) throw problems.validation([{ path: "/connector_key", code: "invalid", message: "PLC external read is off or you do not hold the ai.write right." }]);
+    const r = plcExternalAssess(cfg, b, new Date());
+    if (r.problems.length) throw problems.validation([{ path: "/connector_key", code: "invalid", message: `PLC external read refused: ${r.problems.join(", ")}.` }]);
+    return r as unknown as Record<string, unknown>;
+  }
+
+  /** QC settings from the state door (9946): off by default, admin-set only. */
   private qcConfig(state: Record<string, unknown>): QcConfig {
     const w = (state.write ?? {}) as Record<string, unknown>;
     const qc = (state.qc ?? w.qc ?? {}) as Partial<QcConfig>;
