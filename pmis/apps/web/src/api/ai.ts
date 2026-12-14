@@ -36,7 +36,7 @@ export const useAiSummarize = () => useMutation<AiAnswer, ApiError, { site_id: s
 });
 
 /** POST /ai/search (natural-language site search: the model maps the question to a closed filter; the API applies it as the caller and cites a sample). */
-export interface AiSearchAnswer extends AiAnswer { filter: { overall_status: string | null; region_id: number | null; overdue: true | null; q: string | null }; total: number }
+interface AiSearchAnswer extends AiAnswer { filter: { overall_status: string | null; region_id: number | null; overdue: true | null; q: string | null }; total: number }
 export const useAiSearch = () => useMutation<AiSearchAnswer, ApiError, { question: string }>({
   mutationFn: (body) => api.post('/ai/search', { body }),
 });
@@ -51,7 +51,7 @@ export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename:
   mutationFn: (body) => api.post('/ai/doc-reading', { body }),
 });
 
-/** Contract 0.15.9586: GET /ai/records/{kind}/{id} - the AI record reader: one record of any of the five kinds, read as the caller; masked field codes omitted; a hidden record is a 404. */
+/** Contract 0.15.9586: GET /ai/records/{kind}/{id} - the AI record reader: one record of any of the five kinds, read as the caller behind the ai right and the kind's ai_read scope (9592); masked field codes omitted; a hidden record is a 404. */
 export type AiRecordKind = 'register-record' | 'task' | 'document' | 'company' | 'warehouse-item';
 export interface AiRecordField { code: string; value: string | number | boolean | null }
 export interface AiRecordView { kind: AiRecordKind; id: string; display: string; fields: AiRecordField[] }

@@ -7,17 +7,29 @@ import { DbService } from "../db/db.service";
 /**
  * AI record reader (BUILD-AI-01 lane B, contract 0.15.9586, citations spec docs/spec/ai-answer-citations.md).
  * One read path for the five record kinds an AI feature may quote: register record, task, document, company,
- * warehouse item. Every read runs in the request transaction, so the caller's own row security is the only gate:
+ * warehouse item. Every read runs in the request transaction, so the caller's own row security decides the row:
  * a row the caller may not see comes back empty and the endpoint answers 404, the same shape as a record that does
  * not exist. No definer function and no bypass reads the row. Field codes listed in `privacy.masked_fields`
  * (scope ai or both, migration 1843) are omitted from the answer entirely - masked means omitted, never a placeholder.
- * The endpoint needs the `ai` view right and a mode that is not off (the kill switch closes every AI surface).
+ * The endpoint needs the `ai` view right, a mode that is not off (the kill switch closes every AI surface) and the
+ * per-kind read scope `ai_read.<scope>` view, checked through `ai_can_read(scope)` (migration 9592) before any row
+ * is read: register-record reads `registers`, task reads `tasks`, document reads `documents`, company reads
+ * `companies` and warehouse-item reads `warehouse`. A missing scope is a 403, never a hint about the record.
  */
 
 export const AI_RECORD_KINDS = ["register-record", "task", "document", "company", "warehouse-item"] as const;
 export type AiRecordKind = (typeof AI_RECORD_KINDS)[number];
 
 export const kindParam = z.enum(AI_RECORD_KINDS);
+
+/** The `ai_read.<scope>` scope each record kind needs (migration 9592); one scope per kind of data. */
+export const AI_RECORD_SCOPES: Record<AiRecordKind, string> = {
+  "register-record": "registers",
+  task: "tasks",
+  document: "documents",
+  company: "companies",
+  "warehouse-item": "warehouse",
+};
 
 export interface AiRecordField {
   code: string;
@@ -33,21 +45,24 @@ export interface AiRecordView {
 
 interface GateRow {
   access: string;
-  can: boolean;
+  scoped: boolean;
 }
 
 @Injectable()
 export class AiReaderService {
   constructor(private readonly db: DbService) {}
 
-  /** The door: a signed-in caller with the `ai` view right and a mode that is not off. */
-  private async gate(): Promise<void> {
+  /** The door: a signed-in caller with the `ai` view right, a mode that is not off and the kind's `ai_read.<scope>` scope (`ai_can_read`, 9592). */
+  private async gate(kind: AiRecordKind): Promise<void> {
+    const scope = AI_RECORD_SCOPES[kind];
     const rows = await this.db.tx.$queryRaw<GateRow[]>(
-      Prisma.sql`SELECT ai_cfg() ->> 'access' AS access, public.app_can('ai', 'view') AS can`,
+      Prisma.sql`SELECT ai_cfg() ->> 'access' AS access, public.ai_can_read(${scope}) AS scoped`,
     );
     const g = rows[0];
     if (!g || g.access === "off") throw problems.forbidden("action_forbidden", "AI access is off.");
-    if (!g.can) throw problems.forbidden("action_forbidden", "No right to use AI features.");
+    // ai_can_read(scope) already requires the mode on, the ai view right and the scope (9592), on the
+    // caller's own assignment (a region-scoped assignment counts; row security decides the rows).
+    if (!g.scoped) throw problems.forbidden("action_forbidden", "No AI read scope for this kind of data.");
   }
 
   /** The field codes the AI side omits (privacy.masked_fields, scope ai or both; migration 1843). */
@@ -59,7 +74,7 @@ export class AiReaderService {
   /** Reads one record of the given kind as the caller. A hidden or missing record is a 404. */
   async readRecord(kind: AiRecordKind, id: string): Promise<AiRecordView> {
     if (!z.string().uuid().safeParse(id).success) throw problems.notFound();
-    await this.gate();
+    await this.gate(kind);
     const masked = await this.maskedAiFields();
     const view =
       kind === "register-record" ? await this.readRegisterRecord(id, masked)
