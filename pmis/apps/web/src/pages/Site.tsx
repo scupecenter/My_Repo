@@ -178,6 +178,7 @@ export function Site() {
           </div>
           <EntityRelated kind="site" id={s.id} />
           <SiteWeeklyDraft siteId={s.id} />
+          <PmDuePanel siteId={s.id} />
           <VoiceNotes targetType="site" targetId={s.id} />
           <div role="tablist" aria-label={t('site.sections')} className="mt-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="site-section-tabs">
             {([['', t('site.tasks')], ['master', t('siteMaster.src.tab')], ['documents', t('docs.tab')], ['snags', t('snags.tab')], ['scope', t('scope.tab')], ['activity', t('siteActivity.tab')], ['stages', t('stageTimes.tab')], ['linked', t('site.linked_tab')], ['compare', t('siteCompare.tab')], ['lessons', t('knowledge.tab')], ...(meetOn ? [['meetings', t('connect.meetings')] as const] : []), ...(dispatch.isSuccess ? [['warehouse', t('wh.site_tab')] as const] : [])] as const).map(([k, label]) => (
