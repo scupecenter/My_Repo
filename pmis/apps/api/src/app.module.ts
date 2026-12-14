@@ -6,12 +6,15 @@ import { DashboardFlowController, DashboardFlowSettingsController } from './dash
 import { AiController } from './ai/ai.controller';
 import { AiFeaturesController } from './ai/ai-features.controller';
 import { AiFeaturesService } from './ai/ai-features.service';
+import { AiReaderController } from './ai/ai-reader.controller';
+import { AiReaderService } from './ai/ai-reader.service';
 import { AiService } from './ai/ai.service';
 import { MaskedFieldsController } from './common/masked-fields.controller';
 import { MaskedFieldsService } from './common/masked-fields.service';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
 import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
+import { PMO_REPORTS_CONTROLLERS, PMO_REPORTS_PROVIDERS } from './pmo-reports/pmo-reports.providers';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessService } from './access/access.service';
 import { AnnouncementsController, MeAnnouncementsController } from './announcements/announcements.controller';
@@ -176,12 +179,15 @@ import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController } from './integrations/external-integrations.controller';
+import { TeamsSettingsController, TeamsWebhookController } from './integrations/external-integrations.controller';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
 import { GithubService } from './integrations/github.service'; // FT-14 (4263: GitHub inbound)
 import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
+import { ErpAdminController, ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
+import { ErpIntegrationService } from './integrations/erp.service'; // 0.15.9569 (own line)
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
 import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)
 import { CurveSourceController } from './dashboard/curve-source.controller';
@@ -198,6 +204,8 @@ import { ScopedSettingsController } from './settings/scoped-settings.controller'
 import { SettingsEngineController } from './settings/settings-engine.controller';
 import { SettingsEngineService } from './settings/settings-engine.service';
 import { ScopedSettingsService } from './settings/scoped-settings.service';
+import { PmoTypeController } from './settings/pmo-type.controller';
+import { PmoTypeService } from './settings/pmo-type.service';
 import { WeatherController } from './weather/weather.controller';
 import { WeatherService } from './weather/weather.service';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
@@ -435,6 +443,8 @@ import { FinanceHubController } from './finance-hub/finance-hub.controller';
 import { DataHubService } from './data-hub/data-hub.service';
 import { FinanceHubService } from './finance-hub/finance-hub.service';
 import { FinanceControlsService } from './finance-hub/finance-controls.service';
+import { ContractLifecycleController } from './contract-lifecycle/contract-lifecycle.controller';
+import { ContractLifecycleService } from './contract-lifecycle/contract-lifecycle.service';
 import { ReassignmentService } from './reassignment/reassignment.service';
 import { StaffRegistryController } from './staff-registry/staff-registry.controller';
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
@@ -454,8 +464,9 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       ...BI_CONTROLLERS,
-      AiController, AiFeaturesController, MaskedFieldsController, // 1661/1843 (own line)
+      AiController, AiFeaturesController, AiReaderController, MaskedFieldsController, // 1661/1843/9586 (own line)
       ConnectMobileSettingsController, ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
+      ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
@@ -506,9 +517,13 @@ GuestAccessController,
       GithubController, // FT-14 (4263: GitHub inbound, own line)
       GithubAdminController, // FT-14 (4263: GitHub inbound, own line)
       InboundAdminController, // 0.15.4084 (own line)
+      ErpAdminController, // 0.15.9569 (own line)
+      ErpOpsController, // 0.15.9569 (own line)
+      ErpFeedController, // 0.15.9569 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
+      TeamsSettingsController, TeamsWebhookController, // teams (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,
@@ -519,6 +534,7 @@ GuestAccessController,
       SystemValuesController, // 0.15.2785 (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
+      PmoTypeController, // PMO-13 (own line)
       WeatherController, // 0.15.2770 (own line)
       SchedulesController, // 0.15.2772 (own line)
       PasskeySettingController, PasskeyController, // S4
@@ -558,11 +574,13 @@ GuestAccessController,
       EntityKindsController,
       LinkTypesController,
       FileSourcesController,
+      ContractLifecycleController, // PMO-12 (9636): contract lifecycle
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
     providers: [
-      AiService, AiFeaturesService, MaskedFieldsService, // 1661/1843 (own line)
+      AiService, AiFeaturesService, AiReaderService, MaskedFieldsService, // 1661/1843/9586 (own line)
       ...BI_PROVIDERS,
+      ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
@@ -609,6 +627,7 @@ GuestAccessService,
       OutboundService, // 0.15.475 (own line)
       GithubService, // FT-14 (4263: GitHub inbound, own line)
       InboundService, // 0.15.4084 (own line)
+      ErpIntegrationService, // 0.15.9569 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
       ExternalIntegrationsService, // 4296 (own line)
       ForecastMethodService, // 0.15.474 (own line)
@@ -621,6 +640,7 @@ GuestAccessService,
       SystemValuesService, // 0.15.2785 (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
       SettingsEngineService, // 0.15.9640 (own line)
+      PmoTypeService, // PMO-13 (own line)
       WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
@@ -658,6 +678,7 @@ GuestAccessService,
       FinanceHubService, // 0.15.361 (0406)
       FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceBudgetService, // 0.15.673 (0673)
+      ContractLifecycleService, // PMO-12 (9636)
       PmoFinanceService, // 0.15.9613 (9613)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       { provide: APP_GUARD, useClass: SessionGuard },

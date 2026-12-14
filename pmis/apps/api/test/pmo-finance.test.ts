@@ -109,14 +109,19 @@ describe('pmo finance (9613)', () => {
     await fails(() => db.query(`SELECT pmo07_disbursement_add($1::uuid, 10, 'USD', '2999-01-01', NULL, 'future money')`, [src.id]), /validation/i);
     await db.query(`SELECT pmo07_funding_update($1::uuid, 'closed', NULL, 'close the grant')`, [src.id]);
     await fails(() => db.query(`SELECT pmo07_disbursement_add($1::uuid, 10, 'USD', '2026-06-03', NULL, 'too late')`, [src.id]), /validation|closed/i);
-    // P0-9: contract_ref is a solid uuid reference, never free text.
+    // P0-9: contract_ref is a solid uuid reference, never free text. With #3867 merged,
+    // pmo_contracts exists, so an unknown uuid is refused and a real contract resolves.
     await fails(() => db.query(
       `SELECT pmo07_funding_create('Grant B', $1::uuid, $2::uuid, 'CONTRACT-123', 'USD', 100, NULL, 'free text ref')`, [party, site.id]), /validation/i);
+    await fails(() => db.query(
+      `SELECT pmo07_funding_create('Grant B2', $1::uuid, $2::uuid, '00000000-0000-4000-8000-000000000001', 'USD', 100, NULL, 'unknown contract')`, [party, site.id]), /validation/i);
+    const contract = (await db.query(
+      `INSERT INTO pmo_contracts (contract_ref, title_en) VALUES ('PMO7-FIN-TEST-1', 'Finance test contract') RETURNING id`)).rows[0].id as string;
     const withRef = (await db.query(
-      `SELECT pmo07_funding_create('Grant C', $1::uuid, $2::uuid, '00000000-0000-4000-8000-000000000001', 'USD', 100, NULL, 'uuid ref') AS j`,
-      [party, site.id])).rows[0].j as { contract_ref: string; contract_ref_basis: string };
-    expect(withRef.contract_ref).toBe('00000000-0000-4000-8000-000000000001');
-    expect(['pmo_contract', 'contracts_register', 'unresolved_until_3867']).toContain(withRef.contract_ref_basis);
+      `SELECT pmo07_funding_create('Grant C', $1::uuid, $2::uuid, $3, 'USD', 100, NULL, 'uuid ref') AS j`,
+      [party, site.id, contract])).rows[0].j as { contract_ref: string; contract_ref_basis: string };
+    expect(withRef.contract_ref).toBe(contract);
+    expect(withRef.contract_ref_basis).toBe('pmo_contract');
     await db.query('ROLLBACK');
   });
 
