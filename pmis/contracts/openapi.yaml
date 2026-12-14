@@ -37503,6 +37503,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
   /ai/write:
     get:
+      operationId: aiWriteState
       summary: What AI writing allows this user right now (0.15.2020)
       description: "can_write is true only while the mode is read_write, the write switch is on and the user holds the ai.write right; scopes says which scopes are usable (switched on and holding a token). An admin of ai also gets the write block, the token presence, the version and today's usage."
       tags: [AI]
@@ -37512,6 +37513,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /ai/write/requests:
     get:
+      operationId: aiWriteRequests
       summary: The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2020)
       tags: [AI]
       parameters:
@@ -37523,6 +37525,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /ai/write/propose:
     post:
+      operationId: aiWritePropose
       summary: Ask the model for one write proposal (0.15.2020)
       description: "The model turns the instruction into one request of a closed kind (record_create, comment_record, comment_task, record_transition submit/review, task_transition start/submit, task_document). The API validates it against the record the request was made on and stores it with a dry-run (what would change; nothing changes). It runs only after the person approves, except a scope an admin relaxed (a status move always needs the approval). Never touches permissions, roles, settings, security or locks. Idempotent by client_id."
       tags: [AI]
@@ -37535,6 +37538,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/write/requests/{id}/approve:
     post:
+      operationId: aiWriteApprove
       summary: Approve a proposal; it runs once as the person who asked (0.15.2020)
       description: "Only the person who asked can settle it. The existing service runs with that person's own rights; a refusal is recorded as failed with its reason. A proposal older than a day is refused."
       tags: [AI]
@@ -37549,6 +37553,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
   /ai/write/requests/{id}/second:
     post:
+      operationId: aiWriteSecond
       summary: Second approval of a proposal by another holder of ai.write (0.15.2020)
       description: "Only while write.second_approver is on, never by the asker. Nothing runs: the asker then approves and it runs as the asker."
       tags: [AI]
@@ -37563,6 +37568,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
   /ai/write/requests/{id}/reject:
     post:
+      operationId: aiWriteReject
       summary: Reject a proposal (0.15.2020)
       tags: [AI]
       parameters:
@@ -37576,6 +37582,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
   /settings/ai/write:
     put:
+      operationId: settingsAiWritePut
       summary: Save the AI write block (admin) (0.15.2020)
       description: "Switches, per-scope approval and the daily write limits. Admin of ai, all regions, reason, step-up, If-Match; audited. Everything is off and approval is required by default."
       tags: [Settings]
@@ -37588,6 +37595,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/ai/write/key:
     put:
+      operationId: settingsAiWriteKeyPut
       summary: Set or replace the write token of one scope (write-only, encrypted at rest) (0.15.2020)
       description: "A scope without its own token cannot write. Never returned. Reason and step-up, audited without the value."
       tags: [Settings]
@@ -37600,6 +37608,7 @@ paths:
 
   /settings/ai/write/confirm:
     post:
+      operationId: settingsAiWriteConfirm
       summary: Confirm a staged relaxing AI write governance change (second admin) (0.15.9650)
       description: "Two-admin save: a second holder of the ai edit right, never the stager, with reason, step-up and If-Match, applies the staged change. Tightening never stages."
       tags: [AI]
@@ -37613,6 +37622,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/ai/write/review:
     post:
+      operationId: settingsAiWriteReview
       summary: Record a monthly AI write governance review (0.15.9650)
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [checked, findings, reason], properties: { checked: { type: array, items: { type: string } }, findings: { type: string, minLength: 1, maxLength: 4000 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
@@ -37623,6 +37633,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/write/ops-plan:
     post:
+      operationId: aiWriteOpsPlan
       summary: Draft an operations/automation plan from natural language (simulation only, never executed)
       description: "Returns a draft plan with approval points, loop/conflict detection and impact estimate. Activation goes through the automation centre and the write-proposal doors."
       tags: [AI]
