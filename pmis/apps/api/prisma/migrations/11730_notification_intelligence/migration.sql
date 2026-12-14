@@ -31,10 +31,20 @@ CREATE TRIGGER b_settings_notifications_intelligence_update BEFORE UPDATE ON set
 CREATE TRIGGER b_settings_notifications_intelligence_delete BEFORE DELETE ON settings FOR EACH ROW
   WHEN (OLD.key = 'notifications.intelligence') EXECUTE FUNCTION settings_guarded_keys();
 
+-- Guarded: on a fresh install this migration runs before the registry (9639)
+-- in lexical order, so 9898 declares the key there; on an existing install
+-- the insert below runs.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    EXECUTE $reg$
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('notifications.intelligence', 'notifications', 'object', '{"enabled":false,"fatigue_cap_per_day":50,"collapse_window_minutes":60,"urgent_score_floor":80,"kind_weights":{"security_alert":90,"approval_due":70,"task_rejected":60,"no_holder":65,"sla_negative_duration":75}}'::jsonb, 'admin_set_notification_intelligence', '/settings/notifications', 'Notification intelligence: priority score, collapse of exact repeats, fatigue cap signal and explain-why (migration 11730). Off by default.', 'notification intelligence (11730): key seeded and declared with its seed shape', now(), ARRAY['global'], '{"required_keys":["enabled","fatigue_cap_per_day"]}'::jsonb, '{"control":"json","section":"notifications/intelligence","label_en":"Notification intelligence","label_ar":"ذكاء الإشعارات","order":120}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/notifications","en":"Notification settings","ar":"إعدادات الإشعارات"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+    $reg$;
+  END IF;
+END $$;
 
 -- The setting as stored (only the door writes it); a damaged value reads as the default.
 CREATE OR REPLACE FUNCTION public.notification_intelligence_cfg() RETURNS jsonb

@@ -20,11 +20,21 @@ VALUES ('notifications.intelligence', '{"enabled":false,"fatigue_cap_per_day":50
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
 
+-- Guarded: on a fresh install this migration runs before the registry (9639)
+-- in lexical order, so 9898 declares the key with this final default there;
+-- on an existing install the update below runs.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    EXECUTE $reg$
 UPDATE public.settings_registry
    SET default_value = '{"enabled":false,"fatigue_cap_per_day":50,"collapse_window_minutes":60,"urgent_score_floor":80,"kind_weights":{"security_alert":90,"approval_due":70,"task_rejected":60,"no_holder":65,"sla_negative_duration":75},"role_weights":{"admin":5,"member":0},"deadline_window_hours":72,"deadline_boost":20,"fatigue_cap_by_role":{},"smart_send_time_enabled":false,"quiet_start_hour":22,"quiet_end_hour":7,"send_step_minutes":30,"max_defer_hours":12,"conflict_notify_owner":false,"conflict_dedupe_window_hours":24}'::jsonb,
        description = 'Notification intelligence: priority by kind/role/deadline, collapse of exact repeats, per-role fatigue cap, smart send-time within quiet hours, explain-why and offline-conflict owner notify (migrations 11730, 12086). Off by default.',
        updated_at = now()
  WHERE key = 'notifications.intelligence';
+    $reg$;
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.notification_intelligence_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

@@ -117,3 +117,11 @@ VALUES ('notification_matrix_registry_guard_applied', 'workflow', NULL,
   jsonb_build_object('keys', jsonb_build_array('pmo.settings','pmo.telecom_metrics'),
     'isolation', 'project_isolation policy refreshed for site-bound tables'),
   'Settings registry completeness and project isolation for notification matrix (migration 9898).');
+
+-- Notification intelligence (11730, 12086) runs before the registry (9639) in
+-- lexical order on a fresh install, so its key is declared here with the
+-- final default; on an existing install 11730/12086 already declared it.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('notifications.intelligence', 'notifications', 'object', '{"enabled":false,"fatigue_cap_per_day":50,"collapse_window_minutes":60,"urgent_score_floor":80,"kind_weights":{"security_alert":90,"approval_due":70,"task_rejected":60,"no_holder":65,"sla_negative_duration":75},"role_weights":{"admin":5,"member":0},"deadline_window_hours":72,"deadline_boost":20,"fatigue_cap_by_role":{},"smart_send_time_enabled":false,"quiet_start_hour":22,"quiet_end_hour":7,"send_step_minutes":30,"max_defer_hours":12,"conflict_notify_owner":false,"conflict_dedupe_window_hours":24}'::jsonb, 'admin_set_notification_intelligence', '/settings/notifications', 'Notification intelligence: priority by kind/role/deadline, collapse of exact repeats, per-role fatigue cap, smart send-time within quiet hours, explain-why and offline-conflict owner notify (migrations 11730, 12086). Off by default.', 'notification intelligence registry (9898): key seeded by 11730, declared with its final default', now(), ARRAY['global'], '{"required_keys":["enabled","fatigue_cap_per_day"]}'::jsonb, '{"control":"json","section":"notifications/intelligence","label_en":"Notification intelligence","label_ar":"ذكاء الإشعارات","order":120}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/notifications","en":"Notification settings","ar":"إعدادات الإشعارات"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
