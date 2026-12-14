@@ -1,11 +1,11 @@
--- 12085_engines_hub_persisted: engines-hub completion (APPROVED-12 unify
+-- 12089_engines_hub_persisted: engines-hub completion (APPROVED-12 unify
 -- calendar/comments/data-quality + PLATREV-26 integration-hub monitoring)
 -- over the persisted core carried idempotently below: hierarchical stored
 -- settings (engines.hub), scoped records with links/events/audit,
 -- notification outbox and trigger tick. No new permission key: item modules
 -- map to the real grid (quality / admin.settings). Connectors stay off by
 -- default; dead-letter replay is never automatic.
--- Mirror: db/sql/12085_engines_hub_persisted.sql (kept byte-identical).
+-- Mirror: db/sql/12089_engines_hub_persisted.sql (kept byte-identical).
 -- ai48 persisted core: hierarchical stored settings, scoped records, event log,
 -- notification outbox with DLQ, background trigger tick. Idempotent: the same
 -- core is carried by each ai-design48 carrier under its own migration number;
