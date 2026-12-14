@@ -129,7 +129,6 @@ describe('ask sessions (0.15.9734)', () => {
   it('the config door refuses ask_memory without ask, and ask off while ask_memory stays on', async () => {
     const cur = await admin.api.call('get', '/settings/ai');
     expect(cur.status).toBe(200);
-    const tag = String(cur.headers.etag);
     const cfg = cur.body as Record<string, unknown>;
     const noAsk = { ...cfg, features: { ...OFF_CFG.features, ask: false, ask_memory: true }, reason: 'dependency test of ask memory' };
     const r1 = await admin.api.call('put', '/settings/ai', noAsk, { 'If-Match': '*' });
