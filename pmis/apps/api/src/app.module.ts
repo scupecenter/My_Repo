@@ -296,7 +296,6 @@ import { VoiceController } from './voice/voice.controller';
 import { VoiceService } from './voice/voice.service';
 import { MediaController } from './media/media.controller';
 import { MediaService } from './media/media.service';
-import { MediaAnnotationsController } from './media/media-annotations.controller';
 import { MediaAnnotationsService } from './media/media-annotations.service';
 import { MediaGeoController } from './media/geo.controller';
 import { GeoService } from './media/geo.service';
