@@ -9,6 +9,7 @@ info:
     - 0.15.9636 (2026-12-11, PMO-12): the contract lifecycle (migration 9636, mirror `db/sql/9636_pmo_contract_lifecycle.sql`). Additive. `ui.features` gains the section `contract_lifecycle` (`UiContractLifecycle`: enabled, expiry and renewal warning days, the critical window, the default currency, the amendment approval levels, reason required; Settings > Screens > Contract lifecycle — while `enabled` is off every contract lifecycle door answers 403 `module_forbidden`) (PMO type owned solely by #3865; no copy here). A stored value without a section takes the seed.
     - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
     - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change. AI platform layer (AI-01/AI-02/AI-12/SYS/SEC, same migration): ai.reader.platform settings (hierarchy, multi-level emergency stop, classification/no-training/residency, citations, orchestrator/tool registry/semantic layer, drift/incidents, SEC controls; all off by default) behind GET/PUT /settings/ai/platform and POST /settings/ai/platform/simulate; list/open/aggregate also return citation and query_plan for every number.
+    - 0.15.9942 (2026-12-14): the Data quality trends settings key registered in the central registry (migration 9942, mirror `db/sql/9942_data_quality_trends_registry.sql`). Additive, no new path. `data_quality.trends` (seeded by migration 10521, which replays before 9639 creates `settings_registry`, so the declaration lives here after 9640) is declared once with its exact seed default (freshness off, 30 days, thresholds empty, warn at 80%, weekly summary, notify off, 365-day snapshot retention), global scope, owner door `admin_set_data_quality_trends`, its Data quality screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty. No default changes; admin-set values are untouched. No permission, role or grant change.
     - 0.15.9939 (2026-12-14): Ask complete (migration 9939, mirror `db/sql/9939_ask_complete.sql`; Master 8447-8653, carrier #1986). Additive. One Ask experience clearly present on every suitable surface (header button and anchored panel, command palette Ctrl/Cmd+K, Ctrl/Cmd+Shift+K direct, contextual bar on Connect/reports/records/tables/centres, one mobile entry with bottom sheet), governed by the single ask.features settings set including per-surface experience visibility (all on by default once Ask is on). POST /ask accepts a visible context envelope (surface/screen/entity/selection/filters/period/locale), multi-turn history and state, and returns one answer bundle: narrative, table, chart, query/operation plan, preview, quick actions, follow-ups, context, state, and clarification options when the question is ambiguous (nothing executes before clarification). Writing (draft/rewrite/summarize/translate, always a human-reviewed draft) and voice (editable transcript in, read-aloud out) are extensions off by default; answer feedback is audited. The one integration point stays AskService.answerQuestion/answerConnectThread behind the one AiInterface; no parallel answer path and no second Ask settings set. Ask itself stays off by default.
     - 0.15.11620 (2026-12-13, migration 11620, mirror `db/sql/11620_pmo_gate_assurance.sql`): gate assurance register (independent assurer, separation of duties, expiry), unified decision register for gate/waiver/reprioritization/investment decisions with rationale and evidence links, gate analytics and evidence-pack completeness; off-by-default `pmo.gate_assurance` settings. No new path.
     - 0.15.9795 (2026-12-11): PMO-03, stage gates + decision rights + maturity ladder (migration 9795, mirror `db/sql/9795_pmo_stage_gates.sql`; spec `docs/spec/pmo-stage-gates.md`). Additive. Five seeded gates (idea, business case, plan, execution, closure) with entry and exit evidence; one documented decision (`go`, `kill`, `hold`, `recycle`) per gate moves a project or a site, and the latest decision per gate is the state. Decision rights read the live PMO type setting `pmo.type` (starts controlling; the editor is PMO-13): System Admins always decide; a gate with an attached quorum policy is decided by its voters through the existing quorum engine (area `pmo_stage_gate`); under Strategic the portfolio gates stay with System Admins; under Supportive the linked goal owner decides, or a settings admin, and exit evidence is guidance; under Controlling a settings admin approves, compliance evidence is mandatory and a passed gate is locked; under Directive a settings admin decides and manages directly and may hold or recycle a passed gate to reopen it. Quorum votes are scoped to the gate (`quorum_subject_id`), and a recorded decision is delivered through the unified notification engine to the System Admins, the linked goal owner and the attached quorum voters, except the decider. Decisions may link an existing goal (OKRs, 4245) and the state carries its health. Maturity ladder 1-5 with an editable target (default 3). `GET /pmo/stage-gates/settings` and `PUT /pmo/stage-gates/settings/maturity` (settings edit, reason, step-up, If-Match, audited `pmo_maturity_update`), `POST /pmo/stage-gates/definitions`, `GET /pmo/stage-gates/state`, `POST/GET /pmo/stage-gates/decisions`, `GET /pmo/stage-gates/decision-rights`, `GET /pmo/stage-gates/maturity`, `POST /pmo/stage-gates/maturity/assessments`. No new permission key, role or grant.
@@ -57,8 +58,9 @@ info:
     - 0.15.9639 (2026-12-11): the central settings registry / catalogue (migration 9639, mirror `db/sql/9639_settings_registry.sql`; audit P17). Additive. New table `settings_registry` (one row per settings key: group, kind, default, owner door, screen) seeded with the 111 keys the audit found in code, including `require_mfa` and `notify_admins.cooldown_minutes` marked `no screen` until their doors land. `GET /settings/registry` (`getSettingsRegistry`, 1097, extended) now returns the catalogue rows with the value in force (`current_value`, `is_set`), the counts and the version (ETag). New `GET /settings/registry/completeness` (`getSettingsRegistryCompleteness`): the keys found in the settings table, in `system_values_catalogue()` or in `settings_scoped` but missing from the catalogue, and the rows missing an owner door or a screen. New `POST /settings/registry` (`registerSettingsKey`, 201) and `PUT /settings/registry/{key}` (`setSettingsRegistryEntry`, If-Match): register one key, or change the attribution of one registered key (System Admin, reason, audited `settings_registry_register` / `settings_registry_update`; a duplicate key is 422 `already_registered`). The value itself is never written here: values stay owned by the existing per-setting doors. No permission, role or grant change beyond the new table.
     - 0.15.9647 (2026-12-13, migration 9647, mirror `db/sql/9647_pmo_telecom_metrics.sql`): twelve bilingual telecom definitions join the one metrics dictionary (On-Air planned/actual/rate/forecast, grid_power, optical_fiber, CW, TE, HOTO, cost per On-Air not-recomputable until finance cost, contractor share/late), nullable project owner/team/go-live fields, and the off-by-default `pmo.telecom_metrics` settings. No new path; the dictionary read serves the new rows.
     - 0.15.9643 (2026-12-11): PMO foundation (migrations 9643-9646, mirrors `db/sql/9643_pmo_projects_portfolio.sql`, `db/sql/9644_pmo_strategy.sql`, `db/sql/9645_pmo_metrics.sql`, `db/sql/9646_pmo_benefits_contractor_alerts.sql`; spec `docs/spec/pmo-foundation.md`). Additive. One portfolio model (decision Q-1): `GET /pmo/portfolios`, `POST /pmo/portfolios`, `GET`/`PUT /pmo/portfolios/{portfolio_id}`, `GET /pmo/portfolios/{portfolio_id}/projects`, `GET /pmo/portfolios/{portfolio_id}/rollup` (`ref_date`, `partial`/`excluded`), `GET`/`POST /pmo/portfolios/{portfolio_id}/members`, `POST /pmo/portfolios/{portfolio_id}/members/remove`, `GET /pmo/portfolios/{portfolio_id}/sites`. The project object: `GET`/`POST /pmo/projects`, `GET`/`PUT /pmo/projects/{project_id}`, `POST /pmo/projects/{project_id}/sites`, `POST /pmo/projects/{project_id}/sites/remove`, `GET /pmo/member-projects` (the membership filter, F-03). The strategic layer: `GET`/`POST /pmo/strategies`, `GET`/`PUT /pmo/strategies/{strategy_id}`, `GET`/`POST /pmo/strategies/{strategy_id}/goals`, `POST /pmo/strategies/{strategy_id}/goals/remove`, `GET /pmo/projects/{project_id}/strategic-fit`, `POST /pmo/projects/{project_id}/terminate`, `GET /pmo/terminations/{termination_id}`, `POST /pmo/terminations/{termination_id}/rerun`, `POST /pmo/rebalance-runs`, `GET /pmo/rebalance-runs/{run_id}`. The shared metrics dictionary: `GET /pmo/metrics/definitions`, `GET /pmo/metrics/{key}/value`, `POST /pmo/metrics/compute`, `GET /pmo/reconciliation`, `GET /pmo/regions`, `GET /pmo/regions/{region_id}/sites` (`return_to` is `/pmo`). The benefit link: `GET`/`POST /pmo/benefit-goal-links`, `GET`/`POST /pmo/benefit-reviews` (422 `validation_failed` `unmerged_dependency` until the benefits register of #3864 merges). The contractor check `GET /pmo/contractor-check` and the alerts `GET /pmo/alerts` (budget `unavailable`, never zero). The settings document `GET`/`PUT /settings/pmo`. Reads are gated in SQL by portfolio membership; writes need `admin.settings` edit, a reason and If-Match where the row is versioned, and are audited. Dependencies on unmerged PRs (#2488, #3488, #3870, #3865, #3866, #3874, #3459/#3350) are recorded in the pull request. Merge order #2488, then #3488, then #3870.
-    - 0.15.11986 (2026-12-13): Ask additions depth (migration 11986, mirror `db/sql/11986_ask_additions.sql`). Additive, every extension still off by default. Multi-step plans are visible with read/write classification, checkpoints (`pause_after_steps`, `resume_from`), trace and confirm-before-write; compare carries cited numeric deltas/reasons and markdown export; convert proposals carry owner/due/linked record/duplicate flag and hand off to the owning proposal/decision door when merged (no duplicate path); the Arabic telecom glossary gains CW/TE/HOTO/On-Air/grid_power/optical_fiber, synonyms, versioning and import/export; saved chats gain bookmark, list, permission-scoped share to named users/groups with expiry/revoke and access re-checked at open, while external token share is a separate switch off by default; research returns a cited dossier with gaps, contradictions, confidence and limits (external sources off by default, never invented).
+    - 0.15.10521 (2026-12-12): C5-8, the Data quality board gains a freshness check, threshold alerts and daily trend snapshots (general + PMO; migration 10521, mirror `db/sql/10521_data_quality_trends.sql`): `register_stale` (current register records not updated for X days, X per register, default 30; rows link to their register record), `GET`/`PUT /settings/data-quality/trends` (setting `data_quality.trends`, audited `data_quality_trends_update`), `GET /reports/data-quality/trend` and `GET /reports/data-quality/trend.csv` (the daily series with the day-over-day delta), `GET /reports/data-quality/alerts` (warning at 80% of the threshold, critical at the breach, one alert per check per day, notified through the unified notifications when on, muted inside a maintenance window) and `POST /reports/data-quality/snapshots/prune` (weekly rollup after 90 days, retention 365 days). After each board run the service writes one idempotent snapshot row per check per day and evaluates the thresholds, only when the caller sees all regions. Additive: one setting, two tables, six doors.
     - 0.15.10210 (2026-12-12): data intake DI-8, the Data quality report gains three checks (item #934; migration 10210, mirror `db/sql/10210_data_quality_dq8.sql`). Additive. `register_required_empty`: current records in an open state with a required field missing, by the V4 submission rule (missing key or JSON null; an empty string counts as present); rows carry the record, the register and the missing field codes only, never values, and link to the record. `intake_waiting`: one row per kind with names waiting in the review queue, the pending and conflict counts and the age of the oldest waiting name; rows link to the review queue filtered by that kind. `pmo_data_freshness`: approved baselines older than 90 days, and sites whose latest approved baseline has no cost match or a match older than 30 days (the EVM data age, from `pmo_baseline_cost_matches` of bundle J-3, migration 9681); it answers no rows until the PMO tables land. All three are independent toggles inside the existing `data_quality.report` card, default OFF, with the same admin change (reason, If-Match, audit) as today; the register check covers the risk, benefit and contract registers the moment their register_fields rows exist. The register scan runs per register over the (register_key, region_id, state) index and the GIN (data) index, capped by max_rows. No new setting, no table, no permission change.
+    - 0.15.11986 (2026-12-13): Ask additions depth (migration 11986, mirror `db/sql/11986_ask_additions.sql`). Additive, every extension still off by default. Multi-step plans are visible with read/write classification, checkpoints (`pause_after_steps`, `resume_from`), trace and confirm-before-write; compare carries cited numeric deltas/reasons and markdown export; convert proposals carry owner/due/linked record/duplicate flag and hand off to the owning proposal/decision door when merged (no duplicate path); the Arabic telecom glossary gains CW/TE/HOTO/On-Air/grid_power/optical_fiber, synonyms, versioning and import/export; saved chats gain bookmark, list, permission-scoped share to named users/groups with expiry/revoke and access re-checked at open, while external token share is a separate switch off by default; research returns a cited dossier with gaps, contradictions, confidence and limits (external sources off by default, never invented).
     - 0.15.4731 (2026-12-02): contract payment installments and end reminders (R13 and R14; migration 4731, mirror `db/sql/4731_contract_payment_end_reminders.sql`). Additive and off by default from Settings. Group membership gains an end date: `PATCH /groups/{id}/members/{userId}` (`setGroupMemberEnd`, through the guarded new function `idm_group_set_member_end` of migration 4731). Contract payment installments every 6 or 12 months and reminders before delegations, roles and group memberships end; both reminder sources are edited on Settings > Alerts > Expiry radar (`contract_payments` and `delegation_ends` of `GET`/`PUT /settings/expiry-radar`, off by default, lead days and end-date toggles, absent keys preserved on save). Two documented EXECUTE grants to the application role (`idm_group_set_member_end(uuid, uuid, date, text)` and `admin_set_expiry_radar_reminders(jsonb, jsonb, text)`); no new table grant. Numbered above 4730 so the in-place `expiry_radar_notify` patch applies after 3032/3822 and the reminders door after 4730 (`admin_set_expiry_radar`).
     - 0.15.9418 (2026-12-02): M9 Attendance off-site approval workflow (migration 9418, mirror `db/sql/9418_attendance_approvals.sql`; spec `docs/plans/specs/m9-attendance-approvals.md`). Additive, no new table, no new permission key. `GET /admin/attendance/approvals` gains `status`/`from`/`to` (admin.settings, or attendance.read for the regions of the grant): the punches waiting for a decision with their age and an `overdue` flag, or the decided ones of a date range, with the counts `pending` and `overdue`. New `POST /admin/attendance/entries/decide-many` (admin.settings): one decision and one reason for 1 to 50 punches, all or nothing, one audit row each. The attendance setting gains `approval_sla_hours` (default 48) and `approval_notify` (default true), the latter gating the existing notices (the existing kind `approval_due` to the approvers when a punch waits, the existing kind `system` to the person on a decision). Nothing is decided automatically.
     - 0.15.10261 (2026-12-12, migration 10261, mirror `db/sql/10261_report_templates.sql`): report definition templates (C1-2) — a complete saved report definition (screen, filter tree, columns and order, layout, default format, schedule cadence, default recipients) shared at organisation, team or project scope, with every version kept, archive instead of delete and one default template per team or project (`GET /reports/templates`, `GET /reports/templates/default`, `GET /reports/templates/{id}`, `/versions`, `/uses`; `POST /reports/templates`, `/default`, `/{id}/publish`, `/{id}/archive`, `/{id}/instantiate`, `/{id}/reapply`). Instantiating creates the caller's own saved view through sv_save and re-applying is explicit, so editing a template never changes reports already created from it; managing templates needs the reports.manage_templates action, every write needs a reason and is audited, and writes go only through the report_template_* definer doors (dual-role revoke in `app_grants.sql`). Additive; no existing report path, grant or visibility rule changes.
@@ -20518,6 +20520,49 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/data-quality/trends:
+    get:
+      tags: [settings]
+      operationId: getDataQualityTrendsSettings
+      summary: The Data quality trends settings (C5-8)
+      description: Every signed-in user may read them (the report screen uses them). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+      x-db-path: data_quality_trends_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityTrendsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setDataQualityTrendsSettings
+      summary: Set the Data quality trends settings (reason, step-up, If-Match, audited) (C5-8)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_trends_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_data_quality_trends
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DataQualityTrendsSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityTrendsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/data-quality:
     get:
       tags: [reports]
@@ -20525,7 +20570,7 @@ paths:
       summary: The read-only Data quality report (0.15.538)
       description: Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist. Since 0.15.10210 the report also has `register_required_empty` (required register fields missing), `intake_waiting` (names waiting in the review queue, with the age of the oldest) and `pmo_data_freshness` (stale approved baselines and stale EVM data).
       parameters:
-      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness]}}
+      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness, register_stale]}}
       - {name: region_id, in: query, schema: {type: integer}}
       responses:
         '200':
@@ -20536,6 +20581,82 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/trend:
+    get:
+      tags: [reports]
+      operationId: getDataQualityTrend
+      summary: The daily trend series of one data quality check (C5-8)
+      description: Needs the `sites` view. Returns the daily snapshots of one check (oldest first) with the day-over-day delta of the last two days. At most 400 days. Snapshots are all-regions counts, so a region-scoped caller receives an empty series.
+      parameters:
+      - {name: check, in: query, required: true, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness, register_stale]}}
+      - {name: scope, in: query, schema: {type: string, enum: [general, pmo]}}
+      - {name: register_key, in: query, schema: {type: string}}
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The series.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityTrendSeries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/trend.csv:
+    get:
+      tags: [reports]
+      operationId: getDataQualityTrendCsv
+      summary: The daily trend series of one data quality check as CSV (C5-8)
+      description: Needs the `sites` view. The same series as `GET /reports/data-quality/trend`, as `check,date,count` rows.
+      parameters:
+      - {name: check, in: query, required: true, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness, register_stale]}}
+      - {name: scope, in: query, schema: {type: string, enum: [general, pmo]}}
+      - {name: register_key, in: query, schema: {type: string}}
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The CSV.
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/alerts:
+    get:
+      tags: [reports]
+      operationId: getDataQualityAlerts
+      summary: The threshold alerts of the Data quality board (C5-8)
+      description: A settings viewer only. The newest alerts first, with a count per severity.
+      parameters:
+      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness, register_stale]}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The alerts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityAlerts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-quality/snapshots/prune:
+    post:
+      tags: [reports]
+      operationId: pruneDataQualitySnapshots
+      summary: Roll old Data quality snapshots up weekly and delete what is past the retention (C5-8)
+      description: A System Admin, or a delegate of `settings` edit for all regions, with a step-up. Snapshots older than 90 days keep one row per check, scope and register per ISO week (the latest day); anything older than the retention is deleted.
+      x-step-up: true
+      x-db-path: data_quality_snapshot_prune
+      responses:
+        '200':
+          description: What the prune removed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityPruneResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /media/items:
     get:
       tags: [media]
@@ -52233,10 +52354,88 @@ components:
             type: object
             required: [check, count, truncated, rows]
             properties:
-              check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness] }
+              check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness, register_stale] }
               count: { type: integer }
               truncated: { type: boolean }
               rows: { type: array, items: { type: object, additionalProperties: true } }
+    DataQualityTrendsSettings:
+      type: object
+      description: 'C5-8. Setting `data_quality.trends` (migration 10521).'
+      required: [freshness_enabled, freshness_default_days, freshness_days, thresholds, threshold_warn_pct, summary_frequency, threshold_notify, snapshot_retention_days, pmo_register_keys, maintenance_mute_until, version, can_edit]
+      properties:
+        freshness_enabled: { type: boolean }
+        freshness_default_days: { type: integer, minimum: 1, maximum: 365 }
+        freshness_days: { type: object, additionalProperties: { type: integer, minimum: 1, maximum: 365 } }
+        thresholds: { type: object, additionalProperties: { type: number, exclusiveMinimum: 0, maximum: 1000000 } }
+        threshold_warn_pct: { type: integer, minimum: 1, maximum: 99 }
+        summary_frequency: { type: string, enum: [daily, weekly] }
+        threshold_notify: { type: boolean }
+        snapshot_retention_days: { type: integer, minimum: 30, maximum: 1825 }
+        pmo_register_keys: { type: array, items: { type: string } }
+        maintenance_mute_until: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    DataQualityTrendsSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [freshness_enabled, freshness_default_days, freshness_days, thresholds, threshold_warn_pct, summary_frequency, threshold_notify, snapshot_retention_days, pmo_register_keys, maintenance_mute_until]
+          additionalProperties: false
+          properties:
+            reason: { type: string }
+            freshness_enabled: { type: boolean }
+            freshness_default_days: { type: integer }
+            freshness_days: { type: object, additionalProperties: { type: integer } }
+            thresholds: { type: object, additionalProperties: { type: number } }
+            threshold_warn_pct: { type: integer }
+            summary_frequency: { type: string, enum: [daily, weekly] }
+            threshold_notify: { type: boolean }
+            snapshot_retention_days: { type: integer }
+            pmo_register_keys: { type: array, items: { type: string } }
+            maintenance_mute_until: { type: [string, 'null'] }
+    DataQualityTrendPoint:
+      type: object
+      required: [date, count]
+      properties:
+        date: { type: string, format: date }
+        count: { type: integer }
+    DataQualityTrendSeries:
+      type: object
+      required: [check, scope, register_key, points, delta]
+      properties:
+        check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, intake_waiting, pmo_data_freshness, register_stale] }
+        scope: { type: string, enum: [general, pmo] }
+        register_key: { type: string }
+        points: { type: array, items: { $ref: '#/components/schemas/DataQualityTrendPoint' } }
+        delta: { type: [integer, 'null'], description: 'The last day minus the day before, or null with fewer than two days.' }
+    DataQualityAlertItem:
+      type: object
+      required: [id, check_key, counted_at, count, threshold, severity, notified, muted, scope, register_key]
+      properties:
+        id: { type: string, format: uuid }
+        check_key: { type: string }
+        counted_at: { type: string, format: date-time }
+        count: { type: integer }
+        threshold: { type: number }
+        severity: { type: string, enum: [warning, critical] }
+        notified: { type: boolean }
+        muted: { type: boolean }
+        scope: { type: string, enum: [general, pmo] }
+        register_key: { type: string }
+    DataQualityAlerts:
+      type: object
+      required: [items, counts]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DataQualityAlertItem' } }
+        counts: { type: object, additionalProperties: { type: integer } }
+    DataQualityPruneResult:
+      type: object
+      required: [deleted, rolled_up]
+      properties:
+        deleted: { type: integer }
+        rolled_up: { type: integer }
     MediaSettings:
       type: object
       description: '0.15.292. Setting `media.gallery` (migration 0396).'
