@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { normalizeAskExperience, normalizeAskExtensions, useAskSettings, useSetAskSettings, type AskExperience, type AskExtensions, type AskSurface, type AskVisibility } from '@/api/ask';
@@ -64,6 +65,7 @@ export function AskSettings() {
   return (
     <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="ask-settings">
       <legend className="px-1 text-sm font-semibold">{t('ask.title')}</legend>
+      <p><Link className="underline" to="/ai/governance">AI governance, quality, monitoring and security</Link></p>
       <p className="text-xs text-mute">{t('ask.settings_note')}</p>
       <p className="mono text-xs text-mute" data-testid="ask-settings-version">{t('scopeMatch.version', { version: s.version })}</p>
       <label className="flex items-center gap-2 text-sm">
