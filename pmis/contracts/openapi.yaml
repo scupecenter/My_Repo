@@ -41513,7 +41513,7 @@ paths:
     put:
       tags: [pmo]
       operationId: putPlcCreationSettings
-      summary: Save a plc22.creation settings layer with reason (initiation governance policy needs admin.settings.edit and cannot be saved in the user layer)
+      summary: Save a plc22.creation settings layer with reason (initiation governance policy needs admin.settings.edit, cannot be saved in role/user layers, partial documents deep-complete on read/merge and malformed nested values are refused)
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -41636,7 +41636,7 @@ paths:
     get:
       tags: [pmo]
       operationId: getPlcCreationInitiationPackagesById
-      summary: One initiation package with assignments, committee, meetings, live votes, decisions and AI drafts
+      summary: One initiation package with assignments, committee, meetings, live votes, decisions, AI drafts and live exception escalation records (real actor and server-recorded time)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -41662,7 +41662,7 @@ paths:
     post:
       tags: [pmo]
       operationId: postPlcCreationInitiationPackagesDecideById
-      summary: Quorate Steering Committee decision from live votes when stored policy requires a committee (Sponsor alone cannot bypass it), binding a named active quorum policy (quorumPolicyId) or the stored active default evaluated live on the quorum engine (neither is refused), with live evidence/Business Case/Charter record links and owned follow-ups; approval is separate from activation
+      summary: Initiation package decision with explicit authority (Steering Committee decision binding a mandatory named active quorum policy or stored active default evaluated live on the quorum engine when policy forms a committee; named Executive/primary Sponsor decision when policy forms none; returned is return for rework, not a committee decision), with live evidence/Business Case/Charter record links and owned follow-ups; approval is separate from activation
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -41690,7 +41690,7 @@ paths:
     post:
       tags: [pmo]
       operationId: postPlcCreationInitiationPackagesSteeringVoteById
-      summary: Cast my own live steering vote (or as named deputy inside a limited delegation)
+      summary: Cast my own live steering vote (or as named deputy inside a limited delegation), registered under the named or stored-default quorum policy and evaluated live on the quorum engine (local count is preview only)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -41718,7 +41718,7 @@ paths:
     post:
       tags: [pmo]
       operationId: postPlcCreationInitiationPackagesExceptionEscalateById
-      summary: Record a tolerance exception escalation by its actor before commitment (limit matched to package/policy tolerance, forecast matched to a live owner record)
+      summary: Record a tolerance exception escalation before commitment with server-derived actor and time (numbers and reason only in the body; limit matched to package/policy tolerance, forecast matched to a live owner record)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -41732,7 +41732,7 @@ paths:
     post:
       tags: [pmo]
       operationId: postPlcCreationInitiationPackagesSteeringDecideById
-      summary: Record a steering decision by kind from live votes with a pinned decision pack, live gate decision for stage_gate, a required named active or stored active-default quorum policy evaluated live on the quorum engine (neither is refused, no snapshot fallback), live evidence/Business Case/Charter records, owned follow-ups and tolerance pack for exception whose prior escalation record by any authorized actor is read before commitment
+      summary: Record a steering committee decision by kind from live votes with a pinned decision pack, live gate decision for stage_gate, a required named active or stored active-default quorum policy whose live evaluation is the sole quorum/majority/veto verdict (neither is refused, no snapshot fallback, local count preview only), live evidence/Business Case/Charter records, owned follow-ups and tolerance pack for exception read verbatim from a prior escalation record
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
