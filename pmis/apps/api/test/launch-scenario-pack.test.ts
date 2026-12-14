@@ -11,7 +11,7 @@ describe('launch and scenario pack (10946)', () => {
     const b = { code: 'B', cost: 120, finishDate: '2026-12-01', siteCount: 12, riskScore: 40, benefitScore: 70 };
     expect(scenarioDeltas(a, b)).toEqual({ code: 'B', costDelta: 20, finishDeltaDays: -31, siteCountDelta: 2 });
     const scores = scenarioScores([a, b]);
-    expect(scores.B).toBeGreaterThan(scores.A);
+    expect(scores.B ?? 0).toBeGreaterThan(scores.A ?? 0);
   });
   it('promotes only an approved scenario and only with can_approve', () => {
     expect(canPromote('approved', true)).toBe(true);

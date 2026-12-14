@@ -29223,22 +29223,10 @@ export interface components {
             min_score?: number;
             /** @description Late tasks at or above this are flagged (0 turns it off). */
             min_late_tasks?: number;
-        /** @description 0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404. */
-        UiPmoWbs: {
-            enabled?: boolean;
-            /** @description Suggest moves that level overloaded weeks (default true). */
-            levelling_enabled?: boolean;
-            /** @description A node with this many days of float or less is near critical (default 5). */
-            near_days?: number;
-            /** @description At most this many suggested moves per level run (default 20). */
-            max_moves?: number;
-            /** @description The weeks the level preview covers (default 12). */
-            horizon_weeks?: number;
-        };
-        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
             /** @description Also list companies with no flag. */
             show_ok?: boolean;
         };
+        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
         UiCpm: {
             /** @description Compute float and mark near critical stages (default true). */
             enabled?: boolean;
@@ -29255,6 +29243,18 @@ export interface components {
             deadline_offset_days?: number;
             /** @description No stage counts as shorter than this many days (default 0). */
             min_duration_days?: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404. */
+        UiPmoWbs: {
+            enabled?: boolean;
+            /** @description Suggest moves that level overloaded weeks (default true). */
+            levelling_enabled?: boolean;
+            /** @description A node with this many days of float or less is near critical (default 5). */
+            near_days?: number;
+            /** @description At most this many suggested moves per level run (default 20). */
+            max_moves?: number;
+            /** @description The weeks the level preview covers (default 12). */
+            horizon_weeks?: number;
         };
         UiFieldFirst: {
             /** @description A bottom tab bar on phones. */
@@ -30748,6 +30748,12 @@ export interface components {
                 code: string;
                 /** Format: date */
                 base: string;
+                /** Format: date */
+                actual?: string | null;
+                days: number;
+                open: boolean;
+            }[];
+        };
         /** @description 0.15.9648 (PMO-06): one work package of the WBS of a site. planned_finish is derived from planned_start plus duration_days working days on the default work calendar. */
         PmoWbsNode: {
             /** Format: uuid */
@@ -31037,12 +31043,6 @@ export interface components {
             levelled: boolean;
         };
         /** @description 0.15.833. The setting `comments.threads` (migration 0833). */
-                /** Format: date */
-                actual?: string | null;
-                days: number;
-                open: boolean;
-            }[];
-        };
         CommentThreadSettings: {
             /** @description Replies and field comments are accepted. Off refuses new ones; existing comments read as before. */
             enabled: boolean;

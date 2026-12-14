@@ -715,7 +715,10 @@ BEGIN
       public.pmo_wbs_cpm(uuid,uuid), public.pmo_wbs_simulate(uuid,uuid,jsonb,uuid), public.pmo_wbs_level_preview(uuid,uuid,integer) TO pmis_app;
     REVOKE ALL ON FUNCTION public.pmo_wbs_enabled(), public.pmo_wbs_settings(), public.pmo_wbs_scope(boolean), public.pmo_wbs_baseline(uuid),
       public.pmo_wbs_adjust_errors(jsonb), public.pmo_wbs_cpm_calc(uuid,uuid,jsonb) FROM pmis_app;
-    REVOKE ALL ON public.pmo_wbs_nodes, public.pmo_wbs_dependencies, public.pmo_schedule_runs FROM pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.pmo_wbs_nodes, public.pmo_wbs_dependencies, public.pmo_schedule_runs FROM sham_app, pmis_app;
   END IF;
 END $$;
 

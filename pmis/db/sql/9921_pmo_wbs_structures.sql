@@ -484,7 +484,10 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.pmo_wbs_structures_settings_state(), public.admin_set_pmo_wbs_structures_settings(jsonb,text,integer), public.pmo_structure_nodes_json(uuid), public.pmo_structure_node_save(uuid,jsonb,text), public.pmo_control_account_save(uuid,jsonb,text), public.pmo_wbs_node_structure_save(uuid,uuid,jsonb,text), public.pmo_wbs_dictionary_json(uuid), public.pmo_wbs_coding_next(uuid,uuid) TO pmis_app;
-    REVOKE ALL ON public.pmo_structure_nodes, public.pmo_wbs_raci, public.pmo_control_accounts FROM pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.pmo_structure_nodes, public.pmo_wbs_raci, public.pmo_control_accounts FROM sham_app, pmis_app;
   END IF;
 END $$;
 

@@ -250,7 +250,11 @@ DO $$ DECLARE f text; BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f); END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.launch_scenario_settings_state(), public.admin_set_launch_scenario_settings(jsonb,text,integer), public.launch_scenario_json(), public.launch_scenario_save(text,jsonb,text), public.material_readiness_json(text), public.scenario_compare_json(text[]), public.scenario_can_approve(), public.scenario_approve(text,text), public.scenario_promote(text,text) TO pmis_app;
-    REVOKE ALL ON public.launch_waves, public.launch_wave_sites, public.material_readiness, public.plan_scenarios FROM pmis_app; END IF; END $$;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.launch_waves, public.launch_wave_sites, public.material_readiness, public.plan_scenarios FROM sham_app, pmis_app;
+  END IF; END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('launch_scenario_applied','workflow',NULL,jsonb_build_object('migration',10946,'note','Launch waves, material readiness by site and wave, scenario compare and promote. Off by default.'),
