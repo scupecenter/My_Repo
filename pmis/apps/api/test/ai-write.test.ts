@@ -87,7 +87,6 @@ describe('AI write', () => {
     const row = await q<{ key_enc: string }>(db, `SELECT key_enc FROM ai_write_keys WHERE scope = 'draft_records'`);
     expect(row[0]?.key_enc).toMatch(/^v1:/);
     // the connection save keeps the stored write block
-    const cur = await admin.api.call('get', '/settings/ai');
     const cfg = { ...cur.body }; for (const k of ['write','enabled','updated_at','updated_by','version','can_edit','has_key','usage']) delete cfg[k];
     const saved = await admin.api.call('put', '/settings/ai', { ...cfg, per_user_daily: 31, reason: REASON }, { 'If-Match': '*' });
     expect(saved.status).toBe(200);
