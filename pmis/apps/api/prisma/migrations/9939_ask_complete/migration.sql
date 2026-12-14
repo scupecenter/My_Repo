@@ -22,7 +22,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 CREATE OR REPLACE FUNCTION public.ask_features() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"multi_step": {"enabled": false, "max_steps": 5}, "compare": {"enabled": false, "max_items": 4}, "report_from_chat": {"enabled": false, "formats": ["markdown"]}, "convert": {"enabled": false, "targets": ["task", "issue", "decision"]}, "glossary": {"enabled": false, "custom_terms": []}, "save_share": {"enabled": false, "allow_share": false, "retention_days": 90}, "research": {"enabled": false, "max_subquestions": 5, "require_sources": true}, "writing": {"enabled": false, "modes": ["draft", "rewrite", "summarize", "translate"], "max_chars": 20000}, "voice": {"enabled": false, "input": true, "output": true}}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"multi_step": {"enabled": false, "max_steps": 5, "pause_after_steps": 0, "require_confirm_before_write": true}, "compare": {"enabled": false, "max_items": 4, "allow_export": true, "delta_threshold_pct": 0}, "report_from_chat": {"enabled": false, "formats": ["markdown"]}, "convert": {"enabled": false, "targets": ["task", "issue", "decision"], "duplicate_check": true, "default_due_days": 7}, "glossary": {"enabled": false, "version": 1, "custom_terms": []}, "save_share": {"enabled": false, "allow_share": false, "allow_external_share": false, "retention_days": 90, "share_expiry_days": 30, "max_shares_per_chat": 20}, "research": {"enabled": false, "max_subquestions": 5, "require_sources": true, "allow_external": false, "max_sources": 20}, "writing": {"enabled": false, "modes": ["draft", "rewrite", "summarize", "translate"], "max_chars": 20000}, "voice": {"enabled": false, "input": true, "output": true}}'::jsonb;
   e jsonb := '{"header": true, "command_palette": true, "contextual": true, "connect": true, "reports": true, "records": true, "tables": true, "centres": true, "mobile_entry": true, "quick_actions": true, "feedback": true}'::jsonb;
 BEGIN
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -179,3 +179,18 @@ BEGIN
     GRANT SELECT, UPDATE ON public.ask_chat_shares TO pmis_reset_owner;
   END IF;
 END $$;
+
+-- The daily-cap counter on the current system_log shape (column `at`).
+CREATE OR REPLACE FUNCTION public.ask_questions_today() RETURNS integer
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT count(*)::integer FROM public.system_log
+          WHERE user_id = public.app_actor() AND message = 'ask_query'
+            AND at >= date_trunc('day', now()));
+END $$;
+ALTER FUNCTION public.ask_questions_today() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.ask_questions_today() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.ask_questions_today() FROM sham_app;
+GRANT EXECUTE ON FUNCTION public.ask_questions_today() TO pmis_definer;
+GRANT EXECUTE ON FUNCTION public.ask_questions_today() TO pmis_app;
