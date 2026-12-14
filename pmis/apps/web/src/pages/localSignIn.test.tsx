@@ -473,7 +473,12 @@ describe('hybrid mode list', () => {
       'GET /settings/notification-policy', 'PUT /settings/notification-policy', 'GET /settings/notifications-module', 'PUT /settings/notifications-module', 'POST /settings/holidays/import', 'GET /daily-plans',
       'GET /daily-plans/needs-action', 'GET /daily-plans/export', 'POST /daily-plans/import', 'GET /daily-plans/:date/regions/:regionId/history', 'GET /daily-plans/:date/regions/:regionId/triage', 'POST /daily-plans/:date/regions/:regionId/claim',
       'DELETE /daily-plans/:date/regions/:regionId/claim', 'POST /daily-plans/:date/regions/:regionId/triage', 'GET /warehouse/items/:id/history', 'POST /daily-plans/:date/regions/:regionId/sites', 'PATCH /daily-plans/:date/regions/:regionId/sites/:siteId', 'DELETE /daily-plans/:date/regions/:regionId/sites/:siteId',
-      'POST /daily-plans/:date/regions/:regionId/lock', 'POST /daily-plans/:date/regions/:regionId/unlock', 'GET /settings/daily-plan', 'PUT /settings/daily-plan', 'GET /absences', 'POST /absences',
+      'POST /daily-plans/:date/regions/:regionId/lock', 'POST /daily-plans/:date/regions/:regionId/unlock',
+      'GET /knowledge-base/articles', 'POST /knowledge-base/articles', 'GET /knowledge-base/articles/:id', 'PUT /knowledge-base/articles/:id',
+      'POST /knowledge-base/articles/:id/status', 'GET /knowledge-base/articles/:id/revisions', 'POST /knowledge-base/articles/:id/files', 'DELETE /knowledge-base/articles/:id/files/:fileId',
+      'POST /knowledge-base/governance/evaluate', 'GET /knowledge-base/governance/citable', 'GET /knowledge-base/governance/deindex', 'PUT /knowledge-base/articles/:id/governance',
+      'GET /settings/knowledge-governance', 'PUT /settings/knowledge-governance', 'GET /settings/knowledge-base', 'PUT /settings/knowledge-base',
+      'GET /settings/daily-plan', 'PUT /settings/daily-plan', 'GET /absences', 'POST /absences',
       'GET /absences/:id', 'PATCH /absences/:id', 'DELETE /absences/:id', 'GET /reassignments/alerts', 'GET /reassignments/eligible-users', 'POST /tasks/reassign',
       'POST /tasks/:id/act-on-behalf', 'GET /staff-registry', 'POST /staff-registry', 'GET /staff-registry/visibility', 'PUT /staff-registry/visibility', 'POST /staff-registry/bulk-deactivate',
       'GET /staff-registry/import/template', 'POST /staff-registry/import', 'GET /staff-registry/:employeeId', 'PATCH /staff-registry/:employeeId', 'POST /staff-registry/:employeeId/deactivate', 'POST /staff-registry/:employeeId/reactivate',
@@ -517,11 +522,6 @@ describe('hybrid mode list', () => {
       'GET /pmo-reports/metrics/:x/value', 'GET /pmo-reports/metrics/:x/drill', 'GET /pmo-reports/portfolio', 'GET /pmo-reports/settings', 'PUT /pmo-reports/settings', 'GET /pmo-reports/schedules',
       'PUT /pmo-reports/schedules', 'DELETE /pmo-reports/schedules/:x', 'POST /pmo-reports/schedules/:x/run', 'GET /pmo-reports/runs', 'GET /pmo-reports/runs/:x', 'GET /bi/odata/$metadata',
       'POST /project-portfolios', 'POST /project-portfolios/assign',
-      'GET /knowledge-base/articles', 'POST /knowledge-base/articles',
-      'GET /knowledge-base/articles/:id', 'PUT /knowledge-base/articles/:id',
-      'POST /knowledge-base/articles/:id/status', 'GET /knowledge-base/articles/:id/revisions',
-      'POST /knowledge-base/articles/:id/files', 'DELETE /knowledge-base/articles/:id/files/:fileId',
-      'GET /settings/knowledge-base', 'PUT /settings/knowledge-base',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
