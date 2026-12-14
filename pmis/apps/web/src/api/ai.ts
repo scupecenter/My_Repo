@@ -54,11 +54,10 @@ export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename:
 /** 0.15.2020 (migration 2020): the AI write side. Off by default; the model only proposes, the asker approves, the existing services run it as that person. */
 export const WRITE_SCOPES = ['draft_records', 'comments', 'status_moves', 'documents'] as const;
 export type AiWriteScope = (typeof WRITE_SCOPES)[number];
-export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, { enabled: boolean; approval_required: boolean }>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean; emergency_stop?: boolean }
+export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, { enabled: boolean; approval_required: boolean }>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean; emergency_stop?: boolean; qc?: { enabled: boolean; evidence_required?: boolean; quarantine_on_blocker?: boolean; anomaly_z?: number; max_age_hours?: number | null; required_fields?: string[]; duplicate_keys?: string[] } }
 export interface AiWriteState {
   can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean; proposal_ttl_hours?: number; maker_checker_scopes?: AiWriteScope[]; require_reason?: boolean;
   write?: AiWriteConfig; qc?: AiWriteConfig['qc']; access?: 'off' | 'read' | 'read_write'; version?: number; has_key?: Record<string, boolean>; usage?: { today: number; mine_today: number };
-  can_write: boolean; scopes: Record<string, boolean>; can_edit: boolean; second_approver?: boolean;
 }
 export interface AiWriteRequest {
   id: string; scope: AiWriteScope; kind: string; status: 'proposed' | 'running' | 'applied' | 'failed' | 'rejected' | 'expired'; approval_required: boolean;
