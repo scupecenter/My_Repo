@@ -18286,7 +18286,7 @@ paths:
       description: Stakeholders by reference with owners and quadrants, project role audiences, channels inside the stored settings, declared initiation events, PMO/Dashboard projection and one-event/one-trigger/one-message/one-audit/idempotency triggers. Nothing is sent; an AI draft is never official or sent before authorised human approval. Needs dashboard view scope.
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
-        '200': {description: Readiness verdict with problems, warnings, dashboard row and triggers., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'Readiness verdict with problems, warnings, dashboard row and triggers.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /notifications/initiation-communications/ai-drafts:
