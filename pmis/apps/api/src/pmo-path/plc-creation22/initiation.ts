@@ -1,0 +1,328 @@
+import { createHash } from 'node:crypto';
+
+/**
+ * Project initiation package + Steering Committee formation (INIT-01,
+ * INIT-08 and the #3916 governance part of INIT-07; decisions 317-320).
+ *
+ * This is not a second methodology and it claims no PMI/PRINCE2 compliance:
+ * one initiation card over the existing PLC creation surface, the existing
+ * project/project-member records, the real Users and permission grid, the
+ * stored plc22.creation settings, events/audit and the notification outbox.
+ * Business issues the Mandate, appoints one Executive and sets Project
+ * Tolerances. The primary Sponsor is that Executive functionally, signs the
+ * Charter and delegates the Project Manager. The Board/Steering Committee
+ * represents Executive, Senior User and Senior Supplier interests. The PM
+ * works inside Stage Tolerances, the team inside Work Packages, Assurance is
+ * independent, and PMO Controlling (the default) governs above the PM
+ * without daily leadership or bypassing Sponsor/Board/independent acceptance.
+ * Directive needs explicit Admin activation in settings and still cannot
+ * bypass those approvals. AI/Ask is analysis and Draft only.
+ */
+export const INITIATION_ACTIONS = [
+  'create', 'read', 'edit_draft', 'review', 'approve', 'reject', 'return',
+  'escalate', 'delegate', 'deputise', 'vote', 'veto', 'activate',
+  'accept', 'close', 'administer',
+] as const;
+export const INITIATION_SCOPES = [
+  'system', 'organization', 'portfolio', 'project', 'stage', 'work_package', 'record',
+] as const;
+export const PMO_MODES = ['supportive', 'controlling', 'directive', 'strategic'] as const;
+
+export interface InitiationRole {
+  code: string; label_en: string; label_ar: string;
+  actions: string[]; scopes: string[]; responsibility_en: string; responsibility_ar: string;
+}
+const role = (code: string, label_en: string, label_ar: string, actions: string[],
+  scopes: string[], responsibility_en: string, responsibility_ar: string): InitiationRole =>
+  ({ code, label_en, label_ar, actions, scopes, responsibility_en, responsibility_ar });
+
+/** Actual project roles. Admins add more through settings.customRoles. */
+export const INITIATION_ROLES: InitiationRole[] = [
+  role('admin', 'Admin', 'مسؤول النظام', ['administer', 'read', 'escalate'], ['system', 'organization'], 'Settings, role catalogue and explicit Directive activation; no approval bypass.', 'الإعدادات وكتالوج الأدوار وتفعيل Directive صراحة؛ بلا تجاوز اعتماد.'),
+  role('executive_sponsor', 'Executive / primary Sponsor', 'التنفيذي / الراعي الرئيسي', ['read', 'review', 'approve', 'reject', 'return', 'escalate', 'delegate', 'vote', 'veto'], ['portfolio', 'project'], 'One accountable Executive: owns Business Case, signs Charter, delegates PM, funds and decides escalations.', 'تنفيذي واحد مسؤول: مالك Business Case، يوقع Charter، يفوض مدير المشروع، يمول ويحسم التصعيد.'),
+  role('sponsor', 'Sponsor', 'راعٍ', ['read', 'review', 'escalate', 'delegate'], ['portfolio', 'project', 'stage'], 'Additional sponsor under the one primary Sponsor; no double accountability.', 'راعٍ إضافي تحت الراعي الرئيسي الواحد؛ بلا مساءلة مزدوجة.'),
+  role('steering_chair', 'Steering Committee chair', 'رئيس اللجنة العليا', ['read', 'review', 'approve', 'reject', 'return', 'escalate', 'vote'], ['project'], 'Chairs the formed committee, quorum and decision record.', 'يرأس اللجنة المشكلة والنصاب وسجل القرار.'),
+  role('steering_member', 'Steering Committee member', 'عضو اللجنة العليا', ['read', 'review', 'vote', 'escalate'], ['project'], 'Votes within the declared interest, authority and conflict rules.', 'يصوت ضمن المصلحة والسلطة وقواعد تضارب المصالح المعلنة.'),
+  role('senior_user', 'Senior User', 'المستخدم الأعلى', ['read', 'review', 'vote', 'accept', 'escalate'], ['project', 'stage'], 'Requirements, benefits and independent acceptance interest.', 'مصلحة المتطلبات والمنافع والقبول المستقل.'),
+  role('senior_supplier', 'Senior Supplier', 'المورد الأعلى', ['read', 'review', 'vote', 'escalate'], ['project', 'stage'], 'Feasibility, resources and quality interest.', 'مصلحة الجدوى والموارد والجودة.'),
+  role('pmo', 'PMO', 'مكتب إدارة المشاريع', ['read', 'review', 'escalate', 'delegate'], ['organization', 'portfolio', 'project'], 'Controlling by default: governance, gates, assurance support and escalation above the PM; no daily leadership and no Sponsor/Board/acceptance bypass.', 'ضابط افتراضيًا: حوكمة وبوابات ودعم ضمان وتصعيد فوق مدير المشروع؛ بلا قيادة يومية أو تجاوز راعٍ/لجنة/قبول.'),
+  role('project_manager', 'Project Manager', 'مدير المشروع', ['create', 'read', 'edit_draft', 'review', 'escalate', 'delegate'], ['project', 'stage'], 'Daily delivery inside Stage Tolerances; escalates forecast breach before it happens.', 'تنفيذ يومي داخل سماح المرحلة؛ يصعد التجاوز المتوقع قبل حدوثه.'),
+  role('engineer', 'Engineer', 'مهندس', ['read', 'edit_draft', 'escalate'], ['stage', 'work_package', 'record'], 'Engineering work inside assigned Work Packages and tolerances.', 'عمل هندسي داخل حزم العمل والسماح المسندة.'),
+  role('team_member', 'Team member', 'عضو فريق', ['read', 'edit_draft', 'escalate'], ['work_package', 'record'], 'Delivery inside assigned Work Packages.', 'تنفيذ داخل حزم العمل المسندة.'),
+  role('quality', 'Quality', 'الجودة', ['read', 'review', 'escalate'], ['project', 'stage', 'work_package'], 'Quality criteria, inspection and corrective-action effectiveness.', 'معايير الجودة والفحص وفعالية الإجراءات التصحيحية.'),
+  role('finance', 'Finance', 'المالية', ['read', 'review', 'escalate'], ['portfolio', 'project', 'stage'], 'Funding, cost, benefits value and financial tolerance.', 'التمويل والكلفة وقيمة المنافع والسماح المالي.'),
+  role('acceptance', 'Acceptance', 'القبول', ['read', 'review', 'accept', 'reject', 'return'], ['project', 'stage', 'record'], 'Independent acceptance against criteria and evidence.', 'قبول مستقل مقابل المعايير والأدلة.'),
+  role('operations', 'Operations', 'التشغيل', ['read', 'review', 'accept', 'escalate'], ['project', 'stage'], 'Operational readiness, handover and benefits in service.', 'جاهزية التشغيل والتسليم والمنافع في الخدمة.'),
+  role('contractor', 'Contractor', 'مقاول', ['read', 'edit_draft', 'escalate'], ['work_package', 'record'], 'Contracted delivery inside scope, evidence and tolerances.', 'تنفيذ متعاقد داخل النطاق والأدلة والسماح.'),
+  role('assurance', 'Independent Assurance', 'الضمان المستقل', ['read', 'review', 'escalate'], ['organization', 'portfolio', 'project', 'stage'], 'Independent assurance; never the PM or delivery team for the same scope.', 'ضمان مستقل؛ لا يكون مدير المشروع أو فريق التنفيذ للنطاق نفسه.'),
+];
+
+export const INITIATION_DEFAULTS: Record<string, unknown> = {
+  enabled: true,
+  pmoMode: 'controlling',
+  directiveAdminActivated: false,
+  customRoles: [],
+  steeringRequiredFor: { sizes: ['large'], risks: ['high', 'critical'], types: ['strategic', 'program'] },
+  businessCaseRequiredFor: { sizes: ['medium', 'large'], risks: ['medium', 'high', 'critical'], types: ['delivery', 'program', 'strategic', 'operations'] },
+  charterRequired: true,
+  sponsorDeputyRequired: true,
+  seniorUserRequiredWhenSteering: true,
+  seniorSupplierRequiredWhenSteering: true,
+  assuranceRequiredFor: { sizes: ['large'], risks: ['high', 'critical'] },
+  qualityRequired: true, financeRequired: true, acceptanceRequired: true,
+  operationsRequiredFor: { types: ['delivery', 'operations', 'program'] },
+  contractorRequiredWhenExternal: true,
+  quorumPercent: 50,
+  majorityRule: 'simple_majority_of_eligible_votes',
+  vetoInterests: ['executive'],
+  conflictRecusal: true,
+  deputyMayVote: true,
+  silenceIsApproval: false,
+  reviewDeadlineDays: 10,
+  escalationAfterDays: 3,
+  meetingCadence: 'monthly_and_exception',
+  decisionPackLeadDays: 3,
+  minutesDueDays: 2,
+  authorityLimits: { costPct: 5, scheduleDays: 14, scopeChange: 'board', qualityWaiver: 'board', benefitShortfallPct: 5 },
+  tolerances: {
+    project: { costPct: 10, scheduleDays: 30, benefitShortfallPct: 10, riskExposure: 'high' },
+    stage: { costPct: 5, scheduleDays: 14, benefitShortfallPct: 5, riskExposure: 'medium' },
+    workPackage: { costPct: 2, scheduleDays: 5, benefitShortfallPct: 0, riskExposure: 'low' },
+  },
+  ai: {
+    enabled: true, draftOnly: true, requireSources: true, requireConfidence: true,
+    partialDiff: true, undoBeforeApproval: true,
+    surfaces: ['initiation_card', 'steering_committee', 'pmo_dashboard', 'business_case', 'charter', 'gate', 'acceptance', 'closure', 'benefits'],
+    forbidden: ['approve', 'reject', 'send', 'activate', 'publish', 'verify_evidence', 'change_evidence', 'commit'],
+  },
+  traceRequired: ['requirement', 'acceptance', 'gate', 'closure', 'benefit'],
+};
+
+export type Json = Record<string, unknown>;
+const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? v as Json : {});
+const arr = (v: unknown): Json[] => (Array.isArray(v) ? v.map(obj) : []);
+const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const bool = (v: unknown): boolean => v === true;
+
+export function initiationSettings(raw: Json): Json {
+  const s = { ...INITIATION_DEFAULTS, ...obj(raw.initiation ?? raw) };
+  // Locked safety rules cannot be relaxed by a lower settings layer.
+  s.silenceIsApproval = false;
+  s.ai = { ...obj(INITIATION_DEFAULTS.ai), ...obj(s.ai), draftOnly: true };
+  if (s.pmoMode === 'directive' && s.directiveAdminActivated !== true) s.pmoMode = 'controlling';
+  return s;
+}
+export function roleCatalogue(settings: Json): InitiationRole[] {
+  const custom = arr(settings.customRoles).filter((r) => /^[a-z][a-z0-9_]{1,60}$/.test(str(r.code)))
+    .map((r) => role(str(r.code), str(r.label_en) || str(r.code), str(r.label_ar) || str(r.code),
+      (Array.isArray(r.actions) ? r.actions.map(String) : ['read']).filter((a) => (INITIATION_ACTIONS as readonly string[]).includes(a)),
+      (Array.isArray(r.scopes) ? r.scopes.map(String) : ['project']).filter((a) => (INITIATION_SCOPES as readonly string[]).includes(a)),
+      str(r.responsibility_en), str(r.responsibility_ar)));
+  const seen = new Set(INITIATION_ROLES.map((r) => r.code));
+  return [...INITIATION_ROLES, ...custom.filter((r) => !seen.has(r.code))];
+}
+const requiredBy = (ruleRaw: unknown, identity: Json): boolean => {
+  const r = obj(ruleRaw);
+  return (Array.isArray(r.sizes) && r.sizes.includes(str(identity.size)))
+    || (Array.isArray(r.risks) && r.risks.includes(str(identity.risk)))
+    || (Array.isArray(r.types) && r.types.includes(str(identity.type)));
+};
+
+export interface Deficiency {
+  code: string; section: string; field: string; owner_role: string;
+  link: string; message_en: string; message_ar: string; severity: 'mandatory' | 'warning';
+}
+export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): {
+  deficiencies: Deficiency[]; steering_required: boolean; business_case_required: boolean;
+  primary_sponsor_id: string; project_manager_id: string; fingerprint: string;
+} {
+  const p = obj(payloadRaw); const settings = initiationSettings(settingsRaw);
+  const identity = obj(p.identity); const mandate = obj(p.mandate);
+  const businessCase = obj(p.businessCase); const charter = obj(p.charter);
+  const governance = obj(p.governance); const steering = obj(p.steering);
+  const assignments = arr(p.assignments); const members = arr(steering.members);
+  const evidence = arr(p.evidence); const trace = arr(p.trace);
+  const roles = new Map(roleCatalogue(settings).map((r) => [r.code, r]));
+  const out: Deficiency[] = [];
+  const add = (code: string, section: string, field: string, owner_role: string,
+    message_en: string, message_ar: string, severity: Deficiency['severity'] = 'mandatory') =>
+    out.push({ code, section, field, owner_role, severity, message_en, message_ar,
+      link: `/pmo/plc-creation?initiation=${encodeURIComponent(section + ':' + field)}` });
+
+  for (const [field, label] of [['code', 'project code'], ['nameEn', 'English name'], ['type', 'project type'], ['size', 'project size'], ['risk', 'project risk']] as const) {
+    if (!str(identity[field])) add('identity_missing', 'identity', field, 'project_manager', `Missing ${label}.`, `ينقص ${label}.`);
+  }
+  const byRole = (code: string) => assignments.filter((a) => str(a.roleCode) === code && str(a.userId));
+  const primarySponsors = assignments.filter((a) => ['executive_sponsor'].includes(str(a.roleCode)) && bool(a.isPrimary) && str(a.userId));
+  const sponsors = assignments.filter((a) => ['executive_sponsor', 'sponsor'].includes(str(a.roleCode)) && str(a.userId));
+  const primarySponsorId = primarySponsors.length === 1 ? str(primarySponsors[0].userId) : '';
+  if (sponsors.length === 0) add('sponsor_missing', 'assignments', 'sponsor', 'executive_sponsor', 'Every project needs an assigned Sponsor user.', 'كل مشروع يحتاج مستخدم Sponsor معينًا.');
+  if (primarySponsors.length !== 1) add('primary_sponsor_not_one', 'assignments', 'executive_sponsor', 'executive_sponsor', 'Exactly one primary Sponsor/Executive is accountable.', 'مسؤول رئيسي واحد فقط Sponsor/Executive.');
+  if (primarySponsorId && settings.sponsorDeputyRequired === true
+    && !str(primarySponsors[0].deputyUserId)) {
+    add('sponsor_deputy_missing', 'assignments', 'deputyUserId', 'executive_sponsor', 'Primary Sponsor needs a named deputy.', 'الراعي الرئيسي يحتاج بديلًا مسمى.');
+  }
+  const pms = byRole('project_manager');
+  const pmId = pms.length ? str((pms.find((a) => bool(a.isPrimary)) ?? pms[0]).userId) : '';
+  if (!pmId) add('pm_missing', 'assignments', 'project_manager', 'executive_sponsor', 'Assign an actual Project Manager user.', 'عيّن مستخدم مدير مشروع فعليًا.');
+  if (pmId && pmId === primarySponsorId) add('pm_is_sponsor', 'assignments', 'project_manager', 'executive_sponsor', 'Project Manager and primary Sponsor must be different users.', 'مدير المشروع والراعي الرئيسي يجب أن يكونا مستخدمين مختلفين.');
+
+  if (!str(mandate.source) || !str(mandate.appointedExecutiveId)) {
+    add('mandate_missing', 'mandate', 'source', 'executive_sponsor', 'Business Mandate and appointed Executive are required.', 'Business Mandate وتعيين Executive مطلوبان.');
+  }
+  if (primarySponsorId && str(mandate.appointedExecutiveId) && str(mandate.appointedExecutiveId) !== primarySponsorId) {
+    add('mandate_executive_mismatch', 'mandate', 'appointedExecutiveId', 'executive_sponsor', 'Mandate Executive must be the primary Sponsor functionally.', 'Executive في Mandate يجب أن يكون الراعي الرئيسي وظيفيًا.');
+  }
+  const businessCaseRequired = requiredBy(settings.businessCaseRequiredFor, identity);
+  if (businessCaseRequired) {
+    for (const field of ['problem', 'options', 'benefits', 'costs', 'risks', 'assumptions']) {
+      const v = businessCase[field];
+      if (!(str(v) || (Array.isArray(v) && v.length))) add('business_case_missing', 'businessCase', field, 'executive_sponsor', `Business Case ${field} is required.`, `Business Case: ${field} مطلوب.`);
+    }
+    if (primarySponsorId && str(businessCase.ownerId) !== primarySponsorId) {
+      add('business_case_owner', 'businessCase', 'ownerId', 'executive_sponsor', 'Primary Sponsor/Executive owns the Business Case.', 'الراعي الرئيسي/Executive مالك Business Case.');
+    }
+  }
+  if (settings.charterRequired === true) {
+    for (const field of ['purpose', 'scopeIn', 'scopeOut', 'deliverables']) {
+      const v = charter[field];
+      if (!(str(v) || (Array.isArray(v) && v.length))) add('charter_missing', 'charter', field, 'project_manager', `Charter ${field} is required.`, `Charter: ${field} مطلوب.`);
+    }
+    if (primarySponsorId && str(charter.signedBySponsorId) !== primarySponsorId) {
+      add('charter_signature', 'charter', 'signedBySponsorId', 'executive_sponsor', 'Primary Sponsor must sign/issue the Charter.', 'الراعي الرئيسي يجب أن يصدر/يوقع Charter.');
+    }
+    if (pmId && str(charter.delegatedPmId) !== pmId) {
+      add('charter_pm_delegation', 'charter', 'delegatedPmId', 'executive_sponsor', 'Charter must delegate the assigned Project Manager.', 'Charter يجب أن يفوض مدير المشروع المعين.');
+    }
+  }
+
+  const steeringRequired = bool(governance.steeringRequired) || bool(steering.required)
+    || requiredBy(settings.steeringRequiredFor, identity);
+  if (steeringRequired) {
+    if (!str(steering.chairUserId)) add('steering_chair_missing', 'steering', 'chairUserId', 'executive_sponsor', 'Steering Committee needs an actual chair user.', 'اللجنة العليا تحتاج مستخدم رئيس فعليًا.');
+    const interests = new Set(members.map((m) => str(m.interest)));
+    for (const interest of ['executive', 'senior_user', 'senior_supplier']) {
+      if (!interests.has(interest)) add('steering_interest_missing', 'steering', interest, 'steering_chair', `Steering Committee needs ${interest} interest.`, `اللجنة تحتاج مصلحة ${interest}.`);
+    }
+    const executives = members.filter((m) => str(m.interest) === 'executive');
+    if (executives.length !== 1) add('steering_executive_not_one', 'steering', 'executive', 'steering_chair', 'Exactly one Executive interest sits on the Board.', 'مصلحة Executive واحدة فقط في اللجنة.');
+    if (primarySponsorId && executives.length === 1 && str(executives[0].userId) !== primarySponsorId) {
+      add('steering_executive_mismatch', 'steering', 'executive', 'executive_sponsor', 'Board Executive is the primary Sponsor.', 'Executive في اللجنة هو الراعي الرئيسي.');
+    }
+    if (members.length < 3) add('steering_too_small', 'steering', 'members', 'steering_chair', 'Steering Committee needs at least three actual members.', 'اللجنة تحتاج ثلاثة أعضاء فعليين على الأقل.');
+    const seenUsers = new Set<string>();
+    for (const m of members) {
+      const uid = str(m.userId);
+      if (!uid) add('steering_member_user_missing', 'steering', 'members', 'steering_chair', 'Every committee member is an actual user.', 'كل عضو لجنة مستخدم فعلي.');
+      if (uid && seenUsers.has(uid)) add('steering_member_duplicate', 'steering', uid, 'steering_chair', 'Committee member is duplicated.', 'عضو اللجنة مكرر.');
+      seenUsers.add(uid);
+      if (uid && str(m.deputyUserId) === uid) add('steering_deputy_self', 'steering', uid, 'steering_chair', 'Deputy cannot be the member.', 'البديل لا يكون العضو نفسه.');
+    }
+  }
+  const conditional: Array<[string, boolean]> = [
+    ['pmo', true], ['quality', settings.qualityRequired === true],
+    ['finance', settings.financeRequired === true], ['acceptance', settings.acceptanceRequired === true],
+    ['senior_user', steeringRequired && settings.seniorUserRequiredWhenSteering === true],
+    ['senior_supplier', steeringRequired && settings.seniorSupplierRequiredWhenSteering === true],
+    ['assurance', requiredBy(settings.assuranceRequiredFor, identity)],
+    ['operations', requiredBy(settings.operationsRequiredFor, identity)],
+    ['contractor', bool(identity.externalDelivery) && settings.contractorRequiredWhenExternal === true],
+  ];
+  for (const [code, needed] of conditional) {
+    if (needed && byRole(code).length === 0) add('role_assignment_missing', 'assignments', code, code, `Assign an actual ${code} user.`, `عيّن مستخدم ${code} فعليًا.`);
+  }
+  const assuranceIds = new Set(byRole('assurance').map((a) => str(a.userId)));
+  if (pmId && assuranceIds.has(pmId)) add('assurance_not_independent', 'assignments', 'assurance', 'pmo', 'Assurance cannot be the Project Manager.', 'الضمان لا يكون مدير المشروع.');
+  for (const a of assignments) {
+    const def = roles.get(str(a.roleCode));
+    if (!def) { add('role_unknown', 'assignments', str(a.roleCode) || 'roleCode', 'admin', 'Role is not in the addable role catalogue.', 'الدور غير موجود في كتالوج الأدوار القابل للإضافة.'); continue; }
+    const actions = Array.isArray(a.actions) ? a.actions.map(String) : def.actions;
+    const scopes = Array.isArray(a.scopes) ? a.scopes.map(String) : def.scopes;
+    if (actions.some((x) => !def.actions.includes(x))) add('role_action_outside', 'assignments', str(a.roleCode), 'admin', 'Assignment action exceeds the role definition.', 'فعل الإسناد يتجاوز تعريف الدور.');
+    if (scopes.some((x) => !def.scopes.includes(x))) add('role_scope_outside', 'assignments', str(a.roleCode), 'admin', 'Assignment scope exceeds the role definition.', 'نطاق الإسناد يتجاوز تعريف الدور.');
+    if (str(a.validFrom) && str(a.validTo) && str(a.validTo) < str(a.validFrom)) {
+      add('assignment_dates', 'assignments', str(a.roleCode), 'pmo', 'Assignment end is before its start.', 'نهاية الإسناد قبل بدايته.');
+    }
+  }
+  const mode = str(governance.pmoMode) || str(settings.pmoMode) || 'controlling';
+  if (!(PMO_MODES as readonly string[]).includes(mode)) add('pmo_mode_unknown', 'governance', 'pmoMode', 'admin', 'Unknown PMO mode.', 'وضع PMO غير معروف.');
+  if (mode === 'directive' && settings.directiveAdminActivated !== true) {
+    add('directive_not_admin_activated', 'governance', 'pmoMode', 'admin', 'Directive PMO needs explicit Admin activation; Controlling remains effective.', 'PMO Directive يحتاج تفعيل Admin صريحًا؛ يبقى Controlling فعالًا.');
+  }
+  const tolerances = obj(p.tolerances);
+  const projectTol = { ...obj(obj(settings.tolerances).project), ...obj(tolerances.project), ...obj(mandate.projectTolerances) };
+  const stageTol = { ...obj(obj(settings.tolerances).stage), ...obj(tolerances.stage) };
+  const wpTol = { ...obj(obj(settings.tolerances).workPackage), ...obj(tolerances.workPackage) };
+  for (const key of ['costPct', 'scheduleDays', 'benefitShortfallPct']) {
+    if (num(stageTol[key]) > num(projectTol[key])) add('stage_tolerance_wider', 'tolerances', `stage.${key}`, 'executive_sponsor', 'Stage Tolerance cannot exceed Project Tolerance.', 'سماح المرحلة لا يتجاوز سماح المشروع.');
+    if (num(wpTol[key]) > num(stageTol[key])) add('work_package_tolerance_wider', 'tolerances', `workPackage.${key}`, 'project_manager', 'Work Package tolerance cannot exceed Stage Tolerance.', 'سماح حزمة العمل لا يتجاوز سماح المرحلة.');
+  }
+  for (const kind of (Array.isArray(settings.traceRequired) ? settings.traceRequired.map(String) : [])) {
+    if (!trace.some((t) => str(t.kind) === kind && str(t.ref))) {
+      add('trace_missing', 'trace', kind, 'project_manager', `Trace link to ${kind} is required.`, `رابط تتبع إلى ${kind} مطلوب.`);
+    }
+  }
+  if (evidence.length === 0) add('evidence_missing', 'evidence', 'evidence', 'project_manager', 'At least one initiation evidence link is required.', 'دليل تأسيس واحد على الأقل مطلوب.', 'warning');
+  for (const e of evidence) {
+    if (!str(e.ref) || !str(e.ownerId)) add('evidence_incomplete', 'evidence', str(e.kind) || 'evidence', 'project_manager', 'Evidence needs a reference and owner; AI cannot create or verify it.', 'الدليل يحتاج مرجعًا ومالكًا؛ لا ينشئه أو يتحقق منه AI.');
+  }
+  const fingerprint = createHash('sha256').update(JSON.stringify(p)).digest('hex');
+  return { deficiencies: out, steering_required: steeringRequired,
+    business_case_required: businessCaseRequired, primary_sponsor_id: primarySponsorId,
+    project_manager_id: pmId, fingerprint };
+}
+
+export function steeringDecision(input: Json, settingsRaw: Json): Json {
+  const settings = initiationSettings(settingsRaw);
+  const members = arr(input.members); const votes = arr(input.votes);
+  const eligible = members.filter((m) => m.voting !== false && str(m.userId));
+  const conflicted = new Set(eligible.filter((m) => bool(m.conflictDeclared)).map((m) => str(m.userId)));
+  const counted: Json[] = []; const refused: Json[] = [];
+  for (const vote of votes) {
+    const voter = str(vote.userId); const onBehalf = str(vote.onBehalfOfUserId) || voter;
+    const member = eligible.find((m) => str(m.userId) === onBehalf);
+    if (!member) { refused.push({ ...vote, reason: 'not_a_voting_member' }); continue; }
+    if (conflicted.has(onBehalf)) { refused.push({ ...vote, reason: 'conflict_recused' }); continue; }
+    if (voter !== onBehalf && !(settings.deputyMayVote === true && str(member.deputyUserId) === voter)) {
+      refused.push({ ...vote, reason: 'not_the_named_deputy' }); continue;
+    }
+    if (counted.some((v) => str(v.onBehalfOfUserId || v.userId) === onBehalf)) {
+      refused.push({ ...vote, reason: 'duplicate_vote' }); continue;
+    }
+    counted.push({ ...vote, onBehalfOfUserId: onBehalf, interest: str(member.interest) });
+  }
+  const quorumBase = eligible.filter((m) => !conflicted.has(str(m.userId))).length;
+  const quorumNeeded = Math.max(1, Math.ceil(quorumBase * num(settings.quorumPercent || 50) / 100));
+  const approve = counted.filter((v) => str(v.vote) === 'approve').length;
+  const reject = counted.filter((v) => str(v.vote) === 'reject').length;
+  const abstain = counted.filter((v) => str(v.vote) === 'abstain').length;
+  const vetoInterests = Array.isArray(settings.vetoInterests) ? settings.vetoInterests.map(String) : ['executive'];
+  const vetoed = counted.some((v) => str(v.vote) === 'veto' && vetoInterests.includes(str(v.interest)));
+  const quorumMet = counted.length >= quorumNeeded;
+  const decision = !quorumMet ? 'no_quorum' : vetoed ? 'vetoed'
+    : approve > reject ? 'approved' : reject > approve ? 'rejected' : 'tied_no_decision';
+  return { decision, quorum_met: quorumMet, quorum_needed: quorumNeeded, quorum_base: quorumBase,
+    approve, reject, abstain, vetoed, counted, refused, silence_is_approval: false };
+}
+
+const AI_FORBIDDEN_PATH = /(^|\.)(status|approval|approvedBy|activatedBy|decision|send|publish|verified|verifiedBy|evidence)(\.|$)/i;
+export function validateAiDraft(input: Json, settingsRaw: Json): Json {
+  const settings = initiationSettings(settingsRaw); const ai = obj(settings.ai);
+  const changes = arr(input.changes); const problems: string[] = [];
+  if (ai.enabled !== true) problems.push('ai_disabled');
+  if (!changes.length) problems.push('no_changes');
+  for (const [i, c] of changes.entries()) {
+    if (!str(c.path)) problems.push(`change_${i}_path_missing`);
+    if (AI_FORBIDDEN_PATH.test(str(c.path))) problems.push(`change_${i}_forbidden_path`);
+    if (ai.requireSources === true && !str(c.source)) problems.push(`change_${i}_source_missing`);
+    if (ai.requireConfidence === true && !(typeof c.confidence === 'number' && c.confidence >= 0 && c.confidence <= 1)) {
+      problems.push(`change_${i}_confidence_missing`);
+    }
+    if (!str(c.rationale)) problems.push(`change_${i}_rationale_missing`);
+  }
+  return { ok: problems.length === 0, problems, draft_only: true,
+    can_approve: false, can_send: false, can_activate: false, can_change_evidence: false,
+    diff: changes.map((c) => ({ path: str(c.path), before: c.before ?? null, after: c.after ?? null,
+      source: str(c.source), confidence: c.confidence ?? null, rationale: str(c.rationale) })) };
+}

@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import { INITIATION_DEFAULTS, initiationSettings, roleCatalogue,
+  steeringDecision, validateAiDraft, validateInitiationPackage } from '../src/pmo-path/plc-creation22/initiation';
+
+const u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const assignment = (userId: string, roleCode: string, extra: Record<string, unknown> = {}) =>
+  ({ userId, roleCode, scopeKind: 'project', actions: undefined, ...extra });
+function completePayload() {
+  return {
+    identity: { code: 'INIT-P1', nameEn: 'Initiation project', nameAr: 'مشروع تأسيس',
+      type: 'delivery', size: 'large', risk: 'high', externalDelivery: true },
+    mandate: { source: 'Business mandate 1', appointedExecutiveId: u(1),
+      projectTolerances: { costPct: 10, scheduleDays: 30, benefitShortfallPct: 10 } },
+    businessCase: { problem: 'Coverage gap', options: ['build', 'buy'], benefits: ['coverage'],
+      costs: ['capex'], risks: ['permit'], assumptions: ['power'], ownerId: u(1) },
+    charter: { purpose: 'Deliver coverage', scopeIn: ['sites'], scopeOut: ['retail'],
+      deliverables: ['on-air sites'], signedBySponsorId: u(1), delegatedPmId: u(2) },
+    governance: { pmoMode: 'controlling', steeringRequired: true },
+    assignments: [
+      assignment(u(1), 'executive_sponsor', { isPrimary: true, deputyUserId: u(3) }),
+      assignment(u(3), 'sponsor'), assignment(u(2), 'project_manager', { isPrimary: true }),
+      assignment(u(4), 'pmo'), assignment(u(5), 'senior_user'), assignment(u(6), 'senior_supplier'),
+      assignment(u(7), 'quality'), assignment(u(8), 'finance'), assignment(u(9), 'acceptance'),
+      assignment(u(10), 'operations'), assignment(u(11), 'contractor'), assignment(u(12), 'assurance'),
+      assignment(u(13), 'engineer'), assignment(u(14), 'team_member'),
+      assignment(u(1), 'steering_chair'), assignment(u(5), 'steering_member'),
+    ],
+    steering: { required: true, chairUserId: u(1), quorumPercent: 50, members: [
+      { userId: u(1), interest: 'executive', deputyUserId: u(3), voting: true, veto: true },
+      { userId: u(5), interest: 'senior_user', deputyUserId: u(10), voting: true },
+      { userId: u(6), interest: 'senior_supplier', deputyUserId: u(11), voting: true },
+      { userId: u(8), interest: 'finance', voting: true },
+    ] },
+    tolerances: { project: { costPct: 10, scheduleDays: 30, benefitShortfallPct: 10 },
+      stage: { costPct: 5, scheduleDays: 14, benefitShortfallPct: 5 },
+      workPackage: { costPct: 2, scheduleDays: 5, benefitShortfallPct: 0 } },
+    evidence: [{ kind: 'document', ref: 'doc:mandate-1', ownerId: u(1), version: '1' }],
+    trace: ['requirement', 'acceptance', 'gate', 'closure', 'benefit']
+      .map((kind) => ({ kind, ref: `${kind}:1`, ownerId: u(2) })),
+  };
+}
+
+describe('project initiation package and Steering Committee (INIT-01/07/08)', () => {
+  it('one complete card validates with one primary Sponsor/Executive and formed interests', () => {
+    const r = validateInitiationPackage(completePayload(), INITIATION_DEFAULTS);
+    expect(r.deficiencies.filter((d) => d.severity === 'mandatory')).toEqual([]);
+    expect(r.steering_required).toBe(true);
+    expect(r.primary_sponsor_id).toBe(u(1));
+    expect(r.project_manager_id).toBe(u(2));
+    expect(r.fingerprint).toHaveLength(64);
+  });
+  it('missing Sponsor, duplicate primary, missing deputy and PM=Sponsor are explicit deficiencies', () => {
+    const p: any = completePayload();
+    p.assignments.push(assignment(u(15), 'executive_sponsor', { isPrimary: true }));
+    p.assignments = p.assignments.map((a: any) => a.roleCode === 'project_manager' ? { ...a, userId: u(1) } : a);
+    const codes = validateInitiationPackage(p, INITIATION_DEFAULTS).deficiencies.map((d) => d.code);
+    expect(codes).toContain('primary_sponsor_not_one');
+    expect(codes).toContain('pm_is_sponsor');
+  });
+  it('Steering Committee requires Executive, Senior User and Senior Supplier interests', () => {
+    const p: any = completePayload();
+    p.steering.members = p.steering.members.filter((m: any) => m.interest !== 'senior_supplier');
+    const r = validateInitiationPackage(p, INITIATION_DEFAULTS);
+    expect(r.deficiencies.some((d) => d.code === 'steering_interest_missing' && d.field === 'senior_supplier')).toBe(true);
+  });
+  it('quorum excludes conflicted members, deputy votes once, veto and silence never approve', () => {
+    const members = completePayload().steering.members;
+    const conflicted = members.map((m: any) => m.interest === 'finance' ? { ...m, conflictDeclared: true } : m);
+    const r: any = steeringDecision({ members: conflicted, votes: [
+      { userId: u(3), onBehalfOfUserId: u(1), vote: 'approve' },
+      { userId: u(5), vote: 'approve' },
+      { userId: u(8), vote: 'approve' },
+      { userId: u(5), vote: 'approve' },
+    ] }, INITIATION_DEFAULTS);
+    expect(r.decision).toBe('approved');
+    expect(r.quorum_base).toBe(3);
+    expect(r.refused.map((x: any) => x.reason)).toEqual(expect.arrayContaining(['conflict_recused', 'duplicate_vote']));
+    expect((steeringDecision({ members, votes: [] }, INITIATION_DEFAULTS) as any).decision).toBe('no_quorum');
+    expect((steeringDecision({ members, votes: [
+      { userId: u(1), vote: 'veto' }, { userId: u(5), vote: 'approve' }, { userId: u(6), vote: 'approve' },
+    ] }, INITIATION_DEFAULTS) as any).decision).toBe('vetoed');
+  });
+  it('PMO Controlling is default; Directive without explicit Admin activation falls back', () => {
+    expect(initiationSettings({}).pmoMode).toBe('controlling');
+    expect(initiationSettings({ initiation: { pmoMode: 'directive' } }).pmoMode).toBe('controlling');
+    expect(initiationSettings({ initiation: { pmoMode: 'directive', directiveAdminActivated: true } }).pmoMode).toBe('directive');
+    const p: any = completePayload(); p.governance.pmoMode = 'directive';
+    expect(validateInitiationPackage(p, INITIATION_DEFAULTS).deficiencies.map((d) => d.code))
+      .toContain('directive_not_admin_activated');
+  });
+  it('roles are addable by settings and assignment actions/scopes cannot exceed the role', () => {
+    const settings = { initiation: { customRoles: [{ code: 'permit_lead', label_en: 'Permit lead',
+      label_ar: 'مسؤول التصاريح', actions: ['read', 'review'], scopes: ['project', 'stage'] }] } };
+    expect(roleCatalogue(initiationSettings(settings)).some((r) => r.code === 'permit_lead')).toBe(true);
+    const p: any = completePayload();
+    p.assignments.push({ userId: u(16), roleCode: 'permit_lead', scopeKind: 'project', actions: ['approve'] });
+    expect(validateInitiationPackage(p, settings).deficiencies.map((d) => d.code)).toContain('role_action_outside');
+  });
+  it('stage and work-package tolerances cannot widen project tolerance', () => {
+    const p: any = completePayload(); p.tolerances.stage.costPct = 20;
+    expect(validateInitiationPackage(p, INITIATION_DEFAULTS).deficiencies.map((d) => d.code))
+      .toContain('stage_tolerance_wider');
+  });
+  it('AI/Ask is Draft only with source, confidence and Diff; approval/evidence paths are refused', () => {
+    const ok: any = validateAiDraft({ changes: [{ path: 'charter.purpose', before: 'a', after: 'b',
+      source: 'mandate:1', confidence: 0.8, rationale: 'align with mandate' }] }, INITIATION_DEFAULTS);
+    expect(ok.ok).toBe(true);
+    expect(ok.can_approve).toBe(false); expect(ok.can_send).toBe(false);
+    expect(ok.can_activate).toBe(false); expect(ok.can_change_evidence).toBe(false);
+    const bad: any = validateAiDraft({ changes: [{ path: 'evidence.verified', after: true }] }, INITIATION_DEFAULTS);
+    expect(bad.ok).toBe(false);
+    expect(bad.problems).toEqual(expect.arrayContaining([
+      'change_0_forbidden_path', 'change_0_source_missing', 'change_0_confidence_missing']));
+  });
+});

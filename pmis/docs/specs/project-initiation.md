@@ -77,3 +77,45 @@ freeze, deficiency ageing -> escalate; expiry never approves). Settings
 are the stored hierarchical `plc22.creation` document with preview, save
 with reason, rollback, export and audit. No new migration, table, engine
 or PR: everything rides the plc22 persisted doors of this carrier.
+
+## Governance completion: actual formation (decisions 318-320, migration 12083)
+
+The generic initiation records above are completed, in the same place and
+carrier, by an actual formation layer. One card carries identity/context,
+Business Mandate, Business Case, Charter, tolerances, evidence and trace
+links to requirement, acceptance, gate, closure and benefit, with one
+deficiency list (section, field, owner role, link, severity). Every
+assignment and committee seat is an actual active User. Roles are addable in
+settings (Admin, Executive/Sponsor, Sponsors, Steering chair/members, Senior
+User, Senior Supplier, PMO, Project Manager, engineers, team, quality,
+finance, acceptance, operations, contractor, independent Assurance); scope
+and actions are separate and cannot exceed the role definition.
+
+Business commissions the Mandate, appoints one Executive and sets Project
+Tolerances. The primary Sponsor is that Executive functionally: exactly one
+primary, other Sponsors allowed, deputy and delegation recorded; the primary
+owns the Business Case, signs the Charter, delegates the PM and answers for
+benefits, gates and escalation. The Steering Committee is a formed project
+body with Executive, Senior User (requirements, benefits, acceptance) and
+Senior Supplier (feasibility, resources, quality) interests, chair, deputies,
+quorum, conflict recusal, veto, cadence, minutes, decisions, links and
+follow-ups; silence is never approval. Stage Tolerances bound the PM, Work
+Package tolerances bound the team, Assurance stays independent. PMO
+Controlling is the default, above the PM in governance without daily command
+or bypassing Sponsor, Board or independent acceptance; Directive is effective
+only after explicit Admin activation. No PMI/PRINCE2 compliance is claimed
+and no second methodology is introduced.
+
+Submission freezes the package and fingerprint and refuses mandatory
+deficiencies. Approval by the primary Sponsor, or the chair with a
+server-computed quorum, creates exactly one draft project, syncs project
+membership, forms the committee and leaves the package approved-inactive;
+activation is a separate act, and dissolution at closure/benefits/cancelled
+keeps history. AI/Ask is visible on the card, committee and PMO dashboard for
+analysis and Drafts under the caller's own permissions, membership and scope,
+with source, confidence, Diff, Review/Approve of draft application by a
+different human, partial application restricted to the draft's paths, and
+undo. AI never approves, sends, activates or changes evidence. Migration
+12083 adds the six `plc22_initiation_*` / `plc22_steering_*` tables with
+forced RLS and definer doors only; notifications ride the existing
+`plc22_outbox` and the existing tick escalates overdue reviews.

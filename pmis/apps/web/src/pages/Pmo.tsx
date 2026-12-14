@@ -759,6 +759,9 @@ function DeliveryLevel({ compact, project, lang, siteByCode, onBack }: {
           <Link className="btn" to="/pmo/plc-foundation" data-testid="pmo-plc-foundation">
             {t('plc28.title')}
           </Link>
+          <Link className="btn" to="/pmo/plc-creation" data-testid="pmo-project-initiation">
+            {lang === 'ar' ? 'تأسيس المشروع واللجنة العليا' : 'Project initiation and Steering Committee'}
+          </Link>
           <Link className="btn" to="/dashboard?tab=pmo" data-testid="pmo-delivery-dashboard">
             {t('pmo.delivery_open_dashboard')}
           </Link>

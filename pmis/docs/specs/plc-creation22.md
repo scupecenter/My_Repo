@@ -53,3 +53,35 @@ links/events, notification outbox with DLQ, background trigger tick, real
 permission-grid checks per item module with server-derived scope;
 request-body scope/permissions are rejected. Migration 12082 (idempotent
 core, RLS forced, doors only).
+
+## Project initiation and Steering Committee (INIT-01/07/08, migration 12083)
+
+One creation card on the existing PLC creation screen carries identity,
+Business Mandate, Business Case, Charter, actual-User assignments, Steering
+Committee formation, tolerances, evidence and trace links to requirement,
+acceptance, gate, closure and benefit. Business appoints one Executive; the
+primary Sponsor is that Executive functionally, owns the Business Case, signs
+the Charter, delegates the Project Manager and answers for benefits, gates and
+escalation. Multiple Sponsors are allowed with exactly one primary, a deputy
+and delegation. Roles are addable in settings; scope and actions are separate
+and cannot exceed the role definition. The Board/Steering Committee is a
+formed project body with Executive, Senior User and Senior Supplier interests,
+chair, deputies, quorum, conflict recusal, veto, cadence, minutes, decisions,
+links and follow-ups. PMO Controlling is the default and sits above the PM in
+governance without daily command or bypassing Sponsor, Board or independent
+acceptance; Directive is effective only after explicit Admin activation.
+Project Tolerances bound the Board, Stage Tolerances bound the PM and Work
+Package tolerances bound the team; Assurance is independent. No PMI/PRINCE2
+compliance is claimed and no second methodology or engine is introduced.
+
+Submission freezes the package and fingerprint. Approval is by the primary
+Sponsor or the chair with a server-computed quorum, creates exactly one draft
+project and project membership, forms the committee and leaves the package
+approved-inactive; activation is a separate act. AI/Ask is visible on the
+initiation card, committee and PMO dashboard for analysis and Drafts under the
+caller's own permissions, membership and scope, with source, confidence,
+Diff, Review/Approve of draft application, partial application and undo. AI
+never approves, sends, activates or changes evidence. Migration 12083 adds
+`plc22_initiation_packages`, assignments, committees, members, decisions and
+AI drafts with forced RLS and definer doors only; notifications ride the
+existing `plc22_outbox`, and the existing tick escalates overdue reviews.

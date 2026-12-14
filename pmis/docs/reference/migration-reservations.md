@@ -166,6 +166,11 @@ registry/tree mismatches all fail).
 | 11620 | pmo_gate_assurance | main |
 | 11720 | pmo_governance_wiring | #3916 |
 | 11986 | ask_additions | main |
+| 12075 | plc_surfaces15_persisted | #3916 |
+| 12080 | plc_foundation28_persisted | #3916 |
+| 12081 | plc32_persisted | #3916 |
+| 12082 | plc_creation22_persisted | #3916 |
+| 12083 | plc_initiation_steering | #3916 |
 
 ## Resolved collisions (2026-12-12)
 

@@ -820,3 +820,9 @@ The approval does not open the run at once. Settings > Data > Data reset has a s
 
 The records of the custom registers (keys `custom_...`) are one part, `custom_registers`. Their definitions and columns are settings and stay.
 - pmo_business_cases, pmo_readiness_assessments, pmo_workforce_plan and pmo_reprioritization_proposals (11720) are records: DELETE with project data; pmo.governance setting KEEP.
+
+- `plc22_initiation_packages`, `plc22_initiation_assignments`,
+  `plc22_steering_committees`, `plc22_steering_members`,
+  `plc22_initiation_decisions` and `plc22_initiation_ai_drafts` (12083) are
+  project records: DELETE with project data, children before parents;
+  initiation settings in `plc22.creation` are KEEP.

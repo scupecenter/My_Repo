@@ -250,3 +250,19 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON pmo_contracts, pmo_contract_amendments T
 GRANT SELECT, INSERT ON pmo_contract_events TO sham_app;  -- 9636: contract lifecycle history is append-only for the app role
 REVOKE ALL ON construction_delay_recovery, construction_claims, construction_eot_notices, construction_hse_events, construction_final_accounts FROM sham_app, pmis_app;  -- 9927: construction pack only through the construction definer doors (owner pmis_definer)
 REVOKE ALL ON site_esg_assessments, asset_lifecycle FROM sham_app, pmis_app;  -- 10948: site ESG / asset lifecycle only through the site-esg-asset definer doors (owner pmis_definer)
+
+DO $$
+DECLARE t text;
+BEGIN
+  -- 12082/12083: PLC creation and initiation tables only through the
+  -- plc22_* definer doors (owner pmis_definer); no direct app access.
+  FOREACH t IN ARRAY ARRAY['plc22_settings','plc22_settings_history','plc22_records',
+    'plc22_events','plc22_outbox','plc22_initiation_packages',
+    'plc22_initiation_assignments','plc22_steering_committees',
+    'plc22_steering_members','plc22_initiation_decisions','plc22_initiation_ai_drafts']
+  LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+    END IF;
+  END LOOP;
+END $$;

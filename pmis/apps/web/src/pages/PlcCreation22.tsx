@@ -1,5 +1,6 @@
 import { plc22Client } from '@/api/plc22';
 import { Plc22Surface } from '@/components/Plc22Surface';
+import { ProjectInitiationPanel } from '@/components/ProjectInitiationPanel';
 
 const client = plc22Client('creation22');
 
@@ -9,6 +10,7 @@ const client = plc22Client('creation22');
 export function PlcCreation22() {
   return (
     <>
+      <ProjectInitiationPanel />
       <Plc22Surface client={client} title="Project creation and settings (PLC-041..062)" placeHref="/pmo" placeLabel="PMO" />
       <section aria-label="Project initiation" data-testid="project-initiation-card">
         <h2>Project initiation / تأسيس المشروع</h2>

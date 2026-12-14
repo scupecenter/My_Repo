@@ -45,4 +45,49 @@ export class PlcCreation22Controller {
   @Post('pmo/plc-creation/run')
   @HttpCode(200)
   async run(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.run(auth, body); }
+  @Get('pmo/plc-creation/initiation/users')
+  async initiationUsers(@Auth() auth: AuthContext, @Query('q') q?: string) { return this.svc.initiationUsers(auth, q); }
+
+  @Get('pmo/plc-creation/initiation/dashboard')
+  async initiationDashboard(@Auth() auth: AuthContext) { return this.svc.initiationDashboard(auth); }
+
+  @Get('pmo/plc-creation/initiation/packages')
+  async initiationList(@Auth() auth: AuthContext, @Query('status') status?: string) { return this.svc.initiationList(auth, status); }
+
+  @Post('pmo/plc-creation/initiation/packages')
+  async initiationSave(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.initiationSave(auth, body); }
+
+  @Get('pmo/plc-creation/initiation/packages/:id')
+  async initiationGet(@Auth() auth: AuthContext, @Param('id') id: string) { return this.svc.initiationGet(auth, id); }
+
+  @Post('pmo/plc-creation/initiation/packages/:id/submit')
+  @HttpCode(200)
+  async initiationSubmit(@Auth() auth: AuthContext, @Param('id') id: string) { return this.svc.initiationSubmit(auth, id); }
+
+  @Post('pmo/plc-creation/initiation/packages/:id/decide')
+  @HttpCode(200)
+  async initiationDecide(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.initiationDecide(auth, id, body); }
+
+  @Post('pmo/plc-creation/initiation/packages/:id/activate')
+  @HttpCode(200)
+  async initiationActivate(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.initiationActivate(auth, id, body); }
+
+  @Post('pmo/plc-creation/initiation/packages/:id/steering-decide')
+  @HttpCode(200)
+  async initiationSteeringDecide(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.initiationSteeringDecide(auth, id, body); }
+
+  @Post('pmo/plc-creation/initiation/packages/:id/ai-drafts')
+  async initiationAiDraftSave(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.initiationAiDraftSave(auth, id, body); }
+
+  @Post('pmo/plc-creation/initiation/ai-drafts/:id/apply')
+  @HttpCode(200)
+  async initiationAiDraftApply(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.initiationAiDraftApply(auth, id, body); }
+
+  @Post('pmo/plc-creation/initiation/packages/:id/dissolve')
+  @HttpCode(200)
+  async initiationDissolve(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.initiationDissolve(auth, id, body); }
+
+  @Post('pmo/plc-creation/initiation/tick')
+  @HttpCode(200)
+  async initiationTick(@Auth() auth: AuthContext) { return this.svc.initiationTick(auth); }
 }

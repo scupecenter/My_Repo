@@ -405,3 +405,16 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **PMO reports (2026-12-11, migration 9649, contract 0.15.9649).** The metrics dictionary, the portfolio aggregation, the OData v4 datasets and the scheduled reports: `apps/api/src/pmo-reports/`, migration `9649_pmo_reports`, test `pmo-reports.test.ts`, web client `apps/web/src/api/pmoReports.ts`, spec `docs/specs/pmo-09-reports.md`. Report outputs only; export formats and delivery are the separate export item. Consumes the BI feed, the Report Center (#3474) and the `odata.datasets` setting (#3849).
 
 Project initiation (#3916): initiation card -> owner records (demand/business case, finance budget, risk register, resource plan, contract, stakeholder register, steering committee, permission matrix, PLC project copy, acceptance test, handover/closure) by typed link only, never copied plans; steering decisions -> existing gate decision / quorum policy; generated Brief/Charter/PID -> frozen initiation version; AI/Ask draft -> human review/approve.
+
+**Project initiation governance completion (INIT-01/07/08, migration 12083).**
+`plc22_initiation_packages` (one card: Mandate, Business Case, Charter,
+tolerances, evidence, trace) with `plc22_initiation_assignments` (actual Users,
+addable roles, scope/actions, primary Sponsor and deputies),
+`plc22_steering_committees` + `plc22_steering_members` (Executive, Senior User
+and Senior Supplier interests, quorum/conflict/deputy/veto),
+`plc22_initiation_decisions` (votes, quorum result, links, follow-ups) and
+`plc22_initiation_ai_drafts` (source/confidence/Diff, Draft only). Approval
+creates exactly one `projects` row and syncs `project_members`; activation is
+separate. Writers/readers are the `plc22_initiation_*` definer doors; notices
+ride `plc22_outbox`; settings live in the existing `plc22.creation` document
+under `initiation`. Spec `docs/specs/project-initiation.md`.

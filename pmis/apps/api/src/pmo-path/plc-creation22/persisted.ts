@@ -156,4 +156,66 @@ export function rejectForgedScope(body: Record<string, unknown>): void {
   for (const k of ['scope', 'permissions', 'tenantId', 'tenant_id', 'userId', 'user_id', 'roles', 'regions', 'grants']) {
     if (k in body) throw new ProblemException(422, 'validation_failed', { detail: `${k} is server-derived and must not be sent.` });
   }
+  async initiationUsers(q?: string): Promise<unknown> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_users(${q ?? null}::text) AS r`);
+  }
+  async initiationSave(id: string | null, payload: unknown, deficiencies: unknown, fingerprint: string, idempotency?: string): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_save(${id}::uuid, ${JSON.stringify(payload)}::jsonb,
+      ${JSON.stringify(deficiencies)}::jsonb, ${fingerprint}::text, ${idempotency ?? null}::text) AS r`);
+  }
+  async initiationList(status?: string): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_list(${status ?? null}::text) AS r`);
+  }
+  async initiationGet(id: string): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_get(${id}::uuid) AS r`);
+  }
+  async initiationSubmit(id: string): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_submit(${id}::uuid) AS r`);
+  }
+  async initiationDecide(id: string, decision: string, reason: string, votes: unknown, quorum: unknown, links: unknown, followUps: unknown, idempotency?: string): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_decide(${id}::uuid, ${decision}::text, ${reason}::text,
+      ${JSON.stringify(votes)}::jsonb, ${JSON.stringify(quorum)}::jsonb, ${JSON.stringify(links)}::jsonb,
+      ${JSON.stringify(followUps)}::jsonb, ${idempotency ?? null}::text) AS r`);
+  }
+  async initiationActivate(id: string, reason: string): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_activate(${id}::uuid, ${reason}::text) AS r`);
+  }
+  async initiationSteeringDecide(id: string, kind: string, decision: string, reason: string, votes: unknown, quorum: unknown, links: unknown, followUps: unknown, idempotency?: string): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_steering_decide(${id}::uuid, ${kind}::text, ${decision}::text,
+      ${reason}::text, ${JSON.stringify(votes)}::jsonb, ${JSON.stringify(quorum)}::jsonb,
+      ${JSON.stringify(links)}::jsonb, ${JSON.stringify(followUps)}::jsonb, ${idempotency ?? null}::text) AS r`);
+  }
+  async initiationAiDraftSave(id: string, changes: unknown, diff: unknown, baseVersion: number, idempotency?: string): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_ai_draft_save(${id}::uuid, ${JSON.stringify(changes)}::jsonb,
+      ${JSON.stringify(diff)}::jsonb, ${baseVersion}::int, ${idempotency ?? null}::text) AS r`);
+  }
+  async initiationAiDraftApply(draftId: string, payload: unknown, deficiencies: unknown, fingerprint: string, action: string): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_ai_draft_apply(${draftId}::uuid, ${JSON.stringify(payload)}::jsonb,
+      ${JSON.stringify(deficiencies)}::jsonb, ${fingerprint}::text, ${action}::text) AS r`);
+  }
+  async initiationDashboard(): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_dashboard() AS r`);
+  }
+  async initiationDissolve(id: string, reason: string): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_dissolve(${id}::uuid, ${reason}::text) AS r`);
+  }
+  async initiationTick(): Promise<any> {
+    return this.one(Prisma.sql`SELECT plc22_initiation_tick() AS r`);
+  }
+
+  /** The caller's own in-app notifications (unified centre), newest first. */
+  async myNotifications(userId: string, limit = 50): Promise<Array<Record<string, unknown>>> {
+    return this.db.tx.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
+      SELECT id, kind, title, body, link, module_key, read_at, created_at FROM notifications
+      WHERE user_id = ${userId}::uuid AND channel = 'in_app'
+      ORDER BY created_at DESC LIMIT ${Math.max(1, Math.min(limit, 200))}::int`);
+  }
+
+}
+
+/** Reject any body that tries to smuggle scope or permissions. */
+export function rejectForgedScope(body: Record<string, unknown>): void {
+  for (const k of ['scope', 'permissions', 'tenantId', 'tenant_id', 'userId', 'user_id', 'roles', 'regions', 'grants']) {
+    if (k in body) throw new ProblemException(422, 'validation_failed', { detail: `${k} is server-derived and must not be sent.` });
+  }
 }

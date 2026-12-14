@@ -64,3 +64,45 @@ export function plc22Client(group: string) {
   };
 }
 export type Plc22Client = ReturnType<typeof plc22Client>;
+
+export interface InitiationUser { id: string; display_name: string; employee_id: string | null; system_roles: string[] }
+export interface InitiationPackage {
+  id: string; project_id: string | null; code: string; status: string;
+  payload: Record<string, any>; deficiencies: Array<Record<string, any>>;
+  fingerprint: string | null; version: number;
+  assignments: Array<Record<string, any>>;
+  steering_committee: Record<string, any> | null;
+  decisions: Array<Record<string, any>>; ai_drafts: Array<Record<string, any>>;
+  validation?: Record<string, any>;
+}
+export function useInitiationDashboard() {
+  return useQuery({ queryKey: ['plc22', 'initiation', 'dashboard'],
+    queryFn: () => api.get<any>('/pmo/plc-creation/initiation/dashboard') });
+}
+export function useInitiationUsers(q = '') {
+  return useQuery({ queryKey: ['plc22', 'initiation', 'users', q],
+    queryFn: () => api.get<{ items: InitiationUser[] }>('/pmo/plc-creation/initiation/users', { query: { q } }) });
+}
+function initiationMutation<TBody>(path: (body: TBody) => string) {
+  const qc = useQueryClient();
+  return useMutation<any, ApiError, TBody>({
+    mutationFn: (body) => {
+      const { id: _id, draftId: _draftId, ...rest } = body as Record<string, unknown>;
+      return api.post(path(body), { body: rest });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['plc22', 'initiation'] }),
+  });
+}
+export const useInitiationSave = () => initiationMutation<any>(() => '/pmo/plc-creation/initiation/packages');
+export const useInitiationSubmit = () => initiationMutation<{ id: string }>(
+  (b) => `/pmo/plc-creation/initiation/packages/${b.id}/submit`);
+export const useInitiationDecide = () => initiationMutation<any>(
+  (b) => `/pmo/plc-creation/initiation/packages/${b.id}/decide`);
+export const useInitiationActivate = () => initiationMutation<any>(
+  (b) => `/pmo/plc-creation/initiation/packages/${b.id}/activate`);
+export const useInitiationSteeringDecide = () => initiationMutation<any>(
+  (b) => `/pmo/plc-creation/initiation/packages/${b.id}/steering-decide`);
+export const useInitiationAiDraftSave = () => initiationMutation<any>(
+  (b) => `/pmo/plc-creation/initiation/packages/${b.id}/ai-drafts`);
+export const useInitiationAiDraftApply = () => initiationMutation<any>(
+  (b) => `/pmo/plc-creation/initiation/ai-drafts/${b.draftId}/apply`);
