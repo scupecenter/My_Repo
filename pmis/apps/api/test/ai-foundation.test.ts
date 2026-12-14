@@ -66,9 +66,9 @@ describe('the endpoint rule and redaction (unit)', () => {
   });
   it('redactText replaces the listed substrings; providerModel picks the default, then the first', () => {
     expect(redactText('call 091-2345 or 092-9999 now', ['091-2345', '092-9999'])).toBe('call … or … now');
-    expect(providerModel({ endpoint_url: '', models: ['a', 'b'], default_model: 'b', timeout_ms: 3000 })).toBe('b');
-    expect(providerModel({ endpoint_url: '', models: ['a'], default_model: '', timeout_ms: 3000 })).toBe('a');
-    expect(providerModel({ endpoint_url: '', models: [], default_model: '', timeout_ms: 3000 })).toBe('');
+    expect(providerModel({ endpoint_url: '', models: ['a', 'b'], default_model: 'b', timeout_ms: 3000, embeddings_model: '' })).toBe('b');
+    expect(providerModel({ endpoint_url: '', models: ['a'], default_model: '', timeout_ms: 3000, embeddings_model: '' })).toBe('a');
+    expect(providerModel({ endpoint_url: '', models: [], default_model: '', timeout_ms: 3000, embeddings_model: '' })).toBe('');
   });
 });
 
@@ -191,7 +191,7 @@ describe('the client against a fake model server', () => {
   });
   afterAll(async () => { await new Promise((r) => server.close(r)); });
   it('streams one chat completion, accumulates the tokens and returns the text and byte counts', async () => {
-    const p: AiProviderCfg = { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 };
+    const p: AiProviderCfg = { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000, embeddings_model: '' };
     const seen: string[] = [];
     const reply = await callModel('local', p, 'test-model', 'sk-fake', 'say hello', { onToken: (tok) => seen.push(tok) });
     expect(reply.text).toBe('generated draft');
@@ -208,7 +208,7 @@ describe('the client against a fake model server', () => {
       });
     });
     await new Promise<void>((r) => plain.listen(0, '127.0.0.1', r));
-    const p: AiProviderCfg = { endpoint_url: `http://127.0.0.1:${(plain.address() as AddressInfo).port}/v1`, models: ['m'], default_model: 'm', timeout_ms: 30000 };
+    const p: AiProviderCfg = { endpoint_url: `http://127.0.0.1:${(plain.address() as AddressInfo).port}/v1`, models: ['m'], default_model: 'm', timeout_ms: 30000, embeddings_model: '' };
     await expect(callModel('local', p, 'm', null, 'hi')).rejects.toThrow();
     await new Promise((r) => plain.close(r));
   });

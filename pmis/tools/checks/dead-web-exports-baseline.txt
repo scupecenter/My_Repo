@@ -4,7 +4,6 @@ apps/web/src/api/admin.ts:EffectiveAccess
 apps/web/src/api/adminEdit.ts:AdminOverride
 apps/web/src/api/advancedOps.ts:AdvancedOpsArea
 apps/web/src/api/advancedOps.ts:QuorumPolicyInput
-apps/web/src/api/ai.ts:useAiRecord
 apps/web/src/api/ai.ts:useAiRecordAggregate
 apps/web/src/api/ai.ts:useAiRecordList
 apps/web/src/api/ai.ts:useAiRecordOpen
@@ -246,7 +245,6 @@ apps/web/src/components/TwoFactor.tsx:formatEnrolCode
 apps/web/src/components/WeatherBadge.tsx:CondIcon
 apps/web/src/components/fieldTypeLibrary.tsx:InputProps
 apps/web/src/components/logs/ChangeDiff.tsx:groupChanges
-apps/web/src/components/logs/LogFilters.tsx:ENTITY_TYPES
 apps/web/src/content/whatsNew.ts:WhatsNewEntry
 apps/web/src/i18n/arOrphans.test.ts:arOrphans
 apps/web/src/i18n/noDupKeys.test.ts:dupKeys
@@ -269,7 +267,6 @@ apps/web/src/lib/commentRich.ts:LinkPart
 apps/web/src/lib/commentRich.ts:SLASH_COMMANDS
 apps/web/src/lib/commentRich.ts:SlashCommand
 apps/web/src/lib/commentRich.ts:slashQuery
-apps/web/src/lib/companyScoreGroups.ts:Scored
 apps/web/src/lib/condFormat.ts:RULE_OPS
 apps/web/src/lib/condFormat.ts:RagResolver
 apps/web/src/lib/condFormat.ts:ragRuleTone
@@ -330,7 +327,6 @@ apps/web/src/lib/mobile.ts:MobilePlatform
 apps/web/src/lib/mobile.ts:NotSupported
 apps/web/src/lib/mobile.ts:PhotoResult
 apps/web/src/lib/mobile.ts:PushResult
-apps/web/src/lib/mobile.ts:deviceId
 apps/web/src/lib/mobile.ts:unregisterPush
 apps/web/src/lib/monthGrid.ts:MonthCell
 apps/web/src/lib/navGadgets.ts:NavGadgetKey
