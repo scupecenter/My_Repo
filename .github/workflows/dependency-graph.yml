@@ -1,7 +1,7 @@
 # Dependency graph of the API and web source trees.
 # dependency-cruiser draws the module relations (Mermaid + full JSON) and
-# Madge reports circular chains and orphan modules. Report-only: findings
-# never fail the run. The generated folder is uploaded as an artifact and
+# Madge reports circular chains and orphan modules. Existing findings are
+# a shrink-only baseline; a new finding above it fails the run. The generated folder is uploaded as an artifact and
 # summarised on the run page; regenerate locally with
 # pmis/tools/depgraph (npm ci && npm run graph), which writes the same
 # files into pmis/docs/dev/dependency-graph/.
@@ -14,6 +14,7 @@ on:
       - 'pmis/apps/api/src/**'
       - 'pmis/apps/web/src/**'
       - 'pmis/tools/depgraph/**'
+      - 'pmis/contracts/openapi.yaml'
       - '.github/workflows/dependency-graph.yml'
   push:
     branches: [main]
@@ -21,6 +22,7 @@ on:
       - 'pmis/apps/api/src/**'
       - 'pmis/apps/web/src/**'
       - 'pmis/tools/depgraph/**'
+      - 'pmis/contracts/openapi.yaml'
       - '.github/workflows/dependency-graph.yml'
   workflow_dispatch:
 
