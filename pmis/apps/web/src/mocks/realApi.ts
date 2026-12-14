@@ -867,6 +867,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo-baseline/scenarios/:id/status'],
   ['get', '/pmo-baseline/evm/settings'],
   ['post', '/pmo-baseline/evm/settings'],
+  ['post', '/pmo-baseline/evm/save/:kind'],
   ['get', '/pmo-baseline/plc-tolerance/settings'],
   ['post', '/pmo-baseline/plc-tolerance/settings'],
   ['post', '/pmo-baseline/plc-tolerance/assess'],

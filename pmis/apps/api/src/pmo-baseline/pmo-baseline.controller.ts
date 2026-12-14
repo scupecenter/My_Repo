@@ -154,7 +154,7 @@ export class PmoBaselineController {
   saveEvmSettings(@Body() body: unknown) { return this.svc.saveEvmSettings(body); }
 
   @Get("evm")
-  evm() { return this.svc.evm(); }
+  evmOverview() { return this.svc.evm(); }
 
   @Get("plc-tolerance/settings")
   plcToleranceSettings() { return this.svc.plcToleranceSettings(); }
@@ -287,7 +287,7 @@ export class PmoBaselineController {
     return this.svc.plcGovernanceLayerResolve(body);
   }
 
-  @Post("evm/:kind")
+  @Post("evm/save/:kind")
   @HttpCode(200)
   saveEvm(@Param("kind") kind: string, @Body() body: unknown) { return this.svc.saveEvm(kind, body); }
 

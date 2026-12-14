@@ -486,7 +486,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pmo-baseline/evm/{kind}": {
+    "/pmo-baseline/evm/save/{kind}": {
         parameters: {
             query?: never;
             header?: never;
