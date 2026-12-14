@@ -124,6 +124,48 @@ export const MAJORITY_RULES = ['simple_majority_of_eligible_votes',
   'two_thirds_of_quorum_base', 'unanimous_of_eligible_votes'] as const;
 const majorityRank = (v: unknown): number =>
   Math.max(0, (MAJORITY_RULES as readonly string[]).indexOf(str(v)));
+/** Meeting frequency: a lower layer may meet more often, never less. */
+export const CADENCE_RANK: Record<string, number> = {
+  exception_only: 0, quarterly: 1, monthly: 2, monthly_and_exception: 3, weekly: 4 };
+/** PMO oversight strength: a lower layer may strengthen, never weaken. */
+export const PMO_MODE_RANK: Record<string, number> = {
+  supportive: 0, controlling: 1, strategic: 2, directive: 3 };
+const AUTHORITY_RANK: Record<string, number> = {
+  project_manager: 0, pm: 0, pmo: 1, sponsor: 2, board: 3 };
+const RISK_RANK: Record<string, number> = { low: 0, medium: 1, high: 2, critical: 3 };
+const authorityMin = (a: unknown, b: unknown): Json => {
+  // A partial stored document completes from defaults before capping, so
+  // a missing higher limit never lets a lower layer set an unbounded one.
+  const x = { ...obj(INITIATION_DEFAULTS.authorityLimits), ...obj(a) };
+  const y = obj(b); const out: Json = { ...x };
+  for (const k of ['costPct', 'scheduleDays', 'benefitShortfallPct']) {
+    if (typeof y[k] === 'number') {
+      out[k] = typeof x[k] === 'number' ? Math.min(x[k] as number, y[k] as number) : y[k];
+    }
+  }
+  for (const k of ['scopeChange', 'qualityWaiver']) {
+    // Only a strictly higher authority tightens; unknown values never relax.
+    if ((AUTHORITY_RANK[str(y[k])] ?? -1) > (AUTHORITY_RANK[str(x[k])] ?? -1)) out[k] = y[k];
+  }
+  return out;
+};
+const aiTighten = (a: unknown, b: unknown): Json => {
+  const x = { ...obj(INITIATION_DEFAULTS.ai), ...obj(a) };
+  const y = obj(b); const out: Json = { ...x };
+  // AI can only be narrowed below: off stays off, safeguards stay on,
+  // surfaces only shrink, forbidden actions only grow, draft-only locked.
+  out.enabled = x.enabled === true && y.enabled !== false;
+  out.draftOnly = true;
+  for (const k of ['requireSources', 'requireConfidence', 'partialDiff', 'undoBeforeApproval']) {
+    out[k] = x[k] === true || y[k] === true;
+  }
+  if (Array.isArray(y.surfaces)) {
+    const allowed = new Set(strArr(x.surfaces));
+    out.surfaces = strArr(y.surfaces).filter((s) => allowed.has(s));
+  }
+  out.forbidden = unionArr(x.forbidden, y.forbidden);
+  return out;
+};
 const strArr = (v: unknown): string[] =>
   (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
 const unionArr = (a: unknown, b: unknown): string[] =>
@@ -136,11 +178,15 @@ const requiredForUnion = (a: unknown, b: unknown): Json => {
 const toleranceMin = (a: unknown, b: unknown): Json => {
   const x = obj(a); const y = obj(b); const out: Json = { ...x };
   for (const level of ['project', 'stage', 'workPackage']) {
-    const xl = obj(x[level]); const yl = obj(y[level]); const merged: Json = { ...xl };
+    const xl = { ...obj(obj(INITIATION_DEFAULTS.tolerances)[level]), ...obj(x[level]) };
+    const yl = obj(y[level]); const merged: Json = { ...xl };
     for (const k of ['costPct', 'scheduleDays', 'benefitShortfallPct']) {
       if (typeof yl[k] === 'number') {
         merged[k] = typeof xl[k] === 'number' ? Math.min(xl[k] as number, yl[k] as number) : yl[k];
       }
+    }
+    if ((RISK_RANK[str(yl.riskExposure)] ?? 99) < (RISK_RANK[str(xl.riskExposure)] ?? 99)) {
+      merged.riskExposure = yl.riskExposure;
     }
     if (Object.keys(yl).length) out[level] = merged;
   }
@@ -149,10 +195,12 @@ const toleranceMin = (a: unknown, b: unknown): Json => {
 
 /**
  * Stored initiation policy is authoritative. The global (Admin) layer may
- * set the policy; every lower layer (tenant/project/role) may only tighten
- * it, and the user layer never carries governance policy at all, so a
- * deliverables.view user preference cannot relax steeringRequiredFor,
- * quorum, majority, veto, deputy or tolerance rules set above it.
+ * set the policy; tenant/project layers may only tighten it, and the role
+ * and user layers never carry governance policy at all (the same rule the
+ * database doors enforce on save, resolve and plc22_initiation_policy),
+ * so no lower layer can relax steeringRequiredFor, quorum, majority,
+ * veto, deputy, cadence, authority limits, enabled, PMO mode, AI or
+ * tolerance rules set above it.
  */
 export function mergeInitiationLayers(
   layers: Array<{ scope?: string; value?: Json }>): Json {
@@ -160,7 +208,7 @@ export function mergeInitiationLayers(
   let globalSeen = false;
   for (const layer of layers) {
     const scope = str(layer.scope) || 'global';
-    if (scope === 'user') continue; // governance is not a user preference
+    if (scope === 'user' || scope === 'role') continue; // governance is not a role/user preference
     const overlay = obj(obj(layer.value).initiation);
     if (!Object.keys(overlay).length) continue;
     if (scope === 'global' && !globalSeen) {
@@ -207,6 +255,26 @@ export function mergeInitiationLayers(
     if (overlay.traceRequired !== undefined) {
       next.traceRequired = unionArr(policy.traceRequired, overlay.traceRequired);
     }
+    // Cadence, authority limits, enabled, PMO mode and AI tighten only:
+    // a lower layer meets more often, delegates less, switches nothing
+    // back on, weakens no oversight and widens no AI surface.
+    if ((CADENCE_RANK[str(overlay.meetingCadence)] ?? -1)
+        > (CADENCE_RANK[str(policy.meetingCadence)] ?? -1)) {
+      next.meetingCadence = overlay.meetingCadence;
+    } else next.meetingCadence = policy.meetingCadence;
+    if (overlay.authorityLimits !== undefined) {
+      next.authorityLimits = authorityMin(policy.authorityLimits, overlay.authorityLimits);
+    }
+    next.enabled = policy.enabled === true && overlay.enabled !== false;
+    const overlayModeRank = str(overlay.pmoMode) === 'directive'
+        && policy.directiveAdminActivated !== true
+      ? PMO_MODE_RANK.controlling : (PMO_MODE_RANK[str(overlay.pmoMode)] ?? -1);
+    next.pmoMode = overlayModeRank > (PMO_MODE_RANK[str(policy.pmoMode)] ?? -1)
+      ? overlay.pmoMode : policy.pmoMode;
+    if (overlay.ai !== undefined) next.ai = aiTighten(policy.ai, overlay.ai);
+    next.silenceIsApproval = false;
+    next.minutesIsDecision = false;
+    next.liveVotesOnly = true;
     // Directive activation and the default quorum policy are Admin/global
     // decisions; a lower layer cannot grant or swap them.
     next.directiveAdminActivated = policy.directiveAdminActivated;
@@ -245,6 +313,29 @@ export function validateInitiationPolicy(raw: Json): string[] {
       problems.push(`${k} must be 1..365`);
     }
   }
+  if (p.pmoMode !== undefined && !(PMO_MODES as readonly string[]).includes(str(p.pmoMode))) {
+    problems.push(`pmoMode must be one of ${PMO_MODES.join(', ')}`);
+  }
+  if (p.enabled !== undefined && typeof p.enabled !== 'boolean') {
+    problems.push('enabled must be a boolean');
+  }
+  if (p.authorityLimits !== undefined) {
+    const limits = obj(p.authorityLimits);
+    for (const k of ['costPct', 'scheduleDays', 'benefitShortfallPct']) {
+      if (limits[k] !== undefined
+        && !(typeof limits[k] === 'number' && limits[k] >= 0 && limits[k] <= 36500)) {
+        problems.push(`authorityLimits.${k} must be a non-negative number`);
+      }
+    }
+    for (const k of ['scopeChange', 'qualityWaiver']) {
+      if (limits[k] !== undefined && !(str(limits[k]) in AUTHORITY_RANK)) {
+        problems.push(`authorityLimits.${k} must name an authority`);
+      }
+    }
+  }
+  if (p.ai !== undefined && (typeof p.ai !== 'object' || p.ai === null || Array.isArray(p.ai))) {
+    problems.push('ai must be a settings object');
+  }
   if (p.defaultQuorumPolicyId !== undefined && p.defaultQuorumPolicyId !== null
     && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
       .test(str(p.defaultQuorumPolicyId))) {
@@ -265,6 +356,8 @@ export function initiationSettings(raw: Json): Json {
   }
   s.quorumPercent = Math.max(1, Math.min(100, num(s.quorumPercent) || 50));
   s.ai = { ...obj(INITIATION_DEFAULTS.ai), ...obj(s.ai), draftOnly: true };
+  s.authorityLimits = { ...obj(INITIATION_DEFAULTS.authorityLimits),
+    ...obj(s.authorityLimits) };
   if (s.pmoMode === 'directive' && s.directiveAdminActivated !== true) s.pmoMode = 'controlling';
   return s;
 }
