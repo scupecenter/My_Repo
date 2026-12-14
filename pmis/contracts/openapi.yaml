@@ -2808,7 +2808,7 @@ paths:
       operationId: createBaselineDraft
       summary: Create a baseline draft (0.15.9680)
       description: |
-        0.15.9680. Creates a draft baseline version (`baseline_create_draft`; label; optional cut-off date; optional project id; seed `latest_approved` or `proposal`; reason 3 to 500 characters, audited `baseline_version_create`). The seed `latest_approved` copies the entries of the latest approved version; `proposal` builds the entries from `baseline_proposal`. A project-scoped draft is refused 422 `precondition_failed` naming bundle J-1 until the project object exists. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+        0.15.9680. Creates a draft baseline version (`baseline_create_draft`; label; optional cut-off date; optional project id; seed `latest_approved` or `proposal`; reason 3 to 500 characters, audited `baseline_version_create`). The seed `latest_approved` copies the entries of the latest approved version; `proposal` builds the entries from `baseline_proposal`. A project-scoped draft is refused 412 `precondition_failed` naming bundle J-1 until the project object exists. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
       x-db-path: baseline_create_draft
       requestBody:
         required: true
@@ -2826,6 +2826,7 @@ paths:
               schema: {$ref: '#/components/schemas/BaselineVersion'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-baseline/versions/{id}/entries:
     parameters:
@@ -2854,6 +2855,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-baseline/versions/{id}/approve:
     parameters:
@@ -2882,6 +2884,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-baseline/versions/{id}/costs:
     parameters:
@@ -2910,6 +2913,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-baseline/versions/{id}/match-costs:
     parameters:
@@ -2938,6 +2942,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-baseline/evm/{site_id}:
     parameters:

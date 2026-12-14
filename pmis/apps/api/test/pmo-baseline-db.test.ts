@@ -103,8 +103,9 @@ describe("pmo baseline and measurement", () => {
     const old = await db.query(`SELECT status FROM baseline_versions WHERE id = $1`, [bv0]);
     expect(old.rows[0].status).toBe("superseded");
 
-    // planned costs live on drafts only; the match needs the approved version and its cut-off
-    expect((await admin.api.call("post", `/pmo-baseline/versions/${draftId}/costs`, { site_id: s1.id, currency: "LYD", planned_cost: 100000, reason: "j3 test cost" })).status).toBe(422);
+    // planned costs live on drafts only (412 precondition_failed on an approved version);
+    // the match needs the approved version and its cut-off
+    expect((await admin.api.call("post", `/pmo-baseline/versions/${draftId}/costs`, { site_id: s1.id, currency: "LYD", planned_cost: 100000, reason: "j3 test cost" })).status).toBe(412);
     const draft2 = await admin.api.call("post", "/pmo-baseline/versions/draft", { label: "J3 draft two", reason: "j3 test draft", seed: "latest_approved" });
     expect(draft2.status).toBe(201);
     const draft2Id = draft2.body.id as string;
