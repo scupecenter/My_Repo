@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import {
+  INITIATION_QUALITY_PERMISSIONS, assessInitiationQualityPlan, assertInitiationQualityDraftApproved,
+  buildInitiationQualityAiDraft, transitionInitiationQualityAiDraft, validateInitiationQualitySettings,
+  type InitiationQualityPlan,
+} from "../src/registers/initiation-quality.rules";
+
+const plan: InitiationQualityPlan = {
+  project_ref: "P1", initiation_card_ref: "INIT-1", plc_stage_ref: "initiation", plc_gate_ref: "gate-0",
+  plan_owner_id: "qa", acceptance_owner_id: "pm", effectiveness_reviewer_id: "auditor",
+  criteria: [{ ref: "AC-1", statement: "Feeders pass", measure: "VSWR <= 1.5 on 100% of feeders",
+    owner_id: "qa", evidence_required: "sweep reports", gate_ref: "gate-acceptance", requirement_ref: "REQ-1" }],
+  checkpoints: [{ ref: "QC-1", title: "Tower inspection", record_type: "itp", owner_id: "qa", stage_ref: "build", hold_point: true }],
+  declared_ncr_severities: ["Critical", "Major"],
+};
+
+describe("initiation Quality/Acceptance plan", () => {
+  it("is ready with measurable criteria, QC checkpoints and an independent effectiveness reviewer", () => {
+    const v = assessInitiationQualityPlan(plan);
+    expect(v.ready).toBe(true);
+    expect(v.dashboard_row).toMatchObject({ surface: "pmo_dashboard", acceptance_criteria: 1, hold_points: 1, critical_blocks_acceptance: true });
+    expect(v.triggers.map((t) => t.kind)).toContain("initiation_ncr_sla_declared");
+  });
+  it("blocks unmeasurable criteria, a non-independent reviewer and a severity that opens no NCR", () => {
+    const v = assessInitiationQualityPlan({ ...plan, effectiveness_reviewer_id: "qa",
+      criteria: [{ ...plan.criteria[0]!, measure: null }], declared_ncr_severities: ["Minor"] });
+    expect(v.ready).toBe(false);
+    expect(v.problems).toEqual(expect.arrayContaining([
+      "criterion_measure_required:AC-1", "effectiveness_reviewer_not_independent",
+      "declared_severity_does_not_open_ncr:Minor"]));
+  });
+  it("settings refuse unknown keys", () => {
+    expect(validateInitiationQualitySettings({ nope: "x" })).toEqual(["nope"]);
+    expect(validateInitiationQualitySettings({ min_qc_checkpoints: 2 })).toEqual([]);
+  });
+});
+
+describe("initiation quality AI draft governance", () => {
+  const build = () => buildInitiationQualityAiDraft({
+    target_place: "quality.initiation_plan", target_ref: "INIT-1:quality-plan",
+    initiation_card_ref: "INIT-1", project_ref: "P1", plc_gate_ref: "gate-0",
+    current: { acceptance_owner_id: null }, proposed: { acceptance_owner_id: "pm" },
+    relations: { initiation_card: ["INIT-1"], criteria: ["AC-1"] }, owner_id: "qa",
+    dates: { effectiveness_due: "2027-02-01" }, dependencies: ["charter"], evidence_refs: ["spec:1"],
+    sources: { acceptance_owner_id: "charter:v2" }, base_version: 1, proposed_by: "ask",
+    settings: { ai_draft_enabled: true },
+  });
+  it("drafts with diff/sources/idempotency and is never acceptance before approval", () => {
+    const d = build();
+    expect(d.official).toBe(false);
+    expect(d.idempotency_key).toBe(build().idempotency_key);
+    expect(() => assertInitiationQualityDraftApproved(d)).toThrow(/no official/);
+  });
+  it("review/approve need current permission, a human, not the proposer, fresh version; undo reverts", () => {
+    const reviewer = { id: "qa", kind: "human" as const, permissions: [INITIATION_QUALITY_PERMISSIONS.review] };
+    const approver = { id: "sponsor", kind: "human" as const, permissions: [INITIATION_QUALITY_PERMISSIONS.approve] };
+    expect(() => transitionInitiationQualityAiDraft(build(), "submit_review",
+      { id: "qa", kind: "human", permissions: [] })).toThrow(/missing_current_permission/);
+    const inReview = transitionInitiationQualityAiDraft(build(), "submit_review", reviewer);
+    expect(() => transitionInitiationQualityAiDraft(inReview, "approve", approver, 7)).toThrow(/draft_stale/);
+    const approved = transitionInitiationQualityAiDraft(inReview, "approve", approver, 1);
+    assertInitiationQualityDraftApproved(approved);
+    expect(transitionInitiationQualityAiDraft(approved, "undo", approver).revert_patch).toEqual({ acceptance_owner_id: null });
+  });
+});

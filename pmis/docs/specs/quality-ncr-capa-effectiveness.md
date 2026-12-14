@@ -38,3 +38,32 @@ engine, no duplicate of the separate NCR register carriers.
 - Surfaces: the same register records read in lists/exports/reports,
   AI record reading and mobile through the existing register doors;
   drawer buttons raise the NCR and verify CAPA closure.
+
+## Project-initiation Quality/Acceptance plan (2026-12-14)
+
+`initiation-quality.rules.ts` (same registers home, no parallel
+register or second CAPA engine): completeness verdict for the
+Quality/Acceptance plan on the initiation card — plan and acceptance
+owners, measurable acceptance criteria each with owner, required
+evidence, gate and requirement trace, QC/ITP checkpoints (hold points
+warned when absent), declared NCR-opening severities checked against
+the stored `quality_capa` settings through `severityOpensNcr`/
+`capaDueDate`, and an effectiveness reviewer independent of plan and
+acceptance owners before work starts. Mandatory vs optional is
+settings-driven (`plan_required`, minima, measurable/independence
+switches; unknown keys refuse). Relations are by reference: initiation
+card, project, PLC stage/gate; the verdict projects one PMO/Dashboard
+row and deterministic triggers (ready/blocked, declared NCR SLA) with
+audit events — NCR raising, CAPA closure and sending stay with the
+existing register and notification doors. Permissions:
+`quality.initiation.view/edit/review/approve`, settings under
+`admin.settings`.
+
+AI draft for the plan or a quality/acceptance record: target place/ref,
+values, attributes, relations, owner, dates, dependencies, evidence,
+per-field sources (or labelled inference) and a diff; deterministic
+idempotency key; review/approve re-check current permission, AI can
+never decide, approver differs from proposer, stale base version
+refuses, no official record/acceptance/NCR closure/sending before
+approval (`assertInitiationQualityDraftApproved`), undo returns the
+revert patch with its audit event. AI drafts are off by default.
