@@ -304,7 +304,6 @@ apps/web/src/lib/gantt.ts:GanttDep
 apps/web/src/lib/gantt.ts:GanttRow
 apps/web/src/lib/gantt.ts:StageFloat
 apps/web/src/lib/gantt.ts:WhatIf
-apps/web/src/lib/gantt.ts:criticalPath
 apps/web/src/lib/geoDistance.ts:DistanceUnit
 apps/web/src/lib/inboxPriority.ts:PRIORITY_KINDS
 apps/web/src/lib/inboxPriority.ts:TAB_KINDS
@@ -543,7 +542,6 @@ apps/web/src/lib/engines.ts:AttachmentStatus
 apps/web/src/lib/engines.ts:ContractField
 apps/web/src/lib/engines.ts:ContractSchemaDef
 apps/web/src/lib/engines.ts:DEFAULT_SCORE_BANDS
-apps/web/src/lib/engines.ts:FieldError
 apps/web/src/lib/engines.ts:LabelEntry
 apps/web/src/lib/engines.ts:Locale
 apps/web/src/lib/engines.ts:RAG_VALUES
