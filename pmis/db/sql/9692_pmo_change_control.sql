@@ -454,7 +454,7 @@ BEGIN
                              'pmo_change_boards_json(uuid,uuid)', 'pmo_portfolio_change_log_json(uuid,uuid)',
                              'pmo_change_board_save(uuid,uuid,text,text,text,text,text,integer)',
                              'pmo_ccb_member_save(uuid,uuid,text,text)',
-                             'pmo_change_request_save(uuid,uuid,uuid,uuid,uuid,text,uuid,text,text,jsonb,text,text,integer)',
+                             'pmo_change_request_save(uuid,uuid,uuid,uuid,uuid,text,uuid,text,text,text,jsonb,text,text,integer)',
                              'pmo_change_decide(uuid,text,text)', 'pmo_gate_enforce(uuid,text,text,uuid,text)',
                              'pmo_baseline_refreeze(uuid,uuid,text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
