@@ -154,7 +154,6 @@ END $$;
 
 DO $$
 BEGIN
-  END IF;
   IF to_regclass('public.pmo_portfolios') IS NOT NULL THEN
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_capacity_heatmaps_portfolio_fk') THEN
       ALTER TABLE public.pmo_capacity_heatmaps ADD CONSTRAINT pmo_capacity_heatmaps_portfolio_fk FOREIGN KEY (portfolio_id) REFERENCES public.pmo_portfolios (id) ON DELETE CASCADE;
