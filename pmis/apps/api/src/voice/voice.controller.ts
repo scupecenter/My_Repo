@@ -8,6 +8,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader, parseIfMatch } from '../common/etag';
 import { IdempotencyService } from '../common/idempotency.service';
 import { VoiceService } from './voice.service';
+import { downloadHeaders } from '../documents/naming';
 import { parseRange } from './voice-sniff';
 
 type Json = Record<string, unknown>;
@@ -50,10 +51,7 @@ export class VoiceController {
   @Get('voice-notes/:id/audio')
   async audio(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const a = await this.svc.audio(id);
-    res.setHeader('Content-Type', a.mime);
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, max-age=300');
-    res.setHeader('Content-Disposition', 'inline');
+    downloadHeaders(res, { name: 'voice-note', contentType: a.mime, inline: true, cacheControl: 'private, max-age=300' });
     res.setHeader('Accept-Ranges', 'bytes');
     const r = parseRange(req.headers.range, a.buffer.length);
     if (r === 'invalid') {

@@ -11,7 +11,7 @@ let db: PgClient;
 let admin: Actor;
 beforeAll(async () => { app = await startApp(); db = await superDb(); admin = await plainAdmin(app, db); });
 afterAll(async () => {
-  await admin.api.call('put', '/voice-notes/config', { enabled: false, retention_days: null, reason: 'test cleanup' });
+  await cfg({ enabled: false, retention_days: null, reason: 'test cleanup' });
   await db.end();
 });
 
@@ -19,7 +19,10 @@ afterAll(async () => {
 const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81]), Buffer.alloc(2000, 7)]);
 const note = (a: Actor, siteId: string, file: Buffer = WEBM, ms = 4000) =>
   a.api.call('post', '/voice-notes').field('target_type', 'site').field('target_id', siteId).field('duration_ms', String(ms)).attach('file', file, 'note.webm');
-const cfg = (body: J) => admin.api.call('put', '/voice-notes/config', { reason: 'voice test', ...body });
+const cfg = async (body: J) => {
+  const cur = await admin.api.call('get', '/voice-notes/config');
+  return admin.api.call('put', '/voice-notes/config', { reason: 'voice test', ...body }, { 'If-Match': String(cur.headers.etag) });
+};
 
 describe('voice notes', () => {
   it('are off by default: no note is accepted until Settings switches them on', async () => {
