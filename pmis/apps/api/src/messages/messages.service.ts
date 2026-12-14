@@ -291,12 +291,14 @@ interface SummaryRow {
   is_external: boolean;
 }
 
-@Injectable()
 
 export interface MessageTaskProposalDto {
   id: string; thread_id: string; message_id: string; title: string; status: 'pending' | 'linked' | 'withdrawn';
   task_id: string | null; proposed_by: string; linked_by: string | null; linked_at: Date | null; created_at: Date;
 }
+
+@Injectable()
+
 
 export class MessagesService {
   constructor(
