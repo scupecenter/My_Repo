@@ -1,6 +1,6 @@
 -- 9889_pmo_finance_registry_guard: registry declarations for the PMO
--- settings keys seeded by 9612/9643/9647, the project-isolation policy for
--- the site-bound pmo_demands table, and a dynamic programme guard in
+-- settings keys seeded by 9613/9643/9647, the project-isolation policy for
+-- the site-bound pmo_funding_sources table, and a dynamic programme guard in
 -- pmo_project_save (the static EXISTS references tables that may not exist
 -- yet, which PostgreSQL rejects at plan time).
 -- Mirror: db/sql/9889_pmo_finance_registry_guard.sql (byte-identical).
@@ -9,7 +9,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('pmo.finance', 'pmo', 'object', '{"version": 0}'::jsonb, 'admin_save_pmo_finance_settings', '/settings/pmo-finance', 'PMO finance settings: base currency, match tolerance and invoice matching (migration 9613).', 'pmo finance registry (9889): key seeded by 9613, declared with its seed shape', now(), ARRAY['global'], '{"required_keys":["version"]}'::jsonb, '{"control":"json","section":"pmo/finance","label_en":"PMO finance settings","label_ar":"إعدادات مالية مكتب إدارة المشاريع","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/pmo-finance","en":"PMO finance settings screen","ar":"شاشة إعدادات مالية مكتب إدارة المشاريع"}]'::jsonb),
+  ('pmo.finance', 'pmo', 'object', '{"base_currency": "LYD", "match_tolerance_pct": 5, "require_invoice_match": true}'::jsonb, 'admin_set_pmo_finance', '/settings/finance-hub', 'PMO finance settings: base currency, match tolerance and invoice matching (migration 9613).', 'pmo finance registry (9889): key seeded by 9613, declared with its seed shape', now(), ARRAY['global'], '{"required_keys":["base_currency","match_tolerance_pct","require_invoice_match"]}'::jsonb, '{"control":"json","section":"pmo/finance","label_en":"PMO finance settings","label_ar":"إعدادات مالية مكتب إدارة المشاريع","order":105}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/finance-hub","en":"PMO finance settings screen","ar":"شاشة إعدادات مالية مكتب إدارة المشاريع"}]'::jsonb),
   ('pmo.settings', 'pmo', 'object', '{"version": 0}'::jsonb, 'admin_save_pmo_settings', '/settings/pmo', 'PMO settings document (migration 9643).', 'pmo finance registry (9889): key seeded by 9643, declared with its seed shape', now(), ARRAY['global'], '{"required_keys":["version"]}'::jsonb, '{"control":"json","section":"pmo/settings","label_en":"PMO settings","label_ar":"إعدادات مكتب إدارة المشاريع","order":90}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/pmo","en":"PMO settings screen","ar":"شاشة إعدادات مكتب إدارة المشاريع"}]'::jsonb),
   ('pmo.telecom_metrics', 'pmo', 'object', '{}'::jsonb, 'admin_save_setting', '/settings/registry', 'PMO telecom metrics settings (migration 9647).', 'pmo finance registry (9889): key seeded by 9647, declared with its seed shape', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"pmo/telecom-metrics","label_en":"PMO telecom metrics","label_ar":"مقاييس الاتصالات لمكتب إدارة المشاريع","order":110}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
@@ -117,4 +117,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_finance_registry_guard_applied', 'workflow', NULL,
   jsonb_build_object('keys', jsonb_build_array('pmo.finance','pmo.settings','pmo.telecom_metrics'),
     'isolation', 'project_isolation policy refreshed for site-bound tables'),
-  'Settings registry completeness and project isolation for PMO demand (migration 9889).');
+  'Settings registry completeness and project isolation for PMO finance (migration 9889).');
