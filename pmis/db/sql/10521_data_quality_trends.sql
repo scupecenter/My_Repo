@@ -226,6 +226,7 @@ END $$;
 CREATE OR REPLACE FUNCTION data_quality_snapshot_write(p_check text, p_count int, p_scope text DEFAULT 'general', p_register text DEFAULT '', p_date date DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness', 'register_stale')
     THEN PERFORM public.wfe_err1('/check', 'invalid', 'check is one of the data quality checks.'); END IF;
   IF p_scope NOT IN ('general', 'pmo') THEN PERFORM public.wfe_err1('/scope', 'invalid', 'scope is general or pmo.'); END IF;
@@ -258,6 +259,7 @@ CREATE OR REPLACE FUNCTION data_quality_notify_reviewers(p_check text, p_count i
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE recips uuid[]; n integer;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT coalesce(array_agg(DISTINCT gm.user_id), '{}'::uuid[]) INTO recips
     FROM public.group_members gm JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
     JOIN public.users x ON x.id = gm.user_id AND x.status = 'active' AND x.deleted_at IS NULL;
@@ -277,6 +279,7 @@ CREATE OR REPLACE FUNCTION data_quality_threshold_check(p_check text, p_count in
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb; thr numeric; warn_at numeric; sev text; muted boolean; aid uuid; notified boolean := false;
 BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_check NOT IN ('site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness', 'register_stale')
     THEN PERFORM public.wfe_err1('/check', 'invalid', 'check is one of the data quality checks.'); END IF;
   IF p_scope NOT IN ('general', 'pmo') THEN PERFORM public.wfe_err1('/scope', 'invalid', 'scope is general or pmo.'); END IF;
