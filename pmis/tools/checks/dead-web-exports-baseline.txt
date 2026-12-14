@@ -307,7 +307,6 @@ apps/web/src/lib/engines.ts:AttachmentStatus
 apps/web/src/lib/engines.ts:ContractField
 apps/web/src/lib/engines.ts:ContractSchemaDef
 apps/web/src/lib/engines.ts:DEFAULT_SCORE_BANDS
-apps/web/src/lib/engines.ts:FieldError
 apps/web/src/lib/engines.ts:LabelEntry
 apps/web/src/lib/engines.ts:Locale
 apps/web/src/lib/engines.ts:RAG_VALUES
@@ -325,7 +324,6 @@ apps/web/src/lib/fieldOutbox.ts:FieldActionState
 apps/web/src/lib/fieldOutbox.ts:FieldSnapshot
 apps/web/src/lib/fieldRegisters.ts:offlineField
 apps/web/src/lib/fieldSync.ts:SyncResult
-apps/web/src/lib/fieldSync.ts:outcomeOfError
 apps/web/src/lib/filterQuery.ts:QueryResult
 apps/web/src/lib/filterQuery.ts:formatCondition
 apps/web/src/lib/findReplace.ts:FrOptions
@@ -574,7 +572,6 @@ apps/web/src/lib/engines.ts:AttachmentStatus
 apps/web/src/lib/engines.ts:ContractField
 apps/web/src/lib/engines.ts:ContractSchemaDef
 apps/web/src/lib/engines.ts:DEFAULT_SCORE_BANDS
-apps/web/src/lib/engines.ts:FieldError
 apps/web/src/lib/engines.ts:LabelEntry
 apps/web/src/lib/engines.ts:Locale
 apps/web/src/lib/engines.ts:RAG_VALUES
