@@ -10,6 +10,7 @@ const EXCLUDED: Record<string, string> = {
   'components/AnnotatePhoto.tsx': 'arrows and circles drawn on a photo in a short in-memory step with explicit Use and Cancel buttons; nothing typed, redrawn in seconds (follow-up if wanted)',
   'pages/settings/SiteMasterColumns.tsx': 'row selector for a FormDialog',
   'components/FieldRegistersPanel.tsx': 'the Field mode entry form: a short step on a narrow screen with explicit Queue and Cancel buttons; the entry is queued on the device, nothing is typed into a long-lived draft',
+  'pages/Field.tsx': 'the Field mode register entry/edit form: a short step on a narrow screen with explicit Queue and Cancel buttons; the entry is queued on the device, nothing is typed into a long-lived draft',
   'pages/DailyPlan.tsx': 'row selector for a FormDialog',
   'pages/TemplateMapping.tsx': 'row selector for a FormDialog',
   'pages/StaffRegistry.tsx': 'row selector and filters for FormDialogs (add, edit); the form drafts live inside the dialogs, which are guarded',
@@ -30,9 +31,14 @@ const EXCLUDED: Record<string, string> = {
   'components/AnnouncementPopup.tsx': 'drafts are per announcement and live inside the popup dialog',
   'components/CardTools.tsx': 'the editing flag only opens a small note panel (a note kept in this browser, 500 characters at most) with its own Save and Cancel buttons; nothing is sent to the server',
   // OPEN GAPS found by this scan, still to be wired (listed so the test stays honest; remove the entry when wired). None left: SlaRules and NavLayoutEditor are wired.
+  'pages/settings/EntityKindsSettings.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
+  'pages/settings/LinkTypesSettings.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
+  'pages/settings/FileSourcesSettings.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
   'pages/settings/RecycleBin.tsx': 'row selector for a FormDialog',
   'pages/settings/FinanceReadersPanel.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
+  'pages/settings/SettingsRegistry.tsx': 'the edit state is typed into a FormDialog, which guards its own typed input; the search and scope fields are view state',
   'pages/settings/ScopedSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input; nothing else is drafted on the page (the scope tab and owner field are view state)',
+  'components/PmoExportDialog.tsx': 'the draft lives inside a FormDialog, which guards its own typed input; closing discards it',
 };
 const DRAFT = /const \[(draft|form|dirty|edit|editing)[A-Za-z]*, set/;
 const GUARDED = /unsavedGuard|useReportDirty/;

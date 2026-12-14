@@ -2,14 +2,16 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { startApp, superDbFor } from './helpers';
 import { G } from './reg-helpers';
-import { Actor, actor } from './wf-helpers';
+import { Actor, actor, groupWith, makeSite, makeTask } from './wf-helpers';
 
 /**
  * AI record reader (contract 0.15.9586): GET /ai/records/{kind}/{id} reads one register record, task, document, company
- * or warehouse item as the caller - row security is the only gate, so a row outside the caller's regions answers 404,
- * the same shape as an id that does not exist. A caller without the ai view right, or a mode of off, is refused 403.
+ * or warehouse item as the caller - behind the ai view right and the kind's ai_read.<scope> scope (ai_can_read, 9592),
+ * with row security deciding the row, so a row outside the caller's regions answers 404, the same shape as an id that
+ * does not exist. A caller without the ai view right, without the kind's scope, or a mode of off, is refused 403.
+ * Group membership alone grants nothing: a member with no ai grant is refused like any other caller.
  * Masked field codes (privacy.masked_fields, scope ai or both) are omitted from the answer. The suite puts every
  * setting back at the end.
  */
@@ -17,22 +19,50 @@ let app: NestExpressApplication;
 let db: PgClient;
 let aiUser: Actor;
 let viewer: Actor;
+let aiNoScope: Actor;
+let aiCompanyOnly: Actor;
+let groupMember: Actor;
 
-const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
+const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
 
 interface Row { id: string }
 const MISSING = '00000000-0000-4000-8000-000000000000';
 
+
+async function seedAiFixtures(userIdIn: string) {
+  const userId = userIdIn || String((await db.query(`SELECT id FROM users ORDER BY id LIMIT 1`)).rows[0].id);
+  const other = Number((await db.query(`SELECT id FROM regions WHERE id <> 5 ORDER BY id LIMIT 1`)).rows[0]?.id ?? 6);
+  const siteIn = await makeSite(db, 5, { prefix: 'AIR' });
+  const siteOut = await makeSite(db, other, { prefix: 'AIO' });
+  for (const [site, region] of [[siteIn, 5], [siteOut, other]] as const) {
+    await db.query(`INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data) VALUES (gen_random_uuid(), 'issues', $1, $2, false, true, 'approved', 1, 3, 0, $3, '{"title":"AiReader fixture"}'::jsonb)`, [site.id, region, userId]);
+    const dt = await db.query(`INSERT INTO document_types (code, name_en, kind, updated_at) VALUES ($1, 'AiReader proof', 'photo', now()) RETURNING id`, [`AIR${Math.random().toString(36).slice(2, 8).toUpperCase()}`]);
+    const slot = await db.query(`INSERT INTO document_slots (site_id, region_id, doc_type_id) VALUES ($1, $2, $3) RETURNING id`, [site.id, region, dt.rows[0].id]);
+    await db.query(`INSERT INTO document_files (slot_id, file_group_id, original_name, stored_name, storage_key, mime_type, ext, size_bytes, sha256, uploaded_by, is_current) VALUES ($1, gen_random_uuid(), 'aireader.png', 'aireader.png', $2, 'image/png', 'png', 10, $3, $4, true)`, [slot.rows[0].id, `aireader/${site.id}.png`, 'b'.repeat(64), userId]);
+  }
+  const code = (await db.query(`SELECT td.code FROM task_definitions td JOIN workflow_definitions w ON w.id = td.workflow_id AND w.version = 1 WHERE td.is_active ORDER BY td.code LIMIT 1`)).rows[0]?.code as string;
+  if (code) { await makeTask(db, siteIn, code); await makeTask(db, siteOut, code); }
+  await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true)`, [`Aaa AiReader Company ${Date.now()}`]);
+  await db.query(`INSERT INTO warehouse_items (item_code, item_group, name) VALUES ($1, 'WL', 'AiReader item') ON CONFLICT DO NOTHING`, [`AIR-${Date.now()}`]);
+}
+
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
-  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
+  db = await superDbFor('AI');
+  await db.query(`SELECT pg_advisory_lock(9734001)`);
+  await seedAiFixtures('');
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
+  aiNoScope = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  aiCompanyOnly = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read.companies', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  groupMember = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
+  await groupWith(db, [groupMember.user.id]);
   await db.query(`UPDATE settings SET value = jsonb_set(value, '{access}', '"read"'::jsonb) WHERE key = 'ai.config'`);
 });
 
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF_CFG)]);
+  await db.query(`SELECT pg_advisory_unlock(9734001)`).catch(() => undefined);
   await db.end();
   await app.close();
 });
@@ -95,6 +125,22 @@ describe('GET /ai/records/{kind}/{id}', () => {
     expect([400, 422]).toContain(badKind.status);
   });
 
+  it('the ai_read scope gates each kind: no scope is 403, one scope opens only its kind, group membership grants nothing', async () => {
+    const f = await fixtures();
+    for (const [kind, id] of [['register-record', f.regIn], ['task', f.taskIn], ['document', f.docIn], ['company', f.company], ['warehouse-item', f.item]] as const) {
+      const denied = await read(aiNoScope, kind, id!);
+      expect(denied.status, `${kind} without its ai_read scope is 403`).toBe(403);
+    }
+    const allowed = await read(aiCompanyOnly, 'company', f.company!);
+    expect(allowed.status, 'companies scope reads a company').toBe(200);
+    for (const [kind, id] of [['register-record', f.regIn], ['task', f.taskIn], ['document', f.docIn], ['warehouse-item', f.item]] as const) {
+      const denied = await read(aiCompanyOnly, kind, id!);
+      expect(denied.status, `${kind} stays closed for a companies-only scope`).toBe(403);
+    }
+    const member = await read(groupMember, 'company', f.company!);
+    expect(member.status, 'group membership without an ai grant is 403').toBe(403);
+  });
+
   it('a masked field code is omitted from the answer; unmasking restores it', async () => {
     const f = await fixtures();
     const before = await read(aiUser, 'company', f.company!);
@@ -106,7 +152,13 @@ describe('GET /ai/records/{kind}/{id}', () => {
     expect(JSON.stringify(masked.body)).not.toContain('"code":"name"');
     expect((masked.body as { display: string }).display.length).toBeGreaterThan(0);
     await db.query(`UPDATE settings SET value = jsonb_build_object('fields', (SELECT coalesce(jsonb_agg(f2), '[]'::jsonb) FROM jsonb_array_elements(value -> 'fields') f2 WHERE f2 ->> 'field' <> 'name')) WHERE key = 'privacy.masked_fields'`);
-    const after = await read(aiUser, 'company', f.company!);
+    // The setting is shared with test files that run at the same time (the AI features tests add a 'name' entry for a
+    // moment and remove it again): read again a few times before judging.
+    let after = await read(aiUser, 'company', f.company!);
+    for (let attempt = 0; attempt < 10 && !JSON.stringify(after.body).includes('"code":"name"'); attempt++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      after = await read(aiUser, 'company', f.company!);
+    }
     expect(JSON.stringify(after.body)).toContain('"code":"name"');
   });
 });

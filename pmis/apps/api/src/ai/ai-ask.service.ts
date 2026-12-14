@@ -1,45 +1,58 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { z } from "zod";
 import { parse } from "../common/zod";
-import { AiService } from "./ai.service";
-import { AiReaderService, kindParam } from "./ai-reader.service";
-import type { AiSource } from "./ai-features.service";
+import type { AuthContext } from "../auth/auth.types";
 
-const askBody = z
-  .object({
-    question: z.string().trim().min(1).max(2000),
-    records: z.array(z.object({ kind: kindParam, id: z.string().max(64) }).strict()).min(1).max(10000).optional(),
-  })
-  .strict();
+interface AskModuleService {
+  answerQuestion?: unknown;
+  answerConnectThread(
+    auth: AuthContext,
+    body: { thread_id: string; question: string },
+  ): Promise<{ written: boolean; reason?: string; id?: string }>;
+}
 
 /**
- * The free-form ask (BUILD-AI-01 lane D, contract 0.15.9588, migration 9588): one question over the records of the AI
- * record reader. With anchor records (the "Ask about this record" button sends them) the answer is about exactly those;
- * without anchors the question itself is the text filter across the five kinds. Either way every record is read as the
- * caller through the reader (row security, masked fields omitted, hidden records never revealed), at most the record
- * cap in force. The answer cites the records read; the call is an ai_calls row like any feature call, behind the ask
- * feature switch (default off).
+ * Deprecated delegating surface (AI/Ask independence, 2026-12-12): AI is the independent
+ * engine/governance system and Ask is the independent module that owns asking — its switch,
+ * settings, caps, deterministic intents, audit and citation verification. This service holds
+ * NO ask logic, settings or caps of its own, and no parallel answer door:
+ * questions run through the one Ask panel and POST /ask (context, history,
+ * threads). This service only answers availability for the one Ask entry and
+ * forwards Connect Ask threads to the Ask module through a guarded dynamic
+ * import. Ask consumes AI through its one AiInterface
+ * (AiService.runFeature/askSettings + the record reader).
  */
 @Injectable()
 export class AiAskService {
-  constructor(
-    private readonly reader: AiReaderService,
-    private readonly ai: AiService,
-  ) {}
+  constructor(@Optional() private readonly moduleRef?: ModuleRef) {}
 
-  async ask(body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
-    const b = parse(askBody, body);
-    const { records } = await this.reader.askRecords(b.records, b.question);
-    const lines = [
-      "You answer a question inside a project management system. Answer from the records below only; when they do not hold the answer, say so plainly. Do not invent facts.",
-    ];
-    for (const r of records) {
-      lines.push(`Record ${r.kind} "${r.display}" (id ${r.id}):`);
-      for (const f of r.fields) lines.push(`- ${f.code}: ${f.value ?? ""}`);
+  private async askModule(): Promise<AskModuleService | null> {
+    if (!this.moduleRef) return null;
+    try {
+      const spec = "../ask/ask.service";
+      const mod = (await import(spec).catch(() => null)) as { AskService?: unknown } | null;
+      if (!mod?.AskService) return null;
+      const svc = this.moduleRef.get(mod.AskService as never, { strict: false }) as AskModuleService | undefined;
+      return svc?.answerQuestion ? svc : null;
+    } catch {
+      return null;
     }
-    if (records.length === 0) lines.push("No records were read for this answer; say plainly that it is general wording, no records used.");
-    lines.push(`Question: ${b.question}`);
-    const r = await this.ai.runFeature("ask", lines.join("\n"));
-    return { id: r.id, text: r.text, sources: records.map((x) => ({ entity: x.kind, id: x.id, display: x.display })) };
+  }
+
+  /** True only while the independent Ask module is present and resolvable in this installation. */
+  async available(): Promise<boolean> {
+    return (await this.askModule()) !== null;
+  }
+
+  /** Connect Ask threads are answered by the Ask module, never by AI directly. */
+  async answerConnectThread(auth: AuthContext, body: unknown): Promise<{ written: boolean; reason?: string; id?: string }> {
+    const b = parse(
+      z.object({ thread_id: z.string().uuid(), question: z.string().trim().min(1).max(2000) }).strict(),
+      body,
+    );
+    const ask = await this.askModule();
+    if (!ask?.answerConnectThread) return { written: false, reason: "ask_module_not_merged" };
+    return ask.answerConnectThread(auth, b);
   }
 }

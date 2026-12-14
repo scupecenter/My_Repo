@@ -71,3 +71,27 @@ test('a table the rename pattern does not select keeps its name', () => {
   const r = run({ ...CREATE, '0002_rename': MAP + DYNAMIC }, 'REVOKE ALL ON plain_t FROM sham_app, pmis_app;\n');
   assert.equal(r.code, 0, r.out);
 });
+
+// Rule 5: a table REVOKE from pmis_app must also name sham_app (SWEEP-3490-DUAL-REVOKE).
+const T5 = { '0001_t': 'CREATE TABLE secret_t (id int);\n' };
+test('rule 5: app_grants.sql REVOKE naming only pmis_app fails', () => {
+  const r = run(T5, 'REVOKE ALL ON secret_t FROM pmis_app;\n');
+  assert.notEqual(r.code, 0);
+  assert.match(r.out, /revoke_single_role:app_grants\.sql:/);
+});
+test('rule 5: a dual REVOKE passes (positive control)', () => {
+  const r = run(T5, 'REVOKE ALL ON secret_t FROM sham_app, pmis_app;\n');
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /revoke_single_role/);
+});
+test('rule 5: a migration DO block revoking only from pmis_app fails; naming sham_app passes', () => {
+  const bad = run({ ...T5, '0002_x': "DO $$ BEGIN EXECUTE format('REVOKE INSERT ON public.%I FROM pmis_app', 'secret_t'); END $$;\n" }, 'REVOKE ALL ON secret_t FROM sham_app, pmis_app;\n');
+  assert.notEqual(bad.code, 0);
+  assert.match(bad.out, /revoke_single_role:0002_x:/);
+  const good = run({ ...T5, '0002_x': "DO $$ BEGIN EXECUTE format('REVOKE INSERT ON public.%I FROM sham_app, pmis_app', 'secret_t'); END $$;\n" }, 'REVOKE ALL ON secret_t FROM sham_app, pmis_app;\n');
+  assert.equal(good.code, 0, good.out);
+});
+test('rule 5: function, schema and sequence REVOKEs and comments are not checked', () => {
+  const r = run(T5, '-- REVOKE ALL ON secret_t FROM pmis_app;\nREVOKE ALL ON FUNCTION f() FROM pmis_app;\nREVOKE ALL ON SCHEMA public FROM pmis_app;\nREVOKE ALL ON SEQUENCE s FROM pmis_app;\nREVOKE ALL ON secret_t FROM sham_app, pmis_app;\n');
+  assert.equal(r.code, 0, r.out);
+});

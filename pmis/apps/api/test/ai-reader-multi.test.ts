@@ -2,9 +2,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { startApp, superDbFor } from './helpers';
 import { G } from './reg-helpers';
-import { Actor, actor } from './wf-helpers';
+import { Actor, actor, makeSite, makeTask } from './wf-helpers';
 
 /**
  * AI multi-record path (contract 0.15.9587): POST /ai/records/list, /ai/records/open and /ai/records/aggregate run
@@ -18,7 +18,7 @@ let db: PgClient;
 let aiUser: Actor;
 let viewer: Actor;
 
-const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
+const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
 const MISSING = '00000000-0000-4000-8000-000000000000';
 
 interface Row { id: string }
@@ -26,10 +26,30 @@ interface ListBody { kind: string; items: { id: string; display: string }[]; tot
 interface OpenBody { records: { kind: string; id: string }[]; max_records: number }
 interface AggBody { kind: string; total: number; max_records: number }
 
+
+async function seedAiFixtures(userIdIn: string) {
+  const userId = userIdIn || String((await db.query(`SELECT id FROM users ORDER BY id LIMIT 1`)).rows[0].id);
+  const other = Number((await db.query(`SELECT id FROM regions WHERE id <> 5 ORDER BY id LIMIT 1`)).rows[0]?.id ?? 6);
+  const siteIn = await makeSite(db, 5, { prefix: 'AIR' });
+  const siteOut = await makeSite(db, other, { prefix: 'AIO' });
+  for (const [site, region] of [[siteIn, 5], [siteOut, other]] as const) {
+    await db.query(`INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data) VALUES (gen_random_uuid(), 'issues', $1, $2, false, true, 'approved', 1, 3, 0, $3, '{"title":"AiReader fixture"}'::jsonb)`, [site.id, region, userId]);
+    const dt = await db.query(`INSERT INTO document_types (code, name_en, kind, updated_at) VALUES ($1, 'AiReader proof', 'photo', now()) RETURNING id`, [`AIR${Math.random().toString(36).slice(2, 8).toUpperCase()}`]);
+    const slot = await db.query(`INSERT INTO document_slots (site_id, region_id, doc_type_id) VALUES ($1, $2, $3) RETURNING id`, [site.id, region, dt.rows[0].id]);
+    await db.query(`INSERT INTO document_files (slot_id, file_group_id, original_name, stored_name, storage_key, mime_type, ext, size_bytes, sha256, uploaded_by, is_current) VALUES ($1, gen_random_uuid(), 'aireader.png', 'aireader.png', $2, 'image/png', 'png', 10, $3, $4, true)`, [slot.rows[0].id, `aireader/${site.id}.png`, 'b'.repeat(64), userId]);
+  }
+  const code = (await db.query(`SELECT td.code FROM task_definitions td JOIN workflow_definitions w ON w.id = td.workflow_id AND w.version = 1 WHERE td.is_active ORDER BY td.code LIMIT 1`)).rows[0]?.code as string;
+  if (code) { await makeTask(db, siteIn, code); await makeTask(db, siteOut, code); }
+  await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true)`, [`Aaa AiReader Company ${Date.now()}`]);
+  await db.query(`INSERT INTO warehouse_items (item_code, item_group, name) VALUES ($1, 'WL', 'AiReader item') ON CONFLICT DO NOTHING`, [`AIR-${Date.now()}`]);
+}
+
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
-  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
+  db = await superDbFor('AI');
+  await db.query(`SELECT pg_advisory_lock(9734001)`);
+  await seedAiFixtures('');
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   await db.query(`UPDATE settings SET value = jsonb_set(value, '{access}', '"read"'::jsonb) WHERE key = 'ai.config'`);
 });
@@ -37,6 +57,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF_CFG)]);
   await db.query(`UPDATE settings SET value = '{"max_records": 20}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.reader'`);
+  await db.query(`SELECT pg_advisory_unlock(9734001)`).catch(() => undefined);
   await db.end();
   await app.close();
 });
@@ -141,7 +162,7 @@ describe('POST /ai/records/aggregate', () => {
     const agg = await aggregate(aiUser, { kind: 'register-record' });
     expect(agg.status).toBe(200);
     const mine = await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM register_records WHERE region_id = 5`);
-    expect((agg.body as AggBody).total).toBe(Number(mine[0].n));
+    expect((agg.body as AggBody).total).toBe(Number(mine[0]!.n));
   });
 });
 

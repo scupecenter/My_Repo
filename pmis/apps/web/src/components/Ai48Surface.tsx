@@ -101,7 +101,7 @@ export function Ai48Surface({ client, title, placeHref, placeLabel }: {
           onClick={() => rollback.mutate({ scope, scopeId, toVersion: Number(toVersion), reason })}>
           {t('ai48.rollback')}
         </button>
-        <a className="btn" href={`/api/v1/ai/design48/${s.group}/settings/export`}>{t('ai48.export')}</a>
+        <a className="btn" href={s.group === 'governance52' ? '/api/v1/ai/governance/settings/export' : `/api/v1/ai/design48/${s.group}/settings/export`}>{t('ai48.export')}</a>
         {saveSettings.isSuccess ? <p data-testid="ai48-settings-saved">{t('ai48.saved')}</p> : null}
       </section>
 

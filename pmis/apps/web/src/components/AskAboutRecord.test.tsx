@@ -1,40 +1,44 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { api } from '@/api/client';
 import { aiConfig } from '@/mocks/db';
 import { renderApp, signIn } from '@/test/utils';
-import { AskAboutRecordButton } from './AskAboutRecord';
+import { AskExperience } from './AskExperience';
 
-/** Save an AI answer as a report (contract 0.15.9589): the button shows only in the AI mode read_write; a saved answer offers the Markdown and CSV exports. */
-const ID = '11111111-1111-4111-8111-111111111111';
-
+/**
+ * Save an AI answer as a report (contract 0.15.9589) inside the ONE Ask
+ * experience (9940): the save button shows only in the AI mode read_write;
+ * a saved answer offers the Markdown and CSV exports. The record entry
+ * opens this same experience, so there is no parallel answer surface.
+ */
 async function ask(u: ReturnType<typeof userEvent.setup>) {
-  await u.click(await screen.findByTestId('ai-ask-company-open'));
-  await u.type(screen.getByTestId('ai-ask-company-question'), 'Who is this?');
-  await u.click(screen.getByTestId('ai-ask-company-run'));
-  await screen.findByTestId('ai-ask-company-answer');
+  const cur = await api.get<{ version: number }>('/settings/ask-features');
+  await api.put('/settings/ask-features', { version: cur.version, body: { reason: 'Saved answer test', enabled: true } });
+  renderApp(<AskExperience />);
+  await u.type(await screen.findByTestId('ask-input'), 'digest please');
+  await u.click(screen.getByTestId('ask-send'));
+  await screen.findByTestId('ask-answer');
 }
 
-describe('Ask about this record: save as report', () => {
+describe('Ask experience: save an answer as a report', () => {
   it('read_write mode: save the answer, see the saved line and the two export links', async () => {
     const u = userEvent.setup();
     await signIn('pm');
     Object.assign(aiConfig(), { access: 'read_write', features: { ...aiConfig().features, ask: true } });
-    renderApp(<AskAboutRecordButton kind="company" id={ID} />);
     await ask(u);
-    await u.click(await screen.findByTestId('ai-ask-company-save'));
-    expect(await screen.findByTestId('ai-ask-company-saved')).toBeInTheDocument();
-    expect(screen.getByTestId('ai-ask-company-export-md').getAttribute('href')).toMatch(/\/ai\/answers\/[^/]+\/export\?format=md$/);
-    expect(screen.getByTestId('ai-ask-company-export-csv').getAttribute('href')).toMatch(/format=csv$/);
-    expect(screen.queryByTestId('ai-ask-company-save')).not.toBeInTheDocument();
+    await u.click(await screen.findByTestId('ask-save-report'));
+    expect(await screen.findByTestId('ask-saved-report')).toBeInTheDocument();
+    expect(screen.getByTestId('ask-export-md').getAttribute('href')).toMatch(/\/ai\/answers\/[^/]+\/export\?format=md$/);
+    expect(screen.getByTestId('ask-export-csv').getAttribute('href')).toMatch(/format=csv$/);
+    expect(screen.queryByTestId('ask-save-report')).not.toBeInTheDocument();
   });
 
   it('read mode: the answer shows but there is no save button', async () => {
     const u = userEvent.setup();
     await signIn('pm');
     Object.assign(aiConfig(), { access: 'read', features: { ...aiConfig().features, ask: true } });
-    renderApp(<AskAboutRecordButton kind="company" id={ID} />);
     await ask(u);
-    await waitFor(() => expect(screen.queryByTestId('ai-ask-company-save')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('ask-save-report')).not.toBeInTheDocument());
   });
 });

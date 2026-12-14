@@ -1,16 +1,31 @@
 import { Injectable } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { AiService } from "./ai.service";
+import { imageMagicOk } from "./ai-governance";
 
 /** One record an answer used, per the citations spec (docs/spec/ai-answer-citations.md): every feature answer names the records it read. */
 export interface AiSource {
   entity: string;
   id: string;
   display: string;
+  href?: string;
+  /** Knowledge-governance citation freshness (8406), present while that switch is on. */
+  source_version?: string | null;
+  owner?: string | null;
+  review_due?: string | null;
+  fresh?: boolean;
+}
+
+/** Stamp citation freshness (source version/owner/review date) onto sources by entity kind. */
+export function enrichSources(sources: AiSource[], knowledge: ({ kind: string; source_version: string | null; owner: string | null; review_due: string | null; fresh: boolean } | null)[]): AiSource[] {
+  return sources.map((src) => {
+    const k = knowledge.find((x) => x && x.kind === src.entity);
+    return k ? { ...src, source_version: k.source_version, owner: k.owner, review_due: k.review_due, fresh: k.fresh } : src;
+  });
 }
 
 const draftBody = z
@@ -104,8 +119,8 @@ export class AiFeaturesService {
       ].filter((p) => p.line !== "")),
       b.instruction ? `Instruction: ${b.instruction}` : "Write a brief status paragraph.",
     ].join("\n");
-    const r = await this.ai.runFeature("draft_text", prompt);
-    return { id: r.id, text: r.text, sources: [{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` }] };
+    const r = await this.ai.runFeature("draft_text", prompt, [], ["site"]);
+    return { id: r.id, text: r.text, sources: enrichSources([{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` }], r.knowledge) };
   }
 
   /**
@@ -115,7 +130,7 @@ export class AiFeaturesService {
    */
   async search(body: unknown): Promise<{ id: string; text: string; filter: SiteFilter; total: number; sources: AiSource[] }> {
     const b = parse(searchBody, body);
-    const regions = await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM "Region" ORDER BY id`);
+    const regions = await this.db.tx.$queryRaw<{ id: number; name_en: string }[]>(Prisma.sql`SELECT id, name_en FROM regions ORDER BY id`);
     const prompt = [
       "Map the question to a site filter. Answer with ONLY a JSON object, no prose, no code fences.",
       'Shape: {"overall_status": "not_started"|"in_progress"|"on_hold"|"completed"|"cancelled"|null, "region_id": number|null, "overdue": true|null, "q": "short search text"|null}',
@@ -123,7 +138,7 @@ export class AiFeaturesService {
       "A field that does not apply is null. overdue = true only when the question is about late or overdue work.",
       `Question: ${b.question}`,
     ].join("\n");
-    const r = await this.ai.runFeature("nl_search", prompt);
+    const r = await this.ai.runFeature("nl_search", prompt, [], ["site"]);
     const filter = this.parseFilter(r.text, b.question);
     const where: Prisma.Sql[] = [];
     if (filter.overall_status) where.push(Prisma.sql`s.overall_status::text = ${filter.overall_status}`);
@@ -141,7 +156,7 @@ export class AiFeaturesService {
     ].filter(Boolean);
     const total = totalRow[0]?.n ?? 0;
     const text = `Filter: ${parts.length ? parts.join(", ") : "all sites"}. ${total} site${total === 1 ? "" : "s"} match.`;
-    return { id: r.id, text, filter, total, sources: sample.map((x) => ({ entity: "site", id: x.id, display: `${x.site_code} ${x.name}` })) };
+    return { id: r.id, text, filter, total, sources: enrichSources(sample.map((x) => ({ entity: "site", id: x.id, display: `${x.site_code} ${x.name}` })), r.knowledge) };
   }
 
   /** The model's strict JSON, or the plain-text fallback: the question itself as the search text. */
@@ -181,10 +196,10 @@ export class AiFeaturesService {
       `Overdue open tasks (planned date passed): ${overdue[0]?.n ?? 0}`,
       recent.length && !masked.has("name") ? `Recently approved: ${recent.map((r2) => r2.name).join("; ")}` : `Recently approved: ${recent.length} task${recent.length === 1 ? "" : "s"}`,
     ].join("\n");
-    const r = await this.ai.runFeature("summarize", prompt);
+    const r = await this.ai.runFeature("summarize", prompt, [], ["site", "task"]);
     const sources: AiSource[] = [{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` },
       ...recent.map((t) => ({ entity: "task", id: t.id, display: t.name }))];
-    return { id: r.id, text: r.text, sources };
+    return { id: r.id, text: r.text, sources: enrichSources(sources, r.knowledge) };
   }
 
   /**
@@ -213,15 +228,15 @@ export class AiFeaturesService {
       if (!seen.has(d.id) && sources.length < 10) { seen.add(d.id); sources.push({ entity: "site", id: d.id, display: `${d.site_code} ${d.name}` }); }
     }
     if (!lines.length) {
-      const r0 = await this.ai.runFeature("data_quality", "No candidate data issues were found among the visible sites. Say so in one sentence.");
-      return { id: r0.id, text: r0.text, sources };
+      const r0 = await this.ai.runFeature("data_quality", "No candidate data issues were found among the visible sites. Say so in one sentence.", [], ["site"]);
+      return { id: r0.id, text: r0.text, sources: enrichSources(sources, r0.knowledge) };
     }
     const prompt = [
       "You review data quality of a telecoms site register. For each finding below write one short suggestion (check, confirm or fill). Use only the findings; do not invent facts.",
       ...lines,
     ].join("\n");
-    const r = await this.ai.runFeature("data_quality", prompt);
-    return { id: r.id, text: r.text, sources };
+    const r = await this.ai.runFeature("data_quality", prompt, [], ["site"]);
+    return { id: r.id, text: r.text, sources: enrichSources(sources, r.knowledge) };
   }
 
   /**
@@ -233,13 +248,15 @@ export class AiFeaturesService {
     const b = parse(docBody, body);
     const decoded = Buffer.from(b.content_base64, "base64");
     if (decoded.length < 8 || decoded.length > DOC_MAX_BYTES) throw problems.badRequest("The file is empty or over 10 MB.");
+    // SEC-05: the bytes must really be the declared image type; a disguised file never reaches a model.
+    if (!imageMagicOk(b.mime, decoded)) throw problems.badRequest("The file content does not match its declared image type.");
     const prompt = [
       "Read the attached image (a delivery note, form or label) and extract its fields, one `key: value` per line. Use only what is visible; write `unclear` for anything unreadable.",
       `File name: ${b.filename}`,
       b.instruction ? `Instruction: ${b.instruction}` : "",
     ].filter(Boolean).join("\n");
-    const r = await this.ai.runFeature("doc_reading", prompt, [{ mime: b.mime, data_base64: b.content_base64 }]);
-    return { id: r.id, text: r.text, sources: [{ entity: "upload", id: b.filename, display: b.filename }] };
+    const r = await this.ai.runFeature("doc_reading", prompt, [{ mime: b.mime, data_base64: b.content_base64 }], ["upload"]);
+    return { id: r.id, text: r.text, sources: enrichSources([{ entity: "upload", id: b.filename, display: b.filename }], r.knowledge) };
   }
 
   /** The field codes the AI side omits (privacy.masked_fields, scope ai or both; migration 1843). Masked means the field never enters a prompt. */
@@ -263,7 +280,7 @@ export class AiFeaturesService {
     const rows = await this.db.tx.$queryRaw<SiteRow[]>(Prisma.sql`
       SELECT s.id::text, s.site_code, s.name, s.name_ar, s.overall_status::text,
              s.current_milestone, s.next_milestone, s.updated_at, r.name_en AS region
-      FROM sites s LEFT JOIN "Region" r ON r.id = s.region_id
+      FROM sites s LEFT JOIN regions r ON r.id = s.region_id
       WHERE s.id = ${siteId}::uuid`);
     if (!rows[0]) throw problems.notFound("The site does not exist or is not visible to you.");
     return rows[0];

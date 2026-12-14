@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Put } from "@nestjs/common";
 import { z } from "zod";
 import { AiReaderService, kindParam, type AiRecordAggregate, type AiRecordList, type AiRecordOpenResult, type AiRecordView } from "./ai-reader.service";
 import { parse } from "../common/zod";
@@ -19,7 +19,7 @@ const aggregateBody = z.object({
   q: z.string().max(200).optional(),
 });
 
-/** Contract 0.15.9586+0.15.9587: the one AI record read path (register record, task, document, company, warehouse item), caller RLS and masked fields applied, a hidden record answers 404; the multi-record path lists, opens and counts over the same reader, capped per call from Settings (ai.reader). */
+/** Contract 0.15.9586+0.15.9587: the one AI record read path (register record, task, document, company, warehouse item), the ai right and the kind's ai_read scope (9592) gate every call, caller RLS and masked fields applied, a hidden record answers 404; the multi-record path lists, opens and counts over the same reader, capped per call from Settings (ai.reader). */
 @Controller()
 export class AiReaderController {
   constructor(private readonly svc: AiReaderService) {}
@@ -31,18 +31,37 @@ export class AiReaderController {
   }
 
   @Post("ai/records/list")
+  @HttpCode(200)
   async list(@Body() body: unknown): Promise<AiRecordList> {
     const b = parse(listBody, body);
     return this.svc.listRecords(b.kind, b.q, b.cursor, b.limit);
   }
 
   @Post("ai/records/open")
+  @HttpCode(200)
   async open(@Body() body: unknown): Promise<AiRecordOpenResult> {
     const b = parse(openBody, body);
     return this.svc.openRecords(b.items);
   }
 
+  @Get("settings/ai/platform")
+  async platformState(): Promise<Record<string, unknown>> {
+    return this.svc.platformState();
+  }
+
+  @Put("settings/ai/platform")
+  async setPlatform(@Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.svc.setPlatform(body);
+  }
+
+  @Post("settings/ai/platform/simulate")
+  @HttpCode(200)
+  async platformSimulate(@Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.svc.platformSimulate(body);
+  }
+
   @Post("ai/records/aggregate")
+  @HttpCode(200)
   async aggregate(@Body() body: unknown): Promise<AiRecordAggregate> {
     const b = parse(aggregateBody, body);
     return this.svc.aggregateRecords(b.kind, b.q);
