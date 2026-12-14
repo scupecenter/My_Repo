@@ -34,12 +34,12 @@ describe('GET /messages/contacts', () => {
     const t = await team();
     const emp = await t.empApi.call('get', '/messages/contacts');
     expect(emp.status).toBe(200);
-    expect(emp.body).toEqual({ manager: { id: t.boss.id, display_name: t.boss.name, employee_id: t.boss.employeeId }, reports: [], can_message_anyone: false });
+    expect(emp.body).toEqual({ manager: { id: t.boss.id, display_name: t.boss.name, employee_id: t.boss.employeeId }, reports: [], can_message_anyone: false, open: false });
     const boss = await t.bossApi.call('get', '/messages/contacts');
     expect(boss.body.manager).toBeNull();
     expect(boss.body.reports).toEqual([{ id: t.emp.id, display_name: t.emp.name, employee_id: t.emp.employeeId }]);
     const stranger = await t.strangerApi.call('get', '/messages/contacts');
-    expect(stranger.body).toEqual({ manager: null, reports: [], can_message_anyone: false });
+    expect(stranger.body).toEqual({ manager: null, reports: [], can_message_anyone: false, open: false });
     const admin = await loggedIn(app, await makeAdmin(db));
     expect((await admin.call('get', '/messages/contacts')).body.can_message_anyone).toBe(true);
     expect((await new Api(app).raw('get', '/messages/contacts')).status).toBe(401);

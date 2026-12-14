@@ -10,6 +10,7 @@ interface StateRow {
   has_assignment: boolean;
   must_change: boolean | null;
   guest: { expires_at: string; ended: boolean } | null;
+  external_guest: boolean;
 }
 
 /**
@@ -31,13 +32,17 @@ export class UserStateService {
                EXISTS (SELECT 1 FROM user_role_assignments a WHERE a.user_id = ${userId}::uuid AND a.valid_from <= now()
                        AND (a.valid_to IS NULL OR a.valid_to > now())) AS has_assignment,
                (SELECT l.must_change FROM auth_local_lookup(${email}) l) AS must_change,
-               guest_session_state(${userId}::uuid) AS guest`);
+               guest_session_state(${userId}::uuid) AS guest,
+               msg_external_guest_active(${userId}::uuid) AS external_guest`);
       const r = rows[0];
       base = { isAdmin: r?.is_admin ?? false, hasAssignment: r?.has_assignment ?? false, mustChange: r?.must_change ?? false,
-        guest: r?.guest ? { expiresAt: new Date(r.guest.expires_at), ended: r.guest.ended } : null };
+        guest: r?.guest ? { expiresAt: new Date(r.guest.expires_at), ended: r.guest.ended } : null,
+        externalGuest: r?.external_guest ?? false };
       this.cache.set(userId, { at: Date.now(), state: base });
     }
-    const pending = status === 'pending_assignment' || (status === 'active' && !base.hasAssignment && !base.isAdmin);
+    // 8078: an external guest holds no assignment by design; their live guest participant row is the pass instead
+    // (it ends when they leave, are removed or the guest_session_days sweep parts them - the account locks again).
+    const pending = status === 'pending_assignment' || (status === 'active' && !base.hasAssignment && !base.isAdmin && !base.externalGuest);
     return { ...base, pending };
   }
 

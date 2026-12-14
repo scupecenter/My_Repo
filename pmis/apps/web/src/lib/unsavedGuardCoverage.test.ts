@@ -35,7 +35,9 @@ const EXCLUDED: Record<string, string> = {
   'pages/settings/FileSourcesSettings.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
   'pages/settings/RecycleBin.tsx': 'row selector for a FormDialog',
   'pages/settings/FinanceReadersPanel.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
+  'pages/settings/SettingsRegistry.tsx': 'the edit state is typed into a FormDialog, which guards its own typed input; the search and scope fields are view state',
   'pages/settings/ScopedSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input; nothing else is drafted on the page (the scope tab and owner field are view state)',
+  'components/PmoExportDialog.tsx': 'the draft lives inside a FormDialog, which guards its own typed input; closing discards it',
 };
 const DRAFT = /const \[(draft|form|dirty|edit|editing)[A-Za-z]*, set/;
 const GUARDED = /unsavedGuard|useReportDirty/;

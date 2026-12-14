@@ -80,3 +80,12 @@ reads the sealed CI secrets `CONNECT_KEYSTORE_BASE64`,
 without them it produces the debug-signed test APK/AAB, and the iOS
 workflow produces the unsigned IPA. Both files are distributed only as
 downloadable files from the system's own App Marketplace.
+
+Safe performance inside the mobile app is contracted in `src/perf.ts`
+(settings, request coordinator, debounce, fixed skeleton geometry,
+image-variant/lazy policy, connection classification, warn-first timing
+budget, slow-network simulation) and wired into the Capacitor surfaces
+through `apps/web/src/lib/mobilePerf.ts`; see
+`docs/spec/connect-mobile-performance.md`. There is no general cache, no
+optimistic update and no streaming: identical concurrent work shares one
+in-flight request and is forgotten when it settles.

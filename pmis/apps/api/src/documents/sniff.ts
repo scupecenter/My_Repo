@@ -7,7 +7,7 @@ import { unzipSync } from 'fflate';
 export type RejectReason = 'empty' | 'executable' | 'archive' | 'macro' | 'script' | 'html' | 'unknown_type' | 'format_not_allowed' | 'too_many_files';
 
 export interface Sniffed {
-  /** Canonical lower-case extension: pdf, jpg, png, heic, gif, webp, tiff, xlsx, docx, pptx, eml, msg, svg, webm, mp4, mov. */
+  /** Canonical lower-case extension: pdf, jpg, png, heic, gif, webp, tiff, xlsx, docx, pptx, eml, msg, svg, txt, webm, mp4, mov. */
   ext: string;
   mime: string;
   image: boolean;
@@ -30,6 +30,7 @@ const MIME: Record<string, string> = {
   eml: 'message/rfc822',
   msg: 'application/vnd.ms-outlook',
   svg: 'image/svg+xml',
+  txt: 'text/plain',
   webm: 'video/webm',
   mp4: 'video/mp4',
   mov: 'video/quicktime',
@@ -93,9 +94,24 @@ function sniffZip(data: Buffer): SniffResult {
   return no('archive', 'Archives are not accepted.');
 }
 
+/** Whole-file UTF-8 validation with a fatal decoder: malformed or overlong sequences are not text (byte scanning is not enough). */
+function isValidUtf8(data: Buffer): boolean {
+  const dec = new TextDecoder('utf-8', { fatal: true });
+  try {
+    for (let off = 0; off < data.length; off += 1048576) {
+      dec.decode(data.subarray(off, Math.min(off + 1048576, data.length)), { stream: true });
+    }
+    dec.decode();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function sniffText(data: Buffer): SniffResult {
   const head = data.subarray(0, 64 * 1024);
   if (head.includes(0)) return no('unknown_type', 'The file type is not recognised.');
+  if (!isValidUtf8(data)) return no('unknown_type', 'The file type is not recognised.');
   const text = head.toString('utf8');
   const trimmed = (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text).trimStart();
   const lower = trimmed.slice(0, 2000).toLowerCase();
@@ -109,7 +125,9 @@ function sniffText(data: Buffer): SniffResult {
   }
   const headerLines = trimmed.split(/\r?\n/).slice(0, 40).filter((l) => /^(received|from|to|cc|bcc|subject|date|message-id|mime-version|return-path|delivered-to|content-type|x-[\w-]+|reply-to|in-reply-to|references):/i.test(l));
   if (headerLines.length >= 2 && /^(received|from|to|subject|date|message-id|mime-version|return-path|delivered-to|x-[\w-]+):/i.test(trimmed)) return ok('eml');
-  return no('unknown_type', 'The file type is not recognised.');
+  // NUL-free valid UTF-8 that is not svg, html or eml is plain text (txt; csv content lands here too). Served as an
+  // attachment with nosniff, so it has no execution path.
+  return ok('txt');
 }
 
 export function sniff(data: Buffer, fileName = ''): SniffResult {
