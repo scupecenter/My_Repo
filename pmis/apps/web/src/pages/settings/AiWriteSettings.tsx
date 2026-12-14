@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAiWriteState, useSetAiWrite, useSetAiWriteKey, WRITE_SCOPES, type AiWriteConfig, type AiWriteScope } from '@/api/ai';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Settings > AI > Write (migration 2020). Everything is off by default and approval is required for every scope. Admin only
@@ -27,6 +28,7 @@ export function AiWriteSettings() {
   const ok = cfg.per_user_daily_writes >= 1 && cfg.per_user_daily_writes <= 500 && cfg.global_daily_writes >= 1 && cfg.global_daily_writes <= 50000;
   return (
     <div className="card space-y-3 p-3" data-testid="aiwset">
+      <UnsavedGuard scope="settings" dirty={dirty} label={t('ui.guard_settings')} />
       <h3 className="font-medium">{t('aiwrite.set_title')}</h3>
       <p className="text-sm text-mute">{t('aiwrite.set_note')}</p>
       {cur.access !== 'read_write' && <p className="text-sm" data-testid="aiwset-mode">{t('aiwrite.set_mode')}</p>}
