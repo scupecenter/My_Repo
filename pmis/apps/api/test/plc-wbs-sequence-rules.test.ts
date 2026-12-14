@@ -18,6 +18,7 @@ import {
   plcSequenceEarliestStart,
   plcWbsRollup,
   reopenPlcTask,
+  resolvePlcTaskContext,
   validatePlcSequenceGraph,
   type PlcSequenceLink,
   type PlcSequenceNode,
@@ -174,5 +175,41 @@ describe('plc workflow', () => {
     })).toThrow(/ownerless|no exit/);
     expect(() => assertPlcWorkflowAutomation({ action: 'approve_gate', audited: true }))
       .toThrow(/allowlist/);
+  });
+});
+
+describe('plc task origin context (PLC-031)', () => {
+  const projectId = '11111111-1111-4111-8111-111111111111';
+  const pkgId = '22222222-2222-4222-8222-222222222222';
+  it('inherits project/stage/package from a gate-condition origin', () => {
+    const ctx = resolvePlcTaskContext({
+      projectId, copyStageCodes: ['design', 'execution'],
+      origin: {
+        kind: 'gate_condition', originId: 'cond-1', projectId,
+        stageCode: 'execution', wbsPackageId: pkgId, wbsPackageProjectId: projectId,
+      },
+    });
+    expect(ctx).toMatchObject({
+      projectId, stageCode: 'execution', wbsPackageId: pkgId,
+      inherited: ['project', 'stage', 'wbs_package'],
+    });
+  });
+  it('refuses a cross-project origin and a disagreeing explicit stage', () => {
+    expect(() => resolvePlcTaskContext({
+      projectId, copyStageCodes: ['design'],
+      origin: {
+        kind: 'stage', originId: 'design',
+        projectId: '33333333-3333-4333-8333-333333333333',
+        stageCode: 'design', wbsPackageId: null, wbsPackageProjectId: null,
+      },
+    })).toThrow(/another project/);
+    expect(() => resolvePlcTaskContext({
+      projectId, copyStageCodes: ['design', 'execution'],
+      origin: {
+        kind: 'milestone', originId: 'm1', projectId, stageCode: 'design',
+        wbsPackageId: null, wbsPackageProjectId: null,
+      },
+      explicitStageCode: 'execution',
+    })).toThrow(/disagrees with origin stage/);
   });
 });

@@ -2,7 +2,7 @@
  * Project Life Cycle (PLC) WBS / task / Sequence / Workflow rules —
  * carrier #3873.
  *
- * Item-specific rule code for PLC-029, PLC-030, PLC-032..PLC-040,
+ * Item-specific rule code for PLC-029..PLC-040,
  * which had no specific pushed code of their own. #3873 owns WBS,
  * dependencies and Workflow linking; PLC (#3916) owns the stage and
  * the project life-cycle copy, and the assignment contract in
@@ -92,6 +92,76 @@ export function assertPlcWbsBaselineChange(input: {
   if (input.baselineFrozen && !input.changeApproved) {
     fail('changing a frozen WBS baseline is an approved change (PLC-030)');
   }
+}
+
+/* PLC-031: a task starts from one origin and inherits its context.
+ * The origin (stage, WBS package, template, milestone or gate
+ * condition) belongs to one project; the inherited project / stage /
+ * package context is server-checked, a cross-project origin or
+ * package is refused, and an explicit override that disagrees with
+ * the origin stops the save naming both values — context is never
+ * moved silently and no second task editor is created. */
+export type PlcTaskOriginKind =
+  | 'stage' | 'wbs_package' | 'template' | 'milestone' | 'gate_condition';
+export interface PlcTaskOrigin {
+  kind: PlcTaskOriginKind;
+  originId: string;
+  /** Project that owns the origin, read server-side. */
+  projectId: string;
+  stageCode: string;
+  wbsPackageId: string | null;
+  /** Project that owns the WBS package, read server-side. */
+  wbsPackageProjectId: string | null;
+}
+export interface PlcTaskContext {
+  projectId: string;
+  stageCode: string;
+  wbsPackageId: string | null;
+  originKind: PlcTaskOriginKind;
+  originId: string;
+  inherited: ('project' | 'stage' | 'wbs_package')[];
+}
+export function resolvePlcTaskContext(input: {
+  projectId: string;
+  copyStageCodes: string[];
+  origin: PlcTaskOrigin;
+  /** Explicit values the caller typed; disagreement stops the save. */
+  explicitStageCode?: string | null;
+  explicitWbsPackageId?: string | null;
+}): PlcTaskContext {
+  const o = input.origin;
+  req(input.projectId, 'task project');
+  req(o.originId, 'task origin');
+  if (!['stage', 'wbs_package', 'template', 'milestone', 'gate_condition'].includes(o.kind)) {
+    fail('a task starts from a stage, WBS package, template, milestone or gate condition (PLC-031)');
+  }
+  if (o.projectId !== input.projectId) {
+    fail('task origin belongs to another project; cross-project binding is refused (PLC-031)');
+  }
+  req(o.stageCode, 'task origin stage');
+  if (!input.copyStageCodes.includes(o.stageCode)) {
+    fail(`stage ${o.stageCode} is not a stage of this project copy (PLC-031)`);
+  }
+  if (o.kind === 'wbs_package' && !o.wbsPackageId) {
+    fail('a task started from a WBS package names that package (PLC-031)');
+  }
+  if (o.wbsPackageId && o.wbsPackageProjectId !== input.projectId) {
+    fail('WBS package belongs to another project; cross-project binding is refused (PLC-031)');
+  }
+  if (input.explicitStageCode && input.explicitStageCode !== o.stageCode) {
+    fail(`explicit stage ${input.explicitStageCode} disagrees with origin stage ${o.stageCode}; conflict stops the save (PLC-031)`);
+  }
+  if (input.explicitWbsPackageId && o.wbsPackageId
+      && input.explicitWbsPackageId !== o.wbsPackageId) {
+    fail(`explicit WBS package ${input.explicitWbsPackageId} disagrees with origin package ${o.wbsPackageId}; conflict stops the save (PLC-031)`);
+  }
+  const wbsPackageId = o.wbsPackageId ?? input.explicitWbsPackageId ?? null;
+  const inherited: PlcTaskContext['inherited'] = ['project', 'stage'];
+  if (o.wbsPackageId) inherited.push('wbs_package');
+  return {
+    projectId: input.projectId, stageCode: o.stageCode, wbsPackageId,
+    originKind: o.kind, originId: o.originId, inherited,
+  };
 }
 
 /* PLC-032: a task is fully defined; blocking is owned and dated. */

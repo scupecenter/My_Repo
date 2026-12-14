@@ -1250,6 +1250,64 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {description: Rate limited.}
+  /pmo-wbs/{site_id}/plc/task-context-preview:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsPlcTaskContextPreview
+      summary: Preview the PLC context a task inherits from its origin (PLC-031, computes only)
+      description: |
+        PLC-031 on carrier #3873. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's
+        regions (the permission-filtered site tree read runs first). Resolves the project/stage/WBS-package context inherited from the task
+        origin (stage, WBS package, template, milestone or gate condition); a cross-project origin or package is refused and an explicit
+        stage/package that disagrees with the origin stops the save naming both values. Writes nothing. Rate limited per user
+        (429 `rate_limited`). No new permission key.
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PlcTaskContextPreviewRequest'}
+      responses:
+        '200':
+          description: The inherited context.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlcTaskContextPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
+  /pmo-wbs/{site_id}/plc/sequence-preview:
+    post:
+      tags: [dashboard]
+      operationId: pmoWbsPlcSequencePreview
+      summary: Preview a PLC Sequence with critical path and float (PLC-034/035/036, computes only)
+      description: |
+        PLC-034/035/036 on carrier #3873. 404 while the interface feature `pmo_wbs` is off (the permission-filtered site tree read runs
+        first). Validates FS/SS/FF/SF links with lag/lead, the work calendar and timezone, date constraints and per-node stage attribution
+        across stages; cycles are refused and isolated, unreachable and ownerless nodes are reported before approval/publishing. Returns
+        the critical path with total float and the stated critical reason. Writes nothing: the plan is written only through the existing
+        dependency save. Rate limited per user (429 `rate_limited`). No new permission key.
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PlcSequencePreviewRequest'}
+      responses:
+        '200':
+          description: The publishability report and critical path.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlcSequencePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {description: Rate limited.}
   /entity-kinds:
     get:
       tags: [settings]
@@ -45031,6 +45089,130 @@ components:
               critical: { type: boolean }
         critical_path: { type: array, items: { type: string } }
         critical_path_cur: { type: array, items: { type: string } }
+    PlcTaskContextPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [project_id, copy_stage_codes, origin]
+      properties:
+        project_id: {type: string, format: uuid}
+        copy_stage_codes: {type: array, items: {type: string}, minItems: 1, maxItems: 64}
+        origin:
+          type: object
+          additionalProperties: false
+          required: [kind, origin_id, project_id, stage_code]
+          properties:
+            kind: {type: string, enum: [stage, wbs_package, template, milestone, gate_condition]}
+            origin_id: {type: string}
+            project_id: {type: string, format: uuid}
+            stage_code: {type: string}
+            wbs_package_id: {type: [string, 'null'], format: uuid}
+            wbs_package_project_id: {type: [string, 'null'], format: uuid}
+        explicit_stage_code: {type: [string, 'null']}
+        explicit_wbs_package_id: {type: [string, 'null'], format: uuid}
+    PlcTaskContextPreview:
+      type: object
+      additionalProperties: false
+      required: [context, writes]
+      properties:
+        context:
+          type: object
+          additionalProperties: false
+          required: [projectId, stageCode, wbsPackageId, originKind, originId, inherited]
+          properties:
+            projectId: {type: string, format: uuid}
+            stageCode: {type: string}
+            wbsPackageId: {type: [string, 'null'], format: uuid}
+            originKind: {type: string, enum: [stage, wbs_package, template, milestone, gate_condition]}
+            originId: {type: string}
+            inherited: {type: array, items: {type: string, enum: [project, stage, wbs_package]}}
+        writes: {type: boolean, enum: [false]}
+    PlcSequencePreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [nodes, links, calendar]
+      properties:
+        nodes:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, stage_code, duration_days, owner_id]
+            properties:
+              id: {type: string}
+              stage_code: {type: string}
+              duration_days: {type: number, minimum: 0, maximum: 3650}
+              owner_id: {type: string}
+        links:
+          type: array
+          maxItems: 2000
+          items:
+            type: object
+            additionalProperties: false
+            required: [from_id, to_id, type, lag_days]
+            properties:
+              from_id: {type: string}
+              to_id: {type: string}
+              type: {type: string, enum: [FS, SS, FF, SF]}
+              lag_days: {type: number, minimum: -365, maximum: 365}
+        calendar:
+          type: object
+          additionalProperties: false
+          required: [timezone, working_weekdays, holidays]
+          properties:
+            timezone: {type: string}
+            working_weekdays: {type: array, items: {type: integer, minimum: 0, maximum: 6}, minItems: 1, maxItems: 7}
+            holidays: {type: array, items: {type: string, format: date}, maxItems: 366}
+        date_constraints:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [node_id, kind, date]
+            properties:
+              node_id: {type: string}
+              kind: {type: string, enum: [not_before, not_after]}
+              date: {type: string}
+    PlcSequencePreview:
+      type: object
+      additionalProperties: false
+      required: [publishable, report, critical_path, calendar, writes]
+      properties:
+        publishable: {type: boolean, enum: [true]}
+        report:
+          type: object
+          additionalProperties: false
+          required: [isolated, unreachable, ownerlessTransitions]
+          properties:
+            isolated: {type: array, items: {type: string}}
+            unreachable: {type: array, items: {type: string}}
+            ownerlessTransitions: {type: array, items: {type: string}}
+        critical_path:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, earliestStart, earliestFinish, latestStart, latestFinish, totalFloat, critical, criticalReason]
+            properties:
+              id: {type: string}
+              earliestStart: {type: number}
+              earliestFinish: {type: number}
+              latestStart: {type: number}
+              latestFinish: {type: number}
+              totalFloat: {type: number}
+              critical: {type: boolean}
+              criticalReason: {type: [string, 'null']}
+        calendar:
+          type: object
+          additionalProperties: false
+          required: [timezone, workingWeekdays, holidays]
+          properties:
+            timezone: {type: string}
+            workingWeekdays: {type: array, items: {type: integer}}
+            holidays: {type: array, items: {type: string}}
+        writes: {type: boolean, enum: [false]}
     PmoWbsLevelRequest:
       type: object
       description: '0.15.9648 (PMO-06): the level input: a baseline version (or the approved one in force) and the horizon in weeks.'

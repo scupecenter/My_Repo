@@ -10,6 +10,10 @@ import { RateLimiter } from '../auth/rate-limiter';
 import { levelWbsSchedule, type LevelWbsNode } from './pmo-wbs-levelling';
 import { analyseWbs, wbsDependencyCycle, type WbsGraphEdge, type WbsGraphNode } from './pmo-wbs-graph';
 import { DEFAULT_WBS_STRUCTURES_SETTINGS, wbsStructuresSettingsErrors } from './pmo-wbs-structures';
+import {
+  assertPlcSequenceLink, assertPlcSequencePublishable, plcCriticalPath,
+  resolvePlcTaskContext, validatePlcSequenceGraph,
+} from './plc-wbs-sequence-rules';
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const nodeSchema = z.object({
@@ -41,6 +45,45 @@ const simulateSchema = z.object({
 const levelSchema = z.object({
   baseline_version_id: uuidSchema.nullable().optional(),
   horizon_weeks: z.number().int().min(1).max(26).optional(),
+}).strict();
+// PLC-031/034/035/036 previews: compute only, never write the plan.
+const plcTaskContextSchema = z.object({
+  project_id: uuidSchema,
+  copy_stage_codes: z.array(z.string().trim().min(1).max(80)).min(1).max(64),
+  origin: z.object({
+    kind: z.enum(['stage', 'wbs_package', 'template', 'milestone', 'gate_condition']),
+    origin_id: z.string().trim().min(1).max(200),
+    project_id: uuidSchema,
+    stage_code: z.string().trim().min(1).max(80),
+    wbs_package_id: uuidSchema.nullable().optional(),
+    wbs_package_project_id: uuidSchema.nullable().optional(),
+  }).strict(),
+  explicit_stage_code: z.string().trim().min(1).max(80).nullable().optional(),
+  explicit_wbs_package_id: uuidSchema.nullable().optional(),
+}).strict();
+const plcSequencePreviewSchema = z.object({
+  nodes: z.array(z.object({
+    id: z.string().trim().min(1).max(200),
+    stage_code: z.string().trim().min(1).max(80),
+    duration_days: z.number().min(0).max(3650),
+    owner_id: z.string().trim().min(1).max(200),
+  }).strict()).min(1).max(500),
+  links: z.array(z.object({
+    from_id: z.string().trim().min(1).max(200),
+    to_id: z.string().trim().min(1).max(200),
+    type: z.enum(['FS', 'SS', 'FF', 'SF']),
+    lag_days: z.number().min(-365).max(365),
+  }).strict()).max(2000),
+  calendar: z.object({
+    timezone: z.string().trim().min(1).max(80),
+    working_weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+    holidays: z.array(dateSchema).max(366),
+  }).strict(),
+  date_constraints: z.array(z.object({
+    node_id: z.string().trim().min(1).max(200),
+    kind: z.enum(['not_before', 'not_after']),
+    date: z.string().trim().min(1).max(40),
+  }).strict()).max(500).optional(),
 }).strict();
 
 /**
@@ -122,6 +165,73 @@ export class PmoWbsService {
     if (!preview.levelling_enabled) return preview;
     const moves = levelWbsSchedule(preview, preview.max_moves ?? 20);
     return { ...preview, moves, levelled: true };
+  }
+
+  /**
+   * PLC-031: preview the context a task inherits from its origin
+   * (stage/package/template/milestone/gate condition). The site tree
+   * read runs first, so the pmo_wbs switch and the caller's regions
+   * decide before any preview; nothing is written.
+   */
+  async plcTaskContextPreview(auth: AuthContext, site: string, body: unknown): Promise<unknown> {
+    await this.limit(auth);
+    const b = parse(plcTaskContextSchema, body ?? {});
+    await this.tree(site);
+    try {
+      const ctx = resolvePlcTaskContext({
+        projectId: b.project_id,
+        copyStageCodes: b.copy_stage_codes,
+        origin: {
+          kind: b.origin.kind, originId: b.origin.origin_id,
+          projectId: b.origin.project_id, stageCode: b.origin.stage_code,
+          wbsPackageId: b.origin.wbs_package_id ?? null,
+          wbsPackageProjectId: b.origin.wbs_package_project_id ?? null,
+        },
+        explicitStageCode: b.explicit_stage_code ?? null,
+        explicitWbsPackageId: b.explicit_wbs_package_id ?? null,
+      });
+      return { context: ctx, writes: false };
+    } catch (e) {
+      throw problems.validation([{ path: '/origin', code: 'plc_task_context', message: (e as Error).message }]);
+    }
+  }
+
+  /**
+   * PLC-034/035/036: preview a Sequence (FS/SS/FF/SF + lag/lead,
+   * work calendar + timezone, date constraints, stage attribution
+   * across stages), refusing cycles and reporting isolated,
+   * unreachable and ownerless nodes before approval/publishing, with
+   * the critical path and float. Preview only: the plan is written
+   * through the existing dependency save, never here.
+   */
+  async plcSequencePreview(auth: AuthContext, site: string, body: unknown): Promise<unknown> {
+    await this.limit(auth);
+    const b = parse(plcSequencePreviewSchema, body ?? {});
+    await this.tree(site);
+    const nodes = b.nodes.map((n) => ({
+      id: n.id, stageCode: n.stage_code, durationDays: n.duration_days, ownerId: n.owner_id,
+    }));
+    const links = b.links.map((l) => ({
+      fromId: l.from_id, toId: l.to_id, type: l.type, lagDays: l.lag_days,
+    }));
+    const calendar = {
+      timezone: b.calendar.timezone, workingWeekdays: b.calendar.working_weekdays,
+      holidays: b.calendar.holidays,
+    };
+    const constraints = (b.date_constraints ?? []).map((c) => ({
+      nodeId: c.node_id, kind: c.kind, date: c.date,
+    }));
+    try {
+      for (const link of links) assertPlcSequenceLink(link, nodes, calendar, constraints);
+      const report = validatePlcSequenceGraph(nodes, links);
+      assertPlcSequencePublishable(nodes, links);
+      return {
+        publishable: true, report, critical_path: plcCriticalPath(nodes, links),
+        calendar, writes: false,
+      };
+    } catch (e) {
+      throw problems.validation([{ path: '/links', code: 'plc_sequence', message: (e as Error).message }]);
+    }
   }
 
   // --- WBS structures (9921): dictionary, coding, OBS/CBS/RBS/RACI, control accounts ---

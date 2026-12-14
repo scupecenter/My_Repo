@@ -59,6 +59,19 @@ export class PmoWbsController {
     return this.svc.level(auth, site, body);
   }
 
+  // PLC-031/034/035/036 previews (compute only; the plan is never written here).
+  @Post('plc/task-context-preview')
+  @HttpCode(200)
+  plcTaskContextPreview(@Auth() auth: AuthContext, @Param('site', new ParseUUIDPipe()) site: string, @Body() body: unknown) {
+    return this.svc.plcTaskContextPreview(auth, site, body);
+  }
+
+  @Post('plc/sequence-preview')
+  @HttpCode(200)
+  plcSequencePreview(@Auth() auth: AuthContext, @Param('site', new ParseUUIDPipe()) site: string, @Body() body: unknown) {
+    return this.svc.plcSequencePreview(auth, site, body);
+  }
+
   // --- WBS structures (9921) ---
   @Get('structures/settings')
   structuresSettings(@Param('site', new ParseUUIDPipe()) _site: string) { void _site; return this.svc.structuresSettings(); }
