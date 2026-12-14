@@ -42,7 +42,7 @@ CurveSource.tsx, DailyPlanSettings.tsx, DashboardSettings.tsx, DataQuality.tsx,
 DeriveRules.tsx, DisplaySettings.tsx, DocumentMarksSettings.tsx, EmailIn.tsx,
 FieldFormsSettings.tsx, FileLimitsSettings.tsx, FlowSettings.tsx, ForecastMethod.tsx,
 ForecastWindow.tsx, GecolOrderWarnings.tsx, GoalsSettings.tsx, GuestAccess.tsx,
-HealthBands.tsx, Identity.tsx, Imports.tsx, InterfaceSettings.tsx, KanbanWip.tsx,
+HealthBands.tsx, Identity.tsx, Imports.tsx, InterfaceSettings.tsx, KanbanWip.tsx, KnowledgeBaseSettings.tsx,
 LinkFills.tsx, LoginPage.tsx, MailKinds.tsx, MailPolicy.tsx, MediaGeoSettings.tsx,
 MediaSettings.tsx, MeetingCarrySettings.tsx, NewDeviceCode.tsx, Notifications.tsx,
 OpsLimits.tsx, PartyTypeMap.tsx, Passkeys.tsx, PmSchedulesSettings.tsx,
@@ -53,9 +53,9 @@ SystemValues.tsx, TaskSourceRules.tsx, TeamScopeMatch.tsx, TrainingMode.tsx,
 ViewLog.tsx, WarrantyDefaultMonths.tsx, WeatherSettings.tsx, WikiPagesSettings.tsx,
 AiSettings.tsx, ApprovalLimits.tsx, CompanyScoreSettings.tsx, ConnectMobileSettings.tsx, DashDefaultFilterSettings.tsx, DashEmptyStateSettings.tsx, DashNumberFormatSettings.tsx, DataHubSettings.tsx, DuplicateRows.tsx, FieldPwaSettings.tsx, FinanceHubSettings.tsx, MapSettings.tsx, MaskedFields.tsx, MultiProjectSettings.tsx, PmoAdvancedSettings.tsx, PmoAllocationSettings.tsx, PmoExportSettings.tsx, PmoMetricsSettings.tsx, PmoReportsSettings.tsx, PmoType.tsx, PortfolioSettings.tsx, RagThresholds.tsx, RegistryKeyCards.tsx, Retention.tsx, StructurePolicyCard.tsx, ChannelsSettings.tsx, ConnectAdvancedSettings.tsx, ConnectAskSettings.tsx, ConnectChannelThreadsSettings.tsx, ConnectDraftsSettings.tsx, ConnectExternalSettings.tsx, ConnectLinkPreviewsSettings.tsx, ConnectPinsSettings.tsx, ConnectPresenceSettings.tsx, ConnectSearchSettings.tsx, MeetingsSettings.tsx, MessagingSettings.tsx, ReactionsSettings.tsx, StageGatesSettings.tsx, AskSettings.tsx, ReportCalendarPanel.tsx.
 
-### Registered without onSave — dirty-only (2)
+### Registered without onSave — dirty-only (3)
 
-ExpiryRadar.tsx, WarehouseLots.tsx — each saves through its own dialog or button,
+AiWriteSettings.tsx, ExpiryRadar.tsx, WarehouseLots.tsx — each saves through its own dialog or button,
 never through the guard. The Settings save bar shows them as "cannot be saved from
 here" instead of skipping them silently.
 
@@ -94,3 +94,11 @@ Label undo: ticking or unticking a label in `LabelPicker` toasts what happened w
 - The save bar (`SettingsSaveBar`) lists every dirty Settings page and saves through each page's own `onSave`. The two dirty-only pages above (ExpiryRadar, WarehouseLots) are shown as "cannot be saved from here". The Security tab keeps its own controls and never gets the bar.
 - Every Settings page's Save button carries `data-sui-save`, hidden while the save bar is on screen (CSS rule in `styles/settingsUi.css`).
 - The star toggle (`settings-star`) on every section stores the starred sections in the person's server draft `form.viewpref.settings-stars` (max 12).
+
+- `ApiPerfSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
+
+- `ClientErrorSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
+
+- `SystemHealth.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
+
+- `SettingsCoverage.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
