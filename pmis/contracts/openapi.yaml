@@ -25188,8 +25188,8 @@ paths:
         schema:
           type: string
           enum:
-          - true
-          - false
+          - 'true'
+          - 'false'
       - name: $format
         in: query
         required: !!bool 'false'
@@ -48359,7 +48359,7 @@ paths:
         schema:
           type: string
           enum:
-          - true
+          - 'true'
         description: Only the items at or under their level.
       responses:
         '200':
