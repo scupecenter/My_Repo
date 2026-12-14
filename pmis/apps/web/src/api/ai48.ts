@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-interface Ai48Field { name: string; label_en: string; label_ar: string; type: string; options?: string[] }
-interface Ai48Op { op: string; item: string; write: boolean; fields: Ai48Field[] }
+export interface Ai48Field { name: string; label_en: string; label_ar: string; type: string; options?: string[] }
+export interface Ai48Op { op: string; item: string; write: boolean; fields: Ai48Field[] }
 export interface Ai48Record {
   id: string; item_code: string; kind: string; owner_id: string; status: string; title: string;
   payload: Record<string, unknown>; links: Array<Record<string, unknown>>; version: number;
@@ -17,7 +17,7 @@ export interface Ai48SurfaceData {
 }
 
 export function ai48Client(group: string) {
-  const base = group === 'governance52' ? '/ai/governance' : group === 'qal22' ? '/ai/qal' : `/ai/design48/${group}`;
+  const base = group === 'governance52' ? '/ai/governance' : group === 'qal22' ? '/ai/qal' : group === 'wbs21' ? '/pmo/wbs21' : `/ai/design48/${group}`;
   const key = ['ai48', group];
   return {
     useSurface: () => useQuery({ queryKey: [...key, 'surface'], queryFn: () => api.get<Ai48SurfaceData>(`${base}/surface`) }),
