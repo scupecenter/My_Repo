@@ -67,3 +67,50 @@ export function useAckClientErrorAlert() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ['client-error-alerts'] }),
   });
 }
+
+export interface ApiPerfSettings {
+  enabled: boolean; sample_rate_percent: number; retention_days: number;
+  flush_interval_seconds: number; max_buffer_samples: number; config_refresh_seconds: number;
+  budget_mode: 'warn' | 'enforce'; budget_max_queries: number; budget_max_db_ms: number;
+  budget_max_total_ms: number; nplus1_enabled: boolean; nplus1_threshold: number;
+  alerts_enabled: boolean; alert_window_minutes: number; alert_min_occurrences: number;
+  alert_channels: string[]; regression_enabled: boolean; regression_recent_minutes: number;
+  regression_baseline_hours: number; regression_min_samples: number;
+  regression_ratio_percent: number; regression_min_delta_ms: number;
+  regression_cooldown_minutes: number; excluded_routes: string[];
+  can_edit: boolean; badge_en: string; badge_ar: string;
+}
+export interface ApiPerfRoute {
+  method: string; route: string; samples: number; p50_ms: number; p95_ms: number; p99_ms: number;
+  db_p95_ms: number; app_p95_ms: number; avg_queries: number; max_queries: number;
+  nplus1_requests: number; budget_breaches: number;
+}
+export interface ApiPerfAlert {
+  id: string; created_at: string; kind: string; method: string; route: string;
+  fingerprint: string | null; occurrences: number; window_minutes: number;
+  notified: boolean; status: string;
+}
+export interface ApiPerfSummary { settings: ApiPerfSettings; window_hours: number; routes: ApiPerfRoute[]; alerts: ApiPerfAlert[] }
+
+/** API performance measurement (9612): settings, per-route percentiles and aggregated alerts. */
+export const useApiPerf = (windowHours = 24) =>
+  useQuery({ queryKey: ['api-perf', windowHours], retry: false, queryFn: () => api.get<ApiPerfSummary>('/settings/api-perf', { query: { window_hours: windowHours } }) });
+export function useSaveApiPerf() {
+  const qc = useQueryClient();
+  return useMutation({
+    // The door rejects unknown keys, so the read-only badge/can_edit fields never go back.
+    mutationFn: (body: ApiPerfSettings & { reason: string }) => {
+      const { can_edit: _canEdit, badge_en: _badgeEn, badge_ar: _badgeAr, ...settings } = body;
+      return api.put<ApiPerfSettings>('/settings/api-perf', { body: settings });
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['api-perf'] }),
+  });
+}
+export function useAckApiPerfAlert() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; reason: string }) =>
+      api.post<ApiPerfSummary>(`/settings/api-perf/alerts/${v.id}/ack`, { body: { reason: v.reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['api-perf'] }),
+  });
+}

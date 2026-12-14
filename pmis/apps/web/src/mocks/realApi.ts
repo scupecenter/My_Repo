@@ -1234,6 +1234,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/health-checks'],
   ['get', '/settings/client-errors/alerts'],
   ['post', '/settings/client-errors/alerts/:x/ack'],
+  ['get', '/settings/api-perf'],
+  ['put', '/settings/api-perf'],
+  ['post', '/settings/api-perf/alerts/:x/ack'],
   ['post', '/settings/coverage/backend-doors'],
 ] as const;
 

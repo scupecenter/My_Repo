@@ -798,7 +798,50 @@ const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, com
 const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
+
+// API performance measurement (9612): settings, per-route percentiles and one open N+1 alert.
+const apiPerfState = {
+  settings: {
+    enabled: true, sample_rate_percent: 10, retention_days: 30, flush_interval_seconds: 15,
+    max_buffer_samples: 5000, config_refresh_seconds: 30, budget_mode: 'warn', budget_max_queries: 50,
+    budget_max_db_ms: 1000, budget_max_total_ms: 3000, nplus1_enabled: true, nplus1_threshold: 8,
+    alerts_enabled: true, alert_window_minutes: 15, alert_min_occurrences: 3, alert_channels: ['in_app'],
+    regression_enabled: true, regression_recent_minutes: 60, regression_baseline_hours: 24,
+    regression_min_samples: 30, regression_ratio_percent: 150, regression_min_delta_ms: 100,
+    regression_cooldown_minutes: 240, excluded_routes: ['/health', '/settings/api-perf'],
+    can_edit: true, badge_en: 'On', badge_ar: 'مفعّل',
+  } as Record<string, unknown>,
+  alerts: [{
+    id: '00000000-0000-4000-8000-000000000961', created_at: '2026-12-13T20:00:00.000Z', kind: 'nplus1',
+    method: 'GET', route: '/sites', fingerprint: 'site.findMany', occurrences: 5, window_minutes: 15,
+    notified: true, status: 'open',
+  }],
+};
+const apiPerfView = () => ({
+  settings: apiPerfState.settings, window_hours: 24,
+  routes: [{ method: 'GET', route: '/sites', samples: 120, p50_ms: 80, p95_ms: 240, p99_ms: 400,
+    db_p95_ms: 150, app_p95_ms: 90, avg_queries: 6.5, max_queries: 21, nplus1_requests: 3, budget_breaches: 1 }],
+  alerts: apiPerfState.alerts,
+});
+
 export const settingsHandlers = [
+  http.get(`${B}/settings/api-perf`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(apiPerfView()); }),
+  http.put(`${B}/settings/api-perf`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    const { reason: _reason, ...settings } = b;
+    Object.assign(apiPerfState.settings, settings);
+    return HttpResponse.json(apiPerfState.settings);
+  }),
+  http.post(`${B}/settings/api-perf/alerts/:id/ack`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const a = apiPerfState.alerts.find((x) => x.id === params.id);
+    if (a) a.status = 'acknowledged';
+    return HttpResponse.json(apiPerfView());
+  }),
   http.get(`${B}/settings/coverage`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(coverageView()); }),
   http.post(`${B}/settings/coverage/backend-doors`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
