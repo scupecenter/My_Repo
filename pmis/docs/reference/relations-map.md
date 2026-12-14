@@ -412,7 +412,11 @@ tolerances, evidence, trace) with `plc22_initiation_assignments` (actual Users,
 addable roles, scope/actions, primary Sponsor and deputies),
 `plc22_steering_committees` + `plc22_steering_members` (Executive, Senior User
 and Senior Supplier interests, quorum/conflict/deputy/veto),
-`plc22_initiation_decisions` (votes, quorum result, links, follow-ups) and
+`plc22_steering_meetings` + `plc22_steering_attendance` (agenda, attendance,
+minutes as record only), `plc22_steering_votes` (live votes cast by each
+voter or limited deputy), `plc22_initiation_decisions` (pinned decision pack:
+version/fingerprint, evidence/Business Case/Charter links, live gate decision
+and live quorum-policy evaluation when named, follow-ups) and
 `plc22_initiation_ai_drafts` (source/confidence/Diff, Draft only). Approval
 creates exactly one `projects` row and syncs `project_members`; activation is
 separate. Writers/readers are the `plc22_initiation_*` definer doors; notices
