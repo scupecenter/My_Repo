@@ -81,6 +81,9 @@ DO $$ DECLARE t text; BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
     END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app', t);
+    END IF;
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
     EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);
   END LOOP;
