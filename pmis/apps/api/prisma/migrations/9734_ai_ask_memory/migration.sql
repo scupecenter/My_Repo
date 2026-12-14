@@ -311,3 +311,9 @@ VALUES ('ai_ask_memory_applied', 'workflow', NULL,
         jsonb_build_object('feature', 'ask_memory', 'setting', 'ai.config',
           'note', 'Ask sessions: short multi-turn memory for the free-form ask. ai_ask_sessions and ai_ask_turns are door tables (RLS forced, definer-only policy, no app grant); the feature switch joins ai.config off by default; retention_days of 1662 restored to ai_cfg and admin_set_ai_config; the daily ai_ask_memory sweep deletes expired sessions; both tables wiped on data reset.'),
         'Ask memory (migration 9734): short multi-turn sessions for the free-form ask (ITEM-ASK-MEMORY). Off by default.');
+
+-- Settings registry (9639 pattern): ai.reader declared once so completeness stays empty and an admin sees it in one place.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('ai.reader', 'ai', 'object', '{"max_records": 20}'::jsonb, 'admin_set_ai_reader', '/settings/ai/config', 'AI record reader per-call record cap (migration 9587). Default 20 records per call.', 'ai reader settings (9587): declared with its seed default', now(), ARRAY['global'], '{"required_keys":["max_records"]}'::jsonb, '{"control":"json","section":"ai/config","label_en":"AI reader record cap","label_ar":"حد سجلات قارئ الذكاء الاصطناعي","order":110}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/ai/config","en":"AI settings screen","ar":"شاشة إعدادات الذكاء الاصطناعي"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;

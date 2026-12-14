@@ -98,9 +98,3 @@ VALUES ('ai_reader_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'ai.reader',
           'read', jsonb_build_array('ai_reader_max_records'), 'write', jsonb_build_array('admin_set_ai_reader'), 'audit', jsonb_build_array('ai_reader_update')),
         'AI reader cap (migration 9587): seeded at 20 records per call; the multi-record path reads it on every call, so a change takes effect without a deploy.');
-
--- Settings registry (9639 pattern): ai.reader declared once so completeness stays empty and an admin sees it in one place.
-INSERT INTO public.settings_registry
-  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('ai.reader', 'ai', 'object', '{"max_records": 20}'::jsonb, 'admin_set_ai_reader', '/settings/ai/config', 'AI record reader per-call record cap (migration 9587). Default 20 records per call.', 'ai reader settings (9587): declared with its seed default', now(), ARRAY['global'], '{"required_keys":["max_records"]}'::jsonb, '{"control":"json","section":"ai/config","label_en":"AI reader record cap","label_ar":"حد سجلات قارئ الذكاء الاصطناعي","order":110}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/ai/config","en":"AI settings screen","ar":"شاشة إعدادات الذكاء الاصطناعي"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
