@@ -205,7 +205,7 @@ function AiSemanticSection({ state, enabled }: { state: AiSemanticState | null; 
   const cur = state.settings;
   const sem = draft ?? cur;
   const dirty = draft !== null && JSON.stringify(sem) !== JSON.stringify(cur);
-  const ok = sem.embedding_dim >= 384 && sem.embedding_dim <= 3072 && sem.chunk_chars >= 500 && sem.chunk_chars <= 4000 && sem.chunk_overlap >= 0 && sem.chunk_overlap <= 400 && sem.chunk_overlap < sem.chunk_chars && sem.max_candidates >= 1 && sem.max_candidates <= 100;
+  const ok = sem.embedding_dim >= 384 && sem.embedding_dim <= 3072 && sem.chunk_chars >= 500 && sem.chunk_chars <= 4000 && sem.chunk_overlap >= 0 && sem.chunk_overlap <= 400 && sem.chunk_overlap < sem.chunk_chars && sem.max_candidates >= 1 && sem.max_candidates <= 100 && (sem.min_score ?? 0) >= 0 && (sem.min_score ?? 0) <= 1;
   const save = (reason: string) => setSem.mutate({ version: state.version, settings: sem, reason }, {
     onSuccess: (r) => { toast(t('settings.audited')); setOpen(false); setDraft(null); if (r.reindex_required) toast(t('aiset.sem_reindex'), 'info'); },
   });
@@ -231,6 +231,12 @@ function AiSemanticSection({ state, enabled }: { state: AiSemanticState | null; 
         </label>
         <label className="space-y-1 text-sm" title={t('aiset.sem_candidates_tip')}><span>{t('aiset.sem_candidates')}</span>
           <input className="input" dir="ltr" type="number" min={1} max={100} data-testid="aiset-sem-candidates" value={sem.max_candidates} onChange={(e) => setDraft({ ...sem, max_candidates: Number(e.target.value) })} />
+        </label>
+        <label className="space-y-1 text-sm"><span>{t('aiset.sem_min_score')}</span>
+          <input className="input" dir="ltr" type="number" min={0} max={1} step={0.05} data-testid="aiset-sem-min-score" value={sem.min_score ?? 0} onChange={(e) => setDraft({ ...sem, min_score: Number(e.target.value) })} />
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="aiset-sem-emergency-stop" checked={!!sem.emergency_stop} onChange={(e) => setDraft({ ...sem, emergency_stop: e.target.checked })} />{t('aiset.sem_emergency_stop')}
         </label>
       </div>
       <table className="w-full text-sm" data-testid="aiset-sem-status">

@@ -63,7 +63,7 @@ ALTER TABLE ai_calls ADD CONSTRAINT ai_calls_feature_check CHECK (feature IN ('d
 -- semantic_index lines and the per-provider embeddings_model added.
 CREATE OR REPLACE FUNCTION public.ai_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000, "embeddings_model": ""}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000, "embeddings_model": ""}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false, "ask_memory": false, "semantic_index": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000, "embeddings_model": ""}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000, "embeddings_model": ""}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false, "ask_memory": false, "semantic_index": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365, "memory": {"session_ttl_hours": 24, "max_turns": 50, "max_sessions": 20, "context_turns": 10, "context_chars": 6000, "emergency_stop": false}}'::jsonb;
 BEGIN
   -- reader gate (tighten-only): a signed-in user (actor) or any signed job context; no anonymous caller reads the AI configuration.
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'ai config requires a session or a job' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -77,7 +77,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.admin_set_ai_config(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; res jsonb; known text[] := ARRAY['access','provider','providers','external_allowed','fallback','features','per_user_daily','global_daily','keep_text','redact','retention_days'];
+DECLARE cur jsonb; res jsonb; known text[] := ARRAY['access','provider','providers','external_allowed','fallback','features','per_user_daily','global_daily','keep_text','redact','retention_days','memory'];
         feats text[] := ARRAY['draft_text','summarize','nl_search','data_quality','doc_reading','ask','ask_memory','semantic_index']; prov text; p jsonb;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -117,6 +117,16 @@ BEGIN
       PERFORM public.wfe_err1(concat('/providers/', prov), 'invalid', 'A provider is {endpoint_url (http(s) URL or empty; external needs https), models (at most 20 names of 1..120 chars), default_model (empty or one of models), timeout_ms 3000..120000, embeddings_model (a model name of at most 120 chars, or empty when embeddings are not configured)}.');
     END IF;
   END LOOP;
+  IF p_body ? 'memory' AND (jsonb_typeof(p_body -> 'memory') <> 'object'
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'memory') x WHERE x NOT IN ('session_ttl_hours','max_turns','max_sessions','context_turns','context_chars','emergency_stop'))
+     OR coalesce((p_body -> 'memory' ->> 'session_ttl_hours')::int, 24) NOT BETWEEN 1 AND 720
+     OR coalesce((p_body -> 'memory' ->> 'max_turns')::int, 50) NOT BETWEEN 1 AND 50
+     OR coalesce((p_body -> 'memory' ->> 'max_sessions')::int, 20) NOT BETWEEN 1 AND 100
+     OR coalesce((p_body -> 'memory' ->> 'context_turns')::int, 10) NOT BETWEEN 0 AND 50
+     OR coalesce((p_body -> 'memory' ->> 'context_chars')::int, 6000) NOT BETWEEN 0 AND 60000
+     OR coalesce(jsonb_typeof(p_body -> 'memory' -> 'emergency_stop'), 'boolean') <> 'boolean') THEN
+    PERFORM public.wfe_err1('/memory', 'invalid', 'Memory settings are {session_ttl_hours 1..720, max_turns 1..50, max_sessions 1..100, context_turns 0..50, context_chars 0..60000, emergency_stop boolean}.');
+  END IF;
   -- The dependencies (refuse, never a silent cascade): ask_memory needs ask; semantic_index serves ask and nl_search and needs at least one of them, in the same save.
   IF coalesce((p_body -> 'features' ->> 'ask_memory')::boolean, false) AND NOT coalesce((p_body -> 'features' ->> 'ask')::boolean, false) THEN
     PERFORM public.wfe_err1('/features/ask_memory', 'invalid', 'Ask memory needs the ask feature: switch ask on with it, or switch ask_memory off.');
@@ -129,7 +139,7 @@ BEGIN
   PERFORM 1 FROM public.settings WHERE key = 'ai.config' FOR UPDATE;
   cur := public.ai_cfg();
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('ai.config') THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  IF cur = p_body THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This is already the AI configuration.')); END IF;
+  IF (cur - 'memory') = (p_body - 'memory') AND (NOT (p_body ? 'memory') OR (cur -> 'memory') = (p_body -> 'memory')) THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This is already the AI configuration.')); END IF;
   UPDATE public.settings SET value = p_body, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'ai.config';
   res := public.ai_state();
   PERFORM public.log_audit_write('ai_config_update', 'setting', 'ai.config', cur, public.ai_cfg(), btrim(p_reason));
@@ -138,7 +148,7 @@ END $$;
 
 -- ai.semantic: the per-source doors and the chunking knobs (9587 guarded-setting pattern).
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('ai.semantic', '{"sources": {"documents": false, "messages": false, "mail": false, "calendar": false, "dashboards": false}, "embedding_dim": 1536, "chunk_chars": 1200, "chunk_overlap": 120, "max_candidates": 20}'::jsonb,
+VALUES ('ai.semantic', '{"sources": {"documents": false, "messages": false, "mail": false, "calendar": false, "dashboards": false}, "embedding_dim": 1536, "chunk_chars": 1200, "chunk_overlap": 120, "max_candidates": 20, "min_score": 0, "emergency_stop": false}'::jsonb,
         'AI semantic index (9735): the per-source ingestion doors (each off on its own) and the chunking knobs. Changed only through admin_set_ai_semantic.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -154,7 +164,7 @@ CREATE TRIGGER b_settings_ai_semantic_delete BEFORE DELETE ON settings FOR EACH 
 
 CREATE OR REPLACE FUNCTION public.ai_semantic_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"sources": {"documents": false, "messages": false, "mail": false, "calendar": false, "dashboards": false}, "embedding_dim": 1536, "chunk_chars": 1200, "chunk_overlap": 120, "max_candidates": 20}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"sources": {"documents": false, "messages": false, "mail": false, "calendar": false, "dashboards": false}, "embedding_dim": 1536, "chunk_chars": 1200, "chunk_overlap": 120, "max_candidates": 20, "min_score": 0, "emergency_stop": false}'::jsonb;
 BEGIN
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   SELECT value INTO v FROM public.settings WHERE key = 'ai.semantic';
@@ -170,15 +180,17 @@ BEGIN
   PERFORM public.calc_require_admin('ai', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('sources','embedding_dim','chunk_chars','chunk_overlap','max_candidates'))
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('sources','embedding_dim','chunk_chars','chunk_overlap','max_candidates','min_score','emergency_stop'))
      OR jsonb_typeof(p_body -> 'sources') <> 'object' OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'sources') x WHERE x <> ALL (kinds))
      OR EXISTS (SELECT 1 FROM jsonb_each(p_body -> 'sources') e WHERE jsonb_typeof(e.value) <> 'boolean')
      OR jsonb_typeof(p_body -> 'embedding_dim') <> 'number' OR (p_body ->> 'embedding_dim')::int NOT BETWEEN 384 AND 3072
      OR jsonb_typeof(p_body -> 'chunk_chars') <> 'number' OR (p_body ->> 'chunk_chars')::int NOT BETWEEN 500 AND 4000
      OR jsonb_typeof(p_body -> 'chunk_overlap') <> 'number' OR (p_body ->> 'chunk_overlap')::int NOT BETWEEN 0 AND 400
      OR jsonb_typeof(p_body -> 'chunk_overlap')::int >= (p_body ->> 'chunk_chars')::int
-     OR jsonb_typeof(p_body -> 'max_candidates') <> 'number' OR (p_body ->> 'max_candidates')::int NOT BETWEEN 1 AND 100 THEN
-    PERFORM public.wfe_err1('/semantic', 'invalid', 'The semantic settings are {sources {documents, messages, mail, calendar, dashboards} each a boolean, embedding_dim 384..3072, chunk_chars 500..4000, chunk_overlap 0..400 below chunk_chars, max_candidates 1..100}.');
+     OR jsonb_typeof(p_body -> 'max_candidates') <> 'number' OR (p_body ->> 'max_candidates')::int NOT BETWEEN 1 AND 100
+     OR coalesce((p_body ->> 'min_score')::numeric, 0) NOT BETWEEN 0 AND 1
+     OR coalesce(jsonb_typeof(p_body -> 'emergency_stop'), 'boolean') <> 'boolean' THEN
+    PERFORM public.wfe_err1('/semantic', 'invalid', 'The semantic settings are {sources {documents, messages, mail, calendar, dashboards} each a boolean, embedding_dim 384..3072, chunk_chars 500..4000, chunk_overlap 0..400 below chunk_chars, max_candidates 1..100, min_score 0..1, emergency_stop boolean}.');
   END IF;
   PERFORM 1 FROM public.settings WHERE key = 'ai.semantic' FOR UPDATE;
   cur := public.ai_semantic_cfg();
@@ -226,6 +238,7 @@ DECLARE cfg jsonb; k int; dim int;
 BEGIN
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   IF NOT coalesce((public.ai_cfg() -> 'features' ->> 'semantic_index')::boolean, false) THEN RAISE EXCEPTION 'semantic_index is switched off' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF coalesce((public.ai_semantic_cfg() ->> 'emergency_stop')::boolean, false) THEN RAISE EXCEPTION 'semantic index is stopped by the emergency stop' USING ERRCODE = 'insufficient_privilege'; END IF;
   cfg := public.ai_semantic_cfg();
   dim := (cfg ->> 'embedding_dim')::int;
   IF vector_dims(p_query_vec) <> dim THEN RAISE EXCEPTION 'query vector dim % does not match the configured dim %', vector_dims(p_query_vec), dim USING ERRCODE = 'invalid_parameter_value'; END IF;
@@ -387,3 +400,42 @@ END $$;
 
 COMMENT ON TABLE public.ai_semantic_chunks IS '9735: the embeddings chunks of the ask semantic index (derived data; masked fields omitted and redact[] applied at ingest; ranking only - every hit is re-read through the AI reader as the caller).';
 COMMENT ON TABLE public.ai_semantic_state IS '9735: one row per source kind: the ingestion watermark, last run, status and count.';
+
+-- The embeddings call is an ai_calls row of feature semantic_index: widen ai_call_begin (9588 text) to accept it, and
+-- let a region-scoped ai view right call (9592 rule; row security still decides the data read).
+CREATE OR REPLACE FUNCTION public.ai_call_begin(p_feature text, p_provider text, p_model text, p_request_bytes integer, p_prompt text) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); c jsonb := public.ai_cfg(); keep boolean; v uuid;
+BEGIN
+  -- grant-gate: signed-in actor, feature switch and ai view right checked below; the row written is the caller's own audit row.
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF (c ->> 'access') = 'off' THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'AI is switched off.')); END IF;
+  IF p_feature IS NULL OR p_feature NOT IN ('draft_text','summarize','nl_search','data_quality','doc_reading','ask','semantic_index')
+     OR NOT coalesce((c -> 'features' ->> p_feature)::boolean, false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This AI feature is switched off.'));
+  END IF;
+  IF NOT public.app_has_permission(a, 'ai', 'view') THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'No right to use AI features.')); END IF;
+  IF p_provider IS NULL OR p_provider NOT IN ('local', 'external') THEN
+    PERFORM public.wfe_err1('/provider', 'invalid', 'The provider is local or external.');
+  END IF;
+  IF p_provider = 'external' AND NOT coalesce((c ->> 'external_allowed')::boolean, false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The external provider is locked (external_allowed is off); no data leaves the network.'));
+  END IF;
+  IF ((SELECT count(*) FROM public.ai_calls WHERE created_at >= date_trunc('day', now()) AND user_id = a) >= (c ->> 'per_user_daily')::int
+     OR (SELECT count(*) FROM public.ai_calls WHERE created_at >= date_trunc('day', now())) >= (c ->> 'global_daily')::int) THEN
+    PERFORM public.wf_err('rate_limited', jsonb_build_object('detail', 'The daily AI limit is reached.'));
+  END IF;
+  keep := coalesce((c ->> 'keep_text')::boolean, false);
+  INSERT INTO public.ai_calls (user_id, feature, provider, model, request_bytes, prompt_text)
+  VALUES (a, p_feature, p_provider, coalesce(left(p_model, 120), ''), greatest(coalesce(p_request_bytes, 0), 0), CASE WHEN keep THEN left(p_prompt, 100000) END)
+  RETURNING id INTO v;
+  RETURN v;
+END $$;
+ALTER FUNCTION public.ai_call_begin(text, text, text, integer, text) OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.ai_call_begin(text, text, text, integer, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ai_call_begin(text, text, text, integer, text) TO pmis_definer;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.ai_call_begin(text, text, text, integer, text) TO pmis_app;
+  END IF;
+END $$;

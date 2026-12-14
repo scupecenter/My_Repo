@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useAiAsk, useAiAskCreateSession, useAiAskDeleteSession, useAiAskSessions, useAiState, type AiAnswer, type AiRecordKind } from '@/api/ai';
+import { useAiAsk, useAiAskCreateSession, useAiAskDeleteSession, useAiAskRenameSession, useAiAskSessions, useAiState, type AiAnswer, type AiRecordKind } from '@/api/ai';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -28,6 +28,8 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
   const run = useAiAsk();
   const createSession = useAiAskCreateSession();
   const deleteSession = useAiAskDeleteSession();
+  const renameSession = useAiAskRenameSession();
+  const [title, setTitle] = useState('');
   const memoryOn = !!state.data?.features?.ask && !!state.data?.features?.ask_memory;
   const semanticOn = !!state.data?.features?.semantic_index;
   const sessions = useAiAskSessions(open && memoryOn);
@@ -67,7 +69,7 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
             <div className="flex flex-wrap items-center gap-2" data-testid={`${tid}-sessions`}>
               <button className="btn" data-testid={`${tid}-session-new`} disabled={createSession.isPending} onClick={startSession}>{t('ai.ask.session_new')}</button>
               {(sessions.data ?? []).length > 0 && (
-                <select className="input" data-testid={`${tid}-session-pick`} value="" onChange={(e) => { if (e.target.value) { setSessionId(e.target.value); setTurns(0); } }}>
+                <select className="input min-w-0 max-w-full flex-1" data-testid={`${tid}-session-pick`} value="" onChange={(e) => { if (e.target.value) { setSessionId(e.target.value); setTurns(0); } }}>
                   <option value="">{t('ai.ask.session_pick')}</option>
                   {(sessions.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.title || t('ai.ask.session_untitled')}</option>)}
                 </select>
@@ -75,8 +77,10 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
             </div>
           )}
           {memoryOn && sessionId && (
-            <div className="flex items-center gap-2" data-testid={`${tid}-session-active`}>
+            <div className="flex flex-wrap items-center gap-2" data-testid={`${tid}-session-active`}>
               <span className="text-xs text-mute">{t('ai.ask.session_active', { count: turns })}</span>
+              <input className="input min-w-0 flex-1" data-testid={`${tid}-session-title`} placeholder={t('ai.ask.session_rename_placeholder')} aria-label={t('ai.ask.session_rename')} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
+              <button className="btn" data-testid={`${tid}-session-rename`} disabled={!title.trim() || renameSession.isPending} onClick={() => renameSession.mutate({ id: sessionId, title: title.trim() }, { onSuccess: () => setTitle(''), onError: (e) => toast(e.problem.detail ?? e.problem.title, 'err') })}>{t('ai.ask.session_rename')}</button>
               <button className="btn" data-testid={`${tid}-session-delete`} disabled={deleteSession.isPending} onClick={dropSession}>{t('ai.ask.session_delete')}</button>
             </div>
           )}

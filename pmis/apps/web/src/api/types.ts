@@ -455,7 +455,7 @@ export interface AiConfig {
   memory?: { session_ttl_hours: number; max_turns: number; max_sessions: number; context_turns: number; context_chars: number; emergency_stop: boolean };
 }
 /** 0.15.9735: the semantic settings (per-source doors, each off on its own; chunking knobs). */
-export interface AiSemanticSettings { sources: { documents: boolean; messages: boolean; mail: boolean; calendar: boolean; dashboards: boolean }; embedding_dim: number; chunk_chars: number; chunk_overlap: number; max_candidates: number }
+export interface AiSemanticSettings { sources: { documents: boolean; messages: boolean; mail: boolean; calendar: boolean; dashboards: boolean }; embedding_dim: number; chunk_chars: number; chunk_overlap: number; max_candidates: number; min_score?: number; emergency_stop?: boolean }
 /** 0.15.9735: one source kind's ingestion state. */
 export interface AiSemanticSourceState { indexed_count: number; last_seen_at: string | null; last_run_at: string | null; last_status: string }
 /** 0.15.9735: the semantic block the admin part of the AI state carries. */

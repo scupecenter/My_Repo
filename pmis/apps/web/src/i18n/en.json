@@ -15747,7 +15747,9 @@
     "sem_st_source": "Source",
     "sem_st_indexed": "Indexed",
     "sem_st_run": "Last run",
-    "sem_st_status": "Status"
+    "sem_st_status": "Status",
+    "sem_min_score": "Minimum semantic score (0-1)",
+    "sem_emergency_stop": "Semantic emergency stop"
   },
   "ai": {
     "title": "AI",
@@ -15795,7 +15797,9 @@
       "session_active": "Session - {{count}} turn(s) so far",
       "session_delete": "Delete session",
       "semantic": "Search semantically",
-      "semantic_tip": "Rank matching records through the semantic index first; every hit is re-read with your permissions before it joins the answer."
+      "semantic_tip": "Rank matching records through the semantic index first; every hit is re-read with your permissions before it joins the answer.",
+      "session_rename": "Rename session",
+      "session_rename_placeholder": "Session title"
     }
   },
   "enginesSet": {

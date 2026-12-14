@@ -17,3 +17,5 @@ An embeddings index over documents, with the doors ready for Connect messages, M
 - الفهرسة تعمل كل ساعة لكل مصدر (المستندات فعّالة الآن؛ والأنواع الأخرى خاملة حتى وصول وحداتها)؛ وكنس يومي ينسى المصادر المحذوفة. تُحذف الحقول المقنّعة وتُطبَّق قائمة التنقيح قبل أي تضمين. كل نداء تضمين سجل في ai_calls بقدرة semantic_index.
 - الفهرس بيانات مشتقة: جداول أبواب بأمان صفوف قسري، بلا منح لدور التطبيق، تُمسح عند أي إعادة ضبط ويُعاد بناؤها بالمهام.
 - شرط النشر: امتداد pgvector على قاعدة البيانات (PostgreSQL 16).
+
+Semantic settings gain `min_score` (0..1, hits below it never join an ask) and an `emergency_stop` that refuses search and ingestion at once; chunk text is redact[]-cleaned before embedding and storage, a hit the caller may not read is skipped silently, and the embeddings call door accepts the `semantic_index` feature for a region-scoped `ai` view right. The memory settings block survives the semantic config rebuild.

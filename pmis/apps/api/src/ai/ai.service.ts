@@ -52,7 +52,6 @@ const putBody = configBody.extend({
   version: z.unknown().optional(), can_edit: z.unknown().optional(),
   updated_at: z.unknown().optional(), updated_by: z.unknown().optional(),
 }).strict();
-const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 /** 9735: the semantic settings door (sources each off on their own, chunking knobs); saved through admin_set_ai_semantic. */
 const semanticBody = z.object({
   sources: z.object({
@@ -66,6 +65,8 @@ const semanticBody = z.object({
   chunk_chars: z.number().int().min(500).max(4000),
   chunk_overlap: z.number().int().min(0).max(400),
   max_candidates: z.number().int().min(1).max(100),
+  min_score: z.number().min(0).max(1).default(0),
+  emergency_stop: z.boolean().default(false),
 }).strict();
 const putSemanticBody = semanticBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();

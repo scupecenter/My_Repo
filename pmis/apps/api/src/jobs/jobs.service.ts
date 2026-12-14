@@ -10,6 +10,7 @@ import { AutomationFlowsService } from '../settings/automation-flows.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 import { jobEnabled } from './job-gate';
 import { AiService } from '../ai/ai.service';
+import { redactText } from '../ai/ai.client';
 
 export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
@@ -548,12 +549,12 @@ Open the app or reply to this email to answer.
 
   private async semanticIngestDocuments(): Promise<number> {
     if (!(await this.jobEnabled('ai_semantic_ingest_documents'))) return 0;
-    const cfgRows = await this.db.tx.$queryRaw<{ c: { features?: Record<string, boolean>; provider?: string; providers?: Record<string, { embeddings_model?: string }> } }[]>`SELECT ai_cfg() AS c`;
+    const cfgRows = await this.db.tx.$queryRaw<{ c: { features?: Record<string, boolean>; redact?: string[]; provider?: string; providers?: Record<string, { embeddings_model?: string }> } }[]>`SELECT ai_cfg() AS c`;
     const cfg = cfgRows[0]?.c;
     if (!cfg?.features?.semantic_index) return 0;
     const semRows = await this.db.tx.$queryRaw<{ s: { sources?: Record<string, boolean>; chunk_chars?: number; chunk_overlap?: number } }[]>`SELECT ai_semantic_cfg() AS s`;
     const sem = semRows[0]?.s;
-    if (!sem?.sources?.documents) return 0;
+    if (!sem?.sources?.documents || (sem as { emergency_stop?: boolean }).emergency_stop) return 0;
     if (!(cfg.providers?.[cfg.provider ?? 'local']?.embeddings_model)) {
       await this.db.tx.$queryRaw`SELECT ai_semantic_mark('document'::text, 'not_configured'::text, ${null}::int, ${null}::timestamptz)`;
       return 0;
@@ -584,7 +585,7 @@ Open the app or reply to this email to answer.
           ['uploaded_at', d.uploaded_at.toISOString()], ['approved_date', d.approved_date ? d.approved_date.toISOString().slice(0, 10) : null],
           ['valid_to', d.valid_to ? d.valid_to.toISOString().slice(0, 10) : null], ['site_code', d.site_code],
         ];
-        const text = all.filter(([code]) => !masked.has(code)).map(([code, v]) => `${code}: ${v ?? ''}`).join('\n');
+        const text = redactText(all.filter(([code]) => !masked.has(code)).map(([code, v]) => `${code}: ${v ?? ''}`).join('\n'), cfg.redact ?? []);
         const chunks: string[] = [];
         for (let at = 0; at < text.length; at += chunkChars - overlap) chunks.push(text.slice(at, at + chunkChars));
         const rows: { source_kind: string; source_id: string; chunk_seq: number; content: string; embedding: string; region_id: string | null; source_updated_at: string }[] = [];

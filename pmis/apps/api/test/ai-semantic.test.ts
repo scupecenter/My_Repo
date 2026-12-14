@@ -19,7 +19,7 @@ let admin: Actor;
 let aiUser: Actor;
 
 const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000, embeddings_model: '' }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000, embeddings_model: '' } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false, semantic_index: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
-const OFF_SEM = { sources: { documents: false, messages: false, mail: false, calendar: false, dashboards: false }, embedding_dim: 1536, chunk_chars: 1200, chunk_overlap: 120, max_candidates: 20 };
+const OFF_SEM = { sources: { documents: false, messages: false, mail: false, calendar: false, dashboards: false }, embedding_dim: 1536, chunk_chars: 1200, chunk_overlap: 120, max_candidates: 20, min_score: 0, emergency_stop: false };
 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
@@ -62,7 +62,7 @@ describe('the semantic settings door (0.15.9735)', () => {
       { ...OFF_SEM, embedding_dim: 100 }, { ...OFF_SEM, embedding_dim: 4000 },
       { ...OFF_SEM, chunk_chars: 100 }, { ...OFF_SEM, chunk_chars: 5000 },
       { ...OFF_SEM, chunk_overlap: 500 }, { ...OFF_SEM, chunk_chars: 1000, chunk_overlap: 1000 },
-      { ...OFF_SEM, max_candidates: 0 }, { ...OFF_SEM, max_candidates: 200 },
+      { ...OFF_SEM, max_candidates: 0 }, { ...OFF_SEM, max_candidates: 200 }, { ...OFF_SEM, min_score: 2 }, { ...OFF_SEM, emergency_stop: 'yes' },
       { ...OFF_SEM, extra: 1 },
     ]) {
       const r = await putSemantic({ ...(bad as object), reason: 'semantic validation test' }, tag);
