@@ -25,7 +25,7 @@ export function AiWriteSettings() {
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(cur.write);
   const setC = (p: Partial<AiWriteConfig>) => setDraft({ ...cfg, ...p });
   const setS = (s: AiWriteScope, p: Partial<AiWriteConfig['scopes'][AiWriteScope]>) => setC({ scopes: { ...cfg.scopes, [s]: { ...cfg.scopes[s], ...p } } });
-  const ok = cfg.per_user_daily_writes >= 1 && cfg.per_user_daily_writes <= 500 && cfg.global_daily_writes >= 1 && cfg.global_daily_writes <= 50000;
+  const ok = cfg.per_user_daily_writes >= 1 && cfg.per_user_daily_writes <= 500 && cfg.global_daily_writes >= 1 && cfg.global_daily_writes <= 50000 && (cfg.proposal_ttl_hours ?? 24) >= 1 && (cfg.proposal_ttl_hours ?? 24) <= 168;
   return (
     <div className="card space-y-3 p-3" data-testid="aiwset">
       <UnsavedGuard scope="settings" dirty={dirty} label={t('ui.guard_settings')} />
@@ -45,6 +45,14 @@ export function AiWriteSettings() {
         ))}
       </ul>
       <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-second" checked={cfg.second_approver === true} onChange={(e) => setC({ second_approver: e.target.checked })} />{t('aiwrite.set_second')}</label>
+      <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-require-reason" checked={cfg.require_reason === true} onChange={(e) => setC({ require_reason: e.target.checked })} />{t('aiwrite.set_require_reason')}</label>
+      <label>{t('aiwrite.set_proposal_ttl')} <input className="input w-24" type="number" min={1} max={168} data-testid="aiwset-proposal-ttl" value={cfg.proposal_ttl_hours ?? 24} onChange={(e) => setC({ proposal_ttl_hours: Number(e.target.value) })} /></label>
+      <div className="flex flex-wrap gap-3">
+        <span>{t('aiwrite.set_maker_checker')}</span>
+        {WRITE_SCOPES.map((s) => (
+          <label key={s} className="flex items-center gap-1"><input type="checkbox" data-testid={`aiwset-maker-${s}`} checked={(cfg.maker_checker_scopes ?? ['status_moves', 'documents']).includes(s)} onChange={(e) => setC({ maker_checker_scopes: e.target.checked ? [...(cfg.maker_checker_scopes ?? ['status_moves', 'documents']), s] : (cfg.maker_checker_scopes ?? ['status_moves', 'documents']).filter((x) => x !== s) })} />{t(`aiwrite.scope_${s}`)}</label>
+        ))}
+      </div>
       <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-emergency" checked={cfg.emergency_stop === true} onChange={(e) => setC({ emergency_stop: e.target.checked })} />{t('aiwrite.set_emergency')}</label>
       <p className="text-sm text-mute">{t('aiwrite.set_second_note')}</p>
       <div className="flex flex-wrap gap-4">

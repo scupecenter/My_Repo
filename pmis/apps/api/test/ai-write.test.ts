@@ -31,7 +31,7 @@ const WRITE = {
     draft_records: { enabled: true, approval_required: true }, comments: { enabled: false, approval_required: true },
     status_moves: { enabled: false, approval_required: true }, documents: { enabled: false, approval_required: true },
   },
-  per_user_daily_writes: 20, global_daily_writes: 500,
+  per_user_daily_writes: 20, global_daily_writes: 500, proposal_ttl_hours: 24, maker_checker_scopes: ['status_moves', 'documents'], require_reason: false,
 };
 
 beforeAll(async () => {
@@ -142,5 +142,20 @@ describe('AI write second approver (optional, off by default)', () => {
     const a = await writer.api.call('post', `/ai/write/requests/${p.body.id}/approve`, {});
     expect(a.status).toBe(200);
     expect(a.body.status).toBe('failed');
+  });
+});
+
+describe('AI write maker-checker scopes and proposal expiry', () => {
+  it('a maker-checker scope needs a second approver even with second_approver off; an expired proposal cannot be approved', async () => {
+    await admin.api.call('put', '/settings/ai/write', { ...WRITE, per_user_daily_writes: 50, second_approver: false, maker_checker_scopes: ['draft_records'], reason: REASON }, { 'If-Match': '*' });
+    reply = '{"kind":"record_create","register_key":"no_such_register","body":{"a":1}}';
+    const p = await propose(writer, 'client-maker-0001');
+    expect(p.status).toBe(201);
+    expect((await writer.api.call('post', `/ai/write/requests/${p.body.id}/approve`, {})).status).toBe(409);
+    expect((await writer2.api.call('get', '/ai/write/requests?pending=1')).body.items.map((r: { id: string }) => r.id)).toContain(p.body.id);
+    expect((await writer2.api.call('post', `/ai/write/requests/${p.body.id}/second`, {})).status).toBe(200);
+    await db.query(`UPDATE ai_write_requests SET created_at = now() - interval '25 hours' WHERE id = $1`, [p.body.id]);
+    expect((await writer.api.call('post', `/ai/write/requests/${p.body.id}/approve`, {})).status).toBe(409);
+    await admin.api.call('put', '/settings/ai/write', { ...WRITE, per_user_daily_writes: 50, second_approver: false, reason: REASON }, { 'If-Match': '*' });
   });
 });
