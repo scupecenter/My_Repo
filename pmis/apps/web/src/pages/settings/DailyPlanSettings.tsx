@@ -118,7 +118,7 @@ export function DailyPlanSettings() {
         </fieldset>
       </div>
       <div className="flex gap-2">
-        <button type="button" className="btn btn-accent" data-testid="dps-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
+        <button type="button" className="btn btn-accent" data-testid="dps-save" data-sui-save="" onClick={() => setOpen(true)}>{t('common.save')}</button>
         <button type="button" className="btn" data-testid="dps-defaults" onClick={() => setForm({ ...f, progress: [...q.data.default_columns.progress!], tomorrow: [...q.data.default_columns.tomorrow!] })}>{t('dailyPlanSettings.defaults')}</button>
       </div>
       <UnsavedGuard scope="settings" dirty={!!form} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate(bodyOf(f, q.data, reason), { onSuccess: () => res(true), onError: () => res(false) }))} />

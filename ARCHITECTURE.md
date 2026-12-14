@@ -1,6 +1,6 @@
 # Architecture
 
-Sham PMIS manages the delivery of telecom sites (towers, telecom equipment, civil works) from acquisition to handover. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Numbers on this page were counted on `main` on 2026-11-28; the table at the end says how to recount them.
+The product is one system for telecom project management: a portfolio (PMO) governance and decision layer over a project execution (PMIS) layer that manages telecom sites (towers, telecom equipment, civil works) from acquisition to handover. Both layers share identity, permissions, settings, engines, reporting, and the same execution data. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Section 8 contains a dated snapshot from `main` and commands to recount it.
 
 ## 1. The system in one picture
 
@@ -57,7 +57,7 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API has 59 module folders under `pmis/apps/api/src`. They group like this:
+The API modules under `pmis/apps/api/src` are grouped below by area.
 
 | Group | Modules |
 |---|---|
@@ -105,13 +105,15 @@ flowchart TB
 - **Dates and SLA.** Calendars, gates and suspension windows are calculated in the database. ADR [0015](pmis/docs/adr/0015-gate-date-conditions.md).
 - **Notifications.** A notification policy decides who is told what; each user has personal settings. See [`pmis/docs/ops/notification-policy.md`](pmis/docs/ops/notification-policy.md).
 - **Templates and import.** Governed Excel templates, batch import with reconciliation, export. ADR [0005](pmis/docs/adr/0005-template-versioning-and-import.md).
-- **Settings.** Every behaviour that a customer may tune has a Settings page; the settings are versioned. ADR [0007](pmis/docs/adr/0007-configuration-versioning.md).
+- **Settings.** Every behaviour that an administrator may tune has a Settings page; the settings are versioned. ADR [0007](pmis/docs/adr/0007-configuration-versioning.md).
 - **Reports and exports.** Dashboards and exports honour the `disable_export` lock and the user's rights. The Report Center decisions are in ADR [0016](pmis/docs/adr/0016-report-center.md).
 - **Languages.** Every text has an English and an Arabic key (`pmis/apps/web/src/i18n`). Arabic is written in standard formal Arabic.
 
 ## 7. Quality gates
 
-Every pull request runs: API typecheck, lint, build and tests on PostgreSQL 16; web typecheck, lint, unit tests, build and Playwright end-to-end; OpenAPI lint; the row-level security coverage guard; installer script checks; and the security workflow (secret scan on the tree and on the full git history, code scan, dependency scan, infrastructure scan). A pull request is merged only when all nine checks pass. See [`pmis/infra/README.md`](pmis/infra/README.md) and ADR [0018](pmis/docs/adr/0018-delivery-process.md).
+The [CI workflow](.github/workflows/ci.yml) covers API typecheck, lint, build and tests on PostgreSQL 16; web typecheck, lint, unit tests, build and Playwright end-to-end; OpenAPI lint; row-level security coverage; and installer script checks. The Changed areas job can skip API or Web on a pull request when its changes do not need those jobs. The [security workflow](.github/workflows/security.yml) scans secrets, code, dependencies and infrastructure.
+
+The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.md#ci). RLS coverage runs independently of those branch requirements. See [`pmis/infra/README.md`](pmis/infra/README.md) and [ADR 0018](pmis/docs/adr/0018-delivery-process.md) for the delivery process.
 
 ## 8. Numbers and how to recount them
 
@@ -120,7 +122,6 @@ Every pull request runs: API typecheck, lint, build and tests on PostgreSQL 16; 
 | Prisma migrations | 462 folders, highest `2772` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
 | SQL mirrors | 460 files, highest `2772` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 144 and 34 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 748 and 958 | `grep -cE '^  /[a-z]' pmis/contracts/openapi.yaml` |
 | API paths and operations | 748 and 958 | `grep -cE '^  /[a-z]' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 69 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 304 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |

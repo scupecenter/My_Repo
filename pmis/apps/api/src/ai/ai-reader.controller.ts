@@ -19,7 +19,7 @@ const aggregateBody = z.object({
   q: z.string().max(200).optional(),
 });
 
-/** Contract 0.15.9586+0.15.9587: the one AI record read path (register record, task, document, company, warehouse item), caller RLS and masked fields applied, a hidden record answers 404; the multi-record path lists, opens and counts over the same reader, capped per call from Settings (ai.reader). */
+/** Contract 0.15.9586+0.15.9587: the one AI record read path (register record, task, document, company, warehouse item), the ai right and the kind's ai_read scope (9592) gate every call, caller RLS and masked fields applied, a hidden record answers 404; the multi-record path lists, opens and counts over the same reader, capped per call from Settings (ai.reader). */
 @Controller()
 export class AiReaderController {
   constructor(private readonly svc: AiReaderService) {}
