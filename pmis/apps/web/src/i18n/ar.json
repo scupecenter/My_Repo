@@ -16095,7 +16095,7 @@
     "memory_max_sessions": "أقصى جلسات حية للشخص",
     "memory_context_turns": "أدوار السياق المحمولة",
     "memory_context_chars": "ميزانية أحرف السياق",
-    "memory_emergency_stop": "إيقاف طوارئ: رفض جلسات وأدوار ذاكرة جديدة (الحذف يبقى متاحًا)"
+    "memory_emergency_stop": "إيقاف طوارئ: رفض جلسات وأدوار ذاكرة جديدة (الحذف يبقى متاحًا)", "memory_context_max_selection": "أقصى سجلات محددة في السياق", "memory_clarification_enabled": "سؤال توضيح بدل التخمين", "memory_proposals_enabled": "السماح بتحويل الإجابات إلى مهمة / تقرير / قرار مقترح"
   },
   "ai": {
     "record": {
@@ -16150,7 +16150,7 @@
       "session_active": "جلسة - {{count}} ردود حتى الآن",
       "session_delete": "حذف الجلسة",
       "session_rename": "إعادة تسمية الجلسة",
-      "session_rename_placeholder": "عنوان الجلسة"
+      "session_rename_placeholder": "عنوان الجلسة", "state": "حالة الحوار", "state_selection": "{{count}} محدد", "state_period": "الفترة {{from}} إلى {{to}}", "state_filters": "الفلاتر: {{filters}}", "clear_context": "مسح السياق", "clarification": "توضيح واحد أولًا", "table": "السجلات المقروءة", "chart": "السجلات حسب النوع", "plan": "خطة الاستعلام", "plan_records": "قُرئ {{count}} سجل، الحد {{limit}}", "warnings": "تحذيرات الجودة", "convert_task": "اقتراح مهمة", "convert_report": "اقتراح تقرير", "convert_decision": "اقتراح قرار", "proposal_done": "حُفظ المقترح (لم يُنفذ): {{title}}", "execution": "الحالة: {{status}}", "open_citation": "فتح المصدر"
     }
   },
   "enginesSet": {

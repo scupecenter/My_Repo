@@ -1,0 +1,207 @@
+import { z } from "zod";
+import { AI_RECORD_KINDS, kindParam, type AiRecordKind, type AiRecordView } from "./ai-reader.service";
+import type { AiSource } from "./ai-features.service";
+
+/**
+ * Ask result bundle + structured dialogue state (AI-02 / ASK / INT-02, carrier #3810, migration 9734).
+ * Pure and deterministic: the model only writes the narrative; the table, the chart counts, the citations and the
+ * query plan below are computed here from the records actually read as the caller, so every number in the bundle
+ * traces to a citation that can be opened again through the permission-checked reader door.
+ */
+
+/** The context envelope a surface may send (QAL-03). The server re-validates every field and re-reads the
+ *  selection as the caller; a forged or hidden id never enters the state, the plan or the prompt. */
+export const askContextBody = z
+  .object({
+    surface: z.enum(["record", "register", "task", "document", "company", "warehouse", "dashboard", "report", "connect", "mobile", "global"]).default("global"),
+    selection: z.array(z.object({ kind: kindParam, id: z.string().uuid() }).strict()).max(500).default([]),
+    filters: z.record(z.enum(["state", "status", "region", "site_code", "register_key", "record_type", "doc_type", "doc_type_code", "company_type", "item_group", "q"]), z.union([z.string().max(120), z.number(), z.boolean()])).default({}),
+    period: z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict().optional(),
+    language: z.enum(["ar", "en"]).optional(),
+  })
+  .strict();
+export type AskContext = z.infer<typeof askContextBody>;
+
+export interface AskCitation extends AiSource {
+  citation_id: string;
+  /** Openable again as the caller: the reader door re-checks rights, row security and masks on every open. */
+  open: { api: string; web: string | null };
+  as_of: string;
+}
+
+export interface AskClarification {
+  code: "ambiguous_correction" | "ambiguous_period" | "ambiguous_comparison";
+  question_en: string;
+  question_ar: string;
+  options: { id: string; label_en: string; label_ar: string; effect_en: string; effect_ar: string }[];
+}
+
+export interface AskBundle {
+  version: 1;
+  request_id: string | null;
+  execution_status: "answered" | "needs_clarification" | "no_evidence";
+  answer: string;
+  table: { columns: string[]; rows: { kind: string; display: string; field: string; value: string | number | boolean | null; citation_id: string }[]; truncated: boolean };
+  chart: { type: "bar"; title_en: string; title_ar: string; series: { label: string; value: number; citation_ids: string[] }[] };
+  citations: AskCitation[];
+  plan: {
+    intent: string;
+    entities: string[];
+    filters: Record<string, unknown>;
+    period: { from: string; to: string } | null;
+    grain: "record";
+    limit: number;
+    records_read: number;
+    semantic: boolean;
+    as_of: string;
+  };
+  qc_warnings: { code: string; detail_en: string; detail_ar: string }[];
+  clarification: AskClarification | null;
+  proposed_actions: { kind: "task" | "report" | "decision"; status: "proposed"; endpoint: string; requires_session: true }[];
+  state: Record<string, unknown>;
+}
+
+const WEB_PATH: Partial<Record<AiRecordKind, (id: string) => string>> = {
+  company: (id) => `/companies/${id}`,
+};
+
+export function citationFor(r: { kind: string; id: string; display: string }, asOf: string): AskCitation {
+  const kind = (AI_RECORD_KINDS as readonly string[]).includes(r.kind) ? (r.kind as AiRecordKind) : null;
+  return {
+    citation_id: `${r.kind}:${r.id}`,
+    entity: r.kind,
+    id: r.id,
+    display: r.display,
+    open: { api: `/ai/records/${r.kind}/${r.id}`, web: kind && WEB_PATH[kind] ? WEB_PATH[kind]!(r.id) : null },
+    as_of: asOf,
+  };
+}
+
+/** Deterministic ambiguity gate (AI-02.01 / ASK-03): a vague correction, period or comparison asks first and
+ *  never guesses. A supplied clarification_answer (or a period already in the visible state) closes the gate. */
+export function clarificationFor(question: string, ctx: AskContext | undefined, answered: string | undefined): AskClarification | null {
+  if (answered) return null;
+  const q = question.toLowerCase();
+  if (/(صحّح|صحح|تصحيح|fix|correct)/.test(q) && /(رقم|قيمة|بيانات|number|value|data)/.test(q)) {
+    return {
+      code: "ambiguous_correction",
+      question_en: "Do you mean correcting the report definition, or the source data itself?",
+      question_ar: "هل تقصد تصحيح تعريف التقرير أم البيانات المصدر نفسها؟",
+      options: [
+        { id: "report_definition", label_en: "Report definition", label_ar: "تعريف التقرير", effect_en: "The answer explains the definition; no data changes.", effect_ar: "تشرح الإجابة التعريف؛ لا تتغير أي بيانات." },
+        { id: "source_data", label_en: "Source data", label_ar: "البيانات المصدر", effect_en: "Only a proposal is prepared; any data change still needs its own diff, approval and audit.", effect_ar: "يُجهَّز مقترح فقط؛ أي تعديل بيانات يحتاج Diff وموافقة وتدقيقًا مستقلين." },
+      ],
+    };
+  }
+  if (!ctx?.period && /(مؤخرًا|مؤخرا|الفترة الأخيرة|recently|lately)/.test(q)) {
+    return {
+      code: "ambiguous_period",
+      question_en: "Which period should the answer cover?",
+      question_ar: "ما الفترة التي تغطيها الإجابة؟",
+      options: [
+        { id: "last_30_days", label_en: "Last 30 days", label_ar: "آخر 30 يومًا", effect_en: "The period is stored in the visible state and shown in the plan.", effect_ar: "تُحفظ الفترة في الحالة الظاهرة وتظهر في الخطة." },
+        { id: "last_90_days", label_en: "Last 90 days", label_ar: "آخر 90 يومًا", effect_en: "The period is stored in the visible state and shown in the plan.", effect_ar: "تُحفظ الفترة في الحالة الظاهرة وتظهر في الخطة." },
+        { id: "current_year", label_en: "Current year", label_ar: "السنة الحالية", effect_en: "The period is stored in the visible state and shown in the plan.", effect_ar: "تُحفظ الفترة في الحالة الظاهرة وتظهر في الخطة." },
+      ],
+    };
+  }
+  if (!ctx?.period && /(قارن|مقارنة|compare|comparison)/.test(q) && !/(مقابل|ضد|versus|vs\.?|with last|بالشهر الماضي|بالربع الماضي|بالعام الماضي)/.test(q)) {
+    return {
+      code: "ambiguous_comparison",
+      question_en: "Compared with what baseline?",
+      question_ar: "المقارنة مقابل أي أساس؟",
+      options: [
+        { id: "previous_period", label_en: "Previous period", label_ar: "الفترة السابقة", effect_en: "The baseline is recorded in the visible state.", effect_ar: "يُسجَّل الأساس في الحالة الظاهرة." },
+        { id: "same_period_last_year", label_en: "Same period last year", label_ar: "الفترة نفسها من العام الماضي", effect_en: "The baseline is recorded in the visible state.", effect_ar: "يُسجَّل الأساس في الحالة الظاهرة." },
+      ],
+    };
+  }
+  return null;
+}
+
+/** Applies the validated filters and period to records already read as the caller. A record without a matching
+ *  field for a filter is excluded; a record with no date field at all is kept and the plan still declares the
+ *  period, so nothing is silently dropped on a guess. */
+export function applyContext(records: AiRecordView[], ctx: AskContext | undefined): AiRecordView[] {
+  if (!ctx) return records;
+  const filters = Object.entries(ctx.filters ?? {}).filter(([k]) => k !== "q");
+  return records.filter((r) => {
+    for (const [k, v] of filters) {
+      const f = r.fields.find((x) => x.code === k);
+      if (!f || String(f.value ?? "") !== String(v)) return false;
+    }
+    if (ctx.period) {
+      const dateField = r.fields.find((x) => ["updated_at", "uploaded_at", "planned_date", "due_date"].includes(x.code) && typeof x.value === "string");
+      if (dateField) {
+        const day = String(dateField.value).slice(0, 10);
+        if (day < ctx.period.from || day > ctx.period.to) return false;
+      }
+    }
+    return true;
+  });
+}
+
+export function buildBundle(args: {
+  requestId: string | null;
+  answer: string;
+  records: AiRecordView[];
+  context?: AskContext;
+  state: Record<string, unknown>;
+  limit: number;
+  semantic: boolean;
+  clarification: AskClarification | null;
+  proposalsEnabled: boolean;
+  hasSession: boolean;
+  asOf?: string;
+}): AskBundle {
+  const asOf = args.asOf ?? new Date().toISOString();
+  const citations = args.records.map((r) => citationFor(r, asOf));
+  const rows: AskBundle["table"]["rows"] = [];
+  for (const r of args.records) {
+    for (const f of r.fields) {
+      if (rows.length >= 500) break;
+      rows.push({ kind: r.kind, display: r.display, field: f.code, value: f.value, citation_id: `${r.kind}:${r.id}` });
+    }
+  }
+  const byKind = new Map<string, string[]>();
+  for (const c of citations) byKind.set(c.entity, [...(byKind.get(c.entity) ?? []), c.citation_id]);
+  const warnings: AskBundle["qc_warnings"] = [];
+  if (args.records.length === 0 && !args.clarification) {
+    warnings.push({ code: "no_evidence", detail_en: "No permitted records support an answer; nothing was invented.", detail_ar: "لا سجلات مصرح بها تدعم إجابة؛ لم يُختلق شيء." });
+  }
+  if (args.records.length >= args.limit) {
+    warnings.push({ code: "record_cap_reached", detail_en: "The record cap was reached; narrow the filters or the selection.", detail_ar: "بُلغ حد السجلات؛ ضيّق الفلاتر أو التحديد." });
+  }
+  return {
+    version: 1,
+    request_id: args.requestId,
+    execution_status: args.clarification ? "needs_clarification" : args.records.length === 0 ? "no_evidence" : "answered",
+    answer: args.answer,
+    table: { columns: ["kind", "display", "field", "value", "citation_id"], rows, truncated: rows.length >= 500 },
+    chart: {
+      type: "bar",
+      title_en: "Records read by kind",
+      title_ar: "السجلات المقروءة حسب النوع",
+      series: [...byKind.entries()].map(([label, ids]) => ({ label, value: ids.length, citation_ids: ids })),
+    },
+    citations,
+    plan: {
+      intent: args.clarification ? "clarify" : "answer_from_permitted_records",
+      entities: [...byKind.keys()],
+      filters: (args.context?.filters ?? {}) as Record<string, unknown>,
+      period: args.context?.period ?? null,
+      grain: "record",
+      limit: args.limit,
+      records_read: args.records.length,
+      semantic: args.semantic,
+      as_of: asOf,
+    },
+    qc_warnings: warnings,
+    clarification: args.clarification,
+    proposed_actions:
+      args.proposalsEnabled && args.hasSession && !args.clarification
+        ? (["task", "report", "decision"] as const).map((kind) => ({ kind, status: "proposed" as const, endpoint: "/ai/ask/convert", requires_session: true as const }))
+        : [],
+    state: args.state,
+  };
+}

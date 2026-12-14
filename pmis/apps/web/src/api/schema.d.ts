@@ -27184,6 +27184,17 @@ export interface paths {
         trace?: never;
     };
 }
+    "/ai/ask/convert": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        put?: never;
+        post: operations["convertAiAsk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/ask/sessions": {
         parameters: {
             query?: never;
@@ -48182,9 +48193,25 @@ export interface components {
              * @description 24 hours after the last turn.
              */
             expires_at: string;
+            state?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description INT-02 unified result bundle: version, request_id, execution_status, answer, deterministic table/chart, openable citations, query plan, QC warnings, clarification, proposed actions, visible state. */
+        AiAskBundle: {
+            [key: string]: unknown;
+        };
+        /** @description The free-form ask answer with its unified bundle; id is null on a clarification. */
+        AiAskAnswer: {
+            /** Format: uuid */
+            id: string | null;
+            text: string;
+            sources: components["schemas"]["AiSource"][];
+            bundle: components["schemas"]["AiAskBundle"];
         };
         AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
-    };
+            turns: components["schemas"]["AiAskTurn"][];
+        };
     responses: {
         /** @description Malformed request. */
         BadRequest: {
@@ -95787,6 +95814,10 @@ export interface operations {
                      * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
                      */
                     session_id?: string;
+                    context?: {
+                        [key: string]: unknown;
+                    };
+                    clarification_answer?: string;
                     /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
                     records?: {
                         /** @enum {string} */
@@ -95797,17 +95828,129 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The answer and the records it read. */
+            /** @description The answer, the records it read and the unified INT-02 bundle. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AiAnswer"];
+                    "application/json": components["schemas"]["AiAskAnswer"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsAggregate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The caller-visible count and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordAggregate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                    /** @default 0 */
+                    cursor?: number;
+                    /** @description Requested page size; the answer is capped at the record cap in force. */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description One page of record ids and display labels, the caller-visible total and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** @enum {string} */
+                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                        id: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The records the caller may see, in request order, and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordOpenResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    convertAiAsk: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { session_id: string; kind: "task" | "report" | "decision"; title: string; note?: string } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { proposal: { [key: string]: unknown }; execution_status: "proposed" } } };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

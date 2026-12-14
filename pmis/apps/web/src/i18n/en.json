@@ -15961,7 +15961,7 @@
     "memory_max_sessions": "Max live sessions per person",
     "memory_context_turns": "Context turns carried",
     "memory_context_chars": "Context character budget",
-    "memory_emergency_stop": "Emergency stop: refuse new memory sessions and turns (deletion stays available)"
+    "memory_emergency_stop": "Emergency stop: refuse new memory sessions and turns (deletion stays available)", "memory_context_max_selection": "Max selected records in context", "memory_clarification_enabled": "Ask a clarification instead of guessing", "memory_proposals_enabled": "Allow converting answers to proposed task / report / decision"
   },
   "ai": {
     "record": {
@@ -16016,7 +16016,7 @@
       "session_active": "Session - {{count}} turn(s) so far",
       "session_delete": "Delete session",
       "session_rename": "Rename session",
-      "session_rename_placeholder": "Session title"
+      "session_rename_placeholder": "Session title", "state": "Dialogue state", "state_selection": "{{count}} selected", "state_period": "Period {{from}} to {{to}}", "state_filters": "Filters: {{filters}}", "clear_context": "Clear context", "clarification": "One clarification first", "table": "Records read", "chart": "Records by kind", "plan": "Query plan", "plan_records": "{{count}} record(s) read, limit {{limit}}", "warnings": "Quality warnings", "convert_task": "Propose task", "convert_report": "Propose report", "convert_decision": "Propose decision", "proposal_done": "Proposal saved (not executed): {{title}}", "execution": "Status: {{status}}", "open_citation": "Open source"
     }
   },
   "enginesSet": {

@@ -161,9 +161,58 @@ BEGIN
   UPDATE public.ai_ask_sessions SET updated_at = clock_timestamp(),
     expires_at = now() + make_interval(hours => coalesce((mem ->> 'session_ttl_hours')::int, 24)),
     title = CASE WHEN title = '' THEN left(p_question, 120) ELSE title END,
-    state = jsonb_build_object('turn_count', v_seq, 'last_question', left(p_question, 500), 'last_sources', coalesce(p_sources, '[]'::jsonb), 'updated_at', clock_timestamp())
+    state = state || jsonb_build_object('turn_count', v_seq, 'last_question', left(p_question, 500), 'last_sources', coalesce(p_sources, '[]'::jsonb), 'updated_at', clock_timestamp())
   WHERE id = s.id;
   RETURN v_seq;
+END $$;
+
+-- Merge validated dialogue state (context envelope, clarification answer) into the caller's own live session.
+-- The API validates and re-reads the context as the caller first; this door only enforces owner + liveness and
+-- keeps the state visible on every session read (ASK-02: one shared state, INT-04).
+CREATE OR REPLACE FUNCTION public.ai_ask_session_state_set(p_id uuid, p_patch jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.ai_ask_memory_gate(); s public.ai_ask_sessions%ROWTYPE;
+BEGIN
+  -- grant-gate: ai_ask_memory_gate() in the DECLARE above, plus the owner check below.
+  IF p_patch IS NULL OR jsonb_typeof(p_patch) <> 'object' OR pg_column_size(p_patch) > 16384 THEN
+    PERFORM public.wfe_err1('/state', 'invalid', 'The dialogue state patch is a small object.');
+  END IF;
+  SELECT * INTO s FROM public.ai_ask_sessions WHERE id = p_id FOR UPDATE;
+  IF s.id IS NULL OR s.user_id <> a OR s.expires_at <= now() THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such session.')); END IF;
+  UPDATE public.ai_ask_sessions SET state = state || p_patch, updated_at = clock_timestamp() WHERE id = s.id RETURNING state INTO s.state;
+  RETURN s.state;
+END $$;
+
+-- Convert an answer into a PROPOSED task / report / decision (ASK-05): a proposal row inside the session state,
+-- audited, never executed here. Creating the real task/report or taking the decision stays with its own domain
+-- door, its own permission and its own approval; this door cannot widen the caller's rights.
+CREATE OR REPLACE FUNCTION public.ai_ask_proposal_add(p_id uuid, p_kind text, p_title text, p_note text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.ai_ask_memory_gate(); s public.ai_ask_sessions%ROWTYPE; prop jsonb;
+BEGIN
+  -- grant-gate: ai_ask_memory_gate() in the DECLARE above, plus the owner check below.
+  IF p_kind NOT IN ('task', 'report', 'decision') THEN
+    PERFORM public.wfe_err1('/kind', 'invalid', 'A proposal kind is task, report or decision.');
+  END IF;
+  IF p_title IS NULL OR char_length(btrim(p_title)) NOT BETWEEN 1 AND 300 THEN
+    PERFORM public.wfe_err1('/title', 'invalid', 'The proposal title is 1..300 characters.');
+  END IF;
+  SELECT * INTO s FROM public.ai_ask_sessions WHERE id = p_id FOR UPDATE;
+  IF s.id IS NULL OR s.user_id <> a OR s.expires_at <= now() THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such session.')); END IF;
+  IF jsonb_array_length(coalesce(s.state -> 'proposals', '[]'::jsonb)) >= 50 THEN
+    PERFORM public.wfe_err1('/proposals', 'too_many', 'A session holds at most 50 proposals; start a new session.');
+  END IF;
+  prop := jsonb_build_object('id', gen_random_uuid(), 'kind', p_kind, 'title', btrim(p_title),
+    'note', left(coalesce(p_note, ''), 2000), 'status', 'proposed', 'created_at', clock_timestamp(),
+    'source_turn_count', coalesce((s.state ->> 'turn_count')::int, 0),
+    'source_citations', coalesce(s.state -> 'last_sources', '[]'::jsonb),
+    'context', coalesce(s.state -> 'context', '{}'::jsonb));
+  UPDATE public.ai_ask_sessions
+    SET state = jsonb_set(state, '{proposals}', coalesce(state -> 'proposals', '[]'::jsonb) || jsonb_build_array(prop)),
+        updated_at = clock_timestamp()
+    WHERE id = s.id;
+  PERFORM public.log_audit_write('ai_ask_proposal_create', 'ai_ask_session', s.id::text, NULL, prop, '');
+  RETURN prop;
 END $$;
 
 -- The daily sweep (1662 pattern): delete the expired sessions, the turns go with them. Runs as the definer inside the named signed job.
@@ -184,7 +233,7 @@ COMMENT ON FUNCTION public.ai_ask_memory_tick() IS '9734: the daily sweep of exp
 -- default, the known-keys list and the error text (the stored value was never lost; it could not be changed any more).
 CREATE OR REPLACE FUNCTION public.ai_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false, "ask_memory": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365, "memory": {"session_ttl_hours": 24, "max_turns": 50, "max_sessions": 20, "context_turns": 10, "context_chars": 6000, "emergency_stop": false}}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false, "ask_memory": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365, "memory": {"session_ttl_hours": 24, "max_turns": 50, "max_sessions": 20, "context_turns": 10, "context_chars": 6000, "emergency_stop": false, "context_max_selection": 100, "clarification_enabled": true, "proposals_enabled": true}}'::jsonb;
 BEGIN
   -- reader gate (tighten-only): a signed-in user (actor) or any signed job context; no anonymous caller reads the AI configuration.
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'ai config requires a session or a job' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -236,14 +285,17 @@ BEGIN
   END LOOP;
   -- Memory settings (optional for older saves; ai_cfg() fills the defaults): bounded caps and the emergency stop.
   IF p_body ? 'memory' AND (jsonb_typeof(p_body -> 'memory') <> 'object'
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'memory') x WHERE x NOT IN ('session_ttl_hours','max_turns','max_sessions','context_turns','context_chars','emergency_stop'))
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'memory') x WHERE x NOT IN ('session_ttl_hours','max_turns','max_sessions','context_turns','context_chars','emergency_stop','context_max_selection','clarification_enabled','proposals_enabled'))
      OR coalesce((p_body -> 'memory' ->> 'session_ttl_hours')::int, 24) NOT BETWEEN 1 AND 720
      OR coalesce((p_body -> 'memory' ->> 'max_turns')::int, 50) NOT BETWEEN 1 AND 50
      OR coalesce((p_body -> 'memory' ->> 'max_sessions')::int, 20) NOT BETWEEN 1 AND 100
      OR coalesce((p_body -> 'memory' ->> 'context_turns')::int, 10) NOT BETWEEN 0 AND 50
      OR coalesce((p_body -> 'memory' ->> 'context_chars')::int, 6000) NOT BETWEEN 0 AND 60000
+     OR coalesce((p_body -> 'memory' ->> 'context_max_selection')::int, 100) NOT BETWEEN 0 AND 500
+     OR coalesce(jsonb_typeof(p_body -> 'memory' -> 'clarification_enabled'), 'boolean') <> 'boolean'
+     OR coalesce(jsonb_typeof(p_body -> 'memory' -> 'proposals_enabled'), 'boolean') <> 'boolean'
      OR coalesce(jsonb_typeof(p_body -> 'memory' -> 'emergency_stop'), 'boolean') <> 'boolean') THEN
-    PERFORM public.wfe_err1('/memory', 'invalid', 'Memory settings are {session_ttl_hours 1..720, max_turns 1..50, max_sessions 1..100, context_turns 0..50, context_chars 0..60000, emergency_stop boolean}.');
+    PERFORM public.wfe_err1('/memory', 'invalid', 'Memory settings are {session_ttl_hours 1..720, max_turns 1..50, max_sessions 1..100, context_turns 0..50, context_chars 0..60000, emergency_stop boolean, context_max_selection 0..500, clarification_enabled boolean, proposals_enabled boolean}.');
   END IF;
   -- The dependency (refuse, never a silent cascade): ask_memory needs ask, in the same save.
   IF coalesce((p_body -> 'features' ->> 'ask_memory')::boolean, false) AND NOT coalesce((p_body -> 'features' ->> 'ask')::boolean, false) THEN
@@ -305,13 +357,13 @@ GRANT SELECT, DELETE ON public.ai_ask_sessions, public.ai_ask_turns TO pmis_rese
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['ai_ask_memory_gate()', 'ai_ask_session_create()', 'ai_ask_session_list()', 'ai_ask_session_get(uuid)', 'ai_ask_session_delete(uuid)', 'ai_ask_session_rename(uuid, text)', 'ai_ask_turn_append(uuid, text, text, jsonb, uuid)', 'ai_ask_memory_tick()'] LOOP
+  FOREACH f IN ARRAY ARRAY['ai_ask_memory_gate()', 'ai_ask_session_create()', 'ai_ask_session_list()', 'ai_ask_session_get(uuid)', 'ai_ask_session_delete(uuid)', 'ai_ask_session_rename(uuid, text)', 'ai_ask_turn_append(uuid, text, text, jsonb, uuid)', 'ai_ask_session_state_set(uuid, jsonb)', 'ai_ask_proposal_add(uuid, text, text, text)', 'ai_ask_memory_tick()'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION public.ai_ask_session_create(), public.ai_ask_session_list(), public.ai_ask_session_get(uuid), public.ai_ask_session_delete(uuid), public.ai_ask_session_rename(uuid, text), public.ai_ask_turn_append(uuid, text, text, jsonb, uuid), public.ai_ask_memory_tick() TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.ai_ask_session_create(), public.ai_ask_session_list(), public.ai_ask_session_get(uuid), public.ai_ask_session_delete(uuid), public.ai_ask_session_rename(uuid, text), public.ai_ask_turn_append(uuid, text, text, jsonb, uuid), public.ai_ask_session_state_set(uuid, jsonb), public.ai_ask_proposal_add(uuid, text, text, text), public.ai_ask_memory_tick() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.ai_cfg(), public.admin_set_ai_config(jsonb, text, integer) TO pmis_app;
     REVOKE ALL ON FUNCTION public.ai_ask_memory_gate() FROM pmis_app;
   END IF;

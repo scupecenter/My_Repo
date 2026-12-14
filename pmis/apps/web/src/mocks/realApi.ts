@@ -905,6 +905,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.9588 (apps/api: ai ask): the free-form ask over the reader.
   ['post', '/ai/ask'],
   // Contract 0.15.9734 (migration 9734; apps/api: ai ask memory): the ask sessions (owner-only, 24-hour expiry).
+  ['post', '/ai/ask/convert'],
   ['post', '/ai/ask/sessions'],
   ['get', '/ai/ask/sessions'],
   ['get', '/ai/ask/sessions/:session_id'],

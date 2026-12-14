@@ -41,6 +41,9 @@ const configBody = z.object({
     context_turns: z.number().int().min(0).max(50),
     context_chars: z.number().int().min(0).max(60000),
     emergency_stop: z.boolean(),
+    context_max_selection: z.number().int().min(0).max(500).default(100),
+    clarification_enabled: z.boolean().default(true),
+    proposals_enabled: z.boolean().default(true),
   }).strict().optional(),
 }).strict();
 // The state document carries read-only fields (usage, enabled, has_key, version, can_edit, updated_*); a client may
