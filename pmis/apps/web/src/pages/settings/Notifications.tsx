@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useCatalogue, useNotificationsModule, usePolicy, useSaveNotificationsModule, useSetPolicy } from '@/api/settings';
 import type { NotificationPolicy, NotificationPolicyRow, NotificationThresholds } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { isLocked, LIMITS, thresholdErrors } from '@/lib/policy';
@@ -19,6 +21,9 @@ import { registerErrorMessage } from '@/lib/registerErrors';
 import { useMe } from '@/api/hooks';
 import { useOutboundChannels } from '@/api/channels';
 import { isAdmin } from '@/lib/perm';
+import { NotificationQuietSummaryCard } from '@/components/NotificationQuietSummaryCard';
+import { NotificationChannelFailureCard } from '@/components/NotificationChannelFailureCard';
+import { NotificationAlertDedupeCard } from '@/components/NotificationAlertDedupeCard';
 
 type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; follow: boolean; work_days: number[]; thresholds: Record<keyof NotificationThresholds, number | ''>; matrix: NotificationPolicyRow[] };
 const fromPolicy = (p: NotificationPolicy): Draft => ({ enabled: p.enabled, timezone: p.timezone, digest_hour: p.digest_hour, follow: p.work_days_follow_calendar, work_days: p.work_days, thresholds: { ...p.thresholds }, matrix: p.matrix.map((r) => ({ ...r, channels: { ...r.channels }, cells: r.cells.map((c) => ({ ...c })) })) });
@@ -89,16 +94,17 @@ export function Notifications() {
   const matrixErrs = Object.entries(server).filter(([k]) => k.startsWith('/matrix'));
   return (
     <div className="space-y-4" data-testid="page-notifications">
+    <SaveModelNote model="button" />
       <NotificationsModuleCard />
       <section className="card space-y-3 p-4">
-        <label className="flex items-center gap-2 font-semibold"><input type="checkbox" data-testid="np-enabled" checked={d.enabled} onChange={(e) => set({ enabled: e.target.checked })} />{t('np.enabled')}</label>
+        <SwitchRow label={t('np.enabled')} checked={d.enabled} testid="np-enabled" onChange={(on) => set({ enabled: on })} />
         <p className="text-xs text-mute">{t('np.enabled_note')}</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-sm font-semibold">{t('np.timezone')}<input className="input mt-1 font-normal" dir="ltr" data-testid="np-timezone" value={d.timezone} onChange={(e) => set({ timezone: e.target.value })} /><FieldErr errs={errs} path="/timezone" /></label>
           <label className="text-sm font-semibold">{t('np.digest_hour')}<input type="number" min={0} max={23} className="input mt-1 font-normal" data-testid="np-digest" value={d.digest_hour} onChange={(e) => set({ digest_hour: e.target.value === '' ? '' : Number(e.target.value) })} /><span className="text-xs font-normal text-mute">{t('rules.range', { min: 0, max: 23 })}</span><FieldErr errs={errs} path="/digest_hour" /></label>
         </div>
         <fieldset><legend className="text-sm font-semibold">{t('np.work_days')}</legend>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="np-follow" checked={d.follow} onChange={(e) => set({ follow: e.target.checked })} />{t('np.follow_calendar')}</label>
+          <SwitchRow label={t('np.follow_calendar')} checked={d.follow} testid="np-follow" onChange={(on) => set({ follow: on })} />
           <div className="mt-1 flex flex-wrap gap-3 text-sm">{[0, 1, 2, 3, 4, 5, 6].map((x) => <label key={x} className="flex items-center gap-1"><input type="checkbox" data-testid={`np-day-${x}`} disabled={d.follow} checked={(d.follow ? p.work_days : d.work_days).includes(x)} onChange={(e) => set({ work_days: e.target.checked ? [...d.work_days, x] : d.work_days.filter((y) => y !== x) })} />{t(`weekday.${x}`)}</label>)}</div>
           <FieldErr errs={errs} path="/work_days" />
         </fieldset>
@@ -149,8 +155,11 @@ export function Notifications() {
       <NotificationEscalationCard />
       <DueDatesTab />
       <DueDateEscalationPanel />
+      <NotificationQuietSummaryCard />
+      <NotificationChannelFailureCard />
+      <NotificationAlertDedupeCard />
       <div className="flex gap-2">
-        <button className="btn btn-accent" data-testid="np-save" disabled={Object.keys(local).length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        <button className="btn btn-accent" data-testid="np-save" data-sui-save="" disabled={Object.keys(local).length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
         {draft && <button className="btn" onClick={() => setDraft(null)}>{t('common.cancel')}</button>}
       </div>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: p.version, body: body(reason) }, { onSuccess: () => res(true), onError: () => res(false) }))} />

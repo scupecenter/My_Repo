@@ -394,6 +394,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
+| automation_flows | KEEP | Automation rules (configuration, 4297): one rule = trigger + conditions + actions, a Settings row a System Admin manages; rules start OFF. |
 | ai_provider | KEEP | AI foundation (1661): the encrypted provider keys, one row per provider (local, external). |
 | ai_calls | KEEP | AI foundation (1661): the per-use audit of AI calls (who, feature, provider and model actually used, byte counts, status; prompt text only while keep_text is on). Door table, written only by ai_call_begin()/ai_call_finish(); rows older than ai.config retention_days are deleted by the daily sweep ai_retention (1662). |
 | audit_log_archive | KEEP | Audit log retention (1844): the exported prefix of the audit log past its retention window (compliance archive); append-only, written only by log_purge_audit_log, read through audit_archive_read (System Admin, audited). |
@@ -402,7 +403,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
 | sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
 | sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
+| pmo_fx_rates | KEEP | The FX rates of PMO finance (migration 9613): the rate of a currency pair on a day, shared reference data, never deleted by a reset. |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
+| automation_event_outbox | LOG | Transactional event outbox (4297, P4): one row per canonical occurrence across layers, with attempts/backoff/dead state; drained by the automation job. |
+| automation_flow_fires | LOG | Automation-rule firing journal: one fire per rule, period key and target (4297), as alert_rule_fires. |
+| governance_automation_runs | LOG | Governance automation journal: one claim per kind, target and period (10930); settings stay in `settings`. |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
 | dlp_versions | KEEP | Versions of the Defects Liability Period months (migration 0145): configuration; a PAC keeps the version in force on its date. |
@@ -438,6 +443,27 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | master_columns | KEEP | Master columns. |
 | master_header_aliases | KEEP | Accepted Master header aliases. |
 | regions | KEEP | Regions (seed). |
+| projects | KEEP | Projects (2640 seed `program`): configuration, row-level security on and forced; the carrier of the project access scope. |
+| pmo_portfolios | KEEP | PMO portfolios (9643): portfolio configuration, kept with the projects. |
+| pmo_portfolio_projects | DELETE | PMO portfolio membership of projects (9643). |
+| pmo_portfolio_members | KEEP | PMO portfolio members and levels (9643). |
+| pmo_strategies | KEEP | PMO strategies (9644): configuration. |
+| pmo_strategy_goals | KEEP | PMO strategy-to-goal links (9644). |
+| pmo_rebalance_runs | DELETE | PMO rebalance runs (9644): operational records. |
+| pmo_rebalance_items | DELETE | PMO rebalance items (9644). |
+| pmo_terminations | DELETE | PMO project terminations (9644): operational records. |
+| pmo_termination_steps | DELETE | PMO termination steps (9644). |
+| pmo_metric_definitions | KEEP | PMO metrics dictionary (9645): the single source of metric definitions, configuration. |
+| pmo_metric_inputs | KEEP | PMO metric inputs (9645): dictionary configuration, kept with pmo_metric_definitions. |
+| pmo_metric_values | DELETE | PMO computed metric values (9645): snapshots, removed with the sites part. |
+| pmo_benefit_goal_links | DELETE | PMO benefit-to-goal links (9646): operational records. |
+| pmo_stage_gate_definitions | KEEP | PMO stage gate definitions (9795): governance configuration. |
+| pmo_stage_gate_decisions | KEEP | PMO stage gate decisions (9795): decision audit trail. |
+| pmo_maturity_levels | KEEP | PMO maturity ladder levels (9795): configuration. |
+| pmo_maturity_assessments | KEEP | PMO maturity assessments (9795): governance records. |
+| pmo_gate_assurance | DELETE | PMO gate assurance register (11620): operational records. |
+| pmo_decision_register | DELETE | PMO unified decision register (11620): operational records. |
+| project_members | KEEP | Who belongs to which project and each user's default project (7226): configuration, row-level security on and forced. The reset role holds SELECT and UPDATE on it for the `LOCK ... IN SHARE MODE` of the plan. |
 | region_aliases | KEEP | Region aliases (reference). |
 | register_definitions | KEEP | Registers. |
 | register_fields | KEEP | Register columns. |
@@ -471,6 +497,14 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
 | inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| search_corpora | KEEP | Search corpus registry (engine package H): configuration. |
+| score_profiles | KEEP | Score profiles and bands (engine package H): configuration. |
+| score_factors | KEEP | Score factors (engine package H): configuration. |
+| contract_schemas | KEEP | Contract schema registry (engine package H): configuration. |
+| contract_schema_versions | KEEP | Contract schema versions (engine package H): configuration history. |
+| label_catalogue | KEEP | Label catalogue (engine package H): configuration. |
+| attachment_profiles | KEEP | Attachment profiles (engine package H): configuration. |
+| settings_registry | KEEP | The central settings catalogue (group, kind, default, owner door, screen), migration 9639: configuration, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -486,6 +520,33 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | messages | KEEP | Messages between users (append-only). |
 | message_threads | KEEP | Message threads. |
 | message_participants | KEEP | Thread participants. |
+| message_attachments | KEEP | Message attachment records: name, type, size, uploader (2100, written only through the message doors). |
+| message_links | KEEP | Links from a message to a site, register or record (2100). |
+| message_versions | KEEP | Earlier versions of an edited message (2100). |
+| message_reads | KEEP | Per-user read marks of a message (2100). |
+| message_thread_prefs | KEEP | Per-user thread mute and mute-until (2110). |
+| message_reactions | KEEP | One emoji reaction per person per message (8067): kept with their messages. |
+| message_pins | KEEP | A message pin in a thread's Pinned panel (8069): kept with its message. |
+| link_previews | KEEP | The global link-preview cache (8074): one row per URL, kept like the messages it serves. |
+| message_link_hides | KEEP | A sender's per-link preview removal (8074): kept with its message. |
+| message_drafts | KEEP | An unsent message draft, one per thread per author (8077, personal): kept with its thread; a send clears it, a reset does not. |
+| external_channel_invites | KEEP | An external-channel guest invite (8078): the invited email, who invited, and the accept/revoke state; kept with its channel. The token itself is never stored. |
+| ask_threads | KEEP | An Ask assistant conversation, per person and private (8080): kept with its asker; the retention sweep drops old ones, a reset does not. |
+| ask_messages | KEEP | A question or a cited answer in an Ask conversation (8080): kept with its thread; the retention sweep drops old ones, a reset does not. |
+| ask_saved_chats | KEEP | A saved Ask chat, per person (3240): kept with its owner; expiry drops old ones, a reset does not. |
+| ask_chat_shares | KEEP | A permission-scoped share of a saved Ask chat (11986): kept with its chat. |
+| message_reports | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_ediscovery_exports | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_dlp_events | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_meeting_artifacts | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_meeting_action_items | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_thread_contexts | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_e2e_keys | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_moderation_actions | KEEP | Connect advanced completion (8083): kept with its user/report. |
+| connect_meetings | KEEP | Meetings: title, time, optional site (the site link is set to null if the site goes), join link, minutes (2120). Communication, kept like messages. |
+| connect_meeting_participants | KEEP | Meeting participants and their answers (2120). |
+| connect_meeting_decisions | KEEP | Decisions recorded on a meeting (2120). |
+| user_presence | KEEP | Per-user status and status message (2120, personal). |
 | announcements | KEEP | Announcements. |
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |
@@ -521,6 +582,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | job_runs | KEEP | Job runs (append-only). |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
+| outbound_channels | KEEP | Settings of the messenger channels (WhatsApp, SMS, Telegram, mock): on or off, sender, templates, retry, and the encrypted key. Configuration, like `outbound_destinations`. |
 | status_transitions | KEEP | Approved state transitions (append-only by design, derived from step ledgers); see Open. |
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
@@ -581,6 +643,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| search_index_entries | Search index entries; deleted with the sites part. |
+| score_history | Score evaluations; deleted with the sites part. |
+| attachments | Attachment records; deleted with the sites part. |
+| attachment_downloads | Attachment download register; deleted with the sites part. |
+| label_drafts | Arabic label draft queue (migration 10970); deleted with the sites part. |
 | baseline_entries | Baseline dates per site. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |
@@ -635,12 +702,22 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
 | approval_quorum_votes | Append-only quorum votes (migration 9120), deleted with the sites part; the guard lets only the running reset delete them (`pmis_reset_owner` with the reset marker, like `doc_files_guard`). The policies stay. |
+| benchmark_metrics | Portfolio insight internal benchmarks (migration 10947); project data, deleted with the sites part. |
+| lesson_project_links | Portfolio insight lessons linked to projects (migration 10947); project data, deleted with the sites part. |
+| site_coverage_profiles | Portfolio insight site coverage profiles (migration 10947); project data, deleted with the sites part. |
+| stakeholder_engagements | Portfolio insight stakeholder engagements (migration 10947); project data, deleted with the sites part. |
+| telecom_capabilities | Portfolio insight telecom capability assessments (migration 10947); project data, deleted with the sites part. |
 | vendor_sla_deductions | Vendor SLA penalty/deduction rows (migration 9120), deleted with the kpi part; the rules and the parties stay. |
 | vendor_scorecards | Periodic vendor scorecards (migration 9120), deleted with the kpi part, like the frozen company scores. |
 | document_version_reviews | Document version comparisons/redlines (migration 9120), deleted with the documents part, before the files they point at. |
 | document_review_stamps | Multi-reviewer document stamps (migration 9120), deleted with the documents part, before the reviews and files they point at. |
 | incident_capa_actions | CAPA actions of an incident investigation (migration 9120), deleted with the incidents part, before their investigation. |
 | incident_investigations | Structured incident investigations (migration 9120), deleted with the incidents part. |
+| pmo_funding_sources | Funding sources of PMO finance (migration 9613): the external funding of a site or project, deleted with the sites part. |
+| pmo_funding_disbursements | Money received against a funding source (migration 9613), deleted with the sites part, before its source. |
+| pmo_budget_cost_class | The CapEx/OpEx class of a budget line (migration 9613), deleted with the sites part. |
+| pmo_ledger_entries | Ledger entries of PMO finance (migration 9613), deleted with the sites part. |
+| pmo_ledger_matches | The match of a ledger entry to an invoice (migration 9613), deleted with the sites part; it follows its entry (ON DELETE CASCADE). |
 
 Outside the `public` schema nothing is touched (`sham_admin.migrations`, the installer's record of applied migrations, stays).
 

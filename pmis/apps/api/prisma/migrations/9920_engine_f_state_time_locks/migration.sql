@@ -24,6 +24,27 @@ VALUES ('approvals.separation_of_duties',
         now())
 ON CONFLICT (key) DO NOTHING;
 
+-- The two Engine F settings keys declared in the central registry (9639), so the
+-- completeness check stays empty and an admin finds the approval engine in one place.
+-- Declared with their seed defaults and owner door; both OFF by default.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('approvals.engine', 'approvals', 'object', '{"enabled": false}'::jsonb, 'admin_set_approval_engine', '/settings/alerts/approval-engine',
+   'Engine F (migration 9920): the shared state/approval engine switch and named stages per area. Off by default; changed only through admin_set_approval_engine with a reason, step-up and If-Match, audited approval_engine_update.',
+   'engine F state/time/locks (9920): key seeded by migration 9920, declared with its seed default and owner door', now(), ARRAY['global'],
+   '{"required_keys":["enabled"]}'::jsonb,
+   '{"control":"json","section":"alerts/approval-engine","label_en":"Approval engine","label_ar":"محرك الاعتماد","order":95}'::jsonb,
+   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+   '[{"surface":"web","route":"/admin/settings/alerts/approval-engine","en":"Settings: Approval engine","ar":"الإعدادات: محرك الاعتماد"}]'::jsonb),
+  ('approvals.separation_of_duties', 'approvals', 'object', '{"enabled": false, "registers": [], "apply_to_admins": true, "break_glass_allowed": true}'::jsonb, 'admin_set_approval_engine', '/settings/alerts/approval-engine',
+   'Engine F (migration 9920): separation of duties {enabled, registers (empty = every scope), apply_to_admins, break_glass_allowed}; the creator/submitter cannot review or approve their own record. Off by default; changed only through admin_set_approval_engine with a reason, step-up and If-Match.',
+   'engine F state/time/locks (9920): key seeded by migration 9920, declared with its seed default and owner door', now(), ARRAY['global'],
+   '{"required_keys":["enabled"]}'::jsonb,
+   '{"control":"json","section":"alerts/approval-engine","label_en":"Separation of duties","label_ar":"فصل المهام","order":96}'::jsonb,
+   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+   '[{"surface":"web","route":"/admin/settings/alerts/approval-engine","en":"Settings: Approval engine","ar":"الإعدادات: محرك الاعتماد"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS approval_stage_defs (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   area         text NOT NULL,
