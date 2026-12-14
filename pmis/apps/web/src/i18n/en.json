@@ -56,14 +56,14 @@
   "ask.experience_title": "Where Ask is visible",
   "ask.experience_note": "Every surface is on by default once Ask is on, so Ask is clearly present everywhere; hide a surface only here.",
   "ask.exp_header": "Header button (web)",
-  "ask.exp_command_palette": "Command palette (Ctrl+K) and Ctrl+Shift+K",
+  "ask.exp_command_palette": "Command palette (Ctrl+K) and the Ask shortcut",
   "ask.exp_contextual": "Contextual bar on work screens",
   "ask.exp_connect": "Connect conversations",
   "ask.exp_reports": "Reports and Dashboard",
   "ask.exp_records": "Record pages",
   "ask.exp_tables": "Tables and lists",
   "ask.exp_centres": "Centres",
-  "ask.exp_mobile_entry": "Mobile floating Ask entry and bottom sheet",
+  "ask.exp_mobile_entry": "Mobile navigation Ask entry and bottom sheet",
   "ask.exp_quick_actions": "Quick actions and follow-ups",
   "ask.exp_feedback": "Answer feedback",
   "ask.engine_digest": "Alert digest",
@@ -15860,6 +15860,8 @@
     "ask_surface_field": "Field",
     "ask_surface_reports": "Reports",
     "ask_surface_settings": "Settings",
+    "ask_surface_records": "Records",
+    "ask_surface_centres": "Centres",
     "preset": "Ready-made connection",
     "preset_pick": "Pick a provider (fills the endpoint only)",
     "preset_ollama": "Local: Ollama",
@@ -15953,13 +15955,7 @@
       "bad_type": "Only JPEG, PNG or WebP images."
     },
     "ask": {
-      "button": "Ask about this record",
-      "placeholder": "Ask a question about this record",
-      "placeholder_general": "Ask a question",
-      "entry": "Ask AI",
-      "context": "Context: {{surface}} ({{path}})",
-      "run": "Ask",
-      "close": "Close"
+      "button": "Ask about this record"
     }
   },
   "enginesSet": {

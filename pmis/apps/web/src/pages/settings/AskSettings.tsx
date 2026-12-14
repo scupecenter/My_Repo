@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { normalizeAskExperience, normalizeAskExtensions, useAskSettings, useSetAskSettings, type AskExperience, type AskExtensions } from '@/api/ask';
+import { normalizeAskExperience, normalizeAskExtensions, useAskSettings, useSetAskSettings, type AskExperience, type AskExtensions, type AskSurface, type AskVisibility } from '@/api/ask';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -141,6 +141,57 @@ export function AskSettings() {
             {t(`ask.exp_${k}`)}
           </label>
         ))}
+        <div className="space-y-2 rounded border border-line p-3" data-testid="ask-settings-visibility">
+          <p className="text-sm font-medium">{t('aiset.ask_visibility_title')}</p>
+          <p className="text-xs text-mute">{t('aiset.ask_visibility_note')}</p>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" disabled={!can} data-testid="ask-settings-vis-show" checked={cur.experience.visibility.show}
+              onChange={(e) => setDraft({ ...cur, experience: { ...cur.experience, visibility: { ...cur.experience.visibility, show: e.target.checked } } })} />
+            {t('aiset.ask_vis_show')}
+          </label>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <label className="space-y-1 text-sm"><span>{t('aiset.ask_vis_position')}</span>
+              <select className="input" disabled={!can} data-testid="ask-settings-vis-position" value={cur.experience.visibility.position}
+                onChange={(e) => setDraft({ ...cur, experience: { ...cur.experience, visibility: { ...cur.experience.visibility, position: e.target.value as AskVisibility['position'] } } })}>
+                <option value="header_start">{t('aiset.ask_vis_position_start')}</option>
+                <option value="header_end">{t('aiset.ask_vis_position_end')}</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-sm"><span>{t('aiset.ask_vis_size')}</span>
+              <select className="input" disabled={!can} data-testid="ask-settings-vis-size" value={cur.experience.visibility.size}
+                onChange={(e) => setDraft({ ...cur, experience: { ...cur.experience, visibility: { ...cur.experience.visibility, size: e.target.value as AskVisibility['size'] } } })}>
+                <option value="sm">{t('aiset.ask_vis_size_sm')}</option>
+                <option value="md">{t('aiset.ask_vis_size_md')}</option>
+                <option value="lg">{t('aiset.ask_vis_size_lg')}</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-sm"><span>{t('aiset.ask_vis_shortcut')}</span>
+              <select className="input" disabled={!can} data-testid="ask-settings-vis-shortcut" dir="ltr" value={cur.experience.visibility.shortcut}
+                onChange={(e) => setDraft({ ...cur, experience: { ...cur.experience, visibility: { ...cur.experience.visibility, shortcut: e.target.value as AskVisibility['shortcut'] } } })}>
+                <option value="ctrl+shift+k">Ctrl+Shift+K</option>
+                <option value="ctrl+.">Ctrl+.</option>
+                <option value="ctrl+/">Ctrl+/</option>
+                <option value="alt+a">Alt+A</option>
+                <option value="none">{t('aiset.ask_vis_shortcut_none')}</option>
+              </select>
+            </label>
+          </div>
+          <div className="space-y-1 text-sm">
+            <span>{t('aiset.ask_vis_excluded')}</span>
+            <div className="flex flex-wrap gap-4">
+              {(['tables', 'forms', 'maps', 'connect', 'field', 'reports', 'settings', 'records', 'centres'] as AskSurface[]).map((surface) => (
+                <label key={surface} className="flex items-center gap-2">
+                  <input type="checkbox" disabled={!can} data-testid={`ask-settings-vis-exclude-${surface}`}
+                    checked={cur.experience.visibility.excluded_surfaces.includes(surface)}
+                    onChange={(e) => setDraft({ ...cur, experience: { ...cur.experience, visibility: { ...cur.experience.visibility, excluded_surfaces: e.target.checked
+                      ? [...cur.experience.visibility.excluded_surfaces, surface]
+                      : cur.experience.visibility.excluded_surfaces.filter((x) => x !== surface) } } })} />
+                  {t(`aiset.ask_surface_${surface}`, { defaultValue: t(`ask.surface_${surface}`, { defaultValue: surface }) })}
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
       </fieldset>
       {!can && <p className="text-sm text-mute" data-testid="ask-settings-read-only">{t('tstd.settings_read_only')}</p>}
       {can && (

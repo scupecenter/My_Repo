@@ -1,12 +1,14 @@
 import { Body, Controller, Get, HttpCode, Post } from "@nestjs/common";
 import { AiAskService } from "./ai-ask.service";
-import type { AiSource } from "./ai-features.service";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 
 /**
- * Contract 0.15.9588, delegating since AI/Ask independence: POST /ai/ask forwards to the
- * independent Ask module (its switch/settings/caps/audit govern); AI holds no ask logic.
+ * Contract 0.15.9588/0.15.9940, delegating since AI/Ask independence. There is
+ * no parallel answer door here: questions go through the one Ask panel and
+ * POST /ask (visible context envelope, history and Connect threads). AI keeps
+ * only the availability gate for the one Ask entry and the Connect-thread
+ * bridge into the Ask module.
  */
 @Controller()
 export class AiAskController {
@@ -17,12 +19,6 @@ export class AiAskController {
   @Get("ai/ask/availability")
   async availability(): Promise<{ available: boolean }> {
     return { available: await this.svc.available() };
-  }
-
-  @Post("ai/ask")
-  @HttpCode(200)
-  async ask(@Auth() auth: AuthContext, @Body() body: unknown): Promise<{ id: string; text: string; sources: (AiSource & { href?: string })[] }> {
-    return this.svc.ask(auth, body);
   }
 
   /** POST /ai/ask/connect-thread: delegated to the Ask module's answerConnectThread. */

@@ -454,32 +454,19 @@ export interface AiConfig {
   ask: AiAskSettings;
   governance: AiGovernance;
 }
-export type AiAskSurface = 'tables' | 'forms' | 'maps' | 'connect' | 'field' | 'reports' | 'settings';
-export interface AiAskVisibility {
-  show: boolean;
-  position: 'header_start' | 'header_end';
-  size: 'sm' | 'md' | 'lg';
-  shortcut: 'ctrl+.' | 'ctrl+/' | 'alt+a' | 'none';
-  excluded_surfaces: AiAskSurface[];
-}
-export const AI_ASK_VISIBILITY_DEFAULTS: AiAskVisibility = {
-  show: true, position: 'header_end', size: 'md', shortcut: 'ctrl+.', excluded_surfaces: [],
-};
 export interface AiAskSettings {
-  // Model tuning plus Ask visibility: caps, citations and answer language live once in ask.features.
+  // Model tuning only: caps, citations, answer language and entry visibility live once in ask.features.
   max_records: number;
   max_answer_chars: number;
   allow_unanchored: boolean;
   scope_kinds: string[];
   temperature: number;
   system_prompt_extra: string;
-  visibility: AiAskVisibility;
 }
 export const AI_ASK_DEFAULTS: AiAskSettings = {
   max_records: 0, max_answer_chars: 8000,
   allow_unanchored: true, scope_kinds: [],
   temperature: 0.2, system_prompt_extra: '',
-  visibility: { ...AI_ASK_VISIBILITY_DEFAULTS, excluded_surfaces: [] },
 };
 export interface AiGoldenCase { id: string; feature: string; prompt: string; category: string; expect: { contains?: string[]; not_contains?: string[]; min_chars?: number; max_chars?: number } }
 export interface AiGoldenSet { id: string; version: string; category: string; cases: AiGoldenCase[] }

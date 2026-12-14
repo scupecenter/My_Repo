@@ -87,6 +87,18 @@ const saveSchema = z
       header: z.boolean(), command_palette: z.boolean(), contextual: z.boolean(), connect: z.boolean(),
       reports: z.boolean(), records: z.boolean(), tables: z.boolean(), centres: z.boolean(),
       mobile_entry: z.boolean(), quick_actions: z.boolean(), feedback: z.boolean(),
+      // 9940: the one entry/panel/shortcut visibility, inside ask.features only.
+      // Optional so an older client saving the surface switches keeps the
+      // stored visibility (the door merges it); never a second settings set.
+      visibility: z.object({
+        show: z.boolean(),
+        position: z.enum(['header_start', 'header_end']),
+        size: z.enum(['sm', 'md', 'lg']),
+        shortcut: z.enum(['ctrl+shift+k', 'ctrl+.', 'ctrl+/', 'alt+a', 'none']),
+        excluded_surfaces: z.array(z.enum([
+          'tables', 'forms', 'maps', 'connect', 'field', 'reports', 'settings', 'records', 'centres',
+        ])).max(9),
+      }).strict().optional(),
     }).strict().optional(),
     reason: z.string().min(3).max(500),
   })
@@ -437,7 +449,7 @@ export class AskService {
   }
 
   /**
-   * The one Ask answer path for surfaces (Connect Ask panel, `/ai/ask`, "Ask about this record"):
+   * The one Ask answer path for surfaces (the one Ask panel, Connect Ask threads, "Ask about this record"):
    * deterministic intents answer from the existing engines as the caller; free-form and anchored
    * questions consume the AI system through the one AiInterface (guarded: while AI is absent or
    * off, the answer is a plain no-records/no-model sentence, never a hang). Citations name only

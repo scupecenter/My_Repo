@@ -65,12 +65,6 @@ export const aiHandlers = [
     if (denied) return denied;
     return HttpResponse.json({ available: true });
   }),
-  http.post(`${B}/ai/ask`, async ({ request }) => {
-    const denied = guard();
-    if (denied) return denied;
-    const b = (await request.json()) as { question: string; records?: { kind: string; id: string }[] };
-    return HttpResponse.json({ answer: `Mock answer to: ${b.question}`, sources: (b.records ?? []).map((r) => ({ kind: r.kind, id: r.id, display: `Mock ${r.kind}` })) });
-  }),
   http.post(`${B}/ai/ask/connect-thread`, async ({ request }) => {
     const denied = guard();
     if (denied) return denied;

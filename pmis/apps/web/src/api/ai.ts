@@ -79,12 +79,10 @@ export const useAiRecordOpen = () => useMutation<AiRecordOpenResult, ApiError, {
 export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiError, { kind: AiRecordKind; q?: string }>({
   mutationFn: (body) => api.post('/ai/records/aggregate', { body }),
 });
-export const useAiAsk = () => useMutation<AiAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[] }>({
-  mutationFn: (body) => api.post('/ai/ask', { body }),
-});
-
 /** GET /ai/ask/availability: the independent Ask module is present in this installation. While it is
- * absent no Ask entry is shown at all, so a shown button never fails with the delegation 503. */
+ * absent the one Ask entry is not shown at all, so a shown entry never fails with the delegation
+ * 503. Questions themselves go through the one Ask panel and POST /ask (context/history/threads);
+ * there is no parallel POST /ai/ask answer door. */
 export const useAiAskAvailability = () => useQuery({
   queryKey: ['ai-ask-availability'], staleTime: 30_000,
   queryFn: () => api.get<{ available: boolean }>('/ai/ask/availability'),

@@ -5,8 +5,9 @@ edited in Settings > AI. The ask feature itself stays off by default.
 
 ## Settings ownership (one source each)
 
-- `ask.features` (Ask module, 3210/3240) owns: enabled, tier, audit, confirm-query, the question
-  cap, the daily cap, `require_citations` and `answer_language`.
+- `ask.features` (Ask module, 3210/3240/9939/9940) owns: enabled, tier, audit, confirm-query, the
+  question cap, the daily cap, `require_citations`, `answer_language`, the per-surface experience
+  switches and `experience.visibility` for the one Ask entry, panel and shortcut.
 - `ai.config.ask` owns model tuning only: `max_records` (0 = the `ai.reader` cap),
   `max_answer_chars`, `allow_unanchored`, `scope_kinds`, `temperature`, `system_prompt_extra`.
   The former duplicates (`max_question_chars`, `per_user_daily`, `require_citations`,
@@ -63,18 +64,24 @@ The database validates the whole object in `admin_set_ai_config`; a stored confi
 ask/governance objects reads the defaults. New tables `ai_eval_runs`/`ai_eval_reviews` carry
 forced row-level security with definer-door policies only, like `ai_feedback`.
 
-## Ask visibility (`ai.config.ask.visibility`, Settings > AI)
+## Ask visibility (`ask.features.experience.visibility`, Settings > Ask)
 
-Ahmed acceptance criterion: Ask is clearly visible in every suitable place. On wide screens a fixed
-header entry opens a contextual side panel — never a floating button over tables, forms or maps. On
-mobile, Connect and field surfaces a restricted navigation entry (bottom tab bar / menu drawer)
-opens a bottom panel. Admin settings: `show` (show/hide), `position` (`header_start`|`header_end`),
-`size` (`sm`|`md`|`lg`), `shortcut` (`ctrl+.`|`ctrl+/`|`alt+a`|`none`, never while typing) and
-`excluded_surfaces` (subset of `tables|forms|maps|connect|field|reports|settings`; the surface is
-derived from the route: `/connect*`, `/field*`, `/settings*`|`/admin*`, `/report*`, paths containing
-`map`, `/new|edit|form` paths, otherwise `tables`). Defaults: shown, header end, medium, Ctrl+.,
-nothing excluded. The entry additionally requires AI on, the ask switch on, the caller's `ai` view
-role permission inside their membership (region) scope, and the independent Ask module actually
-present: `GET /ai/ask/availability` answers `{available}` with 200 in both cases, and while the
-module is absent no Ask entry (header, navigation, or "Ask about this record") is shown at all, so a
-shown entry never fails with the delegation 503. The Ask module itself is not duplicated here.
+Ahmed acceptance criterion, unified with the Ask experience already on main (9939): there is
+exactly one Ask entry, one panel and one shortcut. On wide screens a fixed header entry opens
+the contextual Ask panel — never a floating button over tables, forms or maps. On mobile,
+Connect and field surfaces a restricted navigation entry (bottom tab bar, or the menu drawer
+while no tab bar shows) opens the same panel as a bottom sheet; the contextual bar, the command
+palette action and "Ask about this record" open that same panel with their visible context.
+Admin settings, inside `ask.features.experience` beside the per-surface switches: `show`
+(show/hide), `position` (`header_start`|`header_end`), `size` (`sm`|`md`|`lg`), `shortcut`
+(`ctrl+shift+k`|`ctrl+.`|`ctrl+/`|`alt+a`|`none`, never while typing) and `excluded_surfaces`
+(subset of `tables|forms|maps|connect|field|reports|settings|records|centres`; the surface is
+derived from the route). Defaults: shown, header end, medium, Ctrl+Shift+K, nothing excluded;
+a save without `visibility` keeps the stored one. `ai.config.ask` holds model tuning only and
+refuses a visibility key — there is no second visibility set. The entry additionally requires
+the caller's `ai` view role permission inside their membership (region) scope, and the
+independent Ask module actually present: `GET /ai/ask/availability` answers `{available}` with
+200 in both cases, and while the module is absent no Ask entry is shown at all, so a shown
+entry never fails with the delegation 503. Questions run through the one panel and `POST /ask`
+(context, history, Connect threads); there is no parallel answer door. The Ask module itself
+is not duplicated here.

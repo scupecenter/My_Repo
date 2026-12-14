@@ -56,14 +56,14 @@
   "ask.experience_title": "أين يظهر Ask بوضوح",
   "ask.experience_note": "كل سطح مفعّل افتراضيًا متى فُعّل Ask، فيكون حاضرًا بوضوح في كل مكان؛ إخفاء سطح يكون من هنا فقط.",
   "ask.exp_header": "زر الترويسة (ويب)",
-  "ask.exp_command_palette": "شريط الأوامر (Ctrl+K) وCtrl+Shift+K",
+  "ask.exp_command_palette": "لوحة الأوامر (Ctrl+K) واختصار Ask",
   "ask.exp_contextual": "شريط سياقي في شاشات العمل",
   "ask.exp_connect": "محادثات Connect",
   "ask.exp_reports": "التقارير ولوحة المتابعة",
   "ask.exp_records": "صفحات السجلات",
   "ask.exp_tables": "الجداول والقوائم",
   "ask.exp_centres": "المراكز",
-  "ask.exp_mobile_entry": "مدخل Ask العائم في الموبايل واللوحة السفلية",
+  "ask.exp_mobile_entry": "مدخل Ask في تنقل الموبايل واللوحة السفلية",
   "ask.exp_quick_actions": "إجراءات سريعة ومتابعات",
   "ask.exp_feedback": "تغذية راجعة على الإجابة",
   "ask.engine_digest": "موجز التنبيهات",
@@ -15994,6 +15994,8 @@
     "ask_surface_field": "الميداني",
     "ask_surface_reports": "التقارير",
     "ask_surface_settings": "الإعدادات",
+    "ask_surface_records": "السجلات",
+    "ask_surface_centres": "المراكز",
     "preset": "اتصال جاهز",
     "preset_pick": "اختر مزوّدًا جاهزًا (يملأ العنوان فقط)",
     "preset_ollama": "محلي: Ollama",
@@ -16087,13 +16089,7 @@
       "bad_type": "صور JPEG أو PNG أو WebP فقط."
     },
     "ask": {
-      "entry": "اسأل الذكاء",
-      "context": "السياق: {{surface}} ({{path}})",
-      "placeholder_general": "اكتب سؤالا",
-      "button": "اسأل عن هذا السجل",
-      "placeholder": "اكتب سؤالا عن هذا السجل",
-      "run": "اسأل",
-      "close": "إغلاق"
+      "button": "اسأل عن هذا السجل"
     }
   },
   "enginesSet": {

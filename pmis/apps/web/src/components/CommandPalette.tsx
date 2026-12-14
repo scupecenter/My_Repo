@@ -3,7 +3,7 @@ import { useEffect, useId, useState, type ClipboardEvent, type KeyboardEvent, ty
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
-import { normalizeAskExperience, useAskFeatures } from '@/api/ask';
+import { useAskGate } from './AskPanel';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -78,9 +78,8 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const ids = siteIdTokens(term);
   const debounced = useDebounced(term, 250);
   const search = useGlobalSearch(!ids && term.length >= 2 ? debounced : '');
-  const askFeatures = useAskFeatures();
-  const askOn = askFeatures.data?.enabled === true
-    && normalizeAskExperience((askFeatures.data as { experience?: Parameters<typeof normalizeAskExperience>[0] }).experience).command_palette;
+  const askGate = useAskGate();
+  const askOn = askGate.visible && askGate.experience.command_palette;
   const lookup = useSiteIdLookup(ids ?? []);
 
   const go = (to: string) => {

@@ -13406,31 +13406,11 @@ export interface paths {
         };
         /**
          * Whether the independent Ask module is present in this installation (0.15.9940)
-         * @description The Ask visibility gate: answers 200 {available} in both cases, never 503 for absence. While available is false no Ask entry (header, mobile/Connect/field navigation, or Ask about this record) is shown, so a shown entry never fails with the delegation 503. Needs a signed-in caller.
+         * @description The one Ask entry gate: answers 200 {available} in both cases, never 503 for absence. While available is false the one Ask entry (header, mobile/Connect/field navigation, contextual bar, command palette, or Ask about this record) is not shown, so a shown entry never fails with the delegation 503. Needs a signed-in caller.
          */
         get: operations["getAiAskAvailability"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/ask": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ask a free-form question over records of the AI record reader (0.15.9588, citations spec)
-         * @description The free-form ask on the reader layer. With records (up to the record cap) the answer is about exactly those anchor records - the Ask about this record button sends them; without records the question's significant words (4+ letters, at most 5) are the text filter across the five kinds (a per-kind share of the cap). Every record is read as the caller through the reader: row security is the gate, masked field codes are omitted, a hidden or missing record is silently dropped, never revealed. The answer cites the records it read; an answer built on no records says so plainly. Audited as an ai_calls row (feature ask, its own switch in ai.config, default off). Needs the ai view right and a mode that is not off.
-         */
-        post: operations["postAiAsk"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13448,7 +13428,7 @@ export interface paths {
         put?: never;
         /**
          * Answer a queued Connect Ask thread through the one AI engine (0.15.9937)
-         * @description The Connect Ask surface is a consumer of this one engine: the question is answered exactly as POST /ai/ask (read as the caller, citations verified, audited, ask switch and settings enforced) and the answer is written through the surface answer door (ask_answer_write) with labelled citations. Guarded: while the Connect Ask surface has not merged the answer is 200 written false reason connect_ask_surface_not_merged, and an answer built on no record read is never written (written false reason no_citations, the door refuses citation-less answers by design); the queued question itself is never failed by this bridge. Needs the ai view right and a mode that is not off.
+         * @description The Connect Ask surface is a consumer of the one Ask answer path: the question is answered exactly as POST /ask (read as the caller, citations verified, audited, ask switch and settings enforced) and the answer is written through the surface answer door (ask_answer_write) with labelled citations. Guarded: while the Connect Ask surface has not merged the answer is 200 written false reason connect_ask_surface_not_merged, and an answer built on no record read is never written (written false reason no_citations, the door refuses citation-less answers by design); the queued question itself is never failed by this bridge. Needs the ai view right and a mode that is not off.
          */
         post: operations["postAiAskConnectThread"];
         delete?: never;
@@ -29640,17 +29620,6 @@ export interface components {
                 scope_kinds?: string[];
                 temperature?: number;
                 system_prompt_extra?: string;
-                /** @description Ask visibility (0.15.9940): fixed header entry + contextual panel on wide screens (never a floating button over tables/forms/maps), restricted navigation entry + bottom panel on mobile/Connect/field. */
-                visibility?: {
-                    show?: boolean;
-                    /** @enum {string} */
-                    position?: "header_start" | "header_end";
-                    /** @enum {string} */
-                    size?: "sm" | "md" | "lg";
-                    /** @enum {string} */
-                    shortcut?: "ctrl+." | "ctrl+/" | "alt+a" | "none";
-                    excluded_surfaces?: ("tables" | "forms" | "maps" | "connect" | "field" | "reports" | "settings")[];
-                };
             };
             governance?: {
                 [key: string]: unknown;
@@ -35420,6 +35389,16 @@ export interface components {
                 mobile_entry?: boolean;
                 quick_actions?: boolean;
                 feedback?: boolean;
+                visibility?: {
+                    show?: boolean;
+                    /** @enum {string} */
+                    position?: "header_start" | "header_end";
+                    /** @enum {string} */
+                    size?: "sm" | "md" | "lg";
+                    /** @enum {string} */
+                    shortcut?: "ctrl+shift+k" | "ctrl+." | "ctrl+/" | "alt+a" | "none";
+                    excluded_surfaces?: ("tables" | "forms" | "maps" | "connect" | "field" | "reports" | "settings" | "records" | "centres")[];
+                };
             };
         };
         AskFeaturesState: components["schemas"]["AskFeatures"] & {
@@ -35450,6 +35429,16 @@ export interface components {
                 mobile_entry?: boolean;
                 quick_actions?: boolean;
                 feedback?: boolean;
+                visibility?: {
+                    show?: boolean;
+                    /** @enum {string} */
+                    position?: "header_start" | "header_end";
+                    /** @enum {string} */
+                    size?: "sm" | "md" | "lg";
+                    /** @enum {string} */
+                    shortcut?: "ctrl+shift+k" | "ctrl+." | "ctrl+/" | "alt+a" | "none";
+                    excluded_surfaces?: ("tables" | "forms" | "maps" | "connect" | "field" | "reports" | "settings" | "records" | "centres")[];
+                };
             };
             max_question_chars?: number;
             daily_questions_per_user?: number;
@@ -70924,41 +70913,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-        };
-    };
-    postAiAsk: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    question: string;
-                    /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
-                    records?: {
-                        /** @enum {string} */
-                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                        id: string;
-                    }[];
-                };
-            };
-        };
-        responses: {
-            /** @description The answer and the records it read. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAnswer"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     postAiAskConnectThread: {
