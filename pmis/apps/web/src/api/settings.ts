@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
+import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
@@ -815,6 +815,47 @@ export const useUpdateAlertRule = () => {
   });
 };
 
+// ---------------------------------------------------------------- automation rules (I-1 stage 1, 0.15.4297, migration 4297): trigger + conditions + actions
+type AutomationFlowsData = import('./schema').components['schemas']['AutomationFlowsResponse'];
+export type AutomationFlowInput = import('./schema').components['schemas']['AutomationFlowInput'];
+export type AutomationFlowPreview = import('./schema').components['schemas']['AutomationFlowPreview'];
+export type AutomationFlowLog = import('./schema').components['schemas']['AutomationFlowLog'];
+export const useAutomationFlows = () => useQuery({ queryKey: ['automationFlows'], queryFn: () => api.get<AutomationFlowsData>('/settings/automation-flows') });
+export const getAutomationFlowPreview = (id: string) => api.get<AutomationFlowPreview>(`/settings/automation-flows/${id}/preview`);
+export const getAutomationFlowLog = (id: string) => api.get<AutomationFlowLog>(`/settings/automation-flows/${id}/log`);
+export const useCreateAutomationFlow = () => {
+  const qc = useQueryClient();
+  return useMutation<AutomationFlowSaved, ApiError, AutomationFlowInput & { reason: string }>({
+    mutationFn: (body) => api.post('/settings/automation-flows', { body }),
+    onSettled: () => refresh(qc, 'automationFlows'),
+  });
+};
+export type OrchestrationSettings = import('./schema').components['schemas']['OrchestrationSettings'];
+export const useSetOrchestrationSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<OrchestrationSettings, ApiError, Omit<OrchestrationSettings, 'version'> & { reason: string }>({
+    mutationFn: (body) => api.put('/settings/automation-flows/orchestration-settings', { body }),
+    onSettled: () => refresh(qc, 'automationFlows'),
+  });
+};
+export type GovernanceSettings = import('./schema').components['schemas']['GovernanceAutomationSettings'];
+export type GovernancePreview = import('./schema').components['schemas']['GovernanceAutomationPreview'];
+export const getGovernancePreview = () => api.get<GovernancePreview>('/settings/automation-flows/governance-preview');
+export const useSetGovernanceSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<GovernanceSettings, ApiError, Omit<GovernanceSettings, 'version' | 'recent_runs' | 'doors'> & { reason: string }>({
+    mutationFn: (body) => api.put('/settings/automation-flows/governance-settings', { body }),
+    onSettled: () => refresh(qc, 'automationFlows'),
+  });
+};
+export const useUpdateAutomationFlow = () => {
+  const qc = useQueryClient();
+  return useMutation<AutomationFlowSaved, ApiError, { id: string; version: number; body: AutomationFlowInput & { reason: string } }>({
+    mutationFn: ({ id, version, body }) => api.put(`/settings/automation-flows/${id}`, { version, body }),
+    onSettled: () => refresh(qc, 'automationFlows'),
+  });
+};
+
 // ---------------------------------------------------------------- link triggers (0.15.488, migration 0629): proposals only
 export type LinkTriggersData = import('./schema').components['schemas']['LinkTriggersResponse'];
 export type LinkTriggerInput = import('./schema').components['schemas']['LinkTriggerInput'];
@@ -879,6 +920,28 @@ export const useRevokeApiToken = () => {
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
   });
 };
+/** External integrations (migrations 4296, 9619-9622): settings list + save, off by default. The secret is never returned, only whether one is stored. */
+export type ExtIntegrationSetting = { kind: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; version: number; updated_at: string | null };
+type ExtIntegrationMessage = { id: string; direction: string; channel: string; entity_type: string | null; local_id: string | null; external_id: string | null; event_type: string; title: string; text: string; status: string; note: string | null; created_at: string; processed_at: string | null };
+export const useExternalIntegrations = () => useQuery({ queryKey: ['external-integrations'], retry: false, queryFn: () => api.get<{ items: ExtIntegrationSetting[] }>('/settings/integrations/external') });
+export const useSaveExternalIntegration = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationSetting, ApiError, { kind: string; enabled: boolean; config: Record<string, unknown>; secret?: string; clear_secret?: boolean; reason: string }>({
+    mutationFn: ({ kind, ...body }) => api.put(`/settings/integrations/external/${kind}`, { body }),
+    onSettled: () => refresh(qc, 'external-integrations'),
+  });
+};
+
+/** Team chat (migration 9619): message log + post a notification now. */
+export const useTeamsMessages = () => useQuery({ queryKey: ['teams-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/teams/messages') });
+export const useTeamsNotify = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/teams/notify', { body }),
+    onSettled: () => refresh(qc, 'teams-messages'),
+  });
+};
+
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {

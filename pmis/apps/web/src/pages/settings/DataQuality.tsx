@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Switch } from '@/components/ui';
 
 type Draft = Omit<DataQualityInput, 'reason'>;
 const cell = (v: unknown): string => (Array.isArray(v) ? v.join(', ') : v === null || v === undefined ? '' : String(v));
@@ -38,8 +39,7 @@ export function DataQualityScreen() {
     <div className="space-y-4" data-testid="page-data-quality">
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('dq.title')}</h2><p className="text-sm text-mute">{t('dq.note')}</p></div>
-        <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="dq-enabled" checked={v.enabled} disabled={ro} onChange={(e) => patch({ enabled: e.target.checked })} />
-          <span className="font-semibold">{t('dq.enabled')}</span></label>
+        <Switch label={<><span className="font-semibold">{t('dq.enabled')}</span></>} data-testid="dq-enabled" checked={v.enabled} disabled={ro} onChange={(e) => patch({ enabled: e.target.checked })} />
         <fieldset><legend className="mb-1 text-sm font-semibold">{t('dq.checks')}</legend>
           <div className="flex flex-wrap gap-2">{DQ_CHECKS.map((k) => (
             <label key={k} className="chip cursor-pointer gap-1 border border-line bg-card"><input type="checkbox" data-testid={`dq-on-${k}`} disabled={ro} checked={v.checks.includes(k)} onChange={(e) => patch({ checks: toggle(v.checks, k, e.target.checked) })} />{t(`dq.check_${k}`)}</label>))}</div>
@@ -52,7 +52,7 @@ export function DataQualityScreen() {
         <label className="block w-40 text-xs font-semibold text-mute">{t('dq.max_rows')}<input type="number" min={10} max={500} className="input mt-1 w-full" data-testid="dq-max" value={v.max_rows} disabled={ro} onChange={(e) => patch({ max_rows: Number(e.target.value) })} /></label>
         {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />}
         {ro ? <p className="text-sm text-mute" data-testid="dq-readonly">{t('dq.readonly')}</p>
-          : <button className="btn btn-accent" data-testid="dq-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+          : <button className="btn btn-accent" data-testid="dq-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
         {open && (
           <FormDialog open onClose={() => setOpen(false)} testid="dq-dialog" title={t('dq.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
             onSubmit={(reason) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>

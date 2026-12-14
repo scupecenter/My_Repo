@@ -16,7 +16,7 @@ import { buildFixture } from './dash-fixture';
 import { startApp, superDbPf } from './helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
 
-interface RollupRow { project: { code: string }; regions: { region_id: number }[]; sites: number; progress: unknown }
+interface RollupRow { project: { code: string }; regions: { region_id: number }[]; sites: number; progress: unknown; owner: { id: string; display_name: string } | null; team_code: string | null; go_live_date: string | null }
 
 describe('portfolio rollup (N-133)', () => {
   let app: NestExpressApplication;
@@ -63,6 +63,17 @@ describe('portfolio rollup (N-133)', () => {
     // 8 sites: 6 in region 1 (T5 cancelled counts nowhere) and 3 in region 5.
     expect(row!.sites).toBe(8);
     expect(row!.regions.map((r) => r.region_id)).toEqual([1, 5]);
+    // owner/team/go-live ride the rollup row (9647 columns); unset stays null, never invented
+    expect(row!.owner).toBeNull();
+    expect(row!.team_code).toBeNull();
+    expect(row!.go_live_date).toBeNull();
+    await db.query(`UPDATE projects SET owner_user_id = $1, team_code = 'CW-1', go_live_date = '2027-01-15' WHERE code = 'program'`, [admin.user.id]);
+    const again = await admin.api.call('get', '/portfolio/rollup');
+    const wired = (again.body.projects as RollupRow[]).find((p) => p.project.code === 'program');
+    expect(wired!.owner?.id).toBe(admin.user.id);
+    expect(wired!.owner?.display_name).toBeTruthy();
+    expect(wired!.team_code).toBe('CW-1');
+    expect(wired!.go_live_date).toBe('2027-01-15');
   });
 
   it('shows a region-restricted caller only the sites and region rows of their own regions', async () => {

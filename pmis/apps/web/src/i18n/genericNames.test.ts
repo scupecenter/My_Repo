@@ -17,6 +17,15 @@ const ALLOW = new Set([
   // Connect Mobile (9732): provider labels for the external channels; the external systems keep their own names, these are not our product naming.
   'cmset.f.connect.whatsappEnabled',
   'cmset.f.connect.telegramEnabled',
+  // N-063 channels (4038/9651/9652): provider labels and functional how-to for the external
+  // messenger channels; the external systems keep their own names, not our product naming.
+  'np.ch_whatsapp',
+  'np.ch_telegram',
+  'np.ch_chat',
+  'outbound.whatsapp_template_note',
+  'npp.note',
+  'sms.provider_twilio',
+  'sms.provider_vonage',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }
