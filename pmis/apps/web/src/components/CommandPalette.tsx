@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type ClipboardEvent, type KeyboardEvent, ty
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
+import { normalizeAskExperience, useAskFeatures } from '@/api/ask';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -77,6 +78,9 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const ids = siteIdTokens(term);
   const debounced = useDebounced(term, 250);
   const search = useGlobalSearch(!ids && term.length >= 2 ? debounced : '');
+  const askFeatures = useAskFeatures();
+  const askOn = askFeatures.data?.enabled === true
+    && normalizeAskExperience((askFeatures.data as { experience?: Parameters<typeof normalizeAskExperience>[0] }).experience).command_palette;
   const lookup = useSiteIdLookup(ids ?? []);
 
   const go = (to: string) => {
@@ -103,6 +107,17 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       sections.push({ key: 'site-list', heading: t('palette.site_list'), options });
     }
   } else {
+    if (askOn && term.length >= 2) {
+      sections.push({
+        key: 'ask',
+        heading: t('ask.title'),
+        options: [{
+          testid: 'palette-ask',
+          run: () => go(`/ask?q=${encodeURIComponent(term)}&surface=command_palette`),
+          content: <span className="font-semibold">{t('ask.palette_ask', { question: term })}</span>,
+        }],
+      });
+    }
     const navOptions = items
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
       .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`) }));
