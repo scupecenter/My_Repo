@@ -20,8 +20,9 @@ Settings > Data > Quality shows a read-only report of data that looks wrong and 
 ## Trends, thresholds and freshness (C5-8, migration 10521)
 
 - After each board run the service writes one idempotent snapshot row per check per day (and one per register for the freshness check) and evaluates
-  the thresholds. That is the only write the report makes, and only when the caller sees all regions: a region-scoped caller still sees live
-  counts, but a partial count never becomes a global snapshot or alert.
+  the thresholds. That is the only write the report makes, and only when the caller sees all regions and asks for no single region: a region-scoped caller (or a
+  one-region filter) still sees live counts, but a partial count never becomes a global snapshot or alert, and the
+  all-regions trend series is not shown to a region-scoped caller.
 - Freshness check `register_stale`: current register records whose `updated_at` is older than X days, X per register from the setting
   `data_quality.trends` (default 30). Same report gate and region scope. Each row shows the register, the record and the age in days
   (`age_days`, the oldest record age) and links to `/registers/:key/records/:id`. One index on `(register_key, updated_at) WHERE is_current`

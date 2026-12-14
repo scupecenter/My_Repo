@@ -121,8 +121,9 @@ export class DataQualityService {
       out.push(fresh.result);
       perRegister = fresh.perRegister;
     }
-    // C5-8: one snapshot row per check per day + threshold evaluation, only for an all-regions caller (see the class comment).
-    if (regions === null) {
+    // C5-8: one snapshot row per check per day + threshold evaluation, only for an all-regions caller with no
+    // region filter: a count narrowed to one region must never become the global snapshot or alert.
+    if (regions === null && region === null) {
       for (const r of out) {
         await this.db.tx.$queryRaw`SELECT data_quality_snapshot_write(${r.check}, ${r.count}, 'general', '')`;
         await this.db.tx.$queryRaw`SELECT data_quality_threshold_check(${r.check}, ${r.count}, 'general', '')`;
@@ -139,11 +140,12 @@ export class DataQualityService {
   /** The freshness check (C5-8): current register records not updated for X days, X per register from the trends setting. */
   private async runFreshness(trends: DataQualityTrendsDto, regions: number[] | null, region: number | null, lim: number): Promise<{ result: DataQualityCheckResult; perRegister: { key: string; stale: number }[] }> {
     // The caller's region limit, built here so the register_records read below carries it visibly:
-    // a region-scoped caller counts only records in the caller's regions (and the one asked region).
+    // a region-scoped caller counts records in the caller's regions (and the one asked region); a global
+    // record (region_id NULL) is readable in every region scope, as in register_required_empty.
     const scope = (alias: string): Prisma.Sql => {
       const c: Prisma.Sql[] = [];
-      if (regions !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ANY(${regions}::int[])`);
-      if (region !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ${region}`);
+      if (regions !== null) c.push(Prisma.sql`(${Prisma.raw(alias)}.region_id IS NULL OR ${Prisma.raw(alias)}.region_id = ANY(${regions}::int[]))`);
+      if (region !== null) c.push(Prisma.sql`(${Prisma.raw(alias)}.region_id IS NULL OR ${Prisma.raw(alias)}.region_id = ${region})`);
       return c.length ? Prisma.sql` AND ${Prisma.join(c, ' AND ')}` : Prisma.empty;
     };
     const days = (k: string): number => (REGISTER_KEY.test(k) && trends.freshness_days[k] !== undefined ? trends.freshness_days[k]! : trends.freshness_default_days);
@@ -171,7 +173,7 @@ export class DataQualityService {
 
   /** The trend series of one check (C5-8): the daily snapshots, oldest first, with the day-over-day delta of the last two days. */
   async trend(q: Query): Promise<DataQualityTrendSeries> {
-    await this.access.requireRegions('sites', 'view');
+    const regions = await this.access.requireRegions('sites', 'view');
     const check = oneParam(q, 'check');
     if (check === undefined || !(DQ_ALL_CHECKS as readonly string[]).includes(check)) {
       throw problems.validation([{ path: '/check', code: 'invalid', message: `check is one of ${DQ_ALL_CHECKS.join(', ')}.` }]);
@@ -187,6 +189,9 @@ export class DataQualityService {
     };
     const from = date(oneParam(q, 'from'), '/from');
     const to = date(oneParam(q, 'to'), '/to');
+    // Snapshots are global counts: a region-scoped caller sees the live board counts only, never the
+    // all-regions series (the same boundary that keeps a partial count out of the snapshots).
+    if (regions !== null) return { check: check as TrendCheck, scope, register_key: registerKey, points: [], delta: null };
     const points = (await this.db.tx.$queryRaw<{ r: DataQualityTrendPoint[] }[]>(
       Prisma.sql`SELECT data_quality_trend_series(${check}, ${scope}, ${registerKey}, ${from}::date, ${to}::date) AS r`))[0]!.r;
     const delta = points.length >= 2 ? points[points.length - 1]!.count - points[points.length - 2]!.count : null;

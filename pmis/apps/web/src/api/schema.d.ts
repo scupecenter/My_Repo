@@ -37712,7 +37712,7 @@ export interface components {
         };
         DataQualityTrendSeries: {
             /** @enum {string} */
-            check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+            check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
             scope: "general" | "pmo";
             register_key: string;
             points: components["schemas"]["DataQualityTrendPoint"][];
@@ -71288,7 +71288,7 @@ export interface operations {
     getDataQualityTrend: {
         parameters: {
             query: {
-                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
                 scope?: "general" | "pmo";
                 register_key?: string;
                 from?: string;
@@ -71317,7 +71317,7 @@ export interface operations {
     getDataQualityTrendCsv: {
         parameters: {
             query: {
-                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
                 scope?: "general" | "pmo";
                 register_key?: string;
                 from?: string;
@@ -71346,7 +71346,7 @@ export interface operations {
     getDataQualityAlerts: {
         parameters: {
             query?: {
-                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
                 limit?: number;
             };
             header?: never;
