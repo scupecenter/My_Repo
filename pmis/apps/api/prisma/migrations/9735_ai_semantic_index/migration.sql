@@ -20,6 +20,19 @@
 -- ---------------------------------------------------------------------------------------------------------------------
 SELECT set_config('app.region_ids', '*', true);
 
+-- pgvector guard (isolated-test repair 9): fail before touching anything when the
+-- extension is not available on this server, with the exact remedy, instead of a
+-- bare CREATE EXTENSION error mid-install. The installer preflights the same check;
+-- app_grants.sql already guards its ai_semantic_* REVOKE with to_regclass, so the
+-- grants never fall with this migration. Skipping silently is not an option: the
+-- migration would be recorded as applied and the index tables would never be created.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector') THEN
+    RAISE EXCEPTION 'migration 9735_ai_semantic_index requires the pgvector extension, which is not available on this PostgreSQL server. Install it first (Debian/Ubuntu: postgresql-16-pgvector; Docker: pgvector/pgvector:pg16), then re-run the installer/update. Nothing from this migration was applied.';
+  END IF;
+END $$;
+
 CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE public.ai_semantic_chunks (
