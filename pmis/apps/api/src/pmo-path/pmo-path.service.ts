@@ -20,6 +20,7 @@ import {
   plcAutomationPlanSchema,
   plcAutomationTriggerPlanSchema,
   plcProjectCopyPreviewSchema,
+  plcRelationsPlanSchema,
   plcTemplatePreviewSchema,
   pmoPathSettingsPutSchema,
   portfolioReviewDecideSchema,
@@ -37,6 +38,10 @@ import {
   plcAutomationPlan,
   plcAutomationTriggerPlan,
 } from "./plc-automation-wiring";
+import {
+  plcRelationsCatalogue,
+  plcRelationsPlan,
+} from "./plc-relations-wiring";
 
 const dateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const subjectKindSchema = z.enum(["project", "site", "demand", "gate_decision", "allocation", "contract"]);
@@ -567,6 +572,25 @@ export class PmoPathService {
     } catch (e) {
       throw problems.validation([
         { path: "/operation", code: "plc_automation_plan", message: (e as Error).message },
+      ]);
+    }
+  }
+
+  /** GET /pmo/plc/relations — PLC-074..PLC-078 reference, read-only. */
+  async plcRelationsCatalogue(auth: AuthContext) {
+    await this.read(auth);
+    return plcRelationsCatalogue();
+  }
+
+  /** POST /pmo/plc/relations/plan — PLC-074..PLC-078, no write. */
+  async plcRelationsPlan(auth: AuthContext, raw: unknown) {
+    await this.read(auth);
+    const b = parse(plcRelationsPlanSchema, raw ?? {});
+    try {
+      return plcRelationsPlan(b);
+    } catch (e) {
+      throw problems.validation([
+        { path: "/operation", code: "plc_relations_plan", message: (e as Error).message },
       ]);
     }
   }

@@ -258,6 +258,18 @@ export class PmoPathController {
     return this.svc.plcAutomationPlan(auth, body);
   }
 
+  /** PLC-074..PLC-078: the numbered relations reference (read-only). */
+  @Get("plc/relations")
+  async plcRelations(@Auth() auth: AuthContext) {
+    return this.svc.plcRelationsCatalogue(auth);
+  }
+
+  /** PLC-074..PLC-078: relation plans, compute-only. */
+  @Post("plc/relations/plan")
+  async plcRelationsPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.plcRelationsPlan(auth, body);
+  }
+
   @Get("path/metrics")
   async pathMetrics(@Auth() auth: AuthContext) {
     return this.svc.pathMetrics(auth);

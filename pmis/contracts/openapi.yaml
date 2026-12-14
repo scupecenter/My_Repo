@@ -25567,6 +25567,43 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/plc/relations:
+    get:
+      operationId: getPlcRelations
+      summary: The numbered PLC relations reference (PLC-074..PLC-078, carrier #3916).
+      description: Read-only catalogue of typed relation owners and guards (definition is not result, search hides before display and count, one notification per recipient/root/channel/template, audit append-only, AI proposal-only, no external write, acyclic Sequence, legal hold, critical NCR blocks gate). Writes nothing.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The PLC relations reference.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /pmo/plc/relations/plan:
+    post:
+      operationId: planPlcRelations
+      summary: Plan a PLC relation decision (PLC-074..PLC-078, carrier #3916).
+      description: Compute-only relation plans - report access, search visibility, notification key, audit entry, typed relation link, AI context, mobile sync, external staging, Sequence graph, workflow version, document link, contract allocation, finance entry, resource assignment, risk-to-issue, QC gate, map snapshot and version guard. Plan subjects are never authority; the caller right is read live. Writes nothing.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [operation]
+              properties:
+                operation: {type: string, enum: [report_access, search_visibility, notification_key, audit_entry, relation_link, ai_context, mobile_sync, external_staging, sequence_graph, workflow_version, document_link, contract_allocation, finance_entry, resource_assignment, risk_to_issue, qc_gate, map_snapshot, version_guard]}
+      responses:
+        '200':
+          description: The relation plan decision.
+          content: {application/json: {schema: {type: object, additionalProperties: true}}}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /pmo/path/metrics:
     get:
       operationId: getPmoPathMetrics
