@@ -159,3 +159,14 @@ codebase and the Master, so they land here, on the one business case:
 - Relations: project/portfolio on the case, benefits register leakage,
   PIR closure verdict; permissions, step-up, If-Match and audit are the
   existing business-case doors. Mobile reads the same verdict field.
+- Surface: the business-case panel carries both settings toggles beside
+  enabled/discount/hurdle (reason-gated, audited, off by default) and the
+  case form carries the metric fields (key, value, unit, baseline, target
+  threshold, source, gate decision) and ethics fields (status, reviewer,
+  conflicts declared, decision); an untouched section sends nothing. Each
+  case shows the server verdict (sourced count, ethics status, named gate
+  errors) and its sourced metric lines. Contract: `PmoSustainabilityMetric`,
+  `PmoEthicsReview`, `PmoSustainabilityVerdict` on the existing settings,
+  input and case schemas; no new path or permission key. Acceptance: bare
+  number refused, blocked ethics stops approval, toggles persist through
+  the guarded settings door, form payload unit-tested.

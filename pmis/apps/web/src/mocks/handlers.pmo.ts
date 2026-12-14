@@ -71,13 +71,17 @@ const rollup = (refDate: string | null) => ({
 let bcSettings = { enabled: false, pir_due_days_after_go_live: 90, leakage_warn_pct: 20,
   require_options: true, require_do_nothing_option: true, discount_rate_pct: 8, hurdle_rate_pct: 10,
   cost_of_delay_months: 6, require_economics_clear_hurdle: false,
+  require_sustainability: false, require_ethics_review: false,
   labels: { en: "Business case and post-implementation review", ar: "دراسة الجدوى ومراجعة ما بعد التنفيذ" },
   updated_at: null as string | null, updated_by: null as string | null, version: 0, can_edit: true };
 const bcCases: Record<string, unknown>[] = [];
 const bcEnrich = (c: Record<string, unknown>) => ({ ...c, settings: bcSettings,
   economics: { options: [], best_key: null, recommended_is_best: false },
   leakage: { total_planned: 0, total_realised: 0, leakage: 0, leakage_pct: null, warning: false, by_cause: [] },
-  pir: { status: "not_due", due_date: null, errors: [] } });
+  pir: { status: "not_due", due_date: null, errors: [] },
+  sustainability: { errors: [], metrics: ((c.sustainability_metrics as unknown[]) ?? []).length,
+    sourced_metrics: ((c.sustainability_metrics as unknown[]) ?? []).length,
+    ethics_status: (c.ethics_review as { status?: string } | null)?.status ?? "not_started", approvable: true } });
 
 export const pmoHandlers = [
   http.get(`${B}/pmo/portfolios`, () => HttpResponse.json({ portfolios })),

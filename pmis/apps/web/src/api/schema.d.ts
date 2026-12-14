@@ -48880,6 +48880,8 @@ export interface components {
             hurdle_rate_pct: number;
             cost_of_delay_months: number;
             require_economics_clear_hurdle: boolean;
+            require_sustainability?: boolean;
+            require_ethics_review?: boolean;
             labels?: { en?: string; ar?: string };
             updated_at?: string | null;
             updated_by?: string | null;
@@ -48896,7 +48898,31 @@ export interface components {
             hurdle_rate_pct: number;
             cost_of_delay_months: number;
             require_economics_clear_hurdle: boolean;
+            require_sustainability?: boolean;
+            require_ethics_review?: boolean;
             reason: components["schemas"]["Reason"];
+        };
+        PmoSustainabilityMetric: {
+            key: string;
+            value: number | null;
+            unit: string;
+            source: string;
+            decision: string;
+            baseline?: number | null;
+            target?: number | null;
+        };
+        PmoEthicsReview: {
+            status: "not_started" | "in_review" | "cleared" | "blocked";
+            reviewer_id: string | null;
+            conflicts_declared: boolean;
+            decision: string;
+        };
+        PmoSustainabilityVerdict: {
+            errors: string[];
+            metrics: number;
+            sourced_metrics: number;
+            ethics_status: string;
+            approvable: boolean;
         };
         PmoBusinessCaseOption: {
             key: string;
@@ -48921,6 +48947,8 @@ export interface components {
             risks: string[];
             rationale: string;
             benefit_lines?: components["schemas"]["PmoBusinessCaseBenefitLine"][];
+            sustainability_metrics?: components["schemas"]["PmoSustainabilityMetric"][];
+            ethics_review?: components["schemas"]["PmoEthicsReview"] | null;
             go_live_date?: string | null;
             reason: components["schemas"]["Reason"];
         };
@@ -48958,6 +48986,9 @@ export interface components {
             risks: string[];
             rationale: string;
             benefit_lines: components["schemas"]["PmoBusinessCaseBenefitLine"][];
+            sustainability_metrics?: components["schemas"]["PmoSustainabilityMetric"][];
+            ethics_review?: components["schemas"]["PmoEthicsReview"] | null;
+            sustainability?: components["schemas"]["PmoSustainabilityVerdict"];
             status: "draft" | "submitted" | "approved" | "rejected";
             go_live_date?: string | null;
             pir_closed_at?: string | null;

@@ -61029,6 +61029,8 @@ components:
         hurdle_rate_pct: { type: number, minimum: 0, maximum: 100 }
         cost_of_delay_months: { type: integer, minimum: 0, maximum: 60 }
         require_economics_clear_hurdle: { type: boolean }
+        require_sustainability: { type: boolean, description: 'Sustainability gate: a case needs at least one sourced metric (unit, source, decision) before submit/approve. Off by default.' }
+        require_ethics_review: { type: boolean, description: 'Ethics gate: a cleared review (conflicts declared, reviewer, decision) is required; blocked stops approval. Off by default.' }
         labels:
           type: object
           properties:
@@ -61052,7 +61054,42 @@ components:
         hurdle_rate_pct: { type: number, minimum: 0, maximum: 100 }
         cost_of_delay_months: { type: integer, minimum: 0, maximum: 60 }
         require_economics_clear_hurdle: { type: boolean }
+        require_sustainability: { type: boolean }
+        require_ethics_review: { type: boolean }
         reason: { $ref: '#/components/schemas/Reason' }
+    PmoSustainabilityMetric:
+      type: object
+      additionalProperties: false
+      required: [key, value, unit, source, decision]
+      description: 'One measurable sustainability figure on the business case: no number without its unit, its source and the decision it informs (gate decision). Baseline and target are judged by the same source/decision rule.'
+      properties:
+        key: { type: string, minLength: 1, maxLength: 80 }
+        value: { type: [number, 'null'] }
+        unit: { type: string, maxLength: 40 }
+        source: { type: string, maxLength: 500 }
+        decision: { type: string, maxLength: 500 }
+        baseline: { type: [number, 'null'] }
+        target: { type: [number, 'null'] }
+    PmoEthicsReview:
+      type: object
+      additionalProperties: false
+      required: [status, reviewer_id, conflicts_declared, decision]
+      description: 'Ethics review on the business case: cleared needs conflicts declared, a named reviewer and a recorded decision; blocked stops submit/approve.'
+      properties:
+        status: { type: string, enum: [not_started, in_review, cleared, blocked] }
+        reviewer_id: { type: [string, 'null'], format: uuid }
+        conflicts_declared: { type: boolean }
+        decision: { type: string, maxLength: 1000 }
+    PmoSustainabilityVerdict:
+      type: object
+      required: [errors, metrics, sourced_metrics, ethics_status, approvable]
+      description: 'Server verdict read by the case surface, reports and Ask: named errors, sourced-metric count and whether the sustainability/ethics gate allows approval.'
+      properties:
+        errors: { type: array, items: { type: string } }
+        metrics: { type: integer }
+        sourced_metrics: { type: integer }
+        ethics_status: { type: string }
+        approvable: { type: boolean }
     PmoBusinessCaseOption:
       type: object
       required: [key, is_do_nothing, cost, benefit]
@@ -61094,6 +61131,8 @@ components:
         risks: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 500 } }
         rationale: { type: string, maxLength: 4000 }
         benefit_lines: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/PmoBusinessCaseBenefitLine' } }
+        sustainability_metrics: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/PmoSustainabilityMetric' } }
+        ethics_review: { anyOf: [{ $ref: '#/components/schemas/PmoEthicsReview' }, { type: 'null' }] }
         go_live_date: { type: [string, 'null'], format: date }
         reason: { $ref: '#/components/schemas/Reason' }
     PmoBusinessCaseDecideInput:
@@ -61138,6 +61177,9 @@ components:
         risks: { type: array, items: { type: string } }
         rationale: { type: string }
         benefit_lines: { type: array, items: { $ref: '#/components/schemas/PmoBusinessCaseBenefitLine' } }
+        sustainability_metrics: { type: array, items: { $ref: '#/components/schemas/PmoSustainabilityMetric' } }
+        ethics_review: { anyOf: [{ $ref: '#/components/schemas/PmoEthicsReview' }, { type: 'null' }] }
+        sustainability: { $ref: '#/components/schemas/PmoSustainabilityVerdict' }
         status: { type: string, enum: [draft, submitted, approved, rejected] }
         go_live_date: { type: [string, 'null'], format: date }
         pir_closed_at: { type: [string, 'null'], format: date }

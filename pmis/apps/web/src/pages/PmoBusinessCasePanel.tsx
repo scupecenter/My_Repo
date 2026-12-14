@@ -12,7 +12,33 @@ import { errText } from '@/components/FormDialog';
  * (migration 11624), in its place on the benefits page. Settings are stored
  * and guarded, off by default; an admin only chooses, activates and adds
  * data. Every verdict shown is the server's, from the stored settings.
+ * Sustainability and ethics sit on the same case: the settings toggles
+ * (require_sustainability / require_ethics_review, off by default) and the
+ * metric + ethics-review form fields below feed the one server verdict;
+ * a number without unit, source and the gate decision it informs is
+ * refused by the server, and a blocked ethics review stops approval.
  */
+export interface SustainabilityForm {
+  key: string; value: string; unit: string; baseline: string; target: string;
+  source: string; decision: string;
+  ethicsStatus: 'not_started' | 'in_review' | 'cleared' | 'blocked';
+  reviewerId: string; conflictsDeclared: boolean; ethicsDecision: string;
+}
+/** Form -> case payload: an untouched metric/ethics section sends nothing,
+ * so existing cases keep working while both gates are off. */
+export function sustainabilityPayload(f: SustainabilityForm) {
+  const num = (x: string) => (x.trim() === '' ? null : Number(x));
+  const metrics = f.key.trim() ? [{
+    key: f.key.trim(), value: num(f.value), unit: f.unit.trim(),
+    source: f.source.trim(), decision: f.decision.trim(),
+    baseline: num(f.baseline), target: num(f.target),
+  }] : [];
+  const ethics = (f.ethicsStatus !== 'not_started' || f.reviewerId.trim() || f.ethicsDecision.trim())
+    ? { status: f.ethicsStatus, reviewer_id: f.reviewerId.trim() || null,
+        conflicts_declared: f.conflictsDeclared, decision: f.ethicsDecision.trim() }
+    : null;
+  return { sustainability_metrics: metrics, ethics_review: ethics };
+}
 export function PmoBusinessCasePanel() {
   const { t } = useTranslation();
   const settingsQ = useBusinessCaseSettings();
@@ -33,6 +59,12 @@ export function PmoBusinessCasePanel() {
   const [lessons, setLessons] = useState('');
   const [verdict, setVerdict] = useState<'realised' | 'partially_realised' | 'not_realised'>('partially_realised');
   const [goLive, setGoLive] = useState('');
+  const [sus, setSus] = useState<SustainabilityForm>({
+    key: '', value: '', unit: '', baseline: '', target: '', source: '', decision: '',
+    ethicsStatus: 'not_started', reviewerId: '', conflictsDeclared: false, ethicsDecision: '',
+  });
+  const setSusField = (k: keyof SustainabilityForm, v: string | boolean) =>
+    setSus((prev) => ({ ...prev, [k]: v }));
   const s = settingsQ.data;
   const busy = ops.create.isPending || ops.decide.isPending || ops.saveSettings.isPending;
   const err = ops.create.error ?? ops.decide.error ?? ops.saveSettings.error;
@@ -52,6 +84,7 @@ export function PmoBusinessCasePanel() {
     risks: risks.split('\n').map((x) => x.trim()).filter(Boolean),
     rationale,
     benefit_lines: planned > 0 ? [{ key: 'benefits', planned, realised, cause }] : [],
+    ...sustainabilityPayload(sus),
     go_live_date: goLive || null,
   });
   const decide = (c: PmoBusinessCase, action: 'submit' | 'approve' | 'reject' | 'pir_close') =>
@@ -64,7 +97,9 @@ export function PmoBusinessCasePanel() {
     require_options: s.require_options, require_do_nothing_option: s.require_do_nothing_option,
     discount_rate_pct: s.discount_rate_pct, hurdle_rate_pct: s.hurdle_rate_pct,
     cost_of_delay_months: s.cost_of_delay_months,
-    require_economics_clear_hurdle: s.require_economics_clear_hurdle, ...patch,
+    require_economics_clear_hurdle: s.require_economics_clear_hurdle,
+    require_sustainability: s.require_sustainability === true,
+    require_ethics_review: s.require_ethics_review === true, ...patch,
   });
 
   return (
@@ -98,6 +133,16 @@ export function PmoBusinessCasePanel() {
             <input type="number" className="input mt-1 w-24" min={0} max={100} defaultValue={s.hurdle_rate_pct}
               data-testid="pmo-business-case-hurdle"
               onBlur={(e) => saveSettings({ hurdle_rate_pct: Number(e.target.value) })} />
+          </label>
+          <label>{t('pmoBusinessCase.require_sustainability')}
+            <input type="checkbox" className="ms-2" data-testid="pmo-business-case-require-sustainability"
+              checked={s.require_sustainability === true} disabled={busy || reason.trim().length < 3}
+              onChange={(e) => saveSettings({ require_sustainability: e.target.checked })} />
+          </label>
+          <label>{t('pmoBusinessCase.require_ethics')}
+            <input type="checkbox" className="ms-2" data-testid="pmo-business-case-require-ethics"
+              checked={s.require_ethics_review === true} disabled={busy || reason.trim().length < 3}
+              onChange={(e) => saveSettings({ require_ethics_review: e.target.checked })} />
           </label>
         </div>
       )}
@@ -137,6 +182,42 @@ export function PmoBusinessCasePanel() {
               {(['delay', 'scope_cut', 'adoption', 'measurement', 'other'] as const).map((c) => (
                 <option key={c} value={c}>{t(`pmoBusinessCase.cause_${c}`)}</option>))}
             </select></label>
+          <label>{t('pmoBusinessCase.sustainability_key')}
+            <input className="input mt-1 w-full" data-testid="pmo-sustainability-key" value={sus.key}
+              onChange={(e) => setSusField('key', e.target.value)} /></label>
+          <label>{t('pmoBusinessCase.sustainability_value')}
+            <input type="number" className="input mt-1 w-full" data-testid="pmo-sustainability-value" value={sus.value}
+              onChange={(e) => setSusField('value', e.target.value)} /></label>
+          <label>{t('pmoBusinessCase.sustainability_unit')}
+            <input className="input mt-1 w-full" data-testid="pmo-sustainability-unit" value={sus.unit}
+              onChange={(e) => setSusField('unit', e.target.value)} /></label>
+          <label>{t('pmoBusinessCase.sustainability_baseline')}
+            <input type="number" className="input mt-1 w-full" data-testid="pmo-sustainability-baseline" value={sus.baseline}
+              onChange={(e) => setSusField('baseline', e.target.value)} /></label>
+          <label>{t('pmoBusinessCase.sustainability_target')}
+            <input type="number" className="input mt-1 w-full" data-testid="pmo-sustainability-target" value={sus.target}
+              onChange={(e) => setSusField('target', e.target.value)} /></label>
+          <label>{t('pmoBusinessCase.sustainability_source')}
+            <input className="input mt-1 w-full" data-testid="pmo-sustainability-source" value={sus.source}
+              onChange={(e) => setSusField('source', e.target.value)} /></label>
+          <label>{t('pmoBusinessCase.sustainability_decision')}
+            <input className="input mt-1 w-full" data-testid="pmo-sustainability-decision" value={sus.decision}
+              onChange={(e) => setSusField('decision', e.target.value)} /></label>
+          <label>{t('pmoBusinessCase.ethics_status')}
+            <select className="input mt-1 w-full" data-testid="pmo-ethics-status" value={sus.ethicsStatus}
+              onChange={(e) => setSusField('ethicsStatus', e.target.value)}>
+              {(['not_started', 'in_review', 'cleared', 'blocked'] as const).map((v) => (
+                <option key={v} value={v}>{t(`pmoBusinessCase.ethics_${v}`)}</option>))}
+            </select></label>
+          <label>{t('pmoBusinessCase.ethics_reviewer')}
+            <input className="input mt-1 w-full" data-testid="pmo-ethics-reviewer" value={sus.reviewerId}
+              onChange={(e) => setSusField('reviewerId', e.target.value)} /></label>
+          <label>{t('pmoBusinessCase.ethics_conflicts')}
+            <input type="checkbox" className="ms-2" data-testid="pmo-ethics-conflicts" checked={sus.conflictsDeclared}
+              onChange={(e) => setSusField('conflictsDeclared', e.target.checked)} /></label>
+          <label>{t('pmoBusinessCase.ethics_decision')}
+            <input className="input mt-1 w-full" data-testid="pmo-ethics-decision" value={sus.ethicsDecision}
+              onChange={(e) => setSusField('ethicsDecision', e.target.value)} /></label>
           <button type="button" className="btn btn-accent self-end" data-testid="pmo-business-case-create"
             disabled={busy || !title.trim() || reason.trim().length < 3} onClick={create}>
             {t('pmoBusinessCase.create')}
@@ -163,6 +244,19 @@ export function PmoBusinessCasePanel() {
               {(c.leakage.by_cause ?? []).map((x) => ` · ${t(`pmoBusinessCase.cause_${x.cause}`)} ${x.amount}`).join('')}
             </p>
           )}
+          {c.sustainability && <p className="text-mute" data-testid={`pmo-sustainability-verdict-${c.id}`}>
+            {t('pmoBusinessCase.sustainability_verdict', {
+              sourced: c.sustainability.sourced_metrics, metrics: c.sustainability.metrics,
+              ethics: t(`pmoBusinessCase.ethics_${c.sustainability.ethics_status}`),
+            })}
+            {!c.sustainability.approvable && ` · ${t('pmoBusinessCase.sustainability_blocked', {
+              errors: c.sustainability.errors.join(', ') })}`}
+          </p>}
+          {(c.sustainability_metrics ?? []).map((m) => (
+            <p key={m.key} className="text-mute">{t('pmoBusinessCase.sustainability_metric_line', {
+              key: m.key, value: m.value ?? '—', unit: m.unit, source: m.source, decision: m.decision,
+            })}</p>
+          ))}
           {c.pir && <p className="text-mute">{t('pmoBusinessCase.pir', {
             status: t(`pmoBusinessCase.pir_${c.pir.status}`), due: c.pir.due_date ?? '—',
           })}</p>}
