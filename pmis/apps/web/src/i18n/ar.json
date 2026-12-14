@@ -6153,7 +6153,6 @@
     "p_field_trip_needs_attention": "طلب زيارة ميدانية يحتاج إلى انتباه: {{x}}",
     "p_meeting_updated": "تم التحديث: {{x}}",
     "p_meeting_cancelled": "أُلغي: {{x}}",
-    "p_initiation_ai_draft": "مسودة ذكاء اصطناعي لبدء المشروع: {{x}}",
     "p_site_moved_region": "انتقل موقع إلى منطقتك: {{x}}",
     "p_absence_recorded": "سُجّل غياب: {{x}}",
     "p_module_no_grants": "وحدة بلا صلاحيات: {{x}}",
