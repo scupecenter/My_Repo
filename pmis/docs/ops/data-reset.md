@@ -42,6 +42,7 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 | `gecol`, `hlc`, `permits`, `warehouse`, `quality`, `issues`, `risks`, `change_control`, `readiness`, `as_built`, `meetings`, `rf_design`, `acquisition`, `dismantle`, `deliverables` | One register each | sites | the register records of that register (permits: all four Permits & HSE registers; quality: Quality and Quality TE) with their steps, holders, locks, documents, comments and drafts, and its typed tables: gecol_records; hlc_records, hlc_legacy_migrations, hlc_pr_links; permit_records; wh_movements, wh_movement_lines, wh_movement_lots, warehouse_serials, warehouse_site_qty; quality_inspections, snags, snag_photos, snag_level_voters; issues; risks; change_requests, site_scope_exceptions; readiness_handover; as_built_records; meetings, meeting_actions; rf_design_records; acquisition_candidates. |
 | `car_dispatcher` | Car Dispatcher bookings (the vehicles stay) | sites, procurement | booking records, vehicle_reservations. |
 | `financial_advances` | Financial Advances | sites, procurement | advance, expense and settlement records. |
+| `contracts` | Contracts (lifecycle, amendments and events) | sites | pmo_contracts with its amendments and events. |
 | `users` | Users: deactivate every account except the System Admins | none (optional, never in everything) | `users` rows stay; status `disabled`. |
 | `roles` | Roles, groups and delegations | none (optional) | user_role_assignments with their regions, modules and profiles; delegations with their grants and regions; groups but the System Admins group, with their members. |
 | `staff` | Staff registry and absences | none (optional) | staff_registry, absences. |
@@ -466,6 +467,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_gate_assurance | DELETE | PMO gate assurance register (11620): operational records. |
 | pmo_decision_register | DELETE | PMO unified decision register (11620): operational records. |
 | project_members | KEEP | Who belongs to which project and each user's default project (7226): configuration, row-level security on and forced. The reset role holds SELECT and UPDATE on it for the `LOCK ... IN SHARE MODE` of the plan. |
+| project_portfolios | KEEP | Portfolios (9343): named groups of projects. Configuration, seeded empty; the rollup one layer up reads them. |
+| project_portfolio_projects | KEEP | Which project is in which portfolio (9343). Configuration with its portfolio. |
 | region_aliases | KEEP | Region aliases (reference). |
 | register_definitions | KEEP | Registers. |
 | register_fields | KEEP | Register columns. |
@@ -507,6 +510,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | label_catalogue | KEEP | Label catalogue (engine package H): configuration. |
 | attachment_profiles | KEEP | Attachment profiles (engine package H): configuration. |
 | settings_registry | KEEP | The central settings catalogue (group, kind, default, owner door, screen), migration 9639: configuration, kept by a reset. |
+| projects | KEEP | Projects (2640): reference data, the same kind as regions; written by the migration role and the seed path only; kept in the keep list of data_reset_plan(). |
+| project_members | KEEP | Project membership (7226): which user belongs to which project; kept with projects. |
+| project_portfolios | KEEP | Portfolios (9343): configuration; kept in the keep list of data_reset_plan(). |
+| project_portfolio_projects | KEEP | The projects of a portfolio (9343): kept with project_portfolios. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -716,6 +723,16 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_review_stamps | Multi-reviewer document stamps (migration 9120), deleted with the documents part, before the reviews and files they point at. |
 | incident_capa_actions | CAPA actions of an incident investigation (migration 9120), deleted with the incidents part, before their investigation. |
 | incident_investigations | Structured incident investigations (migration 9120), deleted with the incidents part. |
+| pmo_contracts | Contracts (lifecycle); deleted with the contracts part, before the sites they name (migration 9636). |
+| pmo_contract_amendments | Amendments of a contract; they follow their contract (ON DELETE CASCADE). |
+| pmo_contract_events | Lifecycle events of a contract; they follow their contract (ON DELETE CASCADE). |
+| construction_delay_recovery | Delay recovery plans (migration 9927), deleted with the sites part. |
+| construction_claims | Construction claims (migration 9927), deleted with the sites part. |
+| construction_eot_notices | Extension-of-time notices (migration 9927), deleted with the sites part. |
+| construction_hse_events | HSE safety events (migration 9927), deleted with the sites part. |
+| construction_final_accounts | Final accounts and handover checklists (migration 9927), deleted with the sites part. |
+| site_esg_assessments | Site ESG assessments (migration 10948), deleted with the sites part. |
+| asset_lifecycle | Asset lifecycle warranty/maintenance records (migration 10948), deleted with the sites part. |
 | pmo_funding_sources | Funding sources of PMO finance (migration 9613): the external funding of a site or project, deleted with the sites part. |
 | pmo_funding_disbursements | Money received against a funding source (migration 9613), deleted with the sites part, before its source. |
 | pmo_budget_cost_class | The CapEx/OpEx class of a budget line (migration 9613), deleted with the sites part. |
