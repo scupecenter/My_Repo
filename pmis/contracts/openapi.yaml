@@ -39204,6 +39204,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     put:
       tags: [pmo]
       operationId: setPmoGovernanceSettings
@@ -39219,6 +39221,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/governance/business-cases:
     get:
       tags: [pmo]
@@ -39230,6 +39234,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     post:
       tags: [pmo]
       operationId: savePmoBusinessCase
@@ -39245,6 +39251,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/governance/appraise:
     post:
       tags: [pmo]
@@ -39261,6 +39269,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/governance/readiness:
     get:
       tags: [pmo]
@@ -39272,6 +39282,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     post:
       tags: [pmo]
       operationId: savePmoReadiness
@@ -39287,6 +39299,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/governance/gate-assurance:
     get:
       tags: [pmo]
@@ -39298,6 +39312,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     post:
       tags: [pmo]
       operationId: savePmoGateAssurance
@@ -39313,6 +39329,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/governance/decisions:
     get:
       tags: [pmo]
@@ -39324,6 +39342,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     post:
       tags: [pmo]
       operationId: savePmoDecision
@@ -39339,6 +39359,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/governance/workforce:
     get:
       tags: [pmo]
@@ -39350,6 +39372,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     post:
       tags: [pmo]
       operationId: savePmoWorkforce
@@ -39365,6 +39389,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/governance/goals-alignment:
     get:
       tags: [pmo]
@@ -39376,6 +39402,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/governance/reprioritization:
     get:
       tags: [pmo]
@@ -39387,6 +39415,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     post:
       tags: [pmo]
       operationId: proposePmoReprioritization
@@ -39402,6 +39432,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/governance/reprioritization/{id}/decide:
     post:
       parameters:
@@ -39423,6 +39455,8 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /contract-lifecycle/summary:
     get:
       tags: [contract-lifecycle]

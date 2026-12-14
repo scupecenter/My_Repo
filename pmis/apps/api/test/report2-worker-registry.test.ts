@@ -64,10 +64,8 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
   it('the migration and its db/sql mirror are byte-identical', () => {
     expect(mirror).toBe(migration);
   });
-  it('1097 seeds plus 8040 seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9673 pmo_ticks seed are exactly the canonical code list', () => {
-    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673)];
-  it('1097 seeds plus 8040 seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9649 pmo_report_schedules seed are exactly the canonical code list, default ON', () => {
-    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed1662), ...seeded(seed4297), ...seeded(migration9649)];
+  it('1097 seeds plus 8040 seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9673 pmo_ticks seed plus the 9649 pmo_report_schedules seed are exactly the canonical code list, default ON', () => {
+    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673), ...seeded(migration9649)];
     expect(new Set(all).size).toBe(all.length);
     expect([...all].sort()).toEqual([...JOB_REGISTRY_CODES].sort());
     expect(migration).toContain("'minutes'");
