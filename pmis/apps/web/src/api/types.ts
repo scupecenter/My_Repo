@@ -17,6 +17,7 @@ export type TaskRegisterField = S['TaskRegisterField'];
 export type ApprovalItem = S['ApprovalItem'];
 export type BulkResult = S['BulkResult'];
 export type StaffCard = S['StaffCard'];
+export type NotificationIntelligenceState = S['NotificationIntelligenceState'];
 export type Notification = S['Notification'];
 export type Follow = S['Follow'];
 export type TaskTimeInState = S['TaskTimeInState'];

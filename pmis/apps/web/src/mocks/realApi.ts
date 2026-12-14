@@ -1494,6 +1494,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/notification-policy/catalogue'],
   ['get', '/settings/notification-policy'],
   ['put', '/settings/notification-policy'],
+  ['get', '/settings/notification-intelligence'],
+  ['put', '/settings/notification-intelligence'],
   ['get', '/settings/notifications-module'],
   ['put', '/settings/notifications-module'],
   ['post', '/settings/holidays/import'],

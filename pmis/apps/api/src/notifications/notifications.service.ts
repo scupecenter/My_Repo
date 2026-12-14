@@ -8,6 +8,11 @@ import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, boolParam, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { parseIfMatch } from '../common/etag';
+import { StepUpService } from '../auth/step-up.service';
+import {
+  fatigueState, scoreAndCollapse, type IntelligenceItem, type NotificationIntelligenceSettings,
+} from './notification-intelligence';
 
 /** The kinds the contract lists; any other kind written by the database is shown as `system`. */
 const KINDS = new Set([
@@ -16,6 +21,15 @@ const KINDS = new Set([
   'register_rejected', 'gate_closed_again', 'sla_negative_duration', 'followed_change', 'email_change_requested', 'email_change_decided', 'security_alert',
   'levels_converted', 'permit_transferred', 'site_region_moved', 'assignment_request', 'data_reset_request', 'triage_decision', 'alert_rule',
 ]);
+
+const intelligenceSettingsBody = z.object({
+  enabled: z.boolean(),
+  fatigue_cap_per_day: z.number().int().min(1).max(10000),
+  collapse_window_minutes: z.number().int().min(1).max(10080),
+  urgent_score_floor: z.number().int().min(0).max(100),
+  kind_weights: z.record(z.string().min(1).max(80), z.number().int().min(0).max(100)),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
 
 const snoozeSchema = z
   .object({ until: z.union([z.string().datetime({ offset: true }), z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.null()]) })
@@ -73,7 +87,7 @@ function dto(r: Row): NotificationDto {
  */
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
 
   /** The notifications of `me` that the caller may still see (personal ones have no module). */
   private async visible(me: string): Promise<Prisma.Sql> {
@@ -149,6 +163,42 @@ export class NotificationsService {
     const ok = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT (${at} > now() AND ${at} <= now() + interval '1 year') AS ok`);
     if (!ok[0]?.ok) throw new ProblemException(422, 'validation_failed', { detail: 'The snooze date must be in the future and within one year.', errors: [{ path: '/until', code: 'invalid', message: 'Choose a later date, within one year.' }] });
     return this.change(auth, id, 'notification_snooze', Prisma.sql`snoozed_until = ${at}`);
+  }
+
+  /**
+   * Notification intelligence (migration 11730): settings from the definer
+   * door plus, while enabled, the caller's own visible inbox scored,
+   * collapsed and explained by the one rules module, with the fatigue state.
+   * While off, no scoring is applied and items/fatigue answer empty/null.
+   */
+  async intelligenceState(auth: AuthContext): Promise<unknown> {
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT notification_intelligence_state() AS j`);
+    const state = rows[0]!.j as unknown as NotificationIntelligenceSettings & { version: number; can_edit: boolean };
+    if (!state.enabled) return { ...state, items: [], fatigue: null };
+    const seen = await this.visible(auth.user.id);
+    const inbox = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`
+      SELECT ${COLS} FROM notifications n
+      WHERE n.user_id = ${auth.user.id}::uuid AND n.channel = 'in_app'
+        AND (n.snoozed_until IS NULL OR n.snoozed_until <= now()) AND ${seen}
+      ORDER BY n.created_at DESC, n.id DESC LIMIT 500`);
+    const items: IntelligenceItem[] = inbox.map((r) => ({
+      id: r.id, kind: KINDS.has(r.kind) ? r.kind : 'system', title: r.title, link: r.link,
+      created_at: new Date(r.created_at).toISOString(),
+      read_at: r.read_at ? new Date(r.read_at).toISOString() : null,
+    }));
+    const now = new Date();
+    return { ...state, items: scoreAndCollapse(items, state, now), fatigue: fatigueState(items, state, now) };
+  }
+
+  async setIntelligenceSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<unknown> {
+    const { reason, ...body } = parse(intelligenceSettingsBody, raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    await this.db.tx.$queryRaw(Prisma.sql`
+      SELECT admin_set_notification_intelligence(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS j`);
+    return this.intelligenceState(auth);
   }
 
   async readAll(auth: AuthContext): Promise<void> {

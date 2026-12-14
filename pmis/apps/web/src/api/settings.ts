@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
 import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
-  NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
+  NotificationPolicy, NotificationIntelligenceState, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
   EmailInSettings, EmailInDrafts,
@@ -479,6 +479,13 @@ export const useSetPolicy = () => {
 };
 /** ENG-24 (3030): the unified notifications switch, off by default; System Admin only, a reason, a step-up and If-Match; the database audits. */
 export const useNotificationsModule = () => useQuery({ queryKey: ['notifications-module'], queryFn: () => api.get<NotificationsModule>('/settings/notifications-module') });
+export const useNotificationIntelligence = () => useQuery({ queryKey: ['notification-intelligence'], queryFn: () => api.get<NotificationIntelligenceState>('/settings/notification-intelligence') });
+export const useSetNotificationIntelligence = () => {
+  const qc = useQueryClient();
+  return useMutation<NotificationIntelligenceState, ApiError, { version: number; enabled: boolean; fatigue_cap_per_day: number; collapse_window_minutes: number; urgent_score_floor: number; kind_weights: Record<string, number>; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/notification-intelligence', { version, body }), onSettled: () => refresh(qc, 'notification-intelligence'),
+  });
+};
 export const useSaveNotificationsModule = () => {
   const qc = useQueryClient();
   return useMutation<NotificationsModule, ApiError, { version: number; enabled: boolean; reason: string }>({
@@ -1037,4 +1044,4 @@ export const useSetCalendarEngine = () => {
     onSettled: () => refresh(qc, 'calendar-engine'),
   });
 };
-
+export type { NotificationIntelligenceState };

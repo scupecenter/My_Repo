@@ -12166,6 +12166,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/notification-intelligence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notification intelligence settings and scored inbox (0.15.11730)
+         * @description The settings (off by default) plus, while enabled, the caller own visible inbox scored, collapsed and explained, with the fatigue state. While off, items answer empty and fatigue null. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getNotificationIntelligence"];
+        /**
+         * Set notification intelligence (reason, step-up, If-Match, audited) (0.15.11730)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `notification_intelligence_update`.
+         */
+        put: operations["setNotificationIntelligence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/notifications-module": {
         parameters: {
             query?: never;
@@ -27961,6 +27985,56 @@ export interface components {
             /** Format: date-time */
             applied_at?: string | null;
             version: number;
+        };
+        NotificationIntelligenceInput: components["schemas"]["WithReason"] & {
+            /** @description Notification intelligence on or off (off by default). */
+            enabled: boolean;
+            fatigue_cap_per_day: number;
+            collapse_window_minutes: number;
+            urgent_score_floor: number;
+            /** @description Per-kind priority weight; other kinds use the base weight. */
+            kind_weights: {
+                [key: string]: number;
+            };
+        };
+        NotificationIntelligenceItem: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: string;
+            link?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            read_at?: string | null;
+            priority_score: number;
+            urgent: boolean;
+            /** @description Why this score, in named parts. */
+            explain: string[];
+            /** @description Exact repeats collapsed into this row. */
+            collapsed_count: number;
+        };
+        /** @description 0.15.11730. Setting `notifications.intelligence` (migration 11730) with the scored inbox while enabled. */
+        NotificationIntelligenceState: {
+            enabled: boolean;
+            fatigue_cap_per_day: number;
+            collapse_window_minutes: number;
+            urgent_score_floor: number;
+            kind_weights: {
+                [key: string]: number;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            items: components["schemas"]["NotificationIntelligenceItem"][];
+            fatigue?: {
+                unread_today: number;
+                cap: number;
+                over_cap: boolean;
+            } | null;
         };
         NotificationPrefs: {
             version: number;
@@ -69189,6 +69263,62 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getNotificationIntelligence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and scored inbox. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationIntelligenceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setNotificationIntelligence: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationIntelligenceInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationIntelligenceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getNotificationsModule: {

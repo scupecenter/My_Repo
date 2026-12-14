@@ -4399,7 +4399,20 @@ export const settingsHandlers = [
   }),
 
   // ENG-24 (0.15.3030): the unified notifications switch, off by default (in memory, reset with the module).
-  http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version)); }),
+    http.get(`${B}/settings/notification-intelligence`, () => { const g = guard(); if (g) return g; const j = { ...notificationIntelligence, can_edit: isAdmin(), items: [], fatigue: null }; return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/notification-intelligence`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: boolean; fatigue_cap_per_day?: number; collapse_window_minutes?: number; urgent_score_floor?: number; kind_weights?: Record<string, number>; reason?: string }>(request);
+    if (typeof b.enabled !== 'boolean' || !Number.isInteger(b.fatigue_cap_per_day) || (b.reason ?? '').trim().length < 3) return fields({ path: '/enabled', code: 'invalid' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, notificationIntelligence.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    Object.assign(notificationIntelligence, { enabled: b.enabled, fatigue_cap_per_day: b.fatigue_cap_per_day, collapse_window_minutes: b.collapse_window_minutes, urgent_score_floor: b.urgent_score_floor, kind_weights: b.kind_weights ?? {}, version: notificationIntelligence.version + 1, updated_at: new Date().toISOString() });
+    save();
+    const j = { ...notificationIntelligence, can_edit: isAdmin(), items: [], fatigue: null };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version)); }),
   http.put(`${B}/settings/notifications-module`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const cur = C().notificationsModule, p = ver(request, cur.version); if (p) return p;
