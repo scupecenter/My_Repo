@@ -583,3 +583,119 @@ export const plcGovernanceAssessSchema = z
     elapsed_hours: z.number().min(0).max(87600),
   })
   .strict();
+
+/** PLC-063..071 persisted lifecycle (migration 12078): decisions, votes,
+ *  delegations, alternates, revocations, tolerance requests and the
+ *  deviation register. Matrix, policy and caps never come from the body;
+ *  they are read from the stored settings in the service. */
+const plcId = z.string().trim().min(1).max(200);
+export const plcDecisionOpenSchema = z
+  .object({
+    scope_type: z.enum(["project", "stage", "gate", "wbs_package", "record_type"]),
+    scope_ref: plcId,
+    decision_type: plcId,
+    title: z.string().trim().max(500).optional(),
+    amount: z.number().nullable().optional(),
+    creator_id: plcId,
+    executor_id: plcId,
+    verifier_id: plcId.nullable().optional(),
+    exception_requester_id: plcId.nullable().optional(),
+    idempotency_key: z.string().trim().min(8).max(200).optional(),
+  })
+  .strict();
+export const plcDecisionVoteSchema = z
+  .object({
+    voter_id: plcId,
+    role: z.string().trim().min(1).max(100),
+    vote: z.enum(["approve", "reject", "abstain", "veto"]),
+    conflict_declared: z.boolean().optional(),
+    delegated_from: plcId.nullable().optional(),
+    delegation: z
+      .object({
+        scope_ref: plcId,
+        decision_types: z.array(plcId).max(50),
+        valid_from: z.string().trim().min(1).max(60),
+        valid_to: z.string().trim().min(1).max(60),
+        amount_ceiling: z.number().min(0).nullable(),
+        subdelegated: z.boolean().optional(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    alternate_for: plcId.nullable().optional(),
+    alternate: z
+      .object({
+        activation: z.enum(["manual", "automatic"]),
+        absent_hours: z.number().min(0).max(8760),
+        scope_ref: plcId,
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    absent_ids: z.array(plcId).max(100).optional(),
+  })
+  .strict();
+export const plcDelegationCreateSchema = z
+  .object({
+    delegator_id: plcId,
+    delegate_id: plcId,
+    scope_ref: plcId,
+    decision_types: z.array(plcId).min(1).max(50),
+    valid_from: z.string().trim().min(1).max(60),
+    valid_to: z.string().trim().min(1).max(60),
+    amount_ceiling: z.number().min(0).nullable().optional(),
+    subdelegated: z.boolean().optional(),
+    reason: z.string().trim().min(3).max(1000),
+  })
+  .strict();
+export const plcAlternateCreateSchema = z
+  .object({
+    principal_id: plcId,
+    alternate_id: plcId,
+    scope_ref: plcId,
+    activation: z.enum(["manual", "automatic"]),
+    absent_since: z.string().trim().min(1).max(60).nullable().optional(),
+    reason: z.string().trim().min(3).max(1000),
+  })
+  .strict();
+export const plcRevocationCreateSchema = z
+  .object({
+    subject_id: plcId,
+    kind: z.enum(["authority", "delegation", "alternate"]).optional(),
+    reason: z.string().trim().min(3).max(1000),
+    reassigned_to: plcId.nullable().optional(),
+  })
+  .strict();
+export const plcReasonSchema = z
+  .object({ reason: z.string().trim().min(3).max(1000) })
+  .strict();
+export const plcDeviationOpenSchema = z
+  .object({
+    project_ref: plcId,
+    stage_code: plcId,
+    wbs_package_id: plcId,
+    dimension: z.enum(["time", "cost", "scope", "quality", "benefit", "risk"]),
+    baseline_version: z.number().int().min(1),
+    baseline_value: z.number().nullable().optional(),
+    planned: z.number(),
+    forecast: z.number(),
+    actual: z.number(),
+    forecast_deviation: z.number(),
+    actual_deviation: z.number(),
+    amount: z.number(),
+    purpose: z.string().trim().min(3).max(500),
+    cause: z.string().trim().min(3).max(1000),
+    impact: z.string().trim().min(3).max(1000),
+    correction: z.string().trim().min(3).max(1000),
+    requester_id: plcId,
+    idempotency_key: z.string().trim().min(8).max(200).optional(),
+  })
+  .strict();
+export const plcDeviationSettleSchema = z
+  .object({
+    decision: z.enum(["approved", "rejected", "pending", "timed_out"]).nullable(),
+    decider_id: plcId.nullable().optional(),
+    reason: z.string().trim().min(3).max(1000),
+    close: z.boolean().optional(),
+  })
+  .strict();

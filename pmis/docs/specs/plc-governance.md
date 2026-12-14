@@ -36,3 +36,42 @@ included. No new permission key: reads need `admin.settings` view, saves
 need `admin.settings` edit, and the database re-checks admin, reason and
 version. Checking, exact-head audit, merging and operational acceptance
 remain separate.
+
+## Persisted lifecycle completion (PLC-063..071, migration 12078)
+
+The compute-only assess doors above now have their live registers
+(migration 12078, mirror byte-identical, RLS definer-only, no new
+permission key):
+
+- Decisions: `POST/GET /pmo-baseline/plc-governance/decisions`,
+  `GET .../decisions/:id`, `POST .../decisions/:id/vote`. Opening freezes
+  the stored matrix row and policy snapshot with the settings version;
+  each recorded vote re-assesses from the persisted votes plus the
+  current revocations, and the verdict settles the decision
+  (approved/rejected/blocked) or leaves it open/escalated. A settled
+  decision accepts no vote and never reopens silently.
+- Delegations, alternates, revocations:
+  `POST/GET .../delegations`, `POST .../delegations/:id/revoke`,
+  `POST/GET .../alternates`, `POST .../alternates/:id/activate`,
+  `POST/GET .../revocations` (revoke is an admin act; reassignment
+  follows the stored target and is audited in the event register).
+- Escalation tick: `POST .../tick` applies the stored graded steps to
+  due open decisions and writes event/outbox notices to the informed
+  list; a timeout escalates and never approves (PLC-068).
+- Deviation register: `POST/GET /pmo-baseline/plc-tolerance/deviations`,
+  `GET .../deviations/:id`, `POST .../deviations/:id/settle`. Registering
+  records the tolerance request first, so cumulative anti-splitting
+  inside the stored window is judged from persisted requests, not from
+  the caller (PLC-071). Inside tolerance the project manager manages
+  and reports; a forecast breach or detected splitting escalates before
+  commitment; an actual breach stops anything that would increase it
+  (PLC-070). A breach opens a linked governance decision when governance
+  settings are enabled, and the variance never rewrites the frozen
+  baseline. Settling needs an explicit approved decision by someone
+  other than the requester; silence, timeout and rejection release
+  nothing.
+- Surface: Settings > Baseline live-register card in Arabic and English
+  (open decision, vote, escalation tick, register deviation, settle),
+  responsive for narrow/mobile widths; OpenAPI, mocks and lifecycle
+  tests included. Visibility is server-derived (admin.settings view or
+  creator/executor/accountable/informed/voter); no body field widens it.

@@ -41,6 +41,14 @@ import {
   plcToleranceSettingsSaveSchema,
   plcGovernanceAssessSchema,
   plcGovernanceSettingsSaveSchema,
+  plcDecisionOpenSchema,
+  plcDecisionVoteSchema,
+  plcDelegationCreateSchema,
+  plcAlternateCreateSchema,
+  plcRevocationCreateSchema,
+  plcReasonSchema,
+  plcDeviationOpenSchema,
+  plcDeviationSettleSchema,
 } from "./pmo-baseline.schema";
 import {
   assessPlcToleranceFromSettings,
@@ -48,8 +56,18 @@ import {
 } from "./plc-finance";
 import {
   assessPlcGovernanceFromSettings,
+  resolvePlcResponsibility,
   type PlcGovernanceSettings,
+  type PlcGovernanceVote,
 } from "./plc-governance";
+import {
+  plcDecisionAcceptsVote,
+  plcDecisionStatusFromVerdict,
+  plcDeviationSettleRefusal,
+  plcDeviationStatus,
+  plcEscalationDue,
+  plcVoteRecorderRefusal,
+} from "./plc-governance-lifecycle";
 
 const uuidSchema = z.string().uuid();
 
@@ -483,6 +501,322 @@ export class PmoBaselineService {
         { path: "/scope_ref", code: "plc_governance", message: (e as Error).message },
       ]);
     }
+  }
+
+
+  // --- PLC-063..071 persisted lifecycle (migration 12078) ---
+  // Stored matrix/policy/caps only; the body never supplies them. Decisions
+  // freeze the matrix+policy snapshot at opening, votes re-assess from the
+  // persisted votes plus current revocations, a timeout escalates and never
+  // approves, and a deviation opens a decision without rewriting baseline.
+  private async plcGovernanceState() {
+    return (await this.call(
+      Prisma.sql`SELECT pmo_plc_governance_settings_state() AS j`,
+    )) as { settings: PlcGovernanceSettings; version: number };
+  }
+  private async plcToleranceState() {
+    return (await this.call(
+      Prisma.sql`SELECT pmo_plc_tolerance_settings_state() AS j`,
+    )) as { settings: PlcToleranceSettings; version: number };
+  }
+  private plcRefuse(path: string, message: string): never {
+    throw problems.validation([{ path, code: "plc_governance", message }]);
+  }
+
+  async plcDecisionOpen(raw: unknown) {
+    await this.adminRead();
+    const b = parse(plcDecisionOpenSchema, raw);
+    const state = await this.plcGovernanceState();
+    if (!state.settings.enabled) throw problems.notFound("PLC governance settings are disabled.");
+    let row;
+    try {
+      row = resolvePlcResponsibility(state.settings, b.scope_type, b.scope_ref);
+    } catch (e) {
+      this.plcRefuse("/scope_ref", (e as Error).message);
+    }
+    const { matrix: _matrix, ...policy } = state.settings;
+    return this.call(
+      Prisma.sql`SELECT plc_decision_create(${JSON.stringify({
+        ...b,
+        accountable_id: row!.accountable,
+        informed: row!.informed ?? [],
+        matrix_snapshot: row,
+        policy_snapshot: policy,
+        settings_version: state.version,
+      })}::jsonb) AS j`,
+    );
+  }
+  async plcDecisionList(status: string | undefined) {
+    await this.adminRead();
+    return this.call(Prisma.sql`SELECT plc_decision_list(${status ?? null}::text) AS j`);
+  }
+  async plcDecisionGet(id: string) {
+    await this.adminRead();
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound("The PLC decision does not exist.");
+    return this.call(Prisma.sql`SELECT plc_decision_get(${id}::uuid) AS j`);
+  }
+  async plcDecisionVote(auth: AuthContext, id: string, raw: unknown) {
+    await this.adminRead();
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound("The PLC decision does not exist.");
+    const b = parse(plcDecisionVoteSchema, raw);
+    const state = await this.plcGovernanceState();
+    if (!state.settings.enabled) throw problems.notFound("PLC governance settings are disabled.");
+    const current = (await this.call(
+      Prisma.sql`SELECT plc_decision_get(${id}::uuid) AS j`,
+    )) as {
+      decision: Record<string, unknown> & { status: string; opened_at: string };
+      votes: PlcGovernanceVote[];
+      revoked_ids: string[];
+    };
+    if (!plcDecisionAcceptsVote(current.decision.status)) {
+      this.plcRefuse("/id", `PLC decision is ${current.decision.status}; a settled decision accepts no vote (PLC-064).`);
+    }
+    const refusal = plcVoteRecorderRefusal({
+      actorId: auth.user.id,
+      voterId: b.voter_id,
+      delegatedFrom: b.delegated_from ?? null,
+      alternateFor: b.alternate_for ?? null,
+      revokedIds: current.revoked_ids ?? [],
+      actorIsAdmin: true,
+    });
+    if (refusal) this.plcRefuse("/voter_id", refusal);
+    const after = (await this.call(
+      Prisma.sql`SELECT plc_decision_vote(${id}::uuid, ${JSON.stringify(b)}::jsonb) AS j`,
+    )) as typeof current;
+    const d = after.decision as Record<string, unknown> & {
+      scope_type: never; scope_ref: string; decision_type: string; amount: number | null;
+      creator_id: string; executor_id: string; verifier_id: string | null;
+      exception_requester_id: string | null; opened_at: string;
+    };
+    const elapsed = Math.max(0, (Date.now() - Date.parse(d.opened_at)) / 3_600_000);
+    let assessment;
+    try {
+      assessment = assessPlcGovernanceFromSettings({
+        settings: state.settings,
+        scopeType: d.scope_type,
+        scopeRef: d.scope_ref,
+        decisionType: d.decision_type,
+        amount: d.amount ?? null,
+        creatorId: d.creator_id,
+        executorId: d.executor_id,
+        verifierId: d.verifier_id ?? null,
+        exceptionRequesterId: d.exception_requester_id ?? null,
+        votes: after.votes,
+        absentIds: b.absent_ids ?? [],
+        revokedIds: after.revoked_ids ?? [],
+        snapshotVoterIds: after.votes.map((v) => v.voter_id),
+        elapsedHours: elapsed,
+        now: new Date().toISOString(),
+      });
+    } catch (e) {
+      this.plcRefuse("/scope_ref", (e as Error).message);
+    }
+    const status = plcDecisionStatusFromVerdict(
+      assessment!.decision.verdict,
+      assessment!.escalation.currentStep,
+    );
+    const settled = await this.call(
+      Prisma.sql`SELECT plc_decision_settle(${id}::uuid, ${status}::text,
+        ${JSON.stringify(assessment)}::jsonb, ${assessment!.escalation.currentStep}::text) AS j`,
+    );
+    return { decision: settled, assessment, settings_version: state.version };
+  }
+  async plcDelegationCreate(raw: unknown) {
+    await this.adminRead();
+    const b = parse(plcDelegationCreateSchema, raw);
+    const state = await this.plcGovernanceState();
+    const days = (Date.parse(b.valid_to) - Date.parse(b.valid_from)) / 86_400_000;
+    if (!(days > 0) || days > state.settings.delegation.max_days) {
+      this.plcRefuse("/valid_to", `delegation window exceeds the stored ${state.settings.delegation.max_days}-day ceiling (PLC-065).`);
+    }
+    if (b.subdelegated && !state.settings.delegation.allow_subdelegation) {
+      this.plcRefuse("/subdelegated", "sub-delegation is not permitted by the stored settings (PLC-065).");
+    }
+    if (
+      b.amount_ceiling != null &&
+      state.settings.delegation.max_amount != null &&
+      b.amount_ceiling > state.settings.delegation.max_amount
+    ) {
+      this.plcRefuse("/amount_ceiling", "delegation ceiling exceeds the stored ceiling (PLC-065).");
+    }
+    return this.call(Prisma.sql`SELECT plc_delegation_create(${JSON.stringify(b)}::jsonb) AS j`);
+  }
+  async plcDelegationList() {
+    await this.adminRead();
+    return this.call(Prisma.sql`SELECT plc_delegation_list() AS j`);
+  }
+  async plcDelegationRevoke(id: string, raw: unknown) {
+    await this.adminRead();
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound("The delegation does not exist.");
+    const b = parse(plcReasonSchema, raw);
+    return this.call(Prisma.sql`SELECT plc_delegation_revoke(${id}::uuid, ${b.reason}::text) AS j`);
+  }
+  async plcAlternateCreate(raw: unknown) {
+    await this.adminRead();
+    const b = parse(plcAlternateCreateSchema, raw);
+    const state = await this.plcGovernanceState();
+    if (state.settings.alternate.activation !== "either" && b.activation !== state.settings.alternate.activation) {
+      this.plcRefuse("/activation", `alternate activation must be ${state.settings.alternate.activation} by the stored settings (PLC-066).`);
+    }
+    return this.call(Prisma.sql`SELECT plc_alternate_create(${JSON.stringify(b)}::jsonb) AS j`);
+  }
+  async plcAlternateActivate(id: string, raw: unknown) {
+    await this.adminRead();
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound("The alternate does not exist.");
+    const b = parse(plcReasonSchema, raw);
+    return this.call(Prisma.sql`SELECT plc_alternate_activate(${id}::uuid, ${b.reason}::text) AS j`);
+  }
+  async plcAlternateList() {
+    await this.adminRead();
+    return this.call(Prisma.sql`SELECT plc_alternate_list() AS j`);
+  }
+  async plcRevocationCreate(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(plcRevocationCreateSchema, raw);
+    const state = await this.plcGovernanceState();
+    return this.call(
+      Prisma.sql`SELECT plc_revocation_create(${JSON.stringify({
+        ...b,
+        reassigned_to: b.reassigned_to ?? state.settings.revocation.reassign_to,
+      })}::jsonb) AS j`,
+    );
+  }
+  async plcRevocationList() {
+    await this.adminRead();
+    return this.call(Prisma.sql`SELECT plc_revocation_list() AS j`);
+  }
+  /** Graded escalation tick: escalates due open decisions, never approves. */
+  async plcGovernanceTick() {
+    await this.adminRead();
+    const state = await this.plcGovernanceState();
+    const tick = (await this.call(Prisma.sql`SELECT plc_gov_tick() AS j`)) as {
+      due: { id: string; opened_at: string; status: string; escalation_step: string | null }[];
+    };
+    const escalated: unknown[] = [];
+    for (const item of tick.due ?? []) {
+      const due = plcEscalationDue(item.opened_at, state.settings.escalation.steps, new Date().toISOString());
+      if (!due || due.step === item.escalation_step) continue;
+      escalated.push(
+        await this.call(
+          Prisma.sql`SELECT plc_decision_settle(${item.id}::uuid, ${"escalated"}::text,
+            ${JSON.stringify({ escalation: due, timeout_approves: false })}::jsonb, ${due.step}::text) AS j`,
+        ),
+      );
+    }
+    return { escalated, timeout_approves: false, settings_version: state.version };
+  }
+
+  async plcDeviationOpen(raw: unknown) {
+    await this.adminRead();
+    const b = parse(plcDeviationOpenSchema, raw);
+    const tol = await this.plcToleranceState();
+    if (!tol.settings.enabled) throw problems.notFound("PLC tolerance settings are disabled.");
+    const window = (await this.call(
+      Prisma.sql`SELECT plc_tolerance_requests_window(${b.project_ref}::text, ${b.stage_code}::text,
+        ${b.wbs_package_id}::text, ${b.dimension}::text, ${tol.settings.splitting_window_days}::int) AS j`,
+    )) as { items: Record<string, unknown>[] };
+    const requests = [
+      ...(window.items ?? []).map((r) => ({
+        id: String(r.id), projectId: String(r.project_ref), stageCode: String(r.stage_code),
+        wbsPackageId: String(r.wbs_package_id), dimension: b.dimension,
+        amount: Number(r.amount), requesterId: String(r.requester_id),
+        purpose: String(r.purpose), requestedAt: String(r.created_at),
+      })),
+      {
+        id: "new", projectId: b.project_ref, stageCode: b.stage_code,
+        wbsPackageId: b.wbs_package_id, dimension: b.dimension, amount: b.amount,
+        requesterId: b.requester_id, purpose: b.purpose, requestedAt: new Date().toISOString(),
+      },
+    ];
+    let result;
+    try {
+      result = assessPlcToleranceFromSettings({
+        settings: tol.settings,
+        dimension: b.dimension,
+        baselineValue: b.baseline_value ?? null,
+        forecastDeviation: b.forecast_deviation,
+        actualDeviation: b.actual_deviation,
+        requests,
+        now: new Date().toISOString(),
+        variance: {
+          baselineVersion: b.baseline_version, planned: b.planned, forecast: b.forecast,
+          actual: b.actual, cause: b.cause, impact: b.impact, correction: b.correction,
+        },
+      });
+    } catch (e) {
+      this.plcRefuse("/dimension", (e as Error).message);
+    }
+    await this.call(
+      Prisma.sql`SELECT plc_tolerance_request_create(${JSON.stringify({
+        project_ref: b.project_ref, stage_code: b.stage_code, wbs_package_id: b.wbs_package_id,
+        dimension: b.dimension, amount: b.amount, requester_id: b.requester_id, purpose: b.purpose,
+      })}::jsonb) AS j`,
+    );
+    const life = plcDeviationStatus({
+      verdict: result!.assessment.verdict,
+      splittingDetected: result!.splitting.splittingDetected,
+    });
+    let decision: unknown = null;
+    if (life.opens_decision) {
+      const gov = await this.plcGovernanceState();
+      if (gov.settings.enabled) {
+        try {
+          decision = await this.plcDecisionOpen({
+            scope_type: "project", scope_ref: b.project_ref,
+            decision_type: `tolerance_${b.dimension}`,
+            title: `PLC deviation ${b.dimension} (${life.status})`,
+            amount: b.amount, creator_id: b.requester_id, executor_id: b.requester_id,
+          });
+        } catch {
+          decision = null;
+        }
+      }
+    }
+    const deviation = await this.call(
+      Prisma.sql`SELECT plc_deviation_create(${JSON.stringify({
+        project_ref: b.project_ref, stage_code: b.stage_code, wbs_package_id: b.wbs_package_id,
+        dimension: b.dimension, baseline_version: b.baseline_version,
+        baseline_value: b.baseline_value ?? null, planned: b.planned, forecast: b.forecast,
+        actual: b.actual, forecast_deviation: b.forecast_deviation,
+        actual_deviation: b.actual_deviation, cap: result!.tolerance.cap,
+        unit: result!.tolerance.unit, binding_source: result!.tolerance.bindingSource,
+        verdict: result!.assessment.verdict, splitting: result!.splitting,
+        cause: b.cause, impact: b.impact, correction: b.correction, status: life.status,
+        decision_id: (decision as { id?: string } | null)?.id ?? null,
+        requester_id: b.requester_id, idempotency_key: b.idempotency_key ?? null,
+      })}::jsonb) AS j`,
+    );
+    return {
+      deviation, decision, assessment: result, may_commit: life.may_commit,
+      opens_decision: life.opens_decision, rewrites_baseline: false,
+      settings_version: tol.version,
+    };
+  }
+  async plcDeviationList(status: string | undefined) {
+    await this.adminRead();
+    return this.call(Prisma.sql`SELECT plc_deviation_list(${status ?? null}::text) AS j`);
+  }
+  async plcDeviationGet(id: string) {
+    await this.adminRead();
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound("The PLC deviation does not exist.");
+    return this.call(Prisma.sql`SELECT plc_deviation_get(${id}::uuid) AS j`);
+  }
+  async plcDeviationSettle(id: string, raw: unknown) {
+    await this.adminRead();
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound("The PLC deviation does not exist.");
+    const b = parse(plcDeviationSettleSchema, raw);
+    const current = (await this.call(
+      Prisma.sql`SELECT plc_deviation_get(${id}::uuid) AS j`,
+    )) as { status: string; requester_id: string };
+    const refusal = plcDeviationSettleRefusal({
+      status: current.status, decision: b.decision,
+      requesterId: current.requester_id, deciderId: b.decider_id ?? null,
+    });
+    if (refusal) this.plcRefuse("/decision", refusal);
+    return this.call(
+      Prisma.sql`SELECT plc_deviation_settle(${id}::uuid, ${b.close ? "closed" : "decided"}::text,
+        ${JSON.stringify({ ...b, rewrites_baseline: false })}::jsonb) AS j`,
+    );
   }
 
   async saveEvm(kind: string, raw: unknown) {

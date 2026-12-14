@@ -239,3 +239,34 @@ export const useAssessPlcGovernance = () =>
   usePmoBaselineMutation<PlcGovernanceAssessment, Record<string, unknown>>((body) =>
     api.post("/pmo-baseline/plc-governance/assess", { body }),
   );
+
+/** PLC-063..071 persisted lifecycle (migration 12078): live decisions,
+ *  votes, delegations, alternates, revocations, deviation register. */
+export interface PlcDecisionRow {
+  id: string; scope_type: string; scope_ref: string; decision_type: string;
+  title: string; status: string; accountable_id: string; escalation_step: string | null;
+  opened_at: string; decided_at: string | null;
+}
+export interface PlcDeviationRow {
+  id: string; project_ref: string; dimension: string; status: string; verdict: string;
+  cap: number; unit: string; baseline_version: number; created_at: string;
+}
+export const usePlcDecisions = () =>
+  useQuery({ queryKey: [KEY, "plc-decisions"], queryFn: () => api.get<{ items: PlcDecisionRow[] }>("/pmo-baseline/plc-governance/decisions") });
+export const useOpenPlcDecision = () =>
+  usePmoBaselineMutation<PlcDecisionRow, Record<string, unknown>>((body) =>
+    api.post("/pmo-baseline/plc-governance/decisions", { body }));
+export const useVotePlcDecision = () =>
+  usePmoBaselineMutation<{ decision: PlcDecisionRow }, { id: string; body: Record<string, unknown> }>(({ id, body }) =>
+    api.post(`/pmo-baseline/plc-governance/decisions/${id}/vote`, { body }));
+export const usePlcGovernanceTick = () =>
+  usePmoBaselineMutation<{ escalated: PlcDecisionRow[]; timeout_approves: false }, Record<string, never>>((body) =>
+    api.post("/pmo-baseline/plc-governance/tick", { body }));
+export const usePlcDeviations = () =>
+  useQuery({ queryKey: [KEY, "plc-deviations"], queryFn: () => api.get<{ items: PlcDeviationRow[] }>("/pmo-baseline/plc-tolerance/deviations") });
+export const useOpenPlcDeviation = () =>
+  usePmoBaselineMutation<{ deviation: PlcDeviationRow; may_commit: boolean; opens_decision: boolean }, Record<string, unknown>>((body) =>
+    api.post("/pmo-baseline/plc-tolerance/deviations", { body }));
+export const useSettlePlcDeviation = () =>
+  usePmoBaselineMutation<PlcDeviationRow, { id: string; body: Record<string, unknown> }>(({ id, body }) =>
+    api.post(`/pmo-baseline/plc-tolerance/deviations/${id}/settle`, { body }));

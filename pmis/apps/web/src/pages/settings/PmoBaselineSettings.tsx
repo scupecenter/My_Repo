@@ -24,6 +24,13 @@ import {
   usePlcGovernanceSettings,
   useSavePlcGovernanceSettings,
   useAssessPlcGovernance,
+  usePlcDecisions,
+  useOpenPlcDecision,
+  useVotePlcDecision,
+  usePlcGovernanceTick,
+  usePlcDeviations,
+  useOpenPlcDeviation,
+  useSettlePlcDeviation,
   usePmoEvmStatus,
   usePmoFinancialPeriods,
   usePmoScenarios,
@@ -322,6 +329,224 @@ function PlcGovernanceCard() {
           {t("pmoBaseline.plc_governance_may_approve")}: {String(assess.data.mayApprove)}
         </p>
       )}
+    </div>
+  );
+}
+
+
+/** PLC-063..071 live registers (migration 12078): open a decision with the
+ *  stored matrix snapshot, record votes, run the graded escalation tick
+ *  (a timeout escalates, never approves), register a tolerance deviation
+ *  against the frozen baseline and settle it by explicit decision. */
+function PlcLifecycleCard() {
+  const { t } = useTranslation();
+  const decisions = usePlcDecisions();
+  const deviations = usePlcDeviations();
+  const openDecision = useOpenPlcDecision();
+  const vote = useVotePlcDecision();
+  const tick = usePlcGovernanceTick();
+  const openDeviation = useOpenPlcDeviation();
+  const settle = useSettlePlcDeviation();
+  const num = (v: string | undefined) => (v === undefined || v === "" ? null : Number(v));
+  return (
+    <div className="space-y-3 rounded-md border border-line p-3" data-testid="plc-lifecycle">
+      <h3 className="font-semibold">{t("pmoBaseline.plc_lifecycle_title")}</h3>
+      <p className="text-sm text-mute">{t("pmoBaseline.plc_lifecycle_note")}</p>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        data-testid="plc-decision-open"
+        onSubmit={(e) => {
+          const { values, form } = formValues(e);
+          openDecision.mutate(
+            {
+              scope_type: values.scope_type || "gate",
+              scope_ref: values.scope_ref,
+              decision_type: values.decision_type || "gate_pass",
+              title: values.title || "",
+              creator_id: values.creator_id,
+              executor_id: values.executor_id,
+            },
+            { onSuccess: () => form.reset() },
+          );
+        }}
+      >
+        <label className={labelCls}>{t("pmoBaseline.plc_governance_scope_type")}
+          <select name="scope_type" className={inputCls} data-testid="plc-decision-scope-type">
+            {["project", "stage", "gate", "wbs_package", "record_type"].map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_governance_scope_ref")}
+          <input name="scope_ref" required maxLength={200} className={inputCls} data-testid="plc-decision-scope-ref" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_governance_decision_type")}
+          <input name="decision_type" defaultValue="gate_pass" maxLength={200} className={inputCls} data-testid="plc-decision-type" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_decision_title")}
+          <input name="title" maxLength={500} className={inputCls} data-testid="plc-decision-title" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_governance_creator")}
+          <input name="creator_id" required maxLength={200} className={inputCls} data-testid="plc-decision-creator" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_governance_executor")}
+          <input name="executor_id" required maxLength={200} className={inputCls} data-testid="plc-decision-executor" />
+        </label>
+        <button type="submit" className="btn self-end" data-testid="plc-decision-open-btn">
+          {t("pmoBaseline.plc_lifecycle_open_decision")}
+        </button>
+        <button type="button" className="btn self-end" data-testid="plc-governance-tick"
+          onClick={() => tick.mutate({})}>
+          {t("pmoBaseline.plc_lifecycle_tick")}
+        </button>
+      </form>
+      <ul className="space-y-2 text-sm" data-testid="plc-decision-list">
+        {(decisions.data?.items ?? []).map((d) => (
+          <li key={d.id} className="rounded border border-line p-2" data-testid={`plc-decision-${d.id}`}>
+            <span className="font-medium">{d.decision_type}</span> · {d.scope_type}/{d.scope_ref} ·{" "}
+            <span data-testid={`plc-decision-status-${d.id}`}>{d.status}</span>
+            {d.escalation_step ? ` · ${d.escalation_step}` : ""} · {d.accountable_id}
+            {(d.status === "open" || d.status === "escalated") && (
+              <form
+                className="mt-2 flex flex-wrap gap-2"
+                data-testid={`plc-vote-${d.id}`}
+                onSubmit={(e) => {
+                  const { values, form } = formValues(e);
+                  vote.mutate(
+                    { id: d.id, body: { voter_id: values.voter_id, role: values.role || "approver", vote: values.vote || "approve" } },
+                    { onSuccess: () => form.reset() },
+                  );
+                }}
+              >
+                <input name="voter_id" required maxLength={200} className={inputCls} placeholder={t("pmoBaseline.plc_lifecycle_voter")} data-testid={`plc-voter-${d.id}`} />
+                <input name="role" maxLength={100} className={inputCls} placeholder={t("pmoBaseline.plc_lifecycle_role")} data-testid={`plc-vote-role-${d.id}`} />
+                <select name="vote" className={inputCls} data-testid={`plc-vote-kind-${d.id}`}>
+                  {["approve", "reject", "abstain", "veto"].map((x) => <option key={x} value={x}>{x}</option>)}
+                </select>
+                <button type="submit" className="btn" data-testid={`plc-vote-btn-${d.id}`}>{t("pmoBaseline.plc_lifecycle_vote")}</button>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        data-testid="plc-deviation-open"
+        onSubmit={(e) => {
+          const { values, form } = formValues(e);
+          openDeviation.mutate(
+            {
+              project_ref: values.project_ref,
+              stage_code: values.stage_code,
+              wbs_package_id: values.wbs_package_id,
+              dimension: values.dimension || "cost",
+              baseline_version: Number(values.baseline_version || 1),
+              baseline_value: num(values.baseline_value),
+              planned: Number(values.planned || 0),
+              forecast: Number(values.forecast || 0),
+              actual: Number(values.actual || 0),
+              forecast_deviation: Number(values.forecast_deviation || 0),
+              actual_deviation: Number(values.actual_deviation || 0),
+              amount: Number(values.amount || 0),
+              purpose: values.purpose,
+              cause: values.cause,
+              impact: values.impact,
+              correction: values.correction,
+              requester_id: values.requester_id,
+            },
+            { onSuccess: () => form.reset() },
+          );
+        }}
+      >
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_project")}
+          <input name="project_ref" required maxLength={200} className={inputCls} data-testid="plc-deviation-project" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_stage")}
+          <input name="stage_code" required maxLength={200} className={inputCls} data-testid="plc-deviation-stage" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_wbs")}
+          <input name="wbs_package_id" required maxLength={200} className={inputCls} data-testid="plc-deviation-wbs" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_tolerance_dimension")}
+          <select name="dimension" className={inputCls} data-testid="plc-deviation-dimension">
+            {["time", "cost", "scope", "quality", "benefit", "risk"].map((x) => (
+              <option key={x} value={x}>{t(`pmoBaseline.plc_dimension_${x}`)}</option>
+            ))}
+          </select>
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_baseline_version")}
+          <input type="number" name="baseline_version" min={1} required className={inputCls} data-testid="plc-deviation-baseline-version" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_tolerance_baseline")}
+          <input type="number" name="baseline_value" step="any" className={inputCls} data-testid="plc-deviation-baseline-value" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_planned")}
+          <input type="number" name="planned" step="any" required className={inputCls} data-testid="plc-deviation-planned" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_forecast")}
+          <input type="number" name="forecast" step="any" required className={inputCls} data-testid="plc-deviation-forecast" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_actual")}
+          <input type="number" name="actual" step="any" required className={inputCls} data-testid="plc-deviation-actual" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_tolerance_forecast")}
+          <input type="number" name="forecast_deviation" step="any" required className={inputCls} data-testid="plc-deviation-forecast-dev" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_tolerance_actual")}
+          <input type="number" name="actual_deviation" step="any" required className={inputCls} data-testid="plc-deviation-actual-dev" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_amount")}
+          <input type="number" name="amount" step="any" required className={inputCls} data-testid="plc-deviation-amount" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_purpose")}
+          <input name="purpose" required minLength={3} maxLength={500} className={inputCls} data-testid="plc-deviation-purpose" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_requester")}
+          <input name="requester_id" required maxLength={200} className={inputCls} data-testid="plc-deviation-requester" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_cause")}
+          <input name="cause" required minLength={3} maxLength={1000} className={inputCls} data-testid="plc-deviation-cause" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_impact")}
+          <input name="impact" required minLength={3} maxLength={1000} className={inputCls} data-testid="plc-deviation-impact" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_lifecycle_correction")}
+          <input name="correction" required minLength={3} maxLength={1000} className={inputCls} data-testid="plc-deviation-correction" />
+        </label>
+        <button type="submit" className="btn self-end" data-testid="plc-deviation-open-btn">
+          {t("pmoBaseline.plc_lifecycle_register_deviation")}
+        </button>
+      </form>
+      {openDeviation.data && (
+        <p className="text-sm" data-testid="plc-deviation-result">
+          {t("pmoBaseline.plc_lifecycle_deviation_status")}: {openDeviation.data.deviation.status} ·{" "}
+          {t("pmoBaseline.plc_tolerance_may_commit")}: {String(openDeviation.data.may_commit)}
+        </p>
+      )}
+      <ul className="space-y-2 text-sm" data-testid="plc-deviation-list">
+        {(deviations.data?.items ?? []).map((d) => (
+          <li key={d.id} className="rounded border border-line p-2" data-testid={`plc-deviation-${d.id}`}>
+            <span className="font-medium">{d.project_ref}</span> · {d.dimension} ·{" "}
+            <span data-testid={`plc-deviation-status-${d.id}`}>{d.status}</span> · {d.verdict} ·{" "}
+            {t("pmoBaseline.plc_tolerance_cap")}: {d.cap} {d.unit}
+            {(d.status === "escalated" || d.status === "stopped") && (
+              <form
+                className="mt-2 flex flex-wrap gap-2"
+                data-testid={`plc-settle-${d.id}`}
+                onSubmit={(e) => {
+                  const { values, form } = formValues(e);
+                  settle.mutate(
+                    { id: d.id, body: { decision: "approved", decider_id: values.decider_id, reason: values.reason } },
+                    { onSuccess: () => form.reset() },
+                  );
+                }}
+              >
+                <input name="decider_id" required maxLength={200} className={inputCls} placeholder={t("pmoBaseline.plc_lifecycle_decider")} data-testid={`plc-decider-${d.id}`} />
+                <input name="reason" required minLength={3} maxLength={1000} className={inputCls} placeholder={t("pmoBaseline.reason")} data-testid={`plc-settle-reason-${d.id}`} />
+                <button type="submit" className="btn" data-testid={`plc-settle-btn-${d.id}`}>{t("pmoBaseline.plc_lifecycle_settle")}</button>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -777,6 +1002,7 @@ export function PmoBaselineSettings() {
       <EvmSettingsCard />
       <PlcToleranceCard />
       <PlcGovernanceCard />
+      <PlcLifecycleCard />
 
       <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-rollup">
         <h3 className="font-semibold">{t("pmoBaseline.rollup_title")}</h3>

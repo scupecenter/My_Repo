@@ -178,6 +178,71 @@ export class PmoBaselineController {
   @HttpCode(200)
   plcGovernanceAssess(@Body() body: unknown) { return this.svc.plcGovernanceAssess(body); }
 
+
+  // --- PLC-063..071 persisted lifecycle (migration 12078) ---
+  @Post("plc-governance/decisions")
+  @HttpCode(201)
+  plcDecisionOpen(@Body() body: unknown) { return this.svc.plcDecisionOpen(body); }
+
+  @Get("plc-governance/decisions")
+  plcDecisionList(@Query("status") status: string | undefined) { return this.svc.plcDecisionList(status); }
+
+  @Get("plc-governance/decisions/:id")
+  plcDecisionGet(@Param("id") id: string) { return this.svc.plcDecisionGet(id); }
+
+  @Post("plc-governance/decisions/:id/vote")
+  @HttpCode(200)
+  plcDecisionVote(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.plcDecisionVote(auth, id, body);
+  }
+
+  @Post("plc-governance/delegations")
+  @HttpCode(201)
+  plcDelegationCreate(@Body() body: unknown) { return this.svc.plcDelegationCreate(body); }
+
+  @Get("plc-governance/delegations")
+  plcDelegationList() { return this.svc.plcDelegationList(); }
+
+  @Post("plc-governance/delegations/:id/revoke")
+  @HttpCode(200)
+  plcDelegationRevoke(@Param("id") id: string, @Body() body: unknown) { return this.svc.plcDelegationRevoke(id, body); }
+
+  @Post("plc-governance/alternates")
+  @HttpCode(201)
+  plcAlternateCreate(@Body() body: unknown) { return this.svc.plcAlternateCreate(body); }
+
+  @Get("plc-governance/alternates")
+  plcAlternateList() { return this.svc.plcAlternateList(); }
+
+  @Post("plc-governance/alternates/:id/activate")
+  @HttpCode(200)
+  plcAlternateActivate(@Param("id") id: string, @Body() body: unknown) { return this.svc.plcAlternateActivate(id, body); }
+
+  @Post("plc-governance/revocations")
+  @HttpCode(201)
+  plcRevocationCreate(@Body() body: unknown) { return this.svc.plcRevocationCreate(body); }
+
+  @Get("plc-governance/revocations")
+  plcRevocationList() { return this.svc.plcRevocationList(); }
+
+  @Post("plc-governance/tick")
+  @HttpCode(200)
+  plcGovernanceTick() { return this.svc.plcGovernanceTick(); }
+
+  @Post("plc-tolerance/deviations")
+  @HttpCode(201)
+  plcDeviationOpen(@Body() body: unknown) { return this.svc.plcDeviationOpen(body); }
+
+  @Get("plc-tolerance/deviations")
+  plcDeviationList(@Query("status") status: string | undefined) { return this.svc.plcDeviationList(status); }
+
+  @Get("plc-tolerance/deviations/:id")
+  plcDeviationGet(@Param("id") id: string) { return this.svc.plcDeviationGet(id); }
+
+  @Post("plc-tolerance/deviations/:id/settle")
+  @HttpCode(200)
+  plcDeviationSettle(@Param("id") id: string, @Body() body: unknown) { return this.svc.plcDeviationSettle(id, body); }
+
   @Post("evm/:kind")
   @HttpCode(200)
   saveEvm(@Param("kind") kind: string, @Body() body: unknown) { return this.svc.saveEvm(kind, body); }
