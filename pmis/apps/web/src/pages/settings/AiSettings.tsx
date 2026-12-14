@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiState, useSetAiConfig, useSetAiKey, useTestAiConnection } from '@/api/ai';
+import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiState, useSetAiConfig, useSetAiKey, useTestAiConnection } from '@/api/ai';
 import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGovernance, type AiProviderKind } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -72,6 +72,9 @@ export function AiSettings() {
   const toast = useToast();
   const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), testConn = useTestAiConnection();
   const calls = useAiCalls(!!q.data?.can_edit);
+  const platformQ = useAiPlatform(!!q.data?.can_edit), setPlatform = useSetAiPlatform();
+  const [platformText, setPlatformText] = useState<string | null>(null);
+  const [platformOpen, setPlatformOpen] = useState(false);
   const [draft, setDraft] = useState<AiConfig | null>(null);
   const [keyProvider, setKeyProvider] = useState<AiProviderKind>('external');
   const [key, setKeyText] = useState('');
@@ -289,10 +292,22 @@ export function AiSettings() {
         <GovJson label={t('aiset.gov_knowledge_sources')} testid="aiset-gov-knowledge-sources" value={cfg.governance.knowledge.sources} onChange={(v) => setGov('knowledge', { sources: v })} />
         <GovJson label={t('aiset.gov_routing_rules')} testid="aiset-gov-routing-rules" value={cfg.governance.routing.rules} onChange={(v) => setGov('routing', { rules: v })} />
       </fieldset>
+      <fieldset className="space-y-2 rounded border p-3" data-testid="aiset-platform">
+        <legend className="px-1 text-sm font-medium">{t('aiset.platform_title')}</legend>
+        <p className="text-xs text-mute">{t('aiset.platform_note')}</p>
+        <textarea className="input" dir="ltr" rows={6} data-testid="aiset-platform-json"
+          value={platformText ?? JSON.stringify(platformQ.data?.platform ?? { enabled: false }, null, 1)}
+          onChange={(e) => setPlatformText(e.target.value)} />
+        <button type="button" className="btn" data-testid="aiset-platform-save" disabled={platformText === null}
+          onClick={() => setPlatformOpen(true)}>{t('common.save')}</button>
+      </fieldset>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-accent ms-auto" data-testid="aiset-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>
       </div>
       <p className="text-sm text-mute" data-testid="aiset-usage">{t('aiset.usage', { today: cur.usage?.today ?? 0, limit: cfg.global_daily })}</p>
+      <FormDialog open={platformOpen} onClose={() => setPlatformOpen(false)} title={t('aiset.platform_title')} testid="aiset-platform-dialog"
+        onSubmit={(reason: string) => { try { setPlatform.mutate({ platform: JSON.parse(platformText ?? '{}') as Record<string, unknown>, reason, version: platformQ.data?.version }, { onSuccess: () => { toast(t('settings.audited')); setPlatformOpen(false); setPlatformText(null); } }); } catch { /* invalid JSON is not saved */ } }}
+        busy={setPlatform.isPending} error={setPlatform.isError ? errText(setPlatform.error, t) : null} submitLabel={t('common.save')} />
       <FormDialog open={open} onClose={() => setOpen(false)} title={t('aiset.save_title')} testid="aiset-dialog" onSubmit={save} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} disabled={!ok} submitLabel={t('common.save')} />
       <FormDialog open={killOpen} onClose={() => setKillOpen(false)} title={t('aiset.kill_title')} testid="aiset-kill-dialog" onSubmit={kill} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t('aiset.kill')} />
       <FormDialog open={keyOpen} onClose={() => { setKeyOpen(false); setKeyText(''); }} title={t('aiset.key_title')} testid="aiset-key-dialog" onSubmit={saveKey} busy={setKey.isPending} error={setKey.isError ? errText(setKey.error, t) : null} disabled={key.trim().length < 8} submitLabel={t('common.save')}>

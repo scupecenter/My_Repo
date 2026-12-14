@@ -13397,6 +13397,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/ai/platform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAiPlatform"];
+        put: operations["setAiPlatform"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/platform/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["simulateAiPlatform"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/ask/availability": {
         parameters: {
             query?: never;
@@ -29647,6 +29679,53 @@ export interface components {
             id: string;
             display: string;
             fields: components["schemas"]["AiRecordField"][];
+        };
+        AiNumberCitation: {
+            value: number;
+            unit: string;
+            metric: string;
+            metric_version: string;
+            definition: string;
+            source: string;
+            filters: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            as_of: string;
+            record_count: number;
+            formula: string;
+            query_id: string;
+            drilldown: string;
+        };
+        AiQueryPlan: {
+            intent: string;
+            metric: string;
+            metric_version: string;
+            entities: string[];
+            joins: string[];
+            grain: string;
+            filters: {
+                [key: string]: unknown;
+            };
+            aggregations: string[];
+            order: string;
+            limit: number;
+            estimated_rows: number;
+            estimated_cost: number;
+            requires_confirmation: boolean;
+            explanation: string;
+        };
+        AiPlatformState: {
+            max_records: number;
+            platform: {
+                [key: string]: unknown;
+            };
+            version: number;
+            can_edit: boolean;
+            status?: {
+                [key: string]: unknown;
+            };
+        };
         AiRecordListItem: {
             /** Format: uuid */
             id: string;
@@ -29659,17 +29738,22 @@ export interface components {
             total: number;
             next_cursor: number | null;
             max_records: number;
+            citation: components["schemas"]["AiNumberCitation"];
+            query_plan: components["schemas"]["AiQueryPlan"];
         };
         AiRecordOpenResult: {
             records: components["schemas"]["AiRecordView"][];
             max_records: number;
+            citation: components["schemas"]["AiNumberCitation"];
+            query_plan: components["schemas"]["AiQueryPlan"];
         };
         AiRecordAggregate: {
             /** @enum {string} */
             kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
             total: number;
             max_records: number;
-        };
+            citation: components["schemas"]["AiNumberCitation"];
+            query_plan: components["schemas"]["AiQueryPlan"];
         };
         AiCallRow: {
             /** Format: uuid */
@@ -70885,6 +70969,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiRecordAggregate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiPlatformState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setAiPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    platform: {
+                        [key: string]: unknown;
+                    };
+                    reason: string;
+                    version?: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiPlatformState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    simulateAiPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];

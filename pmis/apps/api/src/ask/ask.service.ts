@@ -532,7 +532,10 @@ export class AskService {
       lines.push(`${turn.role === 'question' ? 'Earlier question' : 'Earlier answer'}: ${redactSensitive(turn.text.slice(0, 2000))}`);
     }
     lines.push(`Question: ${redactSensitive(question)}`);
-    const reply = await ai.runFeature('ask', lines.join('\n'));
+    const citedValues = [read.records.length, ...read.records.flatMap((r) => r.fields
+      .map((fld) => (typeof fld.value === 'number' ? fld.value : Number(fld.value)))
+      .filter((n) => Number.isFinite(n)))];
+    const reply = await ai.runFeature('ask', lines.join('\n'), citedValues);
     // Server citation verification is unconditional (8308): a citation naming a record that was
     // not read is stripped whatever require_citations says, and only cited records are returned
     // as sources/citations. require_citations only decides whether the prompt demands citations.

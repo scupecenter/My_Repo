@@ -15874,6 +15874,8 @@
     "test": "Test connection",
     "test_ok": "Connection OK: {{model}} in {{ms}} ms",
     "gov_title": "AI governance (all off by default)",
+    "platform_title": "AI platform (all off by default)",
+    "platform_note": "Hierarchy, emergency stop, classification/no-training/residency, citations and query plan, orchestrator/tool registry/semantic layer, drift/incidents and SEC controls. One JSON settings object; invalid JSON is not saved.",
     "gov_note": "Evaluation, registry, versioning, analytics, feedback, trace, knowledge and routing. Nothing changes while a switch is off.",
     "gov_evaluation": "Evaluation gate",
     "gov_registry": "Model registry",

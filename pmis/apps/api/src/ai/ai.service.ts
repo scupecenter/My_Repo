@@ -19,6 +19,10 @@ import {
   normalizeGovernance, promptDiff, registryRefusal, routingDecision, traceFor, usageAnalytics,
   validateGovernance, type AiGovernance, type AiSensitivity, type AiTrace,
 } from "./ai-governance";
+import {
+  buildCitation, normalizePlatform, platformGate, redactPii, sanitizeModelOutput, verifyNumericClaims,
+  type AiPlatformSettings,
+} from "./ai-platform";
 
 const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask"] as const;
 
@@ -250,6 +254,16 @@ export class AiService {
     return { items: await this.one<unknown[]>(Prisma.sql`SELECT ai_calls_of_day(${day ?? null}::date) AS r`) };
   }
 
+  /** The AI platform settings in force (ai.reader.platform, 9587); off by default, safe-degraded if absent. */
+  async platformSettings(): Promise<AiPlatformSettings> {
+    try {
+      const cfg = await this.one<{ platform?: unknown } | null>(Prisma.sql`SELECT ai_reader_cfg() AS r`);
+      return normalizePlatform(cfg?.platform);
+    } catch {
+      return normalizePlatform(undefined);
+    }
+  }
+
   /** The governance settings in force (9937), read on every call; all off by default. */
   async governanceSettings(): Promise<AiGovernance> {
     const cfg = await this.one<{ governance?: unknown }>(Prisma.sql`SELECT ai_cfg() AS r`);
@@ -431,7 +445,7 @@ export class AiService {
    */
   async runFeature(
     feature: AiFeature, prompt: string, images: { mime: string; data_base64: string }[] = [], sourceKinds: string[] = [],
-    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string } = {},
+    opts: { language?: "ar" | "en"; sensitivity?: AiSensitivity; forceProvider?: AiProviderKind; forceModel?: string; cited_values?: number[] } = {},
   ): Promise<{
     id: string; text: string; trace: AiTrace | null;
     routing: { order: AiProviderKind[]; reason: string; rule_id: string | null; provider_used: AiProviderKind };
@@ -440,6 +454,16 @@ export class AiService {
   }> {
     const { cfg, keys } = await this.connection();
     const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
+    // AI platform pre-flight (AI-01/SYS-07/SEC): hierarchy, kill switch, classification/egress,
+    // secret block and tool contract before any model call; inert while the platform is off.
+    const platform = await this.platformSettings();
+    const sensitivity0: AiSensitivity = opts.sensitivity ?? "internal";
+    const gate = platformGate(platform, {
+      capability: feature, tool: "ai.feature.run", text: prompt,
+      provider_kind: opts.forceProvider ?? cfg.provider,
+      classification: sensitivity0 === "sensitive" ? "sensitive" : undefined,
+    });
+    if (!gate.allowed) throw new ProblemException(403, "action_forbidden", { detail: gate.reason ?? "AI platform gate refused the call." });
     const knowledge = knowledgeRefusal(gov, sourceKinds);
     if (knowledge) throw new ProblemException(403, "action_forbidden", { detail: knowledge });
     const language = opts.language ?? detectLanguage(prompt);
@@ -455,7 +479,7 @@ export class AiService {
     // activating an approved earlier version in Settings > AI, audited with the configuration.
     const active = gov.versioning.enabled ? activePrompt(gov) : null;
     const systemText = active?.text?.trim() ? `${active.text.trim()}\n\n` : "";
-    const clean = redactText(systemText + prompt, cfg.redact ?? []);
+    const clean = gate.redact_required ? redactPii(redactText(systemText + prompt, cfg.redact ?? [])) : redactText(systemText + prompt, cfg.redact ?? []);
     const imageBytes = images.reduce((n, im) => n + im.data_base64.length, 0);
     const beginKind = order.find((k) => k !== "external" || cfg.external_allowed) ?? order[0]!;
     const beginModel = opts.forceProvider === beginKind && opts.forceModel ? opts.forceModel : providerModel(cfg.providers[beginKind]);
@@ -488,14 +512,26 @@ export class AiService {
         const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
         if (attempted > 1)
           await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, routing_reason: `${decision.reason}; fallback to ${kind} after: ${lastCode}` })}::jsonb)`);
-        await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${reply.text}::text)`);
+        const answerText = sanitizeModelOutput(platform, reply.text);
+        // Every number cited (AI-02.02): while citation enforcement is on, a narrative number with
+        // no cited value behind it blocks the answer instead of reaching the user.
+        if (platform.enabled && platform.citations.enabled && platform.citations.require_every_number && platform.citations.block_uncited_numbers) {
+          const check = verifyNumericClaims(answerText, (opts.cited_values ?? []).map((value) =>
+            buildCitation({ metric: "ai.record_count", value, record_count: value, drilldown: "/ai/records/aggregate" })));
+          if (!check.ok) {
+            await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'error'::text, ${reply.responseBytes}::int, ${"uncited_number"}::text, ${null}::text)`);
+            throw new ProblemException(422, "validation_failed", { detail: `Answer blocked: number(s) ${check.uncited.join(", ")} have no citation.` });
+          }
+        }
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${answerText}::text)`);
         return {
-          id: callId, text: reply.text, trace,
+          id: callId, text: answerText, trace,
           routing: { order, reason: decision.reason, rule_id: decision.rule_id, provider_used: kind },
           prompt_version: stamp.prompt_version, agent_version: stamp.agent_version,
           knowledge: sourceKinds.map((k) => citationFreshness(gov, k)),
         };
       } catch (e) {
+        if (e instanceof ProblemException) throw e;
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }
