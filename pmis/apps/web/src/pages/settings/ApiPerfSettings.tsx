@@ -100,7 +100,7 @@ export function ApiPerfSettings() {
       </div>
       <h3 className="font-bold">{t('apiPerf.routes')}</h3>
       {q.data.routes.length === 0 ? <EmptyState title={t('apiPerf.no_routes')} testid="api-perf-no-routes" /> : (
-        <StandardTable screen="api-perf-routes" testid="api-perf-routes" rows={q.data.routes}
+        <StandardTable screen="api-perf-routes" exportName="api-perf-routes" testid="api-perf-routes" rows={q.data.routes}
           rowId={(r) => `${r.method} ${r.route}`} rowTestId={(r) => `api-perf-route-${q.data.routes.indexOf(r)}`}
           cols={[
             { id: 'route', label: t('apiPerf.route'), w: 260, cell: (r) => `${r.method} ${r.route}`, text: (r) => `${r.method} ${r.route}` },
