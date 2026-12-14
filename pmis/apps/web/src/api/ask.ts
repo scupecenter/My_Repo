@@ -99,6 +99,8 @@ export function normalizeAskExperience(raw: Partial<AskExperience> | undefined):
 
 /** The visible context envelope (QAL-03): grants nothing; the server re-checks scope. */
 export interface AskContext {
+  /** Seed question for the panel (voice command, palette): shown/sent in Ask, never part of the server context envelope. */
+  question?: string;
   surface?: string;
   screen?: string;
   entity?: { kind: string; id: string; label?: string };
