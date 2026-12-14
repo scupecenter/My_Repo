@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Sparkles, Share2 } from 'lucide-react';
@@ -33,8 +33,7 @@ export function ChatAsk({ threadId }: { threadId: string }) {
     (features.data as { experience?: Parameters<typeof normalizeAskExperience>[0] } | undefined)?.experience,
   );
   const enabled = features.data?.enabled === true && experience.connect && connect.data?.enabled === true;
-  const sendRef = useRef<(q: string) => void>(() => undefined);
-  sendRef.current = (raw: string) => {
+  const send = (raw: string) => {
     const q = raw.trim();
     if (!q || ask.isPending) return;
     setQuestion('');
@@ -52,11 +51,11 @@ export function ChatAsk({ threadId }: { threadId: string }) {
       const detail = (e as CustomEvent<{ threadId?: string; question?: string }>).detail;
       if (!detail || detail.threadId !== threadId || !detail.question?.trim()) return;
       setOpen(true);
-      sendRef.current(detail.question);
+      send(detail.question);
     };
     window.addEventListener('chat-ask:question', h);
     return () => window.removeEventListener('chat-ask:question', h);
-  }, [enabled, threadId]);
+  });
   if (!enabled) return null;
   const rows = messages.data ?? [];
   const waiting = ask.isPending || (rows.length > 0 && rows[rows.length - 1]!.role === 'question');
@@ -106,10 +105,10 @@ export function ChatAsk({ threadId }: { threadId: string }) {
               <span className="sr-only">{t('ask.placeholder')}</span>
               <input className="input min-h-11 w-full" data-testid="chat-ask-input" maxLength={2000} placeholder={t('ask.placeholder')} value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); sendRef.current(question); } }} />
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); send(question); } }} />
             </label>
             <button type="button" className="btn btn-accent btn-sm min-h-11" data-testid="chat-ask-send" disabled={!question.trim() || ask.isPending}
-              onClick={() => sendRef.current(question)}>{t('ask.send')}</button>
+              onClick={() => send(question)}>{t('ask.send')}</button>
           </div>
         </div>
       )}
