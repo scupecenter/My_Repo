@@ -114,7 +114,7 @@ export type FilterFieldValues = S['FilterFieldValues'];
 
 /** 0.15.49: the values of a truncated enum field that match `q`, searched on the server (the caller debounces `q`). */
 export const useFilterFieldValues = (screen: string, field: string, q: string, enabled = true) =>
-  useQuery({ queryKey: ['filter-field-values', screen, field, q], enabled: enabled && !!screen && !!field && q.trim() !== '', staleTime: 60_000, placeholderData: (prev) => prev,
+  useQuery<FilterFieldValues>({ queryKey: ['filter-field-values', screen, field, q], enabled: enabled && !!screen && !!field && q.trim() !== '', staleTime: 60_000, placeholderData: (prev) => prev,
     // The signal aborts the stale filter search on the network when a newer term supersedes it.
     queryFn: ({ signal }) => api.get<FilterFieldValues>(`/saved-views/filter-fields/${encodeURIComponent(field)}/values`, { query: { screen_key: screen, q: q.trim(), limit: 50 }, signal }) });
 

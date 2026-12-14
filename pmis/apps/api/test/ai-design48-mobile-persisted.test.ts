@@ -42,7 +42,7 @@ describe('ai48 mobile persisted core', () => {
     await db.query('BEGIN');
     const owner = await makeUser(db, { status: 'active' });
     const stranger = await makeUser(db, { status: 'active' });
-    await grantProfile(db, owner.id, [['ai', 'view'], ['ai', 'edit'], ['ai', 'view'], ['ai', 'edit']]);
+    await grantProfile(db, owner.id, [['ai', 'view'], ['ai', 'edit']]);
     await beginAs(db, owner.id);
     const rec = (await db.query(
       'SELECT ai48_record_save($1,$2,NULL,$3,$4::jsonb,$5::jsonb,NULL,NULL,$6,$7,NULL) AS j',
