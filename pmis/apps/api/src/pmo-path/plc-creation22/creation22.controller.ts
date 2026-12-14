@@ -72,6 +72,13 @@ export class PlcCreation22Controller {
   @HttpCode(200)
   async initiationActivate(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.initiationActivate(auth, id, body); }
 
+  @Post('pmo/plc-creation/initiation/packages/:id/steering-vote')
+  @HttpCode(200)
+  async steeringVote(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.steeringVote(auth, id, body); }
+
+  @Post('pmo/plc-creation/initiation/packages/:id/steering-meetings')
+  async steeringMeetingSave(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.steeringMeetingSave(auth, id, body); }
+
   @Post('pmo/plc-creation/initiation/packages/:id/steering-decide')
   @HttpCode(200)
   async initiationSteeringDecide(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.initiationSteeringDecide(auth, id, body); }
