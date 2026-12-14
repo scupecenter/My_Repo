@@ -255,3 +255,51 @@ DO $$ DECLARE f text; BEGIN
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('launch_scenario_applied','workflow',NULL,jsonb_build_object('migration',10946,'note','Launch waves, material readiness by site and wave, scenario compare and promote. Off by default.'),
  'Telecom portfolio points 26-28 (migration 10946): launch and scenario pack, off by default.');
+
+-- Data reset coverage (0152): the four launch/scenario tables are project data, deleted with
+-- the sites part (data_reset_plan()/data_reset_core() are accumulating functions: patch the
+-- stored text once, idempotently, and raise when the anchor is gone; docs/ops/data-reset.md
+-- lists them). Children (wave sites, readiness) before the waves.
+DO $$
+DECLARE def text; anchor text := '(''task_level_voters'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''launch_waves''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the task_level_voters row was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || ' (''launch_wave_sites'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''material_readiness'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''plan_scenarios'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''launch_waves'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; hit int := 0;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid); hit := hit + 1;
+    IF position('''launch_waves''' IN def) = 0 THEN
+      IF position('''team_scope_checks'', ''comment_mentions'', ' IN def) = 0 THEN
+        RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found';
+      END IF;
+      EXECUTE replace(def, '''team_scope_checks'', ''comment_mentions'', ',
+        '''team_scope_checks'', ''comment_mentions'', ''launch_wave_sites'', ''material_readiness'', ''plan_scenarios'', ''launch_waves'', ');
+    END IF;
+  END LOOP;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: function not found'; END IF;
+END $$;
+
+-- Settings registry (9639): declare launch.scenario once with its seed default so the
+-- completeness check stays empty. Guarded: on a fresh install this migration (10946) runs
+-- before the registry (9639) in lexical order, so 9921 declares the key there; on an existing
+-- install the insert below runs. ON CONFLICT keeps one row either way. Off by default.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    EXECUTE $reg$
+SELECT set_config('app.region_ids', '*', true);
+
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('launch.scenario', 'pmo', 'object', '{"enabled": false, "material_ready_pct": 100, "material_amber_pct": 80, "scenario_cost_weight": 40, "scenario_time_weight": 30, "scenario_risk_weight": 15, "scenario_benefit_weight": 15, "require_approved_before_promote": true, "notify_admins": true}'::jsonb, 'admin_set_launch_scenario_settings', '/settings/registry', 'Launch waves, material readiness by site and wave, scenario compare and promote (migration 10946). Off by default; changed only through admin_set_launch_scenario_settings with a reason and If-Match, audited.',
+   'launch scenario pack (10946): key declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"pmo","label_en":"Launch and scenarios","label_ar":"الإطلاق والسيناريوهات","order":171}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/registry","en":"Settings registry screen","ar":"شاشة سجل الإعدادات"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+    $reg$;
+  END IF;
+END $$;

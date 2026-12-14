@@ -532,6 +532,21 @@ BEGIN
   IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: function not found'; END IF;
 END $$;
 
+-- Settings registry (9639): declare pmo.wbs.structures and launch.scenario once with their seed
+-- defaults so the completeness check stays empty and an admin sees them in one place. Both are
+-- off by default. launch.scenario is seeded by 10946, which runs before the registry (9639) in
+-- lexical order on a fresh install, so its declaration lands here (9921, after 9639); 10946 also
+-- carries a guarded declaration for existing installs. ON CONFLICT keeps one row either way.
+SELECT set_config('app.region_ids', '*', true);
+
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('pmo.wbs.structures', 'pmo', 'object', '{"enabled": false, "coding": {"separator": ".", "pad": 2, "auto_code": false, "max_depth": 6}, "workflow": {"sequence": [], "phases": [], "gates": [], "milestones": [], "tasks": []}, "require_dictionary": false, "require_owner": false, "require_raci_accountable": false, "require_control_account": false, "notify": {"owner": false, "raci": false, "cam": false}, "structure_kinds": ["obs", "cbs", "rbs", "wps"]}'::jsonb, 'admin_set_pmo_wbs_structures_settings', '/settings/screens/wbs', 'WBS dictionary, coding, OBS/CBS/RBS/WPS/RACI, control accounts and the one workflow sequence definition (migration 9921). Off by default; changed only through admin_set_pmo_wbs_structures_settings with a reason and If-Match, audited.',
+   'wbs structures (9921): key seeded by this migration, declared with its seed default and owner door', now(), ARRAY['global'], '{"required_keys":["enabled","coding","workflow","notify","structure_kinds"]}'::jsonb, '{"control":"json","section":"screens/wbs","label_en":"WBS structures","label_ar":"هياكل تجزئة العمل","order":170}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/wbs","en":"Settings: WBS","ar":"الإعدادات: هيكل تجزئة العمل"}]'::jsonb),
+  ('launch.scenario', 'pmo', 'object', '{"enabled": false, "material_ready_pct": 100, "material_amber_pct": 80, "scenario_cost_weight": 40, "scenario_time_weight": 30, "scenario_risk_weight": 15, "scenario_benefit_weight": 15, "require_approved_before_promote": true, "notify_admins": true}'::jsonb, 'admin_set_launch_scenario_settings', '/settings/registry', 'Launch waves, material readiness by site and wave, scenario compare and promote (migration 10946). Off by default; changed only through admin_set_launch_scenario_settings with a reason and If-Match, audited.',
+   'launch scenario pack (10946): key seeded by 10946, declared here because 10946 runs before the registry (9639) in lexical order', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"pmo","label_en":"Launch and scenarios","label_ar":"الإطلاق والسيناريوهات","order":171}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/registry","en":"Settings registry screen","ar":"شاشة سجل الإعدادات"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_wbs_structures_applied', 'workflow', NULL, jsonb_build_object('migration', 9921, 'note', 'WBS dictionary, coding, work packages, control accounts, OBS/CBS/RBS/WPS/RACI and the one workflow sequence definition, off by default.'),
         'Global-comparison gaps (migration 9921): WBS dictionary, coding, work packages, control accounts, OBS/CBS/RBS/WPS/RACI and the one workflow sequence definition, off by default.');

@@ -1,9 +1,12 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
+import { Prisma } from '../generated/prisma/client';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
+import { AutomationFlowsService } from '../settings/automation-flows.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 import { jobEnabled } from './job-gate';
 
@@ -33,6 +36,8 @@ export interface DailyJobResult {
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
   linkProposals?: number;
+  /** 4297 (I-1): automation rule actions executed by this run (notifications written plus proposals made plus PM drafts created) */
+  automationFlows?: number;
   /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
@@ -94,7 +99,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
     private readonly dash: DashboardExtrasService,
+    private readonly automation: AutomationFlowsService,
   ) {}
+
+  // (8078) external-channel digest + expiry state is held in the database; the doors decide everything.
 
   get enabled(): boolean {
     return this.config.jobsEnabled;
@@ -163,6 +171,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (ruleNotes > 0) result.alertRules = ruleNotes;
         const proposed = await this.linkTriggers();
         if (proposed > 0) result.linkProposals = proposed;
+        const automated = await this.automationFlows();
+        if (automated > 0) result.automationFlows = automated;
         const noGrants = await this.noGrantNotices();
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
@@ -223,6 +233,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
       const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };
+      // 9652: the quiet-time summary and the channel digest (setting notifications.quiet_summary, both off by default); same lock and transaction
+      const quiet = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_quiet_tick() AS n`)[0]?.n ?? 0;
+      if (quiet > 0) counts = { ...counts, quietSummary: Number(quiet) };
       due = (await tx.$queryRaw<{ d: boolean }[]>`SELECT notif_digest_due() AS d`)[0]?.d === true;
       return Object.values(counts).reduce((x, y) => x + Number(y), 0);
     });
@@ -243,7 +256,62 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       const daily = await this.dailyDigest();
       if (daily > 0) result.dailyDigests = daily;
     }
+    // 8078: the external-channel email bridge runs on every tick, independent of the in-app digest hour: guests whose
+    // cadence is due get their digest mail, then guests whose access lifetime ran out leave their channels. Never throws.
+    const external = await this.externalBridgeTick();
+    if (external > 0) result.externalDigests = external;
+    // 8080: the Ask retention sweep on every tick; the door reads the setting itself, so an untouched switch costs one
+    // cheap call. Never throws.
+    await this.askRetentionTick();
     return result;
+  }
+
+  /** 8080: one pass of the Ask retention sweep: conversations idle past the setting's days leave (design
+   * docs/spec/connect-ask.md). */
+  private async askRetentionTick(): Promise<void> {
+    try {
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('ask_retention'));
+        await tx.$executeRaw`SELECT ask_retention_sweep()`;
+      });
+    } catch (e) {
+      this.log.warn(`ask retention sweep failed: ${(e as Error).message}`);
+    }
+  }
+
+  /** 8078: one pass of the external-channel email bridge: a digest mail per due guest + channel, then the access sweep.
+   * The doors read the switch themselves, so a switched-off bridge costs one cheap call. Returns mails queued. */
+  private async externalBridgeTick(): Promise<number> {
+    let mailed = 0;
+    try {
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('external_digest'));
+        const due = await tx.$queryRaw<{ r: { user_id: string; email: string; display_name: string; channel_id: string; channel: string; messages: { author: string; body: string }[] | null } }[]>`SELECT msg_external_digest_due() AS r`;
+        for (const row of due) {
+          const d = row.r;
+          const msgs = (d.messages ?? []).slice(-20);
+          const body = `Hello ${d.display_name},
+
+New messages in the external channel "${d.channel}":
+
+`
+            + msgs.map((m) => `${m.author}: ${m.body}`).join('\n')
+            + `
+
+Open the app or reply to this email to answer.
+
+رسائل جديدة في القناة الخارجية «${d.channel}». افتح التطبيق أو ردّ على هذا البريد للإجابة.
+`;
+          await tx.$executeRaw(Prisma.sql`SELECT msg_external_digest_send(${d.channel_id}::uuid, ${d.user_id}::uuid, ${`Sham PMIS: new messages in "${d.channel}"`}::text, ${body}::text)`);
+          mailed += 1;
+        }
+        await tx.$executeRaw`SELECT msg_external_expire_due()`;
+      });
+    } catch (e) {
+      this.log.warn(`external bridge tick failed: ${(e as Error).message}`);
+      return 0;
+    }
+    return mailed;
   }
   /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
   private async dailyDigest(): Promise<number> {
@@ -384,6 +452,20 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('link triggers failed');
       await this.syslog.write('error', 'link triggers failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 4297 (I-1): the automation rules: trigger + conditions + actions. The service narrows the pending targets with the compiled conditions and
+   * fires them one by one (the database claims each fire row, so a second run adds nothing), then one PM draft per pm action of a rule that fired.
+   * A failure is logged and leaves the other steps alone. */
+  private async automationFlows(): Promise<number> {
+    if (!(await this.jobEnabled('automation_flows'))) return 0;
+    const n = await this.runs.run('automation_flows', async (tx) => this.automation.runDaily(tx));
+    if (n === null) {
+      this.log.warn('automation rules failed');
+      await this.syslog.write('error', 'automation rules failed', {});
       return 0;
     }
     return n;
