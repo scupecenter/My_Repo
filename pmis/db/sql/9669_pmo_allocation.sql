@@ -61,7 +61,7 @@ CREATE TRIGGER b_settings_pmo_allocation_delete BEFORE DELETE ON settings FOR EA
 -- The setting as stored (only the door writes it); a damaged value reads as the default.
 CREATE OR REPLACE FUNCTION public.pmo_allocation_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false, "reallocation_enabled": false, "reallocation_go_live_weight": 60, "reallocation_capacity_weight": 40, "reallocation_min_score": 50, "reallocation_horizon_weeks": 8}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false, "reallocation_enabled": false, "reallocation_go_live_weight": 60, "reallocation_capacity_weight": 40, "reallocation_min_score": 50, "reallocation_horizon_weeks": 8, "qualification_guard_enabled": false, "critical_skill_codes": [], "qualification_warn_days": 30}'::jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'pmo.allocation';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
@@ -93,7 +93,7 @@ BEGIN
     PERFORM public.wfe_err1('/', 'invalid', 'The allocation settings must be an object.');
   END IF;
   SELECT string_agg(key, ', ' ORDER BY key COLLATE "C") INTO bad FROM jsonb_object_keys(p_body) key
-   WHERE key NOT IN ('default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions', 'reallocation_enabled', 'reallocation_go_live_weight', 'reallocation_capacity_weight', 'reallocation_min_score', 'reallocation_horizon_weeks');
+   WHERE key NOT IN ('default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions', 'reallocation_enabled', 'reallocation_go_live_weight', 'reallocation_capacity_weight', 'reallocation_min_score', 'reallocation_horizon_weeks', 'qualification_guard_enabled', 'critical_skill_codes', 'qualification_warn_days');
   IF bad IS NOT NULL THEN PERFORM public.wfe_err1('/', 'unknown_field', format('Unknown keys: %s', bad)); END IF;
   IF NOT (p_body ->> 'default_mode') IN ('hours', 'percentages') THEN
     PERFORM public.wfe_err1('/default_mode', 'invalid', 'The default allocation mode is hours or percentages.');
@@ -139,6 +139,18 @@ BEGIN
      OR (p_body ->> 'reallocation_horizon_weeks')::numeric <> trunc((p_body ->> 'reallocation_horizon_weeks')::numeric) THEN
     PERFORM public.wfe_err1('/reallocation_horizon_weeks', 'invalid', 'The reallocation horizon is a whole number of weeks from 1 to 26.');
   END IF;
+  IF p_body ? 'qualification_guard_enabled' AND jsonb_typeof(p_body -> 'qualification_guard_enabled') <> 'boolean' THEN
+    PERFORM public.wfe_err1('/qualification_guard_enabled', 'invalid', 'The qualification guard is on or off.');
+  END IF;
+  IF p_body ? 'critical_skill_codes' AND (jsonb_typeof(p_body -> 'critical_skill_codes') <> 'array'
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p_body -> 'critical_skill_codes') c WHERE c !~ '^[a-z0-9_]{2,30}$')) THEN
+    PERFORM public.wfe_err1('/critical_skill_codes', 'invalid', 'Critical skills are skill codes.');
+  END IF;
+  IF p_body ? 'qualification_warn_days' AND (jsonb_typeof(p_body -> 'qualification_warn_days') <> 'number'
+     OR (p_body ->> 'qualification_warn_days')::numeric NOT BETWEEN 0 AND 365
+     OR (p_body ->> 'qualification_warn_days')::numeric <> trunc((p_body ->> 'qualification_warn_days')::numeric)) THEN
+    PERFORM public.wfe_err1('/qualification_warn_days', 'invalid', 'Whole days from 0 to 365.');
+  END IF;
   nxt := jsonb_build_object('default_mode', p_body ->> 'default_mode',
                             'default_weekly_hours', (p_body ->> 'default_weekly_hours')::int,
                             'over_allocation_pct', (p_body ->> 'over_allocation_pct')::int,
@@ -149,7 +161,10 @@ BEGIN
                             'reallocation_go_live_weight', (p_body ->> 'reallocation_go_live_weight')::int,
                             'reallocation_capacity_weight', (p_body ->> 'reallocation_capacity_weight')::int,
                             'reallocation_min_score', (p_body ->> 'reallocation_min_score')::int,
-                            'reallocation_horizon_weeks', (p_body ->> 'reallocation_horizon_weeks')::int);
+                            'reallocation_horizon_weeks', (p_body ->> 'reallocation_horizon_weeks')::int,
+                            'qualification_guard_enabled', coalesce((p_body -> 'qualification_guard_enabled')::boolean, false),
+                            'critical_skill_codes', coalesce(p_body -> 'critical_skill_codes', '[]'::jsonb),
+                            'qualification_warn_days', coalesce((p_body ->> 'qualification_warn_days')::int, 30));
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('pmo.allocation',
           '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false, "reallocation_enabled": false, "reallocation_go_live_weight": 60, "reallocation_capacity_weight": 40, "reallocation_min_score": 50, "reallocation_horizon_weeks": 8}'::jsonb,
@@ -413,6 +428,39 @@ BEGIN
     '/pmo/allocation', NULL, a.region_id, 'pmo_allocation');
 END $$;
 
+
+-- Qualification guard (PLC-078/099): when the stored setting enables it and
+-- the skill is named critical, the person needs a direct Competencies row
+-- (8616) valid through the allocation end. Expired, missing, mid-span
+-- expiry and an unnamed person are refused with a named code. The same
+-- verdict as qualification.rules.ts; off by default.
+CREATE OR REPLACE FUNCTION public.pmo_alloc_qualification_guard(p_person uuid, p_skill text, p_end date) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cfg jsonb := public.pmo_allocation_cfg(); emp text; ok boolean;
+BEGIN
+  IF NOT coalesce((cfg ->> 'qualification_guard_enabled')::boolean, false) THEN RETURN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(cfg -> 'critical_skill_codes', '[]'::jsonb)) c
+                 WHERE lower(c) = lower(p_skill)) THEN RETURN; END IF;
+  IF p_person IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+      jsonb_build_object('path', '/person_id', 'code', 'qualification_missing',
+        'message', 'Critical work names a person whose qualification can be checked.'))));
+  END IF;
+  SELECT employee_id INTO emp FROM public.users WHERE id = p_person;
+  SELECT EXISTS (SELECT 1 FROM public.register_records r
+                 WHERE r.register_key = 'staff_competencies' AND r.is_current AND r.state = 'approved'
+                   AND lower(coalesce(r.data ->> 'competency', '')) = lower(p_skill)
+                   AND ((r.data ->> 'holder_user') = p_person::text
+                        OR (emp IS NOT NULL AND (r.data ->> 'employee_no') = emp))
+                   AND (coalesce(r.data ->> 'expiry_date', '') !~ '^\d{4}-\d{2}-\d{2}$'
+                        OR (r.data ->> 'expiry_date')::date >= p_end)) INTO ok;
+  IF NOT ok THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+      jsonb_build_object('path', '/skill_code', 'code', 'qualification_expired',
+        'message', 'No qualification for this critical skill is valid through the allocation end.'))));
+  END IF;
+END $$;
+
 -- Request capacity: a dated allocation in status requested. The answer also lists the weeks the request would push over capacity.
 CREATE OR REPLACE FUNCTION public.pmo_alloc_request(p_site uuid, p_person uuid, p_person_name text, p_skill text, p_mode text, p_hours numeric, p_pct integer, p_start date, p_end date, p_note text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -436,6 +484,7 @@ BEGIN
   IF p_start IS NULL OR p_end IS NULL OR p_end < p_start OR p_end - p_start > 365 THEN errs := errs || jsonb_build_array(jsonb_build_object('path', '/end_date', 'code', 'invalid', 'message', 'A dated span of at most 366 days, ending on or after it starts.')); END IF;
   IF p_note IS NOT NULL AND char_length(p_note) > 1000 THEN errs := errs || jsonb_build_array(jsonb_build_object('path', '/note', 'code', 'invalid', 'message', 'At most 1000 characters.')); END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  PERFORM public.pmo_alloc_qualification_guard(p_person, p_skill, p_end);
   INSERT INTO public.pmo_allocations (site_id, region_id, person_id, person_name, skill_code, mode, hours, pct, start_date, end_date, note, requested_by)
     VALUES (p_site, site.region_id, p_person, nm, p_skill, p_mode, CASE WHEN p_mode = 'hours' THEN p_hours END, CASE WHEN p_mode = 'percentages' THEN p_pct END, p_start, p_end, nullif(btrim(coalesce(p_note, '')), ''), actor)
     RETURNING id INTO aid;
@@ -463,6 +512,7 @@ BEGIN
   IF p_version IS NULL OR p_version <> a.version THEN PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The allocation changed since it was read.')); END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) NOT BETWEEN 3 AND 1000 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/reason', 'code', 'invalid', 'message', 'A reason of 3 to 1000 characters.')))); END IF;
   IF a.requested_by = actor THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The requester cannot commit an own request.')); END IF;
+  PERFORM public.pmo_alloc_qualification_guard(a.person_id, a.skill_code, a.end_date);
   extra := jsonb_build_object('person_id', a.person_id, 'person_name', a.person_name, 'mode', a.mode, 'hours', a.hours, 'pct', a.pct, 'start_date', a.start_date, 'end_date', a.end_date);
   loads := public.pmo_alloc_loads(a.region_id, a.start_date, a.end_date, extra);
   SELECT coalesce(jsonb_agg(v ORDER BY (v ->> 'week')), '[]'::jsonb) INTO over
@@ -543,6 +593,7 @@ BEGIN
     ELSE n_person := p_person; n_name := nullif(btrim(coalesce(p_person_name, '')), ''); END IF;
   END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  PERFORM public.pmo_alloc_qualification_guard(n_person, a.skill_code, n_end);
   IF a.status = 'committed' THEN
     extra := jsonb_build_object('person_id', n_person, 'person_name', n_name, 'mode', a.mode, 'hours', n_hours, 'pct', n_pct, 'start_date', n_start, 'end_date', n_end);
     loads := public.pmo_alloc_loads(a.region_id, n_start, n_end, extra, p_id);

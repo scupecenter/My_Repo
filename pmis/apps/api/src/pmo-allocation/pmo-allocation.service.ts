@@ -18,6 +18,7 @@ import {
 import {
   REPRIORITIZATION_SETTINGS, decideReprioritization, proposeReprioritization,
 } from './reprioritization.rules';
+import { qualificationEligibility, type CompetencyRow } from './qualification.rules';
 
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 const date = z.string().regex(dateRe);
@@ -182,6 +183,9 @@ const settingsBody = z.object({
   reallocation_capacity_weight: z.number().int().min(0).max(100),
   reallocation_min_score: z.number().int().min(0).max(100),
   reallocation_horizon_weeks: z.number().int().min(1).max(26),
+  qualification_guard_enabled: z.boolean().optional(),
+  critical_skill_codes: z.array(z.string().regex(/^[a-z0-9_]{2,30}$/)).max(100).optional(),
+  qualification_warn_days: z.number().int().min(0).max(365).optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict().refine((b) => b.reallocation_go_live_weight + b.reallocation_capacity_weight > 0, {
   message: 'At least one ranking weight is above zero.',
@@ -200,6 +204,9 @@ export interface PmoAllocationSettingsDto {
   reallocation_capacity_weight: number;
   reallocation_min_score: number;
   reallocation_horizon_weeks: number;
+  qualification_guard_enabled: boolean;
+  critical_skill_codes: string[];
+  qualification_warn_days: number;
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
   version: number;
@@ -226,8 +233,17 @@ export class PmoAllocationService {
   }
 
   async setSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<PmoAllocationSettingsDto> {
-    const { reason, ...body } = parse(settingsBody, raw);
+    const { reason, ...parsed } = parse(settingsBody, raw);
     await this.access.requireAdmin('settings', 'edit');
+    // Qualification keys are optional on the wire: an older settings form
+    // keeps the stored guard instead of silently switching it off.
+    const cur = await this.getSettings();
+    const body = {
+      ...parsed,
+      qualification_guard_enabled: parsed.qualification_guard_enabled ?? cur.qualification_guard_enabled ?? false,
+      critical_skill_codes: parsed.critical_skill_codes ?? cur.critical_skill_codes ?? [],
+      qualification_warn_days: parsed.qualification_warn_days ?? cur.qualification_warn_days ?? 30,
+    };
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     return this.call(Prisma.sql`SELECT admin_set_pmo_allocation(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS j`) as Promise<PmoAllocationSettingsDto>;
@@ -302,7 +318,19 @@ export class PmoAllocationService {
 
   async skills(personId: string, skill: string): Promise<unknown> {
     if (!/^[a-z0-9_]{2,30}$/.test(skill)) throw problems.notFound();
-    return this.call(Prisma.sql`SELECT pmo_alloc_skills(${this.id(personId)}::uuid, ${skill}::text) AS j`);
+    const r = await this.call(Prisma.sql`SELECT pmo_alloc_skills(${this.id(personId)}::uuid, ${skill}::text) AS j`) as Record<string, unknown>;
+    const cfg = await this.getSettings();
+    const today = new Date().toISOString().slice(0, 10);
+    return { ...r, eligibility: qualificationEligibility({
+      skill_code: skill,
+      competencies: (r.competencies ?? []) as CompetencyRow[],
+      start_date: today, end_date: today,
+      settings: {
+        qualification_guard_enabled: cfg.qualification_guard_enabled ?? false,
+        critical_skill_codes: cfg.critical_skill_codes ?? [],
+        qualification_warn_days: cfg.qualification_warn_days ?? 30,
+      },
+    }) };
   }
 
   /** Stored reprioritization settings and the decision register (migration 11621). */

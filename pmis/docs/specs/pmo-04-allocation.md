@@ -155,3 +155,21 @@ through the guarded settings dialog).
 `POST /pmo/allocations/reallocation-preview`, `GET /pmo/allocations/export`,
 `GET`/`POST /pmo/allocation-simulations`,
 `GET`/`PUT`/`DELETE /pmo/allocation-simulations/{id}`.
+
+## Qualification eligibility (PMI/PRINCE2 wave 2026-12-14, PLC-078/099)
+
+Skills matching showed competency expiry but no door enforced it: an
+expired qualification could be requested, committed and reassigned.
+Now the stored `pmo.allocation` setting carries
+`qualification_guard_enabled` (off by default), `critical_skill_codes`
+and `qualification_warn_days`. While the guard is on, a critical skill
+needs a direct Competencies row (8616, holder or employee number) valid
+through the allocation end; expired, missing, mid-span expiry and an
+unnamed person are refused (`qualification_expired` /
+`qualification_missing`) at request, commit and resolve/reassign — the
+PLC-099 rescheduling path included. `GET /pmo/allocations/skills/...`
+also returns the `eligibility` verdict (eligible / expiring_soon /
+expired / missing / not_critical / guard_off) from
+`qualification.rules.ts`, the one verdict reports, notifications
+(decision notices unchanged), Ask/AI and mobile read. No new table, no
+parallel register: competencies stay in 8616, capacity in #1550.
