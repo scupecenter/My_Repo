@@ -910,6 +910,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/data-quality'],
   ['post', '/ai/doc-reading'],
   ['post', '/ai/summarize'],
+  ['get', '/ai/records/:kind/:id'], // 0.15.9586: the AI record reader (ai right + ai_read scope 9592, caller RLS)
   ['get', '/settings/login-page/public'],
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],

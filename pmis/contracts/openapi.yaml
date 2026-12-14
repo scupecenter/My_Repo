@@ -9,6 +9,7 @@ info:
     - 0.15.10961 (2026-12-13): import column mappings data-reset classification (migration 10961, mirror `db/sql/10961_import_column_mappings_data_reset.sql`). No path or schema change: `import_column_mappings` (10960) is KEEP in `data_reset_plan()` and in `docs/ops/data-reset.md`, as header-to-field configuration with no site or record data; `engines.import_learning` stays off by default.
     - 0.15.10960 (2026-12-12): import column-mapping learning (migration 10960). Additive, off by default. `POST /engines/import/column-mapping/learn` and `/suggest` learn and suggest header mappings per profile.
     - 0.15.10900 (2026-12-12): engine unification G (migration 10900, mirror `db/sql/10900_engine_unification_g.sql`): one import runner with profiles and a staging contract (paste and inbox alignment included), one export door with a kind registry (`POST /exports`, `GET /exports`, `GET /exports/kinds`, `GET /exports/{id}/download`; the disable_export lock on start and download; print/PDF kinds render through PdfService in their handler), and one template/form engine (registry, placeholder grammar, renderer, sanitizer, field-definition model) with registry reads, a render preview and the guarded `engines` settings (`GET/PUT /engines/settings`, reason, If-Match, audit). Additive: every per-feature import, export and form route keeps its own rights, audit and behaviour; carrier kinds register in the registry instead of building their own service.
+    - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
     - 0.15.9939 (2026-12-14): Ask complete (migration 9939, mirror `db/sql/9939_ask_complete.sql`; Master 8447-8653, carrier #1986). Additive. One Ask experience clearly present on every suitable surface (header button and anchored panel, command palette Ctrl/Cmd+K, Ctrl/Cmd+Shift+K direct, contextual bar on Connect/reports/records/tables/centres, one mobile entry with bottom sheet), governed by the single ask.features settings set including per-surface experience visibility (all on by default once Ask is on). POST /ask accepts a visible context envelope (surface/screen/entity/selection/filters/period/locale), multi-turn history and state, and returns one answer bundle: narrative, table, chart, query/operation plan, preview, quick actions, follow-ups, context, state, and clarification options when the question is ambiguous (nothing executes before clarification). Writing (draft/rewrite/summarize/translate, always a human-reviewed draft) and voice (editable transcript in, read-aloud out) are extensions off by default; answer feedback is audited. The one integration point stays AskService.answerQuestion/answerConnectThread behind the one AiInterface; no parallel answer path and no second Ask settings set. Ask itself stays off by default.
     - 0.15.11620 (2026-12-13, migration 11620, mirror `db/sql/11620_pmo_gate_assurance.sql`): gate assurance register (independent assurer, separation of duties, expiry), unified decision register for gate/waiver/reprioritization/investment decisions with rationale and evidence links, gate analytics and evidence-pack completeness; off-by-default `pmo.gate_assurance` settings. No new path.
     - 0.15.9795 (2026-12-11): PMO-03, stage gates + decision rights + maturity ladder (migration 9795, mirror `db/sql/9795_pmo_stage_gates.sql`; spec `docs/spec/pmo-stage-gates.md`). Additive. Five seeded gates (idea, business case, plan, execution, closure) with entry and exit evidence; one documented decision (`go`, `kill`, `hold`, `recycle`) per gate moves a project or a site, and the latest decision per gate is the state. Decision rights read the live PMO type setting `pmo.type` (starts controlling; the editor is PMO-13): System Admins always decide; a gate with an attached quorum policy is decided by its voters through the existing quorum engine (area `pmo_stage_gate`); under Strategic the portfolio gates stay with System Admins; under Supportive the linked goal owner decides, or a settings admin, and exit evidence is guidance; under Controlling a settings admin approves, compliance evidence is mandatory and a passed gate is locked; under Directive a settings admin decides and manages directly and may hold or recycle a passed gate to reopen it. Quorum votes are scoped to the gate (`quorum_subject_id`), and a recorded decision is delivered through the unified notification engine to the System Admins, the linked goal owner and the attached quorum voters, except the decider. Decisions may link an existing goal (OKRs, 4245) and the state carries its health. Maturity ladder 1-5 with an editable target (default 3). `GET /pmo/stage-gates/settings` and `PUT /pmo/stage-gates/settings/maturity` (settings edit, reason, step-up, If-Match, audited `pmo_maturity_update`), `POST /pmo/stage-gates/definitions`, `GET /pmo/stage-gates/state`, `POST/GET /pmo/stage-gates/decisions`, `GET /pmo/stage-gates/decision-rights`, `GET /pmo/stage-gates/maturity`, `POST /pmo/stage-gates/maturity/assessments`. No new permission key, role or grant.
@@ -20224,6 +20225,28 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '413': { description: The file is over 10 MB. }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/records/{kind}/{id}:
+    get:
+      operationId: getAiRecord
+      summary: Read one record for the AI as the caller (0.15.9586, citations spec)
+      description: The one AI record read path. Needs a mode that is not off, the caller's `ai` view right and the kind's `ai_read.<scope>` scope (`ai_can_read`, migration 9592); a missing right or scope is 403. The read runs as the caller (row security), masked field codes are omitted, and a hidden or missing record answers the same 404. Read only; no model call.
+      tags: [AI]
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: { type: string, enum: [register-record, task, document, company, warehouse-item] }
+          description: The record kind; each kind needs its own ai_read scope (registers, tasks, documents, companies, warehouse).
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: The record as addressable fields., content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordView' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/identity:
     get:
@@ -42436,6 +42459,22 @@ components:
         id: { type: string, format: uuid }
         text: { type: string }
         sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
+    AiRecordField:
+      type: object
+      required: [code, value]
+      description: '0.15.9586. One addressable field of a record the AI may quote; a masked code never appears.'
+      properties:
+        code: { type: string }
+        value: { type: [string, number, boolean, 'null'] }
+    AiRecordView:
+      type: object
+      required: [kind, id, display, fields]
+      description: '0.15.9586. One record read for the AI as the caller (GET /ai/records/{kind}/{id}); display is the short label a citation shows.'
+      properties:
+        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
+        id: { type: string, format: uuid }
+        display: { type: string }
+        fields: { type: array, items: { $ref: '#/components/schemas/AiRecordField' } }
     AiState:
       allOf:
         - $ref: '#/components/schemas/AiConfig'
