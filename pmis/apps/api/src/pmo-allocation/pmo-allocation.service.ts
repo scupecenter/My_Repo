@@ -19,6 +19,12 @@ import {
   REPRIORITIZATION_SETTINGS, decideReprioritization, proposeReprioritization,
 } from './reprioritization.rules';
 import { eligibleAlternatives, expiryWarning, qualificationEligibility, type AlternativeCandidate, type CompetencyRow } from './qualification.rules';
+import {
+  INITIATION_RESOURCE_PERMISSIONS, INITIATION_RESOURCE_ROLE_MATRIX, assessInitiationResourcePlan,
+  assessInitiationResourceRoleHolders, buildInitiationResourceAiDraft, competenceGapReport,
+  effectiveInitiationResourceSettings, initiationResourceAuthority,
+  type InitiationResourcePlan,
+} from './initiation-resource.rules';
 
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 const date = z.string().regex(dateRe);
@@ -186,6 +192,7 @@ const settingsBody = z.object({
   qualification_guard_enabled: z.boolean().optional(),
   critical_skill_codes: z.array(z.string().regex(/^[a-z0-9_]{2,30}$/)).max(100).optional(),
   qualification_warn_days: z.number().int().min(0).max(365).optional(),
+  initiation_ai_draft_enabled: z.boolean().optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict().refine((b) => b.reallocation_go_live_weight + b.reallocation_capacity_weight > 0, {
   message: 'At least one ranking weight is above zero.',
@@ -207,6 +214,7 @@ export interface PmoAllocationSettingsDto {
   qualification_guard_enabled: boolean;
   critical_skill_codes: string[];
   qualification_warn_days: number;
+  initiation_ai_draft_enabled?: boolean;
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
   version: number;
@@ -243,6 +251,7 @@ export class PmoAllocationService {
       qualification_guard_enabled: parsed.qualification_guard_enabled ?? cur.qualification_guard_enabled ?? false,
       critical_skill_codes: parsed.critical_skill_codes ?? cur.critical_skill_codes ?? [],
       qualification_warn_days: parsed.qualification_warn_days ?? cur.qualification_warn_days ?? 30,
+      initiation_ai_draft_enabled: parsed.initiation_ai_draft_enabled ?? cur.initiation_ai_draft_enabled ?? false,
     };
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
@@ -577,6 +586,65 @@ export class PmoAllocationService {
     const sid = this.id(id);
     await this.call(Prisma.sql`SELECT pmo_alloc_simulation_hide(${sid}::uuid)::text AS j`);
   }
+
+  /** INIT-05/PMI-07: initiation Resource/Competence assessment, role
+   * holders and competence gap report. Preview only, under the
+   * caller's own sites view scope; assignment stays with the
+   * allocation request/commit doors and their qualification guard. */
+  async initiationAssessment(auth: AuthContext, body: Record<string, unknown>): Promise<unknown> {
+    const regions = await this.access.regions('sites', 'view');
+    if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on sites for the initiation assessment.');
+    void auth;
+    try {
+      const cfg = await this.getSettings();
+      const verdict = assessInitiationResourcePlan(body.plan as InitiationResourcePlan,
+        body.settings as never,
+        { qualification_guard_enabled: cfg.qualification_guard_enabled ?? false,
+          critical_skill_codes: cfg.critical_skill_codes ?? [],
+          qualification_warn_days: cfg.qualification_warn_days ?? 30 });
+      const roles = assessInitiationResourceRoleHolders((body.role_holders as never) ?? {});
+      const gaps = competenceGapReport((body.competence_rows as never) ?? []);
+      const problemsList = [...verdict.problems, ...roles.problems];
+      return { preview_only: true, writes: false, ready: problemsList.length === 0,
+        problems: problemsList, warnings: [...verdict.warnings, ...roles.warnings],
+        dashboard_row: { ...verdict.dashboard_row, ready: problemsList.length === 0 },
+        triggers: [...verdict.triggers, ...gaps.triggers], competence_gaps: gaps,
+        permissions: INITIATION_RESOURCE_PERMISSIONS,
+        settings: effectiveInitiationResourceSettings(body.settings ?? {}),
+        caller_scope: { regions: regions ?? 'all' } };
+    } catch (e) {
+      throw problems.validation([{ path: '/plan', code: 'invalid', message: e instanceof Error ? e.message : 'Initiation assessment refused.' }]);
+    }
+  }
+
+  /** INIT-AI: governed AI draft under the caller's own permission and
+   * scope; enabled only by the stored admin setting. No commit,
+   * assignment, approve, submit, send or activate door for AI. */
+  async initiationAiDraft(auth: AuthContext, body: Record<string, unknown>): Promise<unknown> {
+    const regions = await this.access.regions('sites', 'view');
+    if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on sites for an initiation AI draft.');
+    const cfg = await this.getSettings();
+    try {
+      const draft = buildInitiationResourceAiDraft({ ...(body as never), proposed_by: auth.user.id,
+        settings: { ai_draft_enabled: cfg.initiation_ai_draft_enabled === true } });
+      return { preview_only: true, writes: false, draft,
+        review_roles: ['pmo_controlling', 'senior_supplier', 'quality'],
+        approve_roles: ['executive_sponsor', 'steering_board', 'senior_supplier'],
+        forbidden_ai_actions: ['approve', 'submit', 'send', 'activate', 'commit', 'assign'],
+        caller_scope: { user_id: auth.user.id, regions: regions ?? 'all' } };
+    } catch (e) {
+      throw problems.validation([{ path: '/draft', code: 'invalid', message: e instanceof Error ? e.message : 'AI draft refused.' }]);
+    }
+  }
+
+  async initiationRoles(body: Record<string, unknown>): Promise<unknown> {
+    const regions = await this.access.regions('sites', 'view');
+    if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on sites for the role matrix.');
+    return { matrix: INITIATION_RESOURCE_ROLE_MATRIX,
+      holders: assessInitiationResourceRoleHolders((body.role_holders as never) ?? {}),
+      verdict: body.role && body.action ? initiationResourceAuthority(body as never) : null };
+  }
+
 
   private id(v: string): string {
     if (!uuidSchema.safeParse(v).success) throw problems.notFound();

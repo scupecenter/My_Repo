@@ -338,3 +338,120 @@ export function assertInitiationResourceDraftApproved(draft: InitiationResourceA
     throw new Error(`draft_not_approved:${draft.status} — no official record, commitment or sending before approval`);
   }
 }
+
+/* --- Role authority (decisions 318-320) -------------------------------
+ * One role model per project: Users Admin, Steering Board/Committee,
+ * Executive/Sponsor, PMO (controlling), Project Manager, Senior User,
+ * Senior Supplier, independent Assurance, engineers, Quality, Finance,
+ * Acceptance, Operations and Contractor. PMO Controlling governs above
+ * the PM, but never overrides the Sponsor/Board, independent Assurance
+ * or independent Acceptance. The PM decides inside stage tolerances;
+ * beyond tolerance escalates. Senior User owns benefits and user
+ * acceptance; Senior Supplier owns feasibility, resources and supplier
+ * quality; Assurance is independent of delivery. Settings name the
+ * holders per project; this verdict is the one authority calculator. */
+export type InitiationResourceRole =
+  | 'users_admin' | 'steering_board' | 'executive_sponsor' | 'pmo_controlling'
+  | 'project_manager' | 'senior_user' | 'senior_supplier' | 'assurance'
+  | 'engineer' | 'quality' | 'finance' | 'acceptance' | 'operations'
+  | 'contractor' | 'team_member';
+export type InitiationResourceAction =
+  | 'manage_users' | 'approve_initiation' | 'set_tolerance' | 'exceed_tolerance'
+  | 'accept_benefits' | 'accept_deliverable' | 'assure' | 'assign_work_package'
+  | 'commit_resource' | 'approve_quality' | 'close_ncr' | 'release_finance'
+  | 'accept_operations' | 'deliver_work' | 'override_decision'
+  | 'review_draft' | 'approve_draft' | 'waive_qualification';
+export const INITIATIONRESOURCEROLE_MATRIX: Record<InitiationResourceRole,
+  { governance_rank: number; responsibilities: string[]; may: InitiationResourceAction[]; may_not: string[] }> = {
+  users_admin: { governance_rank: 1, responsibilities: ['user accounts, membership and role assignment'], may: ['manage_users'], may_not: ['approve_initiation', 'accept_deliverable', 'assure'] },
+  steering_board: { governance_rank: 100, responsibilities: ['project direction, gate and exception decisions'], may: ['approve_initiation', 'set_tolerance', 'exceed_tolerance', 'override_decision', 'approve_draft', 'waive_qualification'], may_not: ['assure_own_decision'] },
+  executive_sponsor: { governance_rank: 95, responsibilities: ['business case, benefits ownership with Senior User, tolerance escalation'], may: ['approve_initiation', 'set_tolerance', 'exceed_tolerance', 'accept_benefits', 'approve_draft', 'waive_qualification'], may_not: ['assure_own_decision'] },
+  pmo_controlling: { governance_rank: 80, responsibilities: ['controlling governance above the PM: standards, stage control, exception routing'], may: ['review_draft', 'approve_draft', 'assign_work_package', 'commit_resource'], may_not: ['override_sponsor_or_board', 'override_assurance', 'override_independent_acceptance', 'waive_qualification'] },
+  project_manager: { governance_rank: 60, responsibilities: ['delivery inside stage tolerances, team and Work Packages'], may: ['assign_work_package', 'deliver_work', 'review_draft'], may_not: ['exceed_tolerance_without_escalation', 'accept_own_deliverable', 'assure_own_project'] },
+  senior_user: { governance_rank: 85, responsibilities: ['benefits, user needs and user acceptance'], may: ['accept_benefits', 'accept_deliverable', 'review_draft', 'approve_draft'], may_not: ['commit_supplier_resources'] },
+  senior_supplier: { governance_rank: 85, responsibilities: ['feasibility, resources and supplier quality'], may: ['commit_resource', 'approve_quality', 'review_draft', 'approve_draft'], may_not: ['accept_benefits', 'assure_own_supply'] },
+  assurance: { governance_rank: 90, responsibilities: ['independent assurance of viability, quality and control'], may: ['assure', 'review_draft'], may_not: ['deliver_work', 'approve_own_assurance'] },
+  engineer: { governance_rank: 40, responsibilities: ['technical delivery of assigned Work Packages'], may: ['deliver_work'], may_not: ['accept_own_work'] },
+  quality: { governance_rank: 55, responsibilities: ['quality plan, inspection, NCR/CAPA effectiveness'], may: ['approve_quality', 'close_ncr', 'review_draft'], may_not: ['close_own_capa_without_independent_reviewer'] },
+  finance: { governance_rank: 55, responsibilities: ['budget, reserve and financial release'], may: ['release_finance', 'review_draft'], may_not: ['accept_deliverable'] },
+  acceptance: { governance_rank: 70, responsibilities: ['independent acceptance against criteria and evidence'], may: ['accept_deliverable', 'review_draft', 'approve_draft'], may_not: ['accept_own_work'] },
+  operations: { governance_rank: 55, responsibilities: ['operational readiness and handover acceptance'], may: ['accept_operations', 'review_draft'], may_not: ['approve_initiation'] },
+  contractor: { governance_rank: 30, responsibilities: ['contracted delivery and evidence'], may: ['deliver_work'], may_not: ['accept_own_work', 'close_own_ncr', 'approve_draft'] },
+  team_member: { governance_rank: 35, responsibilities: ['assigned Work Package tasks'], may: ['deliver_work'], may_not: ['accept_own_work'] },
+};
+export function initiationResourceAuthority(input: {
+  role: InitiationResourceRole; action: InitiationResourceAction;
+  within_stage_tolerance?: boolean; actor_id?: string | null;
+  owner_id?: string | null; proposer_id?: string | null;
+}): { allowed: boolean; escalate_to: InitiationResourceRole | null; reason: string } {
+  const no = (escalate_to: InitiationResourceRole | null, reason: string) => ({ allowed: false, escalate_to, reason });
+  const yes = (reason: string) => ({ allowed: true, escalate_to: null, reason });
+  if (input.action === 'override_decision' && input.role === 'pmo_controlling') {
+    return no('executive_sponsor', 'PMO Controlling governs above the PM but never overrides Sponsor/Board, Assurance or independent Acceptance');
+  }
+  if ((input.action === 'accept_deliverable' || input.action === 'accept_benefits' || input.action === 'assure')
+      && input.actor_id && input.owner_id && input.actor_id === input.owner_id) {
+    return no('assurance', 'independent acceptance/assurance: the owner cannot accept or assure own work');
+  }
+  if (input.action === 'approve_draft' && input.actor_id && input.proposer_id && input.actor_id === input.proposer_id) {
+    return no(null, 'draft approver must differ from the proposer; AI never approves');
+  }
+  if (input.role === 'project_manager' && input.within_stage_tolerance === false
+      && ['assign_work_package', 'commit_resource', 'exceed_tolerance'].includes(input.action)) {
+    return no('pmo_controlling', 'PM decides inside stage tolerances; beyond tolerance escalates to PMO Controlling, then Sponsor/Board');
+  }
+  const cell = INITIATIONRESOURCEROLE_MATRIX[input.role];
+  if (!cell) return no(null, `unknown role:${String(input.role)}`);
+  if (cell.may.includes(input.action)) return yes(`${input.role} may ${input.action}`);
+  const owner: Partial<Record<InitiationResourceAction, InitiationResourceRole>> = {
+    manage_users: 'users_admin', approve_initiation: 'steering_board', set_tolerance: 'executive_sponsor',
+    exceed_tolerance: 'steering_board', accept_benefits: 'senior_user', accept_deliverable: 'acceptance',
+    assure: 'assurance', assign_work_package: 'project_manager', commit_resource: 'senior_supplier',
+    approve_quality: 'quality', close_ncr: 'quality', release_finance: 'finance',
+    accept_operations: 'operations', deliver_work: 'engineer', override_decision: 'steering_board',
+    review_draft: 'pmo_controlling', approve_draft: 'executive_sponsor', waive_qualification: 'steering_board',
+  };
+  return no(owner[input.action] ?? null, `${input.role} may not ${input.action}; escalate to ${owner[input.action] ?? 'the accountable role'}`);
+}
+/** Role holders named per project in settings; missing accountable
+ * roles block initiation approval, deputies only warn. */
+export function assessInitiationResourceRoleHolders(
+  holders: Partial<Record<InitiationResourceRole, string | null>>,
+): { ready: boolean; problems: string[]; warnings: string[] } {
+  const required: InitiationResourceRole[] = ['executive_sponsor', 'pmo_controlling', 'project_manager',
+    'senior_user', 'senior_supplier', 'assurance', 'quality', 'finance', 'acceptance', 'operations'];
+  const problems = required.filter((r) => !holders[r]?.trim()).map((r) => `role_holder_required:${r}`);
+  const ids = required.map((r) => holders[r]).filter(Boolean) as string[];
+  if (holders.assurance && (holders.assurance === holders.project_manager || holders.assurance === holders.pmo_controlling)) {
+    problems.push('assurance_must_be_independent_of_delivery_and_pmo');
+  }
+  if (holders.acceptance && holders.acceptance === holders.project_manager) problems.push('acceptance_must_be_independent_of_pm');
+  const warnings = ids.length !== new Set(ids).size ? ['one_person_holds_multiple_accountable_roles'] : [];
+  return { ready: problems.length === 0, problems, warnings };
+}
+
+/* --- Competence gap report (PMI-07 / INIT-05) ------------------------- */
+export function competenceGapReport(rows: {
+  person_id: string | null; person_name: string | null; skill_code: string;
+  status: string; valid_until: string | null; critical: boolean;
+}[]): { total: number; eligible: number; gaps: typeof rows; expiring_soon: typeof rows;
+  by_skill: Record<string, { total: number; gaps: number }>; triggers: InitiationTrigger[] } {
+  const gaps = rows.filter((r) => ['expired', 'missing'].includes(r.status));
+  const expiring = rows.filter((r) => r.status === 'expiring_soon');
+  const by_skill: Record<string, { total: number; gaps: number }> = {};
+  for (const r of rows) {
+    by_skill[r.skill_code] ??= { total: 0, gaps: 0 };
+    by_skill[r.skill_code].total += 1;
+    if (gaps.includes(r)) by_skill[r.skill_code].gaps += 1;
+  }
+  const triggers: InitiationTrigger[] = [
+    ...gaps.filter((r) => r.critical).map((r) => ({ kind: 'critical_competence_gap',
+      dedupe_key: `competence-gap:${r.person_id ?? r.person_name}:${r.skill_code}:${r.status}`,
+      audit_event: 'pmo.allocation.initiation.competence_gap', notify: true })),
+    ...expiring.map((r) => ({ kind: 'competence_expiring_soon',
+      dedupe_key: `competence-expiry:${r.person_id ?? r.person_name}:${r.skill_code}:${r.valid_until}`,
+      audit_event: 'pmo.allocation.initiation.competence_expiring', notify: true })),
+  ];
+  return { total: rows.length, eligible: rows.length - gaps.length, gaps,
+    expiring_soon: expiring, by_skill, triggers };
+}

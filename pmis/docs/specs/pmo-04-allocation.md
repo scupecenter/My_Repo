@@ -217,3 +217,20 @@ never decide, approver differs from proposer, stale base version
 refuses, no official record/request-commit commitment/sending before
 approval (`assertInitiationResourceDraftApproved`), undo returns the
 revert patch with its audit event. AI drafts are off by default.
+
+## Initiation Resource/Competence, roles and AI draft (INIT-05/PMI-07/INIT-AI, 318-320)
+- `POST /pmo/allocations/initiation-assessment`: critical roles,
+  competence evidence (one qualification calculator), role holders,
+  competence gap report (expired/missing gaps, expiring-soon warnings,
+  by-skill counts, deduped triggers), PMO/Dashboard row. Preview only
+  under the caller's sites view scope; assignment stays with
+  request/commit and the stored qualification guard.
+- `POST /pmo/allocations/roles`: role matrix 318-320; Senior Supplier
+  commits resources, PM inside stage tolerances, PMO Controlling above
+  PM without overriding Sponsor/Board/Assurance/Acceptance, and a
+  critical-qualification waiver is Sponsor/Board only.
+- Settings: `initiation_ai_draft_enabled` (admin, reason, step-up,
+  If-Match, audited with the allocation settings; off by default).
+- `POST /pmo/allocations/initiation-ai-draft`: draft only under the
+  caller's own permission/scope; AI never commits, assigns, approves,
+  submits, sends or activates.

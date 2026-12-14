@@ -70,3 +70,27 @@ describe("initiation resource AI draft governance", () => {
     expect(transitionInitiationResourceAiDraft(approved, "undo", approver).revert_patch).toEqual({ team_lead_id: null });
   });
 });
+
+import { assessInitiationResourceRoleHolders, competenceGapReport, initiationResourceAuthority } from "../src/pmo-allocation/initiation-resource.rules";
+describe("role authority 318-320 + competence gaps (PMI-07/INIT-05)", () => {
+  it("senior supplier commits resources; waiver only sponsor/board; PMO cannot waive", () => {
+    expect(initiationResourceAuthority({ role: "senior_supplier", action: "commit_resource" }).allowed).toBe(true);
+    expect(initiationResourceAuthority({ role: "pmo_controlling", action: "waive_qualification" }))
+      .toMatchObject({ allowed: false, escalate_to: "steering_board" });
+    expect(initiationResourceAuthority({ role: "steering_board", action: "waive_qualification" }).allowed).toBe(true);
+    expect(initiationResourceAuthority({ role: "project_manager", action: "commit_resource", within_stage_tolerance: false }).allowed).toBe(false);
+  });
+  it("gap report counts expired/missing and warns expiring, one trigger each", () => {
+    const r = competenceGapReport([
+      { person_id: "p1", person_name: "A", skill_code: "rf_rigging", status: "expired", valid_until: "2026-01-01", critical: true },
+      { person_id: "p2", person_name: "B", skill_code: "rf_rigging", status: "expiring_soon", valid_until: "2027-02-01", critical: true },
+      { person_id: "p3", person_name: "C", skill_code: "planning", status: "eligible", valid_until: null, critical: false },
+    ]);
+    expect(r).toMatchObject({ total: 3, eligible: 2 });
+    expect(r.by_skill.rf_rigging).toEqual({ total: 2, gaps: 1 });
+    expect(r.triggers.map((t) => t.kind)).toEqual(["critical_competence_gap", "competence_expiring_soon"]);
+  });
+  it("missing accountable holders block initiation", () => {
+    expect(assessInitiationResourceRoleHolders({ project_manager: "pm" }).ready).toBe(false);
+  });
+});

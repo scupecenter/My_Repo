@@ -23640,6 +23640,54 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/allocations/initiation-assessment:
+    post:
+      tags: [pmo]
+      operationId: assessInitiationResource
+      summary: Initiation Resource/Competence assessment (INIT-05/PMI-07)
+      description: 'Preview only under the caller sites view scope: critical roles, competence evidence, role holders 318-320, competence gap report, PMO dashboard row and triggers. Assignment stays with request/commit and the qualification guard.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/allocations/initiation-ai-draft:
+    post:
+      tags: [pmo]
+      operationId: draftInitiationResourceAi
+      summary: Governed initiation resource AI draft (INIT-AI)
+      description: 'Draft only under the caller own permission and scope, enabled by the stored initiation_ai_draft_enabled admin setting. AI never commits, assigns, approves, submits, sends or activates.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/allocations/roles:
+    post:
+      tags: [pmo]
+      operationId: initiationResourceRoles
+      summary: Project role matrix and authority verdict (318-320)
+      description: 'PMO Controlling above PM without overriding Sponsor/Board/Assurance/Acceptance; Senior Supplier feasibility/resources/quality; qualification waiver only Sponsor/Board.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/allocations/{id}:
     get:
       tags: [pmo]

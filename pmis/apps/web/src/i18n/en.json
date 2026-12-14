@@ -16694,7 +16694,9 @@
     "critical_skill_codes": "Critical skill codes",
     "critical_skill_codes_hint": "Skill codes separated by commas, for example rf_rigging, tower_climbing. Only these skills are guarded.",
     "qualification_warn_days": "Expiry warning (days)",
-    "qualification_warn_days_hint": "0 to 365 days. A qualification ending inside this window after the allocation end is flagged for renewal before it lapses."
+    "qualification_warn_days_hint": "0 to 365 days. A qualification ending inside this window after the allocation end is flagged for renewal before it lapses.",
+    "initiation_ai_draft_enabled": "Initiation AI drafts",
+    "initiation_ai_draft_enabled_hint": "Allow governed AI drafts for the initiation resource plan. Drafts only: a permitted human reviews and approves; AI never commits, assigns, submits or sends."
   },
   "pmoMetrics": {
     "title": "PMO metrics and reports",

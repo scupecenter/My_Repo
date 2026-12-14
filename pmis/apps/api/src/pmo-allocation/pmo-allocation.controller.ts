@@ -57,6 +57,24 @@ export class PmoAllocationController {
     return this.svc.reallocationPreview(auth, body);
   }
 
+  @Post('initiation-assessment')
+  @HttpCode(200)
+  initiationAssessment(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.initiationAssessment(auth, (body ?? {}) as Record<string, unknown>);
+  }
+
+  @Post('initiation-ai-draft')
+  @HttpCode(200)
+  initiationAiDraft(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.initiationAiDraft(auth, (body ?? {}) as Record<string, unknown>);
+  }
+
+  @Post('roles')
+  @HttpCode(200)
+  initiationRoles(@Body() body: unknown) {
+    return this.svc.initiationRoles((body ?? {}) as Record<string, unknown>);
+  }
+
   @Get('skills/:person_id/:skill')
   skills(@Param('person_id') personId: string, @Param('skill') skill: string, @Query('end_date') endDate?: string) {
     return this.svc.skills(personId, skill, endDate);
