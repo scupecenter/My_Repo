@@ -48,6 +48,17 @@ export class AiWriteController {
   }
 
 
+  @Get("ai/write/plc-external/settings")
+  plcExternalSettings() {
+    return this.svc.plcExternalSettings();
+  }
+
+  @Post("ai/write/plc-external/assess")
+  @HttpCode(200)
+  plcExternalAssess(@Body() body: unknown) {
+    return this.svc.plcExternalAssess(body);
+  }
+
   @Post("ai/write/qc")
   @HttpCode(200)
   qc(@Body() body: unknown) {

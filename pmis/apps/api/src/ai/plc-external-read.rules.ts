@@ -92,3 +92,65 @@ export function plcKillSwitchActive(s: { global?: boolean; tenant?: boolean; pro
 export function plcSourceFailure(source: string): { state: 'unavailable'; source: string; estimate: null; fallback: 'manual_entry' } {
   return { state: 'unavailable', source, estimate: null, fallback: 'manual_entry' };
 }
+
+export interface PlcExternalSettings {
+  enabled: boolean; connectors: PlcConnector[];
+  allowances: Partial<Record<PlcDataClass, boolean>>;
+  kill_switches: { global?: boolean; tenant?: boolean; project?: boolean; connector?: boolean; model?: boolean; capability?: boolean };
+  rate_limit_per_hour: number; timeout_seconds: number; cost_cap_per_day: number;
+}
+/** PLC-117/118/120/125: stored settings, off by default, no connector, no
+ *  sensitive-class allowance, every kill switch armed only by an admin. */
+export const PLC_EXTERNAL_SETTINGS_DEFAULT: PlcExternalSettings = {
+  enabled: false, connectors: [],
+  allowances: { confidential: false, personal: false, financial: false, sensitive_location: false },
+  kill_switches: { global: false, tenant: false, project: false, connector: false, model: false, capability: false },
+  rate_limit_per_hour: 60, timeout_seconds: 30, cost_cap_per_day: 0,
+};
+export interface PlcExternalAssessInput {
+  connector_key: string; source: string; destination: string;
+  fields: { name: string; value: string; class: PlcDataClass; needed: boolean }[];
+  facts: PlcExternalFact[];
+  cache?: { project_id: string; permission_fingerprint: string; version: string; stored_at: string; ttl_hours: number; revoked?: boolean };
+}
+/**
+ * PLC-117..125 wiring assess (compute-only): connector, allowlist, allowances
+ * and kill switches come from the STORED settings only - the caller cannot
+ * supply or widen any of them. Nothing is fetched, sent, written or stored;
+ * caller-supplied facts are labelled as such and reconciled, never invented.
+ * Disabled settings, an active kill switch, an unknown connector or a source
+ * that is not separately enabled all refuse (closed by default).
+ */
+export function plcExternalAssess(s: PlcExternalSettings, input: PlcExternalAssessInput, now: Date) {
+  const problems: string[] = [];
+  if (!s.enabled) problems.push('external_disabled');
+  const kill = plcKillSwitchActive(s.kill_switches ?? {});
+  if (kill) problems.push('kill_switch_active');
+  const conn = (s.connectors ?? []).find((x) => x.key === input.connector_key) ?? null;
+  if (!conn) problems.push('connector_unknown');
+  const sourceEnabled = conn !== null && plcSourceEnabled(s.enabled && !kill, conn, input.source);
+  if (conn && !sourceEnabled && s.enabled && !kill) problems.push('source_not_enabled');
+  const egress = conn ? plcEgressPlan(input.fields, input.destination, conn.destination_allowlist, s.allowances ?? {}) : null;
+  const facts = plcReconcile(input.facts, now);
+  const cache = conn && input.cache ? {
+    key: plcCacheKey({ tenant_id: conn.tenant_id, project_id: input.cache.project_id,
+      permission_fingerprint: input.cache.permission_fingerprint, source: input.source, version: input.cache.version }),
+    fresh: plcCacheFresh(input.cache, now),
+  } : null;
+  return {
+    ok: problems.length === 0 && egress !== null && egress.ok,
+    executed: false, fetched: false, stored: false,
+    read_only: true, external_write: false, training_allowed: false,
+    connector: conn ? { key: conn.key, name: conn.name, owner: conn.owner, environment: conn.environment,
+      classification: conn.classification, retention_hours: conn.retention_hours } : null,
+    source: input.source, source_enabled: sourceEnabled, kill_switch_active: kill,
+    problems, egress,
+    facts: { state: facts.state, values: facts.values, usable_count: facts.usable.length,
+      origin: 'caller_supplied_preview' as const },
+    failure: facts.state === 'unavailable' ? plcSourceFailure(input.source) : null,
+    manual_fallback: true, cache,
+    limits: { rate_limit_per_hour: s.rate_limit_per_hour, timeout_seconds: s.timeout_seconds,
+      cost_cap_per_day: s.cost_cap_per_day },
+    storage: PLC_EXTERNAL_STORAGE,
+  };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLC_EXTERNAL_DEFAULTS, plcCacheFresh, plcCacheKey, plcConnectorProblems, plcEgressAllowed, plcEgressPlan, plcFactUsable, plcKillSwitchActive, plcReconcile, plcSourceEnabled, plcSourceFailure } from '../src/ai/plc-external-read.rules';
+import { PLC_EXTERNAL_DEFAULTS, plcCacheFresh, plcCacheKey, plcConnectorProblems, plcEgressAllowed, plcEgressPlan, plcFactUsable, plcKillSwitchActive, plcReconcile, plcSourceEnabled, plcSourceFailure, plcExternalAssess, PLC_EXTERNAL_SETTINGS_DEFAULT } from '../src/ai/plc-external-read.rules';
 
 const conn = { key: 'maps', name: 'Maps', owner: 'ops', environment: 'prod', tenant_id: 't', enabled: true, sources: { geocode: true }, read_scope: ['address'], destination_allowlist: ['maps.example'], classification: 'internal' as const, retention_hours: 24 };
 const now = new Date('2026-12-14T10:00:00Z');
@@ -37,5 +37,24 @@ describe('PLC-117..125 governed external read-only (off by default)', () => {
     expect(plcCacheFresh({ stored_at: '2026-12-14T09:00:00Z', ttl_hours: 2, revoked: true }, now)).toBe(false);
     expect(plcKillSwitchActive({ connector: true })).toBe(true);
     expect(plcSourceFailure('maps')).toEqual({ state: 'unavailable', source: 'maps', estimate: null, fallback: 'manual_entry' });
+  });
+  it('stored-settings assess: closed by default, allowlist/allowances/kill from stored settings only (PLC-117..125)', () => {
+    const settings = { ...PLC_EXTERNAL_SETTINGS_DEFAULT, enabled: true, connectors: [conn] };
+    const input = { connector_key: 'maps', source: 'geocode', destination: 'maps.example',
+      fields: [{ name: 'city', value: 'Tripoli', class: 'public' as const, needed: true },
+               { name: 'budget', value: '9', class: 'financial' as const, needed: true }],
+      facts: [fact, { ...fact, value: 7, ref: 'r2' }],
+      cache: { project_id: 'p', permission_fingerprint: 'f', version: 'v', stored_at: '2026-12-14T09:00:00Z', ttl_hours: 2 } };
+    const r = plcExternalAssess(settings, input, now);
+    expect(r.ok).toBe(true); expect(r.executed).toBe(false); expect(r.external_write).toBe(false);
+    expect(r.egress?.send).toEqual([{ name: 'city', value: 'Tripoli' }]); expect(r.egress?.dropped).toEqual(['budget']);
+    expect(r.facts).toMatchObject({ state: 'conflict', values: [5, 7], origin: 'caller_supplied_preview' });
+    expect(r.cache).toEqual({ key: 't:p:f:geocode:v', fresh: true });
+    expect(plcExternalAssess(PLC_EXTERNAL_SETTINGS_DEFAULT, input, now).problems).toContain('external_disabled');
+    expect(plcExternalAssess({ ...settings, kill_switches: { global: true } }, input, now).problems).toContain('kill_switch_active');
+    expect(plcExternalAssess(settings, { ...input, destination: 'evil.example' }, now).ok).toBe(false);
+    expect(plcExternalAssess(settings, { ...input, source: 'other' }, now).problems).toContain('source_not_enabled');
+    const none = plcExternalAssess(settings, { ...input, facts: [] }, now);
+    expect(none.facts.state).toBe('unavailable'); expect(none.failure).toEqual({ state: 'unavailable', source: 'geocode', estimate: null, fallback: 'manual_entry' });
   });
 });

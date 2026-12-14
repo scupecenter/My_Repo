@@ -38800,6 +38800,29 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/write/plc-external/settings:
+    get:
+      operationId: aiWritePlcExternalSettings
+      summary: Stored PLC external read-only settings (PLC-117..125, admin only, off by default)
+      description: "The plc_external block of the AI write config: per-connector and per-source enablement, destination allowlists, data-class allowances, kill switches and rate/timeout/cost limits. Read-only; no external write exists and connector secrets never live here."
+      tags: [AI]
+      responses:
+        '200': { description: The stored settings., content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/write/plc-external/assess:
+    post:
+      operationId: aiWritePlcExternalAssess
+      summary: Assess a PLC external read against the stored settings (compute-only, nothing fetched or sent)
+      description: "Connector, allowlist, allowances and kill switches come from the stored settings only; the body cannot supply or widen them. Egress is minimised, masked and secret-scanned; caller-supplied facts are reconciled (conflict shows both, absence is unavailable with manual fallback, never an estimate). Disabled settings, an active kill switch, an unknown connector or a source not separately enabled refuse."
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [connector_key, source, destination, fields, facts], properties: { connector_key: { type: string, maxLength: 80 }, source: { type: string, maxLength: 80 }, destination: { type: string, maxLength: 253 }, fields: { type: array, items: { type: object } }, facts: { type: array, items: { type: object } } } } } } }
+      responses:
+        '200': { description: The assessment., content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /construction:
     get:
       tags: [contract-lifecycle]

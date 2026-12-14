@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiGovernanceReview, useAiOpsPlan, useAiWriteState, useConfirmAiWrite, useSetAiWrite, useSetAiWriteKey, WRITE_SCOPES, type AiOpsPlan, type AiWriteConfig, type AiWriteScope, type AiWriteScopeConfig } from '@/api/ai';
+import { useAiGovernanceReview, useAiOpsPlan, useAiPlcExternalAssess, useAiWriteState, useConfirmAiWrite, useSetAiWrite, useSetAiWriteKey, WRITE_SCOPES, type AiOpsPlan, type AiPlcExternalAssess, type AiWriteConfig, type AiWriteScope, type AiWriteScopeConfig } from '@/api/ai';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -52,6 +52,11 @@ export function AiWriteSettings() {
       <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-second" checked={cfg.second_approver === true} onChange={(e) => setC({ second_approver: e.target.checked })} />{t('aiwrite.set_second')}</label>
       <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-qc" checked={cfg.qc?.enabled === true} onChange={(e) => setC({ qc: { ...cfg.qc, enabled: e.target.checked } })} />{t('aiwrite.set_qc')}</label>
       <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-ops" checked={cfg.ops?.enabled === true} onChange={(e) => setC({ ops: { ...cfg.ops, enabled: e.target.checked, mode: 'simulate_only' } })} />{t('aiwrite.set_ops')}</label>
+      <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-plc-external" checked={cfg.plc_external?.enabled === true} onChange={(e) => setC({ plc_external: { ...cfg.plc_external, enabled: e.target.checked, connectors: cfg.plc_external?.connectors ?? [] } })} />{t('aiwrite.set_plc_external')}</label>
+      <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-plc-external-kill" checked={cfg.plc_external?.kill_switches?.global === true} onChange={(e) => setC({ plc_external: { enabled: cfg.plc_external?.enabled === true, ...cfg.plc_external, kill_switches: { ...cfg.plc_external?.kill_switches, global: e.target.checked } } })} />{t('aiwrite.set_plc_external_kill')}</label>
+      {(cfg.plc_external?.connectors ?? []).length === 0
+        ? <p className="text-sm text-mute" data-testid="aiwset-plc-external-none">{t('aiwrite.plc_external_none')}</p>
+        : <ul className="space-y-1 text-sm" data-testid="aiwset-plc-external-connectors">{(cfg.plc_external?.connectors ?? []).map((x) => <li key={x.key}>{x.key} — {x.name} ({x.owner}, {x.environment}) {x.enabled ? '●' : '○'} {Object.keys(x.sources).join(', ')}</li>)}</ul>}
       <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-emergency" checked={cfg.emergency_stop === true} onChange={(e) => setC({ emergency_stop: e.target.checked })} />{t('aiwrite.set_emergency')}</label>
       <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-require-reason" checked={cfg.require_reason === true} onChange={(e) => setC({ require_reason: e.target.checked })} />{t('aiwrite.set_require_reason')}</label>
       <label>{t('aiwrite.set_proposal_ttl')} <input className="input w-24" type="number" min={1} max={168} data-testid="aiwset-proposal-ttl" value={cfg.proposal_ttl_hours ?? 24} onChange={(e) => setC({ proposal_ttl_hours: Number(e.target.value) })} /></label>
@@ -71,6 +76,7 @@ export function AiWriteSettings() {
       <FormDialog open={confirmOpen} onClose={() => setConfirmOpen(false)} title={t('aiwrite.set_confirm')} testid="aiwset-confirm-dialog" busy={confirm.isPending} error={confirm.isError ? errText(confirm.error, t) : null} submitLabel={t('aiwrite.set_confirm')}
         onSubmit={(reason) => confirm.mutate({ version: cur.version ?? 0, reason }, { onSuccess: () => { toast(t('settings.audited')); setConfirmOpen(false); } })} />
       <OpsPlanSection />
+      <PlcExternalSection />
       <button className="btn btn-primary" data-testid="aiwset-save" disabled={!dirty || !ok} onClick={() => setSaveOpen(true)}>{t('aiwrite.set_save')}</button>
       <FormDialog open={saveOpen} onClose={() => setSaveOpen(false)} title={t('aiwrite.set_title')} testid="aiwset-dialog" busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t('aiwrite.set_save')}
         onSubmit={(reason) => set.mutate({ version: cur.version ?? 0, config: cfg, reason }, { onSuccess: () => { toast(t('settings.audited')); setSaveOpen(false); setDraft(null); } })} />
@@ -114,6 +120,30 @@ function OpsPlanSection() {
         <button type="button" className="btn" data-testid="aiwset-review-run" disabled={findings.trim().length < 3 || review.isPending}
           onClick={() => review.mutate({ checked: ['write_governance'], findings: findings.trim(), reason: findings.trim() }, { onSuccess: () => { toast(t('settings.audited')); setFindings(''); } })}>{t('aiwrite.review_run')}</button>
       </div>
+    </div>
+  );
+}
+
+function PlcExternalSection() {
+  const { t } = useTranslation();
+  const assess = useAiPlcExternalAssess();
+  const [connector, setConnector] = useState('');
+  const [source, setSource] = useState('');
+  const [destination, setDestination] = useState('');
+  const [result, setResult] = useState<AiPlcExternalAssess | null>(null);
+  return (
+    <div className="space-y-2 rounded border border-line p-3" data-testid="aiwset-plc-external-assess">
+      <h4 className="font-medium">{t('aiwrite.plc_external_title')}</h4>
+      <p className="text-sm text-mute">{t('aiwrite.plc_external_note')}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input className="input w-40" data-testid="aiwset-plc-connector" maxLength={80} placeholder={t('aiwrite.plc_external_connector')} value={connector} onChange={(e) => setConnector(e.target.value)} />
+        <input className="input w-40" data-testid="aiwset-plc-source" maxLength={80} placeholder={t('aiwrite.plc_external_source')} value={source} onChange={(e) => setSource(e.target.value)} />
+        <input className="input w-56" data-testid="aiwset-plc-destination" maxLength={253} placeholder={t('aiwrite.plc_external_destination')} value={destination} onChange={(e) => setDestination(e.target.value)} />
+        <button type="button" className="btn" data-testid="aiwset-plc-run" disabled={!connector.trim() || !source.trim() || !destination.trim() || assess.isPending}
+          onClick={() => assess.mutate({ connector_key: connector.trim(), source: source.trim(), destination: destination.trim(), fields: [], facts: [] }, { onSuccess: (r) => setResult(r) })}>{t('aiwrite.plc_external_run')}</button>
+      </div>
+      {assess.isError && <p role="alert" className="text-sm text-lateInk">{errText(assess.error, t)}</p>}
+      {result && <p className="text-sm" data-testid="aiwset-plc-result">{t('aiwrite.plc_external_result', { ok: String(result.ok), state: result.facts.state })}</p>}
     </div>
   );
 }

@@ -906,6 +906,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/ai/write/confirm'],
   ['post', '/settings/ai/write/review'],
   ['post', '/ai/write/ops-plan'],
+  ['get', '/ai/write/plc-external/settings'],
+  ['post', '/ai/write/plc-external/assess'],
   ['post', '/ai/draft-text'],
   ['post', '/ai/search'],
   ['post', '/ai/data-quality'],
