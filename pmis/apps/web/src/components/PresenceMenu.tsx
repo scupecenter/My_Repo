@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 import { errText } from '@/components/FormDialog';
 import { PresenceDot } from './PresenceDot';
 import type { PresenceRef } from '@/api/types';
+import '../styles/connect.css';
 
 /** The clear-after choices of the menu (8072, design docs/spec/connect-presence.md): 30m, 1h, 4h, until midnight, custom. */
 function untilOf(choice: string, custom: string): string | null {
@@ -61,7 +62,7 @@ export function PresenceMenu() {
 
   const STATES = ['available', 'away', 'busy', 'dnd'] as const;
   return (
-    <div className="mb-1 rounded border border-line p-2" data-testid="presence-menu">
+    <div className="mb-1 rounded border border-line p-2" data-testid="presence-menu" data-connect-surface>
       <p className="mb-1 text-xs font-semibold text-mute">{t('pres.title')}</p>
       <div className="grid grid-cols-2 gap-1" role="radiogroup" aria-label={t('pres.title')}>
         {STATES.map((s) => (

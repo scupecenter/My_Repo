@@ -25,7 +25,7 @@ export function PresenceDot({ presence, show, className = '' }: { presence: Pres
   const { t, i18n } = useTranslation();
   if (!show || !presence) return null;
   const draw = SHAPES[presence.status] ?? SHAPES.away!;
-  const title = presenceTitle(presence, t, (iso) => new Date(iso).toLocaleString(i18n.language === 'ar' ? 'ar' : 'en'));
+  const title = presenceTitle(presence, t as unknown as (k: string, o?: Record<string, unknown>) => string, (iso) => new Date(iso).toLocaleString(i18n.language === 'ar' ? 'ar' : 'en'));
   return (
     <span role="img" aria-label={t(`pres.status_${presence.status}`)} title={title} data-testid="presence-dot" data-status={presence.status}
       className={`inline-block h-2 w-2 shrink-0 ${className}`}>

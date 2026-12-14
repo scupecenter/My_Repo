@@ -23,6 +23,8 @@ const askSet = async (value: Record<string, unknown>) => {
     body: JSON.stringify({ reason: 'The test sets Ask', value }),
   });
   expect(put.status).toBe(200);
+  const curAsk = await api.get<{ version: number }>('/settings/ask-features');
+  await api.put('/settings/ask-features', { version: curAsk.version, body: { enabled: true, reason: 'The test sets Ask' } });
 };
 
 const openPanel = async () => {
@@ -30,6 +32,7 @@ const openPanel = async () => {
   renderApp(<AskButton />);
   await u.click(await screen.findByTestId('topbar-ask'));
   await screen.findByTestId('ask-panel');
+  await u.click(await screen.findByTestId('ask-tab-conversations'));
   return u;
 };
 

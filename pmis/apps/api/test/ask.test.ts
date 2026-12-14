@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // The Connect Ask assistant surface (migration 8080, contract 0.15.9881; design docs/spec/connect-ask.md): the guarded
 // master door connect.features.ask (OFF by default: no Ask entry, no question processed), the ask_ask door (a missing
@@ -14,8 +14,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CASK as string });
+  db = await superDbFor('CASK');
 });
 afterAll(async () => {
   await app.close();
@@ -24,9 +24,17 @@ afterAll(async () => {
 
 const MSG_ON = { enabled: true, allow_edit: true, allow_delete: true, allow_forward: true, show_read_state: true };
 const ASK_ON = { enabled: true, daily_questions_per_user: 100, conversation_retention_days: 90, allow_share_to_thread: true };
-const askOn = (over: Record<string, unknown> = {}) =>
-  db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'connect.features.ask'`, [JSON.stringify({ ...ASK_ON, ...over })]);
-const askOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'connect.features.ask'`);
+// 9939: the single ask.features set governs the switch and daily cap for every
+// surface including Connect; connect.features.ask keeps retention/share/scope.
+const askOn = async (over: Record<string, unknown> = {}) => {
+  await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'connect.features.ask'`, [JSON.stringify({ ...ASK_ON, ...over })]);
+  await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'ask.features'`,
+    [JSON.stringify({ enabled: true, daily_questions_per_user: over.daily_questions_per_user ?? 100 })]);
+};
+const askOff = async () => {
+  await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'connect.features.ask'`);
+  await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'ask.features'`);
+};
 
 beforeAll(async () => {
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'messaging.features'`, [JSON.stringify(MSG_ON)]);
@@ -76,7 +84,9 @@ describe('the connect.features.ask switch', () => {
     expect((await admin.call('put', '/settings/connect-ask', { reason: 'Stale', value: { enabled: true } }, { 'If-Match': '999999' })).status).toBe(412);
     const ok = await admin.call('put', '/settings/connect-ask', { reason: 'Set the Ask module for the test', value: { daily_questions_per_user: 50 } }, { 'If-Match': tag });
     expect(ok.status).toBe(200);
-    expect(ok.body.daily_questions_per_user).toBe(50);
+    // 9939: the daily cap is governed by the single ask.features set (100 here);
+    // the Connect value is the pre-Ask fallback only.
+    expect(ok.body.daily_questions_per_user).toBe(100);
     const audit = await db.query(`SELECT action, reason FROM audit_log WHERE action = 'connect_ask_update' ORDER BY at DESC LIMIT 1`);
     expect(audit.rows[0]?.reason).toBe('Set the Ask module for the test');
   });
@@ -95,6 +105,9 @@ describe('ask_ask', () => {
     const r = await ask(q.vApi, 'open incidents in Al Waha?');
     expect(r.status).toBe(200);
     expect(r.body.thread_id).toBeTruthy();
+    // 9939: the one Ask engine is present, so the bridge writes its answer
+    // through ask_answer_write in the same call.
+    expect(r.body.answer.written).toBe(true);
     const threads = (await q.vApi.call('get', '/connect/ask/threads')).body as { id: string; title: string; message_count: number }[];
     expect(threads.map((t) => t.id)).toContain(r.body.thread_id);
     expect(threads.find((t) => t.id === r.body.thread_id)?.title).toBe('open incidents in Al Waha?');
@@ -113,7 +126,7 @@ describe('ask_ask', () => {
     const third = await ask(q.vApi, 'one too many');
     expect(third.status).toBe(422);
     const threads = (await q.vApi.call('get', '/connect/ask/threads')).body as { id: string; message_count: number }[];
-    expect(threads.find((t) => t.id === first.body.thread_id)?.message_count).toBe(2);
+    expect(threads.find((t) => t.id === first.body.thread_id)?.message_count).toBe(4); // 2 questions + 2 engine answers (9939)
     await askOn();
   });
 
@@ -148,19 +161,21 @@ describe('per-person privacy', () => {
 });
 
 describe('the answer writer (the engine callback door)', () => {
-  it('refuses an answer without citations, or a citation that is not a labelled link into the system', async () => {
+  it('writes a plain no-records answer with empty citations, and refuses a citation that is not a labelled link into the system', async () => {
     const q = await viewerPair();
     const r = await ask(q.vApi, 'a question awaiting its engine');
     const tid = r.body.thread_id as string;
-    await expect(db.query(`SELECT ask_answer_write($1, 'There are three.', '[]'::jsonb)`, [tid])).rejects.toThrow(/an answer needs its sources/);
+    const plain = await db.query(`SELECT ask_answer_write($1, 'No matching records were read, so there is no sourced answer.', '[]'::jsonb) AS id`, [tid]);
+    expect(plain.rows[0].id).toBeTruthy();
     await expect(db.query(`SELECT ask_answer_write($1, 'There are three.', '[{"href": "https://evil.example/x", "label": "x"}]'::jsonb)`, [tid])).rejects.toThrow(/a citation is a labelled link/);
     await expect(db.query(`SELECT ask_answer_write($1, 'There are three.', '[{"href": "/registers/incidents", "label": ""}]'::jsonb)`, [tid])).rejects.toThrow(/a citation is a labelled link/);
     const ok = await db.query(`SELECT ask_answer_write($1, 'There are three open incidents.', '[{"href": "/registers/incidents?state=open", "label": "Incidents register"}]'::jsonb) AS id`, [tid]);
     expect(ok.rows[0].id).toBeTruthy();
     const msgs = (await q.vApi.call('get', `/connect/ask/threads/${tid}/messages`)).body as { role: string; body: string; citations: { href: string; label: string }[] }[];
-    expect(msgs.map((m) => m.role)).toEqual(['question', 'answer']);
-    expect(msgs[1]!.citations[0]!.href).toBe('/registers/incidents?state=open');
-    const audit = await db.query(`SELECT actor_id, after FROM audit_log WHERE action = 'ask_answer' AND entity_id = $1`, [tid]);
+    expect(msgs.map((m) => m.role)).toEqual(['question', 'answer', 'answer', 'answer']); // engine answer first (9939)
+    expect(msgs[2]!.citations).toEqual([]);
+    expect(msgs[3]!.citations[0]!.href).toBe('/registers/incidents?state=open');
+    const audit = await db.query(`SELECT actor_id, after FROM audit_log WHERE action = 'ask_answer' AND entity_id = $1 ORDER BY at DESC, id DESC`, [tid]);
     expect(audit.rows[0]?.actor_id).toBeNull();
     expect(audit.rows[0]?.after?.citations?.[0]?.label).toBe('Incidents register');
   });
@@ -172,8 +187,8 @@ describe('share to thread', () => {
     const r = await ask(q.vApi, 'what is the incident count?');
     const tid = r.body.thread_id as string;
     await db.query(`SELECT ask_answer_write($1, 'Three open incidents.', '[{"href": "/registers/incidents?state=open", "label": "Incidents register"}]'::jsonb)`, [tid]);
-    const msgs = (await q.vApi.call('get', `/connect/ask/threads/${tid}/messages`)).body as { id: string; role: string }[];
-    const answer = msgs.find((m) => m.role === 'answer')!;
+    const msgs = (await q.vApi.call('get', `/connect/ask/threads/${tid}/messages`)).body as { id: string; role: string; body: string }[];
+    const answer = msgs.find((m) => m.role === 'answer' && m.body.includes('Three open incidents.'))!;
     const dm = (await q.vApi.call('post', '/messages/threads', { to_user_id: q.p.id, subject: 'Ask share', body: 'seed' })).body as { id: string };
     await askOn({ allow_share_to_thread: false });
     expect((await q.vApi.call('post', `/connect/ask/threads/${tid}/share`, { message_id: answer.id, target_thread_id: dm.id })).status).toBe(403);

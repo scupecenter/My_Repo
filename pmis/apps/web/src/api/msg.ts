@@ -4,7 +4,7 @@ import { api, ApiError, downloadFile, viewFile } from './client';
 import { usePollMs } from './uiFeatures';
 import { useEffect, useRef } from 'react';
 import type {
-  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
+  AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectAdvanced, ConnectAdvancedState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
   MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, TaskProposal, UserDetail, UserRef,
 } from './types';
 
@@ -168,34 +168,6 @@ export function useUpdateDepartment() {
 
 /** The switch and the windows for the composer (any signed-in user). */
 export const useMessageFeatures = (enabled = true) => useQuery({ queryKey: ['msg-features'], enabled, queryFn: () => api.get<MessagingFeaturesState>('/messages/features') });
-
-// ------------------------------------------------------------------ MSG-1 GAP-3 (2895): propose a task from a message
-export const useTaskProposals = (threadId: string, enabled = true) =>
-  useQuery({ queryKey: ['task-proposals', threadId], enabled, queryFn: () => api.get<TaskProposal[]>(`/messages/threads/${threadId}/task-proposals`) });
-
-export const useProposeTask = (threadId: string) => {
-  const qc = useQueryClient();
-  return useMutation<TaskProposal, ApiError, { id: string; title?: string }>({
-    mutationFn: (b) => api.post<TaskProposal>(`/messages/${b.id}/task-proposals`, { body: { title: b.title } }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
-  });
-};
-
-export const useWithdrawTaskProposal = (threadId: string) => {
-  const qc = useQueryClient();
-  return useMutation<void, ApiError, string>({
-    mutationFn: (id) => api.post<void>(`/messages/task-proposals/${id}/withdraw`),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
-  });
-};
-
-export const useLinkTaskProposal = (threadId: string) => {
-  const qc = useQueryClient();
-  return useMutation<void, ApiError, { id: string; task_id: string }>({
-    mutationFn: (b) => api.post<void>(`/messages/task-proposals/${b.id}/link-task`, { body: { task_id: b.task_id } }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
-  });
-};
 
 /** Chat search (8068): the switch and the paging options for the boxes (any signed-in user). */
 export const useConnectSearchFeatures = (enabled = true) => useQuery({ queryKey: ['connect-search-features'], enabled, queryFn: () => api.get<ConnectSearch>('/messages/search/features'), staleTime: 30_000 });
@@ -629,3 +601,43 @@ export function useMenuCounts(approvals: boolean, myWork: boolean): { approvals:
     queryFn: () => api.get<{ approvals: number | null; my_work: number | null }>('/me/menu-counts', { headers: LIVE }) });
   return { approvals: approvals ? q.data?.approvals ?? 0 : 0, my_work: myWork ? q.data?.my_work ?? 0 : 0 };
 }
+
+/** Settings > Connect > Advanced (8082): moderation, eDiscovery, DLP, meeting artifacts, project
+ * channels, context, analytics, edit history, E2E boundary. Master + sub-switches off by default. */
+export const useConnectAdvancedSettings = (enabled = true) => useQuery({ queryKey: ['connect-advanced-settings'], enabled, queryFn: () => api.get<ConnectAdvancedState>('/settings/connect-advanced'), staleTime: 30_000 });
+export function useSetConnectAdvancedSettings() {
+  const qc = useQueryClient();
+  return useMutation<ConnectAdvancedState, ApiError, { version: number; reason: string; value: ConnectAdvanced }>({
+    mutationFn: ({ version, reason, value }) => api.put('/settings/connect-advanced', { version, body: { reason, value } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-advanced-settings'] }); },
+  });
+}
+
+// ------------------------------------------------------------------ MSG-1 GAP-3 (2895): propose a task from a message
+export const useTaskProposals = (threadId: string, enabled = true) =>
+  useQuery({ queryKey: ['task-proposals', threadId], enabled, queryFn: () => api.get<TaskProposal[]>(`/messages/threads/${threadId}/task-proposals`) });
+
+export const useProposeTask = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<TaskProposal, ApiError, { id: string; title?: string }>({
+    mutationFn: (b) => api.post<TaskProposal>(`/messages/${b.id}/task-proposals`, { body: { title: b.title } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
+
+export const useWithdrawTaskProposal = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.post<void>(`/messages/task-proposals/${id}/withdraw`),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
+
+export const useLinkTaskProposal = (threadId: string) => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string; task_id: string }>({
+    mutationFn: (b) => api.post<void>(`/messages/task-proposals/${b.id}/link-task`, { body: { task_id: b.task_id } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
+

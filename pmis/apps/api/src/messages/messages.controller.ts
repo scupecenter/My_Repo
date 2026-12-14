@@ -332,4 +332,32 @@ export class MessagesController {
     return this.messages.setPrefs(auth, id, body);
   }
 
+  /** MSG-1 GAP-3 (2895): propose a task from a message; never creates a task. */
+  @Post(':id/task-proposals')
+  @HttpCode(201)
+  proposeTask(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageTaskProposalDto> {
+    return this.messages.proposeTask(auth, id, body);
+  }
+
+  @Get('threads/:id/task-proposals')
+  taskProposals(@Auth() auth: AuthContext, @Param('id') id: string): Promise<MessageTaskProposalDto[]> {
+    return this.messages.taskProposals(auth, id);
+  }
+
+  @Post('task-proposals/:id/withdraw')
+  @HttpCode(204)
+  async withdrawTaskProposal(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> {
+    await this.messages.withdrawTaskProposal(auth, id);
+  }
+
+  @Post('task-proposals/:id/link-task')
+  @HttpCode(204)
+  async linkTaskProposal(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<void> {
+    await this.messages.linkTaskProposal(auth, id, body);
+  }
+
+  @Get('task-proposals/for-task/:taskId')
+  taskProposalSources(@Auth() auth: AuthContext, @Param('taskId') taskId: string): Promise<MessageTaskProposalDto[]> {
+    return this.messages.taskProposalSources(auth, taskId);
+  }
 }

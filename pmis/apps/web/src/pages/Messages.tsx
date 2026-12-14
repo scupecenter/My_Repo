@@ -7,9 +7,11 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMe, useSession } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
-  downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLinkTaskProposal, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useProposeTask, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useTaskProposals, useThread, useUploadAttachment, useWithdrawTaskProposal, useUploadChatAttachment,
-  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useExternalFeatures, useExternalGuests, useHideLinkPreview, useInviteExternal, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft, useRemoveExternalGuest, useRevokeExternalInvite } from '@/api/msg';
+  downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
+  useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useExternalFeatures, useExternalGuests, useHideLinkPreview, useInviteExternal, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft, useRemoveExternalGuest, useRevokeExternalInvite, useLinkTaskProposal, useProposeTask, useTaskProposals, useWithdrawTaskProposal,} from '@/api/msg';
 import { LinkPreviewCards } from '@/components/LinkPreviewCard';
+import { ChatAsk } from '@/components/ChatAsk';
+import { normalizeAskExperience, useAskFeatures, useConnectAskFeatures } from '@/api/ask';
 import { extractPreviewUrls, normalizePreviewUrl, previewDomain, previewUrlHash } from '@/lib/linkPreview';
 import { useSites } from '@/api/sites';
 import { useRegisterDefs } from '@/api/registers';
@@ -22,6 +24,7 @@ import { PresenceDot } from '@/components/PresenceDot';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime, fmtTime } from '@/lib/time';
 import { LoadingSkeleton } from '@/components/States';
+import { mobileSkeleton } from '@/lib/mobilePerf';
 import { insertMention, mentionQuery, splitMentions as splitTokenMentions } from '@/lib/x';
 import { applyMention, dedupeTargets, matchMentions, mentionQuery as mentionQueryAt, splitMentions as splitNameMentions, type MentionTarget } from '@/lib/mentions';
 
@@ -504,6 +507,8 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
       )}
     </article>
   );
+    </article>
+  );
 }
 
 /** M2 (2110): the channel header - members, add/remove (channel admin), rename, archive, mute and leave. Server doors enforce the rights; a refusal shows inline. */
@@ -835,6 +840,12 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   // and syncs on the next save or reconnect; last write wins. An archived or muted thread keeps its draft read-only
   // (the door refuses), so the autosave does not even try there.
   const draftsFx = useDraftFeatures();
+  // Ask in chat is live only while Ask + the Connect surface + the Connect Ask switch are all on;
+  // otherwise "/ask ..." is an ordinary message and no text is swallowed.
+  const askFx = useAskFeatures();
+  const connectAskFx = useConnectAskFeatures();
+  const chatAskOn = askFx.data?.enabled === true && connectAskFx.data?.enabled === true
+    && normalizeAskExperience((askFx.data as { experience?: Parameters<typeof normalizeAskExperience>[0] } | undefined)?.experience).connect;
   const putDraft = usePutDraft(id);
   const putDraftRef = useRef(putDraft.mutate);
   useEffect(() => { putDraftRef.current = putDraft.mutate; });
@@ -899,7 +910,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   }, [focus, q.data]);
   if (q.isError) return <p role="alert" data-testid="thread-missing" className="p-6 text-mute">{t('messages.missing')}</p>;
   const th: MessageThread | undefined = q.data;
-  if (!th) return <LoadingSkeleton rows={3} />;
+  if (!th) return <LoadingSkeleton rows={mobileSkeleton('list', 3).rows} height={mobileSkeleton('list', 3).heightPx} />;
   const replies = [...th.replies].sort((a, b) => b.created_at.localeCompare(a.created_at)); // newest first, whatever the order of arrival
   const author = { id: me.data?.user.id ?? '', display_name: me.data?.user.display_name ?? '', employee_id: me.data?.user.employee_id ?? null };
   const other = th.participants.find((p) => p.id !== author.id);
@@ -921,6 +932,13 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const send = async () => {
     const text = body.trim();
     if (!text) return; // a message still needs its text; files alone do not send
+    // Ask in chat: "/ask <question>" never posts to the thread; it opens the private Ask panel with the question.
+    const askCmd = chatAskOn ? /^\/ask\s+([\s\S]+)$/.exec(text) : null;
+    if (askCmd) {
+      setBody('');
+      window.dispatchEvent(new CustomEvent('chat-ask:question', { detail: { threadId: id, question: askCmd[1]!.trim() } }));
+      return;
+    }
     setUploading(true);
     try {
       const chatIds: string[] = [];
@@ -986,9 +1004,9 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
           )}
         </div>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id} className="inline-flex items-center gap-1">{i > 0 && <span className="me-1">·</span>}<PresenceDot show={presOn} presence={p.presence} /><PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
+      <TaskProposalsBar threadId={id} meId={author.id} />
       </div>
       {panel && pinsFx.data?.enabled === true && (
-      <TaskProposalsBar threadId={id} meId={author.id} />
         <aside className="card space-y-2 border-accent p-3" data-testid="pins-panel" aria-label={t('pins.panel')}>
           <h3 className="flex items-center gap-1 text-sm font-bold"><Pin size={12} aria-hidden />{t('pins.panel')}</h3>
           {(th.pinned_ids?.length ?? 0) === 0 && <p className="text-sm text-mute" data-testid="pins-empty">{t('pins.panel_empty')}</p>}
@@ -1020,6 +1038,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         <MentionTextarea id="reply-body" testid="reply-body" className="input mt-1 min-h-20" maxLength={draftsOn && draftsFx.data?.max_draft_chars ? Math.min(BODY_MAX, draftsFx.data.max_draft_chars) : BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={setBody} targets={targets}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }} />
         <p className="mt-1 text-xs text-mute" data-testid="reply-mention-hint">{t('messages.mention_hint')}</p>
+        <ChatAsk threadId={id} />
         {lpFx.data?.enabled === true && (() => {
           const cap = lpFx.data?.max_previews_per_message ?? 3;
           const staged = [...new Set(extractPreviewUrls(body).map(normalizePreviewUrl))].slice(0, cap);
@@ -1072,7 +1091,8 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   );
 }
 
-export function NewMessageDialog({ onClose }: { onClose: () => void }) {
+/** `subject`: a prefill from the command bar or the + button on a site page (UX-1); the person can edit it. */
+export function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: () => void; subject?: string }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const contacts = useMessageContacts();
@@ -1080,7 +1100,7 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
   const start = useStartThread();
   const [to, setTo] = useState('');
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
-  const [subject, setSubject] = useState('');
+  const [subject, setSubject] = useState(initialSubject.slice(0, SUBJECT_MAX));
   const [body, setBody] = useState('');
   const [extras, setExtras] = useState<{ files: { id: string; name: string }[]; links: MessageLinkInput[] }>({ files: [], links: [] });
   const chatUpload = useUploadChatAttachment(null); // FT-10's staged upload for a thread not yet started
@@ -1272,8 +1292,13 @@ export function Messages() {
   const features = useMessageFeatures();
   const chFeatures = useChannelsFeatures();
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [composing, setComposing] = useState(false);
   const [channeling, setChanneling] = useState(false);
+  // UX-1: /messages?new=1&subject=... opens the new-message form with the subject filled in
+  const [params] = useSearchParams();
+  const [composingState, setComposing] = useState(false);
+  const prefill = params.get('subject') ?? '';
+  const wantNew = params.get('new') === '1';
+  const composing = composingState || wantNew;
   const list = useMessageThreads(unreadOnly);
   const pinsFx = usePinsFeatures();
   const pinsOn = pinsFx.data?.enabled === true;
@@ -1313,7 +1338,7 @@ export function Messages() {
           {threadId ? <ThreadView key={threadId} id={threadId} features={features.data} /> : <p className="p-10 text-center text-mute" data-testid="thread-none">{t('messages.pick')}</p>}
         </div>
       </div>
-      {composing && <NewMessageDialog onClose={() => setComposing(false)} />}
+      {composing && <NewMessageDialog subject={prefill} onClose={() => setComposing(false)} />}
       {channeling && <NewChannelDialog onClose={() => setChanneling(false)} />}
     </div>
   );

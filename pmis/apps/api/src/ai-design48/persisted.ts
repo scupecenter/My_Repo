@@ -35,7 +35,6 @@ export const AI48_ITEM_MODULE: Record<string, string> = {
   'AI-07.01': 'meetings', 'AI-07.04': 'mail.self', 'AI-07.05': 'mail.self',
   'MOB-13': 'messages', 'MOB-11': 'messages',
   'SEC-06': 'admin.settings', 'MOB-16': 'admin.settings', 'SURF-09': 'admin.settings',
-  'AI-13.06': 'templates', 'AI-13.09': 'approvals', 'AI-13.10': 'messages', 'PLATREV-08': 'my_work',
 };
 export const ai48Module = (item: string): string => AI48_ITEM_MODULE[item] ?? 'ai';
 

@@ -66,6 +66,7 @@ describe('connect chat (M1)', () => {
     await waitFor(() => expect(screen.getByTestId(`task-proposal-status-${other}`)).toHaveTextContent('withdrawn'));
   });
 
+
   const sendReply = async (u: ReturnType<typeof userEvent.setup>, text: string) => {
     await u.type(await screen.findByTestId('reply-body'), text);
     await u.click(screen.getByTestId('reply-send'));

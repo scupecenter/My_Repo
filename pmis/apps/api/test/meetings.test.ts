@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // M3 (migration 2120, contract 0.15.2120): meetings in Connect behind the meetings.features switch - create, RSVP, update,
 // cancel, minutes, decisions, link-task, the settings door, availability status. OFF by default. Stacked on M2 (2110).
@@ -10,8 +10,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CMTG as string });
+  db = await superDbFor('CMTG');
 });
 afterAll(async () => {
   await app.close();
@@ -27,8 +27,11 @@ async function trio(): Promise<Trio> {
 }
 
 const MEETINGS_ON = { enabled: true, allow_join_links: true, allow_maybe: true, minutes_edit: 'organizer' };
-const meetingsOn = (over: Record<string, unknown> = {}) =>
-  db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'meetings.features'`, [JSON.stringify({ ...MEETINGS_ON, ...over })]);
+const meetingsOn = async (over: Record<string, unknown> = {}) => {
+  await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'meetings.features'`, [JSON.stringify({ ...MEETINGS_ON, ...over })]);
+  // Availability (PUT /me/presence) is also gated by connect.features.presence (8072).
+  await db.query(`UPDATE settings SET value = '{"enabled": true}'::jsonb, updated_at = now() WHERE key = 'connect.features.presence'`);
+};
 const meetingsOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'meetings.features'`);
 
 const START = '2027-02-02T09:00:00Z', END = '2027-02-02T10:00:00Z';
@@ -179,7 +182,7 @@ describe('the meetings.features switch (M3)', () => {
     await meetingsOn();
   });
 
-  it('availability status: set mine, read others; an expired until reads as available', async () => {
+  it('availability status: set mine, read others; a never-active user reads away; an expired hold reads as available', async () => {
     await meetingsOn();
     const t = await trio();
     const set = await t.aApi.call('put', '/me/presence', { status: 'dnd', message: 'In the field', until: '2027-01-01T00:00:00Z' });
@@ -187,10 +190,15 @@ describe('the meetings.features switch (M3)', () => {
     const read = await t.bApi.call('get', `/meetings/presence?users=${t.a.id},${t.c.id}`);
     expect(read.body[t.a.id].status).toBe('dnd');
     expect(read.body[t.a.id].message).toBe('In the field');
-    expect(read.body[t.c.id].status).toBe('available');
-    await t.aApi.call('put', '/me/presence', { status: 'busy', until: '2020-01-01T00:00:00Z' });
+    // 8072: a never-active user derives as Away (honest), not Available.
+    expect(read.body[t.c.id].status).toBe('away');
+    // An expired hold falls back to the derived state; the set itself is fresh activity, so Available.
+    // (A past until is refused at the door, so the hold is set in the future and backdated in the row.)
+    await t.aApi.call('put', '/me/presence', { status: 'busy', until: new Date(Date.now() + 60 * 60_000).toISOString() });
+    await db.query(`UPDATE user_presence SET until = now() - interval '1 minute' WHERE user_id = $1`, [t.a.id]);
     const expired = await t.bApi.call('get', `/meetings/presence?users=${t.a.id}`);
     expect(expired.body[t.a.id].status).toBe('available');
+    expect((await t.aApi.call('put', '/me/presence', { status: 'busy', until: '2020-01-01T00:00:00Z' })).status).toBe(422);
     const bad = await t.aApi.call('put', '/me/presence', { status: 'sleeping' });
     expect(bad.status).toBe(422);
   });

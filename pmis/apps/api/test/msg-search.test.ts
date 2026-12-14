@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // Chat search (migration 8068, contract 0.15.9863; design docs/spec/connect-search.md): one door over my threads and channels,
 // exact pass first then a marked fuzzy pass, filters, keyset paging, and the guarded settings door. OFF by default.
@@ -11,8 +11,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CSRC as string });
+  db = await superDbFor('CSRC');
 });
 afterAll(async () => {
   await app.close();

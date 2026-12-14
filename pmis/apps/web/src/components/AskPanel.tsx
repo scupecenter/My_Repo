@@ -1,39 +1,202 @@
-import { PANEL_W } from '@/lib/popoverWidth';
-import * as Popover from '@radix-ui/react-popover';
-import { Sparkles, Trash2, Share2, ChevronLeft, ChevronRight, Send } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Send, Share2, Sparkles, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import {
+  normalizeAskExperience, useAskFeatures, useConnectAskFeatures, useAskMessages, useAskQuestion,
+  useAskThreads, useDropAskThread, useShareAskAnswer, type AskContext,
+} from '@/api/ask';
 import { ApiError } from '@/api/client';
-import { useAskFeatures, useAskMessages, useAskQuestion, useAskThreads, useDropAskThread, useShareAskAnswer } from '@/api/ask';
 import { useMessageThreads } from '@/api/msg';
+import { isAskExcluded, loadAskPresence, type AskPresencePrefs } from '@/lib/askPresence';
+import { AskExperience } from './AskExperience';
 import { EmptyState, LoadingSkeleton } from './States';
-import { AskModesPanel } from './AskModesPanel';
+import '../styles/connect.css';
 
 /**
- * 8080 (design docs/spec/connect-ask.md): the top-bar Ask button and its panel. A conversation, not a page: questions
- * start-aligned, answers end-aligned in each direction, a citation chip under each answer (every link opens the real
- * screen with the asker's own access), follow-ups keep the context. The engine (N-140) answers asynchronously: while
- * the last word is a question the panel shows the waiting skeleton. While the door is off, no button shows at all.
+ * The one Ask entry (9939, QAL-14/15/19): a clearly labelled header button on
+ * wide web and ONE extended floating "Ask" entry on mobile, opening the same
+ * anchored panel (bottom sheet on small screens) over the one Ask experience
+ * plus the Connect conversation surface. Ctrl/Cmd+Shift+K and contextual
+ * bars open it through the `ask:open` event with a visible context envelope.
+ * While ask.features is off, no entry shows anywhere.
  */
+export function openAsk(context?: AskContext) {
+  window.dispatchEvent(new CustomEvent<AskContext>('ask:open', { detail: context ?? {} }));
+}
+
+export function askSurfaceFor(pathname: string): string {
+  if (pathname.startsWith('/connect')) return 'connect';
+  if (/^\/(reports|templates|dashboard)/.test(pathname)) return 'reports';
+  if (/\/records\//.test(pathname) || /^\/(sites|companies|tasks)\/[^/]+/.test(pathname)) return 'records';
+  if (/^\/(sites|registers|companies|tasks|my-work)/.test(pathname)) return 'tables';
+  return 'centres';
+}
+
 export function AskButton() {
   const { t } = useTranslation();
+  const loc = useLocation();
+  const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const h = () => setPresence(loadAskPresence());
+    window.addEventListener('ask:presence', h);
+    return () => window.removeEventListener('ask:presence', h);
+  }, []);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const h = () => setKeyboardOpen(window.innerHeight - vv.height > 150);
+    vv.addEventListener('resize', h);
+    return () => vv.removeEventListener('resize', h);
+  }, []);
   const features = useAskFeatures();
+  const connect = useConnectAskFeatures();
   const [open, setOpen] = useState(false);
+  const [context, setContext] = useState<AskContext | null>(null);
+  const [tab, setTab] = useState<'ask' | 'conversations'>('ask');
+  const experience = normalizeAskExperience(
+    (features.data as { experience?: Parameters<typeof normalizeAskExperience>[0] } | undefined)?.experience,
+  );
+  useEffect(() => {
+    const h = (e: Event) => {
+      setContext((e as CustomEvent<AskContext>).detail ?? null);
+      setOpen(true);
+    };
+    window.addEventListener('ask:open', h);
+    return () => window.removeEventListener('ask:open', h);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [open ]);
+  // Zero layout shift (QAL-16/24): the header slot is reserved from first
+  // paint while the feature flags load, at the button's own size.
+  if (features.isPending) return <span aria-hidden data-testid="ask-reserved" className="hidden min-h-11 min-w-[7.5rem] md:inline-flex" />;
   if (features.data?.enabled !== true) return null;
+  if (isAskExcluded(presence, askSurfaceFor(loc.pathname))) return null;
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <button className="btn" data-testid="topbar-ask" aria-label={t('ask.title')} title={t('ask.title')}>
-          <Sparkles size={16} />{t('ask.title')}
+    <>
+      {experience.header && presence.show === 'full' && (
+        <button
+          type="button"
+          className="btn hidden min-h-11 md:inline-flex"
+          data-connect-surface
+          data-testid="topbar-ask"
+          aria-label={t('ask.title')}
+          aria-expanded={open}
+          title={`${t('ask.title')} (Ctrl+Shift+K)`}
+          onClick={() => { setContext(null); setOpen((v) => !v); }}
+        >
+          <Sparkles size={16} aria-hidden />{t('ask.title')}
+          <kbd className="mono px-1 text-xs">Ctrl⇧K</kbd>
         </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} data-testid="ask-panel" className={`card z-50 ${PANEL_W} flex max-h-[70vh] flex-col p-2`}>
-          {open && <AskPanel />}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+      )}
+      {experience.mobile_entry && presence.show === 'full' && presence.mobileEntry === 'fab' && !open && !keyboardOpen && (
+        <button
+          type="button"
+          className={`btn btn-accent fixed bottom-24 z-40 min-h-12 rounded-full px-4 shadow md:hidden ${presence.panelSide === 'start' ? 'start-4' : 'end-4'}`}
+          style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+          data-testid="ask-fab"
+          aria-label={t('ask.title')}
+          aria-expanded={open}
+          onClick={() => { setContext(null); setOpen(true); }}
+        >
+          <Sparkles size={16} aria-hidden />{t('ask.title')}
+        </button>
+      )}
+      {open && (
+        <div
+          role="dialog"
+          aria-modal="false"
+          aria-label={t('ask.title')}
+          data-testid="ask-panel"
+          data-connect-surface
+          className={`card fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-y-auto rounded-t-2xl p-3 shadow-xl md:inset-x-auto md:bottom-auto md:top-16 md:max-h-[80dvh] md:w-[min(var(--ask-panel-w),94vw)] md:rounded-2xl ${presence.panelSide === 'start' ? 'md:start-4' : 'md:end-4'}`}
+          style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', '--ask-panel-w': `${presence.panelWidth}px` } as CSSProperties}
+        >
+          <div className="mb-2 flex items-center gap-2">
+            <h2 className="me-auto flex items-center gap-2 text-sm font-bold">
+              <Sparkles size={16} aria-hidden />{t('ask.title')}
+            </h2>
+            <Link className="btn btn-sm" data-testid="ask-open-page" to="/ask" onClick={() => setOpen(false)}>
+              {t('ask.open_page')}
+            </Link>
+            <button type="button" className="btn btn-sm min-h-11 min-w-11" data-testid="ask-panel-close" aria-label={t('ask.close')} onClick={() => setOpen(false)}>
+              <X size={14} aria-hidden />
+            </button>
+          </div>
+          {experience.connect && connect.data?.enabled === true && (
+            <div className="mb-2 flex gap-2" role="tablist" aria-label={t('ask.title')}>
+              <button type="button" role="tab" aria-selected={tab === 'ask'} className="btn btn-sm min-h-11" data-testid="ask-tab-experience" onClick={() => setTab('ask')}>{t('ask.title')}</button>
+              <button type="button" role="tab" aria-selected={tab === 'conversations'} className="btn btn-sm min-h-11" data-testid="ask-tab-conversations" onClick={() => setTab('conversations')}>{t('ask.conversations')}</button>
+            </div>
+          )}
+          {tab === 'conversations' && experience.connect && connect.data?.enabled === true ? (
+            <div className="flex min-h-0 flex-col" data-testid="ask-connect-conversations">
+              <AskPanel />
+            </div>
+          ) : (
+            <AskExperience context={context} compact />
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * The contextual Ask bar (QAL-04/17): one clearly labelled entry on reports,
+ * records, tables, centres and Connect screens, carrying the visible screen
+ * context (and any selection a page announces through `ask:selection`).
+ * It sits in normal flow above the page, so it never covers work.
+ */
+export function AskContextBar() {
+  const { t } = useTranslation();
+  const loc = useLocation();
+  const features = useAskFeatures();
+  const [sel, setSel] = useState<{ path: string; selection: AskContext['selection'] }>({ path: '', selection: [] });
+  useEffect(() => {
+    const h = (e: Event) => setSel({ path: window.location.pathname, selection: (e as CustomEvent<AskContext['selection']>).detail ?? [] });
+    window.addEventListener('ask:selection', h);
+    return () => window.removeEventListener('ask:selection', h);
+  }, []);
+  const selection = sel.path === loc.pathname ? sel.selection : [];
+  const experience = normalizeAskExperience(
+    (features.data as { experience?: Parameters<typeof normalizeAskExperience>[0] } | undefined)?.experience,
+  );
+  const surface = askSurfaceFor(loc.pathname);
+  const surfaceOn = (experience as unknown as Record<string, boolean>)[surface] !== false;
+  const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
+  useEffect(() => {
+    const h = () => setPresence(loadAskPresence());
+    window.addEventListener('ask:presence', h);
+    return () => window.removeEventListener('ask:presence', h);
+  }, []);
+  if (features.data?.enabled !== true || !experience.contextual || !surfaceOn) return null;
+  if (presence.show === 'commands' || isAskExcluded(presence, surface)) return null;
+  if (loc.pathname.startsWith('/ask') || loc.pathname.startsWith('/login')) return null;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="ask-contextual-bar">
+      <button
+        type="button"
+        className="btn min-h-11"
+        data-testid="ask-contextual"
+        aria-label={t('ask.contextual_label', { surface: t(`ask.surface_${surface}`, { defaultValue: surface }) })}
+        onClick={() => openAsk({ surface, screen: loc.pathname, selection })}
+      >
+        <Sparkles size={16} aria-hidden />
+        {t('ask.contextual')}
+        <span className="text-xs text-mute">{t(`ask.surface_${surface}`, { defaultValue: surface })}</span>
+        {(selection?.length ?? 0) > 0 && (
+          <span className="chip bg-card2" data-testid="ask-contextual-selection">
+            {t('ask.selection_count', { count: selection!.length })}
+          </span>
+        )}
+      </button>
+    </div>
   );
 }
 
@@ -51,7 +214,6 @@ function AskPanel() {
         </div>
         {threads.isPending && <LoadingSkeleton rows={3} />}
         {threads.data && threads.data.length === 0 && <EmptyState testid="ask-list-empty" title={t('ask.empty')} hint={t('ask.empty_hint')} />}
-        <AskModesPanel />
         {(threads.data ?? []).map((th) => (
           <div key={th.id} className="flex items-center gap-1 rounded px-1 py-1.5 hover:bg-hover">
             <button className="flex-1 text-start text-sm" data-testid={`ask-thread-${th.id}`} onClick={() => setThreadId(th.id)}>{th.title}</button>
@@ -66,7 +228,7 @@ function AskPanel() {
 
 function AskConversation({ threadId, fresh, onOpened, onBack }: { threadId: string | null; fresh: boolean; onOpened: (id: string) => void; onBack: () => void }) {
   const { t, i18n } = useTranslation();
-  const features = useAskFeatures();
+  const features = useConnectAskFeatures();
   const messages = useAskMessages(threadId);
   const ask = useAskQuestion();
   const [text, setText] = useState('');
@@ -114,7 +276,7 @@ function AskConversation({ threadId, fresh, onOpened, onBack }: { threadId: stri
         <div ref={endRef} />
       </div>
       <div className="flex items-center gap-1 p-1">
-        <input className="input flex-1" data-testid="ask-input" placeholder={t('ask.placeholder')} value={text}
+        <input className="input flex-1" data-testid="ask-input" maxLength={2000} placeholder={t('ask.placeholder')} value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } }} />
         <button className="btn btn-accent" data-testid="ask-send" aria-label={t('ask.send')} disabled={!text.trim() || ask.isPending} onClick={send}><Send size={14} /></button>

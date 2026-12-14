@@ -1,149 +1,845 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { StepUpService } from '../auth/step-up.service';
 import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
-import { parseIfMatch } from '../common/etag';
-import { ProblemException, problems } from '../common/problem';
-import { parse, uuidSchema } from '../common/zod';
+import { ProblemException } from '../common/problem';
+import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { AccessService } from '../access/access.service';
+import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
+import { DashboardAlertsStripService } from '../dashboard/dashboard-alerts-strip.service';
+import { SavedViewsService } from '../views/saved-views.service';
+import { FilterCatalogService } from '../views/filter-catalog.service';
+import { SearchService } from '../search/search.service';
+import { SyslogService } from '../auth/syslog.service';
+import { resolveAsk, type AskIntent } from './ask-intents';
+import { modelPayload, parseModelReply, type GeneratedQuery } from './ask-model';
+import {
+  compareExport, compareItems, convertProposal, glossaryExport, glossaryMatches, multiStepPlan,
+  multiStepPlanDetailed, normalizeExtensions, parseGlossaryImport, reportFromChat, researchDossier,
+  researchPlan, type AskExtensions,
+} from './ask-extensions';
+import { createHash, randomBytes } from 'node:crypto';
+import { citationsOf, loadAiInterface, redactSensitive, sourcesOf, verifyCitations, type AiInterface, type AskSource } from './ai-interface';
+import {
+  clarificationFor, isFollowUp, queryPlan, quickActions, stateOf, tableAndChart,
+  type AskContext, type AskState, type AskTurn,
+} from './ask-bundle';
+import { normalizeExperience } from './ask-extensions';
 
-/** 8080 (design docs/spec/connect-ask.md): the Ask assistant surface. Read-only, per-person and private, audited; the
- * answering engine (N-140 phases A-C) lands as its own PRs and calls ask_answer_write. Everything sits behind
- * connect.features.ask (OFF by default). */
+type Json = Record<string, unknown>;
+type Query = Record<string, unknown>;
 
-const featuresBody = z.object({
-  reason: z.string().trim().min(3).max(500),
-  value: z.record(z.string(), z.unknown()),
+export const ASK_MAX_QUESTION_CHARS = 2000;
+const askContextSchema = z.object({
+  surface: z.string().min(1).max(40).optional(),
+  screen: z.string().min(1).max(120).optional(),
+  entity: z.object({ kind: z.string().min(1).max(60), id: z.string().min(1).max(64), label: z.string().max(300).optional() }).strict().optional(),
+  selection: z.array(z.object({ kind: z.string().min(1).max(60), id: z.string().min(1).max(64), label: z.string().max(300).optional() }).strict()).max(500).optional(),
+  filters: z.record(z.string().max(60), z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).optional(),
+  period: z.string().max(60).optional(),
+  locale: z.string().max(10).optional(),
 }).strict();
-
-const askBody = z.object({
-  thread_id: uuidSchema.nullish(),
-  question: z.string().trim().min(1).max(4000),
+const askStateSchema = z.object({
+  engine: z.string().min(1).max(40),
+  term: z.string().max(300).nullish(),
+  screen: z.string().max(120).optional(),
+  period: z.string().max(60).nullish(),
+  filters: z.record(z.string().max(60), z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).optional(),
+  selection_count: z.number().int().min(0).max(100000),
+  surface: z.string().max(40).nullish(),
 }).strict();
+const askSchema = z
+  .object({
+    question: z.string().trim().min(2).max(ASK_MAX_QUESTION_CHARS),
+    context: askContextSchema.optional(),
+    history: z.array(z.object({ role: z.enum(['question', 'answer']), text: z.string().max(8000) }).strict()).max(40).optional(),
+    state: askStateSchema.optional(),
+    records: z.array(z.object({ kind: z.string().min(1).max(60), id: z.string().min(1).max(64) }).strict()).min(1).max(10000).optional(),
+    confirmed: z.object({ screen: z.enum(['sites']), filter: z.object({ op: z.enum(['and', 'or']), items: z.array(z.unknown()).min(1).max(10) }).strict(), note: z.string().max(300).optional() }).strict().optional(),
+  })
+  .strict();
+const saveSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    tier: z.enum(['deterministic', 'local_model']).optional(),
+    audit_all: z.boolean().optional(),
+    confirm_query: z.boolean().optional(),
+    model_endpoint: z.string().max(500).nullable().optional(),
+    max_question_chars: z.number().int().min(50).max(ASK_MAX_QUESTION_CHARS).optional(),
+    daily_questions_per_user: z.number().int().min(0).max(1000).optional(),
+    require_citations: z.boolean().optional(),
+    answer_language: z.enum(['auto', 'ar', 'en']).optional(),
+    extensions: z.object({
+      multi_step: z.object({ enabled: z.boolean(), max_steps: z.number().int().min(1).max(10), pause_after_steps: z.number().int().min(0).max(10), require_confirm_before_write: z.boolean() }).strict(),
+      compare: z.object({ enabled: z.boolean(), max_items: z.number().int().min(2).max(10), allow_export: z.boolean(), delta_threshold_pct: z.number().min(0).max(1000) }).strict(),
+      report_from_chat: z.object({ enabled: z.boolean(), formats: z.array(z.enum(['markdown', 'text'])).min(1).max(2) }).strict(),
+      convert: z.object({ enabled: z.boolean(), targets: z.array(z.enum(['task', 'issue', 'decision'])).min(1).max(3), duplicate_check: z.boolean(), default_due_days: z.number().int().min(0).max(365) }).strict(),
+      glossary: z.object({ enabled: z.boolean(), version: z.number().int().min(1).max(100000), custom_terms: z.array(z.object({ term: z.string().min(1).max(80), ar: z.string().min(1).max(300), en: z.string().min(1).max(300), synonyms: z.array(z.string().min(1).max(80)).max(10).optional() }).strict()).max(500) }).strict(),
+      save_share: z.object({ enabled: z.boolean(), allow_share: z.boolean(), allow_external_share: z.boolean(), retention_days: z.number().int().min(1).max(3650), share_expiry_days: z.number().int().min(1).max(3650), max_shares_per_chat: z.number().int().min(1).max(200) }).strict(),
+      research: z.object({ enabled: z.boolean(), max_subquestions: z.number().int().min(1).max(10), require_sources: z.boolean(), allow_external: z.boolean(), max_sources: z.number().int().min(1).max(200) }).strict(),
+      writing: z.object({ enabled: z.boolean(), modes: z.array(z.enum(['draft', 'rewrite', 'summarize', 'translate'])).min(1).max(4), max_chars: z.number().int().min(100).max(100000) }).strict(),
+      voice: z.object({ enabled: z.boolean(), input: z.boolean(), output: z.boolean() }).strict(),
+    }).strict().optional(),
+    experience: z.object({
+      header: z.boolean(), command_palette: z.boolean(), contextual: z.boolean(), connect: z.boolean(),
+      reports: z.boolean(), records: z.boolean(), tables: z.boolean(), centres: z.boolean(),
+      mobile_entry: z.boolean(), quick_actions: z.boolean(), feedback: z.boolean(),
+    }).strict().optional(),
+    reason: z.string().min(3).max(500),
+  })
+  .strict();
 
-const shareBody = z.object({
-  message_id: uuidSchema,
-  target_thread_id: uuidSchema,
-}).strict();
+interface KpiLine { code: string; unit: string; direction: string; value: number | null; colour: string }
+interface ViewLine { id: string; name: string; screen_key: string }
+interface GroupLine { type: string; total: number; items: { title: string; subtitle: string | null; href: string }[] }
 
-export interface AskMessageDto {
-  id: string;
-  role: 'question' | 'answer';
-  body: string;
-  citations: { href: string; label: string }[];
-  created_at: Date;
-}
-
+/**
+ * N-140 "Ask" stage A (migration 3210, contract 0.15.3210): the deterministic, read-only query assistant. A question is
+ * resolved onto one existing engine (KPI catalogue, saved views, global search, report links) and the answer is computed
+ * as the asking user - row security and region scope apply literally. Every question with its resolved engine and the
+ * result counts is written to the system log while `audit_all` is on. Ask has no write door at all.
+ */
 @Injectable()
 export class AskService {
   constructor(
     private readonly db: DbService,
-    private readonly stepUp: StepUpService,
+    private readonly access: AccessService,
+    private readonly extras: DashboardExtrasService,
+    private readonly alertsStrip: DashboardAlertsStripService,
+    private readonly views: SavedViewsService,
+    private readonly filters: FilterCatalogService,
+    private readonly search: SearchService,
+    private readonly syslog: SyslogService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
-  /** The Ask switch, the caps and the module scope, for the top-bar button and the panel (8080; 403-free). */
-  async features(): Promise<Record<string, unknown>> {
+  private async run<T>(sql: Prisma.Sql): Promise<T> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ f: Record<string, unknown> }[]>`SELECT connect_ask() AS f`;
-      return rows[0]!.f;
+      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
+      return rows[0]?.r as T;
     } catch (e) {
-      throw mapDbError(e) ?? e;
+      const msg = e instanceof Error ? e.message : '';
+      if (/precondition_failed/.test(msg)) throw new ProblemException(412, 'precondition_failed', { detail: 'The Ask settings changed since you read them. Reload and try again.' });
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
     }
   }
 
-  /** Settings > Connect > Ask (8080): the whole shape with version, for admins. */
-  async settingsState(): Promise<Record<string, unknown>> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_ask_state() AS r`;
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
+  /** The public feature flags any signed-in user may read (the tab gate). */
+  async features(): Promise<Json> {
+    const f = await this.run<Json>(Prisma.sql`SELECT ask_features() AS r`);
+    return {
+      enabled: f.enabled === true,
+      tier: String(f.tier ?? 'deterministic'),
+      confirm_query: f.confirm_query !== false,
+      max_question_chars: Number(f.max_question_chars ?? ASK_MAX_QUESTION_CHARS),
+      daily_questions_per_user: Number(f.daily_questions_per_user ?? 100),
+      require_citations: f.require_citations !== false,
+      answer_language: String(f.answer_language ?? 'auto'),
+      extensions: normalizeExtensions(f.extensions),
+      experience: normalizeExperience(f.experience),
+    };
+  }
+
+  state(): Promise<Json> {
+    return this.run<Json>(Prisma.sql`SELECT ask_features_state() AS r`);
+  }
+
+  save(version: number | null, raw: unknown): Promise<Json> {
+    const b = parse(saveSchema, raw);
+    // 3240 unification: model_endpoint is accepted from old clients and dropped -- the local_model
+    // tier reaches a model only through the AI system (AiInterface), never an Ask-side endpoint.
+    const { reason, ...value } = b;
+    delete value.model_endpoint;
+    return this.run<Json>(Prisma.sql`SELECT admin_set_ask_features(${JSON.stringify(value)}::jsonb, ${reason}::text, ${version}::integer) AS r`);
+  }
+
+  private async open(): Promise<Json> {
+    const f = await this.run<Json>(Prisma.sql`SELECT ask_features() AS r`);
+    if (f.enabled !== true) throw new ProblemException(403, 'action_forbidden', { detail: 'Ask is off. An administrator can turn it on in Settings > Ask.' });
+    return f;
+  }
+
+  /** The one Ask daily cap (ask.features.daily_questions_per_user; 0 = unlimited), counted on the audit rows. */
+  private async checkDailyCap(f: Json): Promise<void> {
+    const cap = Number(f.daily_questions_per_user ?? 100);
+    if (!cap || cap <= 0) return;
+    const used = await this.run<number>(Prisma.sql`SELECT ask_questions_today() AS r`);
+    if (Number(used) >= cap) {
+      throw new ProblemException(429, 'rate_limited', { detail: `The daily Ask limit (${cap} questions) is reached. Try again tomorrow.` });
     }
   }
 
-  async setSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(featuresBody, raw);
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
-        Prisma.sql`SELECT admin_set_connect_ask(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
+  private checkQuestionCap(f: Json, question: string): void {
+    const cap = Math.min(ASK_MAX_QUESTION_CHARS, Number(f.max_question_chars ?? ASK_MAX_QUESTION_CHARS));
+    if (question.length > cap) {
+      throw new ProblemException(422, 'validation_failed', { detail: `The question is at most ${cap} characters.` });
     }
   }
 
-  /** Queue a question (8080): a NULL thread opens a new conversation. The door refuses while off, over the daily cap,
-   * or past the asker's View scope with the design's plain sentence. */
-  async ask(_auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(askBody, raw);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
-        Prisma.sql`SELECT ask_ask(${b.thread_id ?? null}::uuid, ${b.question}::text) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
+
+  /**
+   * The caller-scoped record reader behind the one AiInterface: global search
+   * as the asker (module + region scope and RLS apply), anchored to the
+   * selected/context records when given. A record the search cannot see is
+   * not read and can never be cited.
+   */
+  private async ai(auth: AuthContext): Promise<AiInterface | null> {
+    return loadAiInterface(this.moduleRef, async (anchors, question, capOverride) => {
+      const cap = Math.min(50, Math.max(1, capOverride ?? 20));
+      const terms = [...(anchors ?? []).map((a) => a.id), question].join(' ').trim().slice(0, 100);
+      if (terms.length < 2) return { records: [], max_records: cap };
+      const r = await this.search.search(auth, { q: terms, limit: '10' } as Query);
+      const wanted = new Set((anchors ?? []).map((a) => a.id));
+      const records = r.groups.flatMap((g) =>
+        g.items
+          .filter((h) => wanted.size === 0 || wanted.has(h.id) || [...wanted].some((id) => h.href.includes(id)))
+          .map((h) => ({
+            kind: String(g.type),
+            id: h.id,
+            display: h.title,
+            fields: [
+              ...(h.subtitle ? [{ code: 'subtitle', value: h.subtitle }] : []),
+              { code: 'href', value: h.href },
+            ],
+          })),
+      ).slice(0, cap);
+      return { records, max_records: cap };
+    });
+  }
+
+  /** The one result bundle (9939) every surface renders from the same answer. */
+  private bundle(
+    engine: string,
+    question: string,
+    out: Json,
+    f: Json,
+    context: AskContext | null,
+    narrative: string | null,
+    pending = false,
+  ): Json {
+    const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en';
+    const { table, chart } = tableAndChart(engine, out);
+    const ext = normalizeExtensions(f.extensions) as unknown as Record<string, { enabled?: boolean }>;
+    const experience = normalizeExperience(f.experience);
+    return {
+      narrative,
+      table,
+      chart,
+      query_plan: queryPlan(engine, question, context, pending) as unknown as Json,
+      preview: pending
+        ? { kind: 'query', requires_confirmation: true, generated: (out.generated as Json | undefined) ?? null }
+        : { kind: 'answer', requires_confirmation: false },
+      quick_actions: experience.quick_actions ? (quickActions(engine, ext, lang) as unknown as Json[]) : [],
+      followups: experience.quick_actions
+        ? (quickActions(engine, {}, lang).filter((a) => a.kind === 'follow_up') as unknown as Json[])
+        : [],
+      context: (context ?? null) as unknown as Json,
+      state: stateOf(engine, context, typeof out.term === 'string' ? out.term : null) as unknown as Json,
+    };
+  }
+
+  async ask(auth: AuthContext, raw: unknown): Promise<Json> {
+    const f = await this.open();
+    const { question, confirmed, records, context, history, state } = parse(askSchema, raw);
+    this.checkQuestionCap(f, question);
+    await this.checkDailyCap(f);
+    const ctx: AskContext | null = context ?? null;
+    // Selection/context records anchor the question ("Ask about the selected").
+    const anchors = records?.length
+      ? records
+      : ctx?.selection?.length
+        ? ctx.selection.map((r) => ({ kind: r.kind, id: r.id }))
+        : ctx?.entity
+          ? [{ kind: ctx.entity.kind, id: ctx.entity.id }]
+          : undefined;
+    // Clarification instead of guessing, before any execution or model call.
+    const intent0 = resolveAsk(question);
+    const clarification = confirmed ? { needed: false, options: [] } : clarificationFor(question, intent0.engine, (state as AskState | undefined) ?? null, ctx);
+    if (clarification.needed) {
+      await this.syslog.write('info', 'ask_clarification', { reason: clarification.reason, surface: ctx?.surface ?? null }, auth.user.id);
+      return {
+        engine: 'clarification', resolved: { engine: 'clarification' }, confirm_query: f.confirm_query !== false,
+        clarification: clarification as unknown as Json,
+        ...this.bundle('clarification', question, {}, f, ctx, null),
+      };
     }
-  }
-
-  /** The caller's own Ask conversations (8080). */
-  async threads(): Promise<unknown[]> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: unknown[] }[]>`SELECT ask_thread_list() AS r`;
-      return rows[0]!.r ?? [];
-    } catch (e) {
-      throw mapDbError(e) ?? e;
+    // Anchored ("Ask about this record") and surface questions take the one answer path below.
+    if (anchors?.length && !confirmed) {
+      const a = await this.answerQuestion(auth, { question, records: anchors, context: ctx, history }, f);
+      return {
+        engine: a.engine, resolved: { engine: a.engine }, confirm_query: f.confirm_query !== false,
+        text: a.text, sources: a.sources, citations: a.citations, caps: a.caps, id: a.id,
+        ...this.bundle(a.engine, question, {}, f, ctx, a.text),
+      };
     }
-  }
-
-  /** The messages of one of the caller's own conversations (8080). Reads are row-security direct (per-person
-   * private); a stranger's id is a 404 before any door. */
-  async messages(auth: AuthContext, id: string): Promise<AskMessageDto[]> {
-    const mine = await this.db.tx.$queryRaw<{ id: string }[]>(
-      Prisma.sql`SELECT id FROM ask_threads WHERE id = ${id}::uuid AND user_id = ${auth.user.id}::uuid`);
-    if (mine.length === 0) throw problems.notFound();
-    return this.db.tx.$queryRaw<AskMessageDto[]>(
-      Prisma.sql`SELECT id, role, body, citations, created_at FROM ask_messages WHERE thread_id = ${id}::uuid ORDER BY created_at, id`);
-  }
-
-  /** Delete one of the caller's own conversations (8080). */
-  async drop(auth: AuthContext, id: string): Promise<void> {
-    const mine = await this.db.tx.$queryRaw<{ id: string }[]>(
-      Prisma.sql`SELECT id FROM ask_threads WHERE id = ${id}::uuid AND user_id = ${auth.user.id}::uuid`);
-    if (mine.length === 0) throw problems.notFound();
-    try {
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT ask_thread_drop(${id}::uuid)`);
-    } catch (e) {
-      throw mapDbError(e) ?? e;
+    // A follow-up with visible state re-runs that engine with the new wording
+    // appended, so filters/selection/period carry over instead of resetting.
+    const effective = isFollowUp(question) && state && history?.length
+      ? `${history.filter((h) => h.role === 'question').at(-1)?.text ?? ''} ${question}`.trim()
+      : question;
+    const intent = resolveAsk(effective);
+    // 3220: with the local-model tier on, an unrecognised question (and any `confirmed` echo) takes the model path.
+    if (f.tier === 'local_model' && (confirmed !== undefined || intent.engine === 'none')) {
+      const m = await this.askModel(auth, f as Json & { tier: 'local_model' }, question, confirmed);
+      return { ...m, ...this.bundle(String(m.engine ?? 'model'), question, m, f, ctx, typeof m.text === 'string' ? m.text : null, m.pending === true) };
     }
+    const out = await this.execute(auth, intent);
+    const counts = {
+      kpis: (out.kpis as unknown[] | undefined)?.length ?? 0,
+      views: (out.views as unknown[] | undefined)?.length ?? 0,
+      groups: (out.groups as unknown[] | undefined)?.length ?? 0,
+      checks: (out.checks as unknown[] | undefined)?.length ?? 0,
+      count: (out.count as { total?: number } | undefined)?.total ?? null,
+    };
+    // One ask_query audit row per answered question (the daily-cap counter); the question text and
+    // resolved params are recorded only while audit_all is on.
+    await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: intent.engine, params: this.paramsOf(intent), question, ...counts } : { engine: intent.engine }, auth.user.id);
+    const narrative = this.renderDeterministic(intent.engine, out, f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en');
+    return {
+      engine: intent.engine, resolved: { engine: intent.engine, ...this.paramsOf(intent) },
+      confirm_query: f.confirm_query !== false, text: narrative, ...out,
+      ...this.bundle(intent.engine, question, out, f, ctx, narrative),
+    };
   }
 
-  /** Share an answer into a Connect thread the caller is in (8080): the answer's text plus its citations as labelled
-   * links, through the ordinary msg_reply door (participant checks, archived/muted refusals and E2E handling included).
-   * Needs the module on and allow_share_to_thread; the citations go as record links only when they name one — a plain
-   * app link stays text. */
-  async share(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(shareBody, raw);
-    const f = (await this.features()) as { enabled?: boolean; allow_share_to_thread?: boolean };
-    if (!f.enabled) throw new ProblemException(403, 'action_forbidden', { detail: 'Ask is off.' });
-    if (f.allow_share_to_thread === false) throw new ProblemException(403, 'action_forbidden', { detail: 'Sharing answers into threads is off.' });
-    const rows = await this.db.tx.$queryRaw<AskMessageDto[]>(
-      Prisma.sql`SELECT m.id, m.role, m.body, m.citations, m.created_at FROM ask_messages m
-                 JOIN ask_threads t ON t.id = m.thread_id
-                 WHERE m.id = ${b.message_id}::uuid AND m.thread_id = ${id}::uuid AND t.user_id = ${auth.user.id}::uuid AND m.role = 'answer'`);
-    if (rows.length === 0) throw problems.notFound();
-    const answer = rows[0]!;
-    const sources = (answer.citations ?? []).map((c) => `- ${c.label}: ${c.href}`).join('\n');
-    const body = sources ? `${answer.body}\n\n${sources}` : answer.body;
+  private paramsOf(intent: AskIntent): Json {
+    if (intent.engine === 'view') return { name: intent.name };
+    if (intent.engine === 'search') return { term: intent.term };
+    if (intent.engine === 'report') return { term: intent.term };
+    if (intent.engine === 'count') return { screen: intent.screen, conditions: intent.conditions as unknown as Json[] };
+    return {};
+  }
+
+  /** Stage B: the model path. `confirmed` echoes the generated query the caller approved and executes without a call. */
+  private async askModel(auth: AuthContext, f: Json & { tier: 'local_model' }, question: string, confirmed: GeneratedQuery | undefined): Promise<Json> {
+    let gen: GeneratedQuery;
+    if (confirmed) {
+      gen = confirmed;
+    } else {
+      // 3240: local_model via AI only -- provider/key/egress/DLP/governance/audit are AI's.
+      const ai = await this.ai(auth);
+      if (!ai) throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine is not available for the local-model tier.' });
+      const desc = (await this.filters.describe('sites')) as { items: { key: string; type: string; label_en: string }[] };
+      const fields = desc.items.filter((x) => !/^[fc]:/.test(x.key)).map((x) => ({ key: x.key, type: x.type, label_en: x.label_en }));
+      let reply;
+      try {
+        const payload = modelPayload(question, fields);
+        const r = await ai.runFeature('ask', `${String(payload.instruction)}\n${JSON.stringify({ question: payload.question, screens: payload.screens })}`);
+        reply = parseModelReply(r.text);
+      } catch {
+        throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine did not answer with a reliable query. Try again, or ask a simpler question.' });
+      }
+      if (reply.kind === 'none') {
+        await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: 'none', question } : { engine: 'none' }, auth.user.id);
+        return { engine: 'none', resolved: { engine: 'model' }, confirm_query: f.confirm_query !== false, hints: ['no_reliable_answer'] };
+      }
+      gen = reply.query;
+      if (f.confirm_query !== false) {
+        await this.filters.validate(gen.screen, gen.filter); // a query that fails validation is never offered
+        await this.syslog.write('info', 'ask_model_query', { phase: 'generated', question, generated: gen as unknown as Json }, auth.user.id);
+        await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: 'model', question } : { engine: 'model' }, auth.user.id);
+        return {
+          engine: 'model',
+          resolved: { engine: 'model', screen: gen.screen, note: gen.note ?? null },
+          confirm_query: true,
+          pending: true,
+          generated: { screen: gen.screen, filter: gen.filter, note: gen.note ?? null },
+        };
+      }
+    }
+    await this.filters.validate(gen.screen, gen.filter);
+    const out = await this.countSites(auth, gen.screen, JSON.stringify(gen.filter));
+    await this.syslog.write('info', 'ask_model_query', { phase: 'executed', question, generated: gen as unknown as Json, total: (out.count as { total: number }).total }, auth.user.id);
+    if (!confirmed) await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: 'model', question } : { engine: 'model' }, auth.user.id);
+    return { engine: 'model', resolved: { engine: 'model', screen: gen.screen, note: gen.note ?? null }, confirm_query: f.confirm_query !== false, ...out };
+  }
+
+  /** The Sites count for a filter tree (JSON text or null), evaluated as the caller: shared by the deterministic count and the model path. */
+  private async countSites(_auth: AuthContext, screen: 'sites', filter: string | null): Promise<Json> {
+    await this.access.requireRegions('sites', 'view');
+    const { where, joins } = await this.filters.compile('sites', filter ? { filter } : {});
+    const regs = await this.access.regions('sites', 'view');
+    const scope = regs === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regs}::int[])`;
+    const cond = where ?? Prisma.sql`true`;
+    const rows = await this.db.tx.$queryRaw<{ total: number; id: string; code: string; name: string }[]>(Prisma.sql`
+      SELECT count(*) OVER ()::int AS total, s.id::text AS id, s.site_code AS code, s.name AS name
+      FROM sites s ${joins} WHERE s.is_active ${scope} AND ${cond}
+      ORDER BY s.site_code LIMIT 6`);
+    const total = rows[0]?.total ?? 0;
+    const sample = rows.slice(0, 5).map((r) => ({ title: `${r.code} - ${r.name}`, href: `/sites/${r.id}` }));
+    return { count: { screen, total, sample }, links: [{ key: 'sites', href: '/sites' }] };
+  }
+
+  /** The deterministic on-demand checks: the dashboard alerts strip already computes them for the caller's scope; Ask only re-shapes the result. */
+  private async checkFlags(): Promise<Json> {
+    const s = await this.alertsStrip.strip();
+    const checks: Json[] = [];
+    for (const e of s.expiries)
+      checks.push({ kind: 'expiry', register_key: e.register_key, name_en: e.name_en, name_ar: e.name_ar, expired: e.expired, soon: e.soon, lead_days: e.lead_days, href: `/registers/${e.register_key}` });
+    if (s.failed_jobs && s.failed_jobs.count > 0)
+      checks.push({ kind: 'failed_jobs', count: s.failed_jobs.count, names: s.failed_jobs.names, href: '/admin/logs/job-runs' });
+    if (s.link_health && s.link_health.orphan_rows > 0)
+      checks.push({ kind: 'link_health', count: s.link_health.orphan_rows, href: '/admin/logs/integrity' });
+    if (s.team_certs && (s.team_certs.expired > 0 || s.team_certs.soon > 0))
+      checks.push({ kind: 'team_certs', expired: s.team_certs.expired, soon: s.team_certs.soon, lead_days: s.team_certs.lead_days, href: '/companies' });
+    return checks.length ? { checks } : { checks: [], hints: ['checks_clear'] };
+  }
+
+  private async execute(auth: AuthContext, intent: AskIntent): Promise<Json> {
+    if (intent.engine === 'count') {
+      // Status and counts (the plan's item 1): the phrasing becomes a filter tree of the Sites list, compiled by the
+      // existing catalogue machinery (whitelist fields, bound values) and evaluated for the caller, as dash_sites does:
+      // the tree only narrows the caller's own scoped list. The Site Register right is needed, as for the list itself.
+      const tree = intent.conditions.length ? { op: 'and', items: intent.conditions } : null;
+      return this.countSites(auth, intent.screen, tree ? JSON.stringify(tree) : null);
+    }
+    if (intent.engine === 'check') return this.checkFlags();
+    if (intent.engine === 'digest') {
+      // 0.15.3230 (stage C): the scheduled alert-rules results of the last 7 days, the caller's own notifications only,
+      // plus the current flags from the anomaly engine's own output. Fixed phrasing renders the rows; never a model.
+      const digest = await this.run<Json>(Prisma.sql`SELECT ask_alert_digest(7) AS r`);
+      const flags = await this.checkFlags();
+      return { digest, ...flags };
+    }
+    if (intent.engine === 'kpi') {
+      const d = (await this.extras.get(auth, {} as Query)) as { kpis?: KpiLine[] };
+      const kpis = (d.kpis ?? []).map((k) => ({ code: k.code, unit: k.unit, value: k.value, colour: k.colour }));
+      return { kpis, links: [{ key: 'dashboard', href: '/dashboard' }] };
+    }
+    if (intent.engine === 'view') {
+      const list = await this.views.list(auth, {} as Query);
+      const needle = intent.name.toLowerCase();
+      const views: ViewLine[] = (list.items as unknown as (ViewLine & { name?: string })[])
+        .filter((v) => String(v.name ?? '').toLowerCase().includes(needle))
+        .slice(0, 5)
+        .map((v) => ({ id: v.id, name: String(v.name ?? ''), screen_key: v.screen_key }));
+      return { views };
+    }
+    if (intent.engine === 'search') {
+      const r = await this.search.search(auth, { q: intent.term } as Query);
+      const groups: GroupLine[] = r.groups.map((g) => ({ type: String(g.type), total: g.total, items: g.items.slice(0, 3).map((h) => ({ title: h.title, subtitle: h.subtitle, href: h.href })) }));
+      return { groups };
+    }
+    if (intent.engine === 'report') {
+      if (intent.term) {
+        const r = await this.search.search(auth, { q: intent.term } as Query);
+        const site = r.groups.find((g) => String(g.type) === 'site')?.items[0];
+        if (site) return { report: { term: intent.term, href: site.href, matched: site.title } };
+      }
+      return { report: { term: intent.term, href: '/templates', matched: null } };
+    }
+    return { hints: ['kpi', 'count', 'check', 'view', 'search', 'report', 'digest'] };
+  }
+
+  /**
+   * The one Ask answer path for surfaces (Connect Ask panel, `/ai/ask`, "Ask about this record"):
+   * deterministic intents answer from the existing engines as the caller; free-form and anchored
+   * questions consume the AI system through the one AiInterface (guarded: while AI is absent or
+   * off, the answer is a plain no-records/no-model sentence, never a hang). Citations name only
+   * records actually read and are verified server-side; they link to the real record screens.
+   */
+  async answerQuestion(
+    auth: AuthContext,
+    input: {
+      question: string;
+      records?: { kind: string; id: string }[];
+      context?: AskContext | null;
+      history?: AskTurn[];
+    },
+    knownFeatures?: Json,
+  ): Promise<{ id: string; text: string; sources: AskSource[]; citations: { href: string; label: string }[]; engine: string; caps: { max_question_chars: number; daily_questions_per_user: number }; bundle: Json }> {
+    const f = knownFeatures ?? (await this.open());
+    const question = input.question.trim();
+    this.checkQuestionCap(f, question);
+    if (!knownFeatures) await this.checkDailyCap(f);
+    const caps = {
+      max_question_chars: Math.min(ASK_MAX_QUESTION_CHARS, Number(f.max_question_chars ?? ASK_MAX_QUESTION_CHARS)),
+      daily_questions_per_user: Number(f.daily_questions_per_user ?? 100),
+    };
+    const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en';
+    const audit = async (engine: string, sources: number) => {
+      await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine, question, sources } : { engine }, auth.user.id);
+    };
+    const intent = resolveAsk(question);
+    if (!input.records?.length && intent.engine !== 'none') {
+      const out = await this.execute(auth, intent);
+      const links = ((out.links as { href: string }[] | undefined) ?? []).map((l) => ({ entity: 'screen', id: l.href, display: l.href, href: l.href }));
+      const sample = ((out.count as { sample?: { title: string; href: string }[] } | undefined)?.sample ?? []).map((s) => ({ entity: 'site', id: s.href, display: s.title, href: s.href }));
+      const sources = [...sample, ...links];
+      const text = this.renderDeterministic(intent.engine, out, lang);
+      await audit(intent.engine, sources.length);
+      return { id: `ask-${intent.engine}`, text, sources, citations: citationsOf(sources), engine: intent.engine, caps, bundle: this.bundle(intent.engine, question, out, f, input.context ?? null, text) };
+    }
+    const ai = await this.ai(auth);
+    if (!ai) {
+      const text = lang === 'ar'
+        ? 'لا توجد إجابة موثقة: محرك الذكاء الاصطناعي غير متاح حالياً، ولم تُقرأ سجلات لهذا السؤال.'
+        : 'No sourced answer: the AI engine is not available, and no records were read for this question.';
+      await audit('none', 0);
+      return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps, bundle: this.bundle('none', question, {}, f, input.context ?? null, text) };
+    }
+    const cfg = await ai.askSettings();
+    if (!cfg.allow_unanchored && !input.records?.length) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Ask is set to anchored questions only.' });
+    }
+    const anchors = cfg.scope_kinds.length ? (input.records ?? []).filter((r) => cfg.scope_kinds.includes(r.kind)) : input.records;
+    const read = await ai.readRecords(anchors, question, cfg.max_records > 0 ? cfg.max_records : undefined);
+    const sources = sourcesOf(read.records);
+    if (read.records.length === 0) {
+      const text = lang === 'ar'
+        ? 'لم تُقرأ سجلات مطابقة لهذا السؤال ضمن صلاحياتك، فلا توجد إجابة موثقة.'
+        : 'No matching records were read within your permissions, so there is no sourced answer.';
+      await audit('ai', 0);
+      return { id: 'ask-none', text, sources: [], citations: [], engine: 'ai', caps, bundle: this.bundle('ai', question, {}, f, input.context ?? null, text) };
+    }
+    const lines = [
+      'You answer a question inside a project management system. Answer from the records below only; when they do not hold the answer, say so plainly. Do not invent facts.',
+    ];
+    // Citations + language: ask.features is the single source (3240); ai.config.ask is tuning only.
+    const requireCitations = f.require_citations !== false;
+    if (requireCitations) lines.push('Cite every record you use exactly as [kind:id]; citations that do not name a record below are removed.');
+    if (f.answer_language === 'ar' || lang === 'ar') lines.push('Answer in Arabic.');
+    if (f.answer_language === 'en') lines.push('Answer in English.');
+    const ext = normalizeExtensions(f.extensions);
+    const glossary = ext.glossary.enabled ? glossaryMatches(ext, question) : [];
+    for (const g of glossary) lines.push(`Glossary: ${g.term} = ${g.ar} (${g.en}).`);
+    if (cfg.system_prompt_extra.trim()) lines.push(cfg.system_prompt_extra.trim());
+    for (const r of read.records) {
+      lines.push(`Record ${r.kind} "${redactSensitive(r.display)}" (id ${r.id}):`);
+      for (const field of r.fields) lines.push(`- ${field.code}: ${redactSensitive(String(field.value ?? ''))}`);
+    }
+    if (input.context?.surface || input.context?.screen) {
+      lines.push(`Surface context (visible to the user, grants nothing): ${input.context.surface ?? ''} ${input.context.screen ?? ''}`.trim());
+    }
+    for (const turn of (input.history ?? []).slice(-10)) {
+      lines.push(`${turn.role === 'question' ? 'Earlier question' : 'Earlier answer'}: ${redactSensitive(turn.text.slice(0, 2000))}`);
+    }
+    lines.push(`Question: ${redactSensitive(question)}`);
+    const reply = await ai.runFeature('ask', lines.join('\n'));
+    // Server citation verification is unconditional (8308): a citation naming a record that was
+    // not read is stripped whatever require_citations says, and only cited records are returned
+    // as sources/citations. require_citations only decides whether the prompt demands citations.
+    const v = verifyCitations(reply.text, sources);
+    const citedSources = sources.filter((s) => v.cited.includes(`${s.entity}:${s.id}`));
+    await audit('ai', citedSources.length);
+    const text = v.text.slice(0, cfg.max_answer_chars);
+    return { id: reply.id, text, sources: citedSources, citations: citationsOf(citedSources), engine: 'ai', caps, bundle: this.bundle('ai', question, {}, f, input.context ?? null, text) };
+  }
+
+  private renderDeterministic(engine: string, out: Json, lang: 'ar' | 'en'): string {
+    const ar = lang === 'ar';
+    if (engine === 'count') {
+      const c = out.count as { total?: number; sample?: { title: string }[] } | undefined;
+      const names = (c?.sample ?? []).map((s) => `- ${s.title}`).join('\n');
+      return `${ar ? `عدد المواقع المطابقة: ${c?.total ?? 0}.` : `Matching sites: ${c?.total ?? 0}.`}${names ? `\n${names}` : ''}`;
+    }
+    if (engine === 'kpi') {
+      const kpis = (out.kpis as { code: string; value: number | null; unit: string }[] | undefined) ?? [];
+      return kpis.length ? kpis.map((k) => `- ${k.code}: ${k.value ?? '—'} ${k.unit}`).join('\n') : (ar ? 'لا مؤشرات متاحة.' : 'No indicators available.');
+    }
+    if (engine === 'check' || engine === 'digest') {
+      const checks = (out.checks as Json[] | undefined) ?? [];
+      const digest = out.digest as { total?: number; items?: { title: string; fires: number }[] } | undefined;
+      const lines: string[] = [];
+      if (digest) lines.push(ar ? `تنبيهات آخر ٧ أيام: ${digest.total ?? 0}.` : `Alerts in the last 7 days: ${digest.total ?? 0}.`);
+      for (const i of digest?.items ?? []) lines.push(`- ${i.title}: ${i.fires}`);
+      if (checks.length === 0 && !digest) lines.push(ar ? 'لا مشاكل ظاهرة ضمن صلاحياتك.' : 'Nothing looks wrong within your permissions.');
+      for (const c of checks) lines.push(`- ${String(c.kind ?? 'check')}: ${String(c.name_en ?? c.name_ar ?? '')}`);
+      return lines.join('\n');
+    }
+    if (engine === 'view') {
+      const views = (out.views as { name: string }[] | undefined) ?? [];
+      return views.length ? views.map((v) => `- ${v.name}`).join('\n') : (ar ? 'لا عروض محفوظة مطابقة.' : 'No matching saved views.');
+    }
+    if (engine === 'search') {
+      const groups = (out.groups as { type: string; total: number; items: { title: string; href: string }[] }[] | undefined) ?? [];
+      const lines = groups.flatMap((g) => g.items.map((i) => `- ${i.title}: ${i.href}`));
+      return lines.length ? lines.join('\n') : (ar ? 'لا نتائج مطابقة ضمن صلاحياتك.' : 'No matching results within your permissions.');
+    }
+    if (engine === 'report') {
+      const r = out.report as { matched?: string | null; href?: string } | undefined;
+      return r?.matched ? `${r.matched}: ${r.href ?? ''}` : (ar ? 'افتح قوالب التقارير لاختيار تقرير.' : 'Open the report templates to choose a report.');
+    }
+    return ar ? 'لا توجد إجابة موثقة لهذا السؤال.' : 'No sourced answer for this question.';
+  }
+
+  /** The extensions in force, or a plain refusal while the named extension is off. */
+  private extensionGate(f: Json, key: keyof AskExtensions): AskExtensions {
+    const ext = normalizeExtensions(f.extensions);
+    if (!ext[key].enabled) throw new ProblemException(403, 'action_forbidden', { detail: `The Ask ${key} extension is off. An administrator can turn it on in Settings > Ask.` });
+    return ext;
+  }
+
+  /**
+   * Ask extensions (3240, each off by default): multi_step / research (plan, optionally executed
+   * step by step through the one answer path), compare, report_from_chat, convert (proposal only),
+   * glossary, save_share (persisted through the 3240 door; share token hashed at rest).
+   */
+  async extension(auth: AuthContext, raw: unknown): Promise<Json> {
+    const f = await this.open();
+    const b = parse(z.object({
+      action: z.enum(['multi_step', 'research', 'compare', 'report_from_chat', 'convert', 'glossary', 'save_share', 'writing', 'feedback']),
+      question: z.string().trim().min(2).max(ASK_MAX_QUESTION_CHARS).optional(),
+      answer: z.string().max(50000).optional(),
+      title: z.string().trim().max(200).optional(),
+      execute: z.boolean().optional(),
+      format: z.enum(['markdown', 'text']).optional(),
+      target: z.enum(['task', 'issue', 'decision']).optional(),
+      share: z.boolean().optional(),
+      // 11986 additions
+      op: z.enum(['save', 'list', 'open', 'share', 'revoke', 'bookmark', 'export', 'import']).optional(),
+      chat_id: z.string().uuid().optional(),
+      bookmarked: z.boolean().optional(),
+      grantee_user_ids: z.array(z.string().uuid()).max(50).optional(),
+      grantee_group_ids: z.array(z.string().uuid()).max(50).optional(),
+      resume_from: z.number().int().min(0).max(10).optional(),
+      confirm_write: z.boolean().optional(),
+      owner_id: z.string().uuid().optional(),
+      due_days: z.number().int().min(0).max(365).optional(),
+      conversation_id: z.string().max(120).optional(),
+      existing_titles: z.array(z.string().max(200)).max(100).optional(),
+      import_text: z.string().max(100000).optional(),
+      mode: z.enum(['draft', 'rewrite', 'summarize', 'translate']).optional(),
+      text: z.string().max(100000).optional(),
+      tone: z.string().max(60).optional(),
+      target_language: z.enum(['ar', 'en']).optional(),
+      rating: z.enum(['up', 'down']).optional(),
+      feedback_reason: z.string().max(500).optional(),
+      request_id: z.string().max(120).optional(),
+      items: z.array(z.object({
+        label: z.string().min(1).max(120),
+        fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
+        entity: z.string().max(60).optional(), id: z.string().max(64).optional(), href: z.string().max(500).optional(),
+        sources: z.array(z.object({ entity: z.string().max(60), id: z.string().max(64), display: z.string().max(300), href: z.string().max(500).optional() }).strict()).max(20).optional(),
+      }).strict()).max(10).optional(),
+      sources: z.array(z.object({ entity: z.string().max(60), id: z.string().max(64), display: z.string().max(300), href: z.string().max(500).optional() }).strict()).max(50).optional(),
+    }).strict(), raw);
+    const ext = b.action === 'feedback'
+      ? normalizeExtensions(f.extensions)
+      : this.extensionGate(f, b.action);
+    if (b.action === 'feedback' && !normalizeExperience(f.experience).feedback) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Ask feedback is off in settings.' });
+    }
+    const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(b.question ?? '')) ? 'ar' : 'en';
+    const needQuestion = () => {
+      if (!b.question) throw new ProblemException(422, 'validation_failed', { detail: 'A question is required for this extension.' });
+      this.checkQuestionCap(f, b.question);
+      return b.question;
+    };
+    let out: Json;
+    if (b.action === 'feedback') {
+      if (!b.rating) throw new ProblemException(422, 'validation_failed', { detail: 'A rating is required.' });
+      await this.syslog.write('info', 'ask_feedback', {
+        rating: b.rating, reason: b.feedback_reason ?? null, request_id: b.request_id ?? null,
+      }, auth.user.id);
+      out = { action: b.action, recorded: true };
+    } else if (b.action === 'writing') {
+      // Writing (AI-13): always a draft for human review, through the one
+      // AiInterface (draft_text/summarize); never sent, published or saved
+      // over an original by Ask. Unavailable AI is said plainly, with the
+      // original text returned unchanged as the draft.
+      const mode = b.mode ?? 'draft';
+      if (!ext.writing.modes.includes(mode)) {
+        throw new ProblemException(422, 'validation_failed', { detail: `Writing mode ${mode} is not enabled.` });
+      }
+      const source = (b.text ?? b.answer ?? '').slice(0, ext.writing.max_chars);
+      const instruction = b.question?.trim() ?? '';
+      if (mode !== 'draft' && !source) throw new ProblemException(422, 'validation_failed', { detail: 'Text is required for this writing mode.' });
+      if (mode === 'draft' && !instruction) throw new ProblemException(422, 'validation_failed', { detail: 'An instruction is required to draft.' });
+      const ai = await this.ai(auth);
+      if (!ai) {
+        out = { action: b.action, mode, status: 'ai_unavailable', draft: source, is_draft: true };
+      } else {
+        const prompt = [
+          mode === 'draft' ? `Draft the following as a reviewable draft. Instruction: ${instruction}` : '',
+          mode === 'rewrite' ? `Rewrite the text${b.tone ? ` in a ${b.tone} tone` : ''}, keeping every fact, number, identifier and date unchanged.` : '',
+          mode === 'summarize' ? 'Summarize the text, keeping decisions, tasks, dates and numbers; invent nothing.' : '',
+          mode === 'translate' ? `Translate the text to ${b.target_language === 'ar' ? 'Arabic' : 'English'}, keeping numbers, identifiers, dates and names unchanged.` : '',
+          source ? `Text:\n${redactSensitive(source)}` : '',
+        ].filter(Boolean).join('\n');
+        const r = await ai.runFeature(mode === 'summarize' ? 'summarize' : 'writing', prompt);
+        out = { action: b.action, mode, status: 'draft', draft: r.text, is_draft: true, id: r.id };
+      }
+    } else if (b.action === 'glossary') {
+      if (b.op === 'export') out = { action: b.action, op: 'export', glossary: glossaryExport(ext) as unknown as Json };
+      else if (b.op === 'import') out = { action: b.action, op: 'import', terms: parseGlossaryImport(b.import_text ?? '') as unknown as Json[], note: 'Save these as glossary.custom_terms in Settings > Ask (versioned); import alone changes nothing.' };
+      else out = { action: b.action, version: ext.glossary.version, matches: glossaryMatches(ext, needQuestion()) as unknown as Json[] };
+    } else if (b.action === 'compare') {
+      const items = b.items ?? [];
+      if (items.length < 2 || items.length > ext.compare.max_items)
+        throw new ProblemException(422, 'validation_failed', { detail: `Compare needs 2 to ${ext.compare.max_items} items.` });
+      out = { action: b.action, ...(compareItems(items, ext.compare.delta_threshold_pct) as unknown as Json) };
+      if (b.op === 'export') {
+        if (!ext.compare.allow_export) throw new ProblemException(403, 'action_forbidden', { detail: 'Ask compare export is off in settings.' });
+        out.export_markdown = compareExport(items, ext.compare.delta_threshold_pct);
+      }
+    } else if (b.action === 'report_from_chat') {
+      const format = b.format ?? 'markdown';
+      if (!ext.report_from_chat.formats.includes(format))
+        throw new ProblemException(422, 'validation_failed', { detail: `Report format ${format} is not enabled.` });
+      out = { action: b.action, format, report: reportFromChat({ title: b.title, question: needQuestion(), answer: b.answer ?? '', sources: b.sources, format }) };
+    } else if (b.action === 'convert') {
+      const target = b.target ?? 'task';
+      if (!ext.convert.targets.includes(target))
+        throw new ProblemException(422, 'validation_failed', { detail: `Convert target ${target} is not enabled.` });
+      const proposal = convertProposal({
+        target, question: needQuestion(), answer: b.answer ?? '', sources: b.sources,
+        owner_id: b.owner_id, due_days: b.due_days ?? ext.convert.default_due_days,
+        conversation_id: b.conversation_id,
+        existing_titles: ext.convert.duplicate_check ? b.existing_titles : undefined,
+      });
+      // Wiring (11986): no duplicate path. When the owning proposal/decision door is merged
+      // (message_task_proposals / decision register), a confirmed convert hands the proposal to
+      // it; until then the draft is returned plainly with wiring status, never silently dropped.
+      let wiring: Json = { status: 'proposal_only', door: null };
+      if (b.confirm_write) {
+        const rows = await this.db.tx.$queryRaw<{ task_door: boolean; decision_door: boolean }[]>(Prisma.sql`
+          SELECT to_regprocedure('public.message_task_proposal_create(jsonb)') IS NOT NULL AS task_door,
+                 to_regprocedure('public.decision_register_create(jsonb)') IS NOT NULL AS decision_door`);
+        const door = target === 'decision' ? rows[0]?.decision_door : rows[0]?.task_door;
+        if (door) {
+          const fn = target === 'decision' ? 'decision_register_create' : 'message_task_proposal_create';
+          const created = await this.db.tx.$queryRaw<{ id: string }[]>(
+            Prisma.sql`SELECT public.${Prisma.raw(fn)}(${JSON.stringify(proposal)}::jsonb) AS id`);
+          wiring = { status: 'handed_to_owner_door', door: fn, id: created[0]?.id ?? null };
+        } else {
+          wiring = { status: 'owner_door_not_merged', door: target === 'decision' ? 'decision_register_create' : 'message_task_proposal_create' };
+        }
+      }
+      out = { action: b.action, proposal: proposal as unknown as Json, wiring };
+    } else if (b.action === 'save_share') {
+      const op = b.op ?? 'save';
+      if (op === 'list') {
+        out = { action: b.action, op, chats: await this.run<Json>(Prisma.sql`SELECT ask_list_saved_chats() AS r`) };
+      } else if (op === 'open') {
+        if (!b.chat_id) throw new ProblemException(422, 'validation_failed', { detail: 'chat_id is required.' });
+        const chat = await this.run<Json | null>(Prisma.sql`SELECT ask_open_saved_chat(${b.chat_id}::uuid) AS r`);
+        if (!chat) throw new ProblemException(404, 'not_found', { detail: 'This saved Ask chat does not exist, has expired, or is not shared with you.' });
+        out = { action: b.action, op, chat };
+      } else if (op === 'share') {
+        if (!ext.save_share.allow_share || !ext.save_share.allow_external_share) throw new ProblemException(403, 'action_forbidden', { detail: 'External Ask sharing is off.' });
+        if (!b.chat_id) throw new ProblemException(422, 'validation_failed', { detail: 'chat_id is required.' });
+        const users = b.grantee_user_ids ?? []; const groups = b.grantee_group_ids ?? [];
+        if (!users.length && !groups.length) throw new ProblemException(422, 'validation_failed', { detail: 'Name at least one user or group to share with.' });
+        if (users.length + groups.length > ext.save_share.max_shares_per_chat)
+          throw new ProblemException(422, 'validation_failed', { detail: `At most ${ext.save_share.max_shares_per_chat} shares per chat.` });
+        out = { action: b.action, op, share: await this.run<Json>(Prisma.sql`SELECT ask_share_saved_chat(${b.chat_id}::uuid, ${JSON.stringify(users)}::jsonb, ${JSON.stringify(groups)}::jsonb, ${ext.save_share.share_expiry_days}::integer) AS r`) };
+      } else if (op === 'revoke') {
+        if (!b.chat_id) throw new ProblemException(422, 'validation_failed', { detail: 'chat_id is required.' });
+        out = { action: b.action, op, revoked: await this.run<Json>(Prisma.sql`SELECT ask_revoke_saved_chat(${b.chat_id}::uuid) AS r`) };
+      } else if (op === 'bookmark') {
+        if (!b.chat_id) throw new ProblemException(422, 'validation_failed', { detail: 'chat_id is required.' });
+        out = { action: b.action, op, bookmark: await this.run<Json>(Prisma.sql`SELECT ask_bookmark_saved_chat(${b.chat_id}::uuid, ${b.bookmarked !== false}::boolean) AS r`) };
+      } else {
+        const question = needQuestion();
+        // Token share is the external share: both switches must be on (external OFF by default).
+        const share = b.share === true && ext.save_share.allow_share && ext.save_share.allow_external_share;
+        if (b.share === true && !share)
+          throw new ProblemException(403, 'action_forbidden', { detail: 'External (token) sharing is off. Share to named users/groups instead, or an administrator enables external share in Settings > Ask.' });
+        const token = share ? randomBytes(24).toString('base64url') : null;
+        const hash = token ? createHash('sha256').update(token).digest('hex') : null;
+        const saved = await this.run<Json>(Prisma.sql`SELECT ask_save_chat(${b.title ?? null}::text, ${question}::text, ${(b.answer ?? '')}::text, ${JSON.stringify(b.sources ?? [])}::jsonb, ${hash}::text, ${ext.save_share.retention_days}::integer) AS r`);
+        out = { action: b.action, op, saved, ...(token ? { share_token: token, share_path: `/ask/shared/${token}` } : {}) };
+      }
+    } else {
+      const question = needQuestion();
+      const isResearch = b.action === 'research';
+      const steps = isResearch
+        ? researchPlan(question, ext.research.max_subquestions, lang)
+        : multiStepPlan(question, ext.multi_step.max_steps);
+      const plan = isResearch
+        ? steps.map((q, index) => ({ index, question: q, kind: 'read' as const, requires_confirmation: false }))
+        : multiStepPlanDetailed(question, ext.multi_step.max_steps, ext.multi_step.require_confirm_before_write);
+      if (!b.execute) {
+        out = { action: b.action, steps, plan: plan as unknown as Json[], require_sources: isResearch ? ext.research.require_sources : undefined };
+      } else {
+        await this.checkDailyCap(f);
+        const from = Math.min(b.resume_from ?? 0, steps.length);
+        const pauseAfter = isResearch ? 0 : ext.multi_step.pause_after_steps;
+        const until = pauseAfter > 0 ? Math.min(steps.length, from + pauseAfter) : steps.length;
+        const results: Json[] = [];
+        const trace: Json[] = [];
+        for (let i = from; i < until; i++) {
+          const step = steps[i]!;
+          if (plan[i]?.requires_confirmation && !b.confirm_write) {
+            results.push({ step, status: 'awaiting_confirmation', kind: 'write', sources: [] });
+            trace.push({ index: i, step, status: 'awaiting_confirmation' });
+            continue;
+          }
+          const a = await this.answerQuestion(auth, { question: step }, f);
+          const unsourced = isResearch && ext.research.require_sources && a.sources.length === 0;
+          results.push({ step, engine: a.engine, text: a.text, sources: a.sources as unknown as Json[], ...(unsourced ? { unsourced: true } : {}), status: 'done' });
+          trace.push({ index: i, step, status: 'done', engine: a.engine, sources: a.sources.length });
+        }
+        const checkpoint = { next_index: until, total: steps.length, done: until >= steps.length, resume_from: until < steps.length ? until : null };
+        out = { action: b.action, steps, plan: plan as unknown as Json[], results, trace, checkpoint };
+        if (isResearch && checkpoint.done) {
+          out.dossier = researchDossier({
+            question, maxSources: ext.research.max_sources, allowExternal: ext.research.allow_external, lang,
+            results: results.map((r) => ({ step: String(r.step), text: String(r.text ?? ''), sources: (r.sources as never[]) ?? [], unsourced: r.unsourced === true })),
+          }) as unknown as Json;
+        }
+      }
+    }
+    await this.syslog.write('info', 'ask_extension', f.audit_all !== false ? { action: b.action, op: b.op ?? null, question: b.question ?? null } : { action: b.action }, auth.user.id);
+    return out;
+  }
+
+  /** A shared saved chat by its token (hash lookup; expired or unknown tokens read as not found). */
+  async sharedChat(token: string): Promise<Json> {
+    const f = await this.open();
+    const ext = this.extensionGate(f, 'save_share');
+    if (!ext.save_share.allow_share || !ext.save_share.allow_external_share) throw new ProblemException(403, 'action_forbidden', { detail: 'External Ask sharing is off.' });
+    const hash = createHash('sha256').update(token).digest('hex');
+    const row = await this.run<Json | null>(Prisma.sql`SELECT ask_shared_chat(${hash}::text) AS r`);
+    if (!row) throw new ProblemException(404, 'not_found', { detail: 'This shared Ask chat does not exist or has expired.' });
+    return row;
+  }
+
+  /**
+   * Connect Ask surface consumer path: answer a queued thread through the one Ask answer path and
+   * write it through the surface's answer door (`ask_answer_write`). A plain no-records answer is
+   * written too (empty citations), so a question never waits forever; while the Connect carrier is
+   * absent this reports written:false instead of failing.
+   */
+  async answerConnectThread(
+    auth: AuthContext,
+    body: { thread_id: string; question: string },
+  ): Promise<{ written: boolean; reason?: string; id?: string }> {
+    const threadId = z.string().uuid().parse(body.thread_id);
+    const question = z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS).parse(body.question);
+    // Multi-turn: the thread's own earlier turns (owner-scoped by the join)
+    // travel as history, so a follow-up keeps its context in Connect too.
+    const prior = await this.db.tx.$queryRaw<{ role: string; body: string }[]>(Prisma.sql`
+      SELECT m.role, m.body FROM ask_messages m
+      JOIN ask_threads t ON t.id = m.thread_id
+      WHERE m.thread_id = ${threadId}::uuid AND t.user_id = ${auth.user.id}::uuid
+      ORDER BY m.created_at DESC, m.id DESC LIMIT 11`);
+    const history: AskTurn[] = prior.reverse().slice(0, -1).map((m) => ({
+      role: m.role === 'question' ? 'question' as const : 'answer' as const,
+      text: m.body.slice(0, 8000),
+    }));
+    const answer = await this.answerQuestion(auth, {
+      question,
+      context: { surface: 'connect', screen: 'connect/ask' },
+      history,
+    });
+    const rows = await this.db.tx.$queryRaw<{ present: boolean }[]>(
+      Prisma.sql`SELECT to_regprocedure('public.ask_answer_write(uuid,text,jsonb)') IS NOT NULL AS present`);
+    if (!rows[0]?.present) return { written: false, reason: 'connect_ask_surface_not_merged' };
     try {
-      const r = await this.db.tx.$queryRaw<{ id: string }[]>(
-        Prisma.sql`SELECT msg_reply(${b.target_thread_id}::uuid, ${body}::text, NULL::uuid[], NULL::uuid[], NULL::jsonb) AS id`);
-      return { thread_id: b.target_thread_id, message_id: r[0]!.id };
+      const written = await this.db.tx.$queryRaw<{ id: string }[]>(
+        Prisma.sql`SELECT public.ask_answer_write(${threadId}::uuid, ${answer.text}::text, ${JSON.stringify(answer.citations)}::jsonb) AS id`);
+      return { written: true, id: written[0]!.id };
     } catch (e) {
-      throw mapDbError(e) ?? e;
+      const msg = e instanceof Error ? e.message : '';
+      if (/citation/i.test(msg) && answer.citations.length === 0) return { written: false, reason: 'no_citations' };
+      throw e;
     }
   }
 }

@@ -39,6 +39,7 @@ function PresencePicker() {
         <FormDialog open onClose={() => setOpen(false)} testid="presence-dialog" withReason={false} title={t('presence.title')} submitLabel={t('common.save')}
           busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={() => set.mutate({ status, message: message.trim() || null, until: duration ? new Date(Date.now() + Number(duration) * 60000).toISOString() : null }, { onSuccess: () => { setOpen(false); void presence.refetch(); } })}>
+          <div data-connect-surface className="space-y-3">
           <div className="grid grid-cols-2 gap-2" data-testid="presence-options">
             {(['available', 'busy', 'away', 'dnd'] as const).map((st) => (
               <label key={st} className="flex items-center gap-2 text-sm">
@@ -57,6 +58,7 @@ function PresencePicker() {
               <option value="240">{t('presence.duration_240')}</option>
               <option value="480">{t('presence.duration_480')}</option>
             </select></label>
+          </div>
         </FormDialog>
       )}
     </>
@@ -82,7 +84,7 @@ export function Connect() {
     { key: 'attendance', to: '/connect/attendance', icon: UserCheck, on: false },
   ] as const;
   return (
-    <div data-testid="page-connect">
+    <div data-testid="page-connect" data-connect-surface>
       <div className="mb-3 flex items-center gap-1 border-b border-line">
         <nav className="flex flex-1 flex-wrap gap-1" aria-label={t('connect.title')} data-testid="connect-tabs">
           {tabs.filter((x) => x.on).map((x) => (

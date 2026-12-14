@@ -30,17 +30,32 @@ import type { UserRef } from '../users/users.repo';
 export const CHAT_MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_ATTACHMENTS = 10;
 
-// M1 (8056): record chips of a message - a site, a register, or one record of a register.
+/** The documents sniffer knows no plain-text type, but chat allows txt/csv: a file with no NUL bytes that decodes as UTF-8 is text. */
+function sniffMessageFile(buffer: Buffer, fileName: string): ReturnType<typeof sniff> {
+  const sn = sniff(buffer, fileName);
+  if (sn.ok || sn.reason !== 'unknown_type') return sn;
+  if (buffer.subarray(0, 64 * 1024).includes(0)) return sn;
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    return { ok: true, ext: 'txt', mime: 'text/plain', image: false, video: false };
+  } catch {
+    return sn;
+  }
+}
+
+// Record links ride the message as snapshot chips: the label is the sender's own text, stored as sent; the live keys are optional.
 const linkSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('site'), site_id: z.guid() }).strict(),
-  z.object({ kind: z.literal('register'), register_key: z.string().trim().min(1).max(40) }).strict(),
-  z.object({ kind: z.literal('record'), register_key: z.string().trim().min(1).max(40), entity_id: z.string().trim().min(1).max(120) }).strict(),
+  z.object({ kind: z.literal('site'), label: z.string().trim().min(1).max(120), site_id: z.guid().optional() }).strict(),
+  z.object({ kind: z.literal('register'), label: z.string().trim().min(1).max(120), register_key: z.string().trim().min(1).max(40).optional() }).strict(),
+  z.object({ kind: z.literal('record'), label: z.string().trim().min(1).max(120), register_key: z.string().trim().min(1).max(40), entity_id: z.string().trim().min(1).max(120) }).strict(),
 ]);
 const extrasSchema = {
   mention_user_ids: z.array(z.guid()).max(20).optional(),
   attachment_ids: z.array(z.guid()).max(MAX_ATTACHMENTS).optional(),
   links: z.array(linkSchema).max(10).optional(),
 };
+const proposeTaskSchema = z.object({ title: z.string().trim().min(1).max(200).optional() }).strict();
+const linkTaskSchema = z.object({ task_id: z.guid() }).strict();
 const startSchema = z.object({
   to_user_id: z.guid(),
   subject: z.string().trim().min(1).max(200),
@@ -49,8 +64,6 @@ const startSchema = z.object({
 }).strict();
 const replySchema = z.object({ body: z.string().trim().min(1).max(5000), ...extrasSchema }).strict();
 const editSchema = z.object({ body: z.string().trim().min(1).max(5000) }).strict();
-const proposeTaskSchema = z.object({ title: z.string().trim().min(1).max(200).optional() }).strict();
-const linkTaskSchema = z.object({ task_id: z.guid() }).strict();
 const forwardSchema = z.object({ to_user_id: z.guid() }).strict();
 const channelStartSchema = z.object({
   member_ids: z.array(z.guid()).min(2).max(500),
@@ -228,11 +241,6 @@ export interface MessageThreadDto {
   my_draft: MessageDraftDto | null;
   is_external: boolean;
 }
-
-export interface MessageTaskProposalDto {
-  id: string; thread_id: string; message_id: string; title: string; status: 'pending' | 'linked' | 'withdrawn';
-  task_id: string | null; proposed_by: string; linked_by: string | null; linked_at: Date | null; created_at: Date;
-}
 export interface MessageThreadSummaryDto {
   id: string;
   kind: 'direct' | 'channel';
@@ -284,6 +292,12 @@ interface SummaryRow {
 }
 
 @Injectable()
+
+export interface MessageTaskProposalDto {
+  id: string; thread_id: string; message_id: string; title: string; status: 'pending' | 'linked' | 'withdrawn';
+  task_id: string | null; proposed_by: string; linked_by: string | null; linked_at: Date | null; created_at: Date;
+}
+
 export class MessagesService {
   constructor(
     private readonly db: DbService,
@@ -316,12 +330,25 @@ export class MessagesService {
 
   async list(auth: AuthContext, q: Query): Promise<{ items: MessageThreadSummaryDto[]; page: { limit: number; next_cursor: string | null }; unread_total: number }> {
     const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 3) ?? decodeCursor(oneParam(q, 'cursor'), 2);
+    const rawCursor = oneParam(q, 'cursor');
+    // decodeCursor throws on an arity mismatch (it never returns null for a present cursor), so try the
+    // pinned 3-part shape first and fall back to the plain 2-part shape; a cursor of neither shape
+    // throws the 400 from the second decode.
+    let cursor: string[] | null = null;
+    if (rawCursor) {
+      try { cursor = decodeCursor(rawCursor, 3); } catch { cursor = decodeCursor(rawCursor, 2); }
+    }
     const unreadOnly = boolParam(q, 'unread') === true;
     const me = auth.user.id;
     const unreadSql = Prisma.sql`EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = t.id AND m.author_id <> ${me}::uuid
       AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at))`;
-    if (cursor && !uuidSchema.safeParse(cursor[1]).success) throw problems.badRequest('The cursor is not valid.');
+    if (cursor) {
+      // The id is the last part in both shapes (2-part: [ts, id]; pinned 3-part: [flag, ts, id]).
+      const ts = cursor[cursor.length - 2]!;
+      const id = cursor[cursor.length - 1]!;
+      const flagOk = cursor.length === 2 || cursor[0] === '0' || cursor[0] === '1';
+      if (!flagOk || !TS_TEXT_RE.test(ts) || !uuidSchema.safeParse(id).success) throw problems.badRequest('The cursor is not valid.');
+    }
     const pinsOpen = await this.pinsOpen();
     // 8077: the caller's own drafts mark their rows (one LEFT JOIN; the door's RLS already scopes the rows to the caller).
     const draftsOpen = await this.draftsOpen();
@@ -329,7 +356,7 @@ export class MessagesService {
     const page = cursor
       ? pinsOpen && cursor.length === 3
         ? Prisma.sql`AND ((pr.pinned_at IS NOT NULL)::int, t.last_message_at, t.id) < (${cursor[0] as string}::int, ${cursor[1] as string}::timestamptz, ${cursor[2] as string}::uuid)`
-        : Prisma.sql`AND (t.last_message_at, t.id) < (${cursor[pinsOpen ? 1 : 0] as string}::timestamptz, ${cursor[pinsOpen ? 2 : 1] as string}::uuid)`
+        : Prisma.sql`AND (t.last_message_at, t.id) < (${cursor[cursor.length - 2] as string}::timestamptz, ${cursor[cursor.length - 1] as string}::uuid)`
       : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<SummaryRow[]>(Prisma.sql`
       SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, t.is_external,
@@ -533,6 +560,16 @@ export class MessagesService {
   async get(auth: AuthContext, id: string): Promise<MessageThreadDto> {
     const t = await this.thread(auth, id);
     if (!t) throw problems.notFound();
+    // Opening the thread marks it read, but only while open messaging is on: with the module off a read is
+    // read-only (0011 semantics) and the explicit POST .../read is what moves the stamp.
+    const open = await this.db.tx.$queryRaw<{ open: boolean }[]>`SELECT public.messaging_open() AS open`;
+    if (open[0]?.open === true) {
+      try {
+        await this.db.tx.$executeRaw`SELECT msg_mark_read(${id}::uuid)`;
+      } catch (e) {
+        throw mapDbError(e) ?? e;
+      }
+    }
     return t;
   }
 
@@ -671,7 +708,7 @@ export class MessagesService {
   async upload(auth: AuthContext, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
     const voice = sniffVoice(file.buffer);
-    const sn = voice ? { ok: true as const, ext: voice.ext, mime: voice.mime } : sniff(file.buffer, file.originalname);
+    const sn = voice ? { ok: true as const, ext: voice.ext, mime: voice.mime } : sniffMessageFile(file.buffer, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason } });
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
     const key = newObjectKey('docs');
@@ -1449,8 +1486,14 @@ export class MessagesService {
   }
 
   /** GET /messages/search?q=: comms search over the messages of my threads (RLS keeps it to them). */
+  // The settings screens are admin-only (the mail-kinds screen of Q441 sets the pattern).
+  private async requireSystemAdmin(): Promise<void> {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin opens the messaging settings.' });
+  }
+
   /** Settings > Messaging (8056). */
   async settingsState(): Promise<Record<string, unknown>> {
+    await this.requireSystemAdmin();
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_features_state() AS r`;
       return rows[0]!.r;
@@ -1474,6 +1517,7 @@ export class MessagesService {
 
   /** Settings > Connect > Channels (2110): the whole channels shape with version, for admins. */
   async channelsSettingsState(): Promise<Record<string, unknown>> {
+    await this.requireSystemAdmin();
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT channels_features_state() AS r`;
       return rows[0]!.r;
@@ -1516,7 +1560,7 @@ export class MessagesService {
     if (file.buffer.length > Math.min(CHAT_MAX_FILE_BYTES, maxMb * 1048576)) {
       throw new ProblemException(413, 'file_too_large', { detail: `A chat file may be ${maxMb} MB at most.`, extra: { max_size_mb: maxMb } });
     }
-    const sn = sniff(file.buffer, file.originalname);
+    const sn = sniffMessageFile(file.buffer, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
     if (fx.enabled === true && Array.isArray(fx.allowed_attachment_types) && !fx.allowed_attachment_types.includes(sn.ext)) {
       throw new ProblemException(422, 'file_rejected', { detail: 'Files of this type are not allowed in messages.', extra: { reason: 'type_not_allowed' }, errors: [{ path: '/file', code: 'type_not_allowed', message: 'Files of this type are not allowed in messages.' }] });
@@ -1605,4 +1649,4 @@ export class MessagesService {
     return rows[0]!.r ?? [];
   }
 }
-
+}
