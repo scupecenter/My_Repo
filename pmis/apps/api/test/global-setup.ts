@@ -313,6 +313,18 @@ async function setupInner(): Promise<() => Promise<void>> {
   const hmmDb = await buildDatabase(adminUrl, hmm, appPassword);
   process.env.TEST_DATABASE_URL_HMM = hmmDb.appUrl;
   process.env.TEST_SUPER_URL_HMM = hmmDb.superUrl;
+  // The portfolio database (migration 2640, N-133): the suite rolls every site of its database into the one seeded project and
+  // checks that a region-restricted caller sees only the sites and region rows of their own regions, so it shares no database.
+  const pf = `${dbName}_pf`;
+  const pfDb = await buildDatabase(adminUrl, pf, appPassword);
+  process.env.TEST_DATABASE_URL_PF = pfDb.appUrl;
+  process.env.TEST_SUPER_URL_PF = pfDb.superUrl;
+  // The portfolios database (migration 9343, P-03): the suite rolls every site of its database one layer up into portfolios
+  // and moves projects between portfolios, so it shares no database.
+  const pf2 = `${dbName}_pf2`;
+  const pf2Db = await buildDatabase(adminUrl, pf2, appPassword);
+  process.env.TEST_DATABASE_URL_PF2 = pf2Db.appUrl;
+  process.env.TEST_SUPER_URL_PF2 = pf2Db.superUrl;
   // The shared calendar engine database (migration 3150, ENG-28): the suite switches the setting calendar.engine and adds a holiday to the default calendar,
   // which every other suite reads, so it shares no database.
   const cale = `${dbName}_cale`;
@@ -434,6 +446,18 @@ async function setupInner(): Promise<() => Promise<void>> {
   const aifDb = await buildDatabase(adminUrl, aif, appPassword);
   process.env.TEST_DATABASE_URL_AIF = aifDb.appUrl;
   process.env.TEST_SUPER_URL_AIF = aifDb.superUrl;
+  // The Connect databases: each Connect suite toggles global settings switches (messaging/meetings/channels/search/
+  // presence/pins/drafts/external/ask/advanced...). On the shared database they switch each other on/off mid-test
+  // (open messaging leaking into the manager-rule suite, pins changing list cursors), so each gets its own clone,
+  // like the AI suites above. The plain messages suite stays on the main database, where messaging stays off.
+  const connectDbs: string[] = [];
+  for (const suffix of ['CASK', 'CADV', 'CMIN', 'CMTG', 'CCHN', 'COPEN', 'CATT', 'CCTH', 'CMEN', 'CDRF', 'CEXT', 'CLPR', 'CPIN', 'CPRE', 'CREA', 'CSRC']) {
+    const name = `${dbName}_${suffix.toLowerCase()}`;
+    connectDbs.push(name);
+    const built = await buildDatabase(adminUrl, name, appPassword);
+    process.env[`TEST_DATABASE_URL_${suffix}`] = built.appUrl;
+    process.env[`TEST_SUPER_URL_${suffix}`] = built.superUrl;
+  }
   process.env.TEST_DATABASE_URL = main.appUrl;
   process.env.TEST_SUPER_URL = main.superUrl;
   process.env.TEST_DATABASE_URL_SOLO = one.appUrl;
@@ -500,6 +524,7 @@ async function setupInner(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${ai} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${aif} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${audret} WITH (FORCE)`);
+    for (const name of connectDbs) await a.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await a.end();
   };
 }

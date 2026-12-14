@@ -1,5 +1,6 @@
 import { setupWorker } from 'msw/browser';
 import { handlers } from './handlers';
+import { aiHandlers } from './handlers.ai';
 import { advancedOpsHandlers } from './handlers.advancedOps';
 import { documentHandlers } from './handlers.documents';
 import { docsGridHandlers } from './handlers.docsGrid';
@@ -39,6 +40,7 @@ import { boardHandlers } from './handlers.boards';
 import { masterImportHandlers } from './handlers.masterImport';
 import { dataResetHandlers } from './handlers.dataReset';
 import { registerLinksHandlers } from './handlers.registerLinks';
+import { enginesHandlers } from './handlers.engines';
 import { companiesHandlers } from './handlers.companies';
 import { structureHandlers } from './handlers.structure';
 import { workflowLocksHandlers } from './handlers.workflowLocks';
@@ -49,5 +51,6 @@ import { dailyPlanHandlers } from './handlers.dailyPlan';
 import { mailboxHandlers } from './handlers.mailbox';
 import { timeTrackingHandlers } from './handlers.timeTracking';
 import { libraryHandlers } from './handlers.library';
+import { pmoHandlers } from './handlers.pmo';
 // the real server first (hybrid), then the routes with no API yet (501 not_available), then the mocks (P0 of the 2026-11-17 audit: invitations used to come first)
-export const worker = setupWorker(...advancedOpsHandlers, ...siteMasterWideHandlers, ...attendanceHandlers, ...realApiHandlers(), ...notAvailableHandlers(), ...dailyPlanHandlers, ...mailboxHandlers, ...libraryHandlers, ...invitationHandlers, ...dataResetHandlers, ...structureHandlers, ...registerLinksHandlers, ...companiesHandlers, ...masterImportHandlers, ...workflowLocksHandlers, ...workflowEditorHandlers, ...siteColumnHandlers, ...presenceHandlers, ...viewsHandlers, ...labelsHandlers, ...recordTemplateHandlers, ...boardHandlers, ...logsWebHandlers, ...p9Handlers, ...logsHandlers, ...xHandlers, ...p4cHandlers, ...listHandlers, ...customRegisterHandlers, ...registerColumnHandlers, ...registerStateHandlers, ...registerHandlers, ...warehouseHandlers, ...fleetHandlers, ...authHandlers, ...passwordResetHandlers, ...profileHandlers, ...qcHandlers, ...documentHandlers, ...docsGridHandlers, ...searchHandlers, ...settingsHandlers, ...handlers, ...scenarioHandlers, ...siteCreationHandlers, ...siteHandlers, ...adminHandlers, ...orgHandlers, ...dashboardHandlers, ...siteMasterHandlers, ...registerRulesHandlers, ...timeTrackingHandlers, ...intakeHandlers);
+export const worker = setupWorker(...aiHandlers, ...advancedOpsHandlers, ...siteMasterWideHandlers, ...attendanceHandlers, ...realApiHandlers(), ...notAvailableHandlers(), ...dailyPlanHandlers, ...mailboxHandlers, ...libraryHandlers, ...invitationHandlers, ...dataResetHandlers, ...structureHandlers, ...enginesHandlers, ...registerLinksHandlers, ...companiesHandlers, ...masterImportHandlers, ...workflowLocksHandlers, ...workflowEditorHandlers, ...siteColumnHandlers, ...presenceHandlers, ...viewsHandlers, ...labelsHandlers, ...recordTemplateHandlers, ...boardHandlers, ...logsWebHandlers, ...p9Handlers, ...logsHandlers, ...xHandlers, ...p4cHandlers, ...listHandlers, ...customRegisterHandlers, ...registerColumnHandlers, ...registerStateHandlers, ...registerHandlers, ...warehouseHandlers, ...fleetHandlers, ...authHandlers, ...passwordResetHandlers, ...profileHandlers, ...qcHandlers, ...documentHandlers, ...docsGridHandlers, ...searchHandlers, ...settingsHandlers, ...pmoHandlers, ...handlers, ...scenarioHandlers, ...siteCreationHandlers, ...siteHandlers, ...adminHandlers, ...orgHandlers, ...dashboardHandlers, ...siteMasterHandlers, ...registerRulesHandlers, ...timeTrackingHandlers, ...intakeHandlers);
