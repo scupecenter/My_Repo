@@ -61081,6 +61081,18 @@ components:
         require_assumptions: { type: boolean, description: 'INIT-02: problem/opportunity and sourced assumptions are required. Off by default.' }
         sensitivity_pct: { type: number, minimum: 0, maximum: 100 }
         benefit_review_cadence_months: { type: integer, minimum: 1, maximum: 36 }
+        require_code_of_conduct: { type: boolean, description: 'PMI-08: a versioned code of conduct with owner and document reference is required. Off by default.' }
+        require_declarations: { type: boolean, description: 'PMI-08: periodic per-person declarations against the code version, at the configured rate and cadence. Off by default.' }
+        require_supplier_criteria: { type: boolean, description: 'PMI-08: defined supplier criteria (weights total 100) assessed against existing suppliers at the configured coverage. Off by default.' }
+        require_esg_classification: { type: boolean, description: 'PMI-08: environmental/social metrics carry category, lifecycle stage, impact direction, measurement method and factor reference. Off by default.' }
+        declaration_cadence_months: { type: integer, minimum: 1, maximum: 60 }
+        declaration_overdue_grace_days: { type: integer, minimum: 0, maximum: 365 }
+        declaration_min_rate_pct: { type: number, minimum: 0, maximum: 100 }
+        supplier_min_coverage_pct: { type: number, minimum: 0, maximum: 100 }
+        conflict_escalation_days: { type: integer, minimum: 0, maximum: 365 }
+        esg_review_cadence_months: { type: integer, minimum: 1, maximum: 36 }
+        code_of_conduct_version: { type: string, maxLength: 60, description: 'Pinned code-of-conduct version; empty = the version on the case.' }
+        ethics_notify_channels: { type: array, items: { type: string, enum: [in_app, email, sms, whatsapp] }, description: 'Escalation notification channels (unified notifications).' }
         labels:
           type: object
           properties:
@@ -61113,6 +61125,18 @@ components:
         require_assumptions: { type: boolean }
         sensitivity_pct: { type: number, minimum: 0, maximum: 100 }
         benefit_review_cadence_months: { type: integer, minimum: 1, maximum: 36 }
+        require_code_of_conduct: { type: boolean, description: 'PMI-08: a versioned code of conduct with owner and document reference is required. Off by default.' }
+        require_declarations: { type: boolean, description: 'PMI-08: periodic per-person declarations against the code version, at the configured rate and cadence. Off by default.' }
+        require_supplier_criteria: { type: boolean, description: 'PMI-08: defined supplier criteria (weights total 100) assessed against existing suppliers at the configured coverage. Off by default.' }
+        require_esg_classification: { type: boolean, description: 'PMI-08: environmental/social metrics carry category, lifecycle stage, impact direction, measurement method and factor reference. Off by default.' }
+        declaration_cadence_months: { type: integer, minimum: 1, maximum: 60 }
+        declaration_overdue_grace_days: { type: integer, minimum: 0, maximum: 365 }
+        declaration_min_rate_pct: { type: number, minimum: 0, maximum: 100 }
+        supplier_min_coverage_pct: { type: number, minimum: 0, maximum: 100 }
+        conflict_escalation_days: { type: integer, minimum: 0, maximum: 365 }
+        esg_review_cadence_months: { type: integer, minimum: 1, maximum: 36 }
+        code_of_conduct_version: { type: string, maxLength: 60, description: 'Pinned code-of-conduct version; empty = the version on the case.' }
+        ethics_notify_channels: { type: array, items: { type: string, enum: [in_app, email, sms, whatsapp] }, description: 'Escalation notification channels (unified notifications).' }
         reason: { $ref: '#/components/schemas/Reason' }
     PmoInitiation:
       type: object
@@ -61209,11 +61233,16 @@ components:
         threshold: { type: [number, 'null'] }
         direction: { type: string, enum: [at_most, at_least] }
         supplier_criterion: { type: string, maxLength: 500 }
+        lifecycle_stage: { type: string, enum: [initiation, design, build, operate, decommission] }
+        impact_direction: { type: string, enum: [positive, negative, neutral] }
+        measurement_method: { type: string, maxLength: 500 }
+        factor_ref: { type: [string, 'null'], maxLength: 500 }
+        period: { type: [string, 'null'], maxLength: 60 }
     PmoEthicsReview:
       type: object
       additionalProperties: false
       required: [status, reviewer_id, conflicts_declared, decision]
-      description: 'Ethics review on the business case: cleared needs conflicts declared, a named reviewer and a recorded decision; blocked stops submit/approve.'
+      description: 'Ethics review and PMI-08 register on the business case: versioned code of conduct, periodic per-person declarations (who, when, code version, due/next-due, overdue), conflict records with detection of undeclared conflicts and escalation owner/notification, defined supplier criteria and assessments of existing suppliers. Cleared needs conflicts declared, a named reviewer and a recorded decision; blocked stops submit/approve. Every save is audited (actor, reason, before/after).'
       properties:
         status: { type: string, enum: [not_started, in_review, cleared, blocked] }
         reviewer_id: { type: [string, 'null'], format: uuid }
@@ -61221,6 +61250,87 @@ components:
         decision: { type: string, maxLength: 1000 }
         declaration_due_date: { type: [string, 'null'], format: date }
         code_of_conduct_ack: { type: boolean }
+        code_of_conduct:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [version]
+          properties:
+            version: { type: string, minLength: 1, maxLength: 60 }
+            effective_date: { type: [string, 'null'], format: date }
+            owner_id: { type: [string, 'null'], format: uuid }
+            document_ref: { type: [string, 'null'], maxLength: 500 }
+        declarations:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [person_id, role, code_version, due_date, conflict_status]
+            properties:
+              person_id: { type: string, format: uuid }
+              role: { type: string, minLength: 1, maxLength: 120 }
+              code_version: { type: string, minLength: 1, maxLength: 60 }
+              declared_at: { type: [string, 'null'], format: date }
+              due_date: { type: string, format: date }
+              next_due_date: { type: [string, 'null'], format: date }
+              conflict_status: { type: string, enum: [none, declared] }
+              evidence_ref: { type: [string, 'null'], maxLength: 500 }
+        conflicts:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, person_id, related_party_type, description, declared, severity, status]
+            properties:
+              id: { type: string, minLength: 1, maxLength: 80 }
+              person_id: { type: string, format: uuid }
+              related_party_type: { type: string, enum: [supplier, user, organisation] }
+              related_party_id: { type: [string, 'null'], format: uuid }
+              related_party_ref: { type: [string, 'null'], maxLength: 300 }
+              description: { type: string, minLength: 3, maxLength: 1000 }
+              declared: { type: boolean }
+              discovered_via: { type: [string, 'null'], maxLength: 300 }
+              severity: { type: string, enum: [low, medium, high, critical] }
+              owner_id: { type: [string, 'null'], format: uuid }
+              status: { type: string, enum: [open, escalated, mitigated, closed] }
+              escalated_to_id: { type: [string, 'null'], format: uuid }
+              escalated_at: { type: [string, 'null'], format: date }
+              due_date: { type: [string, 'null'], format: date }
+              decision: { type: [string, 'null'], maxLength: 1000 }
+        supplier_criteria:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, label, category, weight, method]
+            properties:
+              key: { type: string, minLength: 1, maxLength: 80 }
+              label: { type: string, minLength: 1, maxLength: 200 }
+              category: { type: string, enum: [environmental, social, governance, supplier] }
+              weight: { type: number, minimum: 0, maximum: 100 }
+              threshold: { type: [number, 'null'] }
+              unit: { type: [string, 'null'], maxLength: 40 }
+              method: { type: string, minLength: 3, maxLength: 500 }
+              required: { type: boolean }
+        supplier_assessments:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            additionalProperties: false
+            required: [supplier_id, criterion_key, verdict]
+            properties:
+              supplier_id: { type: string, format: uuid, description: 'Existing supplier (external_parties).' }
+              criterion_key: { type: string, minLength: 1, maxLength: 80 }
+              score: { type: [number, 'null'] }
+              verdict: { type: string, enum: [pass, conditional, fail, not_assessed] }
+              assessed_by: { type: [string, 'null'], format: uuid }
+              assessed_at: { type: [string, 'null'], format: date }
+              evidence_ref: { type: [string, 'null'], maxLength: 500 }
+              valid_until: { type: [string, 'null'], format: date }
+        escalation_owner_id: { type: [string, 'null'], format: uuid }
     PmoSustainabilityVerdict:
       type: object
       required: [errors, metrics, sourced_metrics, ethics_status, approvable]
@@ -61235,6 +61345,31 @@ components:
         supplier_criteria: { type: integer }
         declaration_overdue: { type: boolean }
         escalation_to: { type: [string, 'null'] }
+        by_category: { type: object, additionalProperties: { type: integer } }
+        ethics_register:
+          type: object
+          description: 'Auditable PMI-08 aggregate computed from the register on the case; the sustainability report reads this, never re-entered counts.'
+          properties:
+            code_version: { type: [string, 'null'] }
+            declarations_total: { type: integer }
+            declarations_complete: { type: integer }
+            declaration_rate: { type: [number, 'null'] }
+            declarations_overdue: { type: integer }
+            declarations_overdue_refs: { type: array, items: { type: string } }
+            conflicts_total: { type: integer }
+            conflicts_undeclared: { type: integer }
+            conflicts_undeclared_refs: { type: array, items: { type: string } }
+            conflicts_escalated: { type: integer }
+            conflicts_open: { type: integer }
+            supplier_criteria_defined: { type: integer }
+            supplier_total: { type: integer }
+            supplier_assessed: { type: integer }
+            supplier_coverage: { type: [number, 'null'] }
+            supplier_failed: { type: integer }
+            escalation_required: { type: boolean }
+            escalation_owner_id: { type: [string, 'null'] }
+            notify_channels: { type: array, items: { type: string } }
+            auditable: { type: boolean }
     PmoBusinessCaseOption:
       type: object
       required: [key, is_do_nothing, cost, benefit]

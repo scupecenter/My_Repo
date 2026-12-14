@@ -13,6 +13,9 @@ import {
   sustainabilityEthicsVerdict,
   sustainabilityErrors,
   ethicsErrors,
+  ethicsRegisterAggregate,
+  ethicsRegisterErrors,
+  undeclaredConflicts,
   initiationErrors,
   charterMandateView,
   sensitivityAnalysis,
@@ -278,5 +281,82 @@ describe("INIT-02 initiation, Charter/Mandate, roles, gate, AI draft", () => {
     expect(v.declaration_overdue).toBe(true);
     expect(v.escalation_to).toBe("sponsor");
     expect(v.approvable).toBe(false);
+  });
+  it("PMI-08 register: periodic declarations, overdue and code version are auditable", () => {
+    const review = {
+      status: "cleared" as const, reviewer_id: "rev", conflicts_declared: true,
+      decision: "cleared", escalation_owner_id: "owner",
+      code_of_conduct: { version: "v3", owner_id: "owner", document_ref: "doc:code-v3" },
+      declarations: [
+        { person_id: "p1", role: "pm", code_version: "v3", declared_at: "2026-01-01",
+          due_date: "2026-01-15", conflict_status: "none" as const },
+        { person_id: "p2", role: "buyer", code_version: "v2", declared_at: null,
+          due_date: "2026-02-01", conflict_status: "none" as const },
+      ],
+    };
+    const cfg = { require_code_of_conduct: true, require_declarations: true,
+      declaration_cadence_months: 12, today: "2026-12-14" };
+    const agg = ethicsRegisterAggregate(review, cfg);
+    expect(agg).toMatchObject({ code_version: "v3", declarations_total: 2,
+      declarations_complete: 1, declaration_rate: 50, declarations_overdue: 1,
+      escalation_required: true, escalation_owner_id: "owner", auditable: true });
+    expect(agg.declarations_overdue_refs).toEqual(["p2:v2:2026-02-01"]);
+    expect(ethicsRegisterErrors(review, cfg)).toEqual(expect.arrayContaining([
+      "declaration_code_version_mismatch:p2", "declarations_overdue",
+      "declaration_rate_below_threshold"]));
+  });
+  it("PMI-08 register: undeclared conflicts are detected and escalate to the owner", () => {
+    const review = {
+      status: "in_review" as const, reviewer_id: "rev", conflicts_declared: false,
+      decision: "", escalation_owner_id: "owner",
+      declarations: [{ person_id: "p1", role: "buyer", code_version: "v3",
+        declared_at: "2026-12-01", due_date: "2026-12-01", conflict_status: "none" as const }],
+      conflicts: [{ id: "c1", person_id: "p1", related_party_type: "supplier" as const,
+        related_party_id: "sup1", description: "Spouse works for supplier",
+        declared: true, severity: "high" as const, owner_id: "owner", status: "open" as const }],
+      supplier_criteria: [{ key: "carbon", label: "Carbon", category: "environmental" as const,
+        weight: 100, method: "ISO 14064 inventory", required: true }],
+      supplier_assessments: [{ supplier_id: "sup1", criterion_key: "carbon",
+        verdict: "pass" as const, assessed_by: "p1", assessed_at: "2026-12-02",
+        evidence_ref: "audit:sup1-2026" }],
+    };
+    expect(undeclaredConflicts(review).map((c) => c.id)).toEqual(["c1"]);
+    const v = sustainabilityEthicsVerdict([], review,
+      { require_sustainability: false, require_ethics_review: false, today: "2026-12-14" });
+    expect(v.approvable).toBe(false);
+    expect(v.errors).toContain("conflict_undeclared_escalation_required");
+    expect(v.escalation_to).toBe("owner");
+    expect(v.ethics_register).toMatchObject({ conflicts_undeclared: 1,
+      supplier_criteria_defined: 1, supplier_total: 1, supplier_assessed: 1,
+      supplier_coverage: 100 });
+  });
+  it("PMI-08 register: supplier criteria are defined, weighted and assessed; ESG is classified", () => {
+    const review = {
+      status: "cleared" as const, reviewer_id: "rev", conflicts_declared: true, decision: "ok",
+      supplier_criteria: [
+        { key: "carbon", label: "Carbon", category: "environmental" as const, weight: 60,
+          method: "inventory", required: true },
+        { key: "labour", label: "Labour", category: "social" as const, weight: 30,
+          method: "audit", required: true }],
+      supplier_assessments: [{ supplier_id: "sup1", criterion_key: "unknown",
+        verdict: "fail" as const, assessed_by: "rev", assessed_at: "2026-12-01",
+        evidence_ref: "audit:x" }],
+    };
+    expect(ethicsRegisterErrors(review, { require_supplier_criteria: true, today: "2026-12-14" }))
+      .toEqual(expect.arrayContaining(["supplier_criteria_weights_must_total_100",
+        "supplier_assessment_unknown_criterion:unknown", "supplier_assessment_failed",
+        "supplier_coverage_below_threshold"]));
+    expect(sustainabilityErrors(
+      [{ key: "jobs", value: 10, unit: "jobs", source: "HR plan", decision: "gate" }],
+      { require_sustainability: true, require_esg_classification: true }))
+      .toContain("sustainability_classification_incomplete:jobs");
+    const classified = sustainabilityEthicsVerdict(
+      [{ key: "jobs", value: 10, unit: "jobs", source: "HR plan", decision: "gate",
+         category: "social", lifecycle_stage: "operate", impact_direction: "positive",
+         measurement_method: "payroll count" }],
+      null, { require_sustainability: true, require_ethics_review: false,
+        require_esg_classification: true });
+    expect(classified.by_category).toEqual({ social: 1 });
+    expect(classified.approvable).toBe(true);
   });
 });

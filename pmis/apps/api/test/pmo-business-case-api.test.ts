@@ -126,4 +126,63 @@ describe('pmo business case (11624)', () => {
     expect((await ad.api.call('post', `/pmo-business-cases/${made.body.id}/decide`,
       { action: 'submit', reason: REASON }, { 'If-Match': '"1"' })).status).toBeGreaterThanOrEqual(400);
   });
+  it('PMI-08 register: settings, auditable aggregate, supplier relation and undeclared-conflict gate', async () => {
+    const ad = await admin();
+    const other = await admin();
+    const { version, data } = await settingsOf(ad.api);
+    const on = await ad.api.call('put', '/settings/pmo-business-case',
+      { ...data, enabled: true, require_code_of_conduct: true, require_declarations: true,
+        require_supplier_criteria: true, require_esg_classification: true,
+        declaration_cadence_months: 12, code_of_conduct_version: 'v3',
+        ethics_notify_channels: ['in_app', 'email'], reason: REASON },
+      { 'If-Match': `"${version}"` });
+    expect(on.status).toBe(200);
+    expect(on.body).toMatchObject({ require_declarations: true, declaration_cadence_months: 12,
+      code_of_conduct_version: 'v3' });
+    const ethics = {
+      status: 'in_review', reviewer_id: other.u.id, conflicts_declared: false,
+      decision: 'register open', escalation_owner_id: other.u.id,
+      code_of_conduct: { version: 'v3', owner_id: other.u.id, document_ref: 'doc:code-v3' },
+      declarations: [{ person_id: ad.u.id, role: 'buyer', code_version: 'v3',
+        declared_at: '2026-12-14', due_date: '2026-12-14', conflict_status: 'none' }],
+      conflicts: [{ id: 'c1', person_id: ad.u.id, related_party_type: 'supplier',
+        related_party_id: null, description: 'family link to a supplier', declared: false,
+        severity: 'high', owner_id: other.u.id, status: 'open' }],
+      supplier_criteria: [{ key: 'carbon', label: 'Carbon', category: 'environmental',
+        weight: 100, method: 'ISO 14064 inventory', required: true }],
+      supplier_assessments: [],
+    };
+    const made = await ad.api.call('post', '/pmo-business-cases', { ...caseBody,
+      title_en: 'PMI-08 ethics register case', portfolio_code: 'PF-08',
+      sustainability_metrics: [{ key: 'co2e', value: 12, unit: 'tCO2e',
+        source: 'fuel invoices', decision: 'gate', category: 'environmental',
+        lifecycle_stage: 'operate', impact_direction: 'negative',
+        measurement_method: 'ISO 14064', factor_ref: 'factor:diesel-2026' }],
+      ethics_review: ethics });
+    expect(made.status).toBe(201);
+    expect(made.body.sustainability.ethics_register).toMatchObject({
+      code_version: 'v3', declarations_total: 1, declarations_complete: 1,
+      conflicts_undeclared: 1, escalation_required: true, auditable: true });
+    expect(made.body.sustainability.approvable).toBe(false);
+    expect(made.body.errors).toContain('conflict_undeclared_escalation_required');
+    expect((await ad.api.call('post', `/pmo-business-cases/${made.body.id}/decide`,
+      { action: 'submit', reason: REASON }, { 'If-Match': '"1"' })).status).toBeGreaterThanOrEqual(400);
+    // An assessment of a supplier that does not exist is refused by the guard.
+    const badSupplier = await ad.api.call('post', '/pmo-business-cases', { ...caseBody,
+      title_en: 'PMI-08 bad supplier case', portfolio_code: 'PF-09',
+      ethics_review: { ...ethics, conflicts: [],
+        supplier_assessments: [{ supplier_id: '10000000-0000-4000-8000-000000000099',
+          criterion_key: 'carbon', verdict: 'pass', assessed_by: other.u.id,
+          assessed_at: '2026-12-14', evidence_ref: 'audit:x' }] } });
+    expect(badSupplier.status).toBeGreaterThanOrEqual(400);
+    // Audit: the create write is in the audit log with actor and reason.
+    const audit = await db.query(
+      `SELECT count(*)::int AS n FROM public.audit_log
+        WHERE entity_type = 'pmo_business_case' AND entity_id = $1`, [made.body.id]);
+    expect(audit.rows[0].n).toBeGreaterThanOrEqual(1);
+    const notice = await db.query(
+      `SELECT count(*)::int AS n FROM public.notifications
+        WHERE user_id = $1 AND kind = 'pmo_ethics_escalation'`, [other.u.id]);
+    expect(notice.rows[0].n).toBeGreaterThanOrEqual(1);
+  });
 });

@@ -160,7 +160,13 @@ BEGIN
                  'require_sustainability', 'require_ethics_review',
                  'require_feasibility', 'require_funding', 'change_materiality_pct',
                  'require_charter_mandate', 'require_assumptions',
-                 'sensitivity_pct', 'benefit_review_cadence_months') THEN
+                 'sensitivity_pct', 'benefit_review_cadence_months',
+                 'require_code_of_conduct', 'require_declarations',
+                 'require_supplier_criteria', 'require_esg_classification',
+                 'declaration_cadence_months', 'declaration_overdue_grace_days',
+                 'declaration_min_rate_pct', 'supplier_min_coverage_pct',
+                 'conflict_escalation_days', 'esg_review_cadence_months',
+                 'code_of_conduct_version', 'ethics_notify_channels') THEN
       errs := errs || public.reg_err_item('/' || k, 'unknown_field', 'This field is not a business-case setting.');
     END IF;
   END LOOP;
@@ -586,6 +592,18 @@ BEGIN
     'require_assumptions', coalesce(v #>> '{require_assumptions}' = 'true', false),
     'sensitivity_pct', coalesce((v ->> 'sensitivity_pct')::numeric, 20),
     'benefit_review_cadence_months', coalesce((v ->> 'benefit_review_cadence_months')::int, 3),
+    'require_code_of_conduct', coalesce(v #>> '{require_code_of_conduct}' = 'true', false),
+    'require_declarations', coalesce(v #>> '{require_declarations}' = 'true', false),
+    'require_supplier_criteria', coalesce(v #>> '{require_supplier_criteria}' = 'true', false),
+    'require_esg_classification', coalesce(v #>> '{require_esg_classification}' = 'true', false),
+    'declaration_cadence_months', coalesce((v ->> 'declaration_cadence_months')::int, 12),
+    'declaration_overdue_grace_days', coalesce((v ->> 'declaration_overdue_grace_days')::int, 0),
+    'declaration_min_rate_pct', coalesce((v ->> 'declaration_min_rate_pct')::numeric, 100),
+    'supplier_min_coverage_pct', coalesce((v ->> 'supplier_min_coverage_pct')::numeric, 100),
+    'conflict_escalation_days', coalesce((v ->> 'conflict_escalation_days')::int, 5),
+    'esg_review_cadence_months', coalesce((v ->> 'esg_review_cadence_months')::int, 3),
+    'code_of_conduct_version', coalesce(v ->> 'code_of_conduct_version', ''),
+    'ethics_notify_channels', coalesce(v -> 'ethics_notify_channels', '["in_app"]'::jsonb),
     'labels', jsonb_build_object('en', 'Business case and post-implementation review',
                                  'ar', 'دراسة الجدوى ومراجعة ما بعد التنفيذ'),
     'updated_at', s.updated_at, 'updated_by', s.updated_by,
@@ -654,6 +672,45 @@ BEGIN
           OR coalesce(btrim(r.ethics_review ->> 'reviewer_id'), '') = ''
           OR char_length(btrim(coalesce(r.ethics_review ->> 'decision', ''))) < 3) THEN
     errs := errs || '"ethics_clearance_incomplete"'::jsonb; END IF;
+  -- PMI-08 register gate (same verdict as ethicsRegisterErrors): versioned
+  -- code, periodic declarations not overdue, no undeclared conflict, and
+  -- defined supplier criteria with coverage at the configured threshold.
+  IF (cfg ->> 'require_code_of_conduct')::boolean
+     AND (coalesce(r.ethics_review #>> '{code_of_conduct,version}', '') = ''
+          OR coalesce(r.ethics_review #>> '{code_of_conduct,owner_id}', '') = ''
+          OR char_length(btrim(coalesce(r.ethics_review #>> '{code_of_conduct,document_ref}', ''))) < 3) THEN
+    errs := errs || '"code_of_conduct_required"'::jsonb; END IF;
+  IF (cfg ->> 'require_declarations')::boolean
+     AND jsonb_array_length(coalesce(r.ethics_review -> 'declarations', '[]'::jsonb)) < 1 THEN
+    errs := errs || '"declarations_required"'::jsonb; END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(r.ethics_review -> 'declarations', '[]'::jsonb)) d
+              WHERE (CASE WHEN d ->> 'declared_at' IS NOT NULL
+                          THEN coalesce(nullif(d ->> 'next_due_date', '')::date,
+                                (d ->> 'declared_at')::date
+                                  + make_interval(months => coalesce((cfg ->> 'declaration_cadence_months')::int, 12)))
+                          ELSE nullif(d ->> 'due_date', '')::date END)
+                    + coalesce((cfg ->> 'declaration_overdue_grace_days')::int, 0) < current_date) THEN
+    errs := errs || '"declarations_overdue"'::jsonb; END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(r.ethics_review -> 'conflicts', '[]'::jsonb)) c
+              WHERE coalesce(c ->> 'status', 'open') IN ('open', 'escalated')
+                AND (coalesce((c ->> 'declared')::boolean, false) = false
+                     OR EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(r.ethics_review -> 'declarations', '[]'::jsonb)) d
+                                 WHERE d ->> 'person_id' = c ->> 'person_id'
+                                   AND d ->> 'conflict_status' = 'none'))) THEN
+    errs := errs || '"conflict_undeclared_escalation_required"'::jsonb; END IF;
+  IF (cfg ->> 'require_supplier_criteria')::boolean
+     AND jsonb_array_length(coalesce(r.ethics_review -> 'supplier_criteria', '[]'::jsonb)) < 1 THEN
+    errs := errs || '"supplier_criteria_required"'::jsonb; END IF;
+  IF (cfg ->> 'require_esg_classification')::boolean
+     AND EXISTS (SELECT 1 FROM jsonb_array_elements(r.sustainability_metrics) m
+                  WHERE jsonb_typeof(m -> 'value') = 'number'
+                    AND (coalesce(m ->> 'category', '') = ''
+                         OR coalesce(m ->> 'lifecycle_stage', '') = ''
+                         OR coalesce(m ->> 'impact_direction', '') = ''
+                         OR char_length(btrim(coalesce(m ->> 'measurement_method', ''))) < 3
+                         OR (m ->> 'category' = 'environmental'
+                             AND char_length(btrim(coalesce(m ->> 'factor_ref', ''))) < 3))) THEN
+    errs := errs || '"sustainability_classification_incomplete"'::jsonb; END IF;
   -- Initiation completion: feasibility, funding, benefit measures and
   -- owned/dated/evidenced sustainability targets (same verdict as rules).
   IF (cfg ->> 'require_funding')::boolean THEN
@@ -1181,4 +1238,124 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f.sig);
     END IF;
   END LOOP;
+END $$;
+
+
+-- ---------------------------------------------------------------------------
+-- PMI-08 completion: auditable code-of-conduct / declarations register,
+-- conflict detection and escalation, defined supplier criteria assessed
+-- against existing suppliers (external_parties), and classified
+-- environmental/social metrics — all on the one business case, no parallel
+-- engine and no second register. The guard trigger validates relations
+-- (persons and suppliers must exist), code-version coherence, periodic
+-- declaration due/overdue state, undeclared-conflict detection and
+-- supplier-criteria weights; escalation notifies the named owner through
+-- the unified notifications engine (deduplicated by title). Every write
+-- keeps the existing audit row (actor, reason, before/after snapshot).
+CREATE OR REPLACE FUNCTION pmo_ethics_register_guard() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE e jsonb := NEW.ethics_review; cfg jsonb; owner uuid; bad text;
+BEGIN
+  -- Classified metrics: category/lifecycle/impact/method when present must
+  -- be from the closed lists (completeness is judged by the gate settings).
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(NEW.sustainability_metrics) m
+             WHERE (m ? 'category' AND coalesce(m ->> 'category', '') NOT IN
+                      ('environmental', 'social', 'governance', 'supplier'))
+                OR (m ? 'lifecycle_stage' AND coalesce(m ->> 'lifecycle_stage', '') NOT IN
+                      ('initiation', 'design', 'build', 'operate', 'decommission'))
+                OR (m ? 'impact_direction' AND coalesce(m ->> 'impact_direction', '') NOT IN
+                      ('positive', 'negative', 'neutral'))) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/sustainability_metrics', 'invalid',
+        'Metric category, lifecycle_stage and impact_direction are closed lists.')));
+  END IF;
+  IF e IS NULL THEN RETURN NEW; END IF;
+  cfg := public.pmo_business_case_settings_json();
+  -- Persons named in the register must exist.
+  SELECT d ->> 'person_id' INTO bad
+    FROM jsonb_array_elements(coalesce(e -> 'declarations', '[]'::jsonb)) d
+   WHERE NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = nullif(d ->> 'person_id', '')::uuid)
+   LIMIT 1;
+  IF bad IS NOT NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/ethics_review/declarations', 'invalid',
+        'A declaration names an existing person.')));
+  END IF;
+  SELECT c ->> 'person_id' INTO bad
+    FROM jsonb_array_elements(coalesce(e -> 'conflicts', '[]'::jsonb)) c
+   WHERE NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = nullif(c ->> 'person_id', '')::uuid)
+   LIMIT 1;
+  IF bad IS NOT NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/ethics_review/conflicts', 'invalid',
+        'A conflict names an existing person.')));
+  END IF;
+  -- Declarations are against the versioned code on the case (and the
+  -- configured version when an admin pinned one).
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(e -> 'declarations', '[]'::jsonb)) d
+             WHERE coalesce(e #>> '{code_of_conduct,version}', '') <> ''
+               AND coalesce(d ->> 'code_version', '') <> e #>> '{code_of_conduct,version}') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/ethics_review/declarations', 'invalid',
+        'Every declaration is against the code-of-conduct version on the case.')));
+  END IF;
+  IF coalesce(cfg ->> 'code_of_conduct_version', '') <> ''
+     AND coalesce(e #>> '{code_of_conduct,version}', cfg ->> 'code_of_conduct_version')
+         <> cfg ->> 'code_of_conduct_version' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/ethics_review/code_of_conduct', 'invalid',
+        'The code of conduct is the version pinned in settings.')));
+  END IF;
+  -- Defined supplier criteria: weights total 100, assessments reference a
+  -- defined criterion and an existing supplier (external_parties).
+  IF jsonb_array_length(coalesce(e -> 'supplier_criteria', '[]'::jsonb)) > 0
+     AND (SELECT coalesce(sum((c ->> 'weight')::numeric), 0)
+            FROM jsonb_array_elements(e -> 'supplier_criteria') c) <> 100 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/ethics_review/supplier_criteria', 'invalid',
+        'Supplier criterion weights total 100.')));
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(e -> 'supplier_assessments', '[]'::jsonb)) a
+             WHERE NOT EXISTS (SELECT 1 FROM public.external_parties x
+                                WHERE x.id = nullif(a ->> 'supplier_id', '')::uuid)
+                OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(e -> 'supplier_criteria', '[]'::jsonb)) c
+                                WHERE c ->> 'key' = a ->> 'criterion_key')) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/ethics_review/supplier_assessments', 'invalid',
+        'An assessment names an existing supplier and a defined criterion.')));
+  END IF;
+  -- Escalation: undeclared conflicts (declared=false, or a "none"
+  -- declaration contradicted by a conflict record) and overdue periodic
+  -- declarations notify the escalation owner (else the reviewer) once.
+  owner := nullif(coalesce(e ->> 'escalation_owner_id', e ->> 'reviewer_id'), '')::uuid;
+  IF owner IS NOT NULL AND (
+       EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(e -> 'conflicts', '[]'::jsonb)) c
+                WHERE coalesce(c ->> 'status', 'open') IN ('open', 'escalated')
+                  AND (coalesce((c ->> 'declared')::boolean, false) = false
+                       OR EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(e -> 'declarations', '[]'::jsonb)) d
+                                   WHERE d ->> 'person_id' = c ->> 'person_id'
+                                     AND d ->> 'conflict_status' = 'none')))
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(e -> 'declarations', '[]'::jsonb)) d
+                   WHERE (CASE WHEN d ->> 'declared_at' IS NOT NULL
+                               THEN coalesce(nullif(d ->> 'next_due_date', '')::date,
+                                     (d ->> 'declared_at')::date
+                                       + make_interval(months => coalesce((cfg ->> 'declaration_cadence_months')::int, 12)))
+                               ELSE nullif(d ->> 'due_date', '')::date END)
+                         + coalesce((cfg ->> 'declaration_overdue_grace_days')::int, 0) < current_date)) THEN
+    PERFORM public.notify_emit(ARRAY[owner], 'pmo_ethics_escalation',
+      'Ethics escalation: ' || NEW.title_en,
+      'Undeclared conflict or overdue declaration on the business case ethics register.',
+      '/pmo', NULL, NULL, 'benefits_realization', 'title', NULL);
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS pmo_ethics_register_guard ON public.pmo_business_cases;
+CREATE TRIGGER pmo_ethics_register_guard
+  BEFORE INSERT OR UPDATE OF ethics_review, sustainability_metrics
+  ON public.pmo_business_cases
+  FOR EACH ROW EXECUTE FUNCTION pmo_ethics_register_guard();
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.pmo_ethics_register_guard() OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.pmo_ethics_register_guard() FROM PUBLIC';
 END $$;

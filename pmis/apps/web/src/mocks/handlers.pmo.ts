@@ -72,6 +72,12 @@ let bcSettings = { enabled: false, pir_due_days_after_go_live: 90, leakage_warn_
   require_options: true, require_do_nothing_option: true, discount_rate_pct: 8, hurdle_rate_pct: 10,
   cost_of_delay_months: 6, require_economics_clear_hurdle: false,
   require_sustainability: false, require_ethics_review: false,
+  require_code_of_conduct: false, require_declarations: false,
+  require_supplier_criteria: false, require_esg_classification: false,
+  declaration_cadence_months: 12, declaration_overdue_grace_days: 0,
+  declaration_min_rate_pct: 100, supplier_min_coverage_pct: 100,
+  conflict_escalation_days: 5, esg_review_cadence_months: 3,
+  code_of_conduct_version: "", ethics_notify_channels: ["in_app"],
   labels: { en: "Business case and post-implementation review", ar: "دراسة الجدوى ومراجعة ما بعد التنفيذ" },
   updated_at: null as string | null, updated_by: null as string | null, version: 0, can_edit: true };
 const bcCases: Record<string, unknown>[] = [];
@@ -81,7 +87,14 @@ const bcEnrich = (c: Record<string, unknown>) => ({ ...c, settings: bcSettings,
   pir: { status: "not_due", due_date: null, errors: [] },
   sustainability: { errors: [], metrics: ((c.sustainability_metrics as unknown[]) ?? []).length,
     sourced_metrics: ((c.sustainability_metrics as unknown[]) ?? []).length,
-    ethics_status: (c.ethics_review as { status?: string } | null)?.status ?? "not_started", approvable: true } });
+    ethics_status: (c.ethics_review as { status?: string } | null)?.status ?? "not_started", approvable: true,
+    by_category: {}, ethics_register: { code_version: null, declarations_total: 0,
+      declarations_complete: 0, declaration_rate: null, declarations_overdue: 0,
+      declarations_overdue_refs: [], conflicts_total: 0, conflicts_undeclared: 0,
+      conflicts_undeclared_refs: [], conflicts_escalated: 0, conflicts_open: 0,
+      supplier_criteria_defined: 0, supplier_total: 0, supplier_assessed: 0,
+      supplier_coverage: null, supplier_failed: 0, escalation_required: false,
+      escalation_owner_id: null, notify_channels: ["in_app"], auditable: true } } });
 
 export const pmoHandlers = [
   http.get(`${B}/pmo/portfolios`, () => HttpResponse.json({ portfolios })),

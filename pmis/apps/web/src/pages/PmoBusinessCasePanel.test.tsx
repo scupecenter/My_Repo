@@ -3,7 +3,14 @@ import { initiationPayload, sustainabilityPayload, type InitiationForm, type Sus
 
 const empty: SustainabilityForm = {
   key: '', value: '', unit: '', baseline: '', target: '', source: '', decision: '',
+  category: '', lifecycleStage: '', impactDirection: '', measurementMethod: '', factorRef: '',
   ethicsStatus: 'not_started', reviewerId: '', conflictsDeclared: false, ethicsDecision: '',
+  codeVersion: '', codeOwnerId: '', codeDocumentRef: '', declarantId: '', declarantRole: '',
+  declarationDue: '', declaredAt: '', declarationConflict: 'none',
+  conflictId: '', conflictPersonId: '', conflictSupplierId: '', conflictDescription: '',
+  conflictDeclared: false, conflictSeverity: 'high', escalationOwnerId: '',
+  criterionKey: '', criterionLabel: '', criterionWeight: '100', criterionMethod: '',
+  assessmentSupplierId: '', assessmentVerdict: 'pass', assessmentEvidence: '',
 };
 
 /** Sustainability/ethics form acceptance: untouched sends nothing (gates off
@@ -24,6 +31,34 @@ describe('sustainabilityPayload', () => {
     expect(out.ethics_review).toEqual({ status: 'cleared',
       reviewer_id: '10000000-0000-4000-8000-000000000001', conflicts_declared: true,
       decision: 'no conflict found' });
+  });
+});
+
+describe('PMI-08 ethics register payload', () => {
+  it('carries code version, declaration, conflict, criterion and supplier assessment', () => {
+    const out = sustainabilityPayload({ ...empty,
+      key: 'co2e', value: '12', unit: 'tCO2e', source: 'fuel invoices', decision: 'gate',
+      category: 'environmental', lifecycleStage: 'operate', impactDirection: 'negative',
+      measurementMethod: 'ISO 14064', factorRef: 'factor:diesel-2026',
+      ethicsStatus: 'in_review', reviewerId: 'rev', ethicsDecision: 'reviewing',
+      codeVersion: 'v3', codeOwnerId: 'owner', codeDocumentRef: 'doc:code-v3',
+      declarantId: 'p1', declarantRole: 'buyer', declarationDue: '2027-01-01',
+      declaredAt: '2026-12-14', conflictId: 'c1', conflictPersonId: 'p1',
+      conflictSupplierId: 'sup1', conflictDescription: 'family link', escalationOwnerId: 'owner',
+      criterionKey: 'carbon', criterionLabel: 'Carbon', criterionMethod: 'inventory',
+      assessmentSupplierId: 'sup1', assessmentEvidence: 'audit:sup1' }) as {
+      sustainability_metrics: Record<string, unknown>[];
+      ethics_review: { code_of_conduct: { version: string };
+        declarations: Record<string, unknown>[]; conflicts: Record<string, unknown>[];
+        supplier_criteria: { weight: number }[];
+        supplier_assessments: Record<string, unknown>[] } };
+    expect(out.sustainability_metrics[0]).toMatchObject({ category: 'environmental',
+      lifecycle_stage: 'operate', factor_ref: 'factor:diesel-2026' });
+    expect(out.ethics_review.code_of_conduct.version).toBe('v3');
+    expect(out.ethics_review.declarations[0]).toMatchObject({ person_id: 'p1', code_version: 'v3' });
+    expect(out.ethics_review.conflicts[0]).toMatchObject({ id: 'c1', declared: false, owner_id: 'owner' });
+    expect(out.ethics_review.supplier_criteria[0].weight).toBe(100);
+    expect(out.ethics_review.supplier_assessments[0]).toMatchObject({ supplier_id: 'sup1', verdict: 'pass' });
   });
 });
 

@@ -50,3 +50,40 @@ lines or sustainability metrics; that carrier is not modified here.
 
 Checking, exact-head audit, CI, merging and operational acceptance remain
 separate; no completion claim is made here.
+
+## PMI-08 sustainability and ethics completion
+
+On the same business case (no parallel engine, no second register):
+
+- Code of conduct and declarations: a versioned code (version, effective
+  date, owner, document reference) and periodic per-person declarations
+  (person, role, code version, declared-at, due date, next-due from the
+  configured cadence, conflict status, evidence). Overdue is computed
+  with the configured grace days; every save is audited with actor,
+  reason and before/after snapshot. Persons must exist (database guard).
+- Conflicts: records with person, related party (supplier/user/
+  organisation), description, declared flag, discovery source, severity,
+  owner, status, escalation target/time, due date and decision.
+  Undeclared conflicts are detected (undeclared record, a "none"
+  declaration contradicted by a record, or a supplier assessor conflicted
+  with that supplier), block submit/approve, and notify the escalation
+  owner through the unified notifications engine within the configured
+  escalation window/channels.
+- Supplier criteria: defined criteria (key, label, category, weight —
+  weights total 100 — threshold, unit, method, required) and assessments
+  of existing suppliers (`external_parties`) with verdict, assessor,
+  date, evidence and validity. Coverage is computed against the required
+  criteria at the configured threshold; a failed assessment blocks.
+- ESG metrics: category (environmental/social/governance/supplier),
+  lifecycle stage, impact direction, measurement method, factor
+  reference, period, unit, source, baseline/target, owner, dates,
+  evidence and the gate decision. `by_category` aggregates the picture.
+- Settings (all off/defaulted, stored guarded): `require_code_of_conduct`,
+  `require_declarations`, `require_supplier_criteria`,
+  `require_esg_classification`, declaration cadence/grace/minimum rate,
+  supplier minimum coverage, conflict escalation days, ESG review
+  cadence, pinned code version and notification channels.
+- The server verdict carries `ethics_register`, the one auditable
+  aggregate (declaration rate/overdue refs, undeclared/escalated
+  conflicts, supplier coverage) that the sustainability report reads
+  from this case; counts are never re-entered in the report.

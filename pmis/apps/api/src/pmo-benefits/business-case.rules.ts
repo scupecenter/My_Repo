@@ -19,6 +19,18 @@ export const BUSINESS_CASE_SETTINGS = {
   require_economics_clear_hurdle: false,
   require_sustainability: false,
   require_ethics_review: false,
+  require_code_of_conduct: false,
+  require_declarations: false,
+  require_supplier_criteria: false,
+  require_esg_classification: false,
+  declaration_cadence_months: 12,
+  declaration_overdue_grace_days: 0,
+  declaration_min_rate_pct: 100,
+  supplier_min_coverage_pct: 100,
+  conflict_escalation_days: 5,
+  esg_review_cadence_months: 3,
+  code_of_conduct_version: "",
+  ethics_notify_channels: ["in_app"] as string[],
   require_feasibility: false,
   require_funding: false,
   change_materiality_pct: 10,
@@ -256,6 +268,67 @@ export interface SustainabilityMetric {
   threshold?: number | null;
   direction?: "at_most" | "at_least";
   supplier_criterion?: string;
+  /** PMI-08 classification: impact area is `category`; lifecycle stage,
+   * direction of impact, measurement method, factor and period make an
+   * environmental/social figure auditable, never a bare classification. */
+  lifecycle_stage?: "initiation" | "design" | "build" | "operate" | "decommission";
+  impact_direction?: "positive" | "negative" | "neutral";
+  measurement_method?: string;
+  factor_ref?: string | null;
+  period?: string | null;
+}
+export interface CodeOfConduct {
+  version: string;
+  effective_date?: string | null;
+  owner_id?: string | null;
+  document_ref?: string | null;
+}
+export interface EthicsDeclaration {
+  person_id: string;
+  role: string;
+  code_version: string;
+  declared_at?: string | null;
+  due_date: string;
+  next_due_date?: string | null;
+  conflict_status: "none" | "declared";
+  evidence_ref?: string | null;
+}
+export interface ConflictOfInterest {
+  id: string;
+  person_id: string;
+  related_party_type: "supplier" | "user" | "organisation";
+  related_party_id?: string | null;
+  related_party_ref?: string | null;
+  description: string;
+  declared: boolean;
+  discovered_via?: string | null;
+  severity: "low" | "medium" | "high" | "critical";
+  owner_id?: string | null;
+  status: "open" | "escalated" | "mitigated" | "closed";
+  escalated_to_id?: string | null;
+  escalated_at?: string | null;
+  due_date?: string | null;
+  decision?: string | null;
+}
+export interface SupplierCriterion {
+  key: string;
+  label: string;
+  category: "environmental" | "social" | "governance" | "supplier";
+  weight: number;
+  threshold?: number | null;
+  unit?: string | null;
+  method: string;
+  required?: boolean;
+}
+export interface SupplierAssessment {
+  supplier_id: string;
+  criterion_key: string;
+  score?: number | null;
+  verdict: "pass" | "conditional" | "fail" | "not_assessed";
+  assessed_by?: string | null;
+  assessed_at?: string | null;
+  evidence_ref?: string | null;
+  valid_until?: string | null;
 }
 export interface EthicsReview {
   status: "not_started" | "in_review" | "cleared" | "blocked";
@@ -264,10 +337,183 @@ export interface EthicsReview {
   decision: string;
   declaration_due_date?: string | null;
   code_of_conduct_ack?: boolean;
+  /** PMI-08 register on the one business case (no parallel engine): the
+   * versioned code, periodic per-person declarations, conflict records
+   * with escalation owner, defined supplier criteria and assessments of
+   * existing suppliers (external_parties). Every save is audited with
+   * actor, reason and before/after snapshot by the database door. */
+  code_of_conduct?: CodeOfConduct | null;
+  declarations?: EthicsDeclaration[];
+  conflicts?: ConflictOfInterest[];
+  supplier_criteria?: SupplierCriterion[];
+  supplier_assessments?: SupplierAssessment[];
+  escalation_owner_id?: string | null;
+}
+export interface EthicsSettings {
+  require_ethics_review?: boolean;
+  require_code_of_conduct?: boolean;
+  require_declarations?: boolean;
+  require_supplier_criteria?: boolean;
+  declaration_cadence_months?: number;
+  declaration_overdue_grace_days?: number;
+  declaration_min_rate_pct?: number;
+  supplier_min_coverage_pct?: number;
+  conflict_escalation_days?: number;
+  code_of_conduct_version?: string;
+  ethics_notify_channels?: string[];
+  today?: string;
+}
+const addDays = (iso: string, days: number): string =>
+  new Date(Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+const addMonths = (iso: string, months: number): string => {
+  const d = new Date(Date.parse(`${iso.slice(0, 10)}T00:00:00Z`));
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return d.toISOString().slice(0, 10);
+};
+/** Undeclared conflicts are detected, not trusted: a conflict record the
+ * person did not declare, a "none" declaration contradicted by a conflict
+ * record, or a supplier assessor conflicted with that supplier. */
+export function undeclaredConflicts(review: EthicsReview | null): ConflictOfInterest[] {
+  if (!review) return [];
+  const noneDeclared = new Set((review.declarations ?? [])
+    .filter((d) => d.conflict_status === "none").map((d) => d.person_id));
+  const assessorConflict = new Set((review.supplier_assessments ?? [])
+    .filter((a) => a.assessed_by && (review.conflicts ?? []).some((c) =>
+      c.person_id === a.assessed_by && c.related_party_id === a.supplier_id
+      && c.status !== "closed" && c.status !== "mitigated"))
+    .map((a) => `${a.assessed_by}:${a.supplier_id}`));
+  return (review.conflicts ?? []).filter((c) => c.status !== "closed" && c.status !== "mitigated" && (
+    !c.declared || noneDeclared.has(c.person_id)
+    || (c.related_party_id !== null && c.related_party_id !== undefined
+      && assessorConflict.has(`${c.person_id}:${c.related_party_id}`))));
+}
+/** Auditable aggregate of the register: who declared which code version,
+ * what is overdue, which conflicts are undeclared/escalated and supplier
+ * coverage against the defined criteria. One source for the case surface,
+ * the sustainability report and Ask; counts are never re-entered. */
+export function ethicsRegisterAggregate(review: EthicsReview | null, cfg: EthicsSettings = {}) {
+  const today = cfg.today ?? new Date().toISOString().slice(0, 10);
+  const grace = cfg.declaration_overdue_grace_days ?? 0;
+  const cadence = cfg.declaration_cadence_months ?? 12;
+  const declarations = review?.declarations ?? [];
+  const complete = declarations.filter((d) => !!d.declared_at && d.code_version.trim().length > 0);
+  const overdue = declarations.filter((d) => {
+    const due = d.declared_at ? (d.next_due_date ?? addMonths(d.declared_at, cadence)) : d.due_date;
+    return due && addDays(due, grace) < today;
+  });
+  const undeclared = undeclaredConflicts(review);
+  const conflicts = review?.conflicts ?? [];
+  const escalated = conflicts.filter((c) => c.status === "escalated" || !!c.escalated_at);
+  const criteria = review?.supplier_criteria ?? [];
+  const assessments = (review?.supplier_assessments ?? [])
+    .filter((a) => a.verdict !== "not_assessed" && (!a.valid_until || a.valid_until >= today));
+  const suppliers = new Set((review?.supplier_assessments ?? []).map((a) => a.supplier_id));
+  const assessedSuppliers = new Set(assessments.map((a) => a.supplier_id));
+  const requiredKeys = criteria.filter((c) => c.required !== false).map((c) => c.key);
+  const fullyAssessed = [...suppliers].filter((id) => requiredKeys.length > 0
+    && requiredKeys.every((k) => assessments.some((a) => a.supplier_id === id && a.criterion_key === k)));
+  const escalationDue = conflicts.filter((c) => (c.status === "open")
+    && (c.severity === "high" || c.severity === "critical" || !c.declared
+      || (!!c.due_date && addDays(c.due_date, -(cfg.conflict_escalation_days ?? 5)) <= today)));
+  return {
+    code_version: review?.code_of_conduct?.version ?? null,
+    declarations_total: declarations.length,
+    declarations_complete: complete.length,
+    declaration_rate: declarations.length ? round2((100 * complete.length) / declarations.length) : null,
+    declarations_overdue: overdue.length,
+    declarations_overdue_refs: overdue.map((d) => `${d.person_id}:${d.code_version}:${d.due_date}`),
+    conflicts_total: conflicts.length,
+    conflicts_undeclared: undeclared.length,
+    conflicts_undeclared_refs: undeclared.map((c) => c.id),
+    conflicts_escalated: escalated.length,
+    conflicts_open: conflicts.filter((c) => c.status === "open" || c.status === "escalated").length,
+    supplier_criteria_defined: criteria.length,
+    supplier_total: suppliers.size,
+    supplier_assessed: fullyAssessed.length,
+    supplier_coverage: suppliers.size ? round2((100 * fullyAssessed.length) / suppliers.size) : null,
+    supplier_failed: assessments.filter((a) => a.verdict === "fail").length,
+    escalation_required: undeclared.length > 0 || overdue.length > 0 || escalationDue.length > 0,
+    escalation_owner_id: review?.escalation_owner_id ?? review?.reviewer_id ?? null,
+    notify_channels: cfg.ethics_notify_channels?.length ? cfg.ethics_notify_channels : ["in_app"],
+    auditable: true as const,
+  };
+}
+export function ethicsRegisterErrors(review: EthicsReview | null, cfg: EthicsSettings = {}): string[] {
+  const errors: string[] = [];
+  if (!review) {
+    if (cfg.require_code_of_conduct) errors.push("code_of_conduct_required");
+    if (cfg.require_declarations) errors.push("declarations_required");
+    if (cfg.require_supplier_criteria) errors.push("supplier_criteria_required");
+    return errors;
+  }
+  const agg = ethicsRegisterAggregate(review, cfg);
+  const code = review.code_of_conduct;
+  if (cfg.require_code_of_conduct && (!code?.version?.trim() || !code.owner_id
+    || (code.document_ref ?? "").trim().length < 3)) errors.push("code_of_conduct_required");
+  if (cfg.code_of_conduct_version?.trim() && code && code.version !== cfg.code_of_conduct_version.trim()) {
+    errors.push("code_of_conduct_version_mismatch");
+  }
+  const seenPerson = new Set<string>();
+  for (const d of review.declarations ?? []) {
+    if (!d.person_id?.trim() || !d.role?.trim() || !d.code_version?.trim() || !d.due_date) {
+      errors.push(`declaration_incomplete:${d.person_id || "?"}`);
+    }
+    if (code && d.code_version !== code.version) errors.push(`declaration_code_version_mismatch:${d.person_id}`);
+    const k = `${d.person_id}:${d.code_version}`;
+    if (seenPerson.has(k)) errors.push(`declaration_duplicate:${d.person_id}`);
+    seenPerson.add(k);
+    if (d.declared_at && d.declared_at.slice(0, 10) > (cfg.today ?? new Date().toISOString().slice(0, 10))) {
+      errors.push(`declaration_in_future:${d.person_id}`);
+    }
+  }
+  if (cfg.require_declarations && !(review.declarations ?? []).length) errors.push("declarations_required");
+  if (agg.declarations_overdue > 0) errors.push("declarations_overdue");
+  if (cfg.require_declarations && agg.declaration_rate !== null
+    && agg.declaration_rate < (cfg.declaration_min_rate_pct ?? 100)) errors.push("declaration_rate_below_threshold");
+  for (const c of review.conflicts ?? []) {
+    if (!c.id?.trim() || !c.person_id?.trim() || c.description.trim().length < 3) {
+      errors.push(`conflict_incomplete:${c.id || "?"}`);
+    }
+    if ((c.status === "open" || c.status === "escalated") && !c.owner_id && !review.escalation_owner_id) {
+      errors.push(`conflict_owner_required:${c.id}`);
+    }
+    if (c.status === "escalated" && (!c.escalated_to_id || !c.escalated_at)) {
+      errors.push(`conflict_escalation_incomplete:${c.id}`);
+    }
+    if ((c.status === "mitigated" || c.status === "closed") && (c.decision ?? "").trim().length < 3) {
+      errors.push(`conflict_decision_required:${c.id}`);
+    }
+  }
+  if (agg.conflicts_undeclared > 0) errors.push("conflict_undeclared_escalation_required");
+  const criteria = review.supplier_criteria ?? [];
+  if (cfg.require_supplier_criteria && !criteria.length) errors.push("supplier_criteria_required");
+  const seenCrit = new Set<string>();
+  let weight = 0;
+  for (const c of criteria) {
+    if (!c.key?.trim() || !c.label?.trim() || c.method.trim().length < 3 || !(c.weight > 0)) {
+      errors.push(`supplier_criterion_incomplete:${c.key || "?"}`);
+    }
+    if (seenCrit.has(c.key)) errors.push(`supplier_criterion_duplicate:${c.key}`);
+    seenCrit.add(c.key); weight += c.weight || 0;
+  }
+  if (criteria.length && Math.abs(weight - 100) > 0.01) errors.push("supplier_criteria_weights_must_total_100");
+  for (const a of review.supplier_assessments ?? []) {
+    if (!seenCrit.has(a.criterion_key)) errors.push(`supplier_assessment_unknown_criterion:${a.criterion_key}`);
+    if (a.verdict !== "not_assessed" && (!a.assessed_by || !a.assessed_at
+      || (a.evidence_ref ?? "").trim().length < 3)) {
+      errors.push(`supplier_assessment_incomplete:${a.supplier_id}:${a.criterion_key}`);
+    }
+  }
+  if (cfg.require_supplier_criteria && agg.supplier_coverage !== null
+    && agg.supplier_coverage < (cfg.supplier_min_coverage_pct ?? 100)) {
+    errors.push("supplier_coverage_below_threshold");
+  }
+  if (agg.supplier_failed > 0) errors.push("supplier_assessment_failed");
+  return [...new Set(errors)];
 }
 export function sustainabilityErrors(
   metrics: SustainabilityMetric[],
-  cfg: { require_sustainability: boolean } = BUSINESS_CASE_SETTINGS,
+  cfg: { require_sustainability: boolean; require_esg_classification?: boolean } = BUSINESS_CASE_SETTINGS,
 ): string[] {
   const errors: string[] = [];
   if (cfg.require_sustainability && !metrics.length) errors.push("sustainability_required");
@@ -286,6 +532,12 @@ export function sustainabilityErrors(
       if (!(m.owner_id ?? "").trim()) errors.push(`sustainability_owner_required:${m.key}`);
       if (!m.target_date) errors.push(`sustainability_target_date_required:${m.key}`);
       if ((m.evidence_ref ?? "").trim().length < 3) errors.push(`sustainability_evidence_required:${m.key}`);
+    }
+    if (cfg.require_esg_classification && m.value !== null
+      && (!m.category || !m.lifecycle_stage || !m.impact_direction
+        || (m.measurement_method ?? "").trim().length < 3
+        || ((m.category === "environmental") && (m.factor_ref ?? "").trim().length < 3))) {
+      errors.push(`sustainability_classification_incomplete:${m.key}`);
     }
     if (m.review_date && m.target_date && m.review_date > m.target_date && m.status !== "achieved") {
       errors.push(`sustainability_review_after_target:${m.key}`);
@@ -314,10 +566,14 @@ export function ethicsErrors(
 export function sustainabilityEthicsVerdict(
   metrics: SustainabilityMetric[],
   review: EthicsReview | null,
-  cfg: { require_sustainability: boolean; require_ethics_review: boolean; today?: string } = BUSINESS_CASE_SETTINGS,
+  cfg: { require_sustainability: boolean; require_ethics_review: boolean; today?: string }
+    & EthicsSettings & { require_esg_classification?: boolean } = BUSINESS_CASE_SETTINGS,
 ): { errors: string[]; metrics: number; sourced_metrics: number; ethics_status: string; approvable: boolean;
-     breaches: string[]; supplier_criteria: number; declaration_overdue: boolean; escalation_to: string | null } {
-  const errors = [...sustainabilityErrors(metrics, cfg), ...ethicsErrors(review, cfg)];
+     breaches: string[]; supplier_criteria: number; declaration_overdue: boolean; escalation_to: string | null;
+     by_category: Record<string, number>; ethics_register: ReturnType<typeof ethicsRegisterAggregate> } {
+  const register = ethicsRegisterAggregate(review, cfg);
+  const errors = [...sustainabilityErrors(metrics, cfg), ...ethicsErrors(review, cfg),
+    ...ethicsRegisterErrors(review, cfg)];
   const breaches = metrics.filter((m) => m.value !== null && (m.threshold ?? null) !== null &&
     ((m.direction ?? "at_most") === "at_most" ? m.value > (m.threshold as number) : m.value < (m.threshold as number)))
     .map((m) => m.key);
@@ -333,9 +589,16 @@ export function sustainabilityEthicsVerdict(
     ethics_status: review?.status ?? "not_started",
     approvable: errors.length === 0,
     breaches,
-    supplier_criteria: metrics.filter((m) => (m.supplier_criterion ?? "").trim().length >= 3).length,
-    declaration_overdue: declarationOverdue,
-    escalation_to: breaches.length || declarationOverdue || review?.status === "blocked" ? "sponsor" : null,
+    supplier_criteria: register.supplier_criteria_defined
+      || metrics.filter((m) => (m.supplier_criterion ?? "").trim().length >= 3).length,
+    declaration_overdue: declarationOverdue || register.declarations_overdue > 0,
+    escalation_to: register.escalation_required
+      ? (register.escalation_owner_id ?? "sponsor")
+      : breaches.length || declarationOverdue || review?.status === "blocked" ? "sponsor" : null,
+    by_category: metrics.reduce<Record<string, number>>((acc, m) => {
+      const k = m.category ?? "unclassified"; acc[k] = (acc[k] ?? 0) + 1; return acc;
+    }, {}),
+    ethics_register: register,
   };
 }
 

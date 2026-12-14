@@ -48889,6 +48889,12 @@ export interface components {
             require_assumptions?: boolean;
             sensitivity_pct?: number;
             benefit_review_cadence_months?: number;
+            require_code_of_conduct?: boolean; require_declarations?: boolean;
+            require_supplier_criteria?: boolean; require_esg_classification?: boolean;
+            declaration_cadence_months?: number; declaration_overdue_grace_days?: number;
+            declaration_min_rate_pct?: number; supplier_min_coverage_pct?: number;
+            conflict_escalation_days?: number; esg_review_cadence_months?: number;
+            code_of_conduct_version?: string; ethics_notify_channels?: string[];
             labels?: { en?: string; ar?: string };
             updated_at?: string | null;
             updated_by?: string | null;
@@ -48914,6 +48920,12 @@ export interface components {
             require_assumptions?: boolean;
             sensitivity_pct?: number;
             benefit_review_cadence_months?: number;
+            require_code_of_conduct?: boolean; require_declarations?: boolean;
+            require_supplier_criteria?: boolean; require_esg_classification?: boolean;
+            declaration_cadence_months?: number; declaration_overdue_grace_days?: number;
+            declaration_min_rate_pct?: number; supplier_min_coverage_pct?: number;
+            conflict_escalation_days?: number; esg_review_cadence_months?: number;
+            code_of_conduct_version?: string; ethics_notify_channels?: string[];
             reason: components["schemas"]["Reason"];
         };
         PmoInitiation: {
@@ -48949,6 +48961,9 @@ export interface components {
             threshold?: number | null;
             direction?: "at_most" | "at_least";
             supplier_criterion?: string;
+            lifecycle_stage?: "initiation" | "design" | "build" | "operate" | "decommission";
+            impact_direction?: "positive" | "negative" | "neutral";
+            measurement_method?: string; factor_ref?: string | null; period?: string | null;
         };
         PmoEthicsReview: {
             status: "not_started" | "in_review" | "cleared" | "blocked";
@@ -48957,6 +48972,12 @@ export interface components {
             decision: string;
             declaration_due_date?: string | null;
             code_of_conduct_ack?: boolean;
+            code_of_conduct?: { version: string; effective_date?: string | null; owner_id?: string | null; document_ref?: string | null } | null;
+            declarations?: { person_id: string; role: string; code_version: string; declared_at?: string | null; due_date: string; next_due_date?: string | null; conflict_status: "none" | "declared"; evidence_ref?: string | null }[];
+            conflicts?: { id: string; person_id: string; related_party_type: "supplier" | "user" | "organisation"; related_party_id?: string | null; related_party_ref?: string | null; description: string; declared: boolean; discovered_via?: string | null; severity: "low" | "medium" | "high" | "critical"; owner_id?: string | null; status: "open" | "escalated" | "mitigated" | "closed"; escalated_to_id?: string | null; escalated_at?: string | null; due_date?: string | null; decision?: string | null }[];
+            supplier_criteria?: { key: string; label: string; category: "environmental" | "social" | "governance" | "supplier"; weight: number; threshold?: number | null; unit?: string | null; method: string; required?: boolean }[];
+            supplier_assessments?: { supplier_id: string; criterion_key: string; score?: number | null; verdict: "pass" | "conditional" | "fail" | "not_assessed"; assessed_by?: string | null; assessed_at?: string | null; evidence_ref?: string | null; valid_until?: string | null }[];
+            escalation_owner_id?: string | null;
         };
         PmoSustainabilityVerdict: {
             errors: string[];
@@ -48968,6 +48989,8 @@ export interface components {
             supplier_criteria?: number;
             declaration_overdue?: boolean;
             escalation_to?: string | null;
+            by_category?: Record<string, number>;
+            ethics_register?: { code_version: string | null; declarations_total: number; declarations_complete: number; declaration_rate: number | null; declarations_overdue: number; declarations_overdue_refs: string[]; conflicts_total: number; conflicts_undeclared: number; conflicts_undeclared_refs: string[]; conflicts_escalated: number; conflicts_open: number; supplier_criteria_defined: number; supplier_total: number; supplier_assessed: number; supplier_coverage: number | null; supplier_failed: number; escalation_required: boolean; escalation_owner_id: string | null; notify_channels: string[]; auditable: boolean };
         };
         PmoBusinessCaseOption: {
             key: string;
