@@ -388,6 +388,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/reports/templates/:id/archive'],
   ['post', '/reports/templates/:id/instantiate'],
   ['post', '/reports/templates/:id/reapply'],
+  // Migration 11722: governance board pack and telecom compute (apps/api: board-pack controller).
+  ['get', '/settings/board-pack'],
+  ['put', '/settings/board-pack'],
+  ['get', '/reports/board-packs'],
+  ['post', '/reports/board-packs'],
+  ['post', '/pmo-reports/metrics/telecom/compute'],
   ['get', '/status-updates'],
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
   ['post', '/status-updates'],

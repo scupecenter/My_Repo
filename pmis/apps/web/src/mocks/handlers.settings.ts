@@ -3717,8 +3717,11 @@ export const settingsHandlers = [
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
       } else if (name === 'field_pwa') {
-        for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds', 'show_distance', 'distance_unit'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds', 'show_distance', 'distance_unit', 'conflict_enabled', 'conflict_auto_merge', 'conflict_manual_fields', 'conflict_attachment_fields', 'conflict_keep_both', 'conflict_notify_owner', 'conflict_max_retries', 'conflict_backoff_base_seconds', 'conflict_backoff_cap_seconds'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
+        for (const k of ['conflict_enabled', 'conflict_auto_merge', 'conflict_keep_both', 'conflict_notify_owner'] as const) if (o[k] !== undefined && typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        for (const k of ['conflict_manual_fields', 'conflict_attachment_fields'] as const) if (o[k] !== undefined && (!Array.isArray(o[k]) || (o[k] as unknown[]).length > 200 || (o[k] as unknown[]).some((e) => typeof e !== 'string' || e.length > 200))) errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        for (const [k, lo, hi] of [['conflict_max_retries', 0, 50], ['conflict_backoff_base_seconds', 1, 86400], ['conflict_backoff_cap_seconds', 1, 604800]] as const) if (o[k] !== undefined && (!Number.isInteger(o[k]) || (o[k] as number) < lo || (o[k] as number) > hi)) errs.push({ path: `${path}/${k}`, code: 'invalid' });
         if (o.show_distance !== undefined && typeof o.show_distance !== 'boolean') errs.push({ path: `${path}/show_distance`, code: 'invalid' });
         if (o.distance_unit !== undefined && o.distance_unit !== 'km' && o.distance_unit !== 'mi') errs.push({ path: `${path}/distance_unit`, code: 'invalid' });
         for (const [k, lo, hi] of [['cache_hours', 1, 168], ['max_queue', 5, 200], ['max_photo_mb', 1, 25], ['sync_seconds', 15, 600]] as const) {

@@ -310,7 +310,7 @@ describe('hybrid mode list', () => {
       'POST /reports/library/tags/merge', 'POST /reports/library/tags/:id/delete', 'POST /reports/library/assign-folder', 'POST /reports/library/assign-tags',
       'GET /reports/templates', 'POST /reports/templates', 'GET /reports/templates/default', 'POST /reports/templates/default', 'GET /reports/templates/:id',
       'GET /reports/templates/:id/versions', 'GET /reports/templates/:id/uses', 'POST /reports/templates/:id/publish', 'POST /reports/templates/:id/archive',
-      'POST /reports/templates/:id/instantiate', 'POST /reports/templates/:id/reapply', 'GET /status-updates', 'GET /status-updates/region-health', 'POST /status-updates',
+      'POST /reports/templates/:id/instantiate', 'POST /reports/templates/:id/reapply', 'GET /settings/board-pack', 'PUT /settings/board-pack', 'GET /reports/board-packs', 'POST /reports/board-packs', 'POST /pmo-reports/metrics/telecom/compute', 'GET /status-updates', 'GET /status-updates/region-health', 'POST /status-updates',
       'PATCH /status-updates/:id', 'GET /dashboard/share-links', 'POST /dashboard/share-links', 'POST /dashboard/share-links/:id/revoke', 'GET /dashboard/shared/:token',
       'GET /dashboard', 'GET /dashboard/export', 'GET /project-status', 'GET /project-status/snapshots', 'GET /settings/weight-sets', 'POST /settings/weight-sets',
       'GET /settings/weight-sets/:id', 'PUT /settings/weight-sets/:id', 'POST /settings/weight-sets/:id/preview', 'POST /settings/weight-sets/:id/publish',

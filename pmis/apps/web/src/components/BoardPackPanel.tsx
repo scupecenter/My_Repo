@@ -34,7 +34,7 @@ export function BoardPackPanel() {
         <button type="button" className="btn mt-2" data-testid="telecom-compute" disabled={compute.isPending}
           onClick={() => compute.mutate()}>{t("boardPack.compute_telecom")}</button>
         {compute.data && <pre className="mt-2 overflow-x-auto text-xs" data-testid="telecom-compute-result">{JSON.stringify(compute.data.metrics, null, 2)}</pre>}
-        <ul className="mt-2 space-y-1">{(packs.data?.items ?? []).map((p: any) => (
+        <ul className="mt-2 space-y-1">{(packs.data?.items ?? []).map((p) => (
           <li key={p.id}>{p.code} · {p.period} · {p.generated_at}</li>))}</ul>
       </div>)}
     </section>

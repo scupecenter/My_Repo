@@ -14,6 +14,13 @@
 -- No default value changes and an admin-set value is never touched. No permission, role or grant
 -- change; RLS on settings_registry is unchanged (9639). Notifications stay central (notify_emit).
 
+-- Guarded: on a fresh install this migration runs before the registry (9639) in lexical
+-- order, so 9944_engines_registry_guard declares the keys there; on an existing install
+-- the insert below runs.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    EXECUTE $reg$
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings_registry
@@ -23,6 +30,9 @@ INSERT INTO public.settings_registry
   ('engines.import_learning', 'engines', 'object', '{"enabled":false,"min_confirmations":2,"notify_on_learn":false,"channels":[],"label_en":"Import column-mapping learning","label_ar":"تعلّم ربط أعمدة الاستيراد"}'::jsonb, 'admin_save_setting', '/settings/registry', 'Import column-mapping learning (migration 10960): confirmed header-to-field mappings are learned per import profile and suggested back with a confidence. Off by default; notify_on_learn is off with empty central channels.',
    'settings registry engines keys (10962): key seeded by this carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["enabled","min_confirmations","notify_on_learn","channels"]}'::jsonb, '{"control":"json","section":"data/engines","label_en":"Import column-mapping learning","label_ar":"تعلّم ربط أعمدة الاستيراد","order":101}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/engines","en":"Unified engines settings screen","ar":"شاشة إعدادات المحركات الموحدة"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+    $reg$;
+  END IF;
+END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_registry_engines_keys_applied', 'workflow', NULL,

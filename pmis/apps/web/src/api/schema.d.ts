@@ -36754,6 +36754,24 @@ export interface components {
              * @enum {string}
              */
             distance_unit?: "km" | "mi";
+            /** @description 0.15.9949. Optional (default false). The offline conflict inbox in the Field queue. */
+            conflict_enabled?: boolean;
+            /** @description 0.15.9949. Optional (default false). Auto-merge fields only one side changed. */
+            conflict_auto_merge?: boolean;
+            /** @description 0.15.9949. Optional (default []). Fields that always need a manual choice. */
+            conflict_manual_fields?: string[];
+            /** @description 0.15.9949. Optional (default []). Attachment fields; both versions kept. */
+            conflict_attachment_fields?: string[];
+            /** @description 0.15.9949. Optional (default true). Keep both versions in the resolution record. */
+            conflict_keep_both?: boolean;
+            /** @description 0.15.9949. Optional (default true). Notify the record owner on resolution. */
+            conflict_notify_owner?: boolean;
+            /** @description 0.15.9949. Optional (default 5). */
+            conflict_max_retries?: number;
+            /** @description 0.15.9949. Optional (default 30). */
+            conflict_backoff_base_seconds?: number;
+            /** @description 0.15.9949. Optional (default 1800). */
+            conflict_backoff_cap_seconds?: number;
         };
         UiMap: {
             enabled: boolean;
