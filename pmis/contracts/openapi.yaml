@@ -93,6 +93,7 @@ info:
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
     - 0.15.9613 (2026-12-11): PMO finance — external funding, multi-currency, CapEx/OpEx, ledger reconciliation (migration 9613, mirror `db/sql/9613_pmo07_finance.sql`; spec `docs/spec/pmo-07-finance.md`). Additive. A funding source (funder from `external_parties`, site, contract register entity id as `contract_ref`, currency, committed amount; sources close, never removed) with disbursements, converted totals in the base currency and a missing-rate signal; daily FX rates with conversion by the latest rate on or before a date, else the reciprocal, else NULL; CapEx or OpEx per budget line, carried on `GET /finance-hub/budget` as `cost_class` per line plus `cost_class_totals`; ledger entries matched to current, uncancelled invoices of the Invoices register within the tolerance, with a per-currency reconciliation. New setting `pmo.finance` (base currency, match tolerance, whether a match is required; the PMO type is the PMO-13 setting `pmo.type`, only reported here) with `GET`/`PUT /settings/pmo-finance` (System Admin, reason, If-Match, audited `pmo_finance_update`). New paths `GET`/`POST /pmo-finance/funding`, `PUT /pmo-finance/funding/{id}`, `POST /pmo-finance/funding/{id}/disbursements`, `GET`/`POST /pmo-finance/fx-rates`, `GET`/`POST /pmo-finance/cost-classes`, `GET /pmo-finance/ledger`, `POST /pmo-finance/ledger/entries`, `POST /pmo-finance/ledger/entries/{entryId}/matches`, `POST /pmo-finance/ledger/matches/{matchId}/unmatch` and `GET /pmo-finance/ledger/reconciliation`. The ledger and the reconciliation follow the caller's Invoices regions (`available` is false when the caller reads none). No grant, role or permission change beyond the new tables.
     - 0.15.9610 (2026-12-09): FORCE ROW LEVEL SECURITY on the AI-stack audit and write tables (migration 9610, mirror `db/sql/9610_ai_stack_force_rls.sql`): `audit_log_archive` (1844), `ai_write_keys` and `ai_write_requests` (2020) had ENABLE only. No route, schema or permission change.
+    - 0.15.11711 (2026-12-13): report governance (migration 11711, mirror `db/sql/11711_report_governance.sql`). Additive. Definition versioning with an approval workflow (`GET/POST /reports/source-index/versions/{reportKey}`, submit/approve/reject, diff, rollback into a new draft; an approval supersedes the previous approved version), approval publishes the version (`published_at`), certification binds to the exact published version and hash and is flagged stale when a newer version is published, certification can require an approved version when the admin enables it, a quality monitor over source quality history (`GET /reports/source-index/quality-monitor`: trend, changes, flapping, critical-since and stale-measurement alerts), and the full governance settings (`GET/PUT /reports/source-index/governance/settings`, System Admin, reason, If-Match, audit). Certification, lineage and current quality status (10321) are not rebuilt.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9677 (2026-12-11): PMO bundle J-2, the PMO path settings and metrics (migration 9677, mirror `db/sql/9677_pmo_path_settings.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). The `pmo.path` settings document (demand intake limits, gate notification and due defaults, automation switch, tick parameters, governance board seat default, approval-area switch) with a Settings > Data > PMO path page (System Admin, reason, audited, deep merge so a partial save never drops sibling keys) and live path metrics (`GET /settings/pmo-path`, `PUT /settings/pmo-path`, `GET /pmo/path/metrics`; `admin_save_pmo_path_settings`, `pmo_path_metrics`).
     - 0.15.9676 (2026-12-11): PMO bundle J-2, the PMO decision areas and the funding quorum (migration 9676, mirror `db/sql/9676_pmo_approval_areas.sql`; spec `docs/specs/pmo-bundle-j2-path-automation.md`). Four PMO areas in `approval_areas()` (`pmo_demand`, `pmo_stage_gate`, `pmo_allocation`, `pmo_contract`) that reuse the quorum engine (9120): a funding decision is blocked until its `pmo_demand` quorum policy is approved, and the deciders follow the governance route (`GET /pmo/approval-areas`, `GET /pmo/demands/{id}/funding-quorum`, `GET /pmo/demands/{id}/funding-deciders`; `pmo_approval_areas_json`, `pmo_funding_quorum_check`, `pmo_funding_deciders`).
@@ -17109,6 +17110,128 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/governance/settings:
+    get:
+      tags: [reports]
+      operationId: getReportGovernanceSettings
+      summary: Report governance settings (0.15.11711)
+      description: 0.15.11711. Versioning, approval and quality-monitor settings, with the version for If-Match.
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportGovernanceSettings
+      summary: Save report governance settings (0.15.11711)
+      description: 0.15.11711. System Admin only, with a reason and If-Match; before/after audit.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/versions/{reportKey}:
+    get:
+      tags: [reports]
+      operationId: listReportVersions
+      summary: Definition versions of a report (0.15.11711)
+      description: 0.15.11711. Every version with its status, the approved version and the full log.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      responses:
+        '200': {description: The versions., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [reports]
+      operationId: createReportVersion
+      summary: Create a draft definition version (0.15.11711)
+      description: 0.15.11711. The same definition as the latest version answers that version instead of creating a duplicate.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/versions/{reportKey}/diff:
+    get:
+      tags: [reports]
+      operationId: diffReportVersions
+      summary: Diff two definition versions (0.15.11711)
+      description: 0.15.11711. Added, removed and changed definition keys between two versions.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      - {name: from, in: query, required: true, schema: {type: integer}}
+      - {name: to, in: query, required: true, schema: {type: integer}}
+      responses:
+        '200': {description: The diff., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/source-index/versions/{reportKey}/rollback:
+    post:
+      tags: [reports]
+      operationId: rollbackReportVersion
+      summary: Roll back to a definition version (0.15.11711)
+      description: 0.15.11711. Copies the old version into a new draft; it goes through approval again.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The new draft version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/version/{id}/submit:
+    post:
+      tags: [reports]
+      operationId: submitReportVersion
+      summary: Submit a definition version for review (0.15.11711)
+      description: 0.15.11711. Draft or rejected versions only.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/source-index/version/{id}/approve:
+    post:
+      tags: [reports]
+      operationId: approveReportVersion
+      summary: Approve a definition version (0.15.11711)
+      description: 0.15.11711. reports.certify or System Admin, with a reason; supersedes the previous approved version.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/source-index/version/{id}/reject:
+    post:
+      tags: [reports]
+      operationId: rejectReportVersion
+      summary: Reject a definition version (0.15.11711)
+      description: 0.15.11711. reports.certify or System Admin, with a reason.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/source-index/quality-monitor:
+    get:
+      tags: [reports]
+      operationId: getReportQualityMonitor
+      summary: Source quality monitor (0.15.11711)
+      description: 0.15.11711. Per-source quality history with trend, change count, flapping, critical-since and stale-measurement alerts.
+      parameters:
+      - {name: days, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 3650}}
+      responses:
+        '200': {description: The monitor., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /reports/contractor-performance:
     get:
       tags: [registers]

@@ -267,3 +267,5 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON report_source_stats, report_certifications, report_certification_log, report_lineage_snapshots FROM sham_app, pmis_app;  -- 10321: source index governance only through the report_* definer doors; SELECT stays (RLS)
+REVOKE ALL ON report_definition_versions, report_definition_version_log, report_source_quality_history FROM sham_app, pmis_app;  -- 11711: report governance door tables only through the report_version_* / report_quality_* definer doors
