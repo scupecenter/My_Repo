@@ -1,4 +1,4 @@
--- 12074_ai_draft_sessions: persisted multi-step AI draft sessions on
+-- 12087_ai_draft_sessions: persisted multi-step AI draft sessions on
 -- carrier #3873 (PLC-031). No new table and no parallel engine: a
 -- session is one ai48_records row (kind ai-creation-draft-session)
 -- whose payload carries the draft, its diff inputs, the named
@@ -12,8 +12,8 @@
 -- checks app_has_permission / app_actor_is_admin against the real
 -- permission grid, writes ai48_events + audit_log, and scope stays
 -- server-derived (app_actor(), wf_actor_regions).
--- Mirror: db/sql/12074_ai_draft_sessions.sql (kept byte-identical to
--- prisma/migrations/12074_ai_draft_sessions/migration.sql).
+-- Mirror: db/sql/12087_ai_draft_sessions.sql (kept byte-identical to
+-- prisma/migrations/12087_ai_draft_sessions/migration.sql).
 
 CREATE OR REPLACE FUNCTION public.ai48_item_module(p_item text) RETURNS text
 LANGUAGE sql IMMUTABLE AS $$ SELECT CASE
