@@ -11,7 +11,7 @@ export const useExportSchedules = () => useQuery({ queryKey: ['exportSchedules']
 
 export const useSaveExportSchedule = () => {
   const qc = useQueryClient();
-  return useMutation<{ items: ExportSchedule[] }, ApiError, ExportScheduleInput>({ mutationFn: (body) => api.put('/exports/schedules', { body }), onSettled: () => void qc.invalidateQueries({ queryKey: ['exportSchedules'] }) });
+  return useMutation<{ items: ExportSchedule[] }, ApiError, ExportScheduleInput>({ mutationFn: (body) => api.put('/exports/schedules', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['exportSchedules'] }); void qc.invalidateQueries({ queryKey: ['scheduleCalendar'] }); } });
 };
 
 export const useDeleteExportSchedule = () => {
@@ -59,9 +59,9 @@ export interface ScheduleCalendar {
   recipient_conflicts: { date: string; send_time: number; recipient: string; count: number; names: string[] }[];
   missed: { item_id: string; name: string; date: string; send_time: number }[];
 }
-export const useScheduleCalendar = () => useQuery({
-  queryKey: ['scheduleCalendar'], retry: false,
-  queryFn: () => api.get<ScheduleCalendar>('/exports/schedules/calendar'),
+export const useScheduleCalendar = (from?: string, to?: string) => useQuery({
+  queryKey: ['scheduleCalendar', from ?? '', to ?? ''], retry: false,
+  queryFn: () => api.get<ScheduleCalendar>(`/exports/schedules/calendar${from && to ? `?from=${from}&to=${to}` : ''}`),
 });
 export const useCalendarSettings = () => useQuery({
   queryKey: ['calendarSettings'], retry: false,
@@ -71,7 +71,7 @@ export const useSaveCalendarSettings = () => {
   const qc = useQueryClient();
   return useMutation<CalendarSettings, ApiError, { version: number; reason: string; settings: Omit<CalendarSettings, 'version' | 'can_edit'> }>({
     mutationFn: ({ version, reason, settings }) => api.put('/exports/calendar/settings', { version, body: { ...settings, reason } }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ['calendarSettings'] }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['calendarSettings'] }); void qc.invalidateQueries({ queryKey: ['scheduleCalendar'] }); },
   });
 };
 export interface DeliverySubscription {

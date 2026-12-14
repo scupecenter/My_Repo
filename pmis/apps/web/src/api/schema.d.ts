@@ -6142,6 +6142,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exports/schedules/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scheduling calendar (0.15.11712)
+         * @description 0.15.11712. The caller's schedules and subscriptions expanded over a window of at most 62 days (the month/week calendar surface navigates this window), grouped by day with load, weekend and holiday flags, same-hour and recipient conflicts, and missed runs. Pause/resume and reschedule (send hour) act from the calendar through the existing schedule/subscription save doors; missed-run alerts notify the owner once per due instant from the hourly pass.
+         */
+        get: operations["getScheduleCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/calendar/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendar and subscription settings (0.15.11712)
+         * @description 0.15.11712. Full calendar settings: switches, conflict threshold, weekend days, holidays and holiday policy, missed-run alert hours, subscription cap, default send hour, digest, format/channel choices and definition-version mode, with the version for If-Match.
+         */
+        get: operations["getCalendarSettings"];
+        /**
+         * Save calendar and subscription settings (0.15.11712)
+         * @description 0.15.11712. System Admin only, with a reason and If-Match; before/after audit.
+         */
+        put: operations["saveCalendarSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery subscriptions of the caller (0.15.11712)
+         * @description 0.15.11712. Each subscription with its next due day.
+         */
+        get: operations["listDeliverySubscriptions"];
+        /**
+         * Save a delivery subscription (0.15.11712)
+         * @description 0.15.11712. Own cadence, format, channel, digest and saved layout for a report, design or pack. Off by default in Settings.
+         */
+        put: operations["saveDeliverySubscription"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/subscriptions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a delivery subscription (0.15.11712)
+         * @description 0.15.11712. Only the subscriber removes their own subscription; the row stays hidden.
+         */
+        delete: operations["removeDeliverySubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/schedules": {
         parameters: {
             query?: never;
@@ -22175,6 +22263,18 @@ export interface components {
             mail?: boolean;
             /** @description 0.15.584. Start it when due without the owner signed in (only while the system switch is ON). */
             unattended?: boolean;
+            /** @description 0.15.9907. The send hour, Libya time (default 08:00). Without it the schedule is due at midnight, as before. */
+            send_time?: number;
+            /** @description 0.15.9907. At most 20 active users holding read grants on the report; empty means the owner only. */
+            recipients?: string[];
+            /**
+             * @description 0.15.9907. A register view or Master export, or one of the scheduled PMO packs.
+             * @enum {string}
+             */
+            kind?: "report" | "pmo_portfolio_pack" | "pmo_gate_pack" | "pmo_benefits_pack";
+            /** @description 0.15.9907. Soft delete: listed with deleted true for restore, never runs. */
+            deleted?: boolean;
+            alert?: components["schemas"]["ExportScheduleAlert"];
         };
         ExportSchedule: {
             /** Format: uuid */
@@ -22198,6 +22298,20 @@ export interface components {
             mail?: boolean;
             /** @description 0.15.584. */
             unattended?: boolean;
+            /** @description 0.15.9907. The send hour, Libya time. */
+            send_time?: number;
+            /** @description 0.15.9907. */
+            recipients?: string[];
+            /**
+             * @description 0.15.9907.
+             * @enum {string}
+             */
+            kind?: "report" | "pmo_portfolio_pack" | "pmo_gate_pack" | "pmo_benefits_pack";
+            /** @description 0.15.9907. Soft-deleted; listed for restore, never runs. */
+            deleted?: boolean;
+            /** @description 0.15.9907. 1 while a failed schedule waits for its one retry. */
+            retries?: number;
+            alert?: components["schemas"]["ExportScheduleAlert"];
             created_at: string;
             last_started_at?: string | null;
             /** Format: uuid */
@@ -22206,6 +22320,23 @@ export interface components {
             /** Format: date-time */
             next_due_at: string;
             due: boolean;
+        };
+        /** @description 0.15.9907. The alert slot of a schedule (0896); the general-engine alternative is the report_threshold alert rule (0900). */
+        ExportScheduleAlert: {
+            /** @description count, or a numeric column code (only count is evaluated by the run path). */
+            metric: string;
+            /** @enum {string} */
+            op: "gt" | "gte" | "lt" | "lte";
+            value: number;
+            /** @description Fire only when the condition has held this long (default 0). */
+            pending_minutes?: number;
+            /** @description Do not fire again within this long after a hit (default 24). */
+            cooldown_hours?: number;
+            /**
+             * @description Default in_app.
+             * @enum {string}
+             */
+            channels?: "in_app" | "mail" | "both";
         };
         /** @description 0.15.584. The system switch `export.unattended`. */
         ExportUnattended: {
@@ -48973,6 +49104,163 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getScheduleCalendar: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: never;
+        responses: {
+            /** @description The calendar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCalendarSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveCalendarSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listDeliverySubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: never;
+        responses: {
+            /** @description The subscriptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveDeliverySubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeDeliverySubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listExportSchedules: {

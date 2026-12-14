@@ -92,4 +92,49 @@ describe('report calendar API (11712)', () => {
     expect((await a.api.call('get', '/exports/schedules/calendar?from=2026-01-01&to=2026-12-31')).status).toBe(422);
     expect((await a.api.call('delete', `/exports/subscriptions/${made.body.id}`)).status).toBe(204);
   });
+
+  it('full settings round-trip and missed-run alert fires once per due instant (8424)', async () => {
+    const a = await plainAdmin(app, db);
+    const s = await a.api.call('get', '/exports/calendar/settings');
+    const { version: _v, can_edit: _c, updated_at: _at, ...cfg } = s.body;
+    void _v; void _c; void _at;
+    const full = {
+      ...cfg, conflict_threshold: 2, weekend_days: [5, 6], holidays: ['2026-12-25'],
+      holiday_policy: 'next_working_day', missed_alert_hours: 1, max_subscriptions_per_user: 7,
+      default_send_time: 9, allowed_formats: ['pdf'], allowed_channels: ['in_app'],
+      schedule_version_mode: 'pin', reason: 'full calendar settings',
+    };
+    const put = await a.api.call('put', '/exports/calendar/settings', full);
+    expect(put.status).toBe(200);
+    expect(put.body).toMatchObject({
+      conflict_threshold: 2, holidays: ['2026-12-25'], holiday_policy: 'next_working_day',
+      missed_alert_hours: 1, max_subscriptions_per_user: 7, default_send_time: 9,
+      allowed_formats: ['pdf'], allowed_channels: ['in_app'], schedule_version_mode: 'pin',
+    });
+    const bad = await a.api.call('put', '/exports/calendar/settings', { ...full, holidays: ['25-12-2026'], reason: 'bad holiday' });
+    expect(bad.status).toBe(422);
+    // An overdue enabled schedule alerts its owner exactly once per due instant.
+    const made = await a.api.call('put', '/exports/schedules', { name: 'Missed daily', cadence: 'daily', send_time: 8, spec: { parts: ['sites'] } });
+    expect(made.status).toBe(200);
+    const mine = (made.body.items as { id: string; name: string }[]).find((i) => i.name === 'Missed daily');
+    expect(mine).toBeTruthy();
+    await db.query(
+      `UPDATE settings SET value = jsonb_build_object('items', (SELECT jsonb_agg(
+         CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('next_due_at', (now() - interval '3 days')::text) ELSE x END)
+         FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [mine!.id]);
+    const first = await db.query('SELECT report_calendar_missed_alerts() AS n');
+    expect(first.rows[0].n).toBe(1);
+    const second = await db.query('SELECT report_calendar_missed_alerts() AS n');
+    expect(second.rows[0].n).toBe(0);
+    const notes = await db.query(
+      `SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'report_schedule_missed'`, [a.user.id]);
+    expect(notes.rows[0].n).toBe(1);
+    // Pause from the calendar door (the existing save) stops further alerts.
+    const paused = await a.api.call('put', '/exports/schedules', { id: mine!.id, name: 'Missed daily', cadence: 'daily', send_time: 10, enabled: false, spec: { parts: ['sites'] } });
+    expect(paused.status).toBe(200);
+    const cal = await a.api.call('get', '/exports/schedules/calendar');
+    expect(cal.status).toBe(200);
+    expect(cal.body.days.flatMap((d: { occurrences: { item_id: string }[] }) => d.occurrences)
+      .some((o: { item_id: string }) => o.item_id === mine!.id)).toBe(false);
+  });
 });

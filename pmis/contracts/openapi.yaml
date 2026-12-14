@@ -9630,7 +9630,7 @@ paths:
       tags: [exports]
       operationId: getScheduleCalendar
       summary: Scheduling calendar (0.15.11712)
-      description: 0.15.11712. The caller's schedules and subscriptions expanded over a window of at most 62 days, grouped by day with load, weekend flags and same-hour conflicts.
+      description: 0.15.11712. The caller's schedules and subscriptions expanded over a window of at most 62 days (the month/week calendar surface navigates this window), grouped by day with load, weekend and holiday flags, same-hour and recipient conflicts, and missed runs. Pause/resume and reschedule (send hour) act from the calendar through the existing schedule/subscription save doors; missed-run alerts notify the owner once per due instant from the hourly pass.
       parameters:
       - {name: from, in: query, required: false, schema: {type: string, format: date}}
       - {name: to, in: query, required: false, schema: {type: string, format: date}}
@@ -9643,7 +9643,7 @@ paths:
       tags: [exports]
       operationId: getCalendarSettings
       summary: Calendar and subscription settings (0.15.11712)
-      description: 0.15.11712. Weekend days, conflict threshold, digest, format and channel choices, with the version for If-Match.
+      description: 0.15.11712. Full calendar settings (switches, conflict threshold, weekend days, holidays and holiday policy, missed-run alert hours, subscription cap, default send hour, digest, format/channel choices and definition-version mode), with the version for If-Match.
       responses:
         '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}

@@ -289,6 +289,48 @@ BEGIN
   UPDATE public.report_delivery_subscriptions SET last_sent_at = now(), updated_at = now() WHERE id = p_id;
 END $$;
 
+
+-- Missed-run alerts (8424): an enabled schedule whose next due instant is
+-- past the configured alert window notifies its owner once per due instant
+-- (the marker on the schedule item makes the hourly pass idempotent; a new
+-- due instant alerts again). The unified notification engine delivers it;
+-- nothing is sent while the calendar is off in Settings.
+CREATE OR REPLACE FUNCTION report_calendar_missed_alerts() RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.reports_calendar_cfg(); hours int; item jsonb; n int := 0;
+BEGIN
+  IF coalesce((cfg ->> 'calendar_enabled')::boolean, false) IS NOT TRUE THEN RETURN 0; END IF;
+  hours := coalesce((cfg ->> 'missed_alert_hours')::int, 24);
+  PERFORM 1 FROM public.settings WHERE key = 'master_export.schedules' FOR UPDATE;
+  FOR item IN
+    SELECT x FROM public.settings s, jsonb_array_elements(s.value -> 'items') x
+     WHERE s.key = 'master_export.schedules'
+       AND coalesce((x ->> 'enabled')::boolean, true)
+       AND NOT coalesce((x ->> 'deleted')::boolean, false)
+       AND x ->> 'owner_id' IS NOT NULL
+       AND x ->> 'next_due_at' IS NOT NULL
+       AND (x ->> 'next_due_at')::timestamptz < clock_timestamp() - make_interval(hours => hours)
+       AND coalesce(x ->> 'missed_alerted_for', '') <> x ->> 'next_due_at'
+  LOOP
+    BEGIN
+      PERFORM public.notify_emit(ARRAY[(item ->> 'owner_id')::uuid], 'report_schedule_missed',
+        'Scheduled report missed: ' || coalesce(item ->> 'name', item ->> 'id'),
+        'The scheduled report ' || coalesce(item ->> 'name', item ->> 'id')
+          || ' was due at ' || (item ->> 'next_due_at')
+          || ' and has not run within ' || hours || ' hours. Open the scheduling calendar to pause or reschedule it.',
+        '/admin/settings/data/export', NULL, NULL, 'reports');
+      UPDATE public.settings SET value = jsonb_build_object('items', (SELECT coalesce(jsonb_agg(
+          CASE WHEN y ->> 'id' = item ->> 'id'
+               THEN y || jsonb_build_object('missed_alerted_for', item ->> 'next_due_at') ELSE y END), '[]'::jsonb)
+        FROM jsonb_array_elements(value -> 'items') y)),
+        updated_at = clock_timestamp() WHERE key = 'master_export.schedules';
+      n := n + 1;
+    EXCEPTION WHEN OTHERS THEN NULL; -- one bad item never blocks the pass
+    END;
+  END LOOP;
+  RETURN n;
+END $$;
+
 -- data reset: KEEP, patched in place (0361 pattern)
 DO $$
 DECLARE def text;
@@ -313,7 +355,8 @@ BEGIN
     'reports_calendar_normalize(jsonb,boolean)', 'reports_calendar_cfg()', 'reports_calendar_state()',
     'admin_set_reports_calendar(jsonb,text,integer)',
     'report_subscription_list()', 'report_subscription_save(jsonb)', 'report_subscription_remove(uuid)',
-    'report_subscription_due_json(date)', 'report_subscription_mark_sent(uuid)'] LOOP
+    'report_subscription_due_json(date)', 'report_subscription_mark_sent(uuid)',
+    'report_calendar_missed_alerts()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -326,6 +369,7 @@ BEGIN
     GRANT EXECUTE ON FUNCTION report_subscription_remove(uuid) TO pmis_app;
     GRANT EXECUTE ON FUNCTION report_subscription_due_json(date) TO pmis_app;
     GRANT EXECUTE ON FUNCTION report_subscription_mark_sent(uuid) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION report_calendar_missed_alerts() TO pmis_app;
     REVOKE ALL ON FUNCTION reports_calendar_normalize(jsonb, boolean) FROM pmis_app;
     REVOKE ALL ON FUNCTION reports_calendar_cfg() FROM pmis_app;
   END IF;

@@ -244,6 +244,13 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
         await tx.$executeRaw(Prisma.sql`SELECT export_schedule_autopause_inactive()`);
         await tx.$executeRaw`RELEASE SAVEPOINT export_autopause`;
       } catch { await tx.$executeRaw`ROLLBACK TO SAVEPOINT export_autopause`; }
+      // 8424 missed-run alerts: overdue schedules notify their owner once per
+      // due instant (idempotent in the database; never blocks the pass).
+      await tx.$executeRaw`SAVEPOINT export_missed_alerts`;
+      try {
+        await tx.$executeRaw(Prisma.sql`SELECT report_calendar_missed_alerts()`);
+        await tx.$executeRaw`RELEASE SAVEPOINT export_missed_alerts`;
+      } catch { await tx.$executeRaw`ROLLBACK TO SAVEPOINT export_missed_alerts`; }
       return (await tx.$queryRaw<{ r: UnattendedRow[] }[]>`SELECT export_schedules_due_unattended() AS r`)[0]?.r ?? [];
     }, { maxWait: 10_000, timeout: 30_000 });
     let started = 0;
