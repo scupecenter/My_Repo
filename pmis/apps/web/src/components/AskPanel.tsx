@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Send, Share2, Sparkles, Trash2, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import {
@@ -8,6 +8,7 @@ import {
 } from '@/api/ask';
 import { ApiError } from '@/api/client';
 import { useMessageThreads } from '@/api/msg';
+import { isAskExcluded, loadAskPresence, type AskPresencePrefs } from '@/lib/askPresence';
 import { AskExperience } from './AskExperience';
 import { EmptyState, LoadingSkeleton } from './States';
 import '../styles/connect.css';
@@ -34,6 +35,21 @@ export function askSurfaceFor(pathname: string): string {
 
 export function AskButton() {
   const { t } = useTranslation();
+  const loc = useLocation();
+  const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const h = () => setPresence(loadAskPresence());
+    window.addEventListener('ask:presence', h);
+    return () => window.removeEventListener('ask:presence', h);
+  }, []);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const h = () => setKeyboardOpen(window.innerHeight - vv.height > 150);
+    vv.addEventListener('resize', h);
+    return () => vv.removeEventListener('resize', h);
+  }, []);
   const features = useAskFeatures();
   const connect = useConnectAskFeatures();
   const [open, setOpen] = useState(false);
@@ -65,10 +81,14 @@ export function AskButton() {
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [open ]);
+  // Zero layout shift (QAL-16/24): the header slot is reserved from first
+  // paint while the feature flags load, at the button's own size.
+  if (features.isPending) return <span aria-hidden data-testid="ask-reserved" className="hidden min-h-11 min-w-[7.5rem] md:inline-flex" />;
   if (features.data?.enabled !== true) return null;
+  if (isAskExcluded(presence, askSurfaceFor(loc.pathname))) return null;
   return (
     <>
-      {experience.header && (
+      {experience.header && presence.show === 'full' && (
         <button
           type="button"
           className="btn hidden min-h-11 md:inline-flex"
@@ -83,10 +103,10 @@ export function AskButton() {
           <kbd className="mono px-1 text-xs">Ctrl⇧K</kbd>
         </button>
       )}
-      {experience.mobile_entry && !open && (
+      {experience.mobile_entry && presence.show === 'full' && presence.mobileEntry === 'fab' && !open && !keyboardOpen && (
         <button
           type="button"
-          className="btn btn-accent fixed bottom-24 end-4 z-40 min-h-12 rounded-full px-4 shadow md:hidden"
+          className={`btn btn-accent fixed bottom-24 z-40 min-h-12 rounded-full px-4 shadow md:hidden ${presence.panelSide === 'start' ? 'start-4' : 'end-4'}`}
           style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
           data-testid="ask-fab"
           aria-label={t('ask.title')}
@@ -103,8 +123,8 @@ export function AskButton() {
           aria-label={t('ask.title')}
           data-testid="ask-panel"
           data-connect-surface
-          className="card fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-y-auto rounded-t-2xl p-3 shadow-xl md:inset-x-auto md:bottom-auto md:end-4 md:top-16 md:max-h-[80dvh] md:w-[min(460px,94vw)] md:rounded-2xl"
-          style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+          className={`card fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-y-auto rounded-t-2xl p-3 shadow-xl md:inset-x-auto md:bottom-auto md:top-16 md:max-h-[80dvh] md:w-[min(var(--ask-panel-w),94vw)] md:rounded-2xl ${presence.panelSide === 'start' ? 'md:start-4' : 'md:end-4'}`}
+          style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', '--ask-panel-w': `${presence.panelWidth}px` } as CSSProperties}
         >
           <div className="mb-2 flex items-center gap-2">
             <h2 className="me-auto flex items-center gap-2 text-sm font-bold">
@@ -158,7 +178,14 @@ export function AskContextBar() {
   );
   const surface = askSurfaceFor(loc.pathname);
   const surfaceOn = (experience as unknown as Record<string, boolean>)[surface] !== false;
+  const [presence, setPresence] = useState<AskPresencePrefs>(() => loadAskPresence());
+  useEffect(() => {
+    const h = () => setPresence(loadAskPresence());
+    window.addEventListener('ask:presence', h);
+    return () => window.removeEventListener('ask:presence', h);
+  }, []);
   if (features.data?.enabled !== true || !experience.contextual || !surfaceOn) return null;
+  if (presence.show === 'commands' || isAskExcluded(presence, surface)) return null;
   if (loc.pathname.startsWith('/ask') || loc.pathname.startsWith('/login')) return null;
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="ask-contextual-bar">
