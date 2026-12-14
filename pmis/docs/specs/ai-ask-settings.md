@@ -62,3 +62,19 @@ The five additions of Master 8403-8407, all inside this carrier and Settings > A
 The database validates the whole object in `admin_set_ai_config`; a stored configuration without
 ask/governance objects reads the defaults. New tables `ai_eval_runs`/`ai_eval_reviews` carry
 forced row-level security with definer-door policies only, like `ai_feedback`.
+
+## Ask visibility (`ai.config.ask.visibility`, Settings > AI)
+
+Ahmed acceptance criterion: Ask is clearly visible in every suitable place. On wide screens a fixed
+header entry opens a contextual side panel — never a floating button over tables, forms or maps. On
+mobile, Connect and field surfaces a restricted navigation entry (bottom tab bar / menu drawer)
+opens a bottom panel. Admin settings: `show` (show/hide), `position` (`header_start`|`header_end`),
+`size` (`sm`|`md`|`lg`), `shortcut` (`ctrl+.`|`ctrl+/`|`alt+a`|`none`, never while typing) and
+`excluded_surfaces` (subset of `tables|forms|maps|connect|field|reports|settings`; the surface is
+derived from the route: `/connect*`, `/field*`, `/settings*`|`/admin*`, `/report*`, paths containing
+`map`, `/new|edit|form` paths, otherwise `tables`). Defaults: shown, header end, medium, Ctrl+.,
+nothing excluded. The entry additionally requires AI on, the ask switch on, the caller's `ai` view
+role permission inside their membership (region) scope, and the independent Ask module actually
+present: `GET /ai/ask/availability` answers `{available}` with 200 in both cases, and while the
+module is absent no Ask entry (header, navigation, or "Ask about this record") is shown at all, so a
+shown entry never fails with the delegation 503. The Ask module itself is not duplicated here.

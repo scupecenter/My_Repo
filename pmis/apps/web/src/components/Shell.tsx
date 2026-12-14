@@ -39,6 +39,7 @@ import { RowActions } from './RowActions';
 import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
 import { AskButton, AskContextBar, openAsk } from './AskPanel';
+import { AskHeaderEntry, AskNavEntry, AskVisibilityPanel } from './AskVisibility';
 import { ProjectSwitcher } from './ProjectSwitcher';
 import { useProjectPickerRedirect } from '@/api/projects';
 import { ShortcutsHelp } from './ShortcutsHelp';
@@ -297,6 +298,7 @@ function ShellFrame() {
               <button ref={closeRef} className="btn min-h-11 min-w-11" data-testid="drawer-close" aria-label={t('nav.close_menu')} onClick={() => setDrawer(false)}><X size={16} aria-hidden /></button>
             </div>
             <SidebarBody items={sideItems} compact={false} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} onNavigate={() => setDrawer(false)} side={side} onPinsChange={savePins} />
+            <AskNavEntry variant="drawer" />
           </div>
         </div>
       )}
@@ -317,6 +319,7 @@ function ShellFrame() {
               {current && (view || stream) && <li className="flex gap-1"><span aria-hidden>/</span><b className="text-ink" aria-current="page" data-testid="breadcrumb-sub">{stream && !view ? t(`stream.${stream}`, { defaultValue: stream }) : view}</b></li>}
             </ol>
           </nav>
+          <AskHeaderEntry slot="header_start" />
           <div className="flex-1" />
           <button className="btn primer-topbar-search min-w-60 justify-start font-normal" data-testid="topbar-search" onClick={() => setPalette(true)}>
             <Search size={16} /><span className="flex-1 text-start">{t('top.search')}</span><kbd className="mono px-1 text-xs">Ctrl K</kbd>
@@ -332,6 +335,7 @@ function ShellFrame() {
               {unread > 0 && <span data-testid="topbar-connect-badge" aria-label={t('messages.unread_count', { count: unread })} className="absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[10px] text-accentInk">{unread}</span>}
             </Link>
           )}
+          <AskHeaderEntry slot="header_end" />
           <AskButton />
           <NotificationBell count={pending} />
           <Popover.Root>
@@ -369,7 +373,8 @@ function ShellFrame() {
       </div>
       <NavGadgets />
       {ff?.pull_refresh && <PullToRefresh />}
-      {barOn && <BottomTabBar items={sideItems} onMore={() => setDrawer(true)} middle={ff.one_hand ? <QuickCreate me={me.data} allowed={allowed} /> : undefined} />}
+      {barOn && <BottomTabBar items={sideItems} onMore={() => setDrawer(true)} middle={ff.one_hand ? <QuickCreate me={me.data} allowed={allowed} /> : undefined} ask={<AskNavEntry variant="tabbar" />} />}
+      <AskVisibilityPanel />
       <ExportDialog open={exp} onClose={() => setExp(false)} />
       <ShortcutsHelp />
       <RowActions />

@@ -29,6 +29,15 @@ export const AI_ASK_DEFAULTS = {
   max_records: 0, max_answer_chars: 8000,
   allow_unanchored: true, scope_kinds: [] as string[],
   temperature: 0.2, system_prompt_extra: "",
+  // Ask visibility (Ahmed acceptance criterion): a fixed header entry + contextual panel on wide
+  // screens (never a floating button over tables/forms/maps), a restricted navigation entry + bottom
+  // panel on mobile/Connect/field; show/position/size/shortcut/excluded surfaces are admin settings.
+  visibility: {
+    show: true, position: "header_end" as "header_start" | "header_end",
+    size: "md" as "sm" | "md" | "lg",
+    shortcut: "ctrl+." as "ctrl+." | "ctrl+/" | "alt+a" | "none",
+    excluded_surfaces: [] as string[],
+  },
 };
 export { AI_GOVERNANCE_DEFAULTS, type AiGovernance };
 export type AiAskSettings = typeof AI_ASK_DEFAULTS;
@@ -59,6 +68,13 @@ const configBody = z.object({
     scope_kinds: z.array(z.string().min(1).max(60)).max(20),
     temperature: z.number().min(0).max(2),
     system_prompt_extra: z.string().max(2000),
+    visibility: z.object({
+      show: z.boolean(),
+      position: z.enum(["header_start", "header_end"]),
+      size: z.enum(["sm", "md", "lg"]),
+      shortcut: z.enum(["ctrl+.", "ctrl+/", "alt+a", "none"]),
+      excluded_surfaces: z.array(z.enum(["tables", "forms", "maps", "connect", "field", "reports", "settings"])).max(7),
+    }).strict().optional(),
   }).strict().optional(),
   governance: z.object({
     evaluation: z.object({
@@ -162,7 +178,8 @@ export class AiService {
   /** The AI Ask settings in force, read on every call so a change takes effect without a deploy. */
   async askSettings(): Promise<AiAskSettings> {
     const cfg = await this.one<{ ask?: Partial<AiAskSettings> }>(Prisma.sql`SELECT ai_cfg() AS r`);
-    return { ...AI_ASK_DEFAULTS, ...(cfg.ask ?? {}) };
+    const ask = cfg.ask ?? {};
+    return { ...AI_ASK_DEFAULTS, ...ask, visibility: { ...AI_ASK_DEFAULTS.visibility, ...(ask.visibility ?? {}) } };
   }
 
   state(): Promise<AiState> {

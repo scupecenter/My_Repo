@@ -899,6 +899,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/summarize'],
   ['get', '/ai/records/:kind/:id'], // 0.15.9586: the AI record reader (ai right + ai_read scope 9592, caller RLS)
   ['post', '/ai/records/list'], ['post', '/ai/records/open'], ['post', '/ai/records/aggregate'], // 0.15.9587: the multi-record path over the reader (ai right + ai_read scope 9592, capped per call)
+  ['get', '/ai/ask/availability'], // Ask visibility gate: no entry while the Ask module is absent
   ['post', '/ai/ask'],
   ['post', '/ai/ask/connect-thread'],
   ['post', '/ai/feedback'],

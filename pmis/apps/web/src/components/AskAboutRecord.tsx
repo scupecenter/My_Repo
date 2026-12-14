@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useAiAsk, useAiState, type AiAnswer, type AiRecordKind } from '@/api/ai';
+import { useAiAsk, useAiAskAvailability, useAiState, type AiAnswer, type AiRecordKind } from '@/api/ai';
 import { useToast } from '@/components/Toast';
 
 /**
@@ -14,12 +14,13 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
   const { t } = useTranslation();
   const toast = useToast();
   const state = useAiState();
+  const availability = useAiAskAvailability();
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState<AiAnswer | null>(null);
   const run = useAiAsk();
   const tid = testid ?? `ai-ask-${kind}`;
-  if (!state.data?.enabled || !state.data.features?.ask) return null;
+  if (!state.data?.enabled || !state.data.features?.ask || availability.data?.available !== true) return null;
   return (
     <div className="card space-y-2 p-3" data-testid={tid}>
       {!open && (

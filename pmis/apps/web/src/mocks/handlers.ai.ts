@@ -60,6 +60,11 @@ export const aiHandlers = [
     return HttpResponse.json({ kind: b.kind, total: b.q && !`mock ${b.kind}`.includes(b.q.toLowerCase()) ? 0 : 1, max_records: 20 });
   }),
 
+  http.get(`${B}/ai/ask/availability`, () => {
+    const denied = guard();
+    if (denied) return denied;
+    return HttpResponse.json({ available: true });
+  }),
   http.post(`${B}/ai/ask`, async ({ request }) => {
     const denied = guard();
     if (denied) return denied;

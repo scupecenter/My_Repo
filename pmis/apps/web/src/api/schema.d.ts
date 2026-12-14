@@ -13397,6 +13397,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/ask/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the independent Ask module is present in this installation (0.15.9940)
+         * @description The Ask visibility gate: answers 200 {available} in both cases, never 503 for absence. While available is false no Ask entry (header, mobile/Connect/field navigation, or Ask about this record) is shown, so a shown entry never fails with the delegation 503. Needs a signed-in caller.
+         */
+        get: operations["getAiAskAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/ask": {
         parameters: {
             query?: never;
@@ -29620,6 +29640,17 @@ export interface components {
                 scope_kinds?: string[];
                 temperature?: number;
                 system_prompt_extra?: string;
+                /** @description Ask visibility (0.15.9940): fixed header entry + contextual panel on wide screens (never a floating button over tables/forms/maps), restricted navigation entry + bottom panel on mobile/Connect/field. */
+                visibility?: {
+                    show?: boolean;
+                    /** @enum {string} */
+                    position?: "header_start" | "header_end";
+                    /** @enum {string} */
+                    size?: "sm" | "md" | "lg";
+                    /** @enum {string} */
+                    shortcut?: "ctrl+." | "ctrl+/" | "alt+a" | "none";
+                    excluded_surfaces?: ("tables" | "forms" | "maps" | "connect" | "field" | "reports" | "settings")[];
+                };
             };
             governance?: {
                 [key: string]: unknown;
@@ -70870,6 +70901,29 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiAskAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the Ask module is present. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        available: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     postAiAsk: {

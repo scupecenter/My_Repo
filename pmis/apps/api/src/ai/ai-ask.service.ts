@@ -52,6 +52,11 @@ export class AiAskService {
     }
   }
 
+  /** True only while the independent Ask module is present and resolvable in this installation. */
+  async available(): Promise<boolean> {
+    return (await this.askModule()) !== null;
+  }
+
   async ask(auth: AuthContext, body: unknown): Promise<{ id: string; text: string; sources: (AiSource & { href?: string })[]; caps?: unknown }> {
     const b = parse(askBody, body);
     const ask = await this.askModule();

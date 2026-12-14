@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAiCalls, useAiState, useSetAiConfig, useSetAiKey, useTestAiConnection } from '@/api/ai';
-import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGovernance, type AiProviderKind } from '@/api/types';
+import { AI_ASK_DEFAULTS, AI_ASK_VISIBILITY_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiAskSurface, type AiAskVisibility, type AiConfig, type AiGovernance, type AiProviderKind } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -32,7 +32,7 @@ const trimCfg = (c: AiConfig): AiConfig => ({
   },
   redact: c.redact.map((r) => r.trim()).filter(Boolean),
 });
-const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days, ask: { ...AI_ASK_DEFAULTS, ...(s.ask ?? {}), scope_kinds: [...(s.ask?.scope_kinds ?? [])] },
+const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days, ask: { ...AI_ASK_DEFAULTS, ...(s.ask ?? {}), scope_kinds: [...(s.ask?.scope_kinds ?? [])], visibility: { ...AI_ASK_VISIBILITY_DEFAULTS, ...(s.ask?.visibility ?? {}), excluded_surfaces: [...(s.ask?.visibility?.excluded_surfaces ?? [])] } },
   governance: {
     evaluation: { ...AI_GOVERNANCE_DEFAULTS.evaluation, ...(s.governance?.evaluation ?? {}), golden_sets: [...(s.governance?.evaluation?.golden_sets ?? [])] },
     registry: { ...AI_GOVERNANCE_DEFAULTS.registry, ...(s.governance?.registry ?? {}), approved_models: [...(s.governance?.registry?.approved_models ?? [])], blocked_models: [...(s.governance?.registry?.blocked_models ?? [])], entries: [...(s.governance?.registry?.entries ?? [])] },
@@ -95,6 +95,7 @@ export function AiSettings() {
   const setC = (p: Partial<AiConfig>) => setDraft({ ...cfg, ...p });
   const setP = (kind: AiProviderKind, p: Partial<AiConfig['providers']['local']>) => setDraft({ ...cfg, providers: { ...cfg.providers, [kind]: { ...cfg.providers[kind], ...p } } });
   const setAsk = (p: Partial<AiAskSettings>) => setDraft({ ...cfg, ask: { ...cfg.ask, ...p } });
+  const setVis = (p: Partial<AiAskVisibility>) => setAsk({ visibility: { ...cfg.ask.visibility, ...p } });
   const setGov = <K extends keyof AiGovernance>(k: K, p: Partial<AiGovernance[K]>) => setDraft({ ...cfg, governance: { ...cfg.governance, [k]: { ...cfg.governance[k], ...p } } });
   const save = (reason: string) => set.mutate({ version: cur.version, config: trimCfg(cfg), reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setKeyText(''); } });
   const saveKey = (reason: string) => setKey.mutate({ provider: keyProvider, key, reason }, { onSuccess: () => { toast(t('settings.audited')); setKeyOpen(false); setKeyText(''); } });
@@ -213,6 +214,51 @@ export function AiSettings() {
         <label className="block space-y-1 text-sm"><span>{t('aiset.ask_system_prompt')}</span>
           <textarea className="input" rows={2} maxLength={2000} data-testid="aiset-ask-system-prompt" value={cfg.ask.system_prompt_extra} onChange={(e) => setAsk({ system_prompt_extra: e.target.value })} />
         </label>
+        <div className="space-y-2 rounded border border-line p-3" data-testid="aiset-ask-visibility">
+          <p className="text-sm font-medium">{t('aiset.ask_visibility_title')}</p>
+          <p className="text-xs text-mute">{t('aiset.ask_visibility_note')}</p>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid="aiset-ask-vis-show" checked={cfg.ask.visibility.show} onChange={(e) => setVis({ show: e.target.checked })} />{t('aiset.ask_vis_show')}
+          </label>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <label className="space-y-1 text-sm"><span>{t('aiset.ask_vis_position')}</span>
+              <select className="input" data-testid="aiset-ask-vis-position" value={cfg.ask.visibility.position} onChange={(e) => setVis({ position: e.target.value as AiAskVisibility['position'] })}>
+                <option value="header_start">{t('aiset.ask_vis_position_start')}</option>
+                <option value="header_end">{t('aiset.ask_vis_position_end')}</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-sm"><span>{t('aiset.ask_vis_size')}</span>
+              <select className="input" data-testid="aiset-ask-vis-size" value={cfg.ask.visibility.size} onChange={(e) => setVis({ size: e.target.value as AiAskVisibility['size'] })}>
+                <option value="sm">{t('aiset.ask_vis_size_sm')}</option>
+                <option value="md">{t('aiset.ask_vis_size_md')}</option>
+                <option value="lg">{t('aiset.ask_vis_size_lg')}</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-sm"><span>{t('aiset.ask_vis_shortcut')}</span>
+              <select className="input" data-testid="aiset-ask-vis-shortcut" dir="ltr" value={cfg.ask.visibility.shortcut} onChange={(e) => setVis({ shortcut: e.target.value as AiAskVisibility['shortcut'] })}>
+                <option value="ctrl+.">Ctrl+.</option>
+                <option value="ctrl+/">Ctrl+/</option>
+                <option value="alt+a">Alt+A</option>
+                <option value="none">{t('aiset.ask_vis_shortcut_none')}</option>
+              </select>
+            </label>
+          </div>
+          <div className="space-y-1 text-sm">
+            <span>{t('aiset.ask_vis_excluded')}</span>
+            <div className="flex flex-wrap gap-4">
+              {(['tables', 'forms', 'maps', 'connect', 'field', 'reports', 'settings'] as AiAskSurface[]).map((surface) => (
+                <label key={surface} className="flex items-center gap-2">
+                  <input type="checkbox" data-testid={`aiset-ask-vis-exclude-${surface}`}
+                    checked={cfg.ask.visibility.excluded_surfaces.includes(surface)}
+                    onChange={(e) => setVis({ excluded_surfaces: e.target.checked
+                      ? [...cfg.ask.visibility.excluded_surfaces, surface]
+                      : cfg.ask.visibility.excluded_surfaces.filter((x) => x !== surface) })} />
+                  {t(`aiset.ask_surface_${surface}`)}
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
       </fieldset>
       <fieldset className="space-y-2 rounded border p-3" data-testid="aiset-governance">
         <legend className="px-1 text-sm font-medium">{t('aiset.gov_title')}</legend>

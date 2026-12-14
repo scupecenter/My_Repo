@@ -67,6 +67,11 @@ async function fixtures() {
 }
 
 describe('POST /ai/ask (delegates to the Ask module)', () => {
+  it('availability answers 200 and matches the Ask module presence (no 503 entry is ever shown)', async () => {
+    const r = await aiUser.api.call('get', '/ai/ask/availability');
+    expect(r.status).toBe(200);
+    expect((r.body as { available: boolean }).available).toBe(askPresent);
+  });
   it('refuses plainly while the Ask module is absent (no duplicate ask logic in AI)', async () => {
     if (askPresent) return;
     const r = await ask(aiUser, { question: 'Anything?' });

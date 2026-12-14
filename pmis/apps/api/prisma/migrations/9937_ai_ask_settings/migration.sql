@@ -1,7 +1,9 @@
 -- 9937_ai_ask_settings: the AI-side Ask model tuning + AI governance inside ai.config.
 -- Mirror: db/sql/9937_ai_ask_settings.sql (byte-identical). Additive only, stacked on 9588.
--- ai.config.ask holds model tuning only (max_records, max_answer_chars, allow_unanchored, scope_kinds,
--- temperature, system_prompt_extra): the Ask caps, citation requirement and answer language live once
+-- ai.config.ask holds model tuning (max_records, max_answer_chars, allow_unanchored, scope_kinds,
+-- temperature, system_prompt_extra) plus the Ask visibility settings (visibility: show, position
+-- header_start|header_end, size sm|md|lg, shortcut ctrl+.|ctrl+/|alt+a|none, excluded_surfaces
+-- subset of tables|forms|maps|connect|field|reports|settings): the Ask caps, citation requirement and answer language live once
 -- in ask.features (3210/3240), never duplicated here. ai.config.governance holds evaluation, model
 -- registry, prompt/agent versioning, usage analytics, feedback, observability trace, knowledge
 -- governance and routing/fallback settings -- every switch OFF by default. Existing configurations
@@ -10,13 +12,13 @@ SELECT set_config('app.region_ids', '*', true);
 
 CREATE OR REPLACE FUNCTION ai_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365, "ask": {"max_records": 0, "max_answer_chars": 8000, "allow_unanchored": true, "scope_kinds": [], "temperature": 0.2, "system_prompt_extra": ""}, "governance": {"evaluation": {"enabled": false, "min_pass_rate": 0.9, "max_cases": 20, "block_on_fail": false, "gate_on_change": false, "borderline_margin": 0.1, "require_human_review": false, "golden_sets": []}, "registry": {"enabled": false, "require_approved": false, "approved_models": [], "blocked_models": [], "entries": []}, "versioning": {"enabled": false, "prompt_version": "v1", "agent_version": "v1", "prompt_versions": []}, "analytics": {"enabled": false, "group_by": "feature", "alert_error_rate": 0, "alert_daily_cost": 0, "alert_latency_p95_ms": 0, "alert_min_calls": 1}, "feedback": {"enabled": false, "require_reason_for_negative": true, "min_rating_count": 1, "allow_correction": true, "feed_eval": true, "retention_days": 365}, "observability": {"enabled": false, "sample_rate": 1, "include_prompt_hash": false}, "knowledge": {"enabled": false, "allowed_source_kinds": [], "blocked_source_kinds": [], "require_sources": false, "require_approved_source": false, "block_stale": false, "deindex_on_expiry": true, "citation_freshness": true, "stale_after_days": 90, "sources": []}, "routing": {"enabled": false, "strategy": "configured", "fallback_chain": [], "max_attempts": 2, "sensitive_local_only": true, "rules": []}}}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365, "ask": {"max_records": 0, "max_answer_chars": 8000, "allow_unanchored": true, "scope_kinds": [], "temperature": 0.2, "system_prompt_extra": "", "visibility": {"show": true, "position": "header_end", "size": "md", "shortcut": "ctrl+.", "excluded_surfaces": []}}, "governance": {"evaluation": {"enabled": false, "min_pass_rate": 0.9, "max_cases": 20, "block_on_fail": false, "gate_on_change": false, "borderline_margin": 0.1, "require_human_review": false, "golden_sets": []}, "registry": {"enabled": false, "require_approved": false, "approved_models": [], "blocked_models": [], "entries": []}, "versioning": {"enabled": false, "prompt_version": "v1", "agent_version": "v1", "prompt_versions": []}, "analytics": {"enabled": false, "group_by": "feature", "alert_error_rate": 0, "alert_daily_cost": 0, "alert_latency_p95_ms": 0, "alert_min_calls": 1}, "feedback": {"enabled": false, "require_reason_for_negative": true, "min_rating_count": 1, "allow_correction": true, "feed_eval": true, "retention_days": 365}, "observability": {"enabled": false, "sample_rate": 1, "include_prompt_hash": false}, "knowledge": {"enabled": false, "allowed_source_kinds": [], "blocked_source_kinds": [], "require_sources": false, "require_approved_source": false, "block_stale": false, "deindex_on_expiry": true, "citation_freshness": true, "stale_after_days": 90, "sources": []}, "routing": {"enabled": false, "strategy": "configured", "fallback_chain": [], "max_attempts": 2, "sensitive_local_only": true, "rules": []}}}'::jsonb;
 BEGIN
   -- reader gate (tighten-only): a signed-in user (actor) or any signed job context; no anonymous caller reads the AI configuration.
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'ai config requires a session or a job' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO v FROM public.settings WHERE key = 'ai.config';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
-  RETURN (d || v) || jsonb_build_object('ask', (d -> 'ask') || coalesce(v -> 'ask', '{}'::jsonb), 'governance', (d -> 'governance') || coalesce(v -> 'governance', '{}'::jsonb));
+  RETURN (d || v) || jsonb_build_object('ask', ((d -> 'ask') || coalesce(v -> 'ask', '{}'::jsonb)) || jsonb_build_object('visibility', ((d -> 'ask' -> 'visibility') || coalesce(v -> 'ask' -> 'visibility', '{}'::jsonb))), 'governance', (d -> 'governance') || coalesce(v -> 'governance', '{}'::jsonb));
 END $$;
 
 CREATE OR REPLACE FUNCTION admin_set_ai_config(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
@@ -45,7 +47,7 @@ BEGIN
      OR jsonb_typeof(p_body -> 'retention_days') <> 'number' OR (p_body ->> 'retention_days')::int NOT BETWEEN 7 AND 3650
      OR jsonb_typeof(p_body -> 'ask') <> 'object'
      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'ask') x WHERE x NOT IN
-          ('max_records','max_answer_chars','allow_unanchored','scope_kinds','temperature','system_prompt_extra'))
+          ('max_records','max_answer_chars','allow_unanchored','scope_kinds','temperature','system_prompt_extra','visibility'))
      OR jsonb_typeof(p_body -> 'governance') <> 'object'
      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'governance') x WHERE x NOT IN
           ('evaluation','registry','versioning','analytics','feedback','observability','knowledge','routing'))
@@ -63,8 +65,19 @@ BEGIN
      OR jsonb_typeof(p_body #> ARRAY['ask','temperature']) <> 'number'
      OR (p_body #>> ARRAY['ask','temperature'])::numeric NOT BETWEEN 0 AND 2
      OR jsonb_typeof(p_body #> ARRAY['ask','system_prompt_extra']) <> 'string'
-     OR char_length(p_body #>> ARRAY['ask','system_prompt_extra']) > 2000 THEN
-    PERFORM public.wfe_err1('/config', 'invalid', 'The AI configuration is {access off|read|read_write, provider local|external, providers {local, external} each {endpoint_url (http(s) URL or empty), models (at most 20 names), default_model (empty or one of models), timeout_ms 3000..120000}, external_allowed, fallback, features {draft_text, summarize, nl_search, data_quality, doc_reading, ask}, per_user_daily 1..1000, global_daily 1..100000, keep_text, redact (at most 50 short texts), retention_days 7..3650, ask {max_records 0..10000 (0 = the reader cap), max_answer_chars 200..100000, allow_unanchored, scope_kinds (at most 20), temperature 0..2, system_prompt_extra up to 2000 chars}, governance {evaluation, registry, versioning, analytics, feedback, observability, knowledge, routing} each an object with an enabled boolean (all off by default)}.');
+     OR char_length(p_body #>> ARRAY['ask','system_prompt_extra']) > 2000
+     OR (p_body -> 'ask' ? 'visibility' AND (
+          jsonb_typeof(p_body #> ARRAY['ask','visibility']) <> 'object'
+          OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body #> ARRAY['ask','visibility']) x WHERE x NOT IN ('show','position','size','shortcut','excluded_surfaces'))
+          OR jsonb_typeof(p_body #> ARRAY['ask','visibility','show']) <> 'boolean'
+          OR (p_body #>> ARRAY['ask','visibility','position']) NOT IN ('header_start','header_end')
+          OR (p_body #>> ARRAY['ask','visibility','size']) NOT IN ('sm','md','lg')
+          OR (p_body #>> ARRAY['ask','visibility','shortcut']) NOT IN ('ctrl+.','ctrl+/','alt+a','none')
+          OR jsonb_typeof(p_body #> ARRAY['ask','visibility','excluded_surfaces']) <> 'array'
+          OR jsonb_array_length(p_body #> ARRAY['ask','visibility','excluded_surfaces']) > 7
+          OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_body #> ARRAY['ask','visibility','excluded_surfaces']) e
+                     WHERE jsonb_typeof(e.value) <> 'string' OR (e.value #>> '{}') NOT IN ('tables','forms','maps','connect','field','reports','settings')))) THEN
+    PERFORM public.wfe_err1('/config', 'invalid', 'The AI configuration is {access off|read|read_write, provider local|external, providers {local, external} each {endpoint_url (http(s) URL or empty), models (at most 20 names), default_model (empty or one of models), timeout_ms 3000..120000}, external_allowed, fallback, features {draft_text, summarize, nl_search, data_quality, doc_reading, ask}, per_user_daily 1..1000, global_daily 1..100000, keep_text, redact (at most 50 short texts), retention_days 7..3650, ask {max_records 0..10000 (0 = the reader cap), max_answer_chars 200..100000, allow_unanchored, scope_kinds (at most 20), temperature 0..2, system_prompt_extra up to 2000 chars, visibility {show, position header_start|header_end, size sm|md|lg, shortcut ctrl+.|ctrl+/|alt+a|none, excluded_surfaces subset of tables|forms|maps|connect|field|reports|settings}}, governance {evaluation, registry, versioning, analytics, feedback, observability, knowledge, routing} each an object with an enabled boolean (all off by default)}.');
   END IF;
   FOREACH prov IN ARRAY ARRAY['local', 'external'] LOOP
     p := p_body -> 'providers' -> prov;

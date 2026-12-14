@@ -82,3 +82,10 @@ export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiErro
 export const useAiAsk = () => useMutation<AiAnswer, ApiError, { question: string; records?: { kind: AiRecordKind; id: string }[] }>({
   mutationFn: (body) => api.post('/ai/ask', { body }),
 });
+
+/** GET /ai/ask/availability: the independent Ask module is present in this installation. While it is
+ * absent no Ask entry is shown at all, so a shown button never fails with the delegation 503. */
+export const useAiAskAvailability = () => useQuery({
+  queryKey: ['ai-ask-availability'], staleTime: 30_000,
+  queryFn: () => api.get<{ available: boolean }>('/ai/ask/availability'),
+});

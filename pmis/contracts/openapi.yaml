@@ -4,6 +4,7 @@ info:
   version: 0.15.11986
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9940 (2026-12-14, migration 9940, mirror `db/sql/9940_settings_registry_ai_reader.sql`): Ask visibility to Ahmed's criterion plus the ai.reader settings-registry declaration renumbered from the colliding 9659 (taken on main by the Connect registry keys). Wide screens: a fixed header entry with a contextual side panel, never a floating button over tables, forms or maps; mobile, Connect and field: a restricted navigation entry with a bottom panel. `ai.config.ask.visibility` (migration 9937, Settings > AI) holds show/hide, header position (header_start|header_end), panel size (sm|md|lg), shortcut (ctrl+.|ctrl+/|alt+a|none) and excluded_surfaces (subset of tables|forms|maps|connect|field|reports|settings), validated in admin_set_ai_config; the entry also requires the caller's ai view role permission inside their membership (region) scope. New `GET /ai/ask/availability` (`getAiAskAvailability`) answers 200 `{available}` whether or not the independent Ask module is present in the installation; while absent no Ask entry is shown, so a shown entry never fails with the delegation 503. The Ask module is not duplicated. Additive.
     - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
     - 0.15.9937 (2026-12-12): AI Ask settings (migration 9937, mirror `db/sql/9937_ai_ask_settings.sql`): ai.config gains the ask object (max_records, question/answer lengths, require_citations, answer_language, allow_unanchored, scope_kinds, per_user_daily, temperature, system_prompt_extra), validated in admin_set_ai_config and enforced per call. Additive; ask stays off by default. The Connect Ask surface is a consumer of this one engine through `POST /ai/ask/connect-thread` (`postAiAskConnectThread`): it answers a queued Connect Ask thread through the ask engine and writes the answer through the surface's answer door with labelled citations; while that surface has not merged, or no record was read, it answers 200 `written: false` with a reason instead of failing. Governance (Master 8403-8407, every switch off by default): evaluation gate over versioned golden sets with recorded runs linked to ai_calls, borderline human-review queue and activation block on model/prompt/provider change; model registry entries and system-prompt versioning with diff/approve/rollback stamped on every call; usage/cost/latency analytics with alert thresholds and correction feedback feeding golden-set candidates; knowledge-source governance (owner, approval, review/expiry, stale/conflict, de-index, citation freshness); policy routing by feature/language/sensitivity/cost/latency with sensitive local-first, audited fallback reason and simulation.
     - 0.15.9588 (2026-12-09): the free-form ask (BUILD-AI-01 lane D; migration 9588, mirror `db/sql/9588_ai_ask_feature.sql`; specs `docs/spec/ai-record-reader.md` and `docs/spec/ai-answer-citations.md`). New `POST /ai/ask`: one free-form question over the records of the AI record reader - with anchor records (the Ask about this record button on every record page sends them) or with the question's significant words as a text filter across the five kinds. Every record is read as the caller through the reader (row security, masked fields omitted, hidden records never revealed), at most the record cap (`ai.reader.max_records`). The answer cites the records read (`AiAnswer.sources`); every call is an `ai_calls` row behind the new `ask` feature switch (`ai.config`, default off like every feature). The migration only widens the feature lists of 1661 (ai_cfg default, admin_set_ai_config, ai_call_begin, the ai_calls check) to include `ask`; no table, grant or permission change.
@@ -20144,6 +20145,15 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/ask/availability:
+    get:
+      operationId: getAiAskAvailability
+      summary: Whether the independent Ask module is present in this installation (0.15.9940)
+      description: 'The Ask visibility gate: answers 200 {available} in both cases, never 503 for absence. While available is false no Ask entry (header, mobile/Connect/field navigation, or Ask about this record) is shown, so a shown entry never fails with the delegation 503. Needs a signed-in caller.'
+      tags: [AI]
+      responses:
+        '200': { description: 'Whether the Ask module is present.', content: { application/json: { schema: { type: object, required: [available], properties: { available: { type: boolean } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /ai/ask:
     post:
       operationId: postAiAsk
@@ -41927,6 +41937,15 @@ components:
             scope_kinds: { type: array, maxItems: 20, items: { type: string } }
             temperature: { type: number, minimum: 0, maximum: 2 }
             system_prompt_extra: { type: string, maxLength: 2000 }
+            visibility:
+              type: object
+              description: 'Ask visibility (0.15.9940): fixed header entry + contextual panel on wide screens (never a floating button over tables/forms/maps), restricted navigation entry + bottom panel on mobile/Connect/field.'
+              properties:
+                show: { type: boolean }
+                position: { type: string, enum: [header_start, header_end] }
+                size: { type: string, enum: [sm, md, lg] }
+                shortcut: { type: string, enum: ['ctrl+.', 'ctrl+/', 'alt+a', none] }
+                excluded_surfaces: { type: array, maxItems: 7, items: { type: string, enum: [tables, forms, maps, connect, field, reports, settings] } }
         governance:
           type: object
           description: 'AI governance (9937, Master 8403-8407): evaluation gate over versioned golden sets, model registry entries, system-prompt versioning, usage/cost/latency analytics with alerts, correction feedback, observability, knowledge-source governance and policy routing. Every switch off by default.'
