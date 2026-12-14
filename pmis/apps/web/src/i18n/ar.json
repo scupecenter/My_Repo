@@ -15865,7 +15865,7 @@
     "preset_openai": "مدفوع: OpenAI",
     "preset_anthropic": "مدفوع: Anthropic",
     "preset_azure": "مدفوع: Azure OpenAI",
-    "preset_gemini": "مدفوع: Google Gemini",
+    "preset_gemini": "مدفوع: مزود ذكاء اصطناعي خارجي",
     "test": "اختبار الاتصال",
     "test_ok": "الاتصال ناجح: {{model}} خلال {{ms}} ميلي ثانية",
     "gov_title": "حوكمة الذكاء الاصطناعي (الكل مغلق افتراضيًا)",

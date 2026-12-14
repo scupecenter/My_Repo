@@ -15731,7 +15731,7 @@
     "preset_openai": "Paid: OpenAI",
     "preset_anthropic": "Paid: Anthropic",
     "preset_azure": "Paid: Azure OpenAI",
-    "preset_gemini": "Paid: Google Gemini",
+    "preset_gemini": "Paid: external AI provider",
     "test": "Test connection",
     "test_ok": "Connection OK: {{model}} in {{ms}} ms",
     "gov_title": "AI governance (all off by default)",
