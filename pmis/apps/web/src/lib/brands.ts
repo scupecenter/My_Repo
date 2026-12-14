@@ -57,8 +57,8 @@ export const BRAND_SWATCHES: Record<Brand, BrandSwatch> = {
     bg: '#FAF7F2', card: 'oklch(1 0 0)', line: 'oklch(0.913 0 0)', ink: 'oklch(0.205 0 0)', mute: 'oklch(0.439 0 0)',
   },
   primer: {
-    side: '#f6f8fa', sideInk: '#1f2328', sideMute: '#59636e', sideSel: '#ddf4ff', sideActive: '#1f2328', sideMark: '#bc4c00',
-    accent: '#0969da', accentInk: '#ffffff', accentSoft: '#ddf4ff', accentText: '#0969da',
-    bg: '#f6f8fa', card: '#ffffff', line: '#d1d9e0', ink: '#1f2328', mute: '#59636e',
+    side: '#F6F8FA', sideInk: '#1F2328', sideMute: '#59636E', sideSel: '#ddf4ff', sideActive: '#1F2328', sideMark: '#bc4c00',
+    accent: '#0969DA', accentInk: '#FFFFFF', accentSoft: '#DDF4FF', accentText: '#0969da',
+    bg: '#F6F8FA', card: '#FFFFFF', line: '#D1D9E0', ink: '#1F2328', mute: '#59636E',
   },
 };

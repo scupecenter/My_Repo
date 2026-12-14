@@ -4,6 +4,7 @@ import { usePmoSettings, useSavePmoSettings } from "@/api/pmoFoundation";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 
 /** Settings, PMO, Allocation (contract 0.15.9643): the allocation section of the PMO settings document. */
 export function PmoAllocationSettings() {
@@ -47,6 +48,7 @@ export function PmoAllocationSettings() {
           {t("common.save")}
         </button>
       </div>
+      <UnsavedGuard scope="settings" dirty={draft !== null} needsReason label={t("ui.guard_settings")} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: s.version, body: { reason, allocation: row } }, { onSuccess: () => { toast(t("pmo.allocation_saved")); setOpen(false); setDraft(null); res(true); }, onError: () => res(false) }))} />
       <FormDialog
         open={open}
         onClose={() => setOpen(false)}
