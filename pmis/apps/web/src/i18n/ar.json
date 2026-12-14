@@ -6156,6 +6156,7 @@
     "t_due_date": "موعد استحقاق",
     "t_overdue": "متأخر",
     "t_ethics_escalation": "تصعيد الأخلاقيات: ",
+    "p_ethics_escalation": "تصعيد الأخلاقيات: {{x}}",
     "t_overdue_escalation": "تصعيد التأخر",
     "t_test_notification": "إشعار تجريبي",
     "t_level_has_no_holder": "مستوى بلا مسؤول",

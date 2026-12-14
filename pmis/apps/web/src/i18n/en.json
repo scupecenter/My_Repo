@@ -6120,6 +6120,7 @@
     "t_due_date": "Due date",
     "t_overdue": "Overdue",
     "t_ethics_escalation": "Ethics escalation: ",
+    "p_ethics_escalation": "Ethics escalation: {{x}}",
     "t_overdue_escalation": "Overdue escalation",
     "t_test_notification": "Test notification",
     "t_level_has_no_holder": "Level has no holder",
