@@ -199,6 +199,8 @@ import { SystemValuesService } from './settings/system-values.service';
 import { PmoFeaturesController } from './pmo-features/pmo-features.controller';
 import { PmoFeaturesSettingsController } from './pmo-features/pmo-features-settings.controller';
 import { PmoFeaturesService } from './pmo-features/pmo-features.service';
+import { Pmo14Controller } from './pmo-features/pmo14.controller';
+import { Pmo14Service } from './pmo-features/pmo14.service';
 import { ScopedSettingsController } from './settings/scoped-settings.controller';
 import { SettingsEngineController } from './settings/settings-engine.controller';
 import { SettingsEngineService } from './settings/settings-engine.service';
@@ -523,7 +525,7 @@ GuestAccessController,
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
-      PmoFeaturesController, PmoFeaturesSettingsController, // PMO bundle J-4 (own line)
+      PmoFeaturesController, PmoFeaturesSettingsController, Pmo14Controller, // PMO bundle J-4 + pmo14 completion (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
       WeatherController, // 0.15.2770 (own line)
@@ -627,7 +629,7 @@ GuestAccessService,
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
-      PmoFeaturesService, // PMO bundle J-4 (own line)
+      PmoFeaturesService, Pmo14Service, // PMO bundle J-4 + pmo14 completion (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
       SettingsEngineService, // 0.15.9640 (own line)
       WeatherService, // 0.15.2770 (own line)

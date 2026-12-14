@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.11986
+  version: 0.15.12077
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.11615 (2026-12-13, migration 11615, mirror `db/sql/11615_pmo_value_control.sql`): value economics (ROI, cost of delay, benefits leakage, value score over NPV/IRR/payback), predictive early warning with named signals, explainable health index, control-tower exception ack/escalation/SLA, infrastructure readiness gate before On-Air with named waiver, and human-approved dynamic reprioritization proposals; one off-by-default `pmo.value_control` settings document. No new path.
@@ -40082,6 +40082,62 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /ai/design48/pmo14/surface:
+    get:
+      operationId: getPmo14Surface
+      summary: PMO14 completion surface (14 items, stored settings, operations, scope)
+      responses: { '200': { description: Surface }, '401': { description: Sign in required }, '403': { description: Forbidden } }
+  /ai/design48/pmo14/settings:
+    get:
+      operationId: getPmo14Settings
+      summary: Resolved and effective ai48.pmo14 hierarchical settings
+      responses: { '200': { description: Settings }, '401': { description: Sign in required } }
+    put:
+      operationId: savePmo14Settings
+      summary: Save one ai48.pmo14 settings layer with reason (admin.settings administer)
+      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      responses: { '200': { description: Saved }, '403': { description: Forbidden }, '422': { description: Validation failed } }
+  /ai/design48/pmo14/settings/rollback:
+    post:
+      operationId: rollbackPmo14Settings
+      summary: Roll back one ai48.pmo14 settings layer with reason
+      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      responses: { '200': { description: Rolled back }, '403': { description: Forbidden } }
+  /ai/design48/pmo14/settings/export:
+    get:
+      operationId: exportPmo14Settings
+      summary: Export ai48.pmo14 settings with layers
+      responses: { '200': { description: Export }, '401': { description: Sign in required } }
+  /ai/design48/pmo14/records:
+    get:
+      operationId: listPmo14Records
+      summary: Scoped PMO14 records for one item
+      parameters: [{ name: item, in: query, required: true, schema: { type: string } }]
+      responses: { '200': { description: Records }, '403': { description: Forbidden } }
+    post:
+      operationId: createPmo14Record
+      summary: Create a scoped PMO14 record with links
+      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      responses: { '201': { description: Created }, '403': { description: Forbidden }, '422': { description: Validation failed } }
+  /ai/design48/pmo14/records/{id}/transition:
+    post:
+      operationId: transitionPmo14Record
+      summary: Transition a PMO14 record with reason (approval is a human decision)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      responses: { '200': { description: Transitioned }, '403': { description: Forbidden } }
+  /ai/design48/pmo14/run:
+    post:
+      operationId: runPmo14Operation
+      summary: Run one typed PMO14 operation (dependency, naming, health, readiness, decisions, coverage, ESG, assets, contract/document/record/field AI, PLC change/gate)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [op, body], properties: { op: { type: string }, body: { type: object } } } } } }
+      responses: { '200': { description: Operation result with saved record }, '403': { description: Forbidden }, '422': { description: Validation failed } }
+  /ai/design48/pmo14/tick:
+    post:
+      operationId: tickPmo14
+      summary: Run the ai48 trigger tick (outbox dispatch and overdue escalation)
+      responses: { '200': { description: Tick result }, '403': { description: Forbidden } }
+
 components:
   securitySchemes:
     cookieAuth:
