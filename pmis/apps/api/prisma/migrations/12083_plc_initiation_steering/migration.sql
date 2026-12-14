@@ -1286,7 +1286,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public 
 DECLARE actor uuid := public.plc22_initiation_actor('view');
   p public.plc22_initiation_packages; c public.plc22_steering_committees;
   m public.plc22_steering_members; seat uuid := coalesce(p_on_behalf, actor);
-  policy jsonb; pol record; -- approval_quorum_policies (9124) sorts after 12083 lexically; record avoids a creation-time type lookup policy_id uuid := p_quorum_policy;
+  policy jsonb; pol record; policy_id uuid := p_quorum_policy; -- approval_quorum_policies (9124) sorts after 12083 lexically; record avoids a creation-time type lookup
   evaluation jsonb; preview jsonb; vote_id uuid; subject_id text;
 BEGIN
   IF p_kind NOT IN ('initiation_package','business_case','charter','stage_gate',

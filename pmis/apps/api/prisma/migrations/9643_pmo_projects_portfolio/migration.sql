@@ -410,6 +410,9 @@ BEGIN
   IF NOT public.pmo_can_view_project(p_user, p_project) THEN PERFORM public.wf_err('not_found'); END IF;
   SELECT jsonb_build_object(
       'id', p.id, 'code', p.code, 'name_en', p.name_en, 'name_ar', p.name_ar, 'status', p.status,
+      'is_active', p.is_active,
+      'activation_state', CASE WHEN coalesce(p.status, '') = 'active' AND coalesce(p.is_active, false)
+                               THEN 'activated' ELSE 'not_activated' END,
       'row_version', p.row_version, 'created_at', p.created_at, 'updated_at', p.updated_at,
       'portfolio_id', pp.portfolio_id,
       'portfolio_code', pf.code,
@@ -472,6 +475,9 @@ CREATE OR REPLACE FUNCTION public.pmo_projects_json(p_user uuid, p_portfolio uui
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_object('projects', coalesce(jsonb_agg(jsonb_build_object(
       'id', p.id, 'code', p.code, 'name_en', p.name_en, 'name_ar', p.name_ar, 'status', p.status,
+      'is_active', p.is_active,
+      'activation_state', CASE WHEN coalesce(p.status, '') = 'active' AND coalesce(p.is_active, false)
+                               THEN 'activated' ELSE 'not_activated' END,
       'row_version', p.row_version,
       'portfolio_id', pp.portfolio_id, 'portfolio_code', pf.code,
       'site_count', (SELECT count(*)::int FROM public.sites s WHERE s.project_id = p.id),
