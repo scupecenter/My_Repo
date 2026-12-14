@@ -8,7 +8,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Summary
 - Title: docs: security review package (ASVS 5.0.0 L3 map, WSTG plan, ZAP plan)
 - Base branch: `main`
-- Size: 9 files changed, 1400 insertions(+)
+- Size: 9 files changed, 1401 insertions(+)
 - Class: No runtime change beyond strings and docs.
 - Migration: none
 - Contract (`contracts/openapi.yaml`): unchanged
