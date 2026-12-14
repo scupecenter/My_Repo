@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
+import { useKbSettings } from '@/api/knowledgeBase';
+import { ScreenHelp } from './ScreenHelp';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useMyPresence, usePresenceFeatures, usePresenceHeartbeat, useUnreadTotal } from '@/api/msg';
 import { useUiFeatures } from '@/api/uiFeatures';
@@ -189,12 +191,13 @@ function ShellFrame() {
   const inPeople = PEOPLE_TABS.some((p) => loc.pathname === p.to || loc.pathname.startsWith(`${p.to}/`));
   // Field mode (0411): its menu entry shows only while a System Admin has turned it on
   const fieldOn = useFieldPwaSettings().enabled;
+  const kbOn = !!useKbSettings().data?.enabled;
   // Document templates: the same condition as the Templates tab of the Library (the server's can_configure)
   const libTemplates = useLibraryForms().data?.can_configure === true;
   // N-140 (3210): the Ask menu entry appears while ask.features is on (the read fails closed: an error is off).
   const askOn = useAskFeatures().data?.enabled === true;
   const timeOn = useTimeTrackingSettings().enabled;
-  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
+  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'knowledge_base' || kbOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
   const ff = useUiFeatures().field_first;
   // the Field page has its own bottom tabs (tasks, snags, queue), so the shell bar steps aside there instead of stacking on it
   const barOn = !!ff?.tab_bar && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');
@@ -328,6 +331,7 @@ function ShellFrame() {
           <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
           <ProjectSwitcher />
+          <ScreenHelp />
           <QuickCreate me={me.data} allowed={allowed} />
           {allowed.has('messages') && (
             <Link to="/connect/chat" className="btn relative" data-testid="topbar-connect" aria-label={t('connect.title')} title={t('connect.title')}>
