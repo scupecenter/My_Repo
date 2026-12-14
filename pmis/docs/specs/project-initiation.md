@@ -301,3 +301,59 @@ veto vote on record). `plc22_steering_quorum` and the TypeScript
 `verdict_source: approval_quorum_evaluate`); neither gates a decision
 before or beside the engine, and meeting attendance is a presence
 record, not a second quorum calculator.
+
+
+## Activation, relations and board reconciliation (12085)
+
+One activation contract governs every surface. A project is created as a
+draft, always, server-side: `status: "active"` at creation is refused by
+the API schema and again by the `projects_activation_guard` trigger, and
+the general project edit cannot move a project to `active` either. The
+only door that activates is the initiation activation decision
+(`plc22_initiation_activate`, Sponsor or PMO after approval, no Admin
+bypass), which sets the transaction-local flag the trigger requires.
+`is_active` is derived from that decision alone
+(`is_active = status = 'active'`, written by the trigger), and the
+switcher/picker, the PMO board rollup, the project list/detail JSON and
+the PMO metrics/reports all read the same contract
+(`project_is_activated`). An approved-but-inactive project therefore
+never appears as an active row in the switcher, board, search (which
+carries no project group) or reports; after activation it appears under
+the same project id, by membership. List and detail carry the same
+`status`, `is_active` and `activation_state`. Existing data was corrected
+once by the migration: the seeded operational `program` project is
+recorded active, an approved-inactive package's project is draft, and
+every `is_active` was re-derived from `status`.
+
+A PLC stage, WBS package or milestone record links to its project
+through the one relations registry (`entity_kinds` + `link_types` +
+`record_links`): `POST /pmo/plc-creation/relations/link`
+(`plc_project_relation_link`) refuses a record of another project and a
+caller who may not view the project, pins the evidence (record) version
+in the link, and a changed evidence version returns
+`re_review_required` instead of keeping a stale pin. A repeated link
+request creates no second link.
+
+A gate decision is saved by the existing `pmo_stage_gate_decide` door
+through `POST /pmo/plc-creation/gate-decisions`
+(`plc_gate_decision_record`); its event is emitted to the one automation
+intake (`automation_emit_event`) in the same transaction, through the
+transactional outbox when it is on, under the canonical occurrence
+`gate-decision:<id>`. Redelivery
+(`POST /pmo/plc-creation/gate-decisions/{id}/redeliver`) re-emits the
+same occurrence, so no task or notification repeats, and a failing
+consumer is caught in a subtransaction so it never duplicates, hides or
+reverses the saved decision. No second engine, queue or dedupe store.
+
+The PMO board and detail reconcile under one explicit contract:
+`GET /portfolio/rollup` and `GET /project-portfolios/rollup` accept
+`ref_date` and `definition_version`, resolve them once, pass the
+reference date to the rollup door as a value (never NULL), and answer
+with `ref_date`, `definition_version` and a `reconciliation` object
+naming the requested version, any `difference_reason`, and
+`excluded_projects` with the reason each visible project is not a board
+row (`not_activated:<status>` or `no_sites_in_scope`).
+`pmo_metrics_compute` counts activated projects only and returns the
+same fields, so for the same user, membership, date and definition
+version the board number and the detail number are the same number, or
+the difference is declared in the answer itself.

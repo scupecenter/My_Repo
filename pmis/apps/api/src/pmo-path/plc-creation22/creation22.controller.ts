@@ -98,6 +98,18 @@ export class PlcCreation22Controller {
   @HttpCode(200)
   async initiationDissolve(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.initiationDissolve(auth, id, body); }
 
+  @Post('pmo/plc-creation/relations/link')
+  @HttpCode(200)
+  async projectRelationLink(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.projectRelationLink(auth, body); }
+
+  @Post('pmo/plc-creation/gate-decisions')
+  @HttpCode(200)
+  async gateDecisionRecord(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.gateDecisionRecord(auth, body); }
+
+  @Post('pmo/plc-creation/gate-decisions/:id/redeliver')
+  @HttpCode(200)
+  async gateEventRedeliver(@Auth() auth: AuthContext, @Param('id') id: string) { return this.svc.gateEventRedeliver(auth, id); }
+
   @Post('pmo/plc-creation/initiation/tick')
   @HttpCode(200)
   async initiationTick(@Auth() auth: AuthContext) { return this.svc.initiationTick(auth); }

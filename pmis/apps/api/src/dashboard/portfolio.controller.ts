@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Put, Res } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -12,14 +12,18 @@ export class PortfolioController {
 
   /** GET /portfolio/rollup: the figures of every project, region and standout site of the caller's dashboard regions. */
   @Get("portfolio/rollup")
-  async rollup() {
-    return this.svc.rollup();
+  async rollup(@Query("ref_date") refDate?: string,
+    @Query("definition_version") definitionVersion?: string) {
+    return this.svc.rollup(refDate,
+      definitionVersion === undefined ? undefined : Number(definitionVersion));
   }
 
   /** GET /project-portfolios/rollup: the same figures rolled one layer up, per portfolio (P-03, contract 0.15.9343). */
   @Get("project-portfolios/rollup")
-  async portfoliosRollup() {
-    return this.svc.portfoliosRollup();
+  async portfoliosRollup(@Query("ref_date") refDate?: string,
+    @Query("definition_version") definitionVersion?: string) {
+    return this.svc.portfoliosRollup(refDate,
+      definitionVersion === undefined ? undefined : Number(definitionVersion));
   }
 
   /** GET /project-portfolios: every portfolio with the codes of its projects (P-03, contract 0.15.9343). */

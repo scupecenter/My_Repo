@@ -187,6 +187,7 @@ registry/tree mismatches all fail).
 | 12081 | plc32_persisted | #3916 |
 | 12082 | plc_creation22_persisted | #3916 |
 | 12083 | plc_initiation_steering | #3916 |
+| 12085 | plc_activation_relations_rollup | #3916 |
 
 ## Resolved collisions (2026-12-12)
 

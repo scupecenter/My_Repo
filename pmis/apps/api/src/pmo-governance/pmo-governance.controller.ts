@@ -10,7 +10,7 @@ export class PmoGovernanceController {
   @Get("settings/pmo-governance") async getSettings(@Auth() a: AuthContext, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.getSettings(a); res.setHeader("ETag", etagHeader(r.version)); return r; }
   @Put("settings/pmo-governance") async putSettings(@Auth() a: AuthContext, @Headers("if-match") m: string | undefined, @Body() b: unknown, @Res({ passthrough: true }) res: Response) {
-    const r: any = await this.svc.putSettings(a, m, b); res.setHeader("ETag", etagHeader(r.version)); return r; }
+    const r = await this.svc.putSettings(a, m, b) as { version: number }; res.setHeader("ETag", etagHeader(r.version)); return r; }
   @Get("pmo/governance/business-cases") businessCases(@Auth() a: AuthContext) { return this.svc.listBusinessCases(a); }
   @Post("pmo/governance/business-cases") @HttpCode(201) saveBusinessCase(@Auth() a: AuthContext, @Body() b: unknown) { return this.svc.saveBusinessCase(a, b); }
   @Post("pmo/governance/appraise") @HttpCode(200) appraise(@Auth() a: AuthContext, @Body() b: unknown) { return this.svc.appraiseOnly(a, b); }

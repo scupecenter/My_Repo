@@ -8,7 +8,9 @@ import { ProblemException } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { assuranceCoverage, assuranceErrors, decisionErrors, evidencePackCheck, gateAnalytics } from "../pmo/gate-assurance.rules";
-import { appraise, businessCaseHealth, compareWorkforceScenarios, goalAlignmentScore, readinessGate, reprioritize, workforceGaps } from "./pmo-governance.rules";
+import { appraise, businessCaseHealth, compareWorkforceScenarios, goalAlignmentScore, readinessGate, reprioritize, workforceGaps,
+  type BusinessCaseInput, type Cashflow, type GoalLinks, type ReadinessAssessment, type WorkforceRow } from "./pmo-governance.rules";
+import type { AssuranceRecord, DecisionRecord } from "../pmo/gate-assurance.rules";
 
 const uuid = z.string().uuid();
 const reason = z.string().trim().min(3).max(1000);
@@ -44,6 +46,15 @@ const workforceBody = z.object({ reason, scenario: z.string().trim().min(1).max(
 const reprioritizeBody = z.object({ reason, trigger: z.enum(["funding", "risk", "strategy"]), candidates: z.array(z.object({
   project_key: z.string().trim().min(1).max(120), current_rank: z.number().int().min(1), value_score: z.number().min(0).max(100),
   risk_score: z.number().min(0).max(100), strategy_score: z.number().min(0).max(100), funding_available: z.boolean() }).strict()).min(1).max(500) }).strict();
+type GovernanceSettings = Omit<z.infer<typeof settingsBody>, "reason">;
+interface BusinessCaseRow extends BusinessCaseInput {
+  cashflows?: Cashflow[]; weekly_benefit?: number; delay_weeks?: number;
+  [key: string]: unknown;
+}
+interface ReadinessRow extends ReadinessAssessment { [key: string]: unknown }
+interface WorkforceDbRow extends WorkforceRow { scenario: string; [key: string]: unknown }
+interface GoalRow extends GoalLinks { [key: string]: unknown }
+type JsonRow = Record<string, unknown>;
 const decideBody = z.object({ reason, decision: z.enum(["approved", "rejected"]), note: z.string().trim().max(2000).optional() }).strict();
 
 /** PMO governance wiring (11720): settings off by default; writes are admin.settings edit + reason + audited in the DB doors. */
@@ -51,7 +62,7 @@ const decideBody = z.object({ reason, decision: z.enum(["approved", "rejected"])
 export class PmoGovernanceService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
   private async one<T>(sql: Prisma.Sql): Promise<T> { const r = await this.db.tx.$queryRaw<{ j: T }[]>(sql); return r[0]!.j; }
-  private async settingsRaw() { return this.one<{ settings: Record<string, any>; version: number }>(Prisma.sql`SELECT pmo_governance_settings_json() AS j`); }
+  private async settingsRaw() { return this.one<{ settings: GovernanceSettings; version: number }>(Prisma.sql`SELECT pmo_governance_settings_json() AS j`); }
   async getSettings(auth: AuthContext) { await this.access.requireModuleView(auth, "dashboard"); return this.settingsRaw(); }
   async putSettings(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
@@ -65,7 +76,7 @@ export class PmoGovernanceService {
   }
   async listBusinessCases(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard"); const cfg = await this.requireEnabled();
-    const rows = await this.one<any[]>(Prisma.sql`SELECT pmo_business_cases_json() AS j`);
+    const rows = await this.one<BusinessCaseRow[]>(Prisma.sql`SELECT pmo_business_cases_json() AS j`);
     const today = new Date().toISOString().slice(0, 10);
     return { items: rows.map((b) => ({ ...b, appraisal: appraise(b.cashflows ?? [], cfg.discount_rate_pct, b.weekly_benefit ?? 0, b.delay_weeks ?? 0),
       health: businessCaseHealth({ ...b, today }, cfg.business_case) })) };
@@ -82,18 +93,18 @@ export class PmoGovernanceService {
   }
   async listReadiness(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard"); const cfg = await this.requireEnabled();
-    const rows = await this.one<any[]>(Prisma.sql`SELECT pmo_readiness_json() AS j`);
+    const rows = await this.one<ReadinessRow[]>(Prisma.sql`SELECT pmo_readiness_json() AS j`);
     return { items: rows.map((r) => ({ ...r, gate: readinessGate({ checks: r.checks ?? {}, evidence_links: r.evidence_links }, cfg.readiness_require_all) })) };
   }
   async saveReadiness(_auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit"); const cfg = await this.requireEnabled();
     const b = parse(readinessBody, raw);
-    const saved = await this.one<any>(Prisma.sql`SELECT pmo_readiness_save(${JSON.stringify(b)}::jsonb) AS j`);
+    const saved = await this.one<JsonRow>(Prisma.sql`SELECT pmo_readiness_save(${JSON.stringify(b)}::jsonb) AS j`);
     return { ...saved, gate: readinessGate(b, cfg.readiness_require_all) };
   }
   async listAssurance(auth: AuthContext, gateKey?: string) {
     await this.access.requireModuleView(auth, "dashboard"); await this.requireEnabled();
-    const rows = await this.one<any[]>(Prisma.sql`SELECT pmo_gate_assurance_json(${gateKey ?? null}::text) AS j`);
+    const rows = await this.one<AssuranceRecord[]>(Prisma.sql`SELECT pmo_gate_assurance_json(${gateKey ?? null}::text) AS j`);
     const today = new Date().toISOString().slice(0, 10);
     return { items: rows, coverage: assuranceCoverage(rows, today) };
   }
@@ -106,7 +117,7 @@ export class PmoGovernanceService {
   }
   async listDecisions(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard"); await this.requireEnabled();
-    const rows = await this.one<any[]>(Prisma.sql`SELECT pmo_decision_register_json() AS j`);
+    const rows = await this.one<Array<DecisionRecord & { evidence_links?: string[] }>>(Prisma.sql`SELECT pmo_decision_register_json() AS j`);
     const evidence = rows.flatMap((d) => (d.evidence_links ?? []).map((link: string) => ({ key: link, required: true, present: true, hash: link.includes("#") ? link.split("#")[1] : null })));
     return { items: rows, analytics: gateAnalytics(rows), evidence_pack: evidencePackCheck(evidence) };
   }
@@ -119,8 +130,8 @@ export class PmoGovernanceService {
   }
   async workforce(auth: AuthContext, scenario?: string) {
     await this.access.requireModuleView(auth, "dashboard"); const cfg = await this.requireEnabled();
-    const rows = await this.one<any[]>(Prisma.sql`SELECT pmo_workforce_json(${scenario ?? null}::text) AS j`);
-    const byScenario = new Map<string, any[]>();
+    const rows = await this.one<WorkforceDbRow[]>(Prisma.sql`SELECT pmo_workforce_json(${scenario ?? null}::text) AS j`);
+    const byScenario = new Map<string, WorkforceDbRow[]>();
     for (const r of rows) byScenario.set(r.scenario, [...(byScenario.get(r.scenario) ?? []), r]);
     return { items: workforceGaps(rows, cfg.workforce),
       scenarios: compareWorkforceScenarios([...byScenario.entries()].map(([name, rs]) => ({ name, rows: rs }))) };
@@ -132,19 +143,19 @@ export class PmoGovernanceService {
   }
   async goalsAlignment(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard"); await this.requireEnabled();
-    const rows = await this.one<any[]>(Prisma.sql`SELECT pmo_goals_alignment_json() AS j`);
+    const rows = await this.one<GoalRow[]>(Prisma.sql`SELECT pmo_goals_alignment_json() AS j`);
     return { items: rows.map((g) => ({ ...g, alignment: goalAlignmentScore(g) })) };
   }
   async proposeReprioritization(_auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit"); const cfg = await this.requireEnabled();
     const b = parse(reprioritizeBody, raw);
     const proposal = reprioritize(b.candidates, b.trigger, cfg.reprioritization);
-    const saved = await this.one<any>(Prisma.sql`SELECT pmo_reprioritization_save(${JSON.stringify({ ...b, proposal })}::jsonb) AS j`);
+    const saved = await this.one<JsonRow>(Prisma.sql`SELECT pmo_reprioritization_save(${JSON.stringify({ ...b, proposal })}::jsonb) AS j`);
     return { ...saved, proposal };
   }
   async listReprioritization(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard"); await this.requireEnabled();
-    return { items: await this.one<any[]>(Prisma.sql`SELECT pmo_reprioritization_json() AS j`) };
+    return { items: await this.one<JsonRow[]>(Prisma.sql`SELECT pmo_reprioritization_json() AS j`) };
   }
   async decideReprioritization(_auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit"); await this.requireEnabled();

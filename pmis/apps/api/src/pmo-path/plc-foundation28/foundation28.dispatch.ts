@@ -1,7 +1,6 @@
-import { createHash } from 'node:crypto';
 import type { Plc28Ctx, Plc28Op, Plc28Store } from './persisted';
 import {
-  PLC_CONCEPT_KINDS, PLC_GATE_OPTIONS, PLC_TEMPLATE_SECTIONS,
+  PLC_CONCEPT_KINDS, PLC_GATE_OPTIONS,
   assertPlcConceptKind, assertPlcCopyCustomisation, assertPlcGateDefinition,
   assertPlcGateEffects, assertPlcPlanScopeUnit, assertPlcPracticeReference,
   assertPlcStageAction, assertPlcStageDefinition, assertPlcStageFlexibility,

@@ -29,7 +29,6 @@ import type { Ai48Ctx, Ai48Op, Ai48Store } from './persisted';
  */
 const F = (name: string, label_en: string, label_ar: string, type: 'text' | 'textarea' | 'number' | 'select' = 'text', options?: string[]) =>
   ({ name, label_en, label_ar, type, ...(options ? { options } : {}) });
-const TF = (name: string, en: string, ar: string) => F(name, en, ar, 'select', ['true', 'false']);
 
 export const PLC32_OPS: Ai48Op[] = [
   { op: 'relations-report-search-notify-audit', item: 'PLC-074', write: true, fields: [

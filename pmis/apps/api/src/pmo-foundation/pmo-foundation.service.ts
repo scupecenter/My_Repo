@@ -354,7 +354,7 @@ export class PmoFoundationService {
     const b = parse(projectCreateSchema, raw);
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-        SELECT pmo_project_save(NULL::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.status ?? "draft"}::text, ${b.portfolio_id ?? null}::uuid, ${b.reason}::text, NULL::int) AS j`,
+        SELECT pmo_project_save(NULL::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${"draft"}::text, ${b.portfolio_id ?? null}::uuid, ${b.reason}::text, NULL::int) AS j`,
     );
   }
 
@@ -395,7 +395,7 @@ export class PmoFoundationService {
     const b = parse(strategyCreateSchema, raw);
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-        SELECT pmo_strategy_save(NULL::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.horizon ?? null}::text, ${b.status ?? "draft"}::text, ${b.reason}::text, NULL::int) AS j`,
+        SELECT pmo_strategy_save(NULL::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.horizon ?? null}::text, ${"draft"}::text, ${b.reason}::text, NULL::int) AS j`,
     );
   }
 

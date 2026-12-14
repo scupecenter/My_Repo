@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessService } from '../../access/access.service';
 import type { AuthContext } from '../../auth/auth.types';
@@ -108,6 +108,22 @@ const steeringDecide = z.object({ kind: z.enum(['business_case','charter','stage
   .refine((b) => b.kind !== 'exception' || Boolean(b.pack.tolerance),
     { message: 'exception decision needs the tolerance pack with forecast record and escalation' });
 const reasonBody = z.object({ reason: z.string().trim().min(3).max(2000) }).strict();
+const relationLinkBody = z.object({
+  projectId: uuid, kind: z.enum(['stage', 'wbs_package', 'milestone']),
+  recordId: uuid, evidenceVersion: z.number().int().min(1).optional(),
+  reason: z.string().trim().min(3).max(1000).optional(),
+}).strict();
+const gateDecisionBody = z.object({
+  gate_key: z.string().trim().min(1).max(80),
+  subject_kind: z.enum(['project', 'site']), subject_id: uuid,
+  decision: z.enum(['go', 'kill', 'hold', 'recycle']),
+  goal_id: uuid.nullable().optional(),
+  note: z.string().trim().min(3).max(2000),
+  evidence: z.record(z.string(), z.unknown()).optional(),
+  amount: z.number().min(0).nullable().optional(),
+  currency: z.string().trim().regex(/^[A-Z]{3}$/).nullable().optional(),
+  delegation_role: z.enum(['project_manager', 'programme_manager', 'pmo', 'portfolio_board']).nullable().optional(),
+}).strict();
 const aiDraftSave = z.object({ baseVersion: z.number().int().min(1),
   changes: z.array(z.object({ path: z.string().trim().min(1).max(300), before: z.unknown().optional(),
     after: z.unknown().optional(), source: z.string().trim().max(1000).optional(),
@@ -125,6 +141,7 @@ const aiDraftApply = z.object({ action: z.enum(['apply','reject','undo']),
 @Injectable()
 export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
   private readonly store: Plc22Store;
+  private readonly logger = new Logger(PlcCreation22Service.name);
   private timer: NodeJS.Timeout | undefined;
   constructor(private readonly db: DbService, private readonly access: AccessService) {
     this.store = new Plc22Store(db, access);
@@ -135,7 +152,7 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
       // One signed job transaction (trigger + initiation ticks). Failures
       // are logged, never swallowed silently.
       void this.store.backgroundTick().catch((error: unknown) => {
-        console.error('plc22 background tick failed', error);
+        this.logger.error('plc22 background tick failed', error instanceof Error ? error.stack : String(error));
       });
     }, 5 * 60_000);
     this.timer.unref?.();
@@ -182,7 +199,6 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
   async saveSettings(auth: AuthContext, raw: unknown) {
     const ctx = await this.ctx(auth);
     const b = parse(settingsSave, raw);
-    const initiation = (b.value.initiation ?? {}) as Json;
     if (b.value.initiation !== undefined && (b.scope === 'user' || b.scope === 'role')) {
       throw new ProblemException(403, 'action_forbidden',
         { detail: 'Initiation governance policy is stored policy, not a role or user preference; the role and user layers cannot carry or relax it.' });
@@ -332,9 +348,9 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
       // Partial application is built server-side from the draft's own paths
       // (optionally a reviewed subset); no client payload is trusted.
       const dash = await this.store.initiationDashboard();
-      const pkg = (dash.packages ?? []).find((x: any) =>
-        (x.ai_drafts ?? []).some((d: any) => d.id === draftId));
-      const draft = pkg?.ai_drafts?.find((d: any) => d.id === draftId);
+      const pkg = (dash.packages ?? []).find((x) =>
+        (x.ai_drafts ?? []).some((d) => d.id === draftId));
+      const draft = pkg?.ai_drafts?.find((d) => d.id === draftId);
       if (!pkg || !draft) {
         throw new ProblemException(404, 'not_found', { detail: 'AI Draft not found in your scope.' });
       }
@@ -357,6 +373,22 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
     const b = parse(reasonBody, raw);
     return this.store.initiationDissolve(parse(uuid, id), b.reason);
   }
+  async projectRelationLink(auth: AuthContext, raw: unknown) {
+    await this.ctx(auth);
+    const b = parse(relationLinkBody, raw);
+    return this.store.projectRelationLink(b.projectId, b.kind, b.recordId,
+      b.evidenceVersion, b.reason);
+  }
+  async gateDecisionRecord(auth: AuthContext, raw: unknown) {
+    await this.ctx(auth);
+    const b = parse(gateDecisionBody, raw);
+    return this.store.gateDecisionRecord(b as Record<string, unknown>);
+  }
+  async gateEventRedeliver(auth: AuthContext, id: string) {
+    await this.ctx(auth);
+    return this.store.gateEventRedeliver(parse(uuid, id));
+  }
+
   async initiationTick(auth: AuthContext) {
     const ctx = await this.ctx(auth);
     if (!ctx.scope.is_admin && !ctx.grants.includes('deliverables.edit')) {

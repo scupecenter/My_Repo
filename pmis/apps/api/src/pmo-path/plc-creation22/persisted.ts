@@ -26,6 +26,14 @@ export interface Plc22Record {
 export interface Plc22Field { name: string; label_en: string; label_ar: string; type: 'text' | 'textarea' | 'number' | 'boolean' | 'select'; options?: string[] }
 export interface Plc22Op { op: string; item: string; write: boolean; fields: Plc22Field[] }
 export interface Plc22Ctx { auth: AuthContext; scope: Plc22Scope; grants: string[] }
+/** A jsonb document returned by an initiation door (package/dashboard shape). */
+export type Plc22Json = Record<string, unknown> & {
+  id?: string; status?: string; payload?: Record<string, unknown>;
+  packages?: Array<Record<string, unknown> & {
+    id?: string; payload?: Record<string, unknown>;
+    ai_drafts?: Array<Record<string, unknown> & { id?: string }>;
+  }>;
+};
 
 export const PLC22_ITEM_MODULE: Record<string, string> = {
   "PLC-041": "deliverables",
@@ -163,64 +171,80 @@ export class Plc22Store {
   async initiationUsers(q?: string): Promise<unknown> {
     return this.one(Prisma.sql`SELECT plc22_initiation_users(${q ?? null}::text) AS r`);
   }
-  async initiationSave(id: string | null, payload: unknown, deficiencies: unknown, fingerprint: string, idempotency?: string): Promise<any> {
+  async initiationSave(id: string | null, payload: unknown, deficiencies: unknown, fingerprint: string, idempotency?: string): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_initiation_save(${id}::uuid, ${JSON.stringify(payload)}::jsonb,
       ${JSON.stringify(deficiencies)}::jsonb, ${fingerprint}::text, ${idempotency ?? null}::text) AS r`);
   }
-  async initiationList(status?: string): Promise<any> {
+  async initiationList(status?: string): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_initiation_list(${status ?? null}::text) AS r`);
   }
-  async initiationGet(id: string): Promise<any> {
+  async initiationGet(id: string): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_initiation_get(${id}::uuid) AS r`);
   }
-  async initiationSubmit(id: string): Promise<any> {
+  async initiationSubmit(id: string): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_initiation_submit(${id}::uuid) AS r`);
   }
-  async initiationDecide(id: string, decision: string, reason: string, links: unknown, followUps: unknown, idempotency?: string, quorumPolicyId?: string, quorumRound?: number): Promise<any> {
+  async initiationDecide(id: string, decision: string, reason: string, links: unknown, followUps: unknown, idempotency?: string, quorumPolicyId?: string, quorumRound?: number): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_initiation_decide(${id}::uuid, ${decision}::text, ${reason}::text,
       ${JSON.stringify(links)}::jsonb, ${JSON.stringify(followUps)}::jsonb, ${idempotency ?? null}::text,
       ${quorumPolicyId ?? null}::uuid, ${quorumRound ?? 1}::int) AS r`);
   }
-  async initiationActivate(id: string, reason: string): Promise<any> {
+  async initiationActivate(id: string, reason: string): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_initiation_activate(${id}::uuid, ${reason}::text) AS r`);
   }
   async steeringVote(id: string, kind: string, subjectRef: string, onBehalfOf: string | null,
     vote: string, reason: string, meetingId: string | null,
-    quorumPolicyId: string | null = null, quorumRound = 1): Promise<any> {
+    quorumPolicyId: string | null = null, quorumRound = 1): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_steering_vote(${id}::uuid, ${kind}::text, ${subjectRef}::text,
       ${onBehalfOf}::uuid, ${vote}::text, ${reason}::text, ${meetingId}::uuid,
       ${quorumPolicyId}::uuid, ${quorumRound}::int) AS r`);
   }
-  async steeringMeetingSave(id: string, meeting: unknown): Promise<any> {
+  async steeringMeetingSave(id: string, meeting: unknown): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_steering_meeting_save(${id}::uuid,
       ${JSON.stringify(meeting)}::jsonb) AS r`);
   }
-  async initiationExceptionEscalate(id: string, subjectRef: string, pack: unknown): Promise<any> {
+  async initiationExceptionEscalate(id: string, subjectRef: string, pack: unknown): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_initiation_exception_escalate(${id}::uuid, ${subjectRef}::text,
       ${JSON.stringify(pack)}::jsonb) AS r`);
   }
   async initiationSteeringDecide(id: string, kind: string, subjectRef: string, decision: string,
-    reason: string, links: unknown, followUps: unknown, pack: unknown, idempotency?: string): Promise<any> {
+    reason: string, links: unknown, followUps: unknown, pack: unknown, idempotency?: string): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_initiation_steering_decide(${id}::uuid, ${kind}::text,
       ${subjectRef}::text, ${decision}::text, ${reason}::text, ${JSON.stringify(links)}::jsonb,
       ${JSON.stringify(followUps)}::jsonb, ${JSON.stringify(pack)}::jsonb, ${idempotency ?? null}::text) AS r`);
   }
-  async initiationAiDraftSave(id: string, changes: unknown, diff: unknown, baseVersion: number, idempotency?: string): Promise<any> {
+  async initiationAiDraftSave(id: string, changes: unknown, diff: unknown, baseVersion: number, idempotency?: string): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_initiation_ai_draft_save(${id}::uuid, ${JSON.stringify(changes)}::jsonb,
       ${JSON.stringify(diff)}::jsonb, ${baseVersion}::int, ${idempotency ?? null}::text) AS r`);
   }
-  async initiationAiDraftApply(draftId: string, payload: unknown, deficiencies: unknown, fingerprint: string, action: string): Promise<any> {
+  async initiationAiDraftApply(draftId: string, payload: unknown, deficiencies: unknown, fingerprint: string, action: string): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_initiation_ai_draft_apply(${draftId}::uuid, ${JSON.stringify(payload)}::jsonb,
       ${JSON.stringify(deficiencies)}::jsonb, ${fingerprint}::text, ${action}::text) AS r`);
   }
-  async initiationDashboard(): Promise<any> {
+  async initiationDashboard(): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_initiation_dashboard() AS r`);
   }
-  async initiationDissolve(id: string, reason: string): Promise<any> {
+  async initiationDissolve(id: string, reason: string): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_initiation_dissolve(${id}::uuid, ${reason}::text) AS r`);
   }
-  async initiationTick(): Promise<any> {
+  async initiationTick(): Promise<Plc22Json> {
     return this.one(Prisma.sql`SELECT plc22_initiation_tick() AS r`);
+  }
+  /** Link a stage / WBS package / milestone record to its project through
+   * the one relations registry (12085); cross-project and unauthorised
+   * links are refused in the database door, evidence version pinned. */
+  async projectRelationLink(projectId: string, kind: string, recordId: string,
+    evidenceVersion?: number, reason?: string): Promise<Plc22Json> {
+    return this.one(Prisma.sql`SELECT plc_project_relation_link(${projectId}::uuid, ${kind}::text,
+      ${recordId}::uuid, ${evidenceVersion ?? null}::int, ${reason ?? null}::text) AS r`);
+  }
+  /** Save a gate decision on the existing door; its event is emitted to the
+   * one automation intake in the same transaction (12085). */
+  async gateDecisionRecord(body: Record<string, unknown>): Promise<Plc22Json> {
+    return this.one(Prisma.sql`SELECT plc_gate_decision_record(${JSON.stringify(body)}::jsonb) AS r`);
+  }
+  async gateEventRedeliver(decisionId: string): Promise<Plc22Json> {
+    return this.one(Prisma.sql`SELECT plc_gate_event_redeliver(${decisionId}::uuid) AS r`);
   }
 }
 

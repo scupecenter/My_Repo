@@ -66,14 +66,31 @@ export function plc22Client(group: string) {
 export type Plc22Client = ReturnType<typeof plc22Client>;
 
 export interface InitiationUser { id: string; display_name: string; employee_id: string | null; system_roles: string[] }
+export interface InitiationDeficiency {
+  section: string; field: string; message_en: string; message_ar: string;
+  owner_role: string; link: string;
+  [key: string]: unknown;
+}
+export interface SteeringMember {
+  user_id: string; interest: string; voting: boolean; veto?: boolean;
+  deputy_user_id?: string | null; conflict_declared?: boolean;
+  [key: string]: unknown;
+}
+export interface SteeringMeeting {
+  id: string; title: string; status: string; scheduled_at: string;
+  agenda?: string[]; minutes?: string | null;
+  attendance?: Array<{ seat_user_id: string; user_id: string; present: boolean;
+    conflict_declared?: boolean }>;
+  [key: string]: unknown;
+}
 export interface InitiationPackage {
   id: string; project_id: string | null; code: string; status: string;
-  payload: Record<string, unknown>; deficiencies: Array<Record<string, unknown>>;
+  payload: Record<string, unknown>; deficiencies: InitiationDeficiency[];
   fingerprint: string | null; version: number;
   assignments: Array<Record<string, unknown>>;
-  steering_committee: Record<string, unknown> | null;
+  steering_committee: { members?: SteeringMember[]; [key: string]: unknown } | null;
   decisions: Array<Record<string, unknown>>; ai_drafts: Array<Record<string, unknown>>;
-  meetings?: Array<Record<string, unknown>>; votes?: Array<Record<string, unknown>>;
+  meetings?: SteeringMeeting[]; votes?: Array<Record<string, unknown>>;
   exception_escalations?: Array<Record<string, unknown>>;
   policy?: Record<string, unknown>; link_options?: Record<string, unknown>;
   validation?: Record<string, unknown>;
@@ -94,7 +111,7 @@ export function useInitiationUsers(q = '') {
 }
 function useInitiationMutation<TBody extends Record<string, unknown>>(path: (body: TBody) => string) {
   const qc = useQueryClient();
-  return useMutation<Record<string, unknown>, ApiError, TBody>({
+  return useMutation<InitiationPackage, ApiError, TBody>({
     mutationFn: (body) => {
       const rest: Record<string, unknown> = { ...body };
       delete rest.id; delete rest.draftId;
