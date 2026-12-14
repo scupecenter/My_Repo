@@ -40099,7 +40099,7 @@ paths:
   /pmo-business-cases:
     get:
       tags: [pmo]
-      operationId: listPmoBusinessCases
+      operationId: listPmoBusinessCasesWithEconomics
       summary: List business cases with economics, leakage and PIR verdicts (11624)
       description: |
         0.15.11624. Optional `status` and `limit`. Economics, leakage and PIR are judged with the stored
