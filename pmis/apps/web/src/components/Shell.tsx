@@ -19,6 +19,7 @@ import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
 import { useTimeTrackingSettings } from '@/api/timeTracking';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
+import { useAskFeatures } from '@/api/ask';
 import { fieldPendingCount } from '@/lib/fieldOutbox';
 import { wipeFieldData } from '@/lib/fieldPwa';
 import { isAdmin } from '@/lib/perm';
@@ -40,7 +41,7 @@ import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
 import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
-import { AskButton } from './AskPanel';
+import { AskButton, AskContextBar, openAsk } from './AskPanel';
 import { ProjectSwitcher } from './ProjectSwitcher';
 import { useProjectPickerRedirect } from '@/api/projects';
 import { ShortcutsHelp } from './ShortcutsHelp';
@@ -123,6 +124,11 @@ function ShellFrame() {
       if (!prefs.enabled) return;
       if (matchesModShortcut(e, prefs.askKey, true)) { e.preventDefault(); window.dispatchEvent(new CustomEvent('sham:ask-open')); }
       else if (matchesModShortcut(e, prefs.paletteKey, false)) { e.preventDefault(); setPalette(true); }
+      if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyK') return;
+      e.preventDefault();
+      // Ctrl/Cmd+K: command palette/search. Ctrl/Cmd+Shift+K: Ask directly (QAL-20, physical key: works on an Arabic layout).
+      if (e.shiftKey) openAsk({ surface: 'web', screen: window.location.pathname });
+      else setPalette(true);
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
@@ -189,8 +195,10 @@ function ShellFrame() {
   const fieldOn = useFieldPwaSettings().enabled;
   // Document templates: the same condition as the Templates tab of the Library (the server's can_configure)
   const libTemplates = useLibraryForms().data?.can_configure === true;
+  // N-140 (3210): the Ask menu entry appears while ask.features is on (the read fails closed: an error is off).
+  const askOn = useAskFeatures().data?.enabled === true;
   const timeOn = useTimeTrackingSettings().enabled;
-  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn));
+  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
   const ff = useUiFeatures().field_first;
   // the Field page has its own bottom tabs (tasks, snags, queue), so the shell bar steps aside there instead of stacking on it
   const barOn = !!ff?.tab_bar && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');
@@ -198,7 +206,7 @@ function ShellFrame() {
   useEffect(() => { if (barOn) document.documentElement.setAttribute('data-tabbar', ''); else document.documentElement.removeAttribute('data-tabbar'); return () => document.documentElement.removeAttribute('data-tabbar'); }, [barOn]);
   // the search box follows the personal menu: screens the person hid are left out unless they turned on "also search hidden screens" (Profile, My sidebar)
   const paletteAll = loadPref<boolean>(PALETTE_HIDDEN_KEY, false) === true;
-  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn));
+  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
   const pending = notes.data?.unread_count ?? 0;
   const current = inPeople ? NAV.find((n) => n.key === 'admin.users') : isDataHubPath(loc.pathname) ? NAV.find((n) => n.key === 'data_hub') : [...NAV].sort((a, b) => b.to.length - a.to.length).find((n) => loc.pathname.startsWith(n.to));
   // saved on the server (PATCH /me/preferences, 0.15.42); the cached /me is updated so the effects above do not switch it back
@@ -364,7 +372,7 @@ function ShellFrame() {
         <RouteAnnouncer />
         <AutoHints />
         <PageTitle />
-        <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-6 outline-none ${barOn ? 'pb-24 md:pb-6' : ''}`}><Outlet context={{ items: sideItems }} /></main>
+        <main id="main-content" tabIndex={-1} data-testid="main-content" className={`p-6 outline-none ${barOn ? 'pb-24 md:pb-6' : ''}`}><AskContextBar /><Outlet context={{ items: sideItems }} /></main>
       </div>
       <NavGadgets />
       {ff?.pull_refresh && <PullToRefresh />}

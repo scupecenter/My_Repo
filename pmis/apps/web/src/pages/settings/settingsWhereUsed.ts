@@ -132,6 +132,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'screens/records': { en: 'How a record opens (page, side panel or dialog). Personal to each user.', ar: 'طريقة فتح السجل (صفحة أو لوحة جانبية أو نافذة). شخصي لكل مستخدم.' },
   'screens/daily-plan': { en: 'The My Work Daily Plan: what it lists and in what order.', ar: 'الخطة اليومية في عملي: ما تعرضه وبأي ترتيب.' },
   'ai/config': { en: 'The AI connection: the mode (off / read only / read and write, off by default), the active provider (a local server or an external provider) with its endpoint, model list and timeout, the per-feature switches, the daily limits and the per-use audit.', ar: 'اتصال الذكاء الاصطناعي: الوضع (مغلق / قراءة فقط / قراءة وكتابة، مغلق افتراضيًا) والمزوّد الفعّال (خادم محلي أو مزوّد خارجي) مع عنوانه وقائمة نماذجه ومهلته ومفاتيح الميزات والحدود اليومية وسجل كل استخدام.' },
+  'screens/ask': { en: 'The Ask page: whether it is on, the answer tier and the query confirmation step.', ar: 'صفحة اسأل: تشغيلها ومستوى الإجابة وخطوة تأكيد الاستعلام.', to: '/ask' },
   'screens/goals': { en: 'The goals and targets shown in the goals progress card.', ar: 'الأهداف والمستهدفات في بطاقة تقدم الأهداف.' },
   'screens/pm-schedules': { en: 'The preventive maintenance schedules and the tasks they generate.', ar: 'جداول الصيانة الوقائية والمهام التي تولدها.' },
   'screens/motion': { en: 'Animation on every screen. Reduces motion for people who prefer it.', ar: 'الحركة في كل الشاشات. تقليلها لمن يفضل ذلك.' },

@@ -12,6 +12,9 @@ import { quickCreateItems, recordClaimOps, siteContext } from '@/lib/quickCreate
 import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
 import { loadShortcutPrefs, saveShortcutPrefs, validShortcutKey, type ShortcutPrefs } from '@/lib/shortcuts';
+import { useNavigate } from 'react-router-dom';
+import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
+import { normalizeAskExperience, useAskFeatures } from '@/api/ask';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -110,6 +113,9 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const ids = siteIdTokens(term);
   const debounced = useDebounced(term, 250);
   const search = useGlobalSearch(!ids && term.length >= 2 ? debounced : '');
+  const askFeatures = useAskFeatures();
+  const askOn = askFeatures.data?.enabled === true
+    && normalizeAskExperience((askFeatures.data as { experience?: Parameters<typeof normalizeAskExperience>[0] }).experience).command_palette;
   const lookup = useSiteIdLookup(ids ?? []);
 
   const go = (to: string) => {
@@ -142,6 +148,16 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       const recOpt = (r: (typeof memory.pins)[number], kind: string): Option => ({ testid: `palette-${kind}-${r.code}`, run: () => go(r.path), content: <span className="block"><span className="mono">{r.code}</span> <span className="text-xs text-mute">{r.name}</span></span>, icon: 'site', badge: t('palette.type_site') });
       if (memory.pins.length > 0) sections.push({ key: 'pinned', heading: t('palette.pinned'), options: memory.pins.map((r) => recOpt(r, 'pin')) });
       if (recent.length > 0) sections.push({ key: 'recent', heading: t('palette.recent'), options: recent.map((r) => recOpt(r, 'recent')) });
+    if (askOn && term.length >= 2) {
+      sections.push({
+        key: 'ask',
+        heading: t('ask.title'),
+        options: [{
+          testid: 'palette-ask',
+          run: () => go(`/ask?q=${encodeURIComponent(term)}&surface=command_palette`),
+          content: <span className="font-semibold">{t('ask.palette_ask', { question: term })}</span>,
+        }],
+      });
     }
     const navOptions = items
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
