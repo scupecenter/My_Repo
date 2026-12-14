@@ -203,6 +203,8 @@ import { SystemValuesService } from './settings/system-values.service';
 import { PmoPathController } from './pmo-path/pmo-path.controller';
 import { PmoPathSettingsController } from './pmo-path/pmo-path-settings.controller';
 import { PmoPathService } from './pmo-path/pmo-path.service';
+import { PlcSurfaces15Controller } from './pmo-path/plc-surfaces15/surfaces15.controller';
+import { PlcSurfaces15Service } from './pmo-path/plc-surfaces15/surfaces15.service';
 import { PmoGovernanceController } from './pmo-governance/pmo-governance.controller';
 import { PmoGovernanceService } from './pmo-governance/pmo-governance.service';
 import { ScopedSettingsController } from './settings/scoped-settings.controller';
@@ -537,7 +539,7 @@ GuestAccessController,
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
-      PmoPathController, PmoPathSettingsController, // PMO bundle J-2 (own line)
+      PmoPathController, PmoPathSettingsController, PlcSurfaces15Controller, // PMO bundle J-2 (own line)
       PmoGovernanceController, // 0.15.11720 PMO governance wiring (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
@@ -645,7 +647,7 @@ GuestAccessService,
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
-      PmoPathService, // PMO bundle J-2 (own line)
+      PmoPathService, PlcSurfaces15Service, // PMO bundle J-2 (own line)
       PmoGovernanceService, // 0.15.11720 PMO governance wiring (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
       SettingsEngineService, // 0.15.9640 (own line)

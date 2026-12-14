@@ -747,6 +747,9 @@ function DeliveryLevel({ compact, project, lang, siteByCode, onBack }: {
           </p>
         )}
         <p className="flex flex-wrap gap-2">
+          <Link className="btn" to="/pmo/plc-surfaces" data-testid="pmo-plc-surfaces">
+            {t('plc15.title')}
+          </Link>
           <Link className="btn" to="/dashboard?tab=pmo" data-testid="pmo-delivery-dashboard">
             {t('pmo.delivery_open_dashboard')}
           </Link>

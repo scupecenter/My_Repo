@@ -30,6 +30,7 @@ import { PmoRegionSites } from '@/pages/PmoRegionSites';
 import { Portfolio } from '@/pages/Portfolio';
 import { ProjectPicker } from '@/pages/ProjectPicker';
 import { PmoGates } from '@/pages/PmoGates';
+import { PlcSurfaces15 } from '@/pages/PlcSurfaces15';
 import { SharedDashboard } from '@/components/DashboardShare';
 import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
@@ -203,6 +204,7 @@ function staffRoutes() {
         <Route path="portfolio" element={<Portfolio />} />
         <Route path="projects" element={<ProjectPicker />} />
         <Route path="pmo/gates" element={<PmoGates />} />
+        <Route path="pmo/plc-surfaces" element={<PlcSurfaces15 />} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
         <Route path="sites" element={<Sites />} />
