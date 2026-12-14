@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
-import { AiSearch14Service } from './governance52.service';
+import { AiSearch14Service } from './search14.service';
 
 /** Persisted AI search/knowledge/meetings-13 surface: settings, records, operations and trigger tick. */
 @Controller()

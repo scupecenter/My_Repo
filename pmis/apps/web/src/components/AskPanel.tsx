@@ -201,6 +201,9 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
             <Link className="btn btn-sm" data-testid="ask-open-search-knowledge" to="/ai/search-knowledge" onClick={() => setOpen(false)}>
               {t('ask.search_knowledge', { defaultValue: 'Search & knowledge' })}
             </Link>
+            <Link className="btn btn-sm" data-testid="ask-open-plc-draft-ask" to="/ai/plc-draft-ask" onClick={() => setOpen(false)}>
+              {t('ask.plc_draft_ask', { defaultValue: 'PLC draft Ask' })}
+            </Link>
             <button type="button" className="btn btn-sm min-h-11 min-w-11" data-testid="ask-panel-close" aria-label={t('ask.close')} onClick={() => setOpen(false)}>
               <X size={14} aria-hidden />
             </button>
