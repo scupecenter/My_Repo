@@ -33,6 +33,7 @@ beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
   db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_AI });
   await db.connect();
+  await db.query(`SELECT pg_advisory_lock(9734001)`);
   admin = await plainAdmin(app, db);
   noStep = await plainAdmin(app, db, false);
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
@@ -44,6 +45,7 @@ afterAll(async () => {
   await db.query(`DELETE FROM ai_calls`).catch(() => undefined);
   await db.query(`DELETE FROM ai_provider`).catch(() => undefined);
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF)]);
+  await db.query(`SELECT pg_advisory_unlock(9734001)`).catch(() => undefined);
   await db.end();
   await app.close();
 });

@@ -30,8 +30,9 @@ const asActor = async <T>(a: Actor, fn: () => Promise<T>): Promise<T> => {
 };
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
+  db = await superDbFor('AI');
+  await db.query(`SELECT pg_advisory_lock(9734001)`);
   none = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   aiOnly = await actor(app, db, { level: 'view', grants: G('ai', 'view'), regions: [5], modules: null });
   scoped = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read.sites', 'view'), ...G('ai_read.documents', 'view')], regions: [5], modules: null });
@@ -40,6 +41,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   if (prevCfg) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(prevCfg)]).catch(() => undefined);
+  await db.query(`SELECT pg_advisory_unlock(9734001)`).catch(() => undefined);
   await db.end();
   await app.close();
 });
