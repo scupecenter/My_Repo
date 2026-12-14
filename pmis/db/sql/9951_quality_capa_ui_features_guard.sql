@@ -1,6 +1,6 @@
--- 9945_quality_capa_ui_features_guard (contract 0.15.9945): ui.features gains
+-- 9951_quality_capa_ui_features_guard (contract 0.15.9951): ui.features gains
 -- ONE section (quality_capa, 0.15.11990).
--- Mirror: db/sql/9945_quality_capa_ui_features_guard.sql (kept byte-identical).
+-- Mirror: db/sql/9951_quality_capa_ui_features_guard.sql (kept byte-identical).
 --
 -- The web seed and the contract already carry the section, but
 -- ui_features_seed()/ui_features_validate() did not, so every admin save of
@@ -8,7 +8,7 @@
 -- web mock refused it too, breaking the settings screens). The patch cannot
 -- live in 12223 itself: migration folders run in name order, so a 1xxxx
 -- number replays before the 8xxx/9xxx section patches (8903 cpm expects
--- finance_hub to be the section list tail). The number 9945 is free and keeps
+-- finance_hub to be the section list tail). The number 9951 is free and keeps
 -- lexical order after 9636. Patched in place like 9636 (contract_lifecycle):
 -- seed row, section list entry and a validation block with the contract
 -- ranges. No table, grant, permission or role change.

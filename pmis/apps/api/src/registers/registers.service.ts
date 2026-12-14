@@ -1173,8 +1173,10 @@ export class RegistersService {
     if (!code) throw problems.validation([{ path: '/data/record_code', code: 'required', message: 'The inspection has no Record ID.' }]);
     const prior = await this.db.tx.$queryRaw<{ code: string; result: string; state: string }[]>(Prisma.sql`
       SELECT r.data ->> 'record_code' AS code, coalesce(r.data ->> 'result', '') AS result, r.state::text AS state
-      FROM register_records r WHERE r.register_key = 'quality' AND r.is_current AND r.state <> 'voided' AND r.data ->> 'linked_record' = ${code}::text
-        AND r.record_type IN ('qc', 'itp') AND app_region_read(r.is_global, r.region_id)`);
+      FROM register_records r WHERE r.register_key = 'quality' AND r.is_current AND r.state <> 'voided'
+        AND (r.data ->> 'linked_record' = ${code}::text OR r.data ->> 'failure_event_key' = ${failureEventKey(code)}::text)
+        AND r.record_type IN ('qc', 'itp')
+        AND (${row.site_id ?? null}::uuid IS NULL OR r.site_id = ${row.site_id ?? null}::uuid)`);
     // One failure event, one open follow-up (quality-capa.rules): a pending
     // re-inspection or an already passed one refuses a duplicate chain.
     const gate = reinspectionGate(prior);
