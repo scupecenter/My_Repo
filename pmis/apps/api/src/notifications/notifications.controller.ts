@@ -27,6 +27,13 @@ export class NotificationsController {
     return this.svc.pmiCommunications(auth, body, false);
   }
 
+  /** INIT-04: assess the initiation Communications/Stakeholder plan (dry). */
+  @Post('initiation-communications/assess')
+  @HttpCode(200)
+  initiationCommunicationsAssess(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.initiationCommunicationsAssess(auth, body);
+  }
+
   @Post('pmi-communications/dispatch')
   @HttpCode(200)
   pmiCommunicationsDispatch(@Auth() auth: AuthContext, @Body() body: unknown) {

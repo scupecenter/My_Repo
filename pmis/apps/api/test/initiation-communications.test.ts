@@ -32,6 +32,17 @@ describe("initiation Communications/Stakeholder plan", () => {
     expect(v.problems).toEqual(expect.arrayContaining([
       "pmi_communications_disabled", "channel_not_enabled_in_settings:sms", "stakeholder_owner_required:sponsor"]));
   });
+  it("blocks duplicates, undeclared approved event and incomplete role audiences", () => {
+    const v = assessInitiationCommunicationsPlan({ ...plan,
+      events: ["checkpoint"], stakeholders: [plan.stakeholders[0]!, plan.stakeholders[0]!],
+      audiences: [{ role: "board_executive", user_ids: ["a", "b"] }] }, undefined, pmi);
+    expect(v.ready).toBe(false);
+    expect(v.problems).toEqual(expect.arrayContaining([
+      "initiation_approved_event_required", "stakeholder_duplicate:sponsor",
+      "board_executive_must_be_single"]));
+    expect(v.triggers[0]).toMatchObject({ idempotency_key: v.triggers[0]!.dedupe_key,
+      message_template: "initiation_communications_plan_blocked" });
+  });
   it("settings refuse unknown keys", () => {
     expect(validateInitiationCommunicationsSettings({ nope: true })).toEqual(["nope"]);
     expect(validateInitiationCommunicationsSettings({ min_stakeholders: 3 })).toEqual([]);
@@ -57,7 +68,7 @@ describe("initiation communications AI draft governance", () => {
     expect(() => assertInitiationCommunicationsDraftApproved(d)).toThrow(/no official/);
     expect(() => planInitiationDispatch(d, pmi, event, plan.stakeholders, new Date("2026-12-14T10:00:00Z")))
       .toThrow(/draft_not_approved/);
-    const reviewer = { id: "pm", kind: "human" as const, permissions: [INITIATION_COMMUNICATIONS_PERMISSIONS.review] };
+    const reviewer = { id: "reviewer", kind: "human" as const, permissions: [INITIATION_COMMUNICATIONS_PERMISSIONS.review] };
     const approver = { id: "sponsor", kind: "human" as const, permissions: [INITIATION_COMMUNICATIONS_PERMISSIONS.approve] };
     expect(() => transitionInitiationCommunicationsAiDraft(d, "submit_review",
       { id: "ask", kind: "ai", permissions: [INITIATION_COMMUNICATIONS_PERMISSIONS.review] })).toThrow(/ai_cannot_decide/);

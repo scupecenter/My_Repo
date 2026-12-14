@@ -16,8 +16,12 @@ import {
 } from './notification-intelligence';
 import { NotificationCenterService } from './notification-center.service';
 import {
-  planCommunications, pmiCommunicationsSettings, type PmiCommunicationsSettings,
+  planCommunications, pmiCommunicationsSettings, COMMUNICATION_ROLES, type PmiCommunicationsSettings,
 } from './pmi-communications.rules';
+import {
+  assessInitiationCommunicationsPlan, effectiveInitiationCommunicationsSettings,
+  INITIATION_COMMUNICATION_EVENTS,
+} from './initiation-communications.rules';
 
 /** The kinds the contract lists; any other kind written by the database is shown as `system`. */
 const KINDS = new Set([
@@ -297,6 +301,12 @@ export class NotificationsService {
       connect_thread_enabled: z.boolean(),
       ask_context_enabled: z.boolean(),
       mobile_enabled: z.boolean(),
+      initiation: z.object({
+        enabled: z.boolean(), plan_required: z.boolean(),
+        min_stakeholders: z.number().int().min(0).max(1000),
+        require_stakeholder_owner: z.boolean(), require_manage_closely_ack: z.boolean(),
+        ai_draft_enabled: z.boolean(), notify_on_blocked: z.boolean(),
+      }).strict().optional(),
       reason: z.string().trim().min(3).max(1000),
     }).strict(), raw);
     await this.access.requireAdmin('settings', 'edit');
@@ -345,11 +355,24 @@ export class NotificationsService {
       body: z.string().trim().max(4000).optional(),
       link: z.string().trim().max(500).optional(),
       entity_id: uuidSchema.optional(),
+      idempotency_key: z.string().trim().min(1).max(200).optional(),
     }).strict(), raw);
+    if (b.link && !b.link.startsWith('/')) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'The notification link must be an internal path.' });
+    }
     const cfg = await this.pmiCommunicationsCfg();
     const plan = planCommunications(cfg, b.event, b.stakeholders, new Date());
     if (!dispatch) return { dry_run: true, ...plan };
     await this.access.requireAdmin('settings', 'edit');
+    if (!b.idempotency_key) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Dispatch requires an idempotency_key (one event, one message, never a duplicate).' });
+    }
+    if (!b.entity_id) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Dispatch requires the project entity_id the notice belongs to.' });
+    }
+    if (plan.problems.length) {
+      throw new ProblemException(422, 'validation_failed', { detail: `Dispatch refused: ${plan.problems.join(', ')}` });
+    }
     if (!this.center) throw new ProblemException(503, 'service_unavailable', { detail: 'The centralized notifications unit is not available.' });
     const recipients = [...new Set(plan.messages
       .filter((m) => m.decision === 'send' && m.channel === 'in_app')
@@ -364,8 +387,63 @@ export class NotificationsService {
       });
     }
     await this.audit(auth, 'pmi_communications_dispatch', b.entity_id ?? null, null,
-      { root_event_id: b.event.root_event_id, summary: plan.summary, written });
-    return { dry_run: false, ...plan, written, recipients: recipients.length };
+      { root_event_id: b.event.root_event_id, idempotency_key: b.idempotency_key,
+        dedupe_keys: plan.messages.map((m) => m.dedupe_key), summary: plan.summary, written });
+    return { dry_run: false, ...plan, written, recipients: recipients.length,
+      idempotency_key: b.idempotency_key };
+  }
+
+  /**
+   * INIT-04 initiation Communications/Stakeholder plan assessment (dry):
+   * stakeholders by reference, role audiences, channels inside the stored
+   * settings, declared initiation events, PMO/Dashboard projection and
+   * one-event/one-trigger/one-message/one-audit/idempotency triggers.
+   * Nothing is sent here; dispatch stays with the centralized unit and
+   * an AI draft is never official or sent before authorised approval.
+   */
+  async initiationCommunicationsAssess(auth: AuthContext, raw: unknown): Promise<unknown> {
+    const stakeholder = z.object({
+      id: z.string().trim().min(1).max(200), group: z.string().trim().min(1).max(120),
+      influence: z.number().min(0).max(5).nullable(), interest: z.number().min(0).max(5).nullable(),
+      channels: z.array(z.string().max(40)).max(8).optional(),
+      language: z.enum(['ar', 'en']).optional(), owner_id: z.string().max(200).optional(),
+      last_contact_at: z.string().datetime({ offset: true }).nullable().optional(),
+      sent_today: z.number().int().min(0).max(10000).optional(),
+    }).strict();
+    const b = parse(z.object({
+      project_ref: z.string().trim().min(1).max(120),
+      initiation_card_ref: z.string().trim().min(1).max(200),
+      plc_stage_ref: z.string().trim().max(200).nullable().optional(),
+      plc_gate_ref: z.string().trim().max(200).nullable().optional(),
+      plan_owner_id: z.string().trim().max(200).nullable().optional(),
+      stakeholders: z.array(stakeholder).max(1000),
+      channels: z.array(z.string().trim().min(1).max(40)).max(8),
+      events: z.array(z.enum(INITIATION_COMMUNICATION_EVENTS)).max(8),
+      audiences: z.array(z.object({
+        role: z.enum(COMMUNICATION_ROLES),
+        user_ids: z.array(z.string().trim().min(1).max(200)).max(200),
+        lead_user_id: z.string().trim().max(200).nullable().optional(),
+        deputy_user_id: z.string().trim().max(200).nullable().optional(),
+        lead_available: z.boolean().optional(),
+      }).strict()).max(20).optional(),
+      pmo_mode: z.enum(['controlling', 'directive']).optional(),
+      directive_activated_by_admin: z.boolean().optional(),
+    }).strict(), raw);
+    const regions = await this.access.regions('dashboard', 'view');
+    if (regions !== null && regions.length === 0) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The initiation communications plan needs dashboard view scope.' });
+    }
+    void auth;
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT notifications_pmi_communications_state() AS j`).catch(() => []);
+    const stored = (rows[0]?.j ?? {}) as Record<string, unknown>;
+    const verdict = assessInitiationCommunicationsPlan(
+      { ...b, plc_stage_ref: b.plc_stage_ref ?? null, plc_gate_ref: b.plc_gate_ref ?? null,
+        plan_owner_id: b.plan_owner_id ?? null },
+      effectiveInitiationCommunicationsSettings(stored.initiation),
+      pmiCommunicationsSettings(stored),
+    );
+    return { dry_run: true, official: false, ...verdict };
   }
 
   async readAll(auth: AuthContext): Promise<void> {

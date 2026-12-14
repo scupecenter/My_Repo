@@ -19,8 +19,11 @@ import {
   engagementQuadrant,
   planCommunications,
   pmiCommunicationsSettings,
+  roleAudienceProblems,
+  roleNoticeRecipients,
   type CommunicationEvent,
   type PmiCommunicationsSettings,
+  type RoleAudience,
   type StakeholderRef,
 } from './pmi-communications.rules';
 
@@ -97,13 +100,23 @@ export interface InitiationCommunicationsPlan {
    * notifications.pmi_communications settings. */
   channels: string[];
   events: InitiationCommunicationEventKind[];
+  /** Project role audiences (318-320) by reference; when present every
+   * role must be assigned, Board Executive single, Sponsor lead+deputy. */
+  audiences?: RoleAudience[];
+  pmo_mode?: 'controlling' | 'directive';
+  directive_activated_by_admin?: boolean;
 }
 
 export interface InitiationTrigger {
   kind: string;
   dedupe_key: string;
+  /** One event, one trigger, one message template, one audit event and
+   * one idempotency key per trigger — never a duplicate notice. */
+  idempotency_key: string;
+  message_template: string;
   audit_event: string;
   notify: boolean;
+  recipients: string[];
 }
 
 /** Completeness verdict for the initiation Communications plan.
@@ -136,13 +149,30 @@ export function assessInitiationCommunicationsPlan(
   for (const ch of plan.channels) {
     if (!pmiCfg.channels.includes(ch)) problems.push(`channel_not_enabled_in_settings:${ch}`);
   }
+  const dup = (xs: string[], code: string) => {
+    const seen = new Set<string>();
+    for (const x of xs) { if (seen.has(x)) problems.push(`${code}:${x}`); seen.add(x); }
+  };
+  dup(plan.channels, 'channel_duplicate');
+  dup(plan.events, 'event_duplicate');
+  dup(plan.stakeholders.map((s) => s.id), 'stakeholder_duplicate');
+  if (plan.audiences) problems.push(...roleAudienceProblems(plan.audiences));
+  if (plan.pmo_mode === 'directive' && plan.directive_activated_by_admin !== true) {
+    problems.push('pmo_directive_requires_admin_activation');
+  }
+  const escalation = plan.audiences
+    ? roleNoticeRecipients({ kind: 'escalation', audiences: plan.audiences }).recipients : [];
   const quadrants: Record<string, number> = {};
   for (const s of plan.stakeholders) {
     const q = engagementQuadrant(s.influence, s.interest);
     quadrants[q] = (quadrants[q] ?? 0) + 1;
     if (cfg.require_stakeholder_owner && !s.owner_id) problems.push(`stakeholder_owner_required:${s.id}`);
+    for (const [k, v] of [['influence', s.influence], ['interest', s.interest]] as const) {
+      if (v !== null && !(v >= 0 && v <= 5)) problems.push(`stakeholder_${k}_out_of_range:${s.id}`);
+    }
     for (const ch of s.channels ?? []) {
-      if (!pmiCfg.channels.includes(ch)) warnings.push(`stakeholder_channel_not_enabled:${s.id}:${ch}`);
+      if (!pmiCfg.channels.includes(ch)) problems.push(`stakeholder_channel_not_enabled:${s.id}:${ch}`);
+      if (!plan.channels.includes(ch)) problems.push(`stakeholder_channel_not_in_plan:${s.id}:${ch}`);
     }
   }
   if (
@@ -150,22 +180,31 @@ export function assessInitiationCommunicationsPlan(
     (quadrants['manage_closely'] ?? 0) > 0 &&
     !pmiCfg.ack_required_quadrants.includes('manage_closely')
   ) problems.push('manage_closely_ack_required_in_settings');
-  if (!plan.events.includes('initiation_approved')) warnings.push('initiation_approved_event_not_declared');
+  if (cfg.plan_required && !plan.events.includes('initiation_approved')) problems.push('initiation_approved_event_required');
+  if (cfg.plan_required && !plan.events.includes('initiation_submitted')) warnings.push('initiation_submitted_event_not_declared');
   if (plan.events.includes('exception') && !pmiCfg.enabled) warnings.push('exception_event_without_dispatch');
   const ready = problems.length === 0;
   const base = `initiation-communications:${plan.initiation_card_ref}`;
+  const readyKey = `${base}:${ready ? 'ready' : 'blocked'}`;
   const triggers: InitiationTrigger[] = [{
     kind: ready ? 'initiation_communications_plan_ready' : 'initiation_communications_plan_blocked',
-    dedupe_key: `${base}:${ready ? 'ready' : 'blocked'}:${problems.join(',')}`,
+    dedupe_key: readyKey,
+    idempotency_key: readyKey,
+    message_template: ready ? 'initiation_communications_plan_ready' : 'initiation_communications_plan_blocked',
     audit_event: ready ? 'notifications.initiation.plan_ready' : 'notifications.initiation.plan_blocked',
     notify: cfg.notify_on_blocked && !ready,
+    recipients: ready ? [] : escalation,
   }];
   for (const ev of plan.events) {
+    const key = `${base}:event:${ev}`;
     triggers.push({
       kind: `initiation_event_declared:${ev}`,
-      dedupe_key: `${base}:event:${ev}`,
+      dedupe_key: key,
+      idempotency_key: key,
+      message_template: `initiation_${ev}`,
       audit_event: 'notifications.initiation.event_declared',
       notify: false,
+      recipients: [],
     });
   }
   return {
@@ -188,6 +227,7 @@ export function assessInitiationCommunicationsPlan(
       quiet_hours_respected: pmiCfg.quiet_hours_respected,
       fatigue_cap_per_day: pmiCfg.fatigue_cap_per_day,
       plan_owner_id: plan.plan_owner_id,
+      escalation_recipients: escalation,
       blockers: problems,
     },
     triggers,
@@ -248,6 +288,15 @@ export function buildInitiationCommunicationsAiDraft(input: {
   if (!cfg.ai_draft_enabled) throw new Error('ai_draft_disabled: an admin enables initiation communications AI drafts first');
   if (!input.target_place?.trim() || !input.target_ref?.trim()) throw new Error('draft_target_required');
   if (!input.initiation_card_ref?.trim() || !input.project_ref?.trim()) throw new Error('draft_relation_required');
+  if (!(input.evidence_refs ?? []).some((e) => e?.trim())) throw new Error('draft_evidence_required');
+  for (const [k, v] of Object.entries(input.dates ?? {})) {
+    if (v !== null && Number.isNaN(Date.parse(v))) throw new Error(`draft_date_invalid:${k}`);
+  }
+  for (const k of Object.keys(input.attributes ?? {})) {
+    if (!input.sources[k]?.trim() && !input.sources[`attributes.${k}`]?.trim()) {
+      throw new Error(`draft_source_required:attributes.${k}`);
+    }
+  }
   const diff = Object.keys(input.proposed)
     .filter((f) => JSON.stringify(input.current[f] ?? null) !== JSON.stringify(input.proposed[f] ?? null))
     .sort()
@@ -276,7 +325,7 @@ export function buildInitiationCommunicationsAiDraft(input: {
     sources: { ...input.sources },
     diff,
     base_version: input.base_version,
-    idempotency_key: `initiation-communications-draft:${input.initiation_card_ref}:${input.target_ref}:v${input.base_version}`,
+    idempotency_key: `initiation-communications-draft:${input.initiation_card_ref}:${input.target_ref}:v${input.base_version}:${[...JSON.stringify(diff)].reduce((h, c) => ((h * 31 + c.charCodeAt(0)) >>> 0), 7).toString(16)}`,
     audit_event: 'notifications.initiation.ai_draft_created',
     proposed_by: input.proposed_by,
     reviewed_by: null,
@@ -301,11 +350,13 @@ export function transitionInitiationCommunicationsAiDraft(
   if (!actor.permissions.includes(need)) throw new Error(`missing_current_permission:${need}`);
   if (action === 'submit_review') {
     if (draft.status !== 'draft') throw new Error(`draft_not_submittable:${draft.status}`);
-    return { ...draft, status: 'in_review', audit_event: 'notifications.initiation.ai_draft_in_review' };
+    if (actor.id === draft.proposed_by) throw new Error('reviewer_must_differ_from_proposer');
+    return { ...draft, status: 'in_review', reviewed_by: actor.id, audit_event: 'notifications.initiation.ai_draft_in_review' };
   }
   if (action === 'approve') {
     if (draft.status !== 'in_review') throw new Error(`draft_not_approvable:${draft.status}`);
     if (actor.id === draft.proposed_by) throw new Error('approver_must_differ_from_proposer');
+    if (draft.reviewed_by && actor.id === draft.reviewed_by) throw new Error('approver_must_differ_from_reviewer');
     if (currentVersion !== undefined && currentVersion !== draft.base_version) {
       throw new Error('draft_stale: the record changed since the draft; re-draft on the current version');
     }

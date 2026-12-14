@@ -1053,6 +1053,9 @@ export interface PmiCommunicationsState {
   ack_required_quadrants: string[]; escalation_sla_hours: number;
   quiet_hours_respected: boolean; fatigue_cap_per_day: number;
   connect_thread_enabled: boolean; ask_context_enabled: boolean; mobile_enabled: boolean;
+  initiation?: { enabled: boolean; plan_required: boolean; min_stakeholders: number;
+    require_stakeholder_owner: boolean; require_manage_closely_ack: boolean;
+    ai_draft_enabled: boolean; notify_on_blocked: boolean };
   version: number; can_edit: boolean;
 }
 export const usePmiCommunications = () => useQuery({ queryKey: ['pmi-communications'], retry: false, queryFn: () => api.get<PmiCommunicationsState>('/settings/pmi-communications') });

@@ -6,7 +6,7 @@
 SELECT set_config('app.region_ids', '*', true);
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-VALUES ('notifications.pmi_communications', '{"enabled":false,"channels":["in_app"],"cadence_days":{"manage_closely":7,"keep_satisfied":14,"keep_informed":14,"monitor":30},"ack_required_quadrants":["manage_closely"],"escalation_sla_hours":48,"quiet_hours_respected":true,"fatigue_cap_per_day":10,"connect_thread_enabled":false,"ask_context_enabled":false,"mobile_enabled":false}'::jsonb, 'PMI/PRINCE2 communications and stakeholder engagement (migration 12112). Off by default.', NULL, now())
+VALUES ('notifications.pmi_communications', '{"enabled":false,"channels":["in_app"],"cadence_days":{"manage_closely":7,"keep_satisfied":14,"keep_informed":14,"monitor":30},"ack_required_quadrants":["manage_closely"],"escalation_sla_hours":48,"quiet_hours_respected":true,"fatigue_cap_per_day":10,"connect_thread_enabled":false,"ask_context_enabled":false,"mobile_enabled":false,"initiation":{"enabled":true,"plan_required":true,"min_stakeholders":1,"require_stakeholder_owner":true,"require_manage_closely_ack":true,"ai_draft_enabled":false,"notify_on_blocked":true}}'::jsonb, 'PMI/PRINCE2 communications and stakeholder engagement (migration 12112). Off by default.', NULL, now())
 ON CONFLICT (key) DO NOTHING;
 DROP TRIGGER IF EXISTS b_settings_pmi_communications ON settings;
 DROP TRIGGER IF EXISTS b_settings_pmi_communications_update ON settings;
@@ -19,7 +19,7 @@ CREATE TRIGGER b_settings_pmi_communications_delete BEFORE DELETE ON settings FO
   WHEN (OLD.key = 'notifications.pmi_communications') EXECUTE FUNCTION settings_guarded_keys();
 CREATE OR REPLACE FUNCTION notifications_pmi_communications_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT '{"enabled":false,"channels":["in_app"],"cadence_days":{"manage_closely":7,"keep_satisfied":14,"keep_informed":14,"monitor":30},"ack_required_quadrants":["manage_closely"],"escalation_sla_hours":48,"quiet_hours_respected":true,"fatigue_cap_per_day":10,"connect_thread_enabled":false,"ask_context_enabled":false,"mobile_enabled":false}'::jsonb
+  SELECT '{"enabled":false,"channels":["in_app"],"cadence_days":{"manage_closely":7,"keep_satisfied":14,"keep_informed":14,"monitor":30},"ack_required_quadrants":["manage_closely"],"escalation_sla_hours":48,"quiet_hours_respected":true,"fatigue_cap_per_day":10,"connect_thread_enabled":false,"ask_context_enabled":false,"mobile_enabled":false,"initiation":{"enabled":true,"plan_required":true,"min_stakeholders":1,"require_stakeholder_owner":true,"require_manage_closely_ack":true,"ai_draft_enabled":false,"notify_on_blocked":true}}'::jsonb
     || coalesce((SELECT value FROM public.settings WHERE key = 'notifications.pmi_communications'), '{}'::jsonb) $$;
 CREATE OR REPLACE FUNCTION notifications_pmi_communications_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -51,7 +51,7 @@ BEGIN
   IF cur @> p_body THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the settings.'));
   END IF;
-  UPDATE public.settings SET value = jsonb_build_object('enabled', p_body -> 'enabled', 'channels', p_body -> 'channels', 'cadence_days', p_body -> 'cadence_days', 'ack_required_quadrants', coalesce(p_body -> 'ack_required_quadrants', '["manage_closely"]'::jsonb), 'escalation_sla_hours', coalesce((p_body ->> 'escalation_sla_hours')::int, 48), 'quiet_hours_respected', coalesce((p_body ->> 'quiet_hours_respected')::boolean, true), 'fatigue_cap_per_day', coalesce((p_body ->> 'fatigue_cap_per_day')::int, 10), 'connect_thread_enabled', coalesce((p_body ->> 'connect_thread_enabled')::boolean, false), 'ask_context_enabled', coalesce((p_body ->> 'ask_context_enabled')::boolean, false), 'mobile_enabled', coalesce((p_body ->> 'mobile_enabled')::boolean, false)),
+  UPDATE public.settings SET value = jsonb_build_object('enabled', p_body -> 'enabled', 'channels', p_body -> 'channels', 'cadence_days', p_body -> 'cadence_days', 'ack_required_quadrants', coalesce(p_body -> 'ack_required_quadrants', '["manage_closely"]'::jsonb), 'escalation_sla_hours', coalesce((p_body ->> 'escalation_sla_hours')::int, 48), 'quiet_hours_respected', coalesce((p_body ->> 'quiet_hours_respected')::boolean, true), 'fatigue_cap_per_day', coalesce((p_body ->> 'fatigue_cap_per_day')::int, 10), 'connect_thread_enabled', coalesce((p_body ->> 'connect_thread_enabled')::boolean, false), 'ask_context_enabled', coalesce((p_body ->> 'ask_context_enabled')::boolean, false), 'mobile_enabled', coalesce((p_body ->> 'mobile_enabled')::boolean, false), 'initiation', coalesce(p_body -> 'initiation', cur -> 'initiation')),
     updated_by = public.app_actor(), updated_at = clock_timestamp()
   WHERE key = 'notifications.pmi_communications';
   PERFORM public.log_audit_write('notifications_pmi_communications_update', 'setting', 'notifications.pmi_communications', cur, p_body, btrim(p_reason));
