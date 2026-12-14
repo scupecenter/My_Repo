@@ -73,17 +73,19 @@ const reprioritizationItem = z.object({
   risk_delta: z.number().min(-100).max(100),
   strategy_delta: z.number().min(-100).max(100),
 }).strict();
-const reprioritizationSettings = z.object({
+const reprioritizationSettingsBody = z.object({
   enabled: z.boolean(),
   funding_weight: z.number().min(0).max(100),
   risk_weight: z.number().min(0).max(100),
   strategy_weight: z.number().min(0).max(100),
   min_change_score: z.number().min(0).max(100),
   max_rank_move: z.number().int().min(1).max(50),
-}).strict();
+  reason: z.string().trim().min(3).max(1000),
+}).strict().refine((b) => b.funding_weight + b.risk_weight + b.strategy_weight > 0, {
+  message: 'At least one signal weight is above zero.',
+});
 const reprioritizationPreviewSchema = z.object({
   items: z.array(reprioritizationItem).min(1).max(500),
-  settings: reprioritizationSettings.optional(),
 }).strict();
 const reprioritizationDecisionSchema = reprioritizationPreviewSchema.extend({
   proposer_id: z.string().trim().min(1).max(120),
@@ -152,6 +154,20 @@ export interface PmoWorkforceSettingsDto {
   version: number;
   can_edit: boolean;
   rows: (WorkforceRow & { id: string; scenario: string })[];
+}
+
+export interface PmoReprioritizationStateDto {
+  enabled: boolean;
+  funding_weight: number;
+  risk_weight: number;
+  strategy_weight: number;
+  min_change_score: number;
+  max_rank_move: number;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number;
+  can_edit: boolean;
+  decisions: unknown[];
 }
 
 const settingsBody = z.object({
@@ -289,45 +305,81 @@ export class PmoAllocationService {
     return this.call(Prisma.sql`SELECT pmo_alloc_skills(${this.id(personId)}::uuid, ${skill}::text) AS j`);
   }
 
+  /** Stored reprioritization settings and the decision register (migration 11621). */
+  async reprioritizationState(): Promise<PmoReprioritizationStateDto> {
+    return this.call(Prisma.sql`SELECT pmo_reprioritization_state() AS j`) as Promise<PmoReprioritizationStateDto>;
+  }
+
+  async setReprioritizationSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<PmoReprioritizationStateDto> {
+    const { reason, ...body } = parse(reprioritizationSettingsBody, raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.call(Prisma.sql`SELECT admin_set_pmo_reprioritization(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS j`) as Promise<PmoReprioritizationStateDto>;
+  }
+
   /**
    * Dynamic reprioritization preview (P1 point 23): funding/risk/strategy
-   * changes propose a new priority order with drivers named. Preview only,
-   * applied:false; no silent reprioritization ever happens here.
+   * changes propose a new priority order with drivers named, under the
+   * STORED settings only (a caller cannot enable it from the request body).
+   * Preview only, applied:false; no silent reprioritization ever happens.
    */
   async reprioritizationPreview(auth: AuthContext, body: unknown): Promise<unknown> {
     await this.limit(auth);
     const b = parse(reprioritizationPreviewSchema, body ?? {});
-    const settings = { ...REPRIORITIZATION_SETTINGS, ...(b.settings ?? {}) };
+    const state = await this.reprioritizationState();
+    const settings = { ...REPRIORITIZATION_SETTINGS, ...state };
     return {
       enabled: settings.enabled,
       applied: false,
       decision: 'authorized_human',
-      settings,
-      proposals: proposeReprioritization(b.items, settings),
+      settings: {
+        enabled: settings.enabled, funding_weight: Number(settings.funding_weight),
+        risk_weight: Number(settings.risk_weight), strategy_weight: Number(settings.strategy_weight),
+        min_change_score: Number(settings.min_change_score), max_rank_move: Number(settings.max_rank_move),
+      },
+      proposals: proposeReprioritization(b.items, {
+        ...settings,
+        funding_weight: Number(settings.funding_weight), risk_weight: Number(settings.risk_weight),
+        strategy_weight: Number(settings.strategy_weight), min_change_score: Number(settings.min_change_score),
+        max_rank_move: Number(settings.max_rank_move),
+      }),
     };
   }
 
   /**
-   * Human approval gate for a reprioritization proposal set: the approver is
-   * the authenticated caller and must differ from the proposer, with a
-   * reason. Approval applies nothing; the approved order is applied through
-   * the existing commit/resolve doors.
+   * Human approval gate: the approver is the authenticated caller and must
+   * differ from the proposer, with a reason. The decision is recorded in
+   * the register (audited); approval applies nothing — the approved order
+   * is applied through the existing commit/resolve doors.
    */
   async reprioritizationDecision(auth: AuthContext, body: unknown): Promise<unknown> {
     await this.limit(auth);
     const b = parse(reprioritizationDecisionSchema, body ?? {});
-    const settings = { ...REPRIORITIZATION_SETTINGS, ...(b.settings ?? {}) };
+    const state = await this.reprioritizationState();
+    const settings = {
+      ...REPRIORITIZATION_SETTINGS, enabled: state.enabled,
+      funding_weight: Number(state.funding_weight), risk_weight: Number(state.risk_weight),
+      strategy_weight: Number(state.strategy_weight), min_change_score: Number(state.min_change_score),
+      max_rank_move: Number(state.max_rank_move),
+    };
     const proposals = proposeReprioritization(b.items, settings);
+    let decision;
     try {
-      return { ...decideReprioritization(proposals, {
+      decision = decideReprioritization(proposals, {
         proposer_id: b.proposer_id,
         approver_id: auth.user.id,
         reason: b.reason,
         approved_ids: b.approved_ids,
-      }), proposals };
+      });
     } catch (e) {
       throw problems.validation([{ path: '/approved_ids', code: e instanceof Error ? e.message : 'reprioritization_decision_refused', message: 'Reprioritization decision refused.' }]);
     }
+    const recorded = (await this.call(Prisma.sql`SELECT pmo_reprioritization_decision_record(${JSON.stringify({
+      proposer_id: b.proposer_id, status: decision.status,
+      approved_ids: decision.approved_ids, rejected_ids: decision.rejected_ids, proposals,
+    })}::jsonb, ${b.reason}::text) AS j`)) as PmoReprioritizationStateDto & { decision_id?: string };
+    return { ...decision, proposals, decision_id: recorded.decision_id ?? null, decisions: recorded.decisions };
   }
 
   async simulate(auth: AuthContext, body: unknown): Promise<unknown> {

@@ -59,6 +59,38 @@ describe('PMO allocation', () => {
     expect(await screen.findByTestId('pmoalloc-sim-result')).toHaveTextContent('2 over');
   });
 
+  it('enables dynamic reprioritization, previews a signal move and records the human decision', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
+    page();
+    await screen.findByTestId('pmorp-panel');
+    await u.click(screen.getByTestId('pmorp-enabled'));
+    await u.type(screen.getByTestId('pmorp-reason'), 'Reprioritization on for the portfolio review');
+    await u.click(screen.getByTestId('pmorp-save-settings'));
+    await waitFor(async () => expect((await api.get<{ enabled: boolean }>('/pmo/allocations/reprioritization')).enabled).toBe(true));
+    await u.type(screen.getByTestId('pmorp-item-id-0'), 'top');
+    await u.clear(screen.getByTestId('pmorp-item-score-0'));
+    await u.type(screen.getByTestId('pmorp-item-score-0'), '80');
+    await u.type(screen.getByTestId('pmorp-item-id-1'), 'riser');
+    await u.clear(screen.getByTestId('pmorp-item-score-1'));
+    await u.type(screen.getByTestId('pmorp-item-score-1'), '60');
+    await u.clear(screen.getByTestId('pmorp-item-funding-1'));
+    await u.type(screen.getByTestId('pmorp-item-funding-1'), '100');
+    await u.clear(screen.getByTestId('pmorp-item-risk-1'));
+    await u.type(screen.getByTestId('pmorp-item-risk-1'), '-100');
+    await u.clear(screen.getByTestId('pmorp-item-strategy-1'));
+    await u.type(screen.getByTestId('pmorp-item-strategy-1'), '100');
+    await u.click(screen.getByTestId('pmorp-preview'));
+    expect(await screen.findByTestId('pmorp-proposal-riser')).toBeInTheDocument();
+    await u.type(screen.getByTestId('pmorp-proposer'), 'planner-1');
+    await u.click(screen.getByTestId('pmorp-decide'));
+    await waitFor(async () => {
+      const state = await api.get<{ decisions: { approved_ids: string[]; status: string }[] }>('/pmo/allocations/reprioritization');
+      expect(state.decisions[0]).toMatchObject({ status: 'approved_pending_apply', approved_ids: ['riser'] });
+    });
+  });
+
   it('saves allocation defaults (PMO type owned by #3865, not edited here)', async () => {
     await signIn('pm');
     await api.post('/__mock/step-up');

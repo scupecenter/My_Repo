@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, downloadFile } from '@/api/client';
-import { useCapacitySettings, usePmoAllocConflicts, usePmoAllocations, usePmoAllocationSettings, usePmoAllocSimulations, usePmoWorkforce, useSetPmoAllocationSettings, useSetPmoWorkforceSettings } from '@/api/settings';
+import { useCapacitySettings, usePmoAllocConflicts, usePmoAllocations, usePmoAllocationSettings, usePmoAllocSimulations, usePmoWorkforce, usePmoReprioritization, useSetPmoAllocationSettings, useSetPmoWorkforceSettings, useSetPmoReprioritizationSettings } from '@/api/settings';
 import { useRegions } from '@/api/sites';
-import type { PmoAllocation, PmoAllocationReallocationPreview, PmoAllocationSimulationResult } from '@/api/types';
+import type { PmoAllocation, PmoAllocationReallocationPreview, PmoAllocationSimulationResult, PmoReprioritizationItemInput, PmoReprioritizationProposal } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission, QueryFallback } from '@/components/States';
@@ -261,6 +261,7 @@ export function PmoAllocation() {
         )}
       </section>
       <WorkforcePanel />
+      <ReprioritizationPanel />
       <section className="card space-y-3 p-3" data-testid="pmoalloc-settings">
         <h2 className="font-bold">{t('pmo_allocation.settings_title')}</h2>
         {/* Decision 11: the settings draft is edited inline on this page and saved through the reason dialog; leaving with unsaved settings asks first. */}
@@ -375,6 +376,103 @@ function WorkforcePanel() {
           <label className="text-xs font-semibold text-mute">{t('pmo_allocation.wf_succession')}<input type="number" min={0} className="input mt-1 w-full" data-testid="pmowf-succession" value={succession} onChange={(e) => setSuccession(e.target.value)} /></label>
           <button type="button" className="btn" data-testid="pmowf-add" onClick={() => void addRow()}>{t('pmo_allocation.wf_add_row')}</button>
         </div>
+      )}
+    </section>
+  );
+}
+
+/** Dynamic reprioritization (migration 11621): stored settings, signal-driven preview, human approval, decision register. Nothing applies silently. */
+function ReprioritizationPanel() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const rp = usePmoReprioritization();
+  const setRp = useSetPmoReprioritizationSettings();
+  const [reason, setReason] = useState('');
+  const [proposer, setProposer] = useState('');
+  const [items, setItems] = useState<PmoReprioritizationItemInput[]>([
+    { id: '', current_rank: 1, current_score: 50, funding_delta_pct: 0, risk_delta: 0, strategy_delta: 0 },
+    { id: '', current_rank: 2, current_score: 50, funding_delta_pct: 0, risk_delta: 0, strategy_delta: 0 },
+  ]);
+  const [proposals, setProposals] = useState<PmoReprioritizationProposal[] | null>(null);
+  const [approved, setApproved] = useState<string[]>([]);
+  const [draft, setDraft] = useState<{ enabled: boolean; funding_weight: number; risk_weight: number; strategy_weight: number; min_change_score: number; max_rank_move: number } | null>(null);
+  if (!rp.data) return <section className="card space-y-2 p-3" data-testid="pmorp-loading"><h2 className="font-bold">{t('pmo_allocation.rp_title')}</h2><LoadingSkeleton testid="pmorp-skeleton" /></section>;
+  const cur = rp.data;
+  const eff = draft ?? { enabled: cur.enabled, funding_weight: Number(cur.funding_weight), risk_weight: Number(cur.risk_weight), strategy_weight: Number(cur.strategy_weight), min_change_score: Number(cur.min_change_score), max_rank_move: Number(cur.max_rank_move) };
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['pmo-reprioritization'] });
+  const saveSettings = async () => {
+    if (reason.trim().length < 3) { toast(t('pmo_allocation.reason_short')); return; }
+    try { await setRp.mutateAsync({ version: cur.version, ...eff, reason: reason.trim() }); toast(t('settings.audited')); setDraft(null); }
+    catch (e) { toast(errText(e, t)); }
+  };
+  const validItems = items.filter((i) => i.id.trim());
+  const preview = async () => {
+    try {
+      const r = await api.post<{ enabled: boolean; proposals: PmoReprioritizationProposal[] }>('/pmo/allocations/reprioritization-preview', { body: { items: validItems } });
+      setProposals(r.proposals); setApproved(r.proposals.map((p) => p.id));
+      if (!r.enabled) toast(t('pmo_allocation.rp_off'));
+    } catch (e) { toast(errText(e, t)); }
+  };
+  const decide = async () => {
+    if (reason.trim().length < 3) { toast(t('pmo_allocation.reason_short')); return; }
+    try {
+      await api.post('/pmo/allocations/reprioritization-decision', { body: { items: validItems, proposer_id: proposer.trim(), reason: reason.trim(), approved_ids: approved } });
+      toast(t('pmo_allocation.rp_decided')); setProposals(null); refresh();
+    } catch (e) { toast(errText(e, t)); }
+  };
+  const setItem = (idx: number, patch: Partial<PmoReprioritizationItemInput>) => setItems(items.map((i, j) => (j === idx ? { ...i, ...patch } : i)));
+  return (
+    <section className="card space-y-3 p-3" data-testid="pmorp-panel">
+      <h2 className="font-bold">{t('pmo_allocation.rp_title')}</h2>
+      <p className="text-sm text-mute">{t('pmo_allocation.rp_note')}</p>
+      {!cur.enabled && <p className="text-sm" data-testid="pmorp-off">{t('pmo_allocation.rp_off')}</p>}
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className="flex items-center gap-2 text-xs font-semibold text-mute"><input type="checkbox" data-testid="pmorp-enabled" disabled={!cur.can_edit} checked={eff.enabled} onChange={(e) => setDraft({ ...eff, enabled: e.target.checked })} />{t('pmo_allocation.rp_enabled')}</label>
+        <label className="text-xs font-semibold text-mute">{t('pmo_allocation.rp_funding_weight')}<input type="number" min={0} max={100} className="input mt-1 w-full" data-testid="pmorp-funding-weight" disabled={!cur.can_edit} value={eff.funding_weight} onChange={(e) => setDraft({ ...eff, funding_weight: Number(e.target.value) })} /></label>
+        <label className="text-xs font-semibold text-mute">{t('pmo_allocation.rp_risk_weight')}<input type="number" min={0} max={100} className="input mt-1 w-full" data-testid="pmorp-risk-weight" disabled={!cur.can_edit} value={eff.risk_weight} onChange={(e) => setDraft({ ...eff, risk_weight: Number(e.target.value) })} /></label>
+        <label className="text-xs font-semibold text-mute">{t('pmo_allocation.rp_strategy_weight')}<input type="number" min={0} max={100} className="input mt-1 w-full" data-testid="pmorp-strategy-weight" disabled={!cur.can_edit} value={eff.strategy_weight} onChange={(e) => setDraft({ ...eff, strategy_weight: Number(e.target.value) })} /></label>
+        <label className="text-xs font-semibold text-mute">{t('pmo_allocation.rp_min_change')}<input type="number" min={0} max={100} className="input mt-1 w-full" data-testid="pmorp-min-change" disabled={!cur.can_edit} value={eff.min_change_score} onChange={(e) => setDraft({ ...eff, min_change_score: Number(e.target.value) })} /></label>
+        <label className="text-xs font-semibold text-mute">{t('pmo_allocation.rp_max_move')}<input type="number" min={1} max={50} className="input mt-1 w-full" data-testid="pmorp-max-move" disabled={!cur.can_edit} value={eff.max_rank_move} onChange={(e) => setDraft({ ...eff, max_rank_move: Number(e.target.value) })} /></label>
+        <label className="text-xs font-semibold text-mute">{t('pmo_allocation.reason')}<input className="input mt-1 w-full" data-testid="pmorp-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      </div>
+      <button type="button" className="btn" data-testid="pmorp-save-settings" disabled={!cur.can_edit} onClick={() => void saveSettings()}>{t('pmo_allocation.rp_save_settings')}</button>
+      <div className="space-y-2">
+        {items.map((item, idx) => (
+          <div key={idx} className="grid gap-2 sm:grid-cols-6" data-testid={`pmorp-item-${idx}`}>
+            <label className="text-xs font-semibold text-mute">{t('pmo_allocation.rp_item_id')}<input className="input mt-1 w-full" data-testid={`pmorp-item-id-${idx}`} value={item.id} onChange={(e) => setItem(idx, { id: e.target.value })} /></label>
+            <label className="text-xs font-semibold text-mute">{t('pmo_allocation.rp_rank')}<input type="number" min={1} className="input mt-1 w-full" data-testid={`pmorp-item-rank-${idx}`} value={item.current_rank} onChange={(e) => setItem(idx, { current_rank: Number(e.target.value) })} /></label>
+            <label className="text-xs font-semibold text-mute">{t('pmo_allocation.rp_score')}<input type="number" className="input mt-1 w-full" data-testid={`pmorp-item-score-${idx}`} value={item.current_score} onChange={(e) => setItem(idx, { current_score: Number(e.target.value) })} /></label>
+            <label className="text-xs font-semibold text-mute">{t('pmo_allocation.rp_funding_delta')}<input type="number" min={-100} max={100} className="input mt-1 w-full" data-testid={`pmorp-item-funding-${idx}`} value={item.funding_delta_pct} onChange={(e) => setItem(idx, { funding_delta_pct: Number(e.target.value) })} /></label>
+            <label className="text-xs font-semibold text-mute">{t('pmo_allocation.rp_risk_delta')}<input type="number" min={-100} max={100} className="input mt-1 w-full" data-testid={`pmorp-item-risk-${idx}`} value={item.risk_delta} onChange={(e) => setItem(idx, { risk_delta: Number(e.target.value) })} /></label>
+            <label className="text-xs font-semibold text-mute">{t('pmo_allocation.rp_strategy_delta')}<input type="number" min={-100} max={100} className="input mt-1 w-full" data-testid={`pmorp-item-strategy-${idx}`} value={item.strategy_delta} onChange={(e) => setItem(idx, { strategy_delta: Number(e.target.value) })} /></label>
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn" data-testid="pmorp-add-item" onClick={() => setItems([...items, { id: '', current_rank: items.length + 1, current_score: 50, funding_delta_pct: 0, risk_delta: 0, strategy_delta: 0 }])}>{t('pmo_allocation.rp_add_item')}</button>
+          <button type="button" className="btn" data-testid="pmorp-preview" disabled={!cur.enabled || validItems.length === 0} onClick={() => void preview()}>{t('pmo_allocation.rp_preview')}</button>
+        </div>
+      </div>
+      {proposals !== null && (
+        <div className="space-y-2 text-sm" data-testid="pmorp-proposals">
+          {proposals.length === 0
+            ? <p className="text-mute">{t('pmo_allocation.rp_no_proposals')}</p>
+            : proposals.map((p) => (
+              <label key={p.id} className="flex flex-wrap items-center gap-2" data-testid={`pmorp-proposal-${p.id}`}>
+                <input type="checkbox" data-testid={`pmorp-approve-${p.id}`} checked={approved.includes(p.id)} onChange={(e) => setApproved(e.target.checked ? [...approved, p.id] : approved.filter((x) => x !== p.id))} />
+                <span>{p.id}: {t('pmo_allocation.rp_move', { from: p.from_rank, to: p.to_rank })} · {t('pmo_allocation.rp_delta')} {p.score_delta} · {p.drivers.map((d) => t(`pmo_allocation.rp_driver_${d}`)).join(', ')}</span>
+              </label>
+            ))}
+          <label className="block text-xs font-semibold text-mute">{t('pmo_allocation.rp_proposer')}<input className="input mt-1 w-full" data-testid="pmorp-proposer" value={proposer} onChange={(e) => setProposer(e.target.value)} /></label>
+          <button type="button" className="btn" data-testid="pmorp-decide" disabled={proposals.length === 0 || !proposer.trim()} onClick={() => void decide()}>{t('pmo_allocation.rp_decide')}</button>
+        </div>
+      )}
+      {cur.decisions.length > 0 && (
+        <ul className="space-y-1 text-sm" data-testid="pmorp-decisions">
+          {cur.decisions.map((d) => (
+            <li key={d.id} data-testid={`pmorp-decision-${d.id}`}>{t(`pmo_allocation.rp_status_${d.status}`)} · {d.approved_ids.join(', ') || '—'} · {d.reason}</li>
+          ))}
+        </ul>
       )}
     </section>
   );

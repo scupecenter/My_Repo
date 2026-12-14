@@ -48,6 +48,33 @@ const pmoWorkforceView = () => {
         overloaded_periods: rs.filter((r) => r.status === 'overloaded').length,
         contractor_share_pct: total > 0 ? Math.round((100 * rs.reduce((a, r) => a + r.contractor_fte, 0) / total) * 100) / 100 : null }; }) };
 };
+const pmoReprioritization = { enabled: false, funding_weight: 40, risk_weight: 35, strategy_weight: 25, min_change_score: 5, max_rank_move: 3, version: 1, updated_at: null as string | null, updated_by: null };
+type PmoRpDecision = { id: string; proposer_id: string; approver: { id: string; display_name: string; employee_id: string | null } | null; status: string; approved_ids: string[]; rejected_ids: string[]; proposals: unknown[]; reason: string; created_at: string };
+const pmoRpDecisions: PmoRpDecision[] = [];
+const pmoRpView = () => ({ ...pmoReprioritization, can_edit: isLead(), decisions: pmoRpDecisions });
+const pmoRpPropose = (items: { id: string; current_rank: number; current_score: number; funding_delta_pct: number; risk_delta: number; strategy_delta: number }[]) => {
+  if (!pmoReprioritization.enabled) return [];
+  const cfg = pmoReprioritization; const total = cfg.funding_weight + cfg.risk_weight + cfg.strategy_weight;
+  if (total <= 0) return [];
+  const clamp = (v: number) => Math.max(-100, Math.min(100, v));
+  const scored = items.map((item) => {
+    const parts = [
+      { driver: 'funding', value: (clamp(item.funding_delta_pct) * cfg.funding_weight) / total },
+      { driver: 'risk', value: (-clamp(item.risk_delta) * cfg.risk_weight) / total },
+      { driver: 'strategy', value: (clamp(item.strategy_delta) * cfg.strategy_weight) / total },
+    ];
+    const delta = Math.round(parts.reduce((a, p) => a + p.value, 0) * 100) / 100;
+    return { item, delta, drivers: parts.filter((p) => Math.abs(p.value) >= 1).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map((p) => p.driver), proposed: Math.round((item.current_score + delta) * 100) / 100 };
+  });
+  const ordered = [...scored].sort((a, b) => b.proposed - a.proposed || a.item.current_rank - b.item.current_rank || a.item.id.localeCompare(b.item.id));
+  const out: { id: string; from_rank: number; to_rank: number; current_score: number; proposed_score: number; score_delta: number; drivers: string[]; requires_approval: true; applied: false }[] = [];
+  ordered.forEach((entry, index) => {
+    const capped = Math.max(entry.item.current_rank - cfg.max_rank_move, Math.min(entry.item.current_rank + cfg.max_rank_move, index + 1));
+    if (Math.abs(entry.delta) < cfg.min_change_score || capped === entry.item.current_rank) return;
+    out.push({ id: entry.item.id, from_rank: entry.item.current_rank, to_rank: capped, current_score: entry.item.current_score, proposed_score: entry.proposed, score_delta: entry.delta, drivers: entry.drivers, requires_approval: true, applied: false });
+  });
+  return out.sort((a, b) => a.to_rank - b.to_rank || a.id.localeCompare(b.id));
+};
 const pmoAllocations: PmoAllocRow[] = [
   { id: 'a0000000-0000-4000-8000-000000000001', site_id: siteIdOf(0), site_code: 'TR101', region_id: 1, person_id: uid('1003'), person_name: 'Omar Khalid', skill_code: 'civil', skill_name: 'Civil', mode: 'hours', hours: 40, pct: null, start_date: '2026-12-14', end_date: '2026-12-18', status: 'requested', note: null, decision_reason: null, version: 1, requested_by_id: uid('1002'), requested_by_name: 'Sara Ahmed', decided_by_name: null, decided_at: null, created_at: '2026-12-10T10:00:00.000Z', updated_at: '2026-12-10T10:00:00.000Z', expired: false },
   { id: 'a0000000-0000-4000-8000-000000000002', site_id: siteIdOf(0), site_code: 'TR101', region_id: 1, person_id: uid('1004'), person_name: 'Layla Mansour', skill_code: 'civil', skill_name: 'Civil', mode: 'hours', hours: 100, pct: null, start_date: '2026-12-14', end_date: '2026-12-18', status: 'committed', note: null, decision_reason: 'December cover', version: 2, requested_by_id: uid('1002'), requested_by_name: 'Sara Ahmed', decided_by_name: 'Admin', decided_at: '2026-12-10T11:00:00.000Z', created_at: '2026-12-10T10:00:00.000Z', updated_at: '2026-12-10T11:00:00.000Z', expired: false },
@@ -561,6 +588,46 @@ export const xHandlers = [
     if (i < 0) return problem(404, 'not_found', 'Not found');
     pmoWorkforceRows.splice(i, 1); save();
     return HttpResponse.json(pmoWorkforceView());
+  }),
+  http.get(`${B}/settings/pmo-reprioritization`, () => {
+    const g = guard(); if (g) return g;
+    const j = pmoRpView();
+    return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
+  }),
+  http.put(`${B}/settings/pmo-reprioritization`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isLead()) return problem(403, 'action_forbidden', 'Only an admin sets dynamic reprioritization.');
+    const b = (await request.json()) as { enabled?: boolean; funding_weight?: number; risk_weight?: number; strategy_weight?: number; min_change_score?: number; max_rank_move?: number; reason?: string };
+    if (typeof b.enabled !== 'boolean' || (b.reason ?? '').trim().length < 3) return invalid('/enabled');
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    Object.assign(pmoReprioritization, { enabled: b.enabled, funding_weight: b.funding_weight, risk_weight: b.risk_weight, strategy_weight: b.strategy_weight, min_change_score: b.min_change_score, max_rank_move: b.max_rank_move, version: pmoReprioritization.version + 1, updated_at: new Date().toISOString() });
+    save();
+    const j = pmoRpView();
+    return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
+  }),
+  http.get(`${B}/pmo/allocations/reprioritization`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(pmoRpView());
+  }),
+  http.post(`${B}/pmo/allocations/reprioritization-preview`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { items?: { id: string; current_rank: number; current_score: number; funding_delta_pct: number; risk_delta: number; strategy_delta: number }[] };
+    if (!Array.isArray(b.items) || b.items.length === 0) return invalid('/items');
+    return HttpResponse.json({ enabled: pmoReprioritization.enabled, applied: false, decision: 'authorized_human', settings: { ...pmoReprioritization }, proposals: pmoRpPropose(b.items) });
+  }),
+  http.post(`${B}/pmo/allocations/reprioritization-decision`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { items?: { id: string; current_rank: number; current_score: number; funding_delta_pct: number; risk_delta: number; strategy_delta: number }[]; proposer_id?: string; reason?: string; approved_ids?: string[] };
+    if (!pmoReprioritization.enabled) return problem(403, 'action_forbidden', 'Dynamic reprioritization is off in settings.');
+    if (!Array.isArray(b.items) || !b.proposer_id?.trim() || (b.reason ?? '').trim().length < 3) return invalid('/proposer_id');
+    if (b.proposer_id.trim() === me().id) return problem(403, 'action_forbidden', 'The approver must differ from the proposer.');
+    const proposals = pmoRpPropose(b.items);
+    const known = new Set(proposals.map((p) => p.id));
+    const approved = [...new Set(b.approved_ids ?? [])];
+    if (approved.some((id) => !known.has(id))) return invalid('/approved_ids');
+    const decision: PmoRpDecision = { id: uid(`rp-${Date.now()}`), proposer_id: b.proposer_id.trim(), approver: me(), status: approved.length ? 'approved_pending_apply' : 'rejected', approved_ids: approved, rejected_ids: proposals.map((p) => p.id).filter((id) => !approved.includes(id)), proposals, reason: b.reason!.trim(), created_at: new Date().toISOString() };
+    pmoRpDecisions.unshift(decision); save();
+    return HttpResponse.json({ status: decision.status, approved_ids: decision.approved_ids, rejected_ids: decision.rejected_ids, approver_id: me().id, reason: decision.reason, applied: false, next_step: 'existing_commit_doors', proposals, decision_id: decision.id, decisions: pmoRpDecisions });
   }),
   http.get(`${B}/pmo/allocations`, ({ request }) => {
     const g = guard(); if (g) return g;

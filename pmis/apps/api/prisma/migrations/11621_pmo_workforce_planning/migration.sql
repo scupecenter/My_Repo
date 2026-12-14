@@ -263,3 +263,210 @@ BEGIN
     REVOKE ALL ON FUNCTION public.pmo_workforce_row_json(public.pmo_workforce_plan) FROM pmis_app;
   END IF;
 END $$;
+
+-- ---------------------------------------------------------------------------
+-- Dynamic reprioritization (P1 point 23), completed in this carrier: stored
+-- settings (off by default, guarded key, admin door with reason/If-Match/
+-- audit) and a decision register. Funding/risk/strategy signals propose a
+-- new order in the API rules; nothing is applied here. An authorized human
+-- approves an explicit subset (approver differs from proposer, reason
+-- mandatory); the decision is recorded below and applying the approved
+-- order stays with the existing commit/resolve doors. No new permission key.
+-- RESET. Decision rows are records (DELETE with project data); setting KEEP.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS public.pmo_reprioritization_decision (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  proposer_id    text NOT NULL CHECK (char_length(btrim(proposer_id)) BETWEEN 1 AND 120),
+  approver_id    uuid REFERENCES public.users (id),
+  status         text NOT NULL CHECK (status IN ('approved_pending_apply', 'rejected')),
+  approved_ids   jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(approved_ids) = 'array'),
+  rejected_ids   jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(rejected_ids) = 'array'),
+  proposals      jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(proposals) = 'array'),
+  reason         text NOT NULL CHECK (char_length(btrim(reason)) >= 3),
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO public.settings (key, value, description, updated_by, updated_at)
+VALUES ('pmo.reprioritization',
+  '{"enabled":false,"funding_weight":40,"risk_weight":35,"strategy_weight":25,"min_change_score":5,"max_rank_move":3}'::jsonb,
+  'Dynamic reprioritization (migration 11621): funding/risk/strategy signals propose a priority order for human approval. Off by default.',
+  NULL, now())
+ON CONFLICT (key) DO NOTHING;
+
+DO $$
+BEGIN
+  EXECUTE 'ALTER TABLE public.pmo_reprioritization_decision ENABLE ROW LEVEL SECURITY';
+  EXECUTE 'ALTER TABLE public.pmo_reprioritization_decision FORCE ROW LEVEL SECURITY';
+  EXECUTE 'DROP POLICY IF EXISTS pmo_reprioritization_decision_definer ON public.pmo_reprioritization_decision';
+  EXECUTE 'CREATE POLICY pmo_reprioritization_decision_definer ON public.pmo_reprioritization_decision FOR ALL TO pmis_definer USING (true) WITH CHECK (true)';
+  EXECUTE 'ALTER TABLE public.pmo_reprioritization_decision OWNER TO pmis_definer';
+END $$;
+
+DO $$
+DECLARE def text; anchor text := '(''plan_freeze_rows'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_reprioritization_decision''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the plan_freeze_rows anchor was not found'; END IF;
+    def := replace(def, anchor, anchor || ', (''pmo_reprioritization_decision'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')');
+    EXECUTE def;
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; marker text := '''plan_freeze_rows'', ''plan_freezes'',';
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position(marker IN def) > 0 AND position('pmo_reprioritization_decision' IN def) = 0 THEN
+      EXECUTE regexp_replace(def, marker, '''pmo_reprioritization_decision'', ' || marker);
+    END IF;
+  END LOOP;
+END $$;
+
+GRANT SELECT, DELETE ON public.pmo_reprioritization_decision TO pmis_reset_owner;
+
+DROP TRIGGER IF EXISTS b_settings_pmo_reprioritization ON settings;
+DROP TRIGGER IF EXISTS b_settings_pmo_reprioritization_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_pmo_reprioritization_delete ON settings;
+CREATE TRIGGER b_settings_pmo_reprioritization BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'pmo.reprioritization') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_pmo_reprioritization_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'pmo.reprioritization' OR NEW.key = 'pmo.reprioritization') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_pmo_reprioritization_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'pmo.reprioritization') EXECUTE FUNCTION settings_guarded_keys();
+
+CREATE OR REPLACE FUNCTION public.pmo_reprioritization_cfg() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb; d jsonb := '{"enabled": false, "funding_weight": 40, "risk_weight": 35, "strategy_weight": 25, "min_change_score": 5, "max_rank_move": 3}'::jsonb;
+BEGIN
+  SELECT value INTO v FROM public.settings WHERE key = 'pmo.reprioritization';
+  IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
+  RETURN d || v;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_reprioritization_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.settings%ROWTYPE;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO s FROM public.settings WHERE key = 'pmo.reprioritization';
+  RETURN public.pmo_reprioritization_cfg() || jsonb_build_object(
+    'updated_at', CASE WHEN s.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(s.updated_at) END,
+    'updated_by', coalesce(public.wfe_user_ref(s.updated_by), 'null'::jsonb),
+    'version', public.settings_etag('pmo.reprioritization'),
+    'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL),
+    'decisions', coalesce((SELECT jsonb_agg(jsonb_build_object(
+        'id', d.id, 'proposer_id', d.proposer_id,
+        'approver', public.wfe_user_ref(d.approver_id), 'status', d.status,
+        'approved_ids', d.approved_ids, 'rejected_ids', d.rejected_ids,
+        'proposals', d.proposals, 'reason', d.reason, 'created_at', d.created_at)
+        ORDER BY d.created_at DESC)
+      FROM (SELECT * FROM public.pmo_reprioritization_decision ORDER BY created_at DESC LIMIT 50) d), '[]'::jsonb));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.admin_set_pmo_reprioritization(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; nxt jsonb; bad text; f text;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object' THEN
+    PERFORM public.wfe_err1('/', 'invalid', 'The reprioritization settings must be an object.');
+  END IF;
+  SELECT string_agg(key, ', ' ORDER BY key COLLATE "C") INTO bad FROM jsonb_object_keys(p_body) key
+   WHERE key NOT IN ('enabled', 'funding_weight', 'risk_weight', 'strategy_weight', 'min_change_score', 'max_rank_move');
+  IF bad IS NOT NULL THEN PERFORM public.wfe_err1('/', 'unknown_field', format('Unknown keys: %s', bad)); END IF;
+  IF jsonb_typeof(p_body -> 'enabled') <> 'boolean' THEN
+    PERFORM public.wfe_err1('/enabled', 'invalid', 'Dynamic reprioritization is on or off.');
+  END IF;
+  FOREACH f IN ARRAY ARRAY['funding_weight', 'risk_weight', 'strategy_weight'] LOOP
+    IF jsonb_typeof(p_body -> f) <> 'number' OR (p_body ->> f)::numeric NOT BETWEEN 0 AND 100 THEN
+      PERFORM public.wfe_err1('/' || f, 'invalid', 'A signal weight from 0 to 100.');
+    END IF;
+  END LOOP;
+  IF (p_body ->> 'funding_weight')::numeric + (p_body ->> 'risk_weight')::numeric
+     + (p_body ->> 'strategy_weight')::numeric <= 0 THEN
+    PERFORM public.wfe_err1('/funding_weight', 'invalid', 'At least one signal weight is above zero.');
+  END IF;
+  IF jsonb_typeof(p_body -> 'min_change_score') <> 'number'
+     OR (p_body ->> 'min_change_score')::numeric NOT BETWEEN 0 AND 100 THEN
+    PERFORM public.wfe_err1('/min_change_score', 'invalid', 'The change threshold is from 0 to 100.');
+  END IF;
+  IF jsonb_typeof(p_body -> 'max_rank_move') <> 'number'
+     OR (p_body ->> 'max_rank_move')::numeric NOT BETWEEN 1 AND 50
+     OR (p_body ->> 'max_rank_move')::numeric <> trunc((p_body ->> 'max_rank_move')::numeric) THEN
+    PERFORM public.wfe_err1('/max_rank_move', 'invalid', 'The rank-move cap is a whole number from 1 to 50.');
+  END IF;
+  nxt := jsonb_build_object('enabled', (p_body -> 'enabled')::boolean,
+                            'funding_weight', (p_body ->> 'funding_weight')::numeric,
+                            'risk_weight', (p_body ->> 'risk_weight')::numeric,
+                            'strategy_weight', (p_body ->> 'strategy_weight')::numeric,
+                            'min_change_score', (p_body ->> 'min_change_score')::numeric,
+                            'max_rank_move', (p_body ->> 'max_rank_move')::int);
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('pmo.reprioritization',
+          '{"enabled":false,"funding_weight":40,"risk_weight":35,"strategy_weight":25,"min_change_score":5,"max_rank_move":3}'::jsonb,
+          'Dynamic reprioritization (migration 11621). Changed only through admin_set_pmo_reprioritization.', now())
+  ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'pmo.reprioritization' FOR UPDATE;
+  cur := public.pmo_reprioritization_cfg();
+  IF p_version IS NOT NULL AND p_version <> public.settings_etag('pmo.reprioritization') THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF cur = nxt THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the reprioritization settings.'));
+  END IF;
+  UPDATE public.settings SET value = nxt, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.reprioritization';
+  PERFORM public.log_audit_write('pmo_reprioritization_update', 'setting', 'pmo.reprioritization', cur, public.pmo_reprioritization_cfg(), btrim(p_reason));
+  RETURN public.pmo_reprioritization_state();
+END $$;
+
+-- Record one human decision. The feature must be enabled; the approver is
+-- the signed-in caller and must differ from the proposer; nothing is applied.
+CREATE OR REPLACE FUNCTION public.pmo_reprioritization_decision_record(p_body jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE d public.pmo_reprioritization_decision%ROWTYPE;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT coalesce((public.pmo_reprioritization_cfg() ->> 'enabled')::boolean, false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Dynamic reprioritization is off in settings.'));
+  END IF;
+  IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
+     OR char_length(btrim(coalesce(p_body ->> 'proposer_id', ''))) NOT BETWEEN 1 AND 120
+     OR coalesce(p_body ->> 'status', '') NOT IN ('approved_pending_apply', 'rejected')
+     OR jsonb_typeof(p_body -> 'approved_ids') <> 'array'
+     OR jsonb_typeof(p_body -> 'rejected_ids') <> 'array'
+     OR jsonb_typeof(p_body -> 'proposals') <> 'array' THEN
+    PERFORM public.wfe_err1('/', 'invalid', 'A reprioritization decision with proposer, status and proposal lists.');
+  END IF;
+  IF btrim(p_body ->> 'proposer_id') = public.app_actor()::text THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The approver must differ from the proposer.'));
+  END IF;
+  INSERT INTO public.pmo_reprioritization_decision
+    (proposer_id, approver_id, status, approved_ids, rejected_ids, proposals, reason)
+  VALUES (btrim(p_body ->> 'proposer_id'), public.app_actor(), p_body ->> 'status',
+          p_body -> 'approved_ids', p_body -> 'rejected_ids', p_body -> 'proposals', btrim(p_reason))
+  RETURNING * INTO d;
+  PERFORM public.log_audit_write('pmo_reprioritization_decision', 'pmo_reprioritization_decision', d.id::text, NULL,
+    jsonb_build_object('status', d.status, 'approved_ids', d.approved_ids, 'proposer_id', d.proposer_id), btrim(p_reason));
+  RETURN public.pmo_reprioritization_state() || jsonb_build_object('decision_id', d.id);
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['pmo_reprioritization_cfg()', 'pmo_reprioritization_state()',
+                           'admin_set_pmo_reprioritization(jsonb,text,integer)',
+                           'pmo_reprioritization_decision_record(jsonb,text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.pmo_reprioritization_state() TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.admin_set_pmo_reprioritization(jsonb, text, integer) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.pmo_reprioritization_decision_record(jsonb, text) TO pmis_app;
+    REVOKE ALL ON FUNCTION public.pmo_reprioritization_cfg() FROM pmis_app;
+  END IF;
+END $$;

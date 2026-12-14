@@ -4,7 +4,7 @@ import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { etagHeader } from '../common/etag';
 import { downloadHeaders } from '../documents/naming';
-import { PmoAllocationService, type PmoAllocationSettingsDto } from './pmo-allocation.service';
+import { PmoAllocationService, type PmoAllocationSettingsDto, type PmoReprioritizationStateDto } from './pmo-allocation.service';
 
 /** PMO-04: dated resource allocation by hours or percentages, with skills matching, request-and-commit, conflict resolution and simulation. */
 @Controller('pmo/allocations')
@@ -32,6 +32,11 @@ export class PmoAllocationController {
   @HttpCode(200)
   simulate(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.simulate(auth, body);
+  }
+
+  @Get('reprioritization')
+  reprioritizationState() {
+    return this.svc.reprioritizationState();
   }
 
   @Post('reprioritization-preview')
@@ -183,6 +188,26 @@ export class PmoWorkforceSettingsController {
   @Put('settings/pmo-workforce')
   async set(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = (await this.svc.setWorkforceSettings(auth, ifMatch, body)) as { version: number };
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+}
+
+/** Dynamic reprioritization settings (migration 11621): stored, off by default, guarded key. */
+@Controller()
+export class PmoReprioritizationSettingsController {
+  constructor(private readonly svc: PmoAllocationService) {}
+
+  @Get('settings/pmo-reprioritization')
+  async get(@Res({ passthrough: true }) res: Response): Promise<PmoReprioritizationStateDto> {
+    const r = await this.svc.reprioritizationState();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/pmo-reprioritization')
+  async set(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<PmoReprioritizationStateDto> {
+    const r = await this.svc.setReprioritizationSettings(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
