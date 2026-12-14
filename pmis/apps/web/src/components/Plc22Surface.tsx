@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import type { Plc22Client, Plc22Record, Plc22SurfaceData } from '@/api/plc22';
+import type { Plc22Client, Plc22Field, Plc22Op, Plc22Record, Plc22SurfaceData } from '@/api/plc22';
 
 const TRANSITIONS = ['pending', 'awaiting-approval', 'approved', 'rejected', 'done', 'closed', 'stopped'];
 
@@ -39,7 +39,7 @@ export function Plc22Surface({ client, title, placeHref, placeLabel }: {
   if (surface.isError) return <div data-testid="plc22-error" role="alert">{surface.error.message}</div>;
   const s: Plc22SurfaceData = surface.data;
   const selectedItem = item || s.items[0]?.item || '';
-  const selectedOp = s.operations.find((o) => o.op === op) ?? s.operations[0];
+  const selectedOp: Plc22Op | undefined = s.operations.find((o) => o.op === op) ?? s.operations[0];
 
   const guard = (fn: () => void) => { setError(''); try { fn(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } };
 
@@ -112,7 +112,7 @@ export function Plc22Surface({ client, title, placeHref, placeLabel }: {
             {s.operations.map((o) => <option key={o.op} value={o.op}>{o.item} · {o.op}</option>)}
           </select>
         </label>
-        {selectedOp?.fields.map((fld) => (
+        {selectedOp?.fields.map((fld: Plc22Field) => (
           <label key={fld.name}>{ar ? fld.label_ar : fld.label_en}
             {fld.type === 'select' ? (
               <select data-testid={`plc22-field-${fld.name}`} value={fields[fld.name] ?? fld.options?.[0] ?? ''}

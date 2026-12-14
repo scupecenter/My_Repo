@@ -7,7 +7,7 @@ import {
   useInitiationSave,
   useInitiationSteeringDecide, useInitiationSubmit, useInitiationUsers,
   useSteeringMeetingSave, useSteeringVote,
-  type InitiationPackage,
+  type InitiationPackage, type InitiationUser,
 } from '@/api/plc22';
 
 const ROLE_CODES = ['admin', 'executive_sponsor', 'sponsor', 'steering_chair', 'steering_member',
@@ -102,7 +102,7 @@ export function ProjectInitiationPanel() {
   const packages: InitiationPackage[] = dashboard.data?.packages ?? [];
   const selected = packages.find((p) => p.id === selectedId) ?? packages[0];
   const roles = dashboard.data?.roles ?? ROLE_CODES.map((code) => ({ code, label_en: code, label_ar: code }));
-  const userOptions = users.data?.items ?? [];
+  const userOptions: InitiationUser[] = users.data?.items ?? [];
   const primarySponsor = assignments.find((a) => a.roleCode === 'executive_sponsor' && a.isPrimary)?.userId ?? '';
   const pm = assignments.find((a) => a.roleCode === 'project_manager')?.userId ?? '';
   const policy: Record<string, any> = dashboard.data?.settings ?? selected?.policy ?? {};
