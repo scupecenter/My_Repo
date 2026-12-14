@@ -736,8 +736,8 @@ export const xHandlers = [
   http.get(`${B}/pmo/allocations/qualification-gaps`, () => {
     const g = guard(); if (g) return g;
     const rows = [
-      { person_id: uid('1003'), person_name: 'Omar Khalid', skill_code: 'civil', ...pmoQualification(uid('1003'), 'civil') },
-      { person_id: uid('1004'), person_name: 'Layla Mansour', skill_code: 'civil', ...pmoQualification(uid('1004'), 'civil') },
+      { ...pmoQualification(uid('1003'), 'civil'), person_id: uid('1003'), person_name: 'Omar Khalid', skill_code: 'civil' },
+      { ...pmoQualification(uid('1004'), 'civil'), person_id: uid('1004'), person_name: 'Layla Mansour', skill_code: 'civil' },
     ].map((r) => ({ person_id: r.person_id, person_name: r.person_name, skill_code: r.skill_code, status: r.status, valid_until: r.valid_until, critical: true, level: r.level, min_level: r.min_level, warning: r.warning, blocked: r.blocked, waiver_until: r.waiver?.valid_until ?? null, warnings: r.warnings, errors: r.errors }));
     const gaps = rows.filter((r) => ['expired', 'missing', 'below_min_level', 'certificate_missing', 'evidence_missing', 'expiry_missing'].includes(r.status));
     return HttpResponse.json({ as_of: tripoliToday(), end_date: tripoliToday(), mode: 'warn',

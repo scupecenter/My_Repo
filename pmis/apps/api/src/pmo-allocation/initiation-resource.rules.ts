@@ -446,10 +446,10 @@ export function competenceGapReport(rows: {
   const waived = rows.filter((r) => ['waived', 'exempt'].includes(r.status));
   const by_skill: Record<string, { total: number; gaps: number; expiring_soon: number }> = {};
   for (const r of rows) {
-    by_skill[r.skill_code] ??= { total: 0, gaps: 0, expiring_soon: 0 };
-    by_skill[r.skill_code].total += 1;
-    if (gaps.includes(r)) by_skill[r.skill_code].gaps += 1;
-    if (expiring.includes(r)) by_skill[r.skill_code].expiring_soon += 1;
+    const bucket = (by_skill[r.skill_code] ??= { total: 0, gaps: 0, expiring_soon: 0 });
+    bucket.total += 1;
+    if (gaps.includes(r)) bucket.gaps += 1;
+    if (expiring.includes(r)) bucket.expiring_soon += 1;
   }
   const seen = new Set<string>();
   const triggers: InitiationTrigger[] = [];

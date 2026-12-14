@@ -182,7 +182,7 @@ export function qualificationEligibility(input: {
   const certOk = (c: CompetencyRow) => !requirement?.certificate_code || certOf(c) === requirement.certificate_code;
   const evidenceOk = (c: CompetencyRow) => !requirement?.require_evidence || Boolean(evidenceOf(c));
   const levelOk = (c: CompetencyRow) =>
-    !minLevel || (LEVEL_RANK[c.level ?? ""] ?? 0) >= LEVEL_RANK[minLevel];
+    !minLevel || (LEVEL_RANK[c.level ?? ""] ?? 0) >= (LEVEL_RANK[minLevel] ?? 0);
   const covering = direct.filter((c) => {
     const exp = day(c.expiry_date);
     if (!levelOk(c)) return false;
@@ -279,7 +279,7 @@ export function eligibleAlternatives(input: {
   return input.candidates
     .filter((c) => !input.exclude_person_id || c.person_id !== input.exclude_person_id)
     .filter((c) => !input.min_level
-      || (LEVEL_RANK[c.level ?? ""] ?? 0) >= LEVEL_RANK[input.min_level])
+      || (LEVEL_RANK[c.level ?? ""] ?? 0) >= (LEVEL_RANK[input.min_level] ?? 0))
     .filter((c) => !input.proof_required
       || Boolean((c.certificate_code ?? c.certificate_no ?? "").trim() || (c.evidence_ref ?? c.proof_ref ?? "").trim()))
     .filter((c) => !input.certificate_code

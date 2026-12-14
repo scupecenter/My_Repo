@@ -306,8 +306,8 @@ export function PmoAllocation() {
               {qual.eligibility.min_level ? ` · ${t('pmo_allocation.qual_min_level', { level: qual.eligibility.min_level })}` : ''}</p>
             {qual.expiry_warning && qual.eligibility.valid_until && (
               <p className="text-lateInk" data-testid="pmoalloc-qual-expiring">{t('pmo_allocation.qual_expiring', { date: qual.eligibility.valid_until })}</p>)}
-            {['waived', 'exempt'].includes(qual.eligibility.status) && (qual.eligibility.waiver ?? qual.eligibility.exemption) && (
-              <p data-testid="pmoalloc-qual-waived">{t('pmo_allocation.qual_waived', { date: (qual.eligibility.waiver ?? qual.eligibility.exemption)?.valid_until })}</p>)}
+            {['waived', 'exempt'].includes(qual.eligibility.status) && qual.eligibility.waiver && (
+              <p data-testid="pmoalloc-qual-waived">{t('pmo_allocation.qual_waived', { date: qual.eligibility.waiver?.valid_until })}</p>)}
             <p className="font-semibold">{t('pmo_allocation.qual_alternatives')}</p>
             {(qual.alternatives ?? []).length
               ? (qual.alternatives ?? []).map((a) => (

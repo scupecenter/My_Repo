@@ -54070,6 +54070,39 @@ components:
             skill_code: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
             valid_from: { type: string, format: date }
             valid_until: { type: string, format: date }
+    PmoQualificationExemption:
+      type: object
+      description: 'PMI-07. The approved time-boxed qualification exemption (the waiver under its exemption name, with the approving authority named).'
+      required: [id, person_id, skill_code, authority, valid_from, valid_until, reason, status, approved_by, version]
+      properties:
+        id: { type: string, format: uuid }
+        person_id: { type: string, format: uuid }
+        person_name: { type: [string, 'null'] }
+        skill_code: { type: string }
+        authority: { type: string, enum: [executive_sponsor, steering_board] }
+        valid_from: { type: string, format: date }
+        valid_until: { type: string, format: date }
+        reason: { type: string }
+        status: { type: string, enum: [active, revoked] }
+        approved_by: { type: string, format: uuid }
+        approved_by_name: { type: [string, 'null'] }
+        revoked_by: { type: [string, 'null'], format: uuid }
+        revoked_at: { type: [string, 'null'], format: date-time }
+        revoke_reason: { type: [string, 'null'] }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PmoQualificationExemptionInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [person_id, skill_code, authority, valid_from, valid_until]
+          properties:
+            person_id: { type: string, format: uuid }
+            skill_code: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
+            authority: { type: string, enum: [executive_sponsor, steering_board] }
+            valid_from: { type: string, format: date }
+            valid_until: { type: string, format: date }
     PmoAllocationSettings:
       type: object
       description: '0.15.9669. Setting `pmo.allocation` (migration 9669). The PMO type is a setting; it gates no feature.'
