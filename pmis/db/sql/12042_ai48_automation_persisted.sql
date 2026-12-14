@@ -404,3 +404,13 @@ INSERT INTO public.ai48_settings_history (scope, scope_id, key, value, version, 
 SELECT scope, scope_id, key, value, version, reason FROM public.ai48_settings
 WHERE scope='global' AND scope_id='' AND key='ai48.automation'
   AND NOT EXISTS (SELECT 1 FROM public.ai48_settings_history h WHERE h.key='ai48.automation' AND h.version=1);
+
+-- Automation guardrails slice (AI-05.03/04/06/07/08/10, PLATREV-28,
+-- APPROVED-05/06): lookup indexes for guarded runs, approval gates,
+-- activation decisions, observability traces and the unified job registry.
+-- Idempotent; no new table, no new permission key, RLS unchanged.
+CREATE INDEX IF NOT EXISTS ai48_records_guard_idx
+  ON public.ai48_records (item_code, kind, status, created_at DESC)
+  WHERE deleted_at IS NULL;
+COMMENT ON INDEX public.ai48_records_guard_idx IS
+  'Automation guardrails: idempotency/rate/DLQ, approval gate, loop decision, trace, job_registry lookups';
