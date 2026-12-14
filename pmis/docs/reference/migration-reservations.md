@@ -163,6 +163,7 @@ registry/tree mismatches all fail).
 | 10261 | report_templates | main |
 | 10281 | report_instant_alerts | #3942 (after #3989, the one report_alert_hits definition) |
 | 10320 | report_alert_conditions | #3927 (after #3989) |
+| 10321 | report_source_governance | main |
 | 10521 | data_quality_trends | main |
 | 10522 | data_quality_anomaly | main |
 | 10800 | password_reset_min_timing | main |
@@ -174,6 +175,7 @@ registry/tree mismatches all fail).
 | 10970 | label_drafts_score_schema | main |
 | 11614 | dashboard_portfolio_exceptions | main |
 | 11620 | pmo_gate_assurance | main |
+| 11711 | report_governance | main |
 | 11712 | report_calendar_subscriptions | main |
 | 11720 | pmo_governance_wiring | #3916 |
 | 11986 | ask_additions | main |
