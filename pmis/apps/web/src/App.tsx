@@ -24,6 +24,7 @@ import { PmoDemands } from '@/pages/PmoDemands';
 import { Dashboard } from '@/pages/Dashboard';
 import { Ask } from '@/pages/Ask';
 import { AiGovernance52 } from '@/pages/AiGovernance52';
+import { AiSearch14 } from '@/pages/AiSearch14';
 import { Pmo } from '@/pages/Pmo';
 import { PmoDashboard } from '@/pages/PmoDashboard';
 import { PmoProjectSites } from '@/pages/PmoProjectSites';
@@ -197,6 +198,7 @@ function staffRoutes() {
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="ask" element={<Ask />} />
         <Route path="ai/governance" element={<AiGovernance52 />} />
+        <Route path="ai/search-knowledge" element={<AiSearch14 />} />
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
