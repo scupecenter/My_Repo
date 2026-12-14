@@ -28,8 +28,8 @@ export function goTarget(prev: string | null, key: string): { next: string | nul
  *  Personal, stored locally like other view prefs; can be disabled or rebound to another letter/digit. Physical key
  *  codes are matched, so the shortcut works on an Arabic keyboard layout too. 'b' is reserved (sidebar rail). */
 export interface ShortcutPrefs { enabled: boolean; paletteKey: string; askKey: string }
-export const SHORTCUT_PREFS_KEY = 'sham.shortcutPrefs';
-export const DEFAULT_SHORTCUT_PREFS: ShortcutPrefs = { enabled: true, paletteKey: 'k', askKey: 'k' };
+const SHORTCUT_PREFS_KEY = 'sham.shortcutPrefs';
+const DEFAULT_SHORTCUT_PREFS: ShortcutPrefs = { enabled: true, paletteKey: 'k', askKey: 'k' };
 const RESERVED_KEYS = new Set(['b']);
 export function validShortcutKey(k: string): boolean { return /^[a-z0-9]$/.test(k) && !RESERVED_KEYS.has(k); }
 export function loadShortcutPrefs(): ShortcutPrefs {
