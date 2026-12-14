@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useTask } from '@/api/hooks';
+import { AttendanceClockCard } from '@/pages/Attendance';
+import { AiRecordPreview } from '@/components/AiRecordPreview';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { errText } from './FormDialog';
 import { useAddComment, useComments, useDatePatch, useHistory, useTaskOp, type TaskOp } from '@/api/sites';
@@ -29,6 +31,7 @@ import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { LabelPicker } from './LabelPicker';
+import { LoadingSkeleton } from './States';
 
 function Comments({ task }: { task: TaskDetail }) {
   const { t } = useTranslation();
@@ -120,6 +123,8 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
       </header>
       <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: `${t('drawer.tab_documents')} (${task.slots.length})` }, { id: 'comments', label: t('drawer.comments') }, { id: 'history', label: t('drawer.history') }, { id: 'time', label: t('tis.tab') }, { id: 'delay', label: t('delayp.tab') }, { id: 'checklist', label: t('tchk.tab') }]} />
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        <AttendanceClockCard siteId={task.site_id} />
+        <AiRecordPreview kind="task" id={task.id} />
         {task.lock_reasons?.length ? <div className="rounded-md bg-lockBg p-3 text-sm text-lockInk" data-testid="drawer-locks">{task.lock_reasons.map((r, i) => <p key={i}>{r.message}</p>)}</div> : null}
         {task.lock_reasons?.length ? <BlockedByPanel taskId={task.id} siteId={task.site_id} /> : null}
         {task.last_return_note && task.state === 'entry' && <div className="rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="drawer-return-note">{t('approvals.returned_note', { note: task.last_return_note })}</div>}
@@ -216,7 +221,7 @@ export function TaskDrawer({ taskId, onClose, registerFields = [], nav, intent }
   const q = useTask(taskId);
   return (
     <DrawerFrame name="task" testid="task-drawer" link={q.data ? `/sites/${q.data.site_id}?task=${q.data.id}` : undefined} open={!!taskId} onClose={onClose} nav={nav && { ...nav, current: taskId }}>
-      {q.data ? <Body key={`${q.data.id}:${intent ?? ''}`} task={q.data} regFields={registerFields} intent={intent} /> : <div className="p-4"><Dialog.Title className="font-bold">{t('common.loading')}</Dialog.Title></div>}
+      {q.data ? <Body key={`${q.data.id}:${intent ?? ''}`} task={q.data} regFields={registerFields} intent={intent} /> : <div className="p-4"><Dialog.Title className="sr-only">{t('common.loading')}</Dialog.Title><LoadingSkeleton rows={2} testid="task-drawer-loading" /></div>}
     </DrawerFrame>
   );
 }

@@ -30,7 +30,7 @@ export const scopedSaveSchema = z
   .object({
     reason,
     key,
-    scope: z.enum(["system", "project", "user", "device"]),
+    scope: z.enum(["system", "global", "project", "user", "device"]),
     project,
     user,
     device,
@@ -44,7 +44,7 @@ export const scopedDeleteSchema = z
   .object({
     reason,
     key,
-    scope: z.enum(["system", "project", "user", "device"]),
+    scope: z.enum(["system", "global", "project", "user", "device"]),
     project,
     user,
     device,

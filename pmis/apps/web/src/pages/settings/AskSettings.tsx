@@ -1,0 +1,182 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { normalizeAskExperience, normalizeAskExtensions, useAskSettings, useSetAskSettings, type AskExperience, type AskExtensions } from '@/api/ask';
+import { errText, FormDialog } from '@/components/FormDialog';
+import { QueryFallback } from '@/components/States';
+import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
+
+const TIERS = ['deterministic', 'local_model'] as const;
+type Tier = (typeof TIERS)[number];
+const asTier = (v: string | undefined): Tier => (v === 'local_model' ? 'local_model' : 'deterministic');
+
+type Draft = { enabled: boolean; tier: Tier; audit_all: boolean; confirm_query: boolean; max_question_chars: number; daily_questions_per_user: number; require_citations: boolean; answer_language: 'auto' | 'ar' | 'en'; extensions: AskExtensions; experience: AskExperience };
+
+/**
+ * Settings > Screens > Ask (N-140 stage A, migration 3210, contract 0.15.3210): the guarded setting `ask.features`, off by
+ * default. Saved through the audited door with a reason and If-Match (audit `ask_features_update`); only a System Admin (or
+ * an all-regions delegate of admin.settings) may save - everyone else reads. The local_model tier
+ * reaches a model only through the AI system (3240); Ask holds no model endpoint. Extensions
+ * (multi-step, compare, report, convert, glossary, save/share, research) are off by default.
+ */
+export function AskSettings() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useAskSettings();
+  const set = useSetAskSettings();
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data)
+    return (
+      <fieldset className="rounded-md border border-line p-3">
+        <QueryFallback queries={[q]} testid="ask-settings-loading" />
+      </fieldset>
+    );
+  const s = q.data;
+  const cur: Draft = draft ?? {
+    enabled: s.enabled,
+    tier: asTier(s.tier),
+    audit_all: s.audit_all,
+    confirm_query: s.confirm_query,
+    max_question_chars: s.max_question_chars ?? 2000,
+    daily_questions_per_user: s.daily_questions_per_user ?? 100,
+    require_citations: s.require_citations !== false,
+    answer_language: s.answer_language ?? 'auto',
+    extensions: normalizeAskExtensions((s as { extensions?: AskExtensions }).extensions),
+    experience: normalizeAskExperience((s as { experience?: AskExperience }).experience),
+  };
+  const can = s.can_edit;
+  const changed =
+    cur.enabled !== s.enabled || cur.tier !== asTier(s.tier) || cur.audit_all !== s.audit_all || cur.confirm_query !== s.confirm_query || JSON.stringify(cur.extensions) !== JSON.stringify(normalizeAskExtensions((s as { extensions?: AskExtensions }).extensions)) || JSON.stringify(cur.experience) !== JSON.stringify(normalizeAskExperience((s as { experience?: AskExperience }).experience)) || cur.max_question_chars !== (s.max_question_chars ?? 2000) || cur.daily_questions_per_user !== (s.daily_questions_per_user ?? 100) || cur.require_citations !== (s.require_citations !== false) || cur.answer_language !== (s.answer_language ?? 'auto');
+  const body = (reason: string) => ({
+    enabled: cur.enabled,
+    tier: cur.tier,
+    audit_all: cur.audit_all,
+    confirm_query: cur.confirm_query,
+    extensions: cur.extensions as unknown as Record<string, unknown>,
+    experience: cur.experience,
+    max_question_chars: cur.max_question_chars,
+    daily_questions_per_user: cur.daily_questions_per_user,
+    require_citations: cur.require_citations,
+    answer_language: cur.answer_language,
+    reason,
+  });
+  return (
+    <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="ask-settings">
+      <legend className="px-1 text-sm font-semibold">{t('ask.title')}</legend>
+      <p className="text-xs text-mute">{t('ask.settings_note')}</p>
+      <p className="mono text-xs text-mute" data-testid="ask-settings-version">{t('scopeMatch.version', { version: s.version })}</p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" disabled={!can} data-testid="ask-settings-enabled" checked={cur.enabled} onChange={(e) => setDraft({ ...cur, enabled: e.target.checked })} />
+        {t('ask.enabled')}
+      </label>
+      <label className="block text-sm">
+        {t('ask.tier')}
+        <select className="input mt-1 w-56" disabled={!can} data-testid="ask-settings-tier" value={cur.tier} onChange={(e) => setDraft({ ...cur, tier: asTier(e.target.value) })}>
+          {TIERS.map((d) => (
+            <option key={d} value={d}>{t(`ask.tier_${d}`)}</option>
+          ))}
+        </select>
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" disabled={!can} data-testid="ask-settings-audit" checked={cur.audit_all} onChange={(e) => setDraft({ ...cur, audit_all: e.target.checked })} />
+        {t('ask.audit_all')}
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" disabled={!can} data-testid="ask-settings-confirm" checked={cur.confirm_query} onChange={(e) => setDraft({ ...cur, confirm_query: e.target.checked })} />
+        {t('ask.confirm_query')}
+      </label>
+      <label className="block text-sm">
+        {t('ask.max_question_chars')}
+        <input type="number" min={50} max={2000} className="input mt-1 w-32" disabled={!can} data-testid="ask-settings-max-question" value={cur.max_question_chars} onChange={(e) => setDraft({ ...cur, max_question_chars: Number(e.target.value) })} />
+      </label>
+      <label className="block text-sm">
+        {t('ask.daily_questions_per_user')}
+        <input type="number" min={0} max={1000} className="input mt-1 w-32" disabled={!can} data-testid="ask-settings-daily-cap" value={cur.daily_questions_per_user} onChange={(e) => setDraft({ ...cur, daily_questions_per_user: Number(e.target.value) })} />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" disabled={!can} data-testid="ask-settings-require-citations" checked={cur.require_citations} onChange={(e) => setDraft({ ...cur, require_citations: e.target.checked })} />
+        {t('ask.require_citations')}
+      </label>
+      <label className="block text-sm">
+        {t('ask.answer_language')}
+        <select className="input mt-1 w-56" disabled={!can} data-testid="ask-settings-language" value={cur.answer_language} onChange={(e) => setDraft({ ...cur, answer_language: e.target.value as Draft['answer_language'] })}>
+          <option value="auto">{t('ask.language_auto')}</option>
+          <option value="ar">{t('ask.language_ar')}</option>
+          <option value="en">{t('ask.language_en')}</option>
+        </select>
+      </label>
+      <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="ask-settings-extensions">
+        <legend className="px-1 text-sm font-semibold">{t('ask.extensions_title')}</legend>
+        {(['multi_step', 'compare', 'report_from_chat', 'convert', 'glossary', 'save_share', 'research', 'writing', 'voice'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" disabled={!can} data-testid={`ask-settings-ext-${k}`} checked={cur.extensions[k].enabled}
+              onChange={(e) => setDraft({ ...cur, extensions: { ...cur.extensions, [k]: { ...cur.extensions[k], enabled: e.target.checked } } })} />
+            {t(`ask.ext_${k}`)}
+          </label>
+        ))}
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="ask-settings-ext-allow-share" checked={cur.extensions.save_share.allow_share}
+            onChange={(e) => setDraft({ ...cur, extensions: { ...cur.extensions, save_share: { ...cur.extensions.save_share, allow_share: e.target.checked } } })} />
+          {t('ask.ext_allow_share')}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="ask-settings-ext-allow-external-share" checked={cur.extensions.save_share.allow_external_share}
+            onChange={(e) => setDraft({ ...cur, extensions: { ...cur.extensions, save_share: { ...cur.extensions.save_share, allow_external_share: e.target.checked } } })} />
+          {t('ask.ext_allow_external_share')}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="ask-settings-ext-research-external" checked={cur.extensions.research.allow_external}
+            onChange={(e) => setDraft({ ...cur, extensions: { ...cur.extensions, research: { ...cur.extensions.research, allow_external: e.target.checked } } })} />
+          {t('ask.ext_research_external')}
+        </label>
+      </fieldset>
+      <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="ask-settings-experience">
+        <legend className="px-1 text-sm font-semibold">{t('ask.experience_title')}</legend>
+        <p className="text-xs text-mute">{t('ask.experience_note')}</p>
+        {(['header', 'command_palette', 'contextual', 'connect', 'reports', 'records', 'tables', 'centres', 'mobile_entry', 'quick_actions', 'feedback'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" disabled={!can} data-testid={`ask-settings-exp-${k}`} checked={cur.experience[k]}
+              onChange={(e) => setDraft({ ...cur, experience: { ...cur.experience, [k]: e.target.checked } })} />
+            {t(`ask.exp_${k}`)}
+          </label>
+        ))}
+      </fieldset>
+      {!can && <p className="text-sm text-mute" data-testid="ask-settings-read-only">{t('tstd.settings_read_only')}</p>}
+      {can && (
+        <>
+          <UnsavedGuard
+            scope="settings"
+            dirty={draft !== null && changed}
+            needsReason
+            label={t('ui.guard_settings')}
+            onSave={(reason) =>
+              new Promise<boolean>((res) =>
+                set.mutate({ version: s.version, body: body(reason) }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }),
+              )
+            }
+          />
+          <button className="btn btn-accent" data-testid="ask-settings-save" disabled={draft === null || !changed} onClick={() => setOpen(true)}>
+            {t('scopeMatch.save')}
+          </button>
+        </>
+      )}
+      {open && (
+        <FormDialog
+          open
+          onClose={() => setOpen(false)}
+          testid="ask-settings-dialog"
+          title={t('ask.title')}
+          busy={set.isPending}
+          error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) =>
+            set.mutate(
+              { version: s.version, body: body(reason) },
+              { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } },
+            )
+          }
+        />
+      )}
+    </fieldset>
+  );
+}
