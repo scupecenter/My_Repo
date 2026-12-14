@@ -88,6 +88,10 @@ BEGIN
       IF NOT (e ? 'direction') THEN dm := o.direction; END IF;
       IF NOT (e ? 'integrity_mode') THEN im := o.integrity_mode; END IF;
       IF NOT (e ? 'resolve_external') THEN re := o.resolve_external; END IF;
+      -- 4081 enforce guard, kept in this redefinition: switching Enforce (or same-site) on is refused over breaking records.
+      IF coalesce((e ->> 'enforce')::boolean, o.enforce) AND (NOT o.enforce OR (coalesce((e ->> 'same_site')::boolean, o.same_site) AND NOT o.same_site)) THEN
+        PERFORM public.register_link_enforce_guard(o.register_key, o.field_code, coalesce((e ->> 'same_site')::boolean, o.same_site), o.target_register);
+      END IF;
       UPDATE public.register_links SET is_active = coalesce((e ->> 'enabled')::boolean, o.is_active), enforce = coalesce((e ->> 'enforce')::boolean, o.enforce),
              same_site = coalesce((e ->> 'same_site')::boolean, o.same_site),
              link_type = lt, erp_entity = coalesce(e ->> 'erp_entity', o.erp_entity), erp_relation = coalesce(e ->> 'erp_relation', o.erp_relation),
@@ -99,6 +103,7 @@ BEGIN
               lt, coalesce(e ->> 'erp_entity', o.erp_entity), coalesce(e ->> 'erp_relation', o.erp_relation), dm, im, re);
       IF FOUND THEN changed := true; END IF;
     ELSE
+      IF coalesce((e ->> 'enforce')::boolean, false) THEN PERFORM public.register_link_enforce_guard(e ->> 'from_register', e ->> 'field', coalesce((e ->> 'same_site')::boolean, false), e ->> 'to_register'); END IF;
       INSERT INTO public.register_links (register_key, field_code, target_register, enforce, same_site, is_active, sort_order,
               link_type, erp_entity, erp_relation, direction, integrity_mode, resolve_external)
       VALUES (e ->> 'from_register', e ->> 'field', e ->> 'to_register', coalesce((e ->> 'enforce')::boolean, false), coalesce((e ->> 'same_site')::boolean, false),

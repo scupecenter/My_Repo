@@ -71,6 +71,29 @@ BEGIN
     RETURN jsonb_build_object('status', 'rejected', 'reason', left((res -> 'errors' ->> 0), 200));
   END IF;
   mapped := res -> 'mapped';
+
+  -- 4085 propose_change, kept in this upgrade: stage the change for a person to
+  -- apply; the push itself writes nothing to the record.
+  IF s.mode = 'propose_change' THEN
+    DECLARE mk text := mapped ->> s.match_field; hit uuid; hits int; pid uuid;
+    BEGIN
+      IF mk IS NULL THEN
+        RETURN jsonb_build_object('status', 'rejected', 'reason', 'no_match_key');
+      END IF;
+      SELECT count(*), (array_agg(x.id))[1] INTO hits, hit FROM public.register_records x
+       WHERE x.register_key = s.register_key AND x.data ->> s.match_field = mk AND x.state <> 'voided'
+         AND (s.site_id IS NULL OR x.site_id = s.site_id)
+         AND NOT EXISTS (SELECT 1 FROM public.register_records y WHERE y.entity_id = x.entity_id AND y.version_no > x.version_no);
+      IF hits <> 1 THEN
+        RETURN jsonb_build_object('status', 'rejected', 'reason', CASE WHEN hits = 0 THEN 'no_match' ELSE 'ambiguous_match' END);
+      END IF;
+      IF s.dry_run THEN
+        RETURN jsonb_build_object('status', 'dry_run', 'mapped', mapped, 'record_id', hit);
+      END IF;
+      INSERT INTO public.inbound_proposals (source_id, request_id, record_id, patch) VALUES (s.id, p_request, hit, mapped) RETURNING id INTO pid;
+      RETURN jsonb_build_object('status', 'accepted', 'mapped', mapped, 'record_id', hit);
+    END;
+  END IF;
   IF s.dry_run THEN RETURN jsonb_build_object('status', 'dry_run', 'mapped', mapped); END IF;
 
   -- Value maps, inbound direction (external value to the system value).

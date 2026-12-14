@@ -69,3 +69,13 @@ BEGIN
     EXECUTE replace(replace(edef, id_anchor, id_patch), key_anchor, key_patch);
   END IF;
 END $migration$;
+
+-- Registry declaration for the integrations.global key seeded by 9569 (the
+-- registry table itself is 9639, so the declaration lands here, after it):
+-- declared once with its complete seed default, global scope only, its owner
+-- door and screen; no default value changes and an admin-set value is untouched.
+SELECT set_config('app.region_ids', '*', true);
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('integrations.global', 'integrations', 'object', '{"skew_seconds": 300, "idempotency_window_hours": 24, "retry": {"max_attempts": 3, "backoff": "fixed", "base_seconds": 60, "jitter": true}, "dlq_retention_days": 90, "mapping_max_entries": 40, "value_maps_max_entries": 10000, "journal_retention_days": 180, "journal_page_size": 100, "conflicts_retention_days": 180, "rollback_window_days": 30, "identities_max_per_link": 5, "identities_expiry_days": 365, "identities_rate_per_min": 120, "keys_max_active": 2, "credential_expiry_days": 30, "health": {"dead_threshold": 1, "failure_rate_pct": 20, "no_success_hours": 24}, "correlation_header": "x-correlation-id", "outbox": {"enabled": false, "retention_days": 30}, "subscription_api_enabled": false, "feed_page_cap": 1000, "currency_precision": 2, "version": 1}'::jsonb, 'admin_save_integrations_global', '/settings/integration/global', 'Integration global defaults (migration 9569): skew, idempotency, retry, retention, mapping, identity, health, outbox and feed limits; every capability off by default.', 'integration registry (9793): declared with its seed default', now(), ARRAY['global'], '{"required_keys": ["skew_seconds", "idempotency_window_hours", "retry", "dlq_retention_days", "mapping_max_entries", "value_maps_max_entries", "journal_retention_days", "journal_page_size", "conflicts_retention_days", "rollback_window_days", "identities_max_per_link", "identities_expiry_days", "identities_rate_per_min", "keys_max_active", "credential_expiry_days", "health", "correlation_header", "outbox", "subscription_api_enabled", "feed_page_cap", "currency_precision", "version"]}'::jsonb, '{"control":"json","section":"integrations/global","label_en":"Integration global settings","label_ar":"إعدادات التكامل العامة","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/integration/global","en":"Integration global settings screen","ar":"شاشة إعدادات التكامل العامة"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
