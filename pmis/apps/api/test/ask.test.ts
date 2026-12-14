@@ -24,9 +24,17 @@ afterAll(async () => {
 
 const MSG_ON = { enabled: true, allow_edit: true, allow_delete: true, allow_forward: true, show_read_state: true };
 const ASK_ON = { enabled: true, daily_questions_per_user: 100, conversation_retention_days: 90, allow_share_to_thread: true };
-const askOn = (over: Record<string, unknown> = {}) =>
-  db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'connect.features.ask'`, [JSON.stringify({ ...ASK_ON, ...over })]);
-const askOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'connect.features.ask'`);
+// 9939: the single ask.features set governs the switch and daily cap for every
+// surface including Connect; connect.features.ask keeps retention/share/scope.
+const askOn = async (over: Record<string, unknown> = {}) => {
+  await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'connect.features.ask'`, [JSON.stringify({ ...ASK_ON, ...over })]);
+  await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'ask.features'`,
+    [JSON.stringify({ enabled: true, daily_questions_per_user: over.daily_questions_per_user ?? 100 })]);
+};
+const askOff = async () => {
+  await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'connect.features.ask'`);
+  await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'ask.features'`);
+};
 
 beforeAll(async () => {
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'messaging.features'`, [JSON.stringify(MSG_ON)]);
@@ -95,9 +103,9 @@ describe('ask_ask', () => {
     const r = await ask(q.vApi, 'open incidents in Al Waha?');
     expect(r.status).toBe(200);
     expect(r.body.thread_id).toBeTruthy();
-    // the bridge call site is guarded: with the AI engine carrier not merged into this
-    // surface the queued question stands and the answer block says written:false
-    expect(r.body.answer).toEqual({ written: false, reason: 'ai_engine_not_merged' });
+    // 9939: the one Ask engine is present, so the bridge writes its answer
+    // through ask_answer_write in the same call.
+    expect(r.body.answer.written).toBe(true);
     const threads = (await q.vApi.call('get', '/connect/ask/threads')).body as { id: string; title: string; message_count: number }[];
     expect(threads.map((t) => t.id)).toContain(r.body.thread_id);
     expect(threads.find((t) => t.id === r.body.thread_id)?.title).toBe('open incidents in Al Waha?');
