@@ -44,8 +44,8 @@ export class BoardPackService {
     await this.access.requireModuleView(auth, "dashboard"); const cfg = await this.requireEnabled();
     const rows = await this.one<any[]>(Prisma.sql`SELECT board_packs_json() AS j`);
     const now = new Date().toISOString();
-    return { items: rows, schedule: { next_run_at: nextBoardPackRun(now, cfg),
-      due: boardPackDue(rows[0]?.generated_at ?? null, now, cfg), cadence: cfg.cadence } };
+    return { items: rows, schedule: { next_run_at: nextBoardPackRun(now, cfg as { cadence: string; day_of_month: number; hour_utc: number }),
+      due: boardPackDue(rows[0]?.generated_at ?? null, now, cfg as { cadence: string; day_of_month: number; hour_utc: number }), cadence: cfg.cadence } };
   }
   async renderPack(_auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit"); await this.requireEnabled();

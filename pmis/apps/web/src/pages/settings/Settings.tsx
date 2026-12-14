@@ -189,7 +189,6 @@ import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
 import { ReportLibrarySettings } from './ReportLibrarySettings';
-import { EnginesSettings } from './EnginesSettings';
 import { PmoMetricsSettings } from './PmoMetricsSettings';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
@@ -616,7 +615,6 @@ export function SettingsRoutes() {
                   <Route path="external-services" element={<ExternalServicesSettings />} />
                   <Route path="settings-health" element={<SettingsHealth />} />
                   <Route path="report-library" element={<ReportLibrarySettings />} />
-          <Route path="engines" element={<EnginesSettings />} />
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>
           <Route index element={<Navigate to="staff" replace />} />

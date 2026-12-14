@@ -435,7 +435,7 @@ import { ExportDoorService } from './exports/export-door.service'; // 0.15.10900
 import { BoardPackController } from './board-pack/board-pack.controller';
 import { BoardPackService } from './board-pack/board-pack.service';
 import { ExportKindRegistry } from './exports/kinds'; // 0.15.10900
-import { EnginesController } from './template-engine/engines.controller'; // 0.15.10900
+import { EnginesController as TemplateEnginesController } from './template-engine/engines.controller'; // 0.15.10900
 import { ImportProfileRegistry } from './imports/import-runner'; // 0.15.10900
 import { AbsencesController, ReassignmentController } from './reassignment/reassignment.controller';
 import { AbsencesService } from './reassignment/absences.service';
@@ -570,7 +570,7 @@ GuestAccessController,
       SearchController, SiteMergeController, // 0.15.17 (F4)
       EnginesController, // engine package H (own line)
       ExportsController, // 0.15.34: Master-format export
-      ExportDoorController, EnginesController, // 0.15.10900 engine unification G
+      ExportDoorController, TemplateEnginesController, // 0.15.10900 engine unification G
       BoardPackController, // 0.15.11722 telecom compute + board pack (own line)
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
       DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7)
