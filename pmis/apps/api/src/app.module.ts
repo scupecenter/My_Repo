@@ -309,6 +309,8 @@ import { ExportLockInterceptor } from './security/export-lock';
 import { UiIdentityService } from './settings/ui-identity.service';
 import { CapacityController } from './capacity/capacity.controller';
 import { CapacityService } from './capacity/capacity.service';
+import { PmoAllocationController, PmoAllocationSettingsController, PmoAllocationSimulationsController, PmoWorkforceController, PmoWorkforceSettingsController, PmoReprioritizationSettingsController, PmoInitiationResourceDraftsController } from './pmo-allocation/pmo-allocation.controller';
+import { PmoAllocationService } from './pmo-allocation/pmo-allocation.service';
 import { LoginPageController } from './settings/login-page.controller';
 import { LoginPageService } from './settings/login-page.service';
 import { DataQualityController } from './data-quality/data-quality.controller';
@@ -516,6 +518,7 @@ GuestAccessController,
       CapacityController,
       LegalHoldController,
       ApprovalLimitsController,
+      PmoAllocationController, PmoAllocationSettingsController, PmoAllocationSimulationsController, PmoWorkforceController, PmoWorkforceSettingsController, PmoReprioritizationSettingsController, PmoInitiationResourceDraftsController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
@@ -643,7 +646,7 @@ StartChecklistService,
       WeeklyDraftService, 
 LinkTriggersService, 
 GuestAccessService,
-      CapacityService, HealthChecks,
+      CapacityService, PmoAllocationService, HealthChecks,
       LegalHoldService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
