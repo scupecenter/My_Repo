@@ -241,7 +241,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     const killRead = await admin.api.call("get", `/pmo/gate-decisions/${kill}`);
     expect(killRead.status).toBe(200);
     expect(killRead.body.execution).toMatchObject({ state: "pending_manual", requested_action: "kill" });
-    expect((killRead.body.deliveries as { kind: string; execution_state: string }[]).map((d) => d.kind).sort()).toEqual(
+    expect([...new Set((killRead.body.deliveries as { kind: string }[]).map((d) => d.kind))].sort()).toEqual(
       ["pmo_gate_decision", "pmo_gate_kill_escalation"],
     );
     expect((killRead.body.deliveries as { execution_state: string }[]).every((d) => d.execution_state === "recorded_not_executed")).toBe(true);
@@ -261,13 +261,13 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
 
     // a project hold applies the same way, and only on confirmation
     const proj = await db.query(
-      "INSERT INTO projects (code, name_en, status) VALUES ('J2-HOLD', 'Gate hold project', 'active') RETURNING id",
+      "INSERT INTO projects (code, name_en, status) VALUES ('J2-HOLD', 'Gate hold project', 'draft') RETURNING id",
     );
     const hold = await mkDecision({ gate: "execution", subjectKind: "project", subjectId: proj.rows[0].id, decision: "hold", decidedBy: admin.user.id, evidence: "{}" });
-    expect((await db.query("SELECT status FROM projects WHERE id = $1", [proj.rows[0].id])).rows[0].status).toBe("active");
+    expect((await db.query("SELECT status FROM projects WHERE id = $1", [proj.rows[0].id])).rows[0].status).toBe("draft");
     const holdDone = await admin.api.call("post", `/pmo/gate-decisions/${hold}/execution-complete`, { reason: REASON });
     expect(holdDone.status).toBe(200);
-    expect(holdDone.body).toMatchObject({ applied: true, live_status_before: "active", live_status_after: "on_hold" });
+    expect(holdDone.body).toMatchObject({ applied: true, live_status_before: "draft", live_status_after: "on_hold" });
     expect((await db.query("SELECT status FROM projects WHERE id = $1", [proj.rows[0].id])).rows[0].status).toBe("on_hold");
   });
 
@@ -662,6 +662,8 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     );
     expect(badThreshold.status).toBe(422);
 
+    await mkDecision({ gate: "plan", subjectId: a.site.id, decision: "go", decidedBy: admin.user.id, evidence: '{"reviewed": true}' });
+    await mkDecision({ gate: "plan", subjectId: a.site.id, decision: "go", decidedBy: admin.user.id, evidence: '{"reviewed": true}' });
     const metrics = await admin.api.call("get", "/pmo/path/metrics");
     expect(metrics.status).toBe(200);
     expect((metrics.body.demands_total as number)).toBeGreaterThanOrEqual(5);

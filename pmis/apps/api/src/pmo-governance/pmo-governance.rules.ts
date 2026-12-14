@@ -84,7 +84,8 @@ export function workforceGaps(rows: WorkforceRow[], cfg: { target_utilisation_pc
       contractor_share_pct: contractorShare, contractor_cap_breach: contractorShare !== null && contractorShare > cfg.contractor_share_cap_pct,
       skill_gap: skillGap, succession_gap: successionGap,
       hiring_need_fte: hiringNeedFte(r.demand_fte, total, cfg.target_utilisation_pct),
-      status: utilisation !== null && utilisation > cfg.overload_pct ? "overloaded" : gap > 0 ? "short" : gap < 0 ? "surplus" : "balanced" };
+      overloaded: utilisation !== null && utilisation > cfg.overload_pct,
+      status: gap > 0 ? "short" : gap < 0 ? "surplus" : "balanced" };
   });
 }
 export function hiringNeedFte(demandFte: number, supplyFte: number, targetUtilisationPct: number): number {
@@ -94,7 +95,7 @@ export function hiringNeedFte(demandFte: number, supplyFte: number, targetUtilis
 export function compareWorkforceScenarios(scenarios: { name: string; rows: WorkforceRow[] }[]) {
   return scenarios.map((s) => { const g = workforceGaps(s.rows);
     return { name: s.name, shortfall_fte: round2(g.reduce((sum, x) => sum + Math.max(0, x.gap_fte), 0)),
-      overloaded_periods: g.filter((x) => x.status === "overloaded").length,
+      overloaded_periods: g.filter((x) => x.overloaded).length,
       skill_gaps: g.filter((x) => (x.skill_gap ?? 0) > 0).length,
       succession_gaps: g.filter((x) => (x.succession_gap ?? 0) > 0).length }; });
 }

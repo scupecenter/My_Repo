@@ -2,6 +2,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import {
   useInitiationActivate, useInitiationAiDraftApply, useInitiationAiDraftSave,
   useInitiationDashboard, useInitiationDecide, useInitiationExceptionEscalate,
@@ -89,6 +90,7 @@ export function ProjectInitiationPanel() {
     assumptions: '', purpose: '', scopeIn: '', scopeOut: '', deliverables: '',
     evidenceRef: '', traceRefs: '', pmoMode: 'controlling',
   });
+  useUnsavedGuard({ scope: 'pages', dirty: Object.values(form).some((v) => v.trim() !== '' && !['delivery', 'large', 'high', 'controlling'].includes(v)), label: 'Project initiation' });
   const [assignments, setAssignments] = useState<Array<Record<string, any>>>([
     { userId: '', roleCode: 'executive_sponsor', isPrimary: true, deputyUserId: '', scopeKind: 'project' },
     { userId: '', roleCode: 'project_manager', isPrimary: true, deputyUserId: '', scopeKind: 'project' },

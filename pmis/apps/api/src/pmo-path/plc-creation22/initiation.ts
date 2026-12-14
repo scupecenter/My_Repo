@@ -557,7 +557,7 @@ export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): 
   const pms = byRole('project_manager');
   const pmId = pms.length ? str((pms.find((a) => bool(a.isPrimary)) ?? pms[0])?.userId) : '';
   if (!pmId) add('pm_missing', 'assignments', 'project_manager', 'executive_sponsor', 'Assign an actual Project Manager user.', 'عيّن مستخدم مدير مشروع فعليًا.');
-  if (pmId && pmId === primarySponsorId) add('pm_is_sponsor', 'assignments', 'project_manager', 'executive_sponsor', 'Project Manager and primary Sponsor must be different users.', 'مدير المشروع والراعي الرئيسي يجب أن يكونا مستخدمين مختلفين.');
+  if (pmId && primarySponsors.some((a) => str(a.userId) === pmId)) add('pm_is_sponsor', 'assignments', 'project_manager', 'executive_sponsor', 'Project Manager and primary Sponsor must be different users.', 'مدير المشروع والراعي الرئيسي يجب أن يكونا مستخدمين مختلفين.');
 
   if (!str(mandate.source) || !str(mandate.appointedExecutiveId)) {
     add('mandate_missing', 'mandate', 'source', 'executive_sponsor', 'Business Mandate and appointed Executive are required.', 'Business Mandate وتعيين Executive مطلوبان.');

@@ -238,3 +238,26 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f); END IF;
   END LOOP;
 END $$;
+
+-- Settings registry declaration for pmo.governance (completeness stays empty)
+-- and the data-reset classification of the governance tables: business
+-- cases, readiness assessments and reprioritization proposals are
+-- operational records deleted with the sites part; the workforce plan is
+-- already classified by 11621.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('pmo.governance', 'pmo', 'object', '{"enabled":false,"discount_rate_pct":10,"cost_of_delay_per_week_pct":1,"readiness_require_all":true,"workforce":{"horizon_periods":6,"target_utilisation_pct":85,"overload_pct":100,"contractor_share_cap_pct":40,"succession_cover_min":1},"reprioritization":{"require_human_approval":true,"min_score_delta":5},"business_case":{"leakage_warn_pct":20,"pir_due_days":180}}'::jsonb, 'admin_save_pmo_governance_settings', '/settings/data/pmo-path', 'PMO governance and value wiring (migration 11720): business-case appraisal, readiness gate, workforce gaps, goals alignment and reprioritization. Off by default.', 'settings registry PMO governance key (11720): key seeded by this carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["enabled","discount_rate_pct","cost_of_delay_per_week_pct","readiness_require_all","workforce","reprioritization","business_case"]}'::jsonb, '{"control":"json","section":"data/pmo-path","label_en":"PMO governance settings","label_ar":"إعدادات حوكمة مكتب إدارة المشاريع","order":103}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/data/pmo-path","en":"PMO governance settings","ar":"إعدادات حوكمة مكتب إدارة المشاريع"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+DO $$
+DECLARE def text; t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['pmo_business_cases', 'pmo_readiness_assessments', 'pmo_reprioritization_proposals'] LOOP
+    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+    IF to_regclass('public.' || t) IS NOT NULL AND position('''' || t || '''' IN def) = 0 THEN
+      IF position('(''baseline_entries'', ''delete''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the delete list anchor was not found'; END IF;
+      EXECUTE replace(def, '(''baseline_entries'', ''delete''',
+        '(''' || t || ''', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''baseline_entries'', ''delete''');
+    END IF;
+  END LOOP;
+END $$;

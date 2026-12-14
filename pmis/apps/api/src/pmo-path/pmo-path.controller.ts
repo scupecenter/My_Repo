@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -15,6 +15,7 @@ export class PmoPathController {
   }
 
   @Post("demands/:id/accept")
+  @HttpCode(200)
   async acceptDemand(
     @Auth() auth: AuthContext,
     @Param("id") id: string,
@@ -28,6 +29,7 @@ export class PmoPathController {
   }
 
   @Post("demands/project-drain")
+  @HttpCode(200)
   async drainProjects(@Auth() auth: AuthContext) {
     return this.svc.drainProjects(auth);
   }
@@ -72,6 +74,7 @@ export class PmoPathController {
   }
 
   @Post("gate-decisions/:id/notify")
+  @HttpCode(200)
   async notifyGateDecision(@Auth() auth: AuthContext, @Param("id") id: string) {
     return this.svc.notifyGateDecision(auth, id);
   }
@@ -82,6 +85,7 @@ export class PmoPathController {
   }
 
   @Post("gate-decisions/:id/execution-complete")
+  @HttpCode(200)
   async completeGateExecution(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.completeGateExecution(auth, id, body);
   }
@@ -112,11 +116,13 @@ export class PmoPathController {
   }
 
   @Post("automation/flows/:id/enable")
+  @HttpCode(200)
   async setAutomationFlowEnabled(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.setAutomationFlowEnabled(auth, id, body);
   }
 
   @Post("automation/emit")
+  @HttpCode(200)
   async emitAutomation(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.emitAutomation(auth, body);
   }
@@ -127,16 +133,19 @@ export class PmoPathController {
   }
 
   @Post("ticks/run-all")
+  @HttpCode(200)
   async runAllTicks(@Auth() auth: AuthContext) {
     return this.svc.runAllTicks(auth);
   }
 
   @Post("ticks/:code/run")
+  @HttpCode(200)
   async runTick(@Auth() auth: AuthContext, @Param("code") code: string) {
     return this.svc.runTick(auth, code);
   }
 
   @Post("ticks/:code/enable")
+  @HttpCode(200)
   async setTickEnabled(@Auth() auth: AuthContext, @Param("code") code: string, @Body() body: unknown) {
     return this.svc.setTickEnabled(auth, code, body);
   }
@@ -147,6 +156,7 @@ export class PmoPathController {
   }
 
   @Post("portfolio-reviews/:id/decide")
+  @HttpCode(200)
   async decidePortfolioReview(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.decidePortfolioReview(auth, id, body);
   }
@@ -172,11 +182,15 @@ export class PmoPathController {
   }
 
   @Post("portfolios/:id/board")
-  async saveBoardMember(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
-    return this.svc.saveBoardMember(auth, id, body);
+  async saveBoardMember(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.saveBoardMember(auth, id, body);
+    res.status(r.created === true ? 201 : 200);
+    return r;
   }
 
   @Post("portfolios/:id/board/remove")
+  @HttpCode(200)
   async removeBoardMember(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.removeBoardMember(auth, id, body);
   }
@@ -207,6 +221,7 @@ export class PmoPathController {
   }
 
   @Post("settlements/:id/settle")
+  @HttpCode(200)
   async settleSettlement(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.settleSettlement(auth, id, body);
   }
@@ -224,12 +239,14 @@ export class PmoPathController {
 
   /** PLC-009: preview the template before selection; writes nothing. */
   @Post("plc/template/preview")
+  @HttpCode(200)
   async plcTemplatePreview(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.plcTemplatePreview(auth, body);
   }
 
   /** PLC-010..PLC-016: preview the project copy, diff and freeze. */
   @Post("plc/project-copy/preview")
+  @HttpCode(200)
   async plcProjectCopyPreview(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.plcProjectCopyPreview(auth, body);
   }
@@ -242,18 +259,21 @@ export class PmoPathController {
 
   /** PLC-079/080/082/083/086/101: preview the one confirmed event; writes nothing. */
   @Post("plc/automation/event/preview")
+  @HttpCode(200)
   async plcAutomationEventPreview(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.plcAutomationEventPreview(auth, body);
   }
 
   /** PLC-081/084/085/087..PLC-091: trigger plans, compute-only. */
   @Post("plc/automation/trigger/plan")
+  @HttpCode(200)
   async plcAutomationTriggerPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.plcAutomationTriggerPlan(auth, body);
   }
 
   /** PLC-092..PLC-100, PLC-102..PLC-105: full-automation plans, compute-only. */
   @Post("plc/automation/plan")
+  @HttpCode(200)
   async plcAutomationPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.plcAutomationPlan(auth, body);
   }
@@ -266,6 +286,7 @@ export class PmoPathController {
 
   /** PLC-074..PLC-078: relation plans, compute-only. */
   @Post("plc/relations/plan")
+  @HttpCode(200)
   async plcRelationsPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.plcRelationsPlan(auth, body);
   }
@@ -278,6 +299,7 @@ export class PmoPathController {
 
   /** Topics 1/3/4: trace chain, version change, charter, handover plan. */
   @Post("plc/trace/plan")
+  @HttpCode(200)
   async plcTracePlan(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.plcTracePlan(auth, body);
   }

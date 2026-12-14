@@ -492,6 +492,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_maturity_assessments | KEEP | PMO maturity assessments (9795): governance records. |
 | pmo_gate_assurance | DELETE | PMO gate assurance register (11620): operational records. |
 | pmo_decision_register | DELETE | PMO unified decision register (11620): operational records. |
+| pmo_business_cases | DELETE | PMO business cases (11720): operational records, deleted with the sites part. |
+| pmo_readiness_assessments | DELETE | PMO readiness assessments (11720): operational records, deleted with the sites part. |
+| pmo_reprioritization_proposals | DELETE | PMO reprioritization proposals (11720): operational records, deleted with the sites part. |
 | project_members | KEEP | Who belongs to which project and each user's default project (7226): configuration, row-level security on and forced. The reset role holds SELECT and UPDATE on it for the `LOCK ... IN SHARE MODE` of the plan. |
 | project_portfolios | KEEP | Portfolios (9343): named groups of projects. Configuration, seeded empty; the rollup one layer up reads them. |
 | project_portfolio_projects | KEEP | Which project is in which portfolio (9343). Configuration with its portfolio. |

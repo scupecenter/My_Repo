@@ -1038,7 +1038,7 @@ CREATE OR REPLACE FUNCTION public.plc22_initiation_save(
   p_id uuid, p_payload jsonb, p_deficiencies jsonb, p_fingerprint text, p_idempotency text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE actor uuid := public.plc22_initiation_actor('edit');
-  p public.plc22_initiation_packages; a jsonb; m jsonb; committee_id uuid;
+  p public.plc22_initiation_packages; a jsonb; m jsonb; v_committee_id uuid;
   policy jsonb;
   code_ text := nullif(btrim(coalesce(p_payload #>> '{identity,code}', '')), '');
 BEGIN
@@ -1125,13 +1125,13 @@ BEGIN
         authority = EXCLUDED.authority, veto_interests = EXCLUDED.veto_interests,
         deputy_may_vote = EXCLUDED.deputy_may_vote, policy = EXCLUDED.policy,
         updated_at = now()
-  RETURNING id INTO committee_id;
-  DELETE FROM public.plc22_steering_members WHERE committee_id = committee_id;
+  RETURNING id INTO v_committee_id;
+  DELETE FROM public.plc22_steering_members WHERE committee_id = v_committee_id;
   FOR m IN SELECT * FROM jsonb_array_elements(coalesce(p_payload #> '{steering,members}', '[]'::jsonb)) LOOP
     IF coalesce(m ->> 'userId', '') = '' OR coalesce(m ->> 'interest', '') = '' THEN CONTINUE; END IF;
     INSERT INTO public.plc22_steering_members
       (committee_id, user_id, interest, deputy_user_id, voting, veto, delegation, conflict_declared, valid_from, valid_to)
-    VALUES (committee_id, (m ->> 'userId')::uuid, m ->> 'interest',
+    VALUES (v_committee_id, (m ->> 'userId')::uuid, m ->> 'interest',
       nullif(m ->> 'deputyUserId', '')::uuid,
       -- PMO/Admin/secretary/observer/PM seats are stored non-voting however
       -- the payload writes voting; veto only for a policy-authorized

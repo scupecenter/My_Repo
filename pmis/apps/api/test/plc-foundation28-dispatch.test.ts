@@ -60,7 +60,7 @@ describe('plc foundation28 operations', () => {
     expect(() => plc28Decide('stage-flexibility', { mode: 'skip', projectTypeAllows: 'true',
       gatesRespected: 'true', mandatory: 'true', safetyOrMandatoryAcceptance: 'true',
       waiverReason: 'x', waiverScope: 'y', waiverExpiresAt: '2999-01-01T00:00:00Z' }, cfg, [])).toThrow();
-    const r = plc28Decide('conditional-pass', { conditions: 'fix docs|owner1|2999-01-01T00:00:00Z|signed copy|false' }, cfg, []);
+    const r = plc28Decide('conditional-pass', { conditions: `fix docs|owner1|${new Date(Date.now() + 7 * 86400000).toISOString()}|signed copy|false` }, cfg, []);
     expect(r.decision).toBe('conditional-pass-follow-ups-created');
   });
   it('silence is never approval and no safety exception', () => {

@@ -208,7 +208,14 @@ BEGIN
     ids := ids || voters;
   END IF;
   IF coalesce(array_length(ids, 1), 0) = 0 THEN
-    SELECT coalesce(array_agg(x.uid), '{}'::uuid[]) INTO ids FROM public.notify_admin_ids() AS x(uid);
+    -- the subject owner when the subject has one, else the decider: the
+    -- decision reaches its owner, never every System Admin by default
+    IF r.subject_kind = 'demand' AND to_regclass('public.pmo_demands') IS NOT NULL THEN
+      EXECUTE 'SELECT requested_by FROM public.pmo_demands WHERE id = $1' USING r.subject_id INTO v;
+    ELSIF r.subject_kind = 'project' AND to_regclass('public.projects') IS NOT NULL THEN
+      EXECUTE 'SELECT created_by FROM public.projects WHERE id = $1' USING r.subject_id INTO v;
+    END IF;
+    ids := ARRAY[coalesce(v, r.decided_by)];
   END IF;
   SELECT array_agg(DISTINCT x) INTO ids FROM unnest(ids) x WHERE x IS NOT NULL;
   RETURN coalesce(ids, '{}'::uuid[]);

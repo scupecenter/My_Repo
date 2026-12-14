@@ -453,7 +453,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
                      ELSE 'no_sites_in_scope' END)
     ORDER BY p.code), '[]'::jsonb)
   FROM public.projects p
-  WHERE p.id = ANY (public.pmo_member_project_ids(public.app_actor()))
+  WHERE (p.id = ANY (public.pmo_member_project_ids(public.app_actor()))
+         OR EXISTS (SELECT 1 FROM public.project_members pm
+                     WHERE pm.project_id = p.id AND pm.user_id = public.app_actor()))
     AND (NOT public.project_is_activated(p.status, p.is_active)
          OR NOT EXISTS (SELECT 1 FROM public.sites s WHERE s.project_id = p.id)) $$;
 CREATE OR REPLACE FUNCTION portfolio_rollup(p_ref date DEFAULT NULL) RETURNS jsonb
@@ -571,7 +573,9 @@ BEGIN
     END IF;
     visible := (SELECT array_agg(pp.project_id) FROM public.pmo_portfolio_projects pp WHERE pp.portfolio_id = scope_portfolio);
   ELSE
-    visible := public.pmo_member_project_ids(actor);
+    visible := public.pmo_member_project_ids(actor)
+      || coalesce((SELECT array_agg(pm.project_id) FROM public.project_members pm
+                    WHERE pm.user_id = actor), '{}'::uuid[]);
   END IF;
   visible := coalesce(visible, '{}'::uuid[]);
   SELECT coalesce(jsonb_agg(jsonb_build_object(

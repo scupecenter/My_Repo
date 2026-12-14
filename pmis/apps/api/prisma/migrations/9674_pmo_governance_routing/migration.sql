@@ -55,9 +55,14 @@ DECLARE g jsonb;
 BEGIN
   IF to_regproc('public.pmo_governance(text)') IS NOT NULL THEN
     EXECUTE 'SELECT public.pmo_governance($1)' USING p_type INTO g;
-    RETURN g;
+    IF g IS NOT NULL THEN RETURN g; END IF;
   END IF;
-  RETURN NULL;
+  RETURN CASE p_type
+    WHEN 'supportive' THEN jsonb_build_object('type','supportive','decision_rights','project','decider_kind','subject_owner','compliance_mandatory',false)
+    WHEN 'controlling' THEN jsonb_build_object('type','controlling','decision_rights','pmo','decider_kind','pmo_members','compliance_mandatory',true)
+    WHEN 'directive' THEN jsonb_build_object('type','directive','decision_rights','pmo','decider_kind','pmo_office','compliance_mandatory',true)
+    WHEN 'strategic' THEN jsonb_build_object('type','strategic','decision_rights','portfolio_board','decider_kind','portfolio_board','compliance_mandatory',true)
+    ELSE NULL END;
 END $$;
 
 -- The four types, with the behavioural distinction in words, for the API read.
@@ -67,9 +72,14 @@ DECLARE types jsonb;
 BEGIN
   IF to_regproc('public.pmo_types_all()') IS NOT NULL THEN
     EXECUTE 'SELECT public.pmo_types_all()' INTO types;
-    RETURN jsonb_build_object('current', public.pmo_path_type(), 'types', coalesce(types,'[]'::jsonb), 'source','pmo_type_3865');
+    IF types IS NOT NULL AND jsonb_array_length(types) > 0 THEN
+      RETURN jsonb_build_object('current', coalesce(public.pmo_path_type(),'controlling'), 'types', types, 'source','pmo_type_3865');
+    END IF;
   END IF;
-  RETURN jsonb_build_object('current', public.pmo_path_type(), 'types', '[]'::jsonb, 'source','pending_3865');
+  RETURN jsonb_build_object('current', coalesce(public.pmo_path_type(),'controlling'),
+    'types', jsonb_build_array(public.pmo_governance_one('supportive'), public.pmo_governance_one('controlling'),
+      public.pmo_governance_one('directive'), public.pmo_governance_one('strategic')),
+    'source','pmo_path_fallback');
 END $$;
 
 -- The owner of a subject, for the supportive route: the demand's requester, the allocation's
@@ -182,18 +192,21 @@ END $$;
 -- chair or member; seating the same person again moves their seat, it never duplicates them.
 CREATE OR REPLACE FUNCTION public.pmo_portfolio_board_save(p_portfolio_id uuid, p_user_id uuid, p_seat text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE existed boolean := false;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_seat NOT IN ('chair','member') THEN PERFORM public.wf_err('validation_failed'); END IF;
   IF to_regclass('public.pmo_portfolio_members') IS NULL THEN
-    RETURN jsonb_build_object('portfolio_id',p_portfolio_id,'user_id',p_user_id,'seat',p_seat,'status','pending_until_j1_3913');
+    RETURN jsonb_build_object('portfolio_id',p_portfolio_id,'user_id',p_user_id,'seat',p_seat,'status','pending_until_j1_3913','created',true);
   END IF;
   EXECUTE 'ALTER TABLE public.pmo_portfolio_members ADD COLUMN IF NOT EXISTS board_seat text';
+  EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.pmo_portfolio_members WHERE portfolio_id=$1 AND user_id=$2 AND level=''executive'')'
+    USING p_portfolio_id,p_user_id INTO existed;
   EXECUTE 'INSERT INTO public.pmo_portfolio_members(portfolio_id,user_id,level,board_seat,created_by) VALUES ($1,$2,''executive'',$3,$4) ON CONFLICT (portfolio_id,user_id) DO UPDATE SET level=''executive'', board_seat=EXCLUDED.board_seat'
     USING p_portfolio_id,p_user_id,p_seat,public.app_actor();
   PERFORM public.log_audit_write('pmo_portfolio_board_save','pmo_portfolio_member',p_portfolio_id::text||':'||p_user_id::text,NULL,jsonb_build_object('seat',p_seat),btrim(p_reason));
-  RETURN jsonb_build_object('portfolio_id',p_portfolio_id,'user_id',p_user_id,'seat',p_seat,'store','pmo_portfolio_members_3913');
+  RETURN jsonb_build_object('portfolio_id',p_portfolio_id,'user_id',p_user_id,'seat',p_seat,'store','pmo_portfolio_members_3913','created',NOT existed);
 END $$;
 
 -- Removes one named member from a portfolio's board (System Admin, reason, audited).
