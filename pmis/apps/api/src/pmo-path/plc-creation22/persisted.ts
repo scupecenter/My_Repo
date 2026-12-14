@@ -88,7 +88,7 @@ export class Plc22Store {
 
   /** Effective settings: stored layers global -> user over code defaults.
    * Initiation governance policy is the exception: it merges tighten-only
-   * (mergeInitiationLayers) and the user layer never carries it, so a lower
+   * (mergeInitiationLayers) and the role/user layers never carry it, so a lower
    * layer cannot relax a higher policy constraint. */
   async effectiveSettings<T extends Record<string, unknown>>(key: string, defaults: T, project?: string | null): Promise<T> {
     const resolved = await this.settings(key, project);
@@ -176,9 +176,10 @@ export class Plc22Store {
   async initiationSubmit(id: string): Promise<any> {
     return this.one(Prisma.sql`SELECT plc22_initiation_submit(${id}::uuid) AS r`);
   }
-  async initiationDecide(id: string, decision: string, reason: string, links: unknown, followUps: unknown, idempotency?: string): Promise<any> {
+  async initiationDecide(id: string, decision: string, reason: string, links: unknown, followUps: unknown, idempotency?: string, quorumPolicyId?: string, quorumRound?: number): Promise<any> {
     return this.one(Prisma.sql`SELECT plc22_initiation_decide(${id}::uuid, ${decision}::text, ${reason}::text,
-      ${JSON.stringify(links)}::jsonb, ${JSON.stringify(followUps)}::jsonb, ${idempotency ?? null}::text) AS r`);
+      ${JSON.stringify(links)}::jsonb, ${JSON.stringify(followUps)}::jsonb, ${idempotency ?? null}::text,
+      ${quorumPolicyId ?? null}::uuid, ${quorumRound ?? 1}::int) AS r`);
   }
   async initiationActivate(id: string, reason: string): Promise<any> {
     return this.one(Prisma.sql`SELECT plc22_initiation_activate(${id}::uuid, ${reason}::text) AS r`);
