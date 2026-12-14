@@ -35,7 +35,7 @@ import {
 import {
   INITIATION_TOPICS, INITIATION_TOPIC_DEFS, initiationAskSettings,
   initiationReviewDecision, type InitiationProposal,
-} from '../ai/plc-draft-ask.rules';
+} from './plc-draft-ask.rules';
 
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;

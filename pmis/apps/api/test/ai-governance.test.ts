@@ -132,7 +132,7 @@ describe('AI governance (9937, off by default)', () => {
     expect(budget.order).toEqual(['local', 'external']);
     expect(budget.reason).toContain('over budget');
     const off = routingDecision(normalizeGovernance(undefined), { configured: 'external', legacyFallback: true, feature: 'ask', language: 'ar', sensitivity: 'sensitive' });
-    expect(off.order).toEqual(['external', 'local']);
+    expect(off.order).toEqual(['local']); // sensitive stays local even with routing off (AI-01.04)
   });
 });
 
