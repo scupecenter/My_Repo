@@ -18,8 +18,8 @@ export type KbGovernanceVerdict = S['KbGovernanceVerdict'];
 export type KbGovernanceCitable = S['KbGovernanceCitable'];
 export type KbGovernanceDeindex = S['KbGovernanceDeindex'];
 
-export const KB_KEY = ['knowledge-base'] as const;
-export interface KbFilters { q?: string; route?: string; category?: string; status?: KbStatus }
+const KB_KEY = ['knowledge-base'] as const;
+interface KbFilters { q?: string; route?: string; category?: string; status?: KbStatus }
 
 /** The module switch and the Help button flag. Read by everyone; the Help links only ask for pages when it is on. */
 export const useKbSettings = () => useQuery({ queryKey: [...KB_KEY, 'settings'], staleTime: 60_000, queryFn: () => api.get<KbSettings>('/settings/knowledge-base') });
