@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MODULE_KEYS } from '../src/permissions/catalogue';
-import { beginAs, startApp, superDb } from './helpers';
+import { beginAs, startApp, superDbFor } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor } from './wf-helpers';
 
