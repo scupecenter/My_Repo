@@ -40,9 +40,8 @@ const aiAdmin = async (): Promise<Actor> =>
   actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('reports', 'view'), ...G('admin.settings', 'edit')], regions: [5], modules: null });
 
 beforeAll(async () => {
-  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
-  db = await superDbFor('AI');
-  await db.query(`SELECT pg_advisory_lock(9734001)`);
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AIR as string });
+  db = await superDbFor('AIR');
   server = createServer((req, res) => {
     req.resume();
     req.on('end', () => {
@@ -67,7 +66,6 @@ afterAll(async () => {
   await setAiCfg(AI_OFF).catch(() => undefined);
   await setReportAiCfg(REPORT_AI_OFF).catch(() => undefined);
   await new Promise((r) => server.close(r));
-  await db.query(`SELECT pg_advisory_unlock(9734001)`).catch(() => undefined);
   await db.end();
   await app.close();
 });

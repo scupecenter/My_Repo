@@ -14,7 +14,8 @@ interface PreviewColumn { code: string; label_en: string; label_ar: string }
 interface PreviewCitation { id: string; value: number; label_en: string; label_ar: string; source: string; as_of: string; formula: string | null }
 interface ConversationPreview {
   narrative: string;
-  plan?: { intent: string; query_id: string; plan_hash: string };
+  plan?: { intent: string; query_id: string; plan_hash: string; grain?: string; timezone?: string };
+  chart?: { type: string; series: { label: string; value: number; citation_id?: string }[] };
   mobile?: { columns: PreviewColumn[]; rows: Record<string, unknown>[] };
   citations?: PreviewCitation[];
 }
@@ -88,7 +89,7 @@ export function ReportAiPanel({ reportKey, reportViewId }: { reportKey?: string;
                 <div key={c.code}><strong>{ar ? c.question_ar : c.question_en}</strong>
                   <div className="flex flex-wrap gap-2">{c.options.map((o) => (
                     <button key={o.value} type="button" className="btn" title={ar ? o.effect_ar : o.effect_en}
-                      onClick={() => setMessage(ar ? o.label_ar : o.label_en)}>{ar ? o.label_ar : o.label_en}</button>))}
+                      onClick={() => setMessage(o.value)}>{ar ? o.label_ar : o.label_en}</button>))}
                   </div></div>))}
             </div>)}
           {data?.definition && <details data-testid="report-ai-definition"><summary>{ar ? 'تعريف التقرير المنظم' : 'Structured report definition'}</summary>
@@ -98,7 +99,18 @@ export function ReportAiPanel({ reportKey, reportViewId }: { reportKey?: string;
           {preview && <div data-testid="report-ai-preview" className="space-y-2">
             <p data-testid="report-ai-narrative">{preview.narrative}</p>
             <details><summary>{ar ? 'خطة الاستعلام المنفذة' : 'Executed query plan'}</summary>
-              <p className="text-xs">{preview.plan?.intent} · {preview.plan?.query_id} · {preview.plan?.plan_hash}</p></details>
+              <p className="text-xs">{preview.plan?.intent} · {preview.plan?.query_id} · {preview.plan?.plan_hash}
+                {preview.plan?.grain ? ` · ${preview.plan.grain}` : ''}{preview.plan?.timezone ? ` · ${preview.plan.timezone}` : ''}</p></details>
+            {!!preview.chart?.series.length && (
+              <ul className="space-y-1" data-testid="report-ai-chart" aria-label={ar ? 'الرسم' : 'Chart'}>
+                {preview.chart.series.map((s) => (
+                  <li key={s.label} className="flex items-center gap-2 text-sm">
+                    <span className="w-32 truncate">{s.label || '-'}</span>
+                    <span className="h-4 rounded bg-accentSoft border border-line"
+                      style={{ width: `${Math.max(2, (s.value / Math.max(1, ...preview.chart!.series.map((x) => x.value))) * 100)}%` }} />
+                    <span>{s.value}{s.citation_id ? ` [${s.citation_id}]` : ''}</span>
+                  </li>))}
+              </ul>)}
             <div className="overflow-x-auto" role="table" data-testid="report-ai-mini-table">
               <div role="row" className="flex">{preview.mobile?.columns?.map((c) => <span role="columnheader" key={c.code} className="min-w-24 flex-1 p-2 text-start font-semibold">{ar ? c.label_ar : c.label_en}</span>)}</div>
               {preview.mobile?.rows?.map((r, i) => <div role="row" key={i} className="flex border-t border-line">

@@ -171,8 +171,14 @@ export class ReportAiService {
     return rows[0]?.r ?? [];
   }
 
-  private citedText(text: string, citations: Citation[], fallback: string): string {
-    return assertCited(text, citations).ok ? text : fallback;
+  private citedText(text: string, citations: Citation[], fallback: string, maxChars = 20000): string {
+    const ok = assertCited(text, citations).ok ? text : fallback;
+    if (ok.length <= maxChars) return ok;
+    // Never truncate through a citation marker: fall back, or cut at the last whole citation.
+    if (fallback.length <= maxChars) return fallback;
+    const cut = ok.slice(0, maxChars);
+    const last = cut.lastIndexOf(']');
+    return last > 0 ? cut.slice(0, last + 1) : fallback.slice(0, maxChars);
   }
   private metricCitations(values: MetricValue[], source: string): Citation[] {
     return values.filter((v) => typeof v.value === 'number').map((v, i) => ({
@@ -208,7 +214,10 @@ export class ReportAiService {
     const preview = await this.previewTurn(auth, turn.definition, b.lang, []);
     const sources: AiSource[] = [{ entity: 'report', id: turn.definition.report_key, display: turn.definition.title_en }];
     if (view) sources.push({ entity: 'report', id: view.id, display: view.name });
-    const scope: Json = { question: b.question.slice(0, 200), report_key: turn.definition.report_key,
+    // Audit scope carries no question text (keep_text stays off) and no record ids:
+    // a selection is counted, never expanded beyond the caller's scope.
+    const scope: Json = { question_chars: b.question.length, report_key: turn.definition.report_key,
+      selected_records: b.records?.length ?? 0,
       query_id: (preview?.plan as Json | undefined)?.query_id ?? null };
     if (view) scope.report_view_id = view.id;
     const recorded = await this.door(Prisma.sql`SELECT report_ai_output_record(
@@ -287,7 +296,8 @@ export class ReportAiService {
     await this.access.requireRegions('reports', 'view');
     const view = await this.readableView(b.report_view_id);
     const values = await this.metricValues(b.metric_keys ?? []);
-    const grounding = values.length > 0 ? 'system_data_only' : 'report_definition_only';
+    const grounding = values.some((v) => typeof v.value === 'number')
+      ? 'system_data_only' : 'report_definition_only';
     const lines = [
       'You write an executive summary for a project management report. Use only the figures below; when they do not hold an answer, say so plainly. Do not invent facts. Keep it short: headline, what changed, what needs a decision.',
       `Report: ${view.name} (saved view ${view.screen_key}).`,
@@ -301,12 +311,12 @@ export class ReportAiService {
     }
     const citations = this.metricCitations(values, 'pmo_metrics');
     lines.push('Every number must be followed immediately by its citation marker, for example [c1]. A number without a marker will be blocked.');
-    values.forEach((v, i) => { if (typeof v.value === 'number') lines.push(`Citation [c${i + 1}] is metric ${v.key}.`); });
+    citations.forEach((c) => lines.push(`Citation [${c.id}] is metric ${c.metric}.`));
     const r = await this.ai.runFeature('report_summary', lines.join('\n'));
     const fallback = citations.length
       ? citations.map((x) => `${x.metric}: ${x.value} [${x.id}]`).join('; ')
       : 'No metric figures were available for this report.';
-    const text = this.citedText(r.text, citations, fallback).slice(0, Number(c.summary_max_chars ?? 4000));
+    const text = this.citedText(r.text, citations, fallback, Number(c.summary_max_chars ?? 4000));
     const sources: AiSource[] = [{ entity: 'report', id: view.id, display: view.name }];
     for (const v of values) sources.push({ entity: 'metric', id: v.key, display: v.key });
     const scope: Json = { report_view_id: view.id, as_of: b.as_of ?? null, region_id: b.region_id ?? null, metric_keys: b.metric_keys ?? [] };

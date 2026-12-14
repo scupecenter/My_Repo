@@ -440,6 +440,12 @@ async function setupInner(): Promise<() => Promise<void>> {
   const aifDb = await buildDatabase(adminUrl, aif, appPassword);
   process.env.TEST_DATABASE_URL_AIF = aifDb.appUrl;
   process.env.TEST_SUPER_URL_AIF = aifDb.superUrl;
+  // The report-AI suite rewrites ai.config and reports.ai and deletes report AI rows;
+  // it gets its own clone so it never switches the foundation suite off mid-test.
+  const air = `${dbName}_air`;
+  const airDb = await buildDatabase(adminUrl, air, appPassword);
+  process.env.TEST_DATABASE_URL_AIR = airDb.appUrl;
+  process.env.TEST_SUPER_URL_AIR = airDb.superUrl;
   // The Connect databases: each Connect suite toggles global settings switches (messaging/meetings/channels/search/
   // presence/pins/drafts/external/ask/advanced...). On the shared database they switch each other on/off mid-test
   // (open messaging leaking into the manager-rule suite, pins changing list cursors), so each gets its own clone,

@@ -115,6 +115,26 @@ export function defaultConversationDefinition(reportKey = 'site_portfolio'): Cus
 }
 export function applyConversationTurn(current: CustomDefinition, messageRaw: string, now = new Date()): ConversationTurn {
   const message = messageRaw.trim(); const s = message.toLowerCase();
+  // Clarification option values are actionable turns, not just labels.
+  const option = s.replace(/\s+/g, '_');
+  if (['last_7_days', 'last_30_days', 'all', 'my_scope', 'count', 'sum', 'average'].includes(option)) {
+    const def0 = clone(current); const changes0: string[] = [];
+    if (option === 'last_7_days' || option === 'last_30_days') {
+      def0.period = periodFor(option.replace(/_/g, ' '), now) ?? def0.period; changes0.push('period');
+    } else if (option === 'all') { def0.period = {}; changes0.push('period:all'); }
+    else if (option === 'my_scope') { def0.scope = {}; changes0.push('scope:my_permitted_scope'); }
+    else if (option === 'count') { def0.aggregations = [{ column: 'count', fn: 'count' }]; changes0.push('aggregation:count'); }
+    else {
+      const code = def0.columns.find((c) => c !== 'count') ?? 'done';
+      def0.aggregations = [{ column: code, fn: option === 'sum' ? 'sum' : 'avg' }];
+      changes0.push(`aggregation:${option}:${code}`);
+    }
+    return { definition: customDefinitionSchema.parse(def0), changed: true, changes: changes0,
+      clarifications: [], assumptions: [], data_change_intent: false };
+  }
+  if (['report', 'data'].includes(option) && has(s, ['report', 'data'])) {
+    // A bare clarification answer is handled by the report_or_data flow below.
+  }
   const def = clone(current); const changes: string[] = []; const assumptions: string[] = [];
   const clarifications: Clarification[] = [];
   const correctNumber = has(s, ['correct the number', 'fix the number', 'correct this figure', 'صحح الرقم', 'تصحيح الرقم', 'صلح الرقم']);
@@ -169,6 +189,18 @@ export function applyConversationTurn(current: CustomDefinition, messageRaw: str
     if (code) { def.aggregations = [{ column: code, fn: 'avg' }]; changes.push(`aggregation:avg:${code}`); }
     else clarifications.push(clarification('metric'));
   }
+  if (has(s, ['minimum', 'min of', 'الأدنى', 'أصغر قيمة']) || has(s, ['maximum', 'max of', 'الأعلى قيمة', 'أكبر قيمة'])) {
+    const fn = has(s, ['minimum', 'min of', 'الأدنى', 'أصغر قيمة']) ? 'min' : 'max';
+    const code = Object.keys(COLUMN_WORDS).find((c) => has(s, COLUMN_WORDS[c]!));
+    if (code) { def.aggregations = [{ column: code, fn }]; changes.push(`aggregation:${fn}:${code}`); }
+    else clarifications.push(clarification('metric'));
+  }
+  const move = s.match(/(?:move|reorder|انقل|رتب عمود)\s+(?:column\s+)?([a-z][a-z0-9_]{0,59})\s+(?:first|to front|أولًا|اولا|في المقدمة)/i);
+  if (move && def.columns.includes(move[1]!)) {
+    def.columns = [move[1]!, ...def.columns.filter((c) => c !== move[1])];
+    changes.push(`column:move_first:${move[1]}`);
+  } else if (move) clarifications.push(clarification('column'));
+  if (has(s, ['grouped view', 'عرض مجمع', 'كمجموعات'])) { def.format.view = 'grouped'; changes.push('format:grouped'); }
   const formula = s.match(/(?:formula|calculated|صيغة|محسوب)\s+([a-z][a-z0-9_]{0,59})\s*(pct|percent|%|difference|ratio|نسبة|فرق)\s+([a-z][a-z0-9_]{0,59})/i);
   if (formula) {
     const opWord = formula[2]!.toLowerCase();
@@ -200,6 +232,7 @@ export function applyConversationTurn(current: CustomDefinition, messageRaw: str
     if (/[\u0600-\u06ff]/.test(title[1]!)) def.title_ar = title[1]!.trim(); else def.title_en = title[1]!.trim();
     changes.push('title');
   }
+  if (!changes.length && !clarifications.length) clarifications.push(clarification('report'));
   const parsed = customDefinitionSchema.parse(def);
   return { definition: parsed, changed: changes.length > 0, changes, clarifications, assumptions, data_change_intent: false };
 }

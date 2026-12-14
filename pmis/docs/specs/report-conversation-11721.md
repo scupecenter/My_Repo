@@ -12,3 +12,6 @@ Only three labels are used: design agreement, code uploaded, behavioral
 proof. A failing, neutral or conflicting check is a design agreement, not
 operational acceptance. PMO, scheduled review, role/membership aggregation
 and operational acceptance stay open until behavioral proof on exact head.
+
+## AI-03 gap closure (2026-12-14)
+Clarification options are actionable values (period, scope, count/sum/average) applied as the next turn; an unrecognized turn clarifies instead of guessing and changes nothing. Dialogue also covers min/max aggregation, grouped view and column reorder. The panel renders table, chart (with citation ids) and narrative from the one preview run and shows grain/timezone in the executed plan. Ask audit scope stores no question text and counts a selection without expanding it; summary citation markers map to the cited metrics only and truncation never cuts a marker. The report-AI suite runs on its own database clone so it cannot switch the AI foundation suite off mid-test.

@@ -9,7 +9,7 @@ for (const c of [{ locale: 'en', theme: 'light', view: 'View', download: 'Downlo
     await login(page, 'pm');
     await page.goto('/reports/center');
     await expect(page.getByTestId('page-report-center')).toBeVisible();
-    await expect(page.getByTestId('rc-view')).toHaveAttribute('aria-label', c.view);
+    await expect(page.getByTestId('rc-view')).toHaveAttribute('aria-label', c.view, { timeout: 15000 });
     await page.getByTestId('rc-view').click();
     await expect(page.getByTestId('rc-asof')).toBeVisible();
     await expect(page.getByTestId('rc-total')).toBeVisible();

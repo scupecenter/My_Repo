@@ -50,6 +50,29 @@ describe('report conversation rules (11721)', () => {
     expect(applyConversationTurn(def, 'sum').clarifications.map((c) => c.code)).toContain('metric');
     expect(applyConversationTurn(def, 'add formula').clarifications.map((c) => c.code)).toContain('formula');
   });
+  it('clarification option values are actionable; unknown turns clarify instead of guessing', () => {
+    const def = defaultConversationDefinition('site_portfolio');
+    const period = applyConversationTurn(def, 'last_30_days', new Date('2026-12-14T00:00:00Z'));
+    expect(period.changed).toBe(true);
+    expect(period.definition.period).toEqual({ from: '2026-11-15', to: '2026-12-14' });
+    expect(applyConversationTurn(def, 'all').definition.period).toEqual({});
+    expect(applyConversationTurn(def, 'count').definition.aggregations)
+      .toEqual([{ column: 'count', fn: 'count' }]);
+    const unknown = applyConversationTurn(def, 'blorp zanzibar');
+    expect(unknown.changed).toBe(false);
+    expect(unknown.clarifications[0]?.code).toBe('report');
+    expect(unknown.definition).toEqual(def);
+  });
+  it('min/max aggregation, grouped view and column reorder by dialogue', () => {
+    let def = defaultConversationDefinition('issues_overview');
+    def = applyConversationTurn(def, 'add column site code').definition;
+    def = applyConversationTurn(def, 'add column amount').definition;
+    const moved = applyConversationTurn(def, 'move column amount first');
+    expect(moved.definition.columns[0]).toBe('amount');
+    const max = applyConversationTurn(moved.definition, 'maximum amount grouped view');
+    expect(max.definition.aggregations).toEqual([{ column: 'amount', fn: 'max' }]);
+    expect(max.definition.format.view).toBe('grouped');
+  });
   it('migration and mirror are byte-identical with RLS door tables', () => {
     const a = readFileSync('prisma/migrations/11721_report_conversation/migration.sql', 'utf8');
     const b = readFileSync('../../db/sql/11721_report_conversation.sql', 'utf8');
