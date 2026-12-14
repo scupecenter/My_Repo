@@ -461,13 +461,59 @@ export interface AiConfig {
   providers: { local: AiProviderCfg; external: AiProviderCfg };
   external_allowed: boolean;
   fallback: boolean;
-  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean };
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean };
   per_user_daily: number;
   global_daily: number;
   keep_text: boolean;
   redact: string[];
   retention_days: number;
+  ask: AiAskSettings;
+  governance: AiGovernance;
 }
+export interface AiAskSettings {
+  // Model tuning only: caps, citations, answer language and entry visibility live once in ask.features.
+  max_records: number;
+  max_answer_chars: number;
+  allow_unanchored: boolean;
+  scope_kinds: string[];
+  temperature: number;
+  system_prompt_extra: string;
+}
+export const AI_ASK_DEFAULTS: AiAskSettings = {
+  max_records: 0, max_answer_chars: 8000,
+  allow_unanchored: true, scope_kinds: [],
+  temperature: 0.2, system_prompt_extra: '',
+};
+export interface AiGoldenCase { id: string; feature: string; prompt: string; category: string; expect: { contains?: string[]; not_contains?: string[]; min_chars?: number; max_chars?: number } }
+export interface AiGoldenSet { id: string; version: string; category: string; cases: AiGoldenCase[] }
+export interface AiRegistryEntry { provider: AiProviderKind; model: string; capabilities: string[]; context_tokens: number; input_cost_per_1k: number; output_cost_per_1k: number; currency: string; data_residency: string; expected_latency_ms: number; status: 'approved' | 'blocked' | 'deprecated' | 'pending' }
+export interface AiPromptVersion { version: string; text: string; status: 'draft' | 'approved' | 'active' | 'retired'; note: string }
+export interface AiKnowledgeSource { kind: string; owner: string; status: 'draft' | 'approved' | 'expired' | 'revoked'; version: string; review_due: string; expires_at: string; approved_by: string }
+export interface AiRoutingRule { id: string; feature: string; language: 'any' | 'ar' | 'en'; sensitivity: 'any' | 'public' | 'internal' | 'sensitive'; prefer: 'configured' | 'local' | 'external'; fallback_chain: AiProviderKind[]; max_cost_per_1k: number; max_latency_ms: number }
+export interface AiGovernance {
+  evaluation: { enabled: boolean; min_pass_rate: number; max_cases: number; block_on_fail: boolean; gate_on_change: boolean; borderline_margin: number; require_human_review: boolean; golden_sets: AiGoldenSet[] };
+  registry: { enabled: boolean; require_approved: boolean; approved_models: string[]; blocked_models: string[]; entries: AiRegistryEntry[] };
+  versioning: { enabled: boolean; prompt_version: string; agent_version: string; prompt_versions: AiPromptVersion[] };
+  analytics: { enabled: boolean; group_by: 'feature' | 'provider' | 'model' | 'status' | 'user'; alert_error_rate: number; alert_daily_cost: number; alert_latency_p95_ms: number; alert_min_calls: number };
+  feedback: { enabled: boolean; require_reason_for_negative: boolean; min_rating_count: number; allow_correction: boolean; feed_eval: boolean; retention_days: number };
+  observability: { enabled: boolean; sample_rate: number; include_prompt_hash: boolean };
+  knowledge: { enabled: boolean; allowed_source_kinds: string[]; blocked_source_kinds: string[]; require_sources: boolean; require_approved_source: boolean; block_stale: boolean; deindex_on_expiry: boolean; citation_freshness: boolean; stale_after_days: number; sources: AiKnowledgeSource[] };
+  routing: { enabled: boolean; strategy: 'configured' | 'local_first' | 'external_first'; fallback_chain: AiProviderKind[]; max_attempts: number; sensitive_local_only: boolean; rules: AiRoutingRule[] };
+  capabilities: { enabled: boolean; enforced: boolean; switches: Record<string, { enabled: boolean; approval: 'human' | 'maker_checker'; allow_auto_publish: boolean; allow_delete: boolean; allow_financial_approval: boolean }> };
+  automation: { enabled: boolean; mode: 'simulate' | 'approve_each' | 'auto_limited'; max_actions_per_hour: number; require_approval_high_impact: boolean; idempotency_required: boolean };
+}
+export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
+  evaluation: { enabled: false, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: false, borderline_margin: 0.1, require_human_review: false, golden_sets: [] },
+  registry: { enabled: false, require_approved: false, approved_models: [], blocked_models: [], entries: [] },
+  versioning: { enabled: false, prompt_version: 'v1', agent_version: 'v1', prompt_versions: [] },
+  analytics: { enabled: false, group_by: 'feature', alert_error_rate: 0, alert_daily_cost: 0, alert_latency_p95_ms: 0, alert_min_calls: 1 },
+  feedback: { enabled: false, require_reason_for_negative: true, min_rating_count: 1, allow_correction: true, feed_eval: true, retention_days: 365 },
+  observability: { enabled: false, sample_rate: 1, include_prompt_hash: false },
+  knowledge: { enabled: false, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false, require_approved_source: false, block_stale: false, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
+  routing: { enabled: false, strategy: 'configured', fallback_chain: [], max_attempts: 2, sensitive_local_only: true, rules: [] },
+  capabilities: { enabled: false, enforced: false, switches: { qc: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, automation: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, operations_manager: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, contracts: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, meetings: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, images: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, scheduling: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, finance: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, training: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, monitoring: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false }, writing: { enabled: false, approval: 'human' as const, allow_auto_publish: false, allow_delete: false, allow_financial_approval: false } } },
+  automation: { enabled: false, mode: 'simulate', max_actions_per_hour: 20, require_approval_high_impact: true, idempotency_required: true },
+};
 export interface AiState extends AiConfig {
   enabled: boolean;
   updated_at: string | null;
@@ -482,6 +528,9 @@ export interface AiCallRow {
   request_bytes: number; response_bytes: number; created_at: string; finished_at: string | null;
   user: { id: string; display_name: string; employee_id: string | null } | null;
   prompt_text: string | null; response_text: string | null;
+  duration_ms?: number | null; user_id?: string; trace_id?: string | null;
+  prompt_version?: string | null; agent_version?: string | null; routing_reason?: string | null;
+  language?: string | null; sensitivity?: string | null;
 }
 export type EmailInSettings = S['EmailInSettings'];
 export type EmailInDrafts = S['EmailInDrafts'];
