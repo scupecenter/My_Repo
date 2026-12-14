@@ -79,10 +79,15 @@ describe('FT-02 portfolios', () => {
     expect(post.body.status_updates).toHaveLength(1);
     expect((await admin.api.call('post', `/portfolios/${id}/status-updates`, { health: 'fine', summary: 'x' })).status).toBe(422);
 
-    // removing a site and deleting the portfolio
-    expect((await admin.api.call('delete', `/portfolios/${id}/sites/${s2.id}`)).status).toBe(204);
+    // a status update is never removed on its own, not even directly in the database
+    await expect(db.query(`DELETE FROM portfolio_status_updates WHERE portfolio_id = $1`, [id])).rejects.toThrow(/never removed/);
+
+    // removing a site and deleting the portfolio (its status updates go with it by the cascade)
+    const removeSite = await admin.api.call('delete', `/portfolios/${id}/sites/${s2.id}`);
+    expect(removeSite.status, JSON.stringify(removeSite.body)).toBe(204);
     expect((await admin.api.call('get', `/portfolios/${id}`)).body.rows).toHaveLength(1);
-    expect((await admin.api.call('delete', `/portfolios/${id}`)).status).toBe(204);
+    const remove = await admin.api.call('delete', `/portfolios/${id}`);
+    expect(remove.status, JSON.stringify(remove.body)).toBe(204);
     expect((await admin.api.call('get', `/portfolios/${id}`)).status).toBe(404);
     expect((await admin.api.call('get', '/portfolios')).body.items.find((p: { id: string }) => p.id === id)).toBeUndefined();
   });

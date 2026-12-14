@@ -84,10 +84,17 @@ BEGIN
   END LOOP;
 END $$;
 
--- Portfolio status updates are never removed (corrections are new posts, which the audit log keeps with before and after).
+-- Portfolio status updates are never removed on their own (corrections are new posts, which the audit log keeps with before and
+-- after). The one exception is deleting the portfolio itself: its status rows go with it by the ON DELETE CASCADE, and at that
+-- point the parent row is already gone, which is how the trigger tells the cascade apart from a direct removal. Without this,
+-- portfolio_delete could never delete a portfolio that has a status update (the cascade hit this trigger and answered 403).
+-- SECURITY DEFINER (owner pmis_definer, BYPASSRLS) so the parent lookup is not narrowed by the caller's row-level security.
 CREATE OR REPLACE FUNCTION public.portfolio_status_block_removal() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN RAISE EXCEPTION 'portfolio status updates are never removed (% blocked)', TG_OP USING ERRCODE = 'insufficient_privilege'; END $$;
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF TG_OP = 'DELETE' AND NOT EXISTS (SELECT 1 FROM public.portfolios WHERE id = OLD.portfolio_id) THEN RETURN OLD; END IF;
+  RAISE EXCEPTION 'portfolio status updates are never removed (% blocked)', TG_OP USING ERRCODE = 'insufficient_privilege';
+END $$;
 DROP TRIGGER IF EXISTS portfolio_status_no_removal ON public.portfolio_status_updates;
 CREATE TRIGGER portfolio_status_no_removal BEFORE DELETE ON public.portfolio_status_updates FOR EACH ROW EXECUTE FUNCTION public.portfolio_status_block_removal();
 DROP TRIGGER IF EXISTS portfolio_status_no_truncation ON public.portfolio_status_updates;
