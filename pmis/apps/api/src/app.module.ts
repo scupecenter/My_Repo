@@ -10,6 +10,8 @@ import { AiReaderController } from './ai/ai-reader.controller';
 import { AiAskController } from './ai/ai-ask.controller';
 import { AiReaderService } from './ai/ai-reader.service';
 import { AiAskService } from './ai/ai-ask.service';
+import { AiGovernance52Controller } from './ai-governance52/governance52.controller';
+import { AiGovernance52Service } from './ai-governance52/governance52.service';
 import { AiService } from './ai/ai.service';
 import { MaskedFieldsController } from './common/masked-fields.controller';
 import { MaskedFieldsService } from './common/masked-fields.service';
@@ -466,7 +468,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       ...BI_CONTROLLERS,
-      AiController, AiFeaturesController, AiReaderController, AiAskController, MaskedFieldsController, // 1661/1843/9586 (own line)
+      AiController, AiFeaturesController, AiReaderController, AiAskController, AiGovernance52Controller, MaskedFieldsController, // 1661/1843/9586 (own line)
       ConnectMobileSettingsController, ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
       ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
@@ -580,7 +582,7 @@ GuestAccessController,
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
     providers: [
-      AiService, AiFeaturesService, AiReaderService, AiAskService, MaskedFieldsService, // 1661/1843/9586 (own line)
+      AiService, AiFeaturesService, AiReaderService, AiAskService, AiGovernance52Service, MaskedFieldsService, // 1661/1843/9586 (own line)
       ...BI_PROVIDERS,
       ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
       CustomWidgetsService, // 0.15.594 (own line)

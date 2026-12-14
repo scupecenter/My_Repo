@@ -87,7 +87,7 @@ export const MODULES: ModuleDef[] = [
     actions: ['view'],
   },
   // AI foundation (1661): ai.view = use the AI features (advisory only; off for every role until an admin grants it), ai.edit = Settings > AI.
-  { key: 'ai', name_en: 'AI assistant', actions: ['view', 'edit'] },
+  { key: 'ai', name_en: 'AI assistant', screens: [{ key: 'ai.governance', name_en: 'AI governance, quality, monitoring and security' }, { key: 'ai.automation', name_en: 'AI automation' }, { key: 'ai.ops', name_en: 'AI operations manager' }, { key: 'ai.mobile', name_en: 'Connect Mobile AI' }, { key: 'ai.reports', name_en: 'AI reports' }], actions: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer'] },
   // P10 (Q117): views.share = (views, create) shares saved views; views.manage = (views, administer) manages other people's shared views.
   { key: 'views', name_en: 'Saved views', actions: ['create', 'administer'] },
   {
