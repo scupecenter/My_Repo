@@ -128,7 +128,7 @@ export async function runSearch14(
         .map((c) => ({ ...c, score: wLex * c.lexical + wSem * c.semantic,
           why: `lexical ${c.lexical} + semantic ${c.semantic} from ${c.source || 'authorised source'}` }))
         .sort((a, b) => b.score - a.score).slice(0, max)
-        .map(({ permitted: _permitted, ...rest }) => rest);
+        .map((c) => { const { permitted, ...rest } = c; void permitted; return rest; });
       return { query: str(body, 'query'), filters: csv(body, 'filters'),
         permissionTrimBeforeRanking: true, trimmedCount: parsed.length - permittedOnly.length, results };
     }
