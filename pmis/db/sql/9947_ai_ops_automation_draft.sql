@@ -1,4 +1,4 @@
--- 12103: AI-05 operations/automation draft settings (ops block, off by default, simulate_only).
+-- 9947: AI-05 operations/automation draft settings (ops block, off by default, simulate_only).
 -- Mirror: apps/api/prisma/migrations/9944_ai_ops_automation_draft/migration.sql and db/sql/9944_ai_ops_automation_draft.sql (byte-identical).
 -- Everything added here is off by default and changes only through admin_set_ai_write_config
 -- (ai admin, all regions, reason, If-Match, audit); no new setting key, no new table.

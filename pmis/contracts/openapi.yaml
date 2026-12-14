@@ -62205,8 +62205,8 @@ components:
         per_user_daily_writes: { type: integer, minimum: 1, maximum: 500 }
         global_daily_writes: { type: integer, minimum: 1, maximum: 50000 }
         second_approver: { type: boolean, description: 'Optional, off by default. When on, another holder of ai.write confirms a proposal before its asker can approve it.' }
-        qc: { type: object, description: 'AI-04 unified QC, off by default (12102).', properties: { enabled: { type: boolean }, evidence_required: { type: boolean }, quarantine_on_blocker: { type: boolean }, anomaly_z: { type: number }, max_age_hours: { type: [integer, 'null'] }, required_fields: { type: array, items: { type: string } }, duplicate_keys: { type: array, items: { type: string } } } }
-        ops: { type: object, description: 'AI-05 operations/automation draft, off by default, simulate_only (12103).', properties: { enabled: { type: boolean }, mode: { type: string, enum: [simulate_only] }, max_records: { type: integer }, history_days: { type: integer } } }
+        qc: { type: object, description: 'AI-04 unified QC, off by default (9946).', properties: { enabled: { type: boolean }, evidence_required: { type: boolean }, quarantine_on_blocker: { type: boolean }, anomaly_z: { type: number }, max_age_hours: { type: [integer, 'null'] }, required_fields: { type: array, items: { type: string } }, duplicate_keys: { type: array, items: { type: string } } } }
+        ops: { type: object, description: 'AI-05 operations/automation draft, off by default, simulate_only (9947).', properties: { enabled: { type: boolean }, mode: { type: string, enum: [simulate_only] }, max_records: { type: integer }, history_days: { type: integer } } }
     AiWriteConfigPut:
       allOf:
         - $ref: '#/components/schemas/AiWriteConfig'
