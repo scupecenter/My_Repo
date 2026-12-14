@@ -16266,5 +16266,6 @@
   },
   "ask.chat_private_note": "Private to you. Nothing is posted to this chat unless you share it.",
   "ask.share_confirm": "Confirm share",
-  "ask.share_confirm_note": "This exact answer, with its citations, will be posted to this chat:"
+  "ask.share_confirm_note": "This exact answer, with its citations, will be posted to this chat:",
+  "ask.chat_hint": "Private Ask in this chat - or type /ask <question> in the reply box."
 }

@@ -11,6 +11,7 @@ import {
   useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useExternalFeatures, useExternalGuests, useHideLinkPreview, useInviteExternal, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft, useRemoveExternalGuest, useRevokeExternalInvite } from '@/api/msg';
 import { LinkPreviewCards } from '@/components/LinkPreviewCard';
 import { ChatAsk } from '@/components/ChatAsk';
+import { normalizeAskExperience, useAskFeatures, useConnectAskFeatures } from '@/api/ask';
 import { extractPreviewUrls, normalizePreviewUrl, previewDomain, previewUrlHash } from '@/lib/linkPreview';
 import { useSites } from '@/api/sites';
 import { useRegisterDefs } from '@/api/registers';
@@ -780,6 +781,12 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   // and syncs on the next save or reconnect; last write wins. An archived or muted thread keeps its draft read-only
   // (the door refuses), so the autosave does not even try there.
   const draftsFx = useDraftFeatures();
+  // Ask in chat is live only while Ask + the Connect surface + the Connect Ask switch are all on;
+  // otherwise "/ask ..." is an ordinary message and no text is swallowed.
+  const askFx = useAskFeatures();
+  const connectAskFx = useConnectAskFeatures();
+  const chatAskOn = askFx.data?.enabled === true && connectAskFx.data?.enabled === true
+    && normalizeAskExperience((askFx.data as { experience?: Parameters<typeof normalizeAskExperience>[0] } | undefined)?.experience).connect;
   const putDraft = usePutDraft(id);
   const putDraftRef = useRef(putDraft.mutate);
   useEffect(() => { putDraftRef.current = putDraft.mutate; });
@@ -867,10 +874,10 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
     const text = body.trim();
     if (!text) return; // a message still needs its text; files alone do not send
     // Ask in chat: "/ask <question>" never posts to the thread; it opens the private Ask panel with the question.
-    const askCmd = /^\/ask\s+([\s\S]+)$/.exec(text);
+    const askCmd = chatAskOn ? /^\/ask\s+([\s\S]+)$/.exec(text) : null;
     if (askCmd) {
       setBody('');
-      window.dispatchEvent(new CustomEvent('sham:ask-open', { detail: { question: askCmd[1]!.trim() } }));
+      window.dispatchEvent(new CustomEvent('chat-ask:question', { detail: { threadId: id, question: askCmd[1]!.trim() } }));
       return;
     }
     setUploading(true);
