@@ -1015,8 +1015,6 @@ export const settingsHandlers = [
   http.put(`${B}/import-header-aliases`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ register?: string; template_header?: string; alias?: string; is_active?: boolean; reason?: string }>(request);
-    if (b.critical_skill_codes !== undefined && (!Array.isArray(b.critical_skill_codes) || b.critical_skill_codes.some((c) => !/^[a-z0-9_]{2,30}$/.test(c)))) errs.push({ path: '/critical_skill_codes', code: 'invalid' });
-    if (b.qualification_warn_days !== undefined && (!Number.isInteger(b.qualification_warn_days) || b.qualification_warn_days! < 0 || b.qualification_warn_days! > 365)) errs.push({ path: '/qualification_warn_days', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (!(b.alias ?? '').trim() || !(b.register ?? '').trim() || !(b.template_header ?? '').trim()) return fields({ path: '/alias', code: 'required' });
     const row = { register: b.register!.trim(), template_header: b.template_header!.trim(), alias: b.alias!.trim().toLowerCase(), label: b.alias!.trim(), is_active: b.is_active ?? true };
@@ -2244,6 +2242,8 @@ export const settingsHandlers = [
     if ((b.reallocation_go_live_weight ?? 0) + (b.reallocation_capacity_weight ?? 0) === 0) errs.push({ path: '/reallocation_capacity_weight', code: 'invalid' });
     if (!Number.isInteger(b.reallocation_min_score) || b.reallocation_min_score! < 0 || b.reallocation_min_score! > 100) errs.push({ path: '/reallocation_min_score', code: 'invalid' });
     if (!Number.isInteger(b.reallocation_horizon_weeks) || b.reallocation_horizon_weeks! < 1 || b.reallocation_horizon_weeks! > 26) errs.push({ path: '/reallocation_horizon_weeks', code: 'invalid' });
+    if (b.critical_skill_codes !== undefined && (!Array.isArray(b.critical_skill_codes) || b.critical_skill_codes.some((c) => !/^[a-z0-9_]{2,30}$/.test(c)))) errs.push({ path: '/critical_skill_codes', code: 'invalid' });
+    if (b.qualification_warn_days !== undefined && (!Number.isInteger(b.qualification_warn_days) || b.qualification_warn_days! < 0 || b.qualification_warn_days! > 365)) errs.push({ path: '/qualification_warn_days', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');

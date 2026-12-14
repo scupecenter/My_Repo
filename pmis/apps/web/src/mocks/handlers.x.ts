@@ -625,7 +625,7 @@ export const xHandlers = [
     const known = new Set(proposals.map((p) => p.id));
     const approved = [...new Set(b.approved_ids ?? [])];
     if (approved.some((id) => !known.has(id))) return invalid('/approved_ids');
-    const decision: PmoRpDecision = { id: uid(`rp-${Date.now()}`), proposer_id: b.proposer_id.trim(), approver: me(), status: approved.length ? 'approved_pending_apply' : 'rejected', approved_ids: approved, rejected_ids: proposals.map((p) => p.id).filter((id) => !approved.includes(id)), proposals, reason: b.reason!.trim(), created_at: new Date().toISOString() };
+    const decision: PmoRpDecision = { id: uid(`rp-${Date.now()}`), proposer_id: b.proposer_id.trim(), approver: { id: me().id, display_name: me().display_name, employee_id: me().employee_id ?? null }, status: approved.length ? 'approved_pending_apply' : 'rejected', approved_ids: approved, rejected_ids: proposals.map((p) => p.id).filter((id) => !approved.includes(id)), proposals, reason: b.reason!.trim(), created_at: new Date().toISOString() };
     pmoRpDecisions.unshift(decision); save();
     return HttpResponse.json({ status: decision.status, approved_ids: decision.approved_ids, rejected_ids: decision.rejected_ids, approver_id: me().id, reason: decision.reason, applied: false, next_step: 'existing_commit_doors', proposals, decision_id: decision.id, decisions: pmoRpDecisions });
   }),

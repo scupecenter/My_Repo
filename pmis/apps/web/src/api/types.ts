@@ -489,7 +489,7 @@ export type StockMovementLot = S['StockMovementLot'];
 export type SiteCompare = S['SiteCompare'];
 
 /** Dynamic reprioritization (migration 11621): stored settings + decision register. */
-export interface PmoReprioritizationDecisionRow {
+interface PmoReprioritizationDecisionRow {
   id: string; proposer_id: string;
   approver: { id: string; display_name: string; employee_id: string | null } | null;
   status: 'approved_pending_apply' | 'rejected';

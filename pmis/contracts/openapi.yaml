@@ -23777,7 +23777,6 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/capacity-plan:
   /registers/car_dispatcher/order-options:
     get:
       tags: [registers]
@@ -23948,7 +23947,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/login-page:
   /registers/issues/order-options:
     get:
       tags: [registers]
