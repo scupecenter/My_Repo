@@ -40,8 +40,6 @@ export function Check({
   );
 }
 
-/** Kept name for existing callers; the one shared debounce lives in lib/perf. */
-export const useDebounced = useDebouncedValue;
 
 /**
  * A multi-select checklist with its own search (the real values of the column). When the list was cut by the server (`truncated`, 0.15.49) the search asks the

@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import '@/i18n';
 import { LoadingSkeleton } from './States';
-import { perfSettings } from '@/lib/perf';
 
 describe('LoadingSkeleton', () => {
   it('reserves the loaded height of its section when given one', () => {

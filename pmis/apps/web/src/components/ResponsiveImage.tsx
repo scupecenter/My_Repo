@@ -10,7 +10,7 @@ import { perfSettings } from '@/lib/perf';
  * an opened viewer) is eager, high priority and never lazy. If the chosen variant fails, the picture
  * sources are dropped so the fallback/original image is what actually shows.
  */
-export interface ResponsiveImageProps {
+interface ResponsiveImageProps {
   src: string;
   alt: string;
   width?: number;

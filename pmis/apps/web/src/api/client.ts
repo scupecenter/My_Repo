@@ -65,10 +65,10 @@ export const setCsrfToken = (t: string) => {
 };
 
 /** Who/where a read belongs to. Part of every shared-GET key, so identities, projects and languages never share a response. */
-export interface RequestScope { identity?: string; project?: string; language?: string }
+interface RequestScope { identity?: string; project?: string; language?: string }
 let requestScope: RequestScope = {};
 export function setRequestScope(next: Partial<RequestScope>) { requestScope = { ...requestScope, ...next }; }
-export function requestScopeKey(): string {
+function requestScopeKey(): string {
   let language = requestScope.language ?? '';
   if (!language && typeof document !== 'undefined') language = document.documentElement.lang ?? '';
   if (!language) { try { language = localStorage.getItem('sham.locale') ?? ''; } catch { language = ''; } }

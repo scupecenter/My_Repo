@@ -9,7 +9,7 @@ const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
 
 /** Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry. */
 /** `height` (px) reserves the loaded height of the section it stands for, so the page does not shift when data arrives. */
-export type SkeletonVariant = 'list' | 'table' | 'cards';
+type SkeletonVariant = 'list' | 'table' | 'cards';
 
 /**
  * Fixed-size loading shape: every block has the height of the content it stands for, so the page does

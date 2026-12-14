@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ai48Client } from '@/api/ai48';
-
-const client = ai48Client('mobile');
+import { design48MobileClient as client } from '@/api/aiDesign48Mobile';
 const QUEUE_KEY = 'ai48-mobile-offline-queue-v1';
 
 interface QueuedDraft { id: string; title: string; body: string; queuedAt: string; baseVersion: number }
+
+interface SpeechRecognitionResultLike { 0: { transcript: string } }
+interface SpeechRecognitionEventLike { results: ArrayLike<SpeechRecognitionResultLike> }
+interface SpeechRecognitionLike {
+  lang: string; interimResults: boolean; continuous: boolean;
+  onresult: ((e: SpeechRecognitionEventLike) => void) | null;
+  onend: (() => void) | null; onerror: (() => void) | null;
+  start: () => void; stop: () => void;
+}
 
 /** AES-GCM encrypted local queue: the key never leaves the device store. */
 async function deviceKey(): Promise<CryptoKey> {
@@ -74,12 +81,12 @@ export function ConnectMobileAiPanel() {
   // MOB-03 / AI-14: push-to-talk only, visible recording indicator, interim
   // transcript stays editable before anything is sent or saved.
   const startListening = () => {
-    const w = window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any };
+    const w = window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike };
     const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
     if (!Ctor) { setTranscript(ar ? 'التعرف على الصوت غير متاح على هذا الجهاز' : 'Speech recognition is not available on this device'); return; }
     const rec = new Ctor();
     rec.lang = ar ? 'ar' : 'en'; rec.interimResults = true; rec.continuous = false;
-    rec.onresult = (e: any) => {
+    rec.onresult = (e) => {
       let text = '';
       for (const r of e.results) text += r[0].transcript;
       setTranscript(text);
