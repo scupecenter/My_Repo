@@ -39199,46 +39199,6 @@ paths:
       operationId: getPmoGovernanceSettings
       summary: PMO governance settings (11720)
       responses:
-        '201':
-          description: Created
-          content:
-            application/json:
-              schema: { type: object, additionalProperties: true }
-        '201':
-          description: Created
-          content:
-            application/json:
-              schema: { type: object, additionalProperties: true }
-        '201':
-          description: Created
-          content:
-            application/json:
-              schema: { type: object, additionalProperties: true }
-        '201':
-          description: Created
-          content:
-            application/json:
-              schema: { type: object, additionalProperties: true }
-        '201':
-          description: Created
-          content:
-            application/json:
-              schema: { type: object, additionalProperties: true }
-        '201':
-          description: Created
-          content:
-            application/json:
-              schema: { type: object, additionalProperties: true }
-        '201':
-          description: Created
-          content:
-            application/json:
-              schema: { type: object, additionalProperties: true }
-        '201':
-          description: Created
-          content:
-            application/json:
-              schema: { type: object, additionalProperties: true }
         '200':
           description: OK
           content:
