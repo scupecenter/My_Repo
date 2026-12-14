@@ -239,3 +239,4 @@ DO $$ BEGIN
 END $$;
 REVOKE ALL ON pmo_funding_sources, pmo_funding_disbursements, pmo_fx_rates, pmo_budget_cost_class, pmo_ledger_entries, pmo_ledger_matches FROM sham_app, pmis_app;  -- 9613: PMO finance only through the pmo_finance_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_demands, pmo_demand_scores, pmo_funding_scenarios FROM sham_app, pmis_app;  -- 9612: PMO demand intake, scoring and funding scenarios only through the pmo_demand_* / pmo_funding_* definer doors (owner pmis_definer)
+REVOKE ALL ON pmo_stage_gate_definitions, pmo_stage_gate_decisions, pmo_maturity_levels, pmo_maturity_assessments, pmo_gate_assurance, pmo_decision_register FROM sham_app, pmis_app;  -- 9795: PMO stage gates only through the stage-gate definer doors (owner pmis_definer)
