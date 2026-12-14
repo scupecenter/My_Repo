@@ -11,9 +11,13 @@ let db: PgClient;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-});
+  // pmo.type is a shared settings key in the one test database: serialize with the
+  // other suites that write it (pmo-type, pmo-stage-gates).
+  await db.query('SELECT pg_advisory_lock(386501)');
+}, 600000);
 afterAll(async () => {
   await app.close();
+  await db.query('SELECT pg_advisory_unlock(386501)');
   await db.end();
 });
 
@@ -59,7 +63,7 @@ describe('pmo demand settings', () => {
     expect(live.data.pmo_type).toBe('strategic');
     expect((await ad.api.call('put', '/settings/pmo-demand', { ...live.data, pmo_type: 'controlling', reason: REASON }, { 'If-Match': `"${live.version}"` })).status).toBe(422);
     expect((await ad.api.call('put', '/settings/pmo-demand', { ...live.data, reason: REASON }, { 'If-Match': `"${live.version}"` })).status).toBe(200);
-    await db.query(`DELETE FROM settings WHERE key = 'pmo.type'`);
+    await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ('pmo.type', '"controlling"'::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`); // restore the #3865 seed, never delete it
     const back = await settingsOf(ad.api);
     expect((await ad.api.call('put', '/settings/pmo-demand', { ...back.data, pmo_type: 'controlling', reason: REASON }, { 'If-Match': `"${back.version}"` })).status).toBe(200);
   });

@@ -224,6 +224,34 @@ BEGIN
   RETURN jsonb_build_object('portfolio_id',p_portfolio_id,'members',members,'store','pmo_portfolio_members_3913');
 END $$;
 
+-- The subject ids a maturity scope covers: a site scope is the site itself; a portfolio scope is
+-- the portfolio, its projects (through pmo_portfolio_projects when that carrier is merged) and
+-- those projects' sites. Gate decisions and maturity assessments are counted over these ids.
+CREATE OR REPLACE FUNCTION public.pmo_maturity_scope_ids(p_scope text, p_site_id uuid, p_portfolio_id uuid) RETURNS uuid[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE ids uuid[] := '{}'::uuid[]; more uuid[];
+BEGIN
+  IF p_scope = 'site' THEN
+    IF p_site_id IS NOT NULL THEN ids := ARRAY[p_site_id]; END IF;
+    RETURN ids;
+  END IF;
+  IF p_scope = 'portfolio' AND p_portfolio_id IS NOT NULL THEN
+    ids := ARRAY[p_portfolio_id];
+    IF to_regclass('public.pmo_portfolio_projects') IS NOT NULL THEN
+      EXECUTE 'SELECT coalesce(array_agg(project_id), ''{}''::uuid[]) FROM public.pmo_portfolio_projects WHERE portfolio_id = $1'
+        USING p_portfolio_id INTO more;
+      ids := ids || coalesce(more, '{}'::uuid[]);
+    END IF;
+    IF to_regclass('public.sites') IS NOT NULL AND EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'project_id') THEN
+      EXECUTE 'SELECT coalesce(array_agg(id), ''{}''::uuid[]) FROM public.sites WHERE project_id = ANY ($1)'
+        USING ids INTO more;
+      ids := ids || coalesce(more, '{}'::uuid[]);
+    END IF;
+  END IF;
+  RETURN ids;
+END $$;
+
 -- Measures the maturity level of a scope from observed state (CG-06). L1 is always met — the five
 -- gates are defined. L2 needs a recorded gate decision; L3 needs a decision with evidence on every
 -- gate; L4 needs a recorded assessment; L5 needs an assessment whose evidence names the benefit
