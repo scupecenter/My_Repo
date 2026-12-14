@@ -102,7 +102,7 @@ export const INITIATION_REQUIREMENTS: InitiationRequirement[] = [
   { key: 'resources', labelEn: 'Resources and capacity', labelAr: 'الموارد والسعة', ownerRecordKind: 'resource_plan', ownerRoute: '/pmo', closingRole: 'resource_manager', defaultLevel: 'optional', mandatoryWhen: 'size large or shared scarce resources' },
   { key: 'procurement', labelEn: 'Procurement and contracts', labelAr: 'المشتريات والعقود', ownerRecordKind: 'contract', ownerRoute: '/pmo', closingRole: 'procurement', defaultLevel: 'optional', mandatoryWhen: 'external delivery or contract value above threshold' },
   { key: 'stakeholders', labelEn: 'Stakeholders and communications', labelAr: 'أصحاب المصلحة والاتصالات', ownerRecordKind: 'stakeholder_register', ownerRoute: '/pmo/plc-creation', closingRole: 'project_manager', defaultLevel: 'optional', mandatoryWhen: 'external stakeholders or regulatory touchpoints' },
-  { key: 'steering_committee', labelEn: 'Steering Committee formed', labelAr: 'تشكيل اللجنة التوجيهية', ownerRecordKind: 'steering_committee', ownerRoute: INITIATION_FORM_ROUTE, closingRole: 'sponsor', defaultLevel: 'mandatory', mandatoryWhen: 'always before activation' },
+  { key: 'steering_committee', labelEn: 'Steering Committee formed', labelAr: 'تشكيل اللجنة التوجيهية', ownerRecordKind: 'steering_committee', ownerRoute: INITIATION_FORM_ROUTE, closingRole: 'sponsor', defaultLevel: 'mandatory', mandatoryWhen: 'by policy: large size, high risk, regulatory/strategic type, or stored settings; not every small project' },
   { key: 'roles_permissions', labelEn: 'Roles and permissions matrix', labelAr: 'مصفوفة الأدوار والصلاحيات', ownerRecordKind: 'permission_matrix', ownerRoute: INITIATION_FORM_ROUTE, closingRole: 'pmo', defaultLevel: 'mandatory', mandatoryWhen: 'always; frozen with the submitted version' },
   { key: 'plc_lifecycle', labelEn: 'PLC project copy, stages and gates', labelAr: 'نسخة دورة الحياة والمراحل والبوابات', ownerRecordKind: 'plc_project_copy', ownerRoute: '/pmo/plc-creation', closingRole: 'pmo', defaultLevel: 'mandatory', mandatoryWhen: 'always; published template version pinned' },
   { key: 'acceptance', labelEn: 'Acceptance criteria', labelAr: 'معايير القبول', ownerRecordKind: 'acceptance_test', ownerRoute: '/pmo/plc-creation', closingRole: 'project_manager', defaultLevel: 'mandatory', mandatoryWhen: 'always; traced requirement to acceptance' },
@@ -142,8 +142,10 @@ export interface InitiationDeficiency {
  */
 /** Entries that can never be downgraded, marked not-applicable or exempted. */
 export const INITIATION_LOCKED_MANDATORY = [
-  'identity', 'steering_committee', 'roles_permissions', 'acceptance',
+  'identity', 'roles_permissions', 'acceptance',
 ] as const;
+/** Steering Committee is formed by policy (type/size/risk/settings), not
+ * for every small project; when policy requires it, it cannot be exempted. */
 
 export function assessInitiationCard(input: {
   entries: InitiationEntry[];
@@ -179,6 +181,9 @@ export function assessInitiationCard(input: {
     if (req.key === 'risks' && (input.riskLevel === 'high' || input.riskLevel === 'medium' || input.size === 'large' || regulatory)) level = 'mandatory';
     if ((req.key === 'resources' || req.key === 'procurement') && (input.size === 'large' || external)) level = 'mandatory';
     if (req.key === 'stakeholders' && (external || regulatory)) level = 'mandatory';
+    if (req.key === 'steering_committee'
+      && (input.size === 'large' || input.riskLevel === 'high' || regulatory
+        || /strategic|program/.test(type))) level = 'mandatory';
     if (req.key === 'handover_closure' && (operational || input.size === 'large')) level = 'mandatory';
     const state: InitiationEntryState = e.state
       ?? (e.ownerRecordId ? 'satisfied' : 'missing');
@@ -186,11 +191,13 @@ export function assessInitiationCard(input: {
     if (state === 'satisfied' && !e.ownerRecordId) problem = 'satisfied needs a linked owner record, not a copied plan';
     if (state === 'missing') problem = 'owner record not linked yet';
     if (state === 'not_applicable'
-      && (INITIATION_LOCKED_MANDATORY as readonly string[]).includes(req.key)) {
+      && ((INITIATION_LOCKED_MANDATORY as readonly string[]).includes(req.key)
+        || (req.key === 'steering_committee' && level === 'mandatory'))) {
       problem = 'this requirement can never be not-applicable';
     } else if (state === 'not_applicable' && !e.reason?.trim()) problem = 'not-applicable needs a shown reason';
     if (state === 'exempted') {
-      if ((INITIATION_LOCKED_MANDATORY as readonly string[]).includes(req.key)) {
+      if ((INITIATION_LOCKED_MANDATORY as readonly string[]).includes(req.key)
+        || (req.key === 'steering_committee' && level === 'mandatory')) {
         problem = 'this requirement can never be exempted';
       } else if (!e.reason?.trim() || !e.exemptionApprover?.trim()) {
         problem = 'exemption needs reason and approver';
@@ -378,8 +385,13 @@ export function assessSteeringDecision(input: {
   substituteForIds?: string[];
   conflictedMemberIds?: string[];
   settings?: Record<string, unknown>;
+  /** True only when live vote rows were read server-side (database door). */
+  liveVotesVerified?: boolean;
 }): Record<string, unknown> {
   const problems: string[] = [];
+  if (!input.liveVotesVerified) {
+    problems.push('preview only: record the decision through the live steering vote door; caller-claimed quorum records nothing');
+  }
   if (!input.committeeFormed) problems.push('committee is not formed');
   const conflicted = new Set(input.conflictedMemberIds ?? []);
   const seated = new Set([
@@ -411,6 +423,7 @@ export function assessSteeringDecision(input: {
     recorded: problems.length === 0, problems,
     effectivePresent, recused: [...conflicted],
     decisionEngine: 'existing_gate_quorum', createsGateDecision: false,
+    liveVotesOnly: true, minutesIsDecision: false, previewOnly: !input.liveVotesVerified,
     gateDecisionId: input.gateDecisionId ?? null,
     quorumPolicyId: input.quorumPolicyId ?? null,
     triggers: ['steering_decision_recorded -> notify members, PMO queue and gate pack; activation still separate'],
