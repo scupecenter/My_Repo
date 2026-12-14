@@ -15071,7 +15071,37 @@
     "alert_not_notified": "لم يُرسَل",
     "alert_threshold": "العتبة",
     "alert_count": "العدد",
-    "alert_at": "في"
+    "alert_at": "في",
+    "anomaly_title": "كشف الشذوذ",
+    "anomaly_note": "خط أساس متحرك (متوسط + انحراف معياري) على اللقطات اليومية: عندما يخرج أحدث عدد عن النطاق المتوقع يُعلَّم الفحص كشاذ. قبل وجود اللقطات لا شيء يُفحص.",
+    "anomaly_enabled": "كشف الشذوذ مفعّل",
+    "anomaly_default_sensitivity": "الحساسية (انحرافات معيارية)",
+    "anomaly_sensitivity": "الحساسية لكل فحص (فارغ يعني الافتراضي)",
+    "anomaly_sensitivity_note": "رقم أصغر يُعلِم أسرع؛ ورقم أكبر لا يُعلِم إلا القفزات الكبيرة.",
+    "anomaly_notify": "الإشعار عند الشذوذ",
+    "anomaly_mute": "كتم الإشعارات حتى",
+    "anomaly_mute_note": "الشذوذ أثناء استيراد جماعي معروف يُسجَّل ولا يُرسَل.",
+    "anomaly_min_history": "أيام السجل المطلوبة",
+    "anomaly_baseline": "أيام خط الأساس",
+    "anomaly_confirm": "حفظ إعدادات الشذوذ؟",
+    "anomaly_badge": "شذوذ: {kind}",
+    "anomaly_kind_spike": "قفز",
+    "anomaly_kind_collapse": "انهار",
+    "anomaly_kind_stalled": "توقف عن التحديث",
+    "anomaly_expected": "المتوقع من {low} إلى {high}",
+    "anomaly_deviation": "الانحراف {z}σ",
+    "anomaly_warning": "تحذير",
+    "anomaly_critical": "حرج",
+    "anomaly_status_open": "مفتوح",
+    "anomaly_status": "الحالة",
+    "anomaly_status_acknowledged": "أُقرّ به",
+    "anomaly_status_muted": "مكتوم",
+    "anomaly_acknowledge": "الإقرار به",
+    "anomaly_acknowledged": "أُقرّ به.",
+    "anomaly_list_title": "الشذوذ",
+    "anomaly_none": "لا شذوذ.",
+    "anomaly_at": "في",
+    "anomaly_count": "العدد"
   },
   "mediaSet": {
     "notify": "الإشعارات",
@@ -16515,7 +16545,13 @@
     "c_bytes": "بايت خارج/داخل"
   },
   "ai": {
-    "record": { "button": "ما يمكن للذكاء الاصطناعي قراءته", "title": "السجل كما يقرأه الذكاء الاصطناعي", "close": "إغلاق", "loading": "جارٍ القراءة…", "denied": "لا يمكن للذكاء الاصطناعي قراءة هذا السجل." },
+    "record": {
+      "button": "ما يمكن للذكاء الاصطناعي قراءته",
+      "title": "السجل كما يقرأه الذكاء الاصطناعي",
+      "close": "إغلاق",
+      "loading": "جارٍ القراءة…",
+      "denied": "لا يمكن للذكاء الاصطناعي قراءة هذا السجل."
+    },
     "title": "الذكاء الاصطناعي",
     "off": "الميزة متوقفة. يفعّلها المشرف من الإعدادات > الذكاء الاصطناعي؛ وحتى ذلك الحين لا تعمل هذه الشاشة.",
     "tab": {

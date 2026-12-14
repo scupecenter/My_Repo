@@ -7,7 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
-import { parse } from '../common/zod';
+import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness'] as const;
@@ -36,6 +36,16 @@ export interface DataQualityAlertItem {
   id: string; check_key: string; counted_at: string; count: number; threshold: number; severity: string;
   notified: boolean; muted: boolean; scope: string; register_key: string;
 }
+export interface DataQualityAnomalySettingsDto {
+  enabled: boolean; sensitivity: Record<string, number>; default_sensitivity: number; notify: boolean;
+  maintenance_until: string | null; min_history_days: number; baseline_days: number;
+  updated_at: string | null; updated_by: unknown; version: number; can_edit: boolean;
+}
+export interface DataQualityAnomaly {
+  id: string; check_key: string; detected_at: string; count: number;
+  expected_low: number | null; expected_high: number | null; mean: number | null; stddev: number | null; z: number | null;
+  kind: string; severity: string; status: string; scope: string; register_key: string; notified: boolean;
+}
 interface Row { [k: string]: unknown }
 export interface DataQualityCheckResult { check: Check | 'register_stale'; count: number; truncated: boolean; rows: Row[] }
 
@@ -55,12 +65,23 @@ const putTrendsBody = z.object({
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
+const putAnomalyBody = z.object({
+  enabled: z.boolean(), sensitivity: z.record(z.string(), z.number().min(0.5).max(10)), default_sensitivity: z.number().min(0.5).max(10),
+  notify: z.boolean(),
+  maintenance_until: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/).nullable(),
+  min_history_days: z.number().int().min(7).max(90), baseline_days: z.number().int().min(7).max(180),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+
 /**
- * Contract 0.15.538 (migration 0476, D3) + 0.15.10210 (migration 10210, DI-8) + C5-8 (migration 10521): the read-only data quality report. It writes nothing beyond the C5-8 trend snapshots. Sites, tasks and document slots are read with the
+ * Contract 0.15.538 (migration 0476, D3) + 0.15.10210 (migration 10210, DI-8) + C5-8 (migration 10521) + C5-9 (migration 10522): the read-only data quality report. It writes nothing beyond the C5-8 trend snapshots and C5-9 anomaly rows. Sites, tasks and document slots are read with the
  * regions of the caller (module sites, view); a row carries the site and the name of what is wrong, never the value of a field. The orphan check
  * (constraint names and counts only) needs a settings viewer. Each check is switched on in Settings > Data > Quality.
  * The one write the report makes (C5-8): after each board run it stores one idempotent snapshot row per check per day and evaluates the
  * thresholds — but only when the caller sees all regions, because a partial count must never become a global snapshot or alert.
+ * C5-9 adds the anomaly scan after the checks: when the setting is on, each computed check is scanned against its rolling baseline (mean +
+ * standard deviation over the daily snapshots of C5-8). A scan that flags writes one anomaly row (refreshed, never doubled) and, when notify is
+ * on, one notice. Before C5-8 lands there are no snapshots, so the scan answers nothing — the door guards on the table itself.
  */
 @Injectable()
 export class DataQualityService {
@@ -90,6 +111,18 @@ export class DataQualityService {
     return this.trendsState(Prisma.sql`SELECT admin_set_data_quality_trends(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
+  getAnomalySettings(): Promise<DataQualityAnomalySettingsDto> {
+    return this.anomalyState(Prisma.sql`SELECT data_quality_anomaly_state() AS r`);
+  }
+
+  async setAnomalySettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<DataQualityAnomalySettingsDto> {
+    const { reason, ...body } = parse(putAnomalyBody, raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.anomalyState(Prisma.sql`SELECT admin_set_data_quality_anomaly(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+  }
+
   private async state(sql: Prisma.Sql): Promise<DataQualitySettingsDto> {
     return (await this.db.tx.$queryRaw<{ r: DataQualitySettingsDto }[]>(sql))[0]!.r;
   }
@@ -98,7 +131,11 @@ export class DataQualityService {
     return (await this.db.tx.$queryRaw<{ r: DataQualityTrendsDto }[]>(sql))[0]!.r;
   }
 
-  async report(q: Query): Promise<{ enabled: boolean; max_rows: number; checks: DataQualityCheckResult[] }> {
+  private async anomalyState(sql: Prisma.Sql): Promise<DataQualityAnomalySettingsDto> {
+    return (await this.db.tx.$queryRaw<{ r: DataQualityAnomalySettingsDto }[]>(sql))[0]!.r;
+  }
+
+  async report(q: Query): Promise<{ enabled: boolean; max_rows: number; checks: DataQualityCheckResult[]; anomalies: DataQualityAnomaly[] }> {
     const regions = await this.access.requireRegions('sites', 'view');
     const cfg = await this.getSettings();
     const trends = await this.getTrendsSettings();
@@ -110,7 +147,7 @@ export class DataQualityService {
     if (rawRegion !== undefined && !/^[1-9][0-9]{0,3}$/.test(rawRegion)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'A region id.' }]);
     const region = rawRegion === undefined ? null : Number(rawRegion);
     if (region !== null && regions !== null && !regions.includes(region)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'Not one of your regions.' }]);
-    if (!cfg.enabled) return { enabled: false, max_rows: cfg.max_rows, checks: [] };
+    if (!cfg.enabled) return { enabled: false, max_rows: cfg.max_rows, checks: [], anomalies: [] };
     const on = DQ_CHECKS.filter((c) => cfg.checks.includes(c) && (asked === undefined || asked === c));
     const lim = cfg.max_rows;
     const out: DataQualityCheckResult[] = [];
@@ -121,9 +158,8 @@ export class DataQualityService {
       out.push(fresh.result);
       perRegister = fresh.perRegister;
     }
-    // C5-8: one snapshot row per check per day + threshold evaluation, only for an all-regions caller with no
-    // region filter: a count narrowed to one region must never become the global snapshot or alert.
-    if (regions === null && region === null) {
+    // C5-8: one snapshot row per check per day + threshold evaluation, only for an all-regions caller (see the class comment).
+    if (regions === null) {
       for (const r of out) {
         await this.db.tx.$queryRaw`SELECT data_quality_snapshot_write(${r.check}, ${r.count}, 'general', '')`;
         await this.db.tx.$queryRaw`SELECT data_quality_threshold_check(${r.check}, ${r.count}, 'general', '')`;
@@ -134,18 +170,54 @@ export class DataQualityService {
         await this.db.tx.$queryRaw`SELECT data_quality_threshold_check('register_stale', ${p.stale}, ${pmo ? 'pmo' : 'general'}, ${p.key})`;
       }
     }
-    return { enabled: true, max_rows: lim, checks: out };
+    // C5-9: the anomaly scan of each computed check (the door answers null before C5-8 lands, and when the setting is off).
+    const anomalies: DataQualityAnomaly[] = [];
+    const anCfg = await this.getAnomalySettings();
+    if (anCfg.enabled) {
+      for (const r of out) {
+        const a = (await this.db.tx.$queryRaw<{ r: DataQualityAnomaly | null }[]>(
+          Prisma.sql`SELECT data_quality_anomaly_scan(${r.check}, 'general', '') AS r`))[0]!.r;
+        if (a !== null) anomalies.push(a);
+      }
+    }
+    return { enabled: true, max_rows: lim, checks: out, anomalies };
+  }
+
+  /** The anomaly list for the board (C5-9): a settings viewer only (the door enforces it). */
+  async anomalies(q: Query): Promise<{ items: DataQualityAnomaly[]; counts: Record<string, number> }> {
+    const check = oneParam(q, 'check');
+    if (check !== undefined && !(DQ_CHECKS as readonly string[]).includes(check) && check !== 'register_stale') {
+      throw problems.validation([{ path: '/check', code: 'invalid', message: `check is one of ${DQ_CHECKS.join(', ')}, register_stale.` }]);
+    }
+    const status = oneParam(q, 'status');
+    if (status !== undefined && !['open', 'acknowledged', 'muted'].includes(status)) {
+      throw problems.validation([{ path: '/status', code: 'invalid', message: 'status is open, acknowledged or muted.' }]);
+    }
+    const rawLimit = oneParam(q, 'limit');
+    const limit = rawLimit === undefined ? 50 : Number(rawLimit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is a whole number from 1 to 200.' }]);
+    const r = (await this.db.tx.$queryRaw<{ r: { items: DataQualityAnomaly[]; counts: Record<string, number> | null } }[]>(
+      Prisma.sql`SELECT data_quality_anomalies_json(${check ?? null}, ${status ?? null}, ${limit}) AS r`))[0]!.r;
+    return { items: r.items ?? [], counts: r.counts ?? {} };
+  }
+
+  /** Acknowledge one open anomaly (C5-9): a settings editor only, audited. */
+  async acknowledgeAnomaly(auth: AuthContext, id: string): Promise<DataQualityAnomaly> {
+    const uuid = parse(uuidSchema, id);
+    await this.access.requireAdmin('settings', 'edit');
+    await this.stepUp.require(auth);
+    return (await this.db.tx.$queryRaw<{ r: DataQualityAnomaly }[]>(
+      Prisma.sql`SELECT data_quality_anomaly_acknowledge(${uuid}) AS r`))[0]!.r;
   }
 
   /** The freshness check (C5-8): current register records not updated for X days, X per register from the trends setting. */
   private async runFreshness(trends: DataQualityTrendsDto, regions: number[] | null, region: number | null, lim: number): Promise<{ result: DataQualityCheckResult; perRegister: { key: string; stale: number }[] }> {
-    // The caller's region limit, built here so the register_records read below carries it visibly:
-    // a region-scoped caller counts records in the caller's regions (and the one asked region); a global
-    // record (region_id NULL) is readable in every region scope, as in register_required_empty.
+    // The caller's visible regions (requireRegions in report): a region-scoped caller only ever counts
+    // register records inside those regions, exactly like every other check.
     const scope = (alias: string): Prisma.Sql => {
       const c: Prisma.Sql[] = [];
-      if (regions !== null) c.push(Prisma.sql`(${Prisma.raw(alias)}.region_id IS NULL OR ${Prisma.raw(alias)}.region_id = ANY(${regions}::int[]))`);
-      if (region !== null) c.push(Prisma.sql`(${Prisma.raw(alias)}.region_id IS NULL OR ${Prisma.raw(alias)}.region_id = ${region})`);
+      if (regions !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ANY(${regions}::int[])`);
+      if (region !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ${region}`);
       return c.length ? Prisma.sql` AND ${Prisma.join(c, ' AND ')}` : Prisma.empty;
     };
     const days = (k: string): number => (REGISTER_KEY.test(k) && trends.freshness_days[k] !== undefined ? trends.freshness_days[k]! : trends.freshness_default_days);
@@ -173,7 +245,7 @@ export class DataQualityService {
 
   /** The trend series of one check (C5-8): the daily snapshots, oldest first, with the day-over-day delta of the last two days. */
   async trend(q: Query): Promise<DataQualityTrendSeries> {
-    const regions = await this.access.requireRegions('sites', 'view');
+    await this.access.requireRegions('sites', 'view');
     const check = oneParam(q, 'check');
     if (check === undefined || !(DQ_ALL_CHECKS as readonly string[]).includes(check)) {
       throw problems.validation([{ path: '/check', code: 'invalid', message: `check is one of ${DQ_ALL_CHECKS.join(', ')}.` }]);
@@ -189,9 +261,6 @@ export class DataQualityService {
     };
     const from = date(oneParam(q, 'from'), '/from');
     const to = date(oneParam(q, 'to'), '/to');
-    // Snapshots are global counts: a region-scoped caller sees the live board counts only, never the
-    // all-regions series (the same boundary that keeps a partial count out of the snapshots).
-    if (regions !== null) return { check: check as TrendCheck, scope, register_key: registerKey, points: [], delta: null };
     const points = (await this.db.tx.$queryRaw<{ r: DataQualityTrendPoint[] }[]>(
       Prisma.sql`SELECT data_quality_trend_series(${check}, ${scope}, ${registerKey}, ${from}::date, ${to}::date) AS r`))[0]!.r;
     const delta = points.length >= 2 ? points[points.length - 1]!.count - points[points.length - 2]!.count : null;
@@ -226,7 +295,7 @@ export class DataQualityService {
   }
 
   private async run(check: Check, cfg: DataQualitySettingsDto, regions: number[] | null, region: number | null, lim: number): Promise<DataQualityCheckResult> {
-    // The caller's region limits, built here so every read below carries them visibly.
+    // The caller's visible regions (requireRegions in report) limit every read below, register records included.
     const scope = (alias: string): Prisma.Sql => {
       const c: Prisma.Sql[] = [];
       if (regions !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ANY(${regions}::int[])`);
