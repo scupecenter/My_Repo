@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { startApp, superDbFor } from './helpers';
 import { G } from './reg-helpers';
-import { Actor, actor, groupWith } from './wf-helpers';
+import { Actor, actor, groupWith, makeSite, makeTask } from './wf-helpers';
 
 /**
  * AI record reader (contract 0.15.9586): GET /ai/records/{kind}/{id} reads one register record, task, document, company
