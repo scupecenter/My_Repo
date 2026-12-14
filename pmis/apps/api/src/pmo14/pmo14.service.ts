@@ -9,7 +9,7 @@ import { Ai48Store, ai48Module, rejectForgedScope } from '../ai-design48/persist
 import { PMO14_OPS, runPmo14 } from './pmo14.dispatch';
 
 export const PMO14_ITEMS = ["APPROVED38-01", "APPROVED38-02", "APPROVED38-09", "APPROVED38-13", "APPROVED38-14", "APPROVED38-17", "APPROVED38-19", "APPROVED38-20", "APPROVED38-22", "APPROVED38-36", "AI-10.01", "AI-10.03", "AI-10.04", "AI-10.05"] as const;
-export const PMO14_SETTINGS_KEY = 'ai48.pmo14';
+export const PMO14_SETTINGS_KEY = 'ai48.pmo14b';
 export const PMO14_DEFAULTS: Record<string, unknown> = { enabled: true, reconciliationTolerancePercent: 1, exceptionRateThresholdPercent: 10, controlTowerSlaHours: { critical: 4, high: 24, medium: 72, low: 168 }, boardPackSections: ['portfolio', 'finance', 'risks', 'gates', 'benefits', 'decisions'], knownTables: ['benefits_realization', 'projects', 'portfolios'], forecastBandPercent: 10, splitThresholdAmount: 10000, splitWindowDays: 7, ai: { retentionDays: 90, noTrainingOnCustomerData: true, sensitivity: 'internal', killSwitch: false, costLimitPerRun: 0, defaultMode: 'read/draft' }, channels: { web: true, connect: true, mobile: true }, hierarchy: ['global', 'tenant', 'project', 'role', 'user'] };
 export const PMO14_OUT_OF_SCOPE = ['no duplicate portfolio or benefits store in consumers; site grouping is grouping only','no uncited AI finance or contractor number','AI financial edit only via the AI-03.16 path with strengthened approval; default read/draft','the proposer never approves their own item','anomaly output is a human-review signal only, never an automatic action','board pack is generated from Report Center, never a manual copy','a gate pass without assurance evidence is blocked'] as const;
 

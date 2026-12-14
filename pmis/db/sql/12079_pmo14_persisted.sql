@@ -397,9 +397,9 @@ DO $$ BEGIN
 END $$;
 
 INSERT INTO public.ai48_settings (scope, scope_id, key, value, version, reason)
-VALUES ('global', '', 'ai48.pmo14', '{"enabled":true,"reconciliationTolerancePercent":1,"exceptionRateThresholdPercent":10,"forecastBandPercent":10,"splitThresholdAmount":10000,"splitWindowDays":7}'::jsonb, 1, 'pmo14 global seed')
+VALUES ('global', '', 'ai48.pmo14b', '{"enabled":true,"reconciliationTolerancePercent":1,"exceptionRateThresholdPercent":10,"forecastBandPercent":10,"splitThresholdAmount":10000,"splitWindowDays":7}'::jsonb, 1, 'pmo14 global seed')
 ON CONFLICT (scope, scope_id, key) DO NOTHING;
 INSERT INTO public.ai48_settings_history (scope, scope_id, key, value, version, reason)
 SELECT scope, scope_id, key, value, version, reason FROM public.ai48_settings
-WHERE scope='global' AND scope_id='' AND key='ai48.pmo14'
-  AND NOT EXISTS (SELECT 1 FROM public.ai48_settings_history h WHERE h.key='ai48.pmo14' AND h.version=1);
+WHERE scope='global' AND scope_id='' AND key='ai48.pmo14b'
+  AND NOT EXISTS (SELECT 1 FROM public.ai48_settings_history h WHERE h.key='ai48.pmo14b' AND h.version=1);
