@@ -22,6 +22,7 @@ import {
 } from "./custom-channel";
 import type { FetchLike } from "./channel-registry";
 import { escalationPlan, escalationStepDefaults, type EscalationPlan, type EscalationStepSettings } from "./escalation";
+import { ALERT_DEDUPE_DEFAULTS, dedupeAlerts, type AlertDedupeSettings, type DedupeAlert } from "./alert-dedupe";
 
 /** One notice to write, through the one writer (1097). The database triggers govern it: the policy gate (0530), the personal layer (0583), the mail trigger (0055) and the outbound trigger (0613). */
 export interface CenterEmit {
@@ -117,12 +118,17 @@ export class NotificationCenterService {
       chat: { on: false, reason: "The outbound master switch is off." },
     };
     const installed = await this.db.tx.$queryRaw<{ t: string | null }[]>(
-      Prisma.sql`SELECT to_regclass('public.outbound_channels')::text AS t`,
+      Prisma.sql`SELECT to_regprocedure('public.outbound_channels_json()')::text AS t`,
     );
     if (installed[0]?.t) {
-      const rows = await this.db.tx.$queryRaw<{ channel: string; enabled: boolean; has_key: boolean }[]>(
-        Prisma.sql`SELECT channel, enabled, secret_enc IS NOT NULL AS has_key FROM outbound_channels`,
+      // The one channel store (4038) is read through its definer door: the app role holds no
+      // secret_enc column grant and no RLS policy on outbound_channels, so a direct SELECT of
+      // secret_enc would fail and of the other columns would return no rows. The door returns
+      // has_key only, never the key.
+      const door = await this.db.tx.$queryRaw<{ j: { channels?: { channel: string; enabled: boolean; has_key: boolean }[] } }[]>(
+        Prisma.sql`SELECT outbound_channels_json() AS j`,
       );
+      const rows = door[0]?.j?.channels ?? [];
       for (const k of ["sms", "whatsapp", "telegram"] as const) {
         const row = rows.find((r) => r.channel === k);
         out[k] = row
@@ -194,21 +200,20 @@ export class NotificationCenterService {
    *  Absent table or no custom rows: no custom channels, nothing changes. Secrets are never read here. */
   async loadCustomChannelsFromDb(fetchFn: FetchLike): Promise<number> {
     const installed = await this.db.tx.$queryRaw<{ t: string | null }[]>(
-      Prisma.sql`SELECT to_regclass('public.outbound_channels')::text AS t`,
+      Prisma.sql`SELECT to_regprocedure('public.outbound_channels_json()')::text AS t`,
     );
     if (!installed[0]?.t) { this.registerCustomChannels([], fetchFn, {}); return 0; }
-    const col = await this.db.tx.$queryRaw<{ n: number }[]>(
-      Prisma.sql`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'outbound_channels' AND column_name = 'definition'`,
+    // Same definer door as readiness(): definition and has_key without the sealed secret,
+    // and without needing a direct-read policy on the FORCE-RLS channel store.
+    const door = await this.db.tx.$queryRaw<{ j: { channels?: { channel: string; enabled: boolean; provider: string; has_key: boolean; definition: Record<string, unknown> }[] } }[]>(
+      Prisma.sql`SELECT outbound_channels_json() AS j`,
     );
-    if (!col[0]?.n) { this.registerCustomChannels([], fetchFn, {}); return 0; }
-    const rows = await this.db.tx.$queryRaw<{ channel: string; enabled: boolean; definition: Record<string, unknown> }[]>(
-      Prisma.sql`SELECT channel, enabled, definition FROM outbound_channels WHERE provider = 'custom'`,
-    );
-    // has_key is read without the secret: column grant excludes secret_enc for pmis_app, so probe via definition auth only;
+    const rows = (door[0]?.j?.channels ?? []).filter((c) => c.provider === "custom");
+    // has_key comes from the door (secret_enc IS NOT NULL inside the definer function);
     // the worker claim remains the authority on the sealed key at send time.
     const defs = rows.map((r) => ({ ...(r.definition as object), key: r.channel, enabled: r.enabled })) as unknown as CustomChannelDefinition[];
     const hasKey: Record<string, boolean> = {};
-    for (const d of defs) hasKey[d.key] = d.auth === "none";
+    for (const r of rows) hasKey[r.channel] = r.has_key;
     this.registerCustomChannels(defs, fetchFn, hasKey);
     return defs.length;
   }
@@ -270,6 +275,28 @@ export class NotificationCenterService {
    *  and quiet-hours respect, enforced identically by notif_escalation_tick in the channel carrier. */
   escalationPlan(step: EscalationStepSettings, opts: { quietNow: boolean; mandatory?: boolean }): EscalationPlan {
     return escalationPlan(step, opts);
+  }
+
+  /** The stored alert grouping settings (9688, setting notifications.alert_dedupe; the admin door
+   *  writes it, audited). Absent row: off by default, urgent/escalation bypass always on. */
+  async alertDedupeSettings(): Promise<AlertDedupeSettings> {
+    const rows = await this.db.tx.$queryRaw<{ cfg: unknown }[]>(
+      Prisma.sql`SELECT coalesce((SELECT value FROM settings WHERE key = 'notifications.alert_dedupe'), '{}'::jsonb) AS cfg`,
+    );
+    const cfg = (rows[0]?.cfg ?? {}) as Partial<AlertDedupeSettings>;
+    return {
+      enabled: cfg.enabled === true,
+      window_minutes: typeof cfg.window_minutes === "number" ? cfg.window_minutes : ALERT_DEDUPE_DEFAULTS.window_minutes,
+      grouping_keys: Array.isArray(cfg.grouping_keys) && cfg.grouping_keys.length ? cfg.grouping_keys : [...ALERT_DEDUPE_DEFAULTS.grouping_keys],
+      urgent_bypass: true,
+    };
+  }
+
+  /** The one grouping decision over a sample of alerts (9688): repeats of the same state inside the
+   *  window are grouped, urgent alerts and required escalation always pass. Enforcement on live
+   *  inserts is the zz_notifications_alert_dedupe trigger on the same central table. */
+  async dedupePlan(alerts: DedupeAlert[]) {
+    return dedupeAlerts(alerts, await this.alertDedupeSettings());
   }
 
   /** Extra channels the policy matrix learned with this work (off by default until the admin switches one on). */
