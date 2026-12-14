@@ -1685,6 +1685,8 @@
     "toggle_dependencies_board_enabled": "لوحة التبعيات",
     "toggle_change_control_require_ccb_decision": "اشتراط قرار لجنة التغيير",
     "toggle_change_control_enforcement_enabled": "تنفيذ التغيير",
+    "toggle_change_control_plc_change_enabled": "تقييم تغيير وجدوى دورة حياة المشروع (PLC-072/073)",
+    "toggle_change_control_plc_kill_switch": "مفتاح إيقاف تقييم تغيير وجدوى دورة الحياة",
     "toggle_monte_carlo_enabled": "مونت كارلو",
     "toggle_optimization_enabled": "التحسين",
     "toggle_capacity_heatmap_enabled": "خريطة السعة",

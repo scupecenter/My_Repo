@@ -83,7 +83,7 @@ CREATE INDEX IF NOT EXISTS pmo_programme_projects_programme ON public.pmo_progra
 -- The J-4 settings document: one versioned JSON for the sixteen H items. Every behaviour gate defaults OFF.
 INSERT INTO public.settings (key, value, description, updated_by, updated_at)
 VALUES ('pmo.features.settings',
-  '{"version":0,"programmes":{"enabled":false,"rollup_enabled":false,"require_sponsor_on_active":false,"require_benefits_owner_on_close":false},"dependencies":{"board_enabled":false},"change_control":{"enforcement_enabled":false,"require_ccb_decision":true},"monte_carlo":{"enabled":false,"iterations":2000,"confidence_pct":80},"optimization":{"enabled":false},"capacity":{"heatmap_enabled":false,"forecast_horizon_weeks":8},"ai":{"forecast_enabled":false,"assistant_enabled":false},"stakeholders":{"enabled":false},"audit":{"packages_enabled":false},"roadmap":{"enabled":false},"lessons":{"mandatory_at_gate":false,"mandatory_at_closure":false,"auto_suggest_enabled":true},"benefits":{"rollup_enabled":false},"comments":{"enabled":false},"documents":{"controlled_enabled":false},"portal":{"enabled":false}}'::jsonb,
+  '{"version":0,"programmes":{"enabled":false,"rollup_enabled":false,"require_sponsor_on_active":false,"require_benefits_owner_on_close":false},"dependencies":{"board_enabled":false},"change_control":{"enforcement_enabled":false,"require_ccb_decision":true,"plc_change_enabled":false,"plc_kill_switch":false,"plc_require_all_impacts":true,"plc_new_baseline_on_approval":true,"plc_retain_previous_baseline":true,"plc_requester_cannot_approve":true,"plc_mandatory_gate_feasibility":true,"plc_feasibility_evidence_required":true,"plc_updated_rationale_required":true,"plc_stop_blocks_gate":true},"monte_carlo":{"enabled":false,"iterations":2000,"confidence_pct":80},"optimization":{"enabled":false},"capacity":{"heatmap_enabled":false,"forecast_horizon_weeks":8},"ai":{"forecast_enabled":false,"assistant_enabled":false},"stakeholders":{"enabled":false},"audit":{"packages_enabled":false},"roadmap":{"enabled":false},"lessons":{"mandatory_at_gate":false,"mandatory_at_closure":false,"auto_suggest_enabled":true},"benefits":{"rollup_enabled":false},"comments":{"enabled":false},"documents":{"controlled_enabled":false},"portal":{"enabled":false}}'::jsonb,
   'PMO features settings document (migration 9690): toggles and knobs of the J-4 missing-features bundle H-01..H-16. Every behaviour gate defaults OFF.',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
@@ -99,6 +99,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     WHEN 'dependencies.board_enabled' THEN coalesce((SELECT value -> 'dependencies' -> 'board_enabled' FROM public.settings WHERE key = 'pmo.features.settings'), 'false'::jsonb)
     WHEN 'change_control.enforcement_enabled' THEN coalesce((SELECT value -> 'change_control' -> 'enforcement_enabled' FROM public.settings WHERE key = 'pmo.features.settings'), 'false'::jsonb)
     WHEN 'change_control.require_ccb_decision' THEN coalesce((SELECT value -> 'change_control' -> 'require_ccb_decision' FROM public.settings WHERE key = 'pmo.features.settings'), 'true'::jsonb)
+    WHEN 'change_control.plc_change_enabled' THEN coalesce((SELECT value -> 'change_control' -> 'plc_change_enabled' FROM public.settings WHERE key = 'pmo.features.settings'), 'false'::jsonb)
+    WHEN 'change_control.plc_kill_switch' THEN coalesce((SELECT value -> 'change_control' -> 'plc_kill_switch' FROM public.settings WHERE key = 'pmo.features.settings'), 'false'::jsonb)
     WHEN 'monte_carlo.enabled' THEN coalesce((SELECT value -> 'monte_carlo' -> 'enabled' FROM public.settings WHERE key = 'pmo.features.settings'), 'false'::jsonb)
     WHEN 'monte_carlo.iterations' THEN coalesce((SELECT value -> 'monte_carlo' -> 'iterations' FROM public.settings WHERE key = 'pmo.features.settings'), '2000'::jsonb)
     WHEN 'monte_carlo.confidence_pct' THEN coalesce((SELECT value -> 'monte_carlo' -> 'confidence_pct' FROM public.settings WHERE key = 'pmo.features.settings'), '80'::jsonb)
@@ -126,7 +128,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'version', coalesce((value ->> 'version')::int, 0),
     'programmes', coalesce(value -> 'programmes', '{"enabled":false,"rollup_enabled":false,"require_sponsor_on_active":false,"require_benefits_owner_on_close":false}'::jsonb),
     'dependencies', coalesce(value -> 'dependencies', '{"board_enabled":false}'::jsonb),
-    'change_control', coalesce(value -> 'change_control', '{"enforcement_enabled":false,"require_ccb_decision":true}'::jsonb),
+    'change_control', '{"enforcement_enabled":false,"require_ccb_decision":true,"plc_change_enabled":false,"plc_kill_switch":false,"plc_require_all_impacts":true,"plc_new_baseline_on_approval":true,"plc_retain_previous_baseline":true,"plc_requester_cannot_approve":true,"plc_mandatory_gate_feasibility":true,"plc_feasibility_evidence_required":true,"plc_updated_rationale_required":true,"plc_stop_blocks_gate":true}'::jsonb || coalesce(value -> 'change_control', '{}'::jsonb),
     'monte_carlo', coalesce(value -> 'monte_carlo', '{"enabled":false,"iterations":2000,"confidence_pct":80}'::jsonb),
     'optimization', coalesce(value -> 'optimization', '{"enabled":false}'::jsonb),
     'capacity', coalesce(value -> 'capacity', '{"heatmap_enabled":false,"forecast_horizon_weeks":8}'::jsonb),
@@ -145,7 +147,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   jsonb_build_object('version', 0,
     'programmes', '{"enabled":false,"rollup_enabled":false,"require_sponsor_on_active":false,"require_benefits_owner_on_close":false}'::jsonb,
     'dependencies', '{"board_enabled":false}'::jsonb,
-    'change_control', '{"enforcement_enabled":false,"require_ccb_decision":true}'::jsonb,
+    'change_control', '{"enforcement_enabled":false,"require_ccb_decision":true,"plc_change_enabled":false,"plc_kill_switch":false,"plc_require_all_impacts":true,"plc_new_baseline_on_approval":true,"plc_retain_previous_baseline":true,"plc_requester_cannot_approve":true,"plc_mandatory_gate_feasibility":true,"plc_feasibility_evidence_required":true,"plc_updated_rationale_required":true,"plc_stop_blocks_gate":true}'::jsonb,
     'monte_carlo', '{"enabled":false,"iterations":2000,"confidence_pct":80}'::jsonb,
     'optimization', '{"enabled":false}'::jsonb,
     'capacity', '{"heatmap_enabled":false,"forecast_horizon_weeks":8}'::jsonb,
@@ -185,6 +187,16 @@ BEGIN
   END IF;
   IF (p_config -> 'capacity' ->> 'forecast_horizon_weeks') IS NOT NULL AND ((p_config -> 'capacity' ->> 'forecast_horizon_weeks')::numeric < 1 OR (p_config -> 'capacity' ->> 'forecast_horizon_weeks')::numeric > 52) THEN
     errs := errs || public.reg_err_item('/capacity/forecast_horizon_weeks', 'invalid', '1 to 52 weeks.');
+  END IF;
+  -- PLC-072/073 locked guards: a stored document can never relax them.
+  IF EXISTS (
+    SELECT 1 FROM jsonb_each(coalesce(p_config -> 'change_control', '{}'::jsonb)) AS kv(k, v)
+    WHERE kv.k IN ('plc_require_all_impacts','plc_new_baseline_on_approval','plc_retain_previous_baseline',
+                   'plc_requester_cannot_approve','plc_mandatory_gate_feasibility',
+                   'plc_feasibility_evidence_required','plc_updated_rationale_required','plc_stop_blocks_gate')
+      AND kv.v IS DISTINCT FROM 'true'::jsonb
+  ) THEN
+    errs := errs || public.reg_err_item('/change_control', 'invalid', 'PLC-072/073 locked guards cannot be relaxed.');
   END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
   before := cur - 'updated_at' - 'updated_by';

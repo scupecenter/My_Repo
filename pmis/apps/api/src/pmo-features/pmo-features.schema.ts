@@ -503,7 +503,15 @@ export const pmoFeaturesSettingsPutSchema = z
     reason,
     programmes: featuresSection({ enabled: z.boolean(), rollup_enabled: z.boolean(), require_sponsor_on_active: z.boolean(), require_benefits_owner_on_close: z.boolean() }),
     dependencies: featuresSection({ board_enabled: z.boolean() }),
-    change_control: featuresSection({ enforcement_enabled: z.boolean(), require_ccb_decision: z.boolean() }),
+    change_control: featuresSection({
+      enforcement_enabled: z.boolean(), require_ccb_decision: z.boolean(),
+      // PLC-072/073 stored settings: off by default, locked guards refuse false in SQL.
+      plc_change_enabled: z.boolean(), plc_kill_switch: z.boolean(),
+      plc_require_all_impacts: z.boolean(), plc_new_baseline_on_approval: z.boolean(),
+      plc_retain_previous_baseline: z.boolean(), plc_requester_cannot_approve: z.boolean(),
+      plc_mandatory_gate_feasibility: z.boolean(), plc_feasibility_evidence_required: z.boolean(),
+      plc_updated_rationale_required: z.boolean(), plc_stop_blocks_gate: z.boolean(),
+    }),
     monte_carlo: featuresSection({
       enabled: z.boolean(),
       iterations: z.number().int().min(100).max(20000),
@@ -536,4 +544,46 @@ export const governanceSettingsSchema = z
   .strict();
 export const governanceSaveSchema = z
   .object({ record: z.record(z.string(), z.unknown()), reason })
+  .strict();
+
+// --- PLC change/feasibility assess (PLC-072/073, compute-only) ---
+const plcImpactText = z.string().trim().min(1).max(2000);
+export const plcChangeAssessSchema = z
+  .object({
+    change: z
+      .object({
+        id: z.string().trim().min(1).max(100),
+        project_id: z.string().trim().min(1).max(100),
+        title: z.string().trim().min(1).max(300),
+        reason: z.string().trim().min(1).max(2000),
+        requested_by: z.string().trim().min(1).max(100),
+        impacts: z
+          .object({
+            feasibility: plcImpactText, scope: plcImpactText, time: plcImpactText,
+            cost: plcImpactText, quality: plcImpactText, risk: plcImpactText,
+            gates: plcImpactText, milestones: plcImpactText, wbs: plcImpactText,
+            sequence: plcImpactText, contracts: plcImpactText,
+          })
+          .strict(),
+      })
+      .strict(),
+    approved: z.boolean(),
+    approver_id: z.string().trim().min(1).max(100),
+    current_baseline_version: z.number().int().min(1),
+    previous_baseline_retained: z.boolean(),
+    writes_over_previous_baseline: z.boolean(),
+    gate_mandatory: z.boolean(),
+    review: z
+      .object({
+        gate_key: z.string().trim().min(1).max(100),
+        gate_mandatory: z.boolean(),
+        verdict: z.enum(["continue", "modify", "stop"]),
+        updated_rationale: z.string().trim().min(1).max(4000),
+        initial_rationale: z.string().trim().min(1).max(4000),
+        reviewed_by: z.string().trim().min(1).max(100),
+        evidence_refs: z.array(z.string().trim().min(1).max(200)).max(50),
+      })
+      .strict()
+      .nullable(),
+  })
   .strict();

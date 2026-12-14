@@ -999,7 +999,7 @@ const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r
 const PF = () => (C() as ReturnType<typeof C> & { pmoFeatures?: {
   settings: {
     version: number; programmes: { enabled: boolean; rollup_enabled: boolean; require_sponsor_on_active: boolean; require_benefits_owner_on_close: boolean }; dependencies: { board_enabled: boolean };
-    change_control: { require_ccb_decision: boolean; enforcement_enabled: boolean };
+    change_control: { require_ccb_decision: boolean; enforcement_enabled: boolean; plc_change_enabled: boolean; plc_kill_switch: boolean; plc_require_all_impacts: boolean; plc_new_baseline_on_approval: boolean; plc_retain_previous_baseline: boolean; plc_requester_cannot_approve: boolean; plc_mandatory_gate_feasibility: boolean; plc_feasibility_evidence_required: boolean; plc_updated_rationale_required: boolean; plc_stop_blocks_gate: boolean };
     monte_carlo: { enabled: boolean; iterations: number; confidence_pct: number };
     optimization: { enabled: boolean }; capacity: { heatmap_enabled: boolean; forecast_horizon_weeks: number };
     ai: { forecast_enabled: boolean; assistant_enabled: boolean }; stakeholders: { enabled: boolean };
@@ -1014,7 +1014,7 @@ const PF = () => (C() as ReturnType<typeof C> & { pmoFeatures?: {
 } }).pmoFeatures ??= {
   settings: {
     version: 0, programmes: { enabled: false, rollup_enabled: false, require_sponsor_on_active: false, require_benefits_owner_on_close: false }, dependencies: { board_enabled: false },
-    change_control: { require_ccb_decision: true, enforcement_enabled: false },
+    change_control: { require_ccb_decision: true, enforcement_enabled: false, plc_change_enabled: false, plc_kill_switch: false, plc_require_all_impacts: true, plc_new_baseline_on_approval: true, plc_retain_previous_baseline: true, plc_requester_cannot_approve: true, plc_mandatory_gate_feasibility: true, plc_feasibility_evidence_required: true, plc_updated_rationale_required: true, plc_stop_blocks_gate: true },
     monte_carlo: { enabled: false, iterations: 2000, confidence_pct: 80 },
     optimization: { enabled: false }, capacity: { heatmap_enabled: false, forecast_horizon_weeks: 8 },
     ai: { forecast_enabled: false, assistant_enabled: false }, stakeholders: { enabled: false },
@@ -4762,6 +4762,8 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/pmo-features/governance/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false, currency: 'USD', discount_rate_pct: 8, hurdle_rate_pct: 10, require_red_narrative: true, red_narrative_min_chars: 80, tolerance_defaults: { cost_pct: 10, schedule_days: 10, scope_pct: 5, benefit_pct: 10, risk_exposure_pct: 15 }, escalation_roles: ['sponsor', 'programme_manager', 'pmo_lead'] }, version: 1, updated_at: null }); }),
   http.put(`${B}/pmo-features/governance/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<{ settings?: object; reason?: string; version?: number }>(request); if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required'); return HttpResponse.json({ settings: b.settings, version: (b.version ?? 1) + 1, updated_at: new Date().toISOString() }); }),
+  http.get(`${B}/pmo-features/plc-change/settings`, () => { const g = guard(); if (g) return g; const cc = PF().settings.change_control; return HttpResponse.json({ items: ['PLC-072', 'PLC-073'], settings: { plc_change_enabled: cc.plc_change_enabled, plc_kill_switch: cc.plc_kill_switch, plc_require_all_impacts: true, plc_new_baseline_on_approval: true, plc_retain_previous_baseline: true, plc_requester_cannot_approve: true, plc_mandatory_gate_feasibility: true, plc_feasibility_evidence_required: true, plc_updated_rationale_required: true, plc_stop_blocks_gate: true } }); }),
+  http.post(`${B}/pmo-features/plc-change/assess`, async ({ request }) => { const g = guard(); if (g) return g; const cc = PF().settings.change_control; if (!cc.plc_change_enabled || cc.plc_kill_switch) return problem(422, 'validation_failed', 'PLC change/feasibility assessment is disabled in the stored settings (PLC-072/073)'); const b = await body<{ approved?: boolean; current_baseline_version?: number; gate_mandatory?: boolean; review?: { verdict?: string } | null }>(request); if (b.gate_mandatory && !b.review) return problem(422, 'validation_failed', 'feasibility is re-reviewed at every mandatory gate before it proceeds (PLC-073)'); return HttpResponse.json({ items: ['PLC-072', 'PLC-073'], changeAssessed: true, newBaselineVersion: b.approved ? (b.current_baseline_version ?? 1) + 1 : null, previousBaselineVersion: b.current_baseline_version ?? 1, feasibilityVerdict: b.review?.verdict ?? null, gateMayProceed: b.review?.verdict !== 'stop', writes: false }); }),
   http.get(`${B}/pmo-features/refs`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ dependencies: PF().refs }); }),
   http.get(`${B}/pmo-features/programmes`, () => { const g = guard(); if (g) return g; const s = PF(); return HttpResponse.json({ programmes: s.programmes, total: s.programmes.length }); }),
   http.post(`${B}/pmo-features/programmes`, async ({ request }) => {

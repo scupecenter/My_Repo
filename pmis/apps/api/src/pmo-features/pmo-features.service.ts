@@ -13,6 +13,10 @@ import {
 } from "./pmo-dependency-graph";
 import { DbService } from "../db/db.service";
 import {
+  assessPlcChangeFeasibility,
+  plcChangeSettingsFromStored,
+} from "./plc-change-feasibility-rules";
+import {
   aiAssistLinkSchema,
   aiAssistantSchema,
   aiForecastComputeSchema,
@@ -48,6 +52,7 @@ import {
   lessonSuggestionStatusSchema,
   monteCarloRunSchema,
   optimizationStoreSchema,
+  plcChangeAssessSchema,
   pmoFeaturesSettingsPutSchema,
   portalGrantSchema,
   programmeCreateSchema,
@@ -167,6 +172,51 @@ export class PmoFeaturesService {
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT admin_save_pmo_features_settings(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int) AS j`,
     );
+  }
+
+  /** GET /pmo-features/plc-change/settings: the stored PLC-072/073 settings (read-only). */
+  async plcChangeSettings(auth: AuthContext) {
+    const doc = await this.settings(auth);
+    const stored = (doc.change_control ?? {}) as Record<string, unknown>;
+    return { items: ["PLC-072", "PLC-073"], settings: plcChangeSettingsFromStored(stored) };
+  }
+
+  /**
+   * POST /pmo-features/plc-change/assess (PLC-072/073): compute-only.
+   * The stored settings alone gate it (the body cannot supply or widen
+   * them); nothing is written, no baseline is created here, and a
+   * disabled block or the kill switch refuses closed.
+   */
+  async assessPlcChange(auth: AuthContext, raw: unknown) {
+    const b = parse(plcChangeAssessSchema, raw);
+    const doc = await this.settings(auth);
+    const stored = (doc.change_control ?? {}) as Record<string, unknown>;
+    try {
+      return assessPlcChangeFeasibility(plcChangeSettingsFromStored(stored), {
+        change: {
+          id: b.change.id, projectId: b.change.project_id, title: b.change.title,
+          reason: b.change.reason, requestedBy: b.change.requested_by,
+          impacts: b.change.impacts,
+        },
+        approved: b.approved, approverId: b.approver_id,
+        currentBaselineVersion: b.current_baseline_version,
+        previousBaselineRetained: b.previous_baseline_retained,
+        writesOverPreviousBaseline: b.writes_over_previous_baseline,
+        gateMandatory: b.gate_mandatory,
+        review: b.review
+          ? {
+              gateKey: b.review.gate_key, gateMandatory: b.review.gate_mandatory,
+              verdict: b.review.verdict, updatedRationale: b.review.updated_rationale,
+              initialRationale: b.review.initial_rationale, reviewedBy: b.review.reviewed_by,
+              evidenceRefs: b.review.evidence_refs,
+            }
+          : null,
+      });
+    } catch (e) {
+      throw problems.validation([
+        { path: "/plc-change", code: "invalid", message: e instanceof Error ? e.message : String(e) },
+      ]);
+    }
   }
 
   /** GET /pmo-features/programmes */

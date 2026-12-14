@@ -32,6 +32,8 @@ const BOOLS: { section: string; field: string; key: string }[] = [
   { section: "dependencies", field: "board_enabled", key: "toggle_dependencies_board_enabled" },
   { section: "change_control", field: "require_ccb_decision", key: "toggle_change_control_require_ccb_decision" },
   { section: "change_control", field: "enforcement_enabled", key: "toggle_change_control_enforcement_enabled" },
+  { section: "change_control", field: "plc_change_enabled", key: "toggle_change_control_plc_change_enabled" },
+  { section: "change_control", field: "plc_kill_switch", key: "toggle_change_control_plc_kill_switch" },
   { section: "monte_carlo", field: "enabled", key: "toggle_monte_carlo_enabled" },
   { section: "optimization", field: "enabled", key: "toggle_optimization_enabled" },
   { section: "capacity", field: "heatmap_enabled", key: "toggle_capacity_heatmap_enabled" },

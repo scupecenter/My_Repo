@@ -1,9 +1,19 @@
 # PLC change and feasibility rules (carrier #3915)
 
-Status: item-specific rule slice landed in this carrier; SQL-door
-enforcement, API surface and web/mobile surfaces follow in the same
-carrier in waves. No new PR, no closure, no force, no migration in
-this slice. No completion claim: the 140 PLC items and 72 acceptance
+Status: stored-settings wiring landed in this carrier (2026-12-14):
+the plc_* keys of the change_control section of the pmo-features
+settings document (migration 9690 expanded in place, mirror
+byte-identical, no new migration number, table or permission key),
+off by default with a kill switch; the eight locked guards cannot be
+stored false (the SQL writer refuses). GET
+/pmo-features/plc-change/settings reads the stored settings and POST
+/pmo-features/plc-change/assess is compute-only from the stored
+settings alone (the body cannot supply or widen them), writes
+nothing and creates no baseline; a disabled block or the kill switch
+refuses closed. Settings toggles in Arabic and English, mocks and
+OpenAPI included. Live change/baseline writing, mobile surface,
+checking, exact-head audit and merging remain owed. No new PR, no
+closure, no force. No completion claim: the 140 PLC items and 72 acceptance
 tests are reconciled item by item in the Master PLC tab, and
 operational acceptance stays 0/72 until full green CI and exact-head
 audit PASS on a merged carrier.

@@ -1665,6 +1665,8 @@
     "toggle_dependencies_board_enabled": "Dependencies board",
     "toggle_change_control_require_ccb_decision": "Require a CCB decision",
     "toggle_change_control_enforcement_enabled": "Change enforcement",
+    "toggle_change_control_plc_change_enabled": "PLC change/feasibility assessment (PLC-072/073)",
+    "toggle_change_control_plc_kill_switch": "PLC change/feasibility kill switch",
     "toggle_monte_carlo_enabled": "Monte Carlo",
     "toggle_optimization_enabled": "Optimization",
     "toggle_capacity_heatmap_enabled": "Capacity heatmap",

@@ -10,8 +10,10 @@
  * baseline writer is introduced here.
  *
  * Pure module: it decides and builds records, it writes nothing. The
- * SQL doors in this carrier enforce the same rules again server-side
- * in the following waves; no migration is added here. AI/Ask is
+ * stored plc_* settings inside the pmo-features settings document
+ * (migration 9690, expanded in place) gate the compute-only assess
+ * door; the SQL writer refuses to relax the locked guards below.
+ * AI/Ask is
  * proposal + diff + draft only; no write outside the system in the
  * first release. No completion claim.
  */
@@ -119,5 +121,111 @@ export function assertPlcMandatoryGateFeasibility(input: {
   return {
     verdict: input.review.verdict,
     gateMayProceed: input.review.verdict !== 'stop',
+  };
+}
+
+/* Stored settings (PLC-072/073): the plc_* keys of the change_control
+ * section of the pmo-features settings document. Off by default; the
+ * locked guards are true by default and the SQL writer refuses to
+ * store them false, so a saved document can never relax them. */
+export interface PlcChangeSettings {
+  plc_change_enabled: boolean;
+  plc_kill_switch: boolean;
+  plc_require_all_impacts: boolean;
+  plc_new_baseline_on_approval: boolean;
+  plc_retain_previous_baseline: boolean;
+  plc_requester_cannot_approve: boolean;
+  plc_mandatory_gate_feasibility: boolean;
+  plc_feasibility_evidence_required: boolean;
+  plc_updated_rationale_required: boolean;
+  plc_stop_blocks_gate: boolean;
+}
+export const PLC_CHANGE_SETTINGS_DEFAULTS: PlcChangeSettings = {
+  plc_change_enabled: false,
+  plc_kill_switch: false,
+  plc_require_all_impacts: true,
+  plc_new_baseline_on_approval: true,
+  plc_retain_previous_baseline: true,
+  plc_requester_cannot_approve: true,
+  plc_mandatory_gate_feasibility: true,
+  plc_feasibility_evidence_required: true,
+  plc_updated_rationale_required: true,
+  plc_stop_blocks_gate: true,
+};
+export const PLC_CHANGE_LOCKED_KEYS = [
+  'plc_require_all_impacts', 'plc_new_baseline_on_approval',
+  'plc_retain_previous_baseline', 'plc_requester_cannot_approve',
+  'plc_mandatory_gate_feasibility', 'plc_feasibility_evidence_required',
+  'plc_updated_rationale_required', 'plc_stop_blocks_gate',
+] as const;
+
+/** Merge a stored change_control section over the defaults; a locked
+ * guard stored false is treated as still locked (fail closed). */
+export function plcChangeSettingsFromStored(
+  stored: Partial<Record<keyof PlcChangeSettings, unknown>> | null | undefined,
+): PlcChangeSettings {
+  const out = { ...PLC_CHANGE_SETTINGS_DEFAULTS };
+  if (stored) {
+    if (typeof stored.plc_change_enabled === 'boolean') out.plc_change_enabled = stored.plc_change_enabled;
+    if (typeof stored.plc_kill_switch === 'boolean') out.plc_kill_switch = stored.plc_kill_switch;
+  }
+  return out;
+}
+
+export interface PlcChangeAssessInput {
+  change: PlcChangeRequest;
+  approved: boolean;
+  approverId: string;
+  currentBaselineVersion: number;
+  previousBaselineRetained: boolean;
+  writesOverPreviousBaseline: boolean;
+  gateMandatory: boolean;
+  review: PlcGateFeasibilityReview | null;
+}
+
+/** Compute-only assessment from the stored settings only: the caller
+ * cannot supply or widen the settings, nothing is written, and a
+ * disabled block or the kill switch refuses closed. */
+export function assessPlcChangeFeasibility(
+  settings: PlcChangeSettings,
+  input: PlcChangeAssessInput,
+): {
+  items: string[];
+  changeAssessed: boolean;
+  newBaselineVersion: number | null;
+  previousBaselineVersion: number;
+  feasibilityVerdict: PlcFeasibilityVerdict | null;
+  gateMayProceed: boolean;
+  writes: false;
+} {
+  if (!settings.plc_change_enabled || settings.plc_kill_switch) {
+    fail('PLC change/feasibility assessment is disabled in the stored settings (PLC-072/073)');
+  }
+  for (const key of PLC_CHANGE_LOCKED_KEYS) {
+    if (!settings[key]) fail(`stored setting ${key} is locked and cannot be relaxed (PLC-072/073)`);
+  }
+  assertPlcChangeRequest(input.change);
+  let newBaselineVersion: number | null = null;
+  if (input.approved) {
+    newBaselineVersion = approvePlcChange({
+      change: input.change, approved: true, approverId: input.approverId,
+      currentBaselineVersion: input.currentBaselineVersion,
+      previousBaselineRetained: input.previousBaselineRetained,
+      writesOverPreviousBaseline: input.writesOverPreviousBaseline,
+    }).newBaselineVersion;
+  } else if (input.writesOverPreviousBaseline) {
+    fail('nothing writes over the previous baseline (PLC-072)');
+  }
+  const gate = assertPlcMandatoryGateFeasibility({
+    gateMandatory: input.gateMandatory, review: input.review,
+  });
+  return {
+    items: ['PLC-072', 'PLC-073'],
+    changeAssessed: true,
+    newBaselineVersion,
+    previousBaselineVersion: input.currentBaselineVersion,
+    feasibilityVerdict: gate.verdict,
+    gateMayProceed: gate.gateMayProceed,
+    writes: false,
   };
 }

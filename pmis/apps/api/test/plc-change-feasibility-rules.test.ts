@@ -2,6 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   PLC_CHANGE_IMPACT_DIMENSIONS,
+  PLC_CHANGE_SETTINGS_DEFAULTS,
+  assessPlcChangeFeasibility,
+  plcChangeSettingsFromStored,
   approvePlcChange,
   assertPlcChangeRequest,
   assertPlcGateFeasibilityReview,
@@ -55,5 +58,39 @@ describe('plc change and feasibility', () => {
     expect(assertPlcMandatoryGateFeasibility({
       gateMandatory: true, review: { ...review, verdict: 'stop' },
     })).toEqual({ verdict: 'stop', gateMayProceed: false });
+  });
+  it('PLC-072/073 stored-settings assess is compute-only and refuses closed', () => {
+    const input = {
+      change, approved: true, approverId: 'board', currentBaselineVersion: 3,
+      previousBaselineRetained: true, writesOverPreviousBaseline: false,
+      gateMandatory: true,
+      review: {
+        gateKey: 'planning_gate', gateMandatory: true, verdict: 'continue' as const,
+        updatedRationale: 'demand confirmed at planning gate',
+        initialRationale: 'initial demand estimate',
+        reviewedBy: 'pmo', evidenceRefs: ['feasibility-v2'],
+      },
+    };
+    // Off by default and kill switch both refuse closed.
+    expect(() => assessPlcChangeFeasibility(PLC_CHANGE_SETTINGS_DEFAULTS, input))
+      .toThrow(/disabled in the stored settings/);
+    const on = plcChangeSettingsFromStored({ plc_change_enabled: true, plc_kill_switch: true });
+    expect(() => assessPlcChangeFeasibility(on, input)).toThrow(/disabled/);
+    // A locked guard stored false is never honoured.
+    const stored = plcChangeSettingsFromStored({
+      plc_change_enabled: true, plc_require_all_impacts: false,
+    });
+    expect(stored.plc_require_all_impacts).toBe(true);
+    expect(assessPlcChangeFeasibility(
+      plcChangeSettingsFromStored({ plc_change_enabled: true }), input,
+    )).toEqual({
+      items: ['PLC-072', 'PLC-073'], changeAssessed: true,
+      newBaselineVersion: 4, previousBaselineVersion: 3,
+      feasibilityVerdict: 'continue', gateMayProceed: true, writes: false,
+    });
+    expect(() => assessPlcChangeFeasibility(
+      plcChangeSettingsFromStored({ plc_change_enabled: true }),
+      { ...input, review: null },
+    )).toThrow(/every mandatory gate/);
   });
 });

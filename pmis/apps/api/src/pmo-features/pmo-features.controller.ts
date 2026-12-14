@@ -163,6 +163,16 @@ export class PmoFeaturesController {
     return this.svc.refreezeBaseline(auth, body);
   }
 
+  @Get("plc-change/settings")
+  async plcChangeSettings(@Auth() auth: AuthContext) {
+    return this.svc.plcChangeSettings(auth);
+  }
+
+  @Post("plc-change/assess")
+  async assessPlcChange(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assessPlcChange(auth, body);
+  }
+
   @Get("change-log")
   async changeLog(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
     return this.svc.changeLog(auth, portfolio);

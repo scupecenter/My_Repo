@@ -1327,6 +1327,32 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/plc-change/settings:
+    get:
+      summary: Stored PLC-072/073 change/feasibility settings (read-only)
+      operationId: getPlcChangeSettings
+      responses:
+        '200':
+          description: Stored settings with locked guards
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+  /pmo-features/plc-change/assess:
+    post:
+      summary: Compute-only PLC-072/073 change/feasibility assessment from stored settings; writes nothing
+      operationId: assessPlcChange
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PlcChangeAssessInput'}
+      responses:
+        '200':
+          description: Assessment verdict (no write, no baseline created here)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlcChangeAssessResult'}
+        '422': {description: Disabled in stored settings, locked guard, or rule refusal}
   /pmo-features/changes:
     get:
       tags: [pmo]
@@ -40416,6 +40442,66 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    PlcChangeAssessInput:
+      type: object
+      additionalProperties: false
+      required: [change, approved, approver_id, current_baseline_version, previous_baseline_retained, writes_over_previous_baseline, gate_mandatory, review]
+      properties:
+        change:
+          type: object
+          additionalProperties: false
+          required: [id, project_id, title, reason, requested_by, impacts]
+          properties:
+            id: {type: string, minLength: 1, maxLength: 100}
+            project_id: {type: string, minLength: 1, maxLength: 100}
+            title: {type: string, minLength: 1, maxLength: 300}
+            reason: {type: string, minLength: 1, maxLength: 2000}
+            requested_by: {type: string, minLength: 1, maxLength: 100}
+            impacts:
+              type: object
+              additionalProperties: false
+              required: [feasibility, scope, time, cost, quality, risk, gates, milestones, wbs, sequence, contracts]
+              properties:
+                feasibility: {type: string, minLength: 1}
+                scope: {type: string, minLength: 1}
+                time: {type: string, minLength: 1}
+                cost: {type: string, minLength: 1}
+                quality: {type: string, minLength: 1}
+                risk: {type: string, minLength: 1}
+                gates: {type: string, minLength: 1}
+                milestones: {type: string, minLength: 1}
+                wbs: {type: string, minLength: 1}
+                sequence: {type: string, minLength: 1}
+                contracts: {type: string, minLength: 1}
+        approved: {type: boolean}
+        approver_id: {type: string, minLength: 1, maxLength: 100}
+        current_baseline_version: {type: integer, minimum: 1}
+        previous_baseline_retained: {type: boolean}
+        writes_over_previous_baseline: {type: boolean}
+        gate_mandatory: {type: boolean}
+        review:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [gate_key, gate_mandatory, verdict, updated_rationale, initial_rationale, reviewed_by, evidence_refs]
+          properties:
+            gate_key: {type: string, minLength: 1, maxLength: 100}
+            gate_mandatory: {type: boolean}
+            verdict: {type: string, enum: [continue, modify, stop]}
+            updated_rationale: {type: string, minLength: 1, maxLength: 4000}
+            initial_rationale: {type: string, minLength: 1, maxLength: 4000}
+            reviewed_by: {type: string, minLength: 1, maxLength: 100}
+            evidence_refs: {type: array, items: {type: string, minLength: 1}, maxItems: 50}
+    PlcChangeAssessResult:
+      type: object
+      required: [items, changeAssessed, newBaselineVersion, previousBaselineVersion, feasibilityVerdict, gateMayProceed, writes]
+      properties:
+        items: {type: array, items: {type: string}}
+        changeAssessed: {type: boolean}
+        newBaselineVersion: {type: [integer, 'null']}
+        previousBaselineVersion: {type: integer}
+        feasibilityVerdict: {type: [string, 'null'], enum: [continue, modify, stop, null]}
+        gateMayProceed: {type: boolean}
+        writes: {type: boolean, enum: [false]}
     PmoFeaturesSettings:
       type: object
       required: [version, programmes, dependencies, change_control, monte_carlo, optimization, capacity, ai, stakeholders, audit, roadmap, lessons, benefits, comments, documents, portal, updated_at, updated_by]
@@ -40436,10 +40522,20 @@ components:
             board_enabled: {type: boolean}
         change_control:
           type: object
-          required: [require_ccb_decision, enforcement_enabled]
+          required: [require_ccb_decision, enforcement_enabled, plc_change_enabled, plc_kill_switch, plc_require_all_impacts, plc_new_baseline_on_approval, plc_retain_previous_baseline, plc_requester_cannot_approve, plc_mandatory_gate_feasibility, plc_feasibility_evidence_required, plc_updated_rationale_required, plc_stop_blocks_gate]
           properties:
             require_ccb_decision: {type: boolean}
             enforcement_enabled: {type: boolean}
+            plc_change_enabled: {type: boolean, description: 'PLC-072/073 change/feasibility assess switch. OFF by default.'}
+            plc_kill_switch: {type: boolean}
+            plc_require_all_impacts: {type: boolean, description: 'Locked guard (PLC-072); storing false is refused.'}
+            plc_new_baseline_on_approval: {type: boolean, description: 'Locked guard (PLC-072).'}
+            plc_retain_previous_baseline: {type: boolean, description: 'Locked guard (PLC-072).'}
+            plc_requester_cannot_approve: {type: boolean, description: 'Locked guard (PLC-072).'}
+            plc_mandatory_gate_feasibility: {type: boolean, description: 'Locked guard (PLC-073).'}
+            plc_feasibility_evidence_required: {type: boolean, description: 'Locked guard (PLC-073).'}
+            plc_updated_rationale_required: {type: boolean, description: 'Locked guard (PLC-073).'}
+            plc_stop_blocks_gate: {type: boolean, description: 'Locked guard (PLC-073).'}
         monte_carlo:
           type: object
           required: [enabled, iterations, confidence_pct]
