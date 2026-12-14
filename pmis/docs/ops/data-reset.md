@@ -481,6 +481,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_metric_inputs | KEEP | PMO metric inputs (9645): dictionary configuration, kept with pmo_metric_definitions. |
 | pmo_metric_values | DELETE | PMO computed metric values (9645): snapshots, removed with the sites part. |
 | pmo_benefit_goal_links | DELETE | PMO benefit-to-goal links (9646): operational records. |
+| pmo_workforce_plan | DELETE | PMO workforce plan rows by skill and period (11621): operational records. |
+| pmo_reprioritization_decision | DELETE | PMO dynamic reprioritization decisions (11621): operational records. |
 | pmo_stage_gate_definitions | KEEP | PMO stage gate definitions (9795): governance configuration. |
 | pmo_stage_gate_decisions | KEEP | PMO stage gate decisions (9795): decision audit trail. |
 | pmo_maturity_levels | KEEP | PMO maturity ladder levels (9795): configuration. |
@@ -684,6 +686,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | report_alert_pending | The report alert pending clock (migration 0900): when a condition first held, per rule and target; deleted with the sites part. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |
+| pmo_allocations | Dated allocations (migration 9669); they follow their site. |
+| pmo_allocation_simulations | Saved allocation simulations (migration 9669); they follow their region. |
+| pmo_allocation_simulation_items | The proposals of a saved allocation simulation (migration 9669); they follow their simulation. |
+| pmo_qualification_exemptions | Approved qualification waivers (migration 9669); they follow their person. |
 | change_requests | Change Control. |
 | rf_design_records | RF & Design register. |
 | acquisition_candidates | Acquisition register. |
