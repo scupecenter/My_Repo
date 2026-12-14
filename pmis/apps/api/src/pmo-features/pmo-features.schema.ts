@@ -587,3 +587,48 @@ export const plcChangeAssessSchema = z
       .nullable(),
   })
   .strict();
+
+// --- Initiation stakeholder/configuration context assess (compute-only) ---
+const initiationText = z.string().trim().min(1).max(200);
+const initiationList = z.array(z.string().trim().min(1).max(200)).max(100);
+export const initiationContextAssessSchema = z
+  .object({
+    stakeholders: z.array(z.object({
+      id: initiationText, project_code: initiationText, phase_code: initiationText,
+      name: initiationText, role: initiationText,
+      influence: z.number().int().min(1).max(5), interest: z.number().int().min(1).max(5),
+      owner_id: initiationText,
+      channel: z.enum(["in-app", "email", "sms", "whatsapp"]),
+      cadence: initiationText, decision_rights: initiationList,
+    }).strict()).max(200),
+    communications: z.array(z.object({
+      id: initiationText, project_code: initiationText,
+      stakeholder_ids: initiationList, subject: initiationText,
+      channel: z.enum(["in-app", "email", "sms", "whatsapp"]),
+      state: z.enum(["planned", "released"]),
+      released_by: initiationText.optional(),
+    }).strict()).max(200),
+    configuration_items: z.array(z.object({
+      id: initiationText, project_code: initiationText, name: initiationText,
+      kind: initiationText, version: z.number().int().min(1),
+      state: z.enum(["draft", "approved", "superseded"]),
+      owner_id: initiationText, baseline_version: z.number().int().min(1),
+      relations: initiationList, approved_by: initiationText.optional(),
+    }).strict()).max(500),
+    change: z.object({
+      id: initiationText, project_code: initiationText, title: initiationText,
+      justification: z.string().trim().min(1).max(2000),
+      scope_in: initiationList, scope_out: initiationList,
+      impacts: z.object({
+        feasibility: plcImpactText, scope: plcImpactText, time: plcImpactText,
+        cost: plcImpactText, quality: plcImpactText, risk: plcImpactText,
+        gates: plcImpactText, milestones: plcImpactText, wbs: plcImpactText,
+        sequence: plcImpactText, contracts: plcImpactText,
+      }).strict(),
+      configuration_item_ids: initiationList,
+      notify_stakeholder_ids: initiationList,
+      requested_by: initiationText,
+      current_baseline_version: z.number().int().min(1),
+    }).strict().nullable(),
+  })
+  .strict();
