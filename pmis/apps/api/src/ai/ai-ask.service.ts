@@ -281,6 +281,8 @@ export class AiAskService {
 
   /** Deletes the caller's own session (no reason; personal working data). */
   async deleteSession(id: string): Promise<void> {
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT ai_ask_session_delete(${id}::uuid)`);
+    // $executeRaw, not $queryRaw: the door returns void, which Prisma cannot deserialize as a column
+    // (the delete itself succeeded and the answer was a 500; ai_call_finish uses the same pattern).
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_ask_session_delete(${id}::uuid)`);
   }
 }

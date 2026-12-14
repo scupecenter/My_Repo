@@ -30,7 +30,9 @@ const configBody = z.object({
   providers: z.object({ local: providerBody, external: providerBody }).strict(),
   external_allowed: z.boolean(),
   fallback: z.boolean(),
-  features: z.record(z.enum(FEATURES), z.boolean()),
+  // Partial on the wire: a stored config or client that predates a switch (ask, ask_memory) omits it;
+  // set() preserves the stored switch instead of refusing the save or switching the feature off.
+  features: z.partialRecord(z.enum(FEATURES), z.boolean()),
   per_user_daily: z.number().int().min(1).max(1000),
   global_daily: z.number().int().min(1).max(100000),
   keep_text: z.boolean(),
@@ -55,6 +57,9 @@ const putBody = configBody.extend({
   usage: z.unknown().optional(), enabled: z.unknown().optional(), has_key: z.unknown().optional(),
   version: z.unknown().optional(), can_edit: z.unknown().optional(),
   updated_at: z.unknown().optional(), updated_by: z.unknown().optional(),
+  // Sections owned by other carriers (write, ask, governance) may ride along in a round-tripped state
+  // document; they are stripped here and the config door preserves the stored blocks untouched.
+  write: z.unknown().optional(), ask: z.unknown().optional(), governance: z.unknown().optional(),
 }).strict();
 const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
 
@@ -92,8 +97,8 @@ export class AiService {
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<AiState> {
     const parsed = parse(putBody, raw);
     const { reason, ...rest } = parsed;
-    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined };
-    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by'] as const) delete body[k];
+    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, write: undefined, ask: undefined, governance: undefined };
+    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by', 'write', 'ask', 'governance'] as const) delete body[k];
     await this.access.requireAdmin("ai", "edit");
     for (const kind of ["local", "external"] as const) {
       const p = body.providers[kind];
@@ -103,7 +108,14 @@ export class AiService {
     }
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.one(Prisma.sql`SELECT admin_set_ai_config(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+    // No-wipe save: a switch or the memory section the client omitted keeps its stored value; only an
+    // explicit value in this save changes it (the door still refuses ask_memory without ask).
+    const cur = await this.one<{ features?: Record<string, boolean>; memory?: Record<string, unknown> }>(Prisma.sql`SELECT ai_cfg() AS r`);
+    const features = Object.fromEntries(FEATURES.map((f) => [f, body.features[f] ?? cur.features?.[f] ?? false]));
+    const full: Record<string, unknown> = { ...body, features };
+    const memory = body.memory ?? cur.memory;
+    if (memory) full.memory = memory; else delete full.memory;
+    return this.one(Prisma.sql`SELECT admin_set_ai_config(${JSON.stringify(full)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
   async setKey(auth: AuthContext, raw: unknown): Promise<AiState> {
