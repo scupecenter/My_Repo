@@ -34,6 +34,7 @@ const EXCLUDED: Record<string, string> = {
   'pages/settings/EntityKindsSettings.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
   'pages/settings/LinkTypesSettings.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
   'pages/settings/FileSourcesSettings.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
+  'pages/KnowledgeBase.tsx': 'the edit flag opens the article editor, a FormDialog, which guards its own typed input',
   'pages/settings/RecycleBin.tsx': 'row selector for a FormDialog',
   'components/VoiceNotes.tsx': 'a recording is a take the person keeps or discards with its own buttons, and the transcript is an inline field with its own Save and Cancel',
   'pages/settings/FinanceReadersPanel.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
