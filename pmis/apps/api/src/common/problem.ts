@@ -9,13 +9,14 @@ export type ErrorCode =
   | 'account_locked' | 'invalid_credentials' | 'invalid_code' | 'invalid_enrol_code' | 'enrol_code_expired' | 'password_change_required' | 'weak_password' | 'internal_error'
   | 'mandatory_slots_missing' | 'mandatory_fields_missing' | 'open_snags' | 'empty_cell' | 'insufficient_stock' | 'item_in_use' | 'template_rejected'
   | 'file_too_large' | 'file_rejected' | 'malware_scan_unavailable' | 'export_expired' | 'team_scope_mismatch' | 'two_factor_enforced'
+  | 'legal_hold' | 'restricted_document'
   | 'scope_scenario_conflict' | 'override_not_revertible' | 'week_locked' | 'timer_running' | 'timer_not_running'
   | 'scope_scenario_conflict' | 'override_not_revertible' | 'unknown_module'
   | 'gone' | 'conflict'
   | 'too_many_rows' | 'integrity_too_large' | 'mail_not_configured'
   | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'procurement_pending' | 'permit_missing'
   | 'list_not_configured' | 'confirmation_mismatch'
-  | 'email_not_verified'
+  | 'email_not_verified' | 'email_in_disabled' | 'email_in_unauthorized' | 'email_in_sender_blocked' | 'email_in_auth_failed'
   | 'batch_processing' | 'vehicle_already_reserved' | 'upload_processing'
   | 'column_in_use' | 'input_already_mapped' | 'field_already_mapped'
   | 'system_field' | 'conversion_blocked' | 'conversion_unconfirmed' | 'section_not_empty'
@@ -29,7 +30,8 @@ export type ErrorCode =
   // 0371 (0.15.266): the archive before a project data reset
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
   // 2200 (0.15.75): the Mail section switch
-  | 'mail_off';
+  | 'mail_off'
+  | 'ask_model_unavailable';
 
 export interface FieldError {
   path: string;
@@ -91,12 +93,18 @@ const TITLES: Record<string, string> = {
   file_too_large: 'The file is too large',
   file_rejected: 'The file is not accepted',
   export_expired: 'The export has expired',
+  legal_hold: 'Under a legal hold',
+  restricted_document: 'Restricted document',
   team_scope_mismatch: 'The team does not match the order scope',
   two_factor_enforced: 'Two-factor is enforced by an administrator',
   field_read_only: 'This field is managed by an administrator',
   too_many_rows: 'Too many rows for one file',
   integrity_too_large: 'The check is too large for one request',
   mail_not_configured: 'Mail is not configured',
+  email_in_disabled: 'Inbound mail is disabled',
+  email_in_unauthorized: 'Inbound mail not authorized',
+  email_in_sender_blocked: 'Sender not allowed',
+  email_in_auth_failed: 'Sender authentication failed',
   email_not_verified: 'The new email address is not confirmed',
   batch_processing: 'The batch is being processed',
   upload_processing: 'The file is being checked',

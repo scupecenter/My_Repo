@@ -1,0 +1,336 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
+import { z } from 'zod';
+import { AccessService } from '../access/access.service';
+import { parseIfMatch } from '../common/etag';
+import { ProblemException, problems } from '../common/problem';
+import { parse } from '../common/zod';
+import { DbService, type Tx } from '../db/db.service';
+import { MODULES } from '../permissions/catalogue';
+import { customModuleDefs } from '../permissions/custom-modules';
+import { FilterCatalogService } from '../views/filter-catalog.service';
+import {
+  analyzeWorkflowRuns,
+  safeReplayPlan,
+  workflowInstanceTrace,
+  type SafeReplayPlan,
+  type WorkflowInstanceTrace,
+  type WorkflowObservabilityReport,
+  type WorkflowObservabilitySettings,
+  type WorkflowRunRecord,
+} from './workflow-observability';
+import {
+  knowledgeGovernanceQueue,
+  type KnowledgeGovernanceItem,
+  type KnowledgeGovernanceSettings,
+  type KnowledgeItemFacts,
+} from './knowledge-governance';
+
+/**
+ * I-1 automation builder, stage 1 (migration 4297, contract 0.15.4297, spec I-1 #3070): one rule = trigger + conditions + actions. The database owns
+ * the rules, the closed trigger/action checks, the fire journal and the actions; this service shapes the calls, validates the conditions tree
+ * against the register whitelist (FilterCatalogService, the saved-views grammar) and drives the daily run. This is the one orchestration
+ * registry: PMO/engine/record events enter through automation_emit_event, scheduled/state/date/idle/weekly triggers through the daily
+ * pending scan, and actions notify/escalate/email/webhook/assign/transition/create/fill/comment/link_proposal/pm_draft execute under
+ * the automation.orchestration settings (all OFF by default). A rule never writes an approved record in place. Rules start OFF.
+ */
+
+const reason = z.string().trim().min(3).max(1000);
+
+const ruleSchema = z.object({
+  code: z.string().min(2).max(61),
+  name_en: z.string().max(200),
+  name_ar: z.string().max(200),
+  trigger: z.record(z.string(), z.unknown()),
+  conditions: z.record(z.string(), z.unknown()).nullish(),
+  actions: z.array(z.record(z.string(), z.unknown())).min(1).max(10),
+  enabled: z.boolean().optional(),
+}).strict();
+
+const bodySchema = z.intersection(ruleSchema, z.object({ reason }));
+
+interface AutomationFlow {
+  id: string; code: string; name_en: string; name_ar: string;
+  trigger: Record<string, unknown>; conditions: Record<string, unknown> | null; actions: Record<string, unknown>[];
+  enabled: boolean; version: number; created_at: string; updated_at: string;
+}
+
+interface PendingRow {
+  rule_id: string; code: string; trigger: Record<string, unknown>; conditions: Record<string, unknown> | null;
+  actions: Record<string, unknown>[]; period_key: string; target: string; target_kind: string;
+}
+
+@Injectable()
+export class AutomationFlowsService {
+  constructor(
+    private readonly db: DbService,
+    private readonly access: AccessService,
+    private readonly filters: FilterCatalogService,
+  ) {}
+
+  private async requireAdmin(): Promise<void> {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin manages the automation rules.' });
+  }
+
+  /** GET /settings/automation-flows: the rules, the alert rules of the two reused kinds and the link triggers (read through), plus the form catalogues. */
+  async get() {
+    await this.requireAdmin();
+    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[]; alert_rules: unknown[]; link_triggers: unknown; orchestration: Record<string, unknown>; governance: Record<string, unknown> } }[]>(Prisma.sql`SELECT automation_flows_json() || jsonb_build_object('governance', governance_automation_settings_json()) AS j`))[0]!.j;
+    const registers = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
+      SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active ORDER BY sort_order`);
+    const date_fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
+      SELECT f.register_key, f.code, f.label_en, f.label_ar FROM register_fields f JOIN register_definitions d ON d.register_key = f.register_key
+       WHERE d.is_active AND f.field_type = 'date' ORDER BY d.sort_order, f.sort_order`);
+    const groups = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`SELECT id::text AS id, name FROM groups WHERE is_active ORDER BY name`);
+    const roles = await this.db.tx.$queryRaw<{ code: string; name_en: string }[]>(Prisma.sql`SELECT code, name_en FROM roles WHERE is_active ORDER BY code`);
+    const schedules = (await this.db.tx.$queryRaw<{ j: { schedules: unknown[] } }[]>(Prisma.sql`SELECT pm_schedules_json() AS j`))[0]!.j.schedules;
+    const users = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`
+      SELECT id::text AS id, coalesce(email, id::text) AS name
+      FROM users WHERE status = 'active' AND deleted_at IS NULL AND NOT is_break_glass ORDER BY name LIMIT 500`);
+    const fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
+      SELECT f.register_key, f.code, f.label_en, f.label_ar FROM register_fields f JOIN register_definitions d ON d.register_key = f.register_key
+       WHERE d.is_active AND f.is_active AND NOT f.derived ORDER BY d.sort_order, f.sort_order`);
+    return {
+      ...data,
+      catalogue: {
+        triggers: [
+          { kind: 'state_changed', params: ['register_key', 'to'] },
+          { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] },
+          { kind: 'record_idle', params: ['register_key', 'state', 'days'] },
+          { kind: 'weekly_status_missing', params: [] },
+          { kind: 'pmo_event', params: ['event'] },
+          { kind: 'engine_event', params: ['source', 'event'] },
+          { kind: 'record_event', params: ['register_key', 'event', 'field'] },
+          { kind: 'scheduled', params: ['every_hours'] },
+          { kind: 'settings_changed', params: ['setting_key', 'key_prefix'] },
+        ],
+        pmo_events: ['gate_decided', 'demand_accepted'],
+        record_events: ['created', 'updated', 'field_changed'],
+        states: ['submitted', 'in_review', 'approved', 'returned'],
+        record_states: ['entry', 'in_review', 'in_approval', 'approved'],
+        audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'explicit'],
+        action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft'],
+        engine_sources: ['pmo', 'approval', 'task', 'register', 'finance', 'integration', 'notification', 'report', 'document', 'calendar', 'settings'],
+        registers,
+        date_fields,
+        fields,
+        users,
+        groups,
+        roles,
+        schedules,
+        modules: [...MODULES, ...(await customModuleDefs(this.db, true))].map((m) => ({ key: m.key, name_en: m.name_en })),
+      },
+    };
+  }
+
+  /** The conditions tree, validated against the register whitelist of the trigger (the database checks only its shape). */
+  private async validateConditions(rule: z.infer<typeof ruleSchema>): Promise<void> {
+    const trigger = rule.trigger as Record<string, unknown>;
+    if (rule.conditions === undefined || rule.conditions === null) return;
+    const registerKey = trigger.register_key;
+    if (typeof registerKey !== 'string' || !registerKey) {
+      throw problems.validation([{ path: '/conditions', code: 'invalid', message: 'Conditions need a register trigger.' }]);
+    }
+    await this.filters.validate(`register-${registerKey}`, rule.conditions, '/conditions');
+  }
+
+  /** PUT /settings/automation-flows/orchestration-settings: master + per-action + event-intake switches (all OFF by default, reason, audited). */
+  async setOrchestration(raw: unknown) {
+    await this.requireAdmin();
+    const schema = z.object({
+      enabled: z.boolean(), assign: z.boolean(), transition: z.boolean(), create: z.boolean(), fill: z.boolean(),
+      comment: z.boolean(), escalate: z.boolean(), email: z.boolean(), webhook: z.boolean(), event_intake: z.boolean(),
+      outbox: z.boolean().default(false),
+      outbox_max_attempts: z.number().int().min(1).max(20).default(5),
+      outbox_retry_minutes: z.number().int().min(1).max(1440).default(15),
+      outbox_batch: z.number().int().min(1).max(500).default(100),
+      reason,
+    }).strict();
+    const b = parse(schema, raw);
+    const { reason: r, ...cfg } = b;
+    const out = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_set_automation_orchestration_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text) AS j`);
+    return out[0]!.j;
+  }
+
+  /** PUT /settings/automation-flows/governance-settings: five governance automations, complete settings, all OFF by default. */
+  async setGovernance(raw: unknown) {
+    await this.requireAdmin();
+    const strings = z.array(z.string().trim().min(1).max(100)).max(200);
+    const base = { enabled: z.boolean(), max_per_run: z.number().int().min(1).max(1000) };
+    const schema = z.object({
+      enabled: z.boolean(), notify_admins: z.boolean(), max_actions_per_run: z.number().int().min(1).max(1000),
+      approval: z.object({ ...base, escalate_after_days: z.number().int().min(0).max(365), auto_approve_after_days: z.number().int().min(0).max(365),
+        allow_final: z.boolean(), registers: strings, max_level: z.number().int().min(1).max(9), exclude_returned: z.boolean(), notify_ball_holder: z.boolean() }).strict(),
+      duplicate: z.object({ ...base, min_confidence: z.number().int().min(50).max(100), party_types: strings }).strict(),
+      data_quality: z.object({ ...base, registers: strings, states: z.array(z.enum(['entry', 'in_review'])).max(2),
+        trim: z.boolean(), collapse_spaces: z.boolean(), empty_to_null: z.boolean(), lower_email: z.boolean() }).strict(),
+      quarantine: z.object({ ...base, min_age_hours: z.number().int().min(0).max(8760), profiles: strings, allow_skipped: z.boolean() }).strict(),
+      permission: z.object({ ...base, renew_within_days: z.number().int().min(0).max(365), extend_days: z.number().int().min(1).max(365),
+        max_renewals: z.number().int().min(0).max(99), include_assignments: z.boolean(), include_delegations: z.boolean(), exclude_system_admins: z.boolean() }).strict(),
+      reason,
+    }).strict();
+    const b = parse(schema, raw);
+    const { reason: r, ...cfg } = b;
+    const out = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_set_governance_automation_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text) AS j`);
+    return out[0]!.j;
+  }
+
+  /** GET /settings/automation-flows/governance-preview: candidate counts, writes nothing. */
+  async governancePreview() {
+    await this.requireAdmin();
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT governance_automation_preview() AS j`))[0]!.j;
+  }
+
+  /** POST /settings/automation-flows: create a rule (starts OFF). */
+  async create(raw: unknown): Promise<{ id: string; version: number }> {
+    await this.requireAdmin();
+    const b = parse(bodySchema, raw);
+    await this.validateConditions(b);
+    const { reason: r, ...rule } = b;
+    const out = await this.db.tx.$queryRaw<{ j: { id: string; version: number } }[]>(Prisma.sql`
+      SELECT admin_automation_flow_save(${JSON.stringify(rule)}::jsonb, ${r}::text, NULL::uuid, NULL::int) AS j`);
+    return out[0]!.j;
+  }
+
+  /** PUT /settings/automation-flows/{id} (If-Match): update a rule. */
+  async update(id: string, ifMatch: string | undefined, raw: unknown): Promise<{ id: string; version: number }> {
+    await this.requireAdmin();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
+    const version = parseIfMatch(ifMatch);
+    const b = parse(bodySchema, raw);
+    await this.validateConditions(b);
+    const { reason: r, ...rule } = b;
+    const out = await this.db.tx.$queryRaw<{ j: { id: string; version: number } }[]>(Prisma.sql`
+      SELECT admin_automation_flow_save(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`);
+    return out[0]!.j;
+  }
+
+  private async one(id: string): Promise<AutomationFlow> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
+    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[] } }[]>(Prisma.sql`SELECT automation_flows_json() AS j`))[0]!.j;
+    const rule = data.rules.find((x) => x.id === id);
+    if (!rule) throw problems.notFound();
+    return rule;
+  }
+
+  /** GET /settings/automation-flows/{id}/preview: what the rule would do today, evaluated exactly as the run evaluates it. Writes nothing. */
+  async preview(id: string) {
+    await this.requireAdmin();
+    const rule = await this.one(id);
+    const pending = (await this.db.tx.$queryRaw<{ period_key: string; target: string; target_kind: string }[]>(Prisma.sql`
+      SELECT period_key, target, target_kind FROM automation_flow_pending(${id}::uuid)`));
+    let targets = pending;
+    if (rule.conditions) {
+      const where = await this.filters.compileSystem(`register-${String(rule.trigger.register_key)}`, rule.conditions);
+      if (where) {
+        const kept = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT r.id::text AS id FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
+          WHERE r.id = ANY(${targets.filter((t) => t.target_kind === 'record').map((t) => t.target)}::uuid[]) AND ${where}`);
+        const keep = new Set(kept.map((k) => k.id));
+        targets = targets.filter((t) => t.target_kind !== 'record' || keep.has(t.target));
+      }
+    }
+    // Targets already fired in the current period are not counted again.
+    const log = (await this.db.tx.$queryRaw<{ j: { fires: { period_key: string; target: string }[] } }[]>(Prisma.sql`
+      SELECT automation_flow_log_json(${id}::uuid, 200) AS j`))[0]!.j;
+    const fired = new Set(log.fires.map((f) => `${f.period_key}\x00${f.target}`));
+    targets = targets.filter((t) => !fired.has(`${t.period_key}\x00${t.target}`));
+    const recordIds = targets.filter((t) => t.target_kind === 'record').map((t) => t.target);
+    const labels = recordIds.length
+      ? new Map((await this.db.tx.$queryRaw<{ id: string; label: string | null }[]>(Prisma.sql`
+          SELECT r.id::text AS id, public.reg_label(r.id) AS label FROM register_records r WHERE r.id = ANY(${recordIds}::uuid[])`)).map((r) => [r.id, r.label]))
+      : new Map<string, string | null>();
+    const shown = targets.slice(0, 50);
+    return {
+      rule_id: id,
+      dry_run: true,
+      total: targets.length,
+      targets: shown.map((t) => ({ period_key: t.period_key, target: t.target, target_kind: t.target_kind, label: labels.get(t.target) ?? null })),
+      actions: rule.actions,
+    };
+  }
+
+  /** GET /settings/automation-flows/{id}/log: the fire log of one rule. System Admin. */
+  async log(id: string) {
+    await this.requireAdmin();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_flow_log_json(${id}::uuid, 50) AS j`))[0]!.j;
+  }
+
+  /**
+   * The daily run (jobs.service, automationFlows step): the pending targets of every enabled rule, narrowed by each rule's compiled conditions,
+   * fired one by one (the database claims each fire row, so a second run adds nothing), then one PM draft per pm action of a rule that fired.
+   * Runs inside the job's transaction (tx); the condition compile reads configuration on the plain client, as the KPI values of alertRules do.
+   */
+  async runDaily(tx: Tx): Promise<number> {
+    // P4: drain due transactional-outbox events first (no-op while the outbox switch is OFF).
+    const drained = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT automation_outbox_drain() AS j`;
+    const pending = await tx.$queryRaw<PendingRow[]>(Prisma.sql`SELECT * FROM automation_flows_pending()`);
+    let total = Number(drained[0]?.j?.done ?? 0);
+    const gov = await tx.$queryRaw<{ j: { total?: number } }[]>`SELECT governance_automation_run() AS j`;
+    total += Number(gov[0]?.j?.total ?? 0);
+    const byRule = new Map<string, PendingRow[]>();
+    for (const p of pending) byRule.set(p.rule_id, [...(byRule.get(p.rule_id) ?? []), p]);
+    for (const rows of byRule.values()) {
+      const first = rows[0]!;
+      let targets = rows;
+      if (first.conditions) {
+        const where = await this.filters.compileSystem(`register-${String(first.trigger.register_key)}`, first.conditions);
+        if (where) {
+          const kept = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+            SELECT r.id::text AS id FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
+            WHERE r.id = ANY(${targets.filter((t) => t.target_kind === 'record').map((t) => t.target)}::uuid[]) AND ${where}`);
+          const keep = new Set(kept.map((k) => k.id));
+          targets = targets.filter((t) => t.target_kind !== 'record' || keep.has(t.target));
+        }
+      }
+      for (const t of targets) {
+        total += Number((await tx.$queryRaw<{ n: number }[]>`SELECT automation_flow_fire(${t.rule_id}::uuid, ${t.period_key}::text, ${t.target}::text) AS n`)[0]?.n ?? 0);
+      }
+      if (targets.length > 0) {
+        for (const a of first.actions) {
+          if (a.type !== 'pm_draft' || typeof a.schedule_id !== 'string') continue;
+          const made = (await tx.$queryRaw<{ id: string | null }[]>`SELECT automation_flow_pm_draft(${first.rule_id}::uuid, ${a.schedule_id}::text) AS id`)[0]?.id;
+          if (made) total += 1;
+        }
+      }
+    }
+    return total;
+  }
+
+  /** Workflow observability (off by default, read-only): stuck runs, SLA risk, bottleneck and
+   *  failure-rate findings over run records; execution stays with the workflow/orchestration engines. */
+  workflowObservability(
+    settings: Partial<WorkflowObservabilitySettings> | null | undefined,
+    runs: WorkflowRunRecord[],
+  ): WorkflowObservabilityReport {
+    return analyzeWorkflowRuns(settings, runs);
+  }
+
+  /** One workflow/automation instance trace (trigger, steps, waits, errors); read-only. */
+  workflowTrace(
+    settings: Partial<WorkflowObservabilitySettings> | null | undefined,
+    run: WorkflowRunRecord,
+  ): WorkflowInstanceTrace {
+    return workflowInstanceTrace(settings, run);
+  }
+
+  /** Safe replay decision for a failed run (idempotent, attempts-capped; off by default). */
+  workflowSafeReplay(
+    settings: Partial<WorkflowObservabilitySettings> | null | undefined,
+    run: WorkflowRunRecord,
+  ): SafeReplayPlan {
+    return safeReplayPlan(settings, run);
+  }
+
+  /** Knowledge governance queue (off by default, read-only): one prioritized queue over wiki and
+   *  lessons; ownership, verification and history stay with their owners. */
+  knowledgeGovernance(
+    settings: Partial<KnowledgeGovernanceSettings> | null | undefined,
+    items: KnowledgeItemFacts[],
+  ): KnowledgeGovernanceItem[] {
+    return knowledgeGovernanceQueue(settings, items);
+  }
+}
