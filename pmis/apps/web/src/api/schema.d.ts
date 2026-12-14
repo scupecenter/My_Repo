@@ -27183,6 +27183,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+}
     "/ai/write": {
         parameters: {
             query?: never;
@@ -27610,7 +27611,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-}
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
@@ -36081,6 +36081,7 @@ export interface components {
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
+            contract_lifecycle: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -36113,6 +36114,7 @@ export interface components {
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -46577,6 +46579,23 @@ export interface components {
         /** @description 0.15.945 (UX-2): the Inbox triage (Settings > Screens > Interface). */
         /** @description 0.15.8904 (GAP2-04): fold repeated notices in the bell (Settings > Screens > Interface). */
         /** @description GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface). */
+        /** @description 0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice. */
+        UiContractLifecycle: {
+            /** @description The contract lifecycle module switch (default true). */
+            enabled?: boolean;
+            /** @description A live contract ending within this many days warns about expiry (default 30). */
+            expiry_warn_days?: number;
+            /** @description A live contract whose renewal date is within this many days warns about renewal (default 45). */
+            renewal_warn_days?: number;
+            /** @description An expiry within this many days is critical (default 14). */
+            critical_days?: number;
+            /** @description The currency a new contract takes when none is given (default LYD). */
+            default_currency?: string;
+            /** @description With 1 level a draft amendment can be applied directly; with 2 or 3 it must be approved first, and completing a renewal then also needs the approve grant (default 1). */
+            amendment_approval_levels?: number;
+            /** @description A lifecycle move, a renewal start and a renewal completion need a reason (default true). */
+            require_reason?: boolean;
+        };
         /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
@@ -48723,36 +48742,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    aiWriteQc: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": { records: { id: string; fields: { [key: string]: unknown }; evidence?: string[]; updated_at?: string }[]; required_fields?: string[]; duplicate_keys?: string[] } } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiWritePreview: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": { scope: "draft_records" | "comments" | "status_moves" | "documents"; proposal: { [key: string]: unknown } } } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiWriteRollbackPreview: {
-        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
-        requestBody?: never;
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     listEntityKinds: {
         parameters: {
             query?: never;
@@ -96120,6 +96109,36 @@ export interface operations {
                     "application/json": components["schemas"]["PmoReportRun"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    aiWriteQc: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { records: { id: string; fields: { [key: string]: unknown }; evidence?: string[]; updated_at?: string }[]; required_fields?: string[]; duplicate_keys?: string[] } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWritePreview: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { scope: "draft_records" | "comments" | "status_moves" | "documents"; proposal: { [key: string]: unknown } } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiWriteRollbackPreview: {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        requestBody?: never;
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
