@@ -37,6 +37,12 @@ export class KnowledgeBaseController {
     return tag(res, await this.svc.setStatus(id, ifMatch, body));
   }
 
+  @Post('governance/evaluate')
+  @HttpCode(200)
+  governance(@Body() body: unknown) {
+    return this.svc.governance(body);
+  }
+
   @Get('articles/:id/revisions')
   revisions(@Param('id') id: string) {
     return this.svc.revisions(id);

@@ -6,6 +6,7 @@ import { parseIfMatch } from '../common/etag';
 import { oneParam, type Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { KNOWLEDGE_GOVERNANCE_SETTINGS, evaluateSources } from './knowledge-governance.rules';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const reason = z.string().trim().min(3).max(1000);
@@ -23,6 +24,28 @@ const updateSchema = z.object({ reason, slug: fields.slug.optional(), title_en: 
   category: fields.category.optional(), route: fields.route.optional(), roles: fields.roles.optional(), sort: fields.sort.optional() }).strict();
 const statusSchema = z.object({ reason, status: z.enum(['draft', 'published', 'archived']) }).strict();
 const attachSchema = z.object({ reason, file_id: z.guid() }).strict();
+const governanceSource = z.object({
+  id: z.string().trim().min(1).max(120),
+  owner_id: z.string().trim().min(1).max(120).nullable(),
+  approved_by: z.string().trim().min(1).max(120).nullable(),
+  approved_at: z.string().datetime({ offset: true }).nullable(),
+  expires_at: z.string().datetime({ offset: true }).nullable(),
+  updated_at: z.string().datetime({ offset: true }),
+  conflicts_with: z.array(z.string().trim().min(1).max(120)).max(100),
+}).strict();
+const governanceSchema = z.object({
+  sources: z.array(governanceSource).min(1).max(500),
+  settings: z.object({
+    enabled: z.boolean(),
+    stale_after_days: z.number().int().min(1).max(3650),
+    expiry_warning_days: z.number().int().min(0).max(365),
+    require_owner: z.boolean(),
+    require_approval: z.boolean(),
+    block_expired_citation: z.boolean(),
+    block_conflicted_citation: z.boolean(),
+    block_stale_citation: z.boolean(),
+  }).strict().optional(),
+}).strict();
 const settingsSchema = z.object({ reason, enabled: z.boolean(), help_button: z.boolean() }).strict();
 const listSchema = z.object({
   q: z.string().trim().max(200).optional(), route: z.string().max(300).optional(), category: z.string().max(60).optional(),
@@ -97,6 +120,17 @@ export class KnowledgeBaseService {
   detach(id: string, fileId: string, query: Query) {
     const why = parse(reason, oneParam(query, 'reason'));
     return this.one<{ version: number }>(Prisma.sql`SELECT kb_file_detach(${this.id(id)}::uuid, ${this.id(fileId)}::uuid, ${why}::text) AS j`);
+  }
+
+  /**
+   * Knowledge governance evaluation (platform review point 4): owner,
+   * approval, expiry, staleness and conflict verdicts for AI-citable
+   * sources, with the citable subset. Evaluation only, writes nothing.
+   */
+  governance(raw: unknown) {
+    const b = parse(governanceSchema, raw ?? {});
+    const settings = { ...KNOWLEDGE_GOVERNANCE_SETTINGS, ...(b.settings ?? {}) };
+    return { ...evaluateSources(b.sources, settings), settings };
   }
 
   /** GET /settings/knowledge-base */
