@@ -38,6 +38,8 @@ const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox
 const LinkProposals = lazy(() => import('@/pages/LinkProposals').then((m) => ({ default: m.LinkProposals })));
 const StatusUpdates = lazy(() => import('@/pages/StatusUpdates').then((m) => ({ default: m.StatusUpdates })));
 const Workload = lazy(() => import('@/pages/Workload').then((m) => ({ default: m.Workload })));
+const PmoWbsPage = lazy(() => import('@/pages/PmoWbs').then((m) => ({ default: m.PmoWbsPage })));
+const PmoWbsComplete = lazy(() => import('@/pages/PmoWbsComplete').then((m) => ({ default: m.PmoWbsComplete })));
 const Capacity = lazy(() => import('@/pages/Capacity').then((m) => ({ default: m.Capacity })));
 const PmoDemands = lazy(() => import('@/pages/PmoDemands').then((m) => ({ default: m.PmoDemands })));
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })));
@@ -205,6 +207,8 @@ function staffRoutes() {
         <Route path="field" element={<Field />} />
         <Route path="attendance" element={<Attendance />} />
         <Route path="workload" element={<Workload />} />
+        <Route path="pmo-wbs" element={<PmoWbsPage />} />
+        <Route path="pmo-wbs/complete" element={<PmoWbsComplete />} />
         <Route path="capacity" element={<Capacity />} />
         <Route path="pmo-demands" element={<PmoDemands />} />
         <Route path="companies" element={<Companies />} />

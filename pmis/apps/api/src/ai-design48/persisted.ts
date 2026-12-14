@@ -37,6 +37,14 @@ export const AI48_ITEM_MODULE: Record<string, string> = {
   'SEC-06': 'admin.settings', 'MOB-16': 'admin.settings', 'SURF-09': 'admin.settings',
   'MOB-06': 'reports', 'MOB-07': 'reports', 'MOB-08': 'quality',
   'MOB-12': 'admin.settings', 'MOB-14': 'admin.settings', 'AI-14.07': 'admin.settings', 'AI-14.10': 'admin.settings',
+  'PLC-029': 'deliverables', 'PLC-030': 'deliverables', 'PLC-031': 'task_definitions',
+  'PLC-032': 'task_definitions', 'PLC-033': 'task_definitions', 'PLC-034': 'baseline',
+  'PLC-035': 'baseline', 'PLC-036': 'baseline', 'PLC-037': 'change_control',
+  'PLC-038': 'workflow_versions', 'PLC-039': 'workflow_versions', 'PLC-040': 'workflow_versions',
+  'APPROVED38-26': 'readiness', 'APPROVED38-27': 'warehouse', 'APPROVED38-28': 'change_control',
+  'APPROVED38-29': 'meetings', 'APPROVED38-30': 'reports', 'APPROVED38-31': 'reports',
+  'APPROVED38-32': 'contractors', 'AI-09.02': 'risks', 'AI-09.04': 'risks',
+  'AI-13.06': 'templates', 'AI-13.09': 'approvals', 'AI-13.10': 'messages', 'PLATREV-08': 'my_work',
 };
 export const ai48Module = (item: string): string => AI48_ITEM_MODULE[item] ?? 'ai';
 
