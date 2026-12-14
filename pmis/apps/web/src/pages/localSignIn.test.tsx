@@ -561,6 +561,9 @@ describe('hybrid mode list', () => {
       'GET /pmo-finance/ledger', 'POST /pmo-finance/ledger/entries', 'POST /pmo-finance/ledger/entries/:entryId/matches',
       'POST /pmo-finance/ledger/matches/:matchId/unmatch', 'GET /pmo-finance/ledger/reconciliation',
       'GET /pmo-demands', 'GET /pmo-demands/:x', 'GET /pmo-funding-scenarios', 'GET /pmo-funding-scenarios/:x', 'GET /settings/pmo-demand', 'POST /pmo-demands', 'POST /pmo-demands/:x/decide', 'POST /pmo-demands/:x/score', 'POST /pmo-demands/:x/withdraw', 'POST /pmo-funding-scenarios', 'PUT /settings/pmo-demand',
+      'GET /pmo/stage-gates/decision-rights', 'GET /pmo/stage-gates/decisions', 'GET /pmo/stage-gates/maturity', 'GET /pmo/stage-gates/settings',
+      'GET /pmo/stage-gates/state', 'POST /pmo/stage-gates/decisions', 'POST /pmo/stage-gates/definitions', 'POST /pmo/stage-gates/maturity/assessments',
+      'PUT /pmo/stage-gates/settings/maturity',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
