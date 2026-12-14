@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAiGovernanceReview, useAiOpsPlan, useAiPlcExternalAssess, useAiWriteState, useConfirmAiWrite, useSetAiWrite, useSetAiWriteKey, WRITE_SCOPES, type AiOpsPlan, type AiPlcExternalAssess, type AiWriteConfig, type AiWriteScope, type AiWriteScopeConfig } from '@/api/ai';
@@ -77,6 +78,7 @@ export function AiWriteSettings() {
         onSubmit={(reason) => confirm.mutate({ version: cur.version ?? 0, reason }, { onSuccess: () => { toast(t('settings.audited')); setConfirmOpen(false); } })} />
       <OpsPlanSection />
       <PlcExternalSection />
+      <p><Link className="underline" to="/ai/plc-external" data-testid="aiwset-plc-external-surface">{t('aiwrite.plc_external_title')}</Link></p>
       <button className="btn btn-primary" data-testid="aiwset-save" disabled={!dirty || !ok} onClick={() => setSaveOpen(true)}>{t('aiwrite.set_save')}</button>
       <FormDialog open={saveOpen} onClose={() => setSaveOpen(false)} title={t('aiwrite.set_title')} testid="aiwset-dialog" busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t('aiwrite.set_save')}
         onSubmit={(reason) => set.mutate({ version: cur.version ?? 0, config: cfg, reason }, { onSuccess: () => { toast(t('settings.audited')); setSaveOpen(false); setDraft(null); } })} />
