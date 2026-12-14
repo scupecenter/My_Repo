@@ -8,7 +8,8 @@ import {
   CONTRACT_STATES, type AmendmentBody, type ContractCreateBody, type ContractState,
   useAddAmendment, useApplyAmendment, useApproveAmendment, useCompleteRenewal, useContractLifecycleDetail,
   useContractLifecycleExpiry, useContractLifecycleList, useContractLifecycleSummary, useCreateContract,
-  useContractLifecycleSettings, useRejectAmendment, useStartRenewal, useTransitionContract,
+  useContractLifecycleSettings, useRejectAmendment, useSaveSiteEsgAsset, useSiteEsgAsset,
+  useSiteEsgAssetSettings, useStartRenewal, useTransitionContract,
 } from '@/api/contractLifecycle';
 
 const EMPTY_CREATE: ContractCreateBody = {
@@ -308,6 +309,97 @@ export function ContractLifecycle() {
           )}
         </section>
       )}
+      {enabled && <SiteEsgAssetSection />}
     </div>
+  );
+}
+
+/**
+ * Site ESG and asset lifecycle (migration 10948) on the contract lifecycle page: the assessments and
+ * assets inside the caller's regions and projects, with add forms (reason required, audited). While
+ * the pack is off it shows where an admin activates it and asks for no records.
+ */
+function SiteEsgAssetSection() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const settings = useSiteEsgAssetSettings();
+  const on = settings.data?.settings.enabled === true;
+  const pack = useSiteEsgAsset(on);
+  const save = useSaveSiteEsgAsset();
+  const [assessment, setAssessment] = useState({ code: '', site_ref: '', period: '', title_en: '', title_ar: '', reason: '' });
+  const [asset, setAsset] = useState({ code: '', asset_ref: '', site_ref: '', title_en: '', title_ar: '', reason: '' });
+  if (settings.isError) return (
+    <section className="card space-y-2 p-4" data-testid="esg-section">
+      <h2 className="font-bold">{t('cl.esg_title')}</h2>
+      <p role="alert" className="text-sm text-lateInk">{errText(settings.error, t)}</p>
+    </section>
+  );
+  if (!settings.data) return <QueryFallback queries={[settings]} />;
+  if (!on) return (
+    <section className="card space-y-2 p-4" data-testid="esg-section">
+      <h2 className="font-bold">{t('cl.esg_title')}</h2>
+      <p className="text-sm text-mute" data-testid="esg-off">{t('cl.esg_off')}</p>
+    </section>
+  );
+  const field = (label: string, testid: string, value: string, set: (v: string) => void) => (
+    <label className="block text-sm font-semibold">{label}
+      <input className="input mt-1 font-normal" data-testid={testid} value={value} onChange={(e) => set(e.target.value)} /></label>
+  );
+  return (
+    <section className="card space-y-4 p-4" data-testid="esg-section">
+      <div><h2 className="font-bold">{t('cl.esg_title')}</h2><p className="text-sm text-mute">{t('cl.esg_note')}</p></div>
+      {pack.isError ? <p role="alert" className="text-sm text-lateInk">{errText(pack.error, t)}</p>
+        : !pack.data ? <QueryFallback queries={[pack]} /> : (
+        <>
+          <div className="space-y-1">
+            <h3 className="font-bold">{t('cl.esg_assessments')}</h3>
+            {pack.data.site_esg_assessments.length === 0 && <p className="text-sm text-mute">{t('cl.esg_empty')}</p>}
+            {pack.data.site_esg_assessments.map((r) => (
+              <p key={r.id} className="text-sm" data-testid={`esg-assessment-${r.code}`}>
+                <span className="font-semibold">{r.code}</span> — {r.title_en} · {r.site_ref} · {r.period} · {r.status}
+              </p>
+            ))}
+          </div>
+          <div className="space-y-1">
+            <h3 className="font-bold">{t('cl.esg_assets')}</h3>
+            {pack.data.asset_lifecycles.length === 0 && <p className="text-sm text-mute">{t('cl.esg_empty')}</p>}
+            {pack.data.asset_lifecycles.map((r) => (
+              <p key={r.id} className="text-sm" data-testid={`esg-asset-${r.code}`}>
+                <span className="font-semibold">{r.code}</span> — {r.title_en} · {r.asset_ref} · {r.site_ref ?? ''} · {r.status}
+              </p>
+            ))}
+          </div>
+        </>
+      )}
+      {save.isError && <p role="alert" className="text-sm text-lateInk">{errText(save.error, t)}</p>}
+      <div className="grid gap-3 sm:grid-cols-3">
+        {field(t('cl.esg_code'), 'esg-a-code', assessment.code, (v) => setAssessment({ ...assessment, code: v }))}
+        {field(t('cl.esg_site_ref'), 'esg-a-site', assessment.site_ref, (v) => setAssessment({ ...assessment, site_ref: v }))}
+        {field(t('cl.esg_period'), 'esg-a-period', assessment.period, (v) => setAssessment({ ...assessment, period: v }))}
+        {field(t('cl.esg_title_en'), 'esg-a-title', assessment.title_en, (v) => setAssessment({ ...assessment, title_en: v }))}
+        {field(t('cl.esg_title_ar'), 'esg-a-title-ar', assessment.title_ar, (v) => setAssessment({ ...assessment, title_ar: v }))}
+        {field(t('cl.esg_reason'), 'esg-a-reason', assessment.reason, (v) => setAssessment({ ...assessment, reason: v }))}
+        <button className="btn self-end" data-testid="esg-a-add"
+          disabled={!assessment.code.trim() || !assessment.site_ref.trim() || !assessment.period.trim() || !assessment.title_en.trim() || assessment.reason.trim().length < 3 || save.isPending}
+          onClick={() => save.mutate(
+            { kind: 'site_esg_assessment', record: { code: assessment.code, site_ref: assessment.site_ref, period: assessment.period, title_en: assessment.title_en, title_ar: assessment.title_ar || undefined }, reason: assessment.reason },
+            { onSuccess: () => { toast(t('cl.esg_saved')); setAssessment({ code: '', site_ref: '', period: '', title_en: '', title_ar: '', reason: '' }); } },
+          )}>{t('cl.esg_add_assessment')}</button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {field(t('cl.esg_code'), 'esg-b-code', asset.code, (v) => setAsset({ ...asset, code: v }))}
+        {field(t('cl.esg_asset_ref'), 'esg-b-asset', asset.asset_ref, (v) => setAsset({ ...asset, asset_ref: v }))}
+        {field(t('cl.esg_site_ref'), 'esg-b-site', asset.site_ref, (v) => setAsset({ ...asset, site_ref: v }))}
+        {field(t('cl.esg_title_en'), 'esg-b-title', asset.title_en, (v) => setAsset({ ...asset, title_en: v }))}
+        {field(t('cl.esg_title_ar'), 'esg-b-title-ar', asset.title_ar, (v) => setAsset({ ...asset, title_ar: v }))}
+        {field(t('cl.esg_reason'), 'esg-b-reason', asset.reason, (v) => setAsset({ ...asset, reason: v }))}
+        <button className="btn self-end" data-testid="esg-b-add"
+          disabled={!asset.code.trim() || !asset.asset_ref.trim() || !asset.site_ref.trim() || !asset.title_en.trim() || asset.reason.trim().length < 3 || save.isPending}
+          onClick={() => save.mutate(
+            { kind: 'asset_lifecycle', record: { code: asset.code, asset_ref: asset.asset_ref, site_ref: asset.site_ref, title_en: asset.title_en, title_ar: asset.title_ar || undefined }, reason: asset.reason },
+            { onSuccess: () => { toast(t('cl.esg_saved')); setAsset({ code: '', asset_ref: '', site_ref: '', title_en: '', title_ar: '', reason: '' }); } },
+          )}>{t('cl.esg_add_asset')}</button>
+      </div>
+    </section>
   );
 }

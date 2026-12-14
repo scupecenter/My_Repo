@@ -206,3 +206,75 @@ export function useSaveConstructionPackSettings() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['construction-pack'] }); },
   });
 }
+
+/** Site ESG and asset lifecycle (migration 10948): ESG assessments per site and period, and asset
+ *  warranty/maintenance. Settings `site.esg_asset`, off by default; edited in Settings > Screens >
+ *  Contract lifecycle. Reads are scoped to the caller's regions and project memberships by the API/SQL. */
+export interface SiteEsgAssetSettings {
+  enabled: boolean;
+  diesel_co2e_kg_per_litre: number;
+  grid_co2e_kg_per_kwh: number;
+  esg_target_score: number;
+  warranty_alert_days: number;
+  maintenance_alert_days: number;
+  notify_admins: boolean;
+}
+
+export const SITE_ESG_ASSET_SEED: SiteEsgAssetSettings = {
+  enabled: false, diesel_co2e_kg_per_litre: 2.68, grid_co2e_kg_per_kwh: 0.5, esg_target_score: 70,
+  warranty_alert_days: 60, maintenance_alert_days: 30, notify_admins: true,
+};
+
+interface SiteEsgAssetSettingsState {
+  settings: SiteEsgAssetSettings;
+  version: number;
+  updated_at?: string | null;
+}
+
+export const useSiteEsgAssetSettings = () =>
+  useQuery({
+    queryKey: ['site-esg-asset', 'settings'], staleTime: 15_000,
+    queryFn: () => api.get<SiteEsgAssetSettingsState>('/site-esg-asset/settings'),
+  });
+
+export function useSaveSiteEsgAssetSettings() {
+  const qc = useQueryClient();
+  return useMutation<SiteEsgAssetSettingsState, ApiError, { settings: SiteEsgAssetSettings; reason: string; version: number }>({
+    mutationFn: (body) => api.put('/site-esg-asset/settings', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['site-esg-asset'] }); },
+  });
+}
+
+export interface SiteEsgAssessment {
+  id: string; code: string; site_ref: string; period: string; title_en: string; title_ar: string | null;
+  energy_source: string | null; diesel_litres: number; grid_kwh: number; solar_kwh: number;
+  waste_kg: number; recycled_kg: number; water_m3: number; community_incidents: number;
+  permit_status: string | null; assessor_id: string | null; status: string; version: number;
+}
+export interface AssetLifecycleRecord {
+  id: string; code: string; asset_ref: string; site_ref: string | null; asset_kind: string | null;
+  title_en: string; title_ar: string | null; installed_date: string | null;
+  warranty_start: string | null; warranty_end: string | null; maintenance_interval_days: number | null;
+  last_maintenance_date: string | null; condition: string | null; replacement_due: string | null;
+  owner_id: string | null; status: string; version: number;
+}
+export interface SiteEsgAssetPack {
+  settings: SiteEsgAssetSettings;
+  site_esg_assessments: SiteEsgAssessment[];
+  asset_lifecycles: AssetLifecycleRecord[];
+}
+
+export const useSiteEsgAsset = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['site-esg-asset', 'pack'], staleTime: 15_000, enabled,
+    queryFn: () => api.get<SiteEsgAssetPack>('/site-esg-asset'),
+  });
+
+export function useSaveSiteEsgAsset() {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; version: number }, ApiError,
+    { kind: 'site_esg_assessment' | 'asset_lifecycle'; record: Record<string, unknown>; reason: string }>({
+    mutationFn: ({ kind, record, reason }) => api.post(`/site-esg-asset/${kind}`, { body: { record, reason } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['site-esg-asset'] }); },
+  });
+}

@@ -12,6 +12,9 @@ export const CONTRACT_STATES = ['draft', 'awarded', 'active', 'suspended', 'expi
 export type ContractState = (typeof CONTRACT_STATES)[number];
 const constructionSettingsSchema = z.object({ settings: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000), version: z.number().int().nullable().optional() }).strict();
 const constructionSaveSchema = z.object({ record: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict();
+// Site ESG / asset lifecycle (10948) shares the construction pack's settings/record door shape.
+const siteEsgAssetSettingsSchema = constructionSettingsSchema;
+const siteEsgAssetSaveSchema = constructionSaveSchema;
 
 const AMENDMENT_TYPES = ['scope', 'value', 'time', 'parties', 'renewal', 'other'] as const;
 
@@ -726,22 +729,66 @@ export class ContractLifecycleService {
     return this.detail(auth, await this.loadContract(id));
   }
 
-  // --- Construction pack (9927) ---
+  // --- Construction pack (9927) and site ESG / asset lifecycle (10948) ---
+  // One scope rule for both packs, checked in the API and again in SQL: reads need the
+  // contract_lifecycle view grant in at least one region, and the SQL doors filter every record to
+  // the caller's view regions and project memberships (fail closed on an unresolvable reference).
+  // Writes need the edit grant here and admin.settings in SQL, a reason, and are audited there.
   private async constructionOne(sql: Prisma.Sql): Promise<Record<string, unknown>> {
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(sql);
     return rows[0]!.j;
   }
-  async constructionSettings() { return this.constructionOne(Prisma.sql`SELECT construction_pack_settings_state() AS j`); }
+  private async requirePackView(auth: AuthContext): Promise<void> {
+    await this.requireGrant(auth, 'view');
+    await this.access.requireRegions('contract_lifecycle', 'view');
+  }
+  async constructionSettings(auth: AuthContext) {
+    await this.requirePackView(auth);
+    return this.constructionOne(Prisma.sql`SELECT construction_pack_settings_state() AS j`);
+  }
   async saveConstructionSettings(auth: AuthContext, raw: unknown) {
     await this.requireGrant(auth, 'edit');
     const b = parse(constructionSettingsSchema, raw);
     return this.constructionOne(Prisma.sql`SELECT admin_set_construction_pack_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
   }
-  async construction() { return this.constructionOne(Prisma.sql`SELECT construction_pack_json() AS j`); }
-  async constructionDeadlines() { return this.constructionOne(Prisma.sql`SELECT construction_deadlines_json() AS j`); }
+  async construction(auth: AuthContext) {
+    await this.requirePackView(auth);
+    return this.constructionOne(Prisma.sql`SELECT construction_pack_json() AS j`);
+  }
+  async constructionDeadlines(auth: AuthContext) {
+    await this.requirePackView(auth);
+    return this.constructionOne(Prisma.sql`SELECT construction_deadlines_json() AS j`);
+  }
   async saveConstruction(auth: AuthContext, kind: string, raw: unknown) {
     await this.requireGrant(auth, 'edit');
     const b = parse(constructionSaveSchema, raw);
     return this.constructionOne(Prisma.sql`SELECT construction_pack_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
+  }
+  async siteEsgAssetSettings(auth: AuthContext) {
+    await this.requirePackView(auth);
+    return this.constructionOne(Prisma.sql`SELECT site_esg_asset_settings_state() AS j`);
+  }
+  async saveSiteEsgAssetSettings(auth: AuthContext, raw: unknown) {
+    await this.requireGrant(auth, 'edit');
+    const b = parse(siteEsgAssetSettingsSchema, raw);
+    return this.constructionOne(Prisma.sql`SELECT admin_set_site_esg_asset_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
+  }
+  async siteEsgAsset(auth: AuthContext) {
+    await this.requirePackView(auth);
+    return this.constructionOne(Prisma.sql`SELECT site_esg_asset_json() AS j`);
+  }
+  async siteEsg(auth: AuthContext, period?: string) {
+    await this.requirePackView(auth);
+    if (period !== undefined && !/^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/.test(period)) invalid('Use a period such as YYYY-MM.', '/period');
+    return this.constructionOne(Prisma.sql`SELECT site_esg_json(${period ?? null}::text) AS j`);
+  }
+  async assetLifecycle(auth: AuthContext) {
+    await this.requirePackView(auth);
+    return this.constructionOne(Prisma.sql`SELECT asset_lifecycle_json() AS j`);
+  }
+  async saveSiteEsgAsset(auth: AuthContext, kind: string, raw: unknown) {
+    await this.requireGrant(auth, 'edit');
+    const b = parse(siteEsgAssetSaveSchema, raw);
+    return this.constructionOne(Prisma.sql`SELECT site_esg_asset_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
   }
 }

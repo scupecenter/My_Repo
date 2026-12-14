@@ -47,6 +47,7 @@ describe('Contract lifecycle page', () => {
     useMocks();
     renderApp(<Routed />, { route: '/contract-lifecycle' });
     expect(await screen.findByTestId('cl-summary')).toBeInTheDocument();
+    expect(await screen.findByTestId('esg-off')).toBeInTheDocument();
     expect(screen.getByTestId('cl-alert-CL-1')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('cl-open-CL-1')).toBeInTheDocument());
     expect(screen.getByTestId('cl-open-CL-1')).toHaveTextContent('CL-1');

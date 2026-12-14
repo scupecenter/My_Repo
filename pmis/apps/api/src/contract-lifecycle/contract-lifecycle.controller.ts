@@ -109,15 +109,34 @@ export class ContractLifecycleController {
   }
 
   // --- Construction pack (9927): delay recovery, claims, EOT, HSE, final account ---
+  // Reads need the contract_lifecycle view grant; the SQL doors repeat the grant check and filter
+  // every record to the caller's regions and project memberships, so nothing outside scope leaks.
   @Get('construction/settings')
-  constructionSettings() { return this.svc.constructionSettings(); }
+  constructionSettings(@Auth() auth: AuthContext) { return this.svc.constructionSettings(auth); }
   @Put('construction/settings')
   saveConstructionSettings(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveConstructionSettings(auth, body); }
   @Get('construction')
-  construction() { return this.svc.construction(); }
+  construction(@Auth() auth: AuthContext) { return this.svc.construction(auth); }
   @Get('construction/deadlines')
-  constructionDeadlines() { return this.svc.constructionDeadlines(); }
+  constructionDeadlines(@Auth() auth: AuthContext) { return this.svc.constructionDeadlines(auth); }
   @HttpCode(200)
   @Post('construction/:kind')
   saveConstruction(@Auth() auth: AuthContext, @Param('kind') kind: string, @Body() body: unknown) { return this.svc.saveConstruction(auth, kind, body); }
+
+  // --- Site ESG and asset lifecycle (10948): ESG assessments, warranty and maintenance ---
+  // Same door and scope as the construction pack: view grant to read (region- and membership-filtered
+  // in SQL), edit grant plus admin.settings in SQL to write, a reason on every write, audited.
+  @Get('site-esg-asset/settings')
+  siteEsgAssetSettings(@Auth() auth: AuthContext) { return this.svc.siteEsgAssetSettings(auth); }
+  @Put('site-esg-asset/settings')
+  saveSiteEsgAssetSettings(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveSiteEsgAssetSettings(auth, body); }
+  @Get('site-esg-asset')
+  siteEsgAsset(@Auth() auth: AuthContext) { return this.svc.siteEsgAsset(auth); }
+  @Get('site-esg-asset/esg')
+  siteEsg(@Auth() auth: AuthContext, @Query('period') period?: string) { return this.svc.siteEsg(auth, period); }
+  @Get('site-esg-asset/assets')
+  assetLifecycle(@Auth() auth: AuthContext) { return this.svc.assetLifecycle(auth); }
+  @HttpCode(200)
+  @Post('site-esg-asset/:kind')
+  saveSiteEsgAsset(@Auth() auth: AuthContext, @Param('kind') kind: string, @Body() body: unknown) { return this.svc.saveSiteEsgAsset(auth, kind, body); }
 }

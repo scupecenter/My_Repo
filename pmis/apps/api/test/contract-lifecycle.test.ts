@@ -271,4 +271,113 @@ describe('contract lifecycle (9636)', () => {
       expect(back.status).toBe(200);
     }
   });
+
+  it('scopes construction and site ESG / asset reads by grant, region and project membership (9927, 10948)', async () => {
+    const home = await makeSite(db, 7, { prefix: 'CLP' });
+    const away = await makeSite(db, 6, { prefix: 'CLP' });
+    const stamp = Date.now().toString(36).toUpperCase();
+    const homeProject = `CLP-HOME-${stamp}`;
+    const awayProject = `CLP-AWAY-${stamp}`;
+    const hp = await db.query('INSERT INTO projects (code, name_en, region_id) VALUES ($1, $2, 7) RETURNING id', [homeProject, 'CL pack home']);
+    const ap = await db.query('INSERT INTO projects (code, name_en, region_id) VALUES ($1, $2, 6) RETURNING id', [awayProject, 'CL pack away']);
+    await db.query('UPDATE sites SET project_id = $1 WHERE id = $2', [hp.rows[0].id, home.id]);
+    await db.query('UPDATE sites SET project_id = $1 WHERE id = $2', [ap.rows[0].id, away.id]);
+    const regional = await actor(app, db, { grants: [['contract_lifecycle', 'view']], regions: [7], modules: null });
+    const noGrant = await actor(app, db, { grants: [['sites', 'view']], regions: [7], modules: null });
+    await db.query('INSERT INTO project_members (project_id, user_id) VALUES ($1, $2)', [hp.rows[0].id, regional.user.id]);
+
+    const constructionSeed = { enabled: false, eot_notice_days: 28, eot_response_days: 42, claim_notice_days: 28, delay_recovery_trigger_days: 14, hse_ltifr_target: 1, final_account_days: 90, require_handover_checklist: true, notify_admins: true };
+    const esgSeed = { enabled: false, diesel_co2e_kg_per_litre: 2.68, grid_co2e_kg_per_kwh: 0.5, esg_target_score: 70, warranty_alert_days: 60, maintenance_alert_days: 30, notify_admins: true };
+    // Both packs ship off; the ESG door answers its settings before it is activated.
+    const esgOff = await admin.api.call('get', '/site-esg-asset/settings');
+    expect(esgOff.status).toBe(200);
+    expect(esgOff.body.settings.enabled).toBe(false);
+    expect((await admin.api.call('get', '/site-esg-asset')).status).toBe(404);
+    try {
+      const cOn = await admin.api.call('put', '/construction/settings', { settings: { ...constructionSeed, enabled: true }, reason: 'Enable construction pack for scope test' });
+      expect(cOn.status).toBe(200);
+      const eOn = await admin.api.call('put', '/site-esg-asset/settings', { settings: { ...esgSeed, enabled: true }, reason: 'Enable site ESG asset pack for scope test' });
+      expect(eOn.status).toBe(200);
+
+      const overdue = iso(-5);
+      for (const [code, project] of [[`CLP-DR-HOME-${stamp}`, homeProject], [`CLP-DR-AWAY-${stamp}`, awayProject]] as const) {
+        const saved = await admin.api.call('post', '/construction/delay_recovery', {
+          record: { code, project_ref: project, title_en: `Recovery ${code}`, delay_days: 10, recovered_days: 2, due_date: overdue, status: 'open' },
+          reason: 'Seed scoped construction record',
+        });
+        expect(saved.status).toBe(200);
+      }
+      for (const [code, site] of [[`CLP-ESG-HOME-${stamp}`, home.code], [`CLP-ESG-AWAY-${stamp}`, away.code]] as const) {
+        const saved = await admin.api.call('post', '/site-esg-asset/site_esg_assessment', {
+          record: { code, site_ref: site, period: '2026-12', title_en: `ESG ${code}`, grid_kwh: 100, solar_kwh: 100, waste_kg: 10, recycled_kg: 5, permit_status: 'valid' },
+          reason: 'Seed scoped ESG assessment',
+        });
+        expect(saved.status).toBe(200);
+      }
+      for (const [code, site] of [[`CLP-AST-HOME-${stamp}`, home.code], [`CLP-AST-AWAY-${stamp}`, away.code]] as const) {
+        const saved = await admin.api.call('post', '/site-esg-asset/asset_lifecycle', {
+          record: { code, asset_ref: code, site_ref: site, title_en: `Asset ${code}`, warranty_end: iso(30), status: 'in_service' },
+          reason: 'Seed scoped asset record',
+        });
+        expect(saved.status).toBe(200);
+      }
+
+      // No contract_lifecycle grant: every pack read refuses, and nothing leaks in the body.
+      for (const path of ['/construction/settings', '/construction', '/construction/deadlines',
+        '/site-esg-asset/settings', '/site-esg-asset', '/site-esg-asset/esg', '/site-esg-asset/assets']) {
+        const refused = await noGrant.api.call('get', path);
+        expect(refused.status, path).toBe(403);
+        expect(JSON.stringify(refused.body)).not.toContain(stamp);
+      }
+
+      // Region 7 + home project member: home records only, away records never appear.
+      const pack = await regional.api.call('get', '/construction');
+      expect(pack.status).toBe(200);
+      const codes = (pack.body.delay_recovery as { code: string }[]).map((r) => r.code);
+      expect(codes).toContain(`CLP-DR-HOME-${stamp}`);
+      expect(codes).not.toContain(`CLP-DR-AWAY-${stamp}`);
+      expect(JSON.stringify(pack.body)).not.toContain(awayProject);
+      const deadlines = await regional.api.call('get', '/construction/deadlines');
+      expect(deadlines.status).toBe(200);
+      const adminDeadlines = await admin.api.call('get', '/construction/deadlines');
+      expect(adminDeadlines.body.recovery_overdue).toBeGreaterThanOrEqual(deadlines.body.recovery_overdue + 1);
+
+      const esgPack = await regional.api.call('get', '/site-esg-asset');
+      expect(esgPack.status).toBe(200);
+      expect((esgPack.body.site_esg_assessments as { code: string }[]).map((r) => r.code)).toContain(`CLP-ESG-HOME-${stamp}`);
+      expect(JSON.stringify(esgPack.body)).not.toContain(`CLP-ESG-AWAY-${stamp}`);
+      expect((esgPack.body.asset_lifecycles as { code: string }[]).map((r) => r.code)).toContain(`CLP-AST-HOME-${stamp}`);
+      expect(JSON.stringify(esgPack.body)).not.toContain(`CLP-AST-AWAY-${stamp}`);
+      const esgPicture = await regional.api.call('get', '/site-esg-asset/esg?period=2026-12');
+      expect(esgPicture.status).toBe(200);
+      expect(JSON.stringify(esgPicture.body)).toContain(home.code);
+      expect(JSON.stringify(esgPicture.body)).not.toContain(away.code);
+      const assetPicture = await regional.api.call('get', '/site-esg-asset/assets');
+      expect(assetPicture.status).toBe(200);
+      expect(JSON.stringify(assetPicture.body)).toContain(`CLP-AST-HOME-${stamp}`);
+      expect(JSON.stringify(assetPicture.body)).not.toContain(`CLP-AST-AWAY-${stamp}`);
+
+      // The writes and the settings saves are audited with their reason.
+      const audit = await db.query(
+        `SELECT count(*)::int AS n FROM audit_log WHERE action IN
+           ('construction_pack_settings_update', 'site_esg_asset_settings_update',
+            'construction_pack_delay_recovery_save', 'site_esg_asset_site_esg_assessment_save',
+            'site_esg_asset_asset_lifecycle_save') AND (reason LIKE '%scope test%' OR reason LIKE 'Seed scoped%')`);
+      expect(audit.rows[0].n).toBeGreaterThanOrEqual(5);
+    } finally {
+      // Best-effort row cleanup (the wf_backstop trigger may refuse a direct delete); restoring the
+      // shipped off settings always runs so no other suite inherits an enabled pack.
+      for (const [table, like] of [['construction_delay_recovery', `CLP-DR-%-${stamp}`],
+        ['site_esg_assessments', `CLP-ESG-%-${stamp}`], ['asset_lifecycle', `CLP-AST-%-${stamp}`]] as const) {
+        try { await db.query(`DELETE FROM ${table} WHERE code LIKE $1`, [like]); } catch { /* left for data reset */ }
+      }
+      await admin.api.call('put', '/construction/settings', { settings: constructionSeed, reason: 'Disable construction pack after scope test' });
+      await admin.api.call('put', '/site-esg-asset/settings', { settings: esgSeed, reason: 'Disable site ESG asset pack after scope test' });
+      try {
+        await db.query('DELETE FROM project_members WHERE project_id IN ($1, $2)', [hp.rows[0].id, ap.rows[0].id]);
+        await db.query('UPDATE sites SET project_id = NULL WHERE id IN ($1, $2)', [home.id, away.id]);
+        await db.query('DELETE FROM projects WHERE id IN ($1, $2)', [hp.rows[0].id, ap.rows[0].id]);
+      } catch { /* left for data reset */ }
+    }
+  });
 });

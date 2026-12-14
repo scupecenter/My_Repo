@@ -2,7 +2,16 @@
 
 Migration 10948 on the contract lifecycle carrier, settings `site.esg_asset`, off by default.
 Admin only chooses, activates and adds data; writes need admin.settings edit, a reason, and are audited;
-admins are notified through the central notification engine when `notify_admins` is on.
+admins are notified through the central notification engine when `notify_admins` is on. The operational
+door is on this carrier: `GET`/`PUT /site-esg-asset/settings`, `GET /site-esg-asset`,
+`GET /site-esg-asset/esg`, `GET /site-esg-asset/assets` and `POST /site-esg-asset/{kind}`
+(`site_esg_assessment`, `asset_lifecycle`), the Site ESG and asset lifecycle section of
+Settings > Screens > Contract lifecycle (complete settings, reason, audited, off by default), and the
+records section on the contract lifecycle page. Reads need the `contract_lifecycle` view grant in the
+API and again in SQL, and every record is filtered in SQL (`site_esg_asset_scope_visible`) to the
+caller's view regions and project memberships through its site; a record whose site reference does not
+resolve into that scope is visible only to a System Admin, and a record may only be written into a
+scope the caller holds.
 Titles are bilingual: English (title_en) and Arabic (title_ar) — الاستدامة للموقع، دورة حياة الأصل، الضمان، الصيانة.
 
 - **34 Site ESG** (`site_esg_assessments`): per site and period — energy source, diesel litres, grid and

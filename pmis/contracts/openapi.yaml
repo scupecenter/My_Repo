@@ -4,6 +4,9 @@ info:
   version: 0.15.11986
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10948 (2026-12-13): Site ESG and asset lifecycle (migration 10948, mirror `db/sql/10948_site_esg_asset_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`site.esg_asset`): site ESG assessments with CO2e and score, and asset lifecycle with warranty and maintenance due flags. New paths `GET`/`PUT /site-esg-asset/settings` (the pack settings; save needs `contract_lifecycle` edit plus `admin.settings` edit in SQL, a reason, and is audited), `GET /site-esg-asset` (settings plus assessments and assets; 404 `not_found` while the pack is off), `GET /site-esg-asset/esg` (the ESG picture, optional `period`), `GET /site-esg-asset/assets` (the warranty/maintenance picture) and `POST /site-esg-asset/{kind}` (kind `site_esg_assessment` or `asset_lifecycle`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships through its site; an unresolvable site reference is visible only to a System Admin. Settings are edited in Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle, and the records are shown and added on the contract lifecycle page.
+    - 0.15.9927 (2026-12-12): Construction pack (migration 9927, mirror `db/sql/9927_construction_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`construction.pack`): delay recovery, claims, extension-of-time notices with deadlines, HSE safety with LTIFR, and final account with handover checklist. New paths `GET`/`PUT /construction/settings` (the pack settings; save needs `admin.settings` edit, a reason, and is audited), `GET /construction` (settings plus delay recovery, claims, EOT notices, HSE events and final accounts; 404 `not_found` while the pack is off), `GET /construction/deadlines` (overdue notices, responses, recovery and HSE actions, final accounts due, LTIFR against target) and `POST /construction/{kind}` (kind `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Settings are edited in Settings > Screens > Contract lifecycle > Construction pack. Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin.
+    - 0.15.9636 (2026-12-11, PMO-12): the contract lifecycle (migration 9636, mirror `db/sql/9636_pmo_contract_lifecycle.sql`). Additive. `ui.features` gains the section `contract_lifecycle` (`UiContractLifecycle`: enabled, expiry and renewal warning days, the critical window, the default currency, the amendment approval levels, reason required; Settings > Screens > Contract lifecycle — while `enabled` is off every contract lifecycle door answers 403 `module_forbidden`) (PMO type owned solely by #3865; no copy here). A stored value without a section takes the seed.
     - 0.15.9939 (2026-12-14): Ask complete (migration 9939, mirror `db/sql/9939_ask_complete.sql`; Master 8447-8653, carrier #1986). Additive. One Ask experience clearly present on every suitable surface (header button and anchored panel, command palette Ctrl/Cmd+K, Ctrl/Cmd+Shift+K direct, contextual bar on Connect/reports/records/tables/centres, one mobile entry with bottom sheet), governed by the single ask.features settings set including per-surface experience visibility (all on by default once Ask is on). POST /ask accepts a visible context envelope (surface/screen/entity/selection/filters/period/locale), multi-turn history and state, and returns one answer bundle: narrative, table, chart, query/operation plan, preview, quick actions, follow-ups, context, state, and clarification options when the question is ambiguous (nothing executes before clarification). Writing (draft/rewrite/summarize/translate, always a human-reviewed draft) and voice (editable transcript in, read-aloud out) are extensions off by default; answer feedback is audited. The one integration point stays AskService.answerQuestion/answerConnectThread behind the one AiInterface; no parallel answer path and no second Ask settings set. Ask itself stays off by default.
     - 0.15.11620 (2026-12-13, migration 11620, mirror `db/sql/11620_pmo_gate_assurance.sql`): gate assurance register (independent assurer, separation of duties, expiry), unified decision register for gate/waiver/reprioritization/investment decisions with rationale and evidence links, gate analytics and evidence-pack completeness; off-by-default `pmo.gate_assurance` settings. No new path.
     - 0.15.9795 (2026-12-11): PMO-03, stage gates + decision rights + maturity ladder (migration 9795, mirror `db/sql/9795_pmo_stage_gates.sql`; spec `docs/spec/pmo-stage-gates.md`). Additive. Five seeded gates (idea, business case, plan, execution, closure) with entry and exit evidence; one documented decision (`go`, `kill`, `hold`, `recycle`) per gate moves a project or a site, and the latest decision per gate is the state. Decision rights read the live PMO type setting `pmo.type` (starts controlling; the editor is PMO-13): System Admins always decide; a gate with an attached quorum policy is decided by its voters through the existing quorum engine (area `pmo_stage_gate`); under Strategic the portfolio gates stay with System Admins; under Supportive the linked goal owner decides, or a settings admin, and exit evidence is guidance; under Controlling a settings admin approves, compliance evidence is mandatory and a passed gate is locked; under Directive a settings admin decides and manages directly and may hold or recycle a passed gate to reopen it. Quorum votes are scoped to the gate (`quorum_subject_id`), and a recorded decision is delivered through the unified notification engine to the System Admins, the linked goal owner and the attached quorum voters, except the decider. Decisions may link an existing goal (OKRs, 4245) and the state carries its health. Maturity ladder 1-5 with an editable target (default 3). `GET /pmo/stage-gates/settings` and `PUT /pmo/stage-gates/settings/maturity` (settings edit, reason, step-up, If-Match, audited `pmo_maturity_update`), `POST /pmo/stage-gates/definitions`, `GET /pmo/stage-gates/state`, `POST/GET /pmo/stage-gates/decisions`, `GET /pmo/stage-gates/decision-rights`, `GET /pmo/stage-gates/maturity`, `POST /pmo/stage-gates/maturity/assessments`. No new permission key, role or grant.
@@ -36,8 +39,6 @@ info:
     - 0.15.9647 (2026-12-13, migration 9647, mirror `db/sql/9647_pmo_telecom_metrics.sql`): twelve bilingual telecom definitions join the one metrics dictionary (On-Air planned/actual/rate/forecast, grid_power, optical_fiber, CW, TE, HOTO, cost per On-Air not-recomputable until finance cost, contractor share/late), nullable project owner/team/go-live fields, and the off-by-default `pmo.telecom_metrics` settings. No new path; the dictionary read serves the new rows.
     - 0.15.9643 (2026-12-11): PMO foundation (migrations 9643-9646, mirrors `db/sql/9643_pmo_projects_portfolio.sql`, `db/sql/9644_pmo_strategy.sql`, `db/sql/9645_pmo_metrics.sql`, `db/sql/9646_pmo_benefits_contractor_alerts.sql`; spec `docs/spec/pmo-foundation.md`). Additive. One portfolio model (decision Q-1): `GET /pmo/portfolios`, `POST /pmo/portfolios`, `GET`/`PUT /pmo/portfolios/{portfolio_id}`, `GET /pmo/portfolios/{portfolio_id}/projects`, `GET /pmo/portfolios/{portfolio_id}/rollup` (`ref_date`, `partial`/`excluded`), `GET`/`POST /pmo/portfolios/{portfolio_id}/members`, `POST /pmo/portfolios/{portfolio_id}/members/remove`, `GET /pmo/portfolios/{portfolio_id}/sites`. The project object: `GET`/`POST /pmo/projects`, `GET`/`PUT /pmo/projects/{project_id}`, `POST /pmo/projects/{project_id}/sites`, `POST /pmo/projects/{project_id}/sites/remove`, `GET /pmo/member-projects` (the membership filter, F-03). The strategic layer: `GET`/`POST /pmo/strategies`, `GET`/`PUT /pmo/strategies/{strategy_id}`, `GET`/`POST /pmo/strategies/{strategy_id}/goals`, `POST /pmo/strategies/{strategy_id}/goals/remove`, `GET /pmo/projects/{project_id}/strategic-fit`, `POST /pmo/projects/{project_id}/terminate`, `GET /pmo/terminations/{termination_id}`, `POST /pmo/terminations/{termination_id}/rerun`, `POST /pmo/rebalance-runs`, `GET /pmo/rebalance-runs/{run_id}`. The shared metrics dictionary: `GET /pmo/metrics/definitions`, `GET /pmo/metrics/{key}/value`, `POST /pmo/metrics/compute`, `GET /pmo/reconciliation`, `GET /pmo/regions`, `GET /pmo/regions/{region_id}/sites` (`return_to` is `/pmo`). The benefit link: `GET`/`POST /pmo/benefit-goal-links`, `GET`/`POST /pmo/benefit-reviews` (422 `validation_failed` `unmerged_dependency` until the benefits register of #3864 merges). The contractor check `GET /pmo/contractor-check` and the alerts `GET /pmo/alerts` (budget `unavailable`, never zero). The settings document `GET`/`PUT /settings/pmo`. Reads are gated in SQL by portfolio membership; writes need `admin.settings` edit, a reason and If-Match where the row is versioned, and are audited. Dependencies on unmerged PRs (#2488, #3488, #3870, #3865, #3866, #3874, #3459/#3350) are recorded in the pull request. Merge order #2488, then #3488, then #3870.
     - 0.15.11986 (2026-12-13): Ask additions depth (migration 11986, mirror `db/sql/11986_ask_additions.sql`). Additive, every extension still off by default. Multi-step plans are visible with read/write classification, checkpoints (`pause_after_steps`, `resume_from`), trace and confirm-before-write; compare carries cited numeric deltas/reasons and markdown export; convert proposals carry owner/due/linked record/duplicate flag and hand off to the owning proposal/decision door when merged (no duplicate path); the Arabic telecom glossary gains CW/TE/HOTO/On-Air/grid_power/optical_fiber, synonyms, versioning and import/export; saved chats gain bookmark, list, permission-scoped share to named users/groups with expiry/revoke and access re-checked at open, while external token share is a separate switch off by default; research returns a cited dossier with gaps, contradictions, confidence and limits (external sources off by default, never invented).
-    - 0.15.9927 (2026-12-12): Construction pack (migration 9927, mirror `db/sql/9927_construction_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`construction.pack`): delay recovery, claims, extension-of-time notices with deadlines, HSE safety with LTIFR, and final account with handover checklist. New paths `GET`/`PUT /construction/settings` (the pack settings; save needs `admin.settings` edit, a reason, and is audited), `GET /construction` (settings plus delay recovery, claims, EOT notices, HSE events and final accounts; 404 `not_found` while the pack is off), `GET /construction/deadlines` (overdue notices, responses, recovery and HSE actions, final accounts due, LTIFR against target) and `POST /construction/{kind}` (kind `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Settings are edited in Settings > Screens > Contract lifecycle > Construction pack.
-    - 0.15.9636 (2026-12-11, PMO-12): the contract lifecycle (migration 9636, mirror `db/sql/9636_pmo_contract_lifecycle.sql`). Additive. `ui.features` gains the section `contract_lifecycle` (`UiContractLifecycle`: enabled, expiry and renewal warning days, the critical window, the default currency, the amendment approval levels, reason required; Settings > Screens > Contract lifecycle — while `enabled` is off every contract lifecycle door answers 403 `module_forbidden`) (PMO type owned solely by #3865; no copy here). A stored value without a section takes the seed.
     - 0.15.4731 (2026-12-02): contract payment installments and end reminders (R13 and R14; migration 4731, mirror `db/sql/4731_contract_payment_end_reminders.sql`). Additive and off by default from Settings. Group membership gains an end date: `PATCH /groups/{id}/members/{userId}` (`setGroupMemberEnd`, through the guarded new function `idm_group_set_member_end` of migration 4731). Contract payment installments every 6 or 12 months and reminders before delegations, roles and group memberships end; both reminder sources are edited on Settings > Alerts > Expiry radar (`contract_payments` and `delegation_ends` of `GET`/`PUT /settings/expiry-radar`, off by default, lead days and end-date toggles, absent keys preserved on save). Two documented EXECUTE grants to the application role (`idm_group_set_member_end(uuid, uuid, date, text)` and `admin_set_expiry_radar_reminders(jsonb, jsonb, text)`); no new table grant. Numbered above 4730 so the in-place `expiry_radar_notify` patch applies after 3032/3822 and the reminders door after 4730 (`admin_set_expiry_radar`).
     - 0.15.9418 (2026-12-02): M9 Attendance off-site approval workflow (migration 9418, mirror `db/sql/9418_attendance_approvals.sql`; spec `docs/plans/specs/m9-attendance-approvals.md`). Additive, no new table, no new permission key. `GET /admin/attendance/approvals` gains `status`/`from`/`to` (admin.settings, or attendance.read for the regions of the grant): the punches waiting for a decision with their age and an `overdue` flag, or the decided ones of a date range, with the counts `pending` and `overdue`. New `POST /admin/attendance/entries/decide-many` (admin.settings): one decision and one reason for 1 to 50 punches, all or nothing, one audit row each. The attendance setting gains `approval_sla_hours` (default 48) and `approval_notify` (default true), the latter gating the existing notices (the existing kind `approval_due` to the approvers when a punch waits, the existing kind `system` to the person on a decision). Nothing is decided automatically.
     - 0.15.10261 (2026-12-12, migration 10261, mirror `db/sql/10261_report_templates.sql`): report definition templates (C1-2) — a complete saved report definition (screen, filter tree, columns and order, layout, default format, schedule cadence, default recipients) shared at organisation, team or project scope, with every version kept, archive instead of delete and one default template per team or project (`GET /reports/templates`, `GET /reports/templates/default`, `GET /reports/templates/{id}`, `/versions`, `/uses`; `POST /reports/templates`, `/default`, `/{id}/publish`, `/{id}/archive`, `/{id}/instantiate`, `/{id}/reapply`). Instantiating creates the caller's own saved view through sv_save and re-applying is explicit, so editing a template never changes reports already created from it; managing templates needs the reports.manage_templates action, every write needs a reason and is audited, and writes go only through the report_template_* definer doors (dual-role revoke in `app_grants.sql`). Additive; no existing report path, grant or visibility rule changes.
@@ -37896,57 +37897,6 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /contract-lifecycle/summary:
-    get:
-      tags: [contract-lifecycle]
-      operationId: getContractLifecycleSummary
-      summary: Contract lifecycle summary by state (0.15.9636)
-      description: |
-        0.15.9636 (migration 9636). Counts by lifecycle state, live contract value totals per currency, expiring/expired/renewal-due counts and the read-only PMO type, region-scoped to the caller. Needs the contract_lifecycle view grant; while the ui.features contract_lifecycle section is off, answers 403 `module_forbidden`.
-      responses:
-        '200':
-          description: The summary.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ContractLifecycleSummary'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /contract-lifecycle/expiry:
-    get:
-      tags: [contract-lifecycle]
-      operationId: getContractLifecycleExpiry
-      summary: Contract expiry and renewal alerts (0.15.9636)
-      description: |
-        0.15.9636. Live contracts with days to expiry/renewal classified expired/critical/warning/ok against the contract_lifecycle settings windows. Region-scoped; view grant; 403 `module_forbidden` while off.
-      parameters:
-      - {name: level, in: query, required: false, schema: {type: string, enum: [all, expired, critical, warning, ok]}}
-      responses:
-        '200':
-          description: The expiry alerts with the windows used.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/ContractExpiryAlerts'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /contract-lifecycle:
-    get:
-      tags: [contract-lifecycle]
-      operationId: listContracts
-      summary: List contracts (0.15.9636)
-      description: |
-        0.15.9636. Region-scoped contract list with contractor/site names resolved and days to expiry/renewal. View grant; 403 `module_forbidden` while off.
-      parameters:
-      - {name: state, in: query, required: false, schema: {$ref: '#/components/schemas/ContractState'}}
-      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: contractor_record_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: search, in: query, required: false, schema: {type: string, maxLength: 200}}
-      - {name: expiring, in: query, required: false, schema: {type: boolean}}
-      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
-      - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0}}
-      responses:
-        '200':
-          description: The contracts page.
   /settings/pmo-demand:
     get:
       tags: [settings]
@@ -38017,21 +37967,6 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, total]
-                properties:
-                  items:
-                    type: array
-                    items: {$ref: '#/components/schemas/ContractListItem'}
-                  total: {type: integer}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-    post:
-      tags: [contract-lifecycle]
-      operationId: createContract
-      summary: Create a contract in draft (0.15.9636)
-      description: |
-        0.15.9636. Creates a draft contract; the contractor is a contractors-register record, the site must be in the caller's regions (403 otherwise). Needs the contract_lifecycle create grant. Answers the contract detail with an ETag of its version.
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/PmoDemand' } }
@@ -38047,6 +37982,268 @@ paths:
         projects table yet) and the requester, and gets a code `PMO-D-0001` and up. Audited
         `pmo_demand_submitted`.
       x-db-path: me_pmo_demand_submit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoDemandInput' }
+      responses:
+        '201':
+          description: Submitted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo-demands/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoDemand
+      summary: One project demand with its per-criterion scores (PMO-02)
+      description: |
+        0.15.9612. `admin.settings` view sees every demand; anyone else sees only an own demand (404 otherwise).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The demand.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pmo-demands/{id}/score:
+    post:
+      tags: [pmo]
+      operationId: scorePmoDemand
+      summary: Score a demand against the criteria in force (step-up, reason, If-Match, audited)
+      description: |
+        0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason, If-Match. One score of 0 to 5
+        per criterion in force, all of them; the weighted total (0 to 5) is stored with the weight in force when
+        scored. A submitted demand becomes scored; a scored demand may be re-scored while undecided. One audit row
+        `pmo_demand_scored`.
+      x-step-up: true
+      x-db-path: pmo_demand_score
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoDemandScoreInput' }
+      responses:
+        '200':
+          description: Scored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /pmo-demands/{id}/decide:
+    post:
+      tags: [pmo]
+      operationId: decidePmoDemand
+      summary: Accept, defer or reject a demand (step-up, reason, If-Match, audited)
+      description: |
+        0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason, If-Match; the requester may
+        not decide an own demand. Accept needs a scored demand and a funding amount within the requested amount,
+        and the cumulative accepted funding may not exceed the funding ceiling when one is set; defer and reject
+        carry no funding. A governance/quorum decision attaches by `governance_decision_id` when one exists
+        (`decision_source` `governance_quorum`, otherwise `pmo_direct`). The requester is notified in-app. One
+        audit row `pmo_demand_decided`. Acceptance creates no project here: the demand links an existing site, and
+        the demand-to-project conversion belongs to the pipeline bundle.
+      x-step-up: true
+      x-db-path: pmo_demand_decide
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoDemandDecideInput' }
+      responses:
+        '200':
+          description: Decided.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /pmo-demands/{id}/withdraw:
+    post:
+      tags: [pmo]
+      operationId: withdrawPmoDemand
+      summary: Withdraw an own demand (PMO-02)
+      description: |
+        0.15.9612. The requester withdraws an own demand that is still submitted or scored. Audited
+        `pmo_demand_withdrawn`.
+      x-db-path: me_pmo_demand_withdraw
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoDemandWithdrawInput' }
+      responses:
+        '200':
+          description: Withdrawn.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo-funding-scenarios:
+    get:
+      tags: [pmo]
+      operationId: listPmoFundingScenarios
+      summary: List funding scenarios (PMO-02)
+      description: '0.15.9612. Needs `admin.settings` view (403 `action_forbidden`). Newest first.'
+      responses:
+        '200':
+          description: The scenarios.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PmoFundingScenario' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [pmo]
+      operationId: savePmoFundingScenario
+      summary: Create or update a funding scenario (step-up, reason, If-Match on update, audited)
+      description: |
+        0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason; the name is unique. A scenario
+        is a named what-if funding level; it never moves money. Audited `pmo_funding_scenario_created` /
+        `pmo_funding_scenario_updated`.
+      x-step-up: true
+      x-db-path: admin_save_pmo_funding_scenario
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoFundingScenarioInput' }
+      responses:
+        '200':
+          description: Saved, with its computed allocation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoScenarioAllocation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /pmo-funding-scenarios/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoFundingScenario
+      summary: One funding scenario with its computed allocation (PMO-02)
+      description: |
+        0.15.9612. Needs `admin.settings` view (403 `action_forbidden`). The allocation is computed on read:
+        accepted demands are committed funding, then scored demands are taken in total-score order until the level
+        runs out. Each line carries its site, region and the crew count of the region from the capacity plan.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The scenario and its allocation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoScenarioAllocation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /contract-lifecycle/summary:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getContractLifecycleSummary
+      summary: Contract lifecycle summary by state (0.15.9636)
+      description: |
+        0.15.9636 (migration 9636). Counts by lifecycle state, live contract value totals per currency, expiring/expired/renewal-due counts and the read-only PMO type, region-scoped to the caller. Needs the contract_lifecycle view grant; while the ui.features contract_lifecycle section is off, answers 403 `module_forbidden`.
+      responses:
+        '200':
+          description: The summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractLifecycleSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /contract-lifecycle/expiry:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getContractLifecycleExpiry
+      summary: Contract expiry and renewal alerts (0.15.9636)
+      description: |
+        0.15.9636. Live contracts with days to expiry/renewal classified expired/critical/warning/ok against the contract_lifecycle settings windows. Region-scoped; view grant; 403 `module_forbidden` while off.
+      parameters:
+      - {name: level, in: query, required: false, schema: {type: string, enum: [all, expired, critical, warning, ok]}}
+      responses:
+        '200':
+          description: The expiry alerts with the windows used.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractExpiryAlerts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /contract-lifecycle:
+    get:
+      tags: [contract-lifecycle]
+      operationId: listContracts
+      summary: List contracts (0.15.9636)
+      description: |
+        0.15.9636. Region-scoped contract list with contractor/site names resolved and days to expiry/renewal. View grant; 403 `module_forbidden` while off.
+      parameters:
+      - {name: state, in: query, required: false, schema: {$ref: '#/components/schemas/ContractState'}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: contractor_record_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: search, in: query, required: false, schema: {type: string, maxLength: 200}}
+      - {name: expiring, in: query, required: false, schema: {type: boolean}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
+      - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0}}
+      responses:
+        '200':
+          description: The contracts page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ContractListItem'}
+                  total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [contract-lifecycle]
+      operationId: createContract
+      summary: Create a contract in draft (0.15.9636)
+      description: |
+        0.15.9636. Creates a draft contract; the contractor is a contractors-register record, the site must be in the caller's regions (403 otherwise). Needs the contract_lifecycle create grant. Answers the contract detail with an ETag of its version.
       requestBody:
         required: true
         content:
@@ -38113,49 +38310,6 @@ paths:
         0.15.9636. draft -> awarded -> active -> suspended/expired/renewal_pending -> closed/terminated; allowed moves are enforced in the API and by a database trigger (422 otherwise). Awarding stamps the award date when none was given. Needs the edit grant, approve for closure above one approval level.
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-            schema: { $ref: '#/components/schemas/PmoDemandInput' }
-      responses:
-        '201':
-          description: Submitted.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PmoDemand' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /pmo-demands/{id}:
-    get:
-      tags: [pmo]
-      operationId: getPmoDemand
-      summary: One project demand with its per-criterion scores (PMO-02)
-      description: |
-        0.15.9612. `admin.settings` view sees every demand; anyone else sees only an own demand (404 otherwise).
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '200':
-          description: The demand.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PmoDemand' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-  /pmo-demands/{id}/score:
-    post:
-      tags: [pmo]
-      operationId: scorePmoDemand
-      summary: Score a demand against the criteria in force (step-up, reason, If-Match, audited)
-      description: |
-        0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason, If-Match. One score of 0 to 5
-        per criterion in force, all of them; the weighted total (0 to 5) is stored with the weight in force when
-        scored. A submitted demand becomes scored; a scored demand may be re-scored while undecided. One audit row
-        `pmo_demand_scored`.
-      x-step-up: true
-      x-db-path: pmo_demand_score
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
         content:
@@ -38212,37 +38366,6 @@ paths:
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
-            schema: { $ref: '#/components/schemas/PmoDemandScoreInput' }
-      responses:
-        '200':
-          description: Scored.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PmoDemand' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-        '428': { $ref: '#/components/responses/PreconditionRequired' }
-  /pmo-demands/{id}/decide:
-    post:
-      tags: [pmo]
-      operationId: decidePmoDemand
-      summary: Accept, defer or reject a demand (step-up, reason, If-Match, audited)
-      description: |
-        0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason, If-Match; the requester may
-        not decide an own demand. Accept needs a scored demand and a funding amount within the requested amount,
-        and the cumulative accepted funding may not exceed the funding ceiling when one is set; defer and reject
-        carry no funding. A governance/quorum decision attaches by `governance_decision_id` when one exists
-        (`decision_source` `governance_quorum`, otherwise `pmo_direct`). The requester is notified in-app. One
-        audit row `pmo_demand_decided`. Acceptance creates no project here: the demand links an existing site, and
-        the demand-to-project conversion belongs to the pipeline bundle.
-      x-step-up: true
-      x-db-path: pmo_demand_decide
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
         content:
@@ -38288,30 +38411,6 @@ paths:
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
-            schema: { $ref: '#/components/schemas/PmoDemandDecideInput' }
-      responses:
-        '200':
-          description: Decided.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PmoDemand' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-        '428': { $ref: '#/components/responses/PreconditionRequired' }
-  /pmo-demands/{id}/withdraw:
-    post:
-      tags: [pmo]
-      operationId: withdrawPmoDemand
-      summary: Withdraw an own demand (PMO-02)
-      description: |
-        0.15.9612. The requester withdraws an own demand that is still submitted or scored. Audited
-        `pmo_demand_withdrawn`.
-      x-db-path: me_pmo_demand_withdraw
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: false
         content:
@@ -38408,7 +38507,7 @@ paths:
       operationId: getConstructionPackSettings
       summary: The construction pack settings (0.15.9927)
       description: |
-        0.15.9927. The `construction.pack` setting: `enabled` (false by default), the EOT notice and response days, the claim notice days, the delay-recovery trigger days, the HSE LTIFR target, the final-account days, whether a handover checklist is required before agreement, and whether admins are notified centrally. `version` is the settings etag.
+        0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `construction.pack` setting: `enabled` (false by default), the EOT notice and response days, the claim notice days, the delay-recovery trigger days, the HSE LTIFR target, the final-account days, whether a handover checklist is required before agreement, and whether admins are notified centrally. `version` is the settings etag.
       responses:
         '200':
           description: The settings state.
@@ -38424,47 +38523,6 @@ paths:
       description: |
         0.15.9927. Needs `admin.settings` edit (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `construction_pack_settings_update` with the reason.
       x-db-path: admin_set_construction_pack_settings
-            schema: { $ref: '#/components/schemas/PmoDemandWithdrawInput' }
-      responses:
-        '200':
-          description: Withdrawn.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PmoDemand' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-  /pmo-funding-scenarios:
-    get:
-      tags: [pmo]
-      operationId: listPmoFundingScenarios
-      summary: List funding scenarios (PMO-02)
-      description: '0.15.9612. Needs `admin.settings` view (403 `action_forbidden`). Newest first.'
-      responses:
-        '200':
-          description: The scenarios.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/PmoFundingScenario' } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-    post:
-      tags: [pmo]
-      operationId: savePmoFundingScenario
-      summary: Create or update a funding scenario (step-up, reason, If-Match on update, audited)
-      description: |
-        0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason; the name is unique. A scenario
-        is a named what-if funding level; it never moves money. Audited `pmo_funding_scenario_created` /
-        `pmo_funding_scenario_updated`.
-      x-step-up: true
-      x-db-path: admin_save_pmo_funding_scenario
-      parameters:
-        - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
         content:
@@ -38486,7 +38544,7 @@ paths:
       operationId: getConstructionPack
       summary: The construction pack records (0.15.9927)
       description: |
-        0.15.9927. The settings plus delay recovery, claims, extension-of-time notices, HSE events and final accounts (with the balance due). While the pack is off it answers 404 `not_found`.
+        0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The settings plus delay recovery, claims, extension-of-time notices, HSE events and final accounts (with the balance due), filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin, so nothing outside scope leaks. While the pack is off it answers 404 `not_found`.
       responses:
         '200':
           description: The pack.
@@ -38494,6 +38552,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/ConstructionPack'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
   /construction/deadlines:
     get:
@@ -38509,6 +38568,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/ConstructionDeadlines'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
   /construction/{kind}:
     post:
@@ -38535,39 +38595,119 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-            schema: { $ref: '#/components/schemas/PmoFundingScenarioInput' }
-      responses:
-        '200':
-          description: Saved, with its computed allocation.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PmoScenarioAllocation' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '422': { $ref: '#/components/responses/Unprocessable' }
-        '428': { $ref: '#/components/responses/PreconditionRequired' }
-  /pmo-funding-scenarios/{id}:
+  /site-esg-asset/settings:
     get:
-      tags: [pmo]
-      operationId: getPmoFundingScenario
-      summary: One funding scenario with its computed allocation (PMO-02)
+      tags: [contract-lifecycle]
+      operationId: getSiteEsgAssetSettings
+      summary: The site ESG / asset lifecycle settings (0.15.10948)
       description: |
-        0.15.9612. Needs `admin.settings` view (403 `action_forbidden`). The allocation is computed on read:
-        accepted demands are committed funding, then scored demands are taken in total-score order until the level
-        runs out. Each line carries its site, region and the crew count of the region from the capacity plan.
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `site.esg_asset` setting: `enabled` (false by default), the diesel and grid CO2e factors, the ESG target score, the warranty and maintenance alert days, and whether admins are notified centrally. `version` is the settings etag.
       responses:
         '200':
-          description: The scenario and its allocation.
+          description: The settings state.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PmoScenarioAllocation' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
+              schema: {$ref: '#/components/schemas/SiteEsgAssetSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [contract-lifecycle]
+      operationId: setSiteEsgAssetSettings
+      summary: Save the site ESG / asset lifecycle settings (reason, audited) (0.15.10948)
+      description: |
+        0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `site_esg_asset_settings_update` with the reason.
+      x-db-path: admin_set_site_esg_asset_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SiteEsgAssetSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteEsgAssetSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /site-esg-asset:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getSiteEsgAsset
+      summary: The site ESG / asset lifecycle records (0.15.10948)
+      description: |
+        0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The settings plus site ESG assessments and asset lifecycles, filtered in SQL to the caller regions and project memberships through each record site; a record whose site reference does not resolve into that scope is visible only to a System Admin, so nothing outside scope leaks. While the pack is off it answers 404 `not_found`.
+      responses:
+        '200':
+          description: The pack.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteEsgAssetPack'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /site-esg-asset/esg:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getSiteEsg
+      summary: The site ESG picture (0.15.10948)
+      description: |
+        0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per site and period: CO2e from the configured factors, renewable and recycling shares, and the ESG score against the configured target, over only the sites inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
+      parameters:
+        - {name: period, in: query, required: false, schema: {type: string, maxLength: 32}}
+      responses:
+        '200':
+          description: The ESG picture.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteEsgPicture'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /site-esg-asset/assets:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getAssetLifecycle
+      summary: The asset warranty / maintenance picture (0.15.10948)
+      description: |
+        0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per asset: next maintenance from the interval, warranty days left, and the warranty-expiring / maintenance-due flags banded by the configured alert days, over only the assets inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
+      responses:
+        '200':
+          description: The asset picture.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssetLifecyclePicture'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /site-esg-asset/{kind}:
+    post:
+      tags: [contract-lifecycle]
+      operationId: saveSiteEsgAssetRecord
+      summary: Save one site ESG / asset record by code (0.15.10948)
+      description: |
+        0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL and a reason; audited, and admins are notified through the central notification engine when `notify_admins` is on. `kind` is `site_esg_assessment` or `asset_lifecycle` (422 `validation_failed` otherwise, and while the pack is off 404 `not_found`). The record carries its bilingual titles and the fields of its kind, including the `site_ref` that scopes it to a region and project the caller holds (403 outside that scope); saving an existing code updates that record and moves its version.
+      x-db-path: site_esg_asset_save
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [site_esg_assessment, asset_lifecycle]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SiteEsgAssetRecordInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteEsgAssetSaveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -41191,396 +41331,6 @@ components:
         display_name: { type: string }
         employee_id: { type: [string, 'null'], pattern: '^[0-9]{4}$', description: '0.3.1: null for a local account created without an employee ID.' }
     # ---------------------------------------------------------- common
-    ConstructionPackSettings:
-      description: '0.15.9927: the construction pack settings (Settings > Screens > Contract lifecycle > Construction pack), off by default.'
-      type: object
-      required: [enabled, eot_notice_days, eot_response_days, claim_notice_days, delay_recovery_trigger_days, hse_ltifr_target, final_account_days, require_handover_checklist, notify_admins]
-      additionalProperties: false
-      properties:
-        enabled: {type: boolean, default: false, description: 'The pack switch; while off every pack door answers 404 not_found.'}
-        eot_notice_days: {type: integer, minimum: 1, maximum: 365, default: 28}
-        eot_response_days: {type: integer, minimum: 1, maximum: 365, default: 42}
-        claim_notice_days: {type: integer, minimum: 1, maximum: 365, default: 28}
-        delay_recovery_trigger_days: {type: integer, minimum: 1, maximum: 365, default: 14}
-        hse_ltifr_target: {type: number, exclusiveMinimum: 0, default: 1}
-        final_account_days: {type: integer, minimum: 1, maximum: 730, default: 90}
-        require_handover_checklist: {type: boolean, default: true}
-        notify_admins: {type: boolean, default: true}
-    ContractState:
-      description: '0.15.9636. The contract lifecycle state.'
-      type: string
-      enum: [draft, awarded, active, suspended, expired, renewal_pending, closed, terminated]
-    ContractReasonInput:
-      type: object
-      additionalProperties: false
-      properties:
-        reason: {type: string, minLength: 3, maxLength: 2000}
-    ContractCreateInput:
-      type: object
-      required: [contract_ref, title_en]
-      additionalProperties: false
-      properties:
-        contract_ref: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9\-/]{0,59}$'}
-        title_en: {type: string, minLength: 1, maxLength: 200}
-        title_ar: {type: string, minLength: 1, maxLength: 200}
-        project_label: {type: string, minLength: 1, maxLength: 32}
-        site_id: {type: string, format: uuid}
-        contractor_record_id: {type: string, format: uuid}
-        contract_value: {type: number, minimum: 0}
-        currency: {type: string, pattern: '^[A-Z]{3}$'}
-        advance_amount: {type: number, minimum: 0}
-        advance_record_id: {type: string, format: uuid}
-        start_date: {type: string, format: date}
-        end_date: {type: string, format: date}
-        signed_date: {type: string, format: date}
-        award_date: {type: string, format: date}
-        renewal_due_date: {type: string, format: date}
-        auto_renewal: {type: boolean}
-        renewal_notice_days: {type: integer, minimum: 1, maximum: 365}
-        renewal_terms: {type: string, minLength: 1, maxLength: 2000}
-    ContractUpdateInput:
-      type: object
-      additionalProperties: false
-      properties:
-        title_en: {type: string, minLength: 1, maxLength: 200}
-        title_ar: {type: [string, 'null'], maxLength: 200}
-        project_label: {type: [string, 'null'], maxLength: 32}
-        site_id: {type: [string, 'null'], format: uuid}
-        contractor_record_id: {type: [string, 'null'], format: uuid}
-        contract_value: {type: number, minimum: 0}
-        currency: {type: string, pattern: '^[A-Z]{3}$'}
-        advance_amount: {type: number, minimum: 0}
-        advance_record_id: {type: [string, 'null'], format: uuid}
-        start_date: {type: [string, 'null'], format: date}
-        end_date: {type: [string, 'null'], format: date}
-        signed_date: {type: [string, 'null'], format: date}
-        award_date: {type: [string, 'null'], format: date}
-        renewal_due_date: {type: [string, 'null'], format: date}
-        auto_renewal: {type: boolean}
-        renewal_notice_days: {type: [integer, 'null'], minimum: 1, maximum: 365}
-        renewal_terms: {type: [string, 'null'], maxLength: 2000}
-    ContractListItem:
-      type: object
-      required: [id, contract_ref, title_en, state, version, currency, contract_value]
-      properties:
-        id: {type: string, format: uuid}
-        contract_ref: {type: string}
-        title_en: {type: string}
-        title_ar: {type: [string, 'null']}
-        project_label: {type: [string, 'null']}
-        site_id: {type: [string, 'null'], format: uuid}
-        site_code: {type: [string, 'null']}
-        site_name: {type: [string, 'null']}
-        contractor_record_id: {type: [string, 'null'], format: uuid}
-        contractor_name: {type: [string, 'null']}
-        contract_value: {type: number}
-        currency: {type: string}
-        advance_amount: {type: number}
-        start_date: {type: [string, 'null'], format: date}
-        end_date: {type: [string, 'null'], format: date}
-        state: {$ref: '#/components/schemas/ContractState'}
-        version: {type: integer}
-        current_amendment_no: {type: integer}
-        renewal_due_date: {type: [string, 'null'], format: date}
-        auto_renewal: {type: boolean}
-        days_to_expiry: {type: [integer, 'null']}
-        days_to_renewal: {type: [integer, 'null']}
-        created_at: {type: string, format: date-time}
-        updated_at: {type: string, format: date-time}
-    ContractAmendment:
-      type: object
-      required: [id, contract_id, amendment_no, amendment_type, title, value_delta, status]
-      properties:
-        id: {type: string, format: uuid}
-        contract_id: {type: string, format: uuid}
-        amendment_no: {type: integer}
-        amendment_type: {type: string, enum: [scope, value, time, parties, renewal, other]}
-        title: {type: string}
-        value_delta: {type: number}
-        new_end_date: {type: [string, 'null'], format: date}
-        status: {type: string, enum: [draft, approved, rejected, applied]}
-        effective_date: {type: [string, 'null'], format: date}
-        reason: {type: [string, 'null']}
-        created_at: {type: string, format: date-time}
-        updated_at: {type: string, format: date-time}
-    ContractAmendmentInput:
-      type: object
-      required: [amendment_type, title]
-      additionalProperties: false
-      properties:
-        amendment_type: {type: string, enum: [scope, value, time, parties, renewal, other]}
-        title: {type: string, minLength: 1, maxLength: 200}
-        value_delta: {type: number}
-        new_end_date: {type: string, format: date}
-        effective_date: {type: string, format: date}
-        reason: {type: string, minLength: 3, maxLength: 2000}
-    ContractAmendmentUpdateInput:
-      type: object
-      additionalProperties: false
-      properties:
-        amendment_type: {type: string, enum: [scope, value, time, parties, renewal, other]}
-        title: {type: string, minLength: 1, maxLength: 200}
-        value_delta: {type: number}
-        new_end_date: {type: [string, 'null'], format: date}
-        effective_date: {type: [string, 'null'], format: date}
-        reason: {type: [string, 'null'], maxLength: 2000}
-    ContractDetail:
-      description: '0.15.9636. One contract with resolved links, amendments and append-only history.'
-      type: object
-      required: [id, contract_ref, title_en, state, version, amendments, events]
-      properties:
-        id: {type: string, format: uuid}
-        contract_ref: {type: string}
-        title_en: {type: string}
-        title_ar: {type: [string, 'null']}
-        project_label: {type: [string, 'null']}
-        site_id: {type: [string, 'null'], format: uuid}
-        contractor_record_id: {type: [string, 'null'], format: uuid}
-        contract_value: {type: number}
-        currency: {type: string}
-        advance_amount: {type: number}
-        advance_record_id: {type: [string, 'null'], format: uuid}
-        start_date: {type: [string, 'null'], format: date}
-        end_date: {type: [string, 'null'], format: date}
-        signed_date: {type: [string, 'null'], format: date}
-        award_date: {type: [string, 'null'], format: date}
-        state: {$ref: '#/components/schemas/ContractState'}
-        version: {type: integer}
-        current_amendment_no: {type: integer}
-        renewal_due_date: {type: [string, 'null'], format: date}
-        auto_renewal: {type: boolean}
-        renewal_notice_days: {type: [integer, 'null']}
-        renewal_terms: {type: [string, 'null']}
-        closed_at: {type: [string, 'null'], format: date-time}
-        closure_reason: {type: [string, 'null']}
-        contractor: {type: [object, 'null']}
-        site: {type: [object, 'null']}
-        advance: {type: [object, 'null']}
-        amendments:
-          type: array
-          items: {$ref: '#/components/schemas/ContractAmendment'}
-        events:
-          type: array
-          items:
-            type: object
-            properties:
-              id: {type: string, format: uuid}
-              event_type: {type: string}
-              actor_id: {type: [string, 'null'], format: uuid}
-              detail: {}
-              created_at: {type: string, format: date-time}
-        days_to_expiry: {type: [integer, 'null']}
-        days_to_renewal: {type: [integer, 'null']}
-        created_at: {type: string, format: date-time}
-        updated_at: {type: string, format: date-time}
-    ContractLifecycleSummary:
-      type: object
-      required: [by_state, totals, expiring, expired, renewal_due, total]
-      properties:
-        by_state:
-          type: object
-          additionalProperties: {type: integer}
-        totals:
-          type: array
-          items:
-            type: object
-            properties:
-              currency: {type: string}
-              total_value: {type: number}
-              n: {type: integer}
-        expiring: {type: integer}
-        expired: {type: integer}
-        renewal_due: {type: integer}
-        total: {type: integer}
-        pmo_type: {type: [string, 'null']}
-    ContractExpiryAlerts:
-      type: object
-      required: [items, settings]
-      properties:
-        items:
-          type: array
-          items:
-            type: object
-            properties:
-              contract_id: {type: string, format: uuid}
-              contract_ref: {type: string}
-              title_en: {type: string}
-              state: {$ref: '#/components/schemas/ContractState'}
-              end_date: {type: [string, 'null'], format: date}
-              renewal_due_date: {type: [string, 'null'], format: date}
-              contract_value: {type: number}
-              currency: {type: string}
-              days_to_expiry: {type: [integer, 'null']}
-              days_to_renewal: {type: [integer, 'null']}
-              level: {type: string, enum: [expired, critical, warning, ok]}
-              renewal_level: {type: string, enum: [expired, critical, warning, ok]}
-        settings:
-          type: object
-          properties:
-            expiry_warn_days: {type: integer}
-            renewal_warn_days: {type: integer}
-            critical_days: {type: integer}
-    ConstructionPackSettingsState:
-      type: object
-      required: [settings, version]
-      properties:
-        settings: {$ref: '#/components/schemas/ConstructionPackSettings'}
-        version: {type: integer, description: 'The settings etag; send it back as version on save.'}
-        updated_at: {type: [string, 'null'], format: date-time}
-    ConstructionPackSettingsInput:
-      type: object
-      required: [settings, reason]
-      additionalProperties: false
-      properties:
-        settings: {$ref: '#/components/schemas/ConstructionPackSettings'}
-        reason: {type: string, minLength: 3, maxLength: 1000}
-        version: {type: [integer, 'null']}
-    ConstructionDelayRecovery:
-      type: object
-      required: [id, code, title_en, delay_days, recovered_days, status, version]
-      properties:
-        id: {type: string, format: uuid}
-        code: {type: string}
-        contract_ref: {type: [string, 'null']}
-        project_ref: {type: [string, 'null']}
-        title_en: {type: string}
-        title_ar: {type: [string, 'null']}
-        delay_days: {type: integer, minimum: 0}
-        recovered_days: {type: integer, minimum: 0}
-        cause: {type: [string, 'null'], enum: [employer, contractor, neutral, force_majeure, concurrent, null]}
-        recovery_plan: {type: [string, 'null']}
-        owner_id: {type: [string, 'null'], format: uuid}
-        due_date: {type: [string, 'null'], format: date}
-        status: {type: string, enum: [open, in_progress, recovered, accepted, closed]}
-        version: {type: integer}
-    ConstructionClaim:
-      type: object
-      required: [id, code, title_en, claim_kind, currency, status, version]
-      properties:
-        id: {type: string, format: uuid}
-        code: {type: string}
-        contract_ref: {type: [string, 'null']}
-        project_ref: {type: [string, 'null']}
-        title_en: {type: string}
-        title_ar: {type: [string, 'null']}
-        claim_kind: {type: string, enum: [time, cost, time_and_cost, disruption, acceleration]}
-        event_date: {type: [string, 'null'], format: date}
-        notice_date: {type: [string, 'null'], format: date}
-        notice_deadline: {type: [string, 'null'], format: date}
-        amount: {type: [number, 'null'], minimum: 0}
-        currency: {type: string, pattern: '^[A-Z]{3}$'}
-        days_claimed: {type: [integer, 'null'], minimum: 0}
-        days_awarded: {type: [integer, 'null'], minimum: 0}
-        amount_awarded: {type: [number, 'null']}
-        status: {type: string, enum: [draft, notified, submitted, under_review, approved, partly_approved, rejected, settled, withdrawn]}
-        version: {type: integer}
-    ConstructionEotNotice:
-      type: object
-      required: [id, code, title_en, event_date, notice_deadline, days_requested, status, version]
-      properties:
-        id: {type: string, format: uuid}
-        code: {type: string}
-        contract_ref: {type: [string, 'null']}
-        project_ref: {type: [string, 'null']}
-        title_en: {type: string}
-        title_ar: {type: [string, 'null']}
-        event_date: {type: string, format: date}
-        notice_date: {type: [string, 'null'], format: date}
-        notice_deadline: {type: string, format: date}
-        response_deadline: {type: [string, 'null'], format: date}
-        days_requested: {type: integer, minimum: 0}
-        days_granted: {type: [integer, 'null'], minimum: 0}
-        revised_completion_date: {type: [string, 'null'], format: date}
-        status: {type: string, enum: [draft, notified, particulars_submitted, under_review, granted, partly_granted, rejected, withdrawn]}
-        version: {type: integer}
-    ConstructionHseEvent:
-      type: object
-      required: [id, code, title_en, event_kind, occurred_at, lost_days, status, version]
-      properties:
-        id: {type: string, format: uuid}
-        code: {type: string}
-        project_ref: {type: [string, 'null']}
-        site_ref: {type: [string, 'null']}
-        title_en: {type: string}
-        title_ar: {type: [string, 'null']}
-        event_kind: {type: string, enum: [near_miss, first_aid, medical_treatment, lost_time_injury, fatality, environmental, property_damage, unsafe_act, unsafe_condition]}
-        occurred_at: {type: string, format: date-time}
-        lost_days: {type: integer, minimum: 0}
-        man_hours: {type: [number, 'null'], exclusiveMinimum: 0}
-        root_cause: {type: [string, 'null']}
-        corrective_action: {type: [string, 'null']}
-        owner_id: {type: [string, 'null'], format: uuid}
-        due_date: {type: [string, 'null'], format: date}
-        status: {type: string, enum: [open, investigating, action_in_progress, closed]}
-        version: {type: integer}
-    ConstructionFinalAccount:
-      type: object
-      required: [id, code, title_en, currency, original_value, variations_value, claims_value, deductions, retention_released, previously_paid, balance_due, handover_checklist, status, version]
-      properties:
-        id: {type: string, format: uuid}
-        code: {type: string}
-        contract_ref: {type: [string, 'null']}
-        project_ref: {type: [string, 'null']}
-        title_en: {type: string}
-        title_ar: {type: [string, 'null']}
-        currency: {type: string, pattern: '^[A-Z]{3}$'}
-        original_value: {type: number}
-        variations_value: {type: number}
-        claims_value: {type: number}
-        deductions: {type: number}
-        retention_released: {type: number}
-        previously_paid: {type: number}
-        balance_due: {type: number}
-        completion_date: {type: [string, 'null'], format: date}
-        final_account_due: {type: [string, 'null'], format: date}
-        handover_date: {type: [string, 'null'], format: date}
-        defects_end_date: {type: [string, 'null'], format: date}
-        handover_checklist: {type: object, additionalProperties: true}
-        status: {type: string, enum: [draft, submitted, under_review, agreed, certified, paid, disputed, closed]}
-        version: {type: integer}
-    ConstructionPack:
-      type: object
-      required: [settings, delay_recovery, claims, eot_notices, hse_events, final_accounts]
-      properties:
-        settings: {$ref: '#/components/schemas/ConstructionPackSettings'}
-        delay_recovery: {type: array, items: {$ref: '#/components/schemas/ConstructionDelayRecovery'}}
-        claims: {type: array, items: {$ref: '#/components/schemas/ConstructionClaim'}}
-        eot_notices: {type: array, items: {$ref: '#/components/schemas/ConstructionEotNotice'}}
-        hse_events: {type: array, items: {$ref: '#/components/schemas/ConstructionHseEvent'}}
-        final_accounts: {type: array, items: {$ref: '#/components/schemas/ConstructionFinalAccount'}}
-    ConstructionDeadlines:
-      type: object
-      required: [eot_notice_overdue, eot_response_overdue, claim_notice_overdue, recovery_overdue, hse_action_overdue, final_account_overdue, ltifr, ltifr_target]
-      properties:
-        eot_notice_overdue: {type: integer, minimum: 0}
-        eot_response_overdue: {type: integer, minimum: 0}
-        claim_notice_overdue: {type: integer, minimum: 0}
-        recovery_overdue: {type: integer, minimum: 0}
-        hse_action_overdue: {type: integer, minimum: 0}
-        final_account_overdue: {type: integer, minimum: 0}
-        ltifr: {type: [number, 'null']}
-        ltifr_target: {type: [number, 'null']}
-    ConstructionRecordInput:
-      type: object
-      required: [record, reason]
-      additionalProperties: false
-      properties:
-        record:
-          description: 'The bilingual record of the kind in the path, keyed by its code; the fields are those of the matching Construction schema.'
-          type: object
-          required: [code, title_en]
-          properties:
-            code: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$'}
-            title_en: {type: string}
-            title_ar: {type: string}
-          additionalProperties: true
-        reason: {type: string, minLength: 3, maxLength: 1000}
-    ConstructionSaveResult:
-      type: object
-      required: [id, version]
-      properties:
-        id: {type: string, format: uuid}
-        version: {type: integer}
     Problem:
       type: object
       required: [type, title, status, code]
@@ -41783,17 +41533,6 @@ components:
         min_score: { type: integer, minimum: 0, maximum: 100, description: A company score below this is flagged (0 turns it off). }
         min_late_tasks: { type: integer, minimum: 0, maximum: 1000, description: Late tasks at or above this are flagged (0 turns it off). }
         show_ok: { type: boolean, description: Also list companies with no flag. }
-    UiContractLifecycle:
-      type: object
-      description: '0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice.'
-      properties:
-        enabled: { type: boolean, description: The contract lifecycle module switch (default true). }
-        expiry_warn_days: { type: integer, minimum: 1, maximum: 365, description: A live contract ending within this many days warns about expiry (default 30). }
-        renewal_warn_days: { type: integer, minimum: 1, maximum: 365, description: A live contract whose renewal date is within this many days warns about renewal (default 45). }
-        critical_days: { type: integer, minimum: 0, maximum: 90, description: An expiry within this many days is critical (default 14). }
-        default_currency: { type: string, pattern: '^[A-Z]{3}$', description: The currency a new contract takes when none is given (default LYD). }
-        amendment_approval_levels: { type: integer, minimum: 1, maximum: 3, description: 'With 1 level a draft amendment can be applied directly; with 2 or 3 it must be approved first, and completing a renewal then also needs the approve grant (default 1).' }
-        require_reason: { type: boolean, description: 'A lifecycle move, a renewal start and a renewal completion need a reason (default true).' }
     UiCpm:
       type: object
       description: '0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface).'
@@ -48147,9 +47886,9 @@ components:
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
+        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
-        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -48182,9 +47921,9 @@ components:
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
+        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
-        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
@@ -59654,3 +59393,546 @@ components:
         is_active: { type: boolean }
         remaining: { type: number }
         lines: { type: array, items: { $ref: '#/components/schemas/PmoScenarioLine' } }
+    ConstructionPackSettings:
+      description: '0.15.9927: the construction pack settings (Settings > Screens > Contract lifecycle > Construction pack), off by default.'
+      type: object
+      required: [enabled, eot_notice_days, eot_response_days, claim_notice_days, delay_recovery_trigger_days, hse_ltifr_target, final_account_days, require_handover_checklist, notify_admins]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean, default: false, description: 'The pack switch; while off every pack door answers 404 not_found.'}
+        eot_notice_days: {type: integer, minimum: 1, maximum: 365, default: 28}
+        eot_response_days: {type: integer, minimum: 1, maximum: 365, default: 42}
+        claim_notice_days: {type: integer, minimum: 1, maximum: 365, default: 28}
+        delay_recovery_trigger_days: {type: integer, minimum: 1, maximum: 365, default: 14}
+        hse_ltifr_target: {type: number, exclusiveMinimum: 0, default: 1}
+        final_account_days: {type: integer, minimum: 1, maximum: 730, default: 90}
+        require_handover_checklist: {type: boolean, default: true}
+        notify_admins: {type: boolean, default: true}
+    ContractState:
+      description: '0.15.9636. The contract lifecycle state.'
+      type: string
+      enum: [draft, awarded, active, suspended, expired, renewal_pending, closed, terminated]
+    ContractReasonInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 2000}
+    ContractCreateInput:
+      type: object
+      required: [contract_ref, title_en]
+      additionalProperties: false
+      properties:
+        contract_ref: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9\-/]{0,59}$'}
+        title_en: {type: string, minLength: 1, maxLength: 200}
+        title_ar: {type: string, minLength: 1, maxLength: 200}
+        project_label: {type: string, minLength: 1, maxLength: 32}
+        site_id: {type: string, format: uuid}
+        contractor_record_id: {type: string, format: uuid}
+        contract_value: {type: number, minimum: 0}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        advance_amount: {type: number, minimum: 0}
+        advance_record_id: {type: string, format: uuid}
+        start_date: {type: string, format: date}
+        end_date: {type: string, format: date}
+        signed_date: {type: string, format: date}
+        award_date: {type: string, format: date}
+        renewal_due_date: {type: string, format: date}
+        auto_renewal: {type: boolean}
+        renewal_notice_days: {type: integer, minimum: 1, maximum: 365}
+        renewal_terms: {type: string, minLength: 1, maxLength: 2000}
+    ContractUpdateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title_en: {type: string, minLength: 1, maxLength: 200}
+        title_ar: {type: [string, 'null'], maxLength: 200}
+        project_label: {type: [string, 'null'], maxLength: 32}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        contract_value: {type: number, minimum: 0}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        advance_amount: {type: number, minimum: 0}
+        advance_record_id: {type: [string, 'null'], format: uuid}
+        start_date: {type: [string, 'null'], format: date}
+        end_date: {type: [string, 'null'], format: date}
+        signed_date: {type: [string, 'null'], format: date}
+        award_date: {type: [string, 'null'], format: date}
+        renewal_due_date: {type: [string, 'null'], format: date}
+        auto_renewal: {type: boolean}
+        renewal_notice_days: {type: [integer, 'null'], minimum: 1, maximum: 365}
+        renewal_terms: {type: [string, 'null'], maxLength: 2000}
+    ContractListItem:
+      type: object
+      required: [id, contract_ref, title_en, state, version, currency, contract_value]
+      properties:
+        id: {type: string, format: uuid}
+        contract_ref: {type: string}
+        title_en: {type: string}
+        title_ar: {type: [string, 'null']}
+        project_label: {type: [string, 'null']}
+        site_id: {type: [string, 'null'], format: uuid}
+        site_code: {type: [string, 'null']}
+        site_name: {type: [string, 'null']}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        contractor_name: {type: [string, 'null']}
+        contract_value: {type: number}
+        currency: {type: string}
+        advance_amount: {type: number}
+        start_date: {type: [string, 'null'], format: date}
+        end_date: {type: [string, 'null'], format: date}
+        state: {$ref: '#/components/schemas/ContractState'}
+        version: {type: integer}
+        current_amendment_no: {type: integer}
+        renewal_due_date: {type: [string, 'null'], format: date}
+        auto_renewal: {type: boolean}
+        days_to_expiry: {type: [integer, 'null']}
+        days_to_renewal: {type: [integer, 'null']}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    ContractAmendment:
+      type: object
+      required: [id, contract_id, amendment_no, amendment_type, title, value_delta, status]
+      properties:
+        id: {type: string, format: uuid}
+        contract_id: {type: string, format: uuid}
+        amendment_no: {type: integer}
+        amendment_type: {type: string, enum: [scope, value, time, parties, renewal, other]}
+        title: {type: string}
+        value_delta: {type: number}
+        new_end_date: {type: [string, 'null'], format: date}
+        status: {type: string, enum: [draft, approved, rejected, applied]}
+        effective_date: {type: [string, 'null'], format: date}
+        reason: {type: [string, 'null']}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    ContractAmendmentInput:
+      type: object
+      required: [amendment_type, title]
+      additionalProperties: false
+      properties:
+        amendment_type: {type: string, enum: [scope, value, time, parties, renewal, other]}
+        title: {type: string, minLength: 1, maxLength: 200}
+        value_delta: {type: number}
+        new_end_date: {type: string, format: date}
+        effective_date: {type: string, format: date}
+        reason: {type: string, minLength: 3, maxLength: 2000}
+    ContractAmendmentUpdateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        amendment_type: {type: string, enum: [scope, value, time, parties, renewal, other]}
+        title: {type: string, minLength: 1, maxLength: 200}
+        value_delta: {type: number}
+        new_end_date: {type: [string, 'null'], format: date}
+        effective_date: {type: [string, 'null'], format: date}
+        reason: {type: [string, 'null'], maxLength: 2000}
+    ContractDetail:
+      description: '0.15.9636. One contract with resolved links, amendments and append-only history.'
+      type: object
+      required: [id, contract_ref, title_en, state, version, amendments, events]
+      properties:
+        id: {type: string, format: uuid}
+        contract_ref: {type: string}
+        title_en: {type: string}
+        title_ar: {type: [string, 'null']}
+        project_label: {type: [string, 'null']}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        contract_value: {type: number}
+        currency: {type: string}
+        advance_amount: {type: number}
+        advance_record_id: {type: [string, 'null'], format: uuid}
+        start_date: {type: [string, 'null'], format: date}
+        end_date: {type: [string, 'null'], format: date}
+        signed_date: {type: [string, 'null'], format: date}
+        award_date: {type: [string, 'null'], format: date}
+        state: {$ref: '#/components/schemas/ContractState'}
+        version: {type: integer}
+        current_amendment_no: {type: integer}
+        renewal_due_date: {type: [string, 'null'], format: date}
+        auto_renewal: {type: boolean}
+        renewal_notice_days: {type: [integer, 'null']}
+        renewal_terms: {type: [string, 'null']}
+        closed_at: {type: [string, 'null'], format: date-time}
+        closure_reason: {type: [string, 'null']}
+        contractor: {type: [object, 'null']}
+        site: {type: [object, 'null']}
+        advance: {type: [object, 'null']}
+        amendments:
+          type: array
+          items: {$ref: '#/components/schemas/ContractAmendment'}
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string, format: uuid}
+              event_type: {type: string}
+              actor_id: {type: [string, 'null'], format: uuid}
+              detail: {}
+              created_at: {type: string, format: date-time}
+        days_to_expiry: {type: [integer, 'null']}
+        days_to_renewal: {type: [integer, 'null']}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    ContractLifecycleSummary:
+      type: object
+      required: [by_state, totals, expiring, expired, renewal_due, total]
+      properties:
+        by_state:
+          type: object
+          additionalProperties: {type: integer}
+        totals:
+          type: array
+          items:
+            type: object
+            properties:
+              currency: {type: string}
+              total_value: {type: number}
+              n: {type: integer}
+        expiring: {type: integer}
+        expired: {type: integer}
+        renewal_due: {type: integer}
+        total: {type: integer}
+        pmo_type: {type: [string, 'null']}
+    ContractExpiryAlerts:
+      type: object
+      required: [items, settings]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              contract_id: {type: string, format: uuid}
+              contract_ref: {type: string}
+              title_en: {type: string}
+              state: {$ref: '#/components/schemas/ContractState'}
+              end_date: {type: [string, 'null'], format: date}
+              renewal_due_date: {type: [string, 'null'], format: date}
+              contract_value: {type: number}
+              currency: {type: string}
+              days_to_expiry: {type: [integer, 'null']}
+              days_to_renewal: {type: [integer, 'null']}
+              level: {type: string, enum: [expired, critical, warning, ok]}
+              renewal_level: {type: string, enum: [expired, critical, warning, ok]}
+        settings:
+          type: object
+          properties:
+            expiry_warn_days: {type: integer}
+            renewal_warn_days: {type: integer}
+            critical_days: {type: integer}
+    ConstructionPackSettingsState:
+      type: object
+      required: [settings, version]
+      properties:
+        settings: {$ref: '#/components/schemas/ConstructionPackSettings'}
+        version: {type: integer, description: 'The settings etag; send it back as version on save.'}
+        updated_at: {type: [string, 'null'], format: date-time}
+    ConstructionPackSettingsInput:
+      type: object
+      required: [settings, reason]
+      additionalProperties: false
+      properties:
+        settings: {$ref: '#/components/schemas/ConstructionPackSettings'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        version: {type: [integer, 'null']}
+    ConstructionDelayRecovery:
+      type: object
+      required: [id, code, title_en, delay_days, recovered_days, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        contract_ref: {type: [string, 'null']}
+        project_ref: {type: [string, 'null']}
+        title_en: {type: string}
+        title_ar: {type: [string, 'null']}
+        delay_days: {type: integer, minimum: 0}
+        recovered_days: {type: integer, minimum: 0}
+        cause: {type: [string, 'null'], enum: [employer, contractor, neutral, force_majeure, concurrent, null]}
+        recovery_plan: {type: [string, 'null']}
+        owner_id: {type: [string, 'null'], format: uuid}
+        due_date: {type: [string, 'null'], format: date}
+        status: {type: string, enum: [open, in_progress, recovered, accepted, closed]}
+        version: {type: integer}
+    ConstructionClaim:
+      type: object
+      required: [id, code, title_en, claim_kind, currency, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        contract_ref: {type: [string, 'null']}
+        project_ref: {type: [string, 'null']}
+        title_en: {type: string}
+        title_ar: {type: [string, 'null']}
+        claim_kind: {type: string, enum: [time, cost, time_and_cost, disruption, acceleration]}
+        event_date: {type: [string, 'null'], format: date}
+        notice_date: {type: [string, 'null'], format: date}
+        notice_deadline: {type: [string, 'null'], format: date}
+        amount: {type: [number, 'null'], minimum: 0}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        days_claimed: {type: [integer, 'null'], minimum: 0}
+        days_awarded: {type: [integer, 'null'], minimum: 0}
+        amount_awarded: {type: [number, 'null']}
+        status: {type: string, enum: [draft, notified, submitted, under_review, approved, partly_approved, rejected, settled, withdrawn]}
+        version: {type: integer}
+    ConstructionEotNotice:
+      type: object
+      required: [id, code, title_en, event_date, notice_deadline, days_requested, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        contract_ref: {type: [string, 'null']}
+        project_ref: {type: [string, 'null']}
+        title_en: {type: string}
+        title_ar: {type: [string, 'null']}
+        event_date: {type: string, format: date}
+        notice_date: {type: [string, 'null'], format: date}
+        notice_deadline: {type: string, format: date}
+        response_deadline: {type: [string, 'null'], format: date}
+        days_requested: {type: integer, minimum: 0}
+        days_granted: {type: [integer, 'null'], minimum: 0}
+        revised_completion_date: {type: [string, 'null'], format: date}
+        status: {type: string, enum: [draft, notified, particulars_submitted, under_review, granted, partly_granted, rejected, withdrawn]}
+        version: {type: integer}
+    ConstructionHseEvent:
+      type: object
+      required: [id, code, title_en, event_kind, occurred_at, lost_days, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        project_ref: {type: [string, 'null']}
+        site_ref: {type: [string, 'null']}
+        title_en: {type: string}
+        title_ar: {type: [string, 'null']}
+        event_kind: {type: string, enum: [near_miss, first_aid, medical_treatment, lost_time_injury, fatality, environmental, property_damage, unsafe_act, unsafe_condition]}
+        occurred_at: {type: string, format: date-time}
+        lost_days: {type: integer, minimum: 0}
+        man_hours: {type: [number, 'null'], exclusiveMinimum: 0}
+        root_cause: {type: [string, 'null']}
+        corrective_action: {type: [string, 'null']}
+        owner_id: {type: [string, 'null'], format: uuid}
+        due_date: {type: [string, 'null'], format: date}
+        status: {type: string, enum: [open, investigating, action_in_progress, closed]}
+        version: {type: integer}
+    ConstructionFinalAccount:
+      type: object
+      required: [id, code, title_en, currency, original_value, variations_value, claims_value, deductions, retention_released, previously_paid, balance_due, handover_checklist, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        contract_ref: {type: [string, 'null']}
+        project_ref: {type: [string, 'null']}
+        title_en: {type: string}
+        title_ar: {type: [string, 'null']}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        original_value: {type: number}
+        variations_value: {type: number}
+        claims_value: {type: number}
+        deductions: {type: number}
+        retention_released: {type: number}
+        previously_paid: {type: number}
+        balance_due: {type: number}
+        completion_date: {type: [string, 'null'], format: date}
+        final_account_due: {type: [string, 'null'], format: date}
+        handover_date: {type: [string, 'null'], format: date}
+        defects_end_date: {type: [string, 'null'], format: date}
+        handover_checklist: {type: object, additionalProperties: true}
+        status: {type: string, enum: [draft, submitted, under_review, agreed, certified, paid, disputed, closed]}
+        version: {type: integer}
+    ConstructionPack:
+      type: object
+      required: [settings, delay_recovery, claims, eot_notices, hse_events, final_accounts]
+      properties:
+        settings: {$ref: '#/components/schemas/ConstructionPackSettings'}
+        delay_recovery: {type: array, items: {$ref: '#/components/schemas/ConstructionDelayRecovery'}}
+        claims: {type: array, items: {$ref: '#/components/schemas/ConstructionClaim'}}
+        eot_notices: {type: array, items: {$ref: '#/components/schemas/ConstructionEotNotice'}}
+        hse_events: {type: array, items: {$ref: '#/components/schemas/ConstructionHseEvent'}}
+        final_accounts: {type: array, items: {$ref: '#/components/schemas/ConstructionFinalAccount'}}
+    ConstructionDeadlines:
+      type: object
+      required: [eot_notice_overdue, eot_response_overdue, claim_notice_overdue, recovery_overdue, hse_action_overdue, final_account_overdue, ltifr, ltifr_target]
+      properties:
+        eot_notice_overdue: {type: integer, minimum: 0}
+        eot_response_overdue: {type: integer, minimum: 0}
+        claim_notice_overdue: {type: integer, minimum: 0}
+        recovery_overdue: {type: integer, minimum: 0}
+        hse_action_overdue: {type: integer, minimum: 0}
+        final_account_overdue: {type: integer, minimum: 0}
+        ltifr: {type: [number, 'null']}
+        ltifr_target: {type: [number, 'null']}
+    ConstructionRecordInput:
+      type: object
+      required: [record, reason]
+      additionalProperties: false
+      properties:
+        record:
+          description: 'The bilingual record of the kind in the path, keyed by its code; the fields are those of the matching Construction schema.'
+          type: object
+          required: [code, title_en]
+          properties:
+            code: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$'}
+            title_en: {type: string}
+            title_ar: {type: string}
+          additionalProperties: true
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ConstructionSaveResult:
+      type: object
+      required: [id, version]
+      properties:
+        id: {type: string, format: uuid}
+        version: {type: integer}
+    UiContractLifecycle:
+      type: object
+      description: '0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice.'
+      properties:
+        enabled: { type: boolean, description: The contract lifecycle module switch (default true). }
+        expiry_warn_days: { type: integer, minimum: 1, maximum: 365, description: A live contract ending within this many days warns about expiry (default 30). }
+        renewal_warn_days: { type: integer, minimum: 1, maximum: 365, description: A live contract whose renewal date is within this many days warns about renewal (default 45). }
+        critical_days: { type: integer, minimum: 0, maximum: 90, description: An expiry within this many days is critical (default 14). }
+        default_currency: { type: string, pattern: '^[A-Z]{3}$', description: The currency a new contract takes when none is given (default LYD). }
+        amendment_approval_levels: { type: integer, minimum: 1, maximum: 3, description: 'With 1 level a draft amendment can be applied directly; with 2 or 3 it must be approved first, and completing a renewal then also needs the approve grant (default 1).' }
+        require_reason: { type: boolean, description: 'A lifecycle move, a renewal start and a renewal completion need a reason (default true).' }
+    SiteEsgAssetSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, diesel_co2e_kg_per_litre, grid_co2e_kg_per_kwh, esg_target_score, warranty_alert_days, maintenance_alert_days, notify_admins]
+      description: '0.15.10948: the site ESG / asset lifecycle settings (Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle), off by default.'
+      properties:
+        enabled: {type: boolean}
+        diesel_co2e_kg_per_litre: {type: number, minimum: 0}
+        grid_co2e_kg_per_kwh: {type: number, minimum: 0}
+        esg_target_score: {type: number, minimum: 0, maximum: 100}
+        warranty_alert_days: {type: integer, minimum: 1}
+        maintenance_alert_days: {type: integer, minimum: 1}
+        notify_admins: {type: boolean}
+    SiteEsgAssetSettingsState:
+      type: object
+      required: [settings, version]
+      properties:
+        settings: {$ref: '#/components/schemas/SiteEsgAssetSettings'}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+    SiteEsgAssetSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [settings, reason]
+      properties:
+        settings: {$ref: '#/components/schemas/SiteEsgAssetSettings'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        version: {type: [integer, 'null']}
+    SiteEsgAssessment:
+      type: object
+      required: [id, code, site_ref, period, title_en, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        site_ref: {type: string}
+        period: {type: string}
+        title_en: {type: string}
+        title_ar: {type: [string, 'null']}
+        energy_source: {type: [string, 'null'], enum: [grid, diesel, solar, hybrid, other, null]}
+        diesel_litres: {type: number}
+        grid_kwh: {type: number}
+        solar_kwh: {type: number}
+        waste_kg: {type: number}
+        recycled_kg: {type: number}
+        water_m3: {type: number}
+        community_incidents: {type: integer}
+        permit_status: {type: [string, 'null'], enum: [valid, pending, expired, not_required, null]}
+        assessor_id: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [draft, submitted, approved, rejected]}
+        version: {type: integer}
+    AssetLifecycleRecord:
+      type: object
+      required: [id, code, asset_ref, title_en, status, version]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        asset_ref: {type: string}
+        site_ref: {type: [string, 'null']}
+        asset_kind: {type: [string, 'null']}
+        title_en: {type: string}
+        title_ar: {type: [string, 'null']}
+        installed_date: {type: [string, 'null'], format: date}
+        warranty_start: {type: [string, 'null'], format: date}
+        warranty_end: {type: [string, 'null'], format: date}
+        maintenance_interval_days: {type: [integer, 'null']}
+        last_maintenance_date: {type: [string, 'null'], format: date}
+        condition: {type: [string, 'null'], enum: [good, fair, poor, failed, null]}
+        replacement_due: {type: [string, 'null'], format: date}
+        owner_id: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [planned, in_service, under_maintenance, warranty_claim, retired, disposed]}
+        version: {type: integer}
+    SiteEsgAssetPack:
+      type: object
+      required: [settings, site_esg_assessments, asset_lifecycles]
+      properties:
+        settings: {$ref: '#/components/schemas/SiteEsgAssetSettings'}
+        site_esg_assessments: {type: array, items: {$ref: '#/components/schemas/SiteEsgAssessment'}}
+        asset_lifecycles: {type: array, items: {$ref: '#/components/schemas/AssetLifecycleRecord'}}
+    SiteEsgPicture:
+      type: object
+      required: [target_score, sites]
+      properties:
+        target_score: {type: number}
+        sites:
+          type: array
+          items:
+            type: object
+            properties:
+              site_ref: {type: string}
+              period: {type: string}
+              title_en: {type: string}
+              title_ar: {type: [string, 'null']}
+              energy_source: {type: [string, 'null']}
+              status: {type: string}
+              permit_status: {type: [string, 'null']}
+              community_incidents: {type: integer}
+              co2e_kg: {type: number}
+              renewable_pct: {type: [number, 'null']}
+              recycling_pct: {type: [number, 'null']}
+              score: {type: number}
+    AssetLifecyclePicture:
+      type: object
+      required: [warranty_alert_days, maintenance_alert_days, assets]
+      properties:
+        warranty_alert_days: {type: integer}
+        maintenance_alert_days: {type: integer}
+        assets:
+          type: array
+          items:
+            type: object
+            properties:
+              code: {type: string}
+              asset_ref: {type: string}
+              site_ref: {type: [string, 'null']}
+              asset_kind: {type: [string, 'null']}
+              title_en: {type: string}
+              title_ar: {type: [string, 'null']}
+              status: {type: string}
+              condition: {type: [string, 'null']}
+              installed_date: {type: [string, 'null'], format: date}
+              warranty_start: {type: [string, 'null'], format: date}
+              warranty_end: {type: [string, 'null'], format: date}
+              warranty_days_left: {type: [integer, 'null']}
+              warranty_expiring: {type: boolean}
+              last_maintenance_date: {type: [string, 'null'], format: date}
+              maintenance_interval_days: {type: [integer, 'null']}
+              next_maintenance_date: {type: [string, 'null'], format: date}
+              maintenance_due: {type: boolean}
+              replacement_due: {type: [string, 'null'], format: date}
+    SiteEsgAssetRecordInput:
+      type: object
+      additionalProperties: false
+      required: [record, reason]
+      properties:
+        record: {type: object, additionalProperties: true}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    SiteEsgAssetSaveResult:
+      type: object
+      required: [id, version]
+      properties:
+        id: {type: string, format: uuid}
+        version: {type: integer}

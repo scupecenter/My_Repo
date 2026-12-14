@@ -1642,6 +1642,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/construction'],
   ['get', '/construction/deadlines'],
   ['post', '/construction/:kind'],
+  ['get', '/site-esg-asset/settings'],
+  ['put', '/site-esg-asset/settings'],
+  ['get', '/site-esg-asset'],
+  ['get', '/site-esg-asset/esg'],
+  ['get', '/site-esg-asset/assets'],
+  ['post', '/site-esg-asset/:kind'],
   // PMO-07 (migration 9613; apps/api: finance-hub): PMO finance routes.
   ['get', '/settings/pmo-finance'],
   ['put', '/settings/pmo-finance'],

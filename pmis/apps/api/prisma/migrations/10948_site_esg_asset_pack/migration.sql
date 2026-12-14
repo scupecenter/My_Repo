@@ -1,6 +1,11 @@
 -- 10948_site_esg_asset_pack: site ESG (34) and asset lifecycle warranty/maintenance (35), on the contract lifecycle carrier.
 -- Mirror: db/sql/10948_site_esg_asset_pack.sql. Additive only. Settings site.esg_asset default off; while off every
--- function answers not_found. Writes need admin.settings edit, a reason, and are audited; admins are notified
+-- function answers not_found. The operational door is the contract lifecycle carrier: API routes
+-- /site-esg-asset/* and the Site ESG / asset section of Settings > Screens > Contract lifecycle, with the
+-- records shown on the contract lifecycle page. Reads need the contract_lifecycle view grant and are
+-- filtered to the caller's regions and project memberships in SQL (site_esg_asset_scope_visible), the same
+-- scope the API checks; a record whose site reference does not resolve to a scope the caller holds is
+-- visible only to a System Admin (fail closed, no leak). Writes need admin.settings edit, a reason, and are audited; admins are notified
 -- through the central notification engine (notify_emit) when the notify_admins setting is on. Titles are
 -- bilingual (title_en/title_ar). Admin only chooses, activates and adds data; no coding is needed to configure.
 SELECT set_config('app.region_ids', '*', true);
@@ -59,7 +64,10 @@ DECLARE v jsonb; d jsonb := '{"enabled": false, "diesel_co2e_kg_per_litre": 2.68
 BEGIN SELECT s.value INTO v FROM public.settings s WHERE s.key = 'site.esg_asset';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF; RETURN d || v; END $$;
 CREATE OR REPLACE FUNCTION public.site_esg_asset_settings_state() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+BEGIN IF public.app_actor() IS NULL
+     OR NOT (public.app_has_permission(public.app_actor(), 'contract_lifecycle', 'view')
+             OR public.app_has_permission(public.app_actor(), 'contract_lifecycle', 'edit'))
+  THEN RAISE EXCEPTION 'no right to view site ESG / assets' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN jsonb_build_object('settings', public.site_esg_asset_settings(), 'version', public.settings_etag('site.esg_asset'),
     'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'site.esg_asset')); END $$;
 CREATE OR REPLACE FUNCTION public.admin_set_site_esg_asset_settings(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
@@ -81,14 +89,35 @@ BEGIN
   PERFORM public.log_audit_write('site_esg_asset_settings_update', 'setting', 'site.esg_asset', cur, nxt, btrim(p_reason));
   RETURN public.site_esg_asset_settings_state(); END $$;
 CREATE OR REPLACE FUNCTION public.site_esg_asset_gate() RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+BEGIN IF public.app_actor() IS NULL
+     OR NOT public.app_has_permission(public.app_actor(), 'contract_lifecycle', 'view')
+  THEN RAISE EXCEPTION 'no right to view site ESG / assets' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT coalesce((public.site_esg_asset_settings() ->> 'enabled')::boolean, false) THEN PERFORM public.wf_err('not_found'); END IF; END $$;
+-- Scope of one ESG/asset record for the signed-in caller: its site (by code or id) must sit in a
+-- contract_lifecycle view region the caller holds (wf_actor_regions, null = every region) and in a project
+-- the caller is a member of (app_project_visible; a project-less site needs no membership). A record with
+-- no resolvable site is visible only to a System Admin, so an out-of-region or non-member record never leaks.
+CREATE OR REPLACE FUNCTION public.site_esg_asset_scope_visible(p_site_ref text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  regs int[] := public.wf_actor_regions('contract_lifecycle', 'view');
+  r record;
+BEGIN
+  IF public.app_actor() IS NULL THEN RETURN false; END IF;
+  IF public.app_actor_is_system_admin() THEN RETURN true; END IF;
+  IF p_site_ref IS NULL OR btrim(p_site_ref) = '' THEN RETURN false; END IF;
+  SELECT s.region_id, s.project_id INTO r FROM public.sites s
+   WHERE s.site_code = p_site_ref OR s.id::text = p_site_ref LIMIT 1;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF regs IS NOT NULL AND NOT (r.region_id = ANY (regs)) THEN RETURN false; END IF;
+  RETURN public.app_project_visible(r.project_id);
+END $$;
 
 CREATE OR REPLACE FUNCTION public.site_esg_asset_json() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN PERFORM public.site_esg_asset_gate();
   RETURN jsonb_build_object('settings', public.site_esg_asset_settings(),
-   'site_esg_assessments', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,site_ref,period,title_en,title_ar,energy_source,diesel_litres,grid_kwh,solar_kwh,waste_kg,recycled_kg,water_m3,community_incidents,permit_status,assessor_id,status,version FROM public.site_esg_assessments WHERE removed_at IS NULL) x),'[]'::jsonb),
-   'asset_lifecycles', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,asset_ref,site_ref,asset_kind,title_en,title_ar,installed_date,warranty_start,warranty_end,maintenance_interval_days,last_maintenance_date,condition,replacement_due,owner_id,status,version FROM public.asset_lifecycle WHERE removed_at IS NULL) x),'[]'::jsonb)); END $$;
+   'site_esg_assessments', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,site_ref,period,title_en,title_ar,energy_source,diesel_litres,grid_kwh,solar_kwh,waste_kg,recycled_kg,water_m3,community_incidents,permit_status,assessor_id,status,version FROM public.site_esg_assessments WHERE removed_at IS NULL AND public.site_esg_asset_scope_visible(site_ref)) x),'[]'::jsonb),
+   'asset_lifecycles', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,asset_ref,site_ref,asset_kind,title_en,title_ar,installed_date,warranty_start,warranty_end,maintenance_interval_days,last_maintenance_date,condition,replacement_due,owner_id,status,version FROM public.asset_lifecycle WHERE removed_at IS NULL AND public.site_esg_asset_scope_visible(site_ref)) x),'[]'::jsonb)); END $$;
 
 -- 34: ESG picture per site: CO2e from the configured factors, renewable and recycling shares, and the score
 -- (renewable 40 + recycling 30 + permit 20 + community 10, capped at 100) against the configured target.
@@ -108,7 +137,7 @@ BEGIN PERFORM public.site_esg_asset_gate();
           + coalesce(CASE WHEN waste_kg > 0 THEN recycled_kg * 30 / waste_kg END, 0)
           + CASE permit_status WHEN 'valid' THEN 20 WHEN 'not_required' THEN 20 WHEN 'pending' THEN 10 ELSE 0 END
           + greatest(0, 10 - 2 * community_incidents)), 1) AS score
-      FROM public.site_esg_assessments WHERE removed_at IS NULL AND (p_period IS NULL OR period = p_period)) x),'[]'::jsonb));
+      FROM public.site_esg_assessments WHERE removed_at IS NULL AND public.site_esg_asset_scope_visible(site_ref) AND (p_period IS NULL OR period = p_period)) x),'[]'::jsonb));
 END $$;
 -- 35: asset lifecycle picture: next maintenance from the interval, warranty days left, and the due flags
 -- banded by the configured alert days.
@@ -132,7 +161,7 @@ BEGIN PERFORM public.site_esg_asset_gate();
           AND last_maintenance_date + maintenance_interval_days <= current_date + coalesce((st->>'maintenance_alert_days')::int,30)
           AND status NOT IN ('retired','disposed')) AS maintenance_due,
         replacement_due
-      FROM public.asset_lifecycle WHERE removed_at IS NULL) x),'[]'::jsonb));
+      FROM public.asset_lifecycle WHERE removed_at IS NULL AND public.site_esg_asset_scope_visible(site_ref)) x),'[]'::jsonb));
 END $$;
 
 CREATE OR REPLACE FUNCTION public.site_esg_asset_save(p_kind text, p_body jsonb, p_reason text) RETURNS jsonb
@@ -140,6 +169,10 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE actor uuid := public.app_actor(); st jsonb := public.site_esg_asset_settings(); nid uuid; ver int; recipients uuid[];
 BEGIN
   PERFORM public.site_esg_asset_gate(); PERFORM public.calc_require_admin('settings', true); PERFORM public.calc_require_reason(p_reason);
+  -- A record may only be written into a scope the caller holds (region and project membership);
+  -- a System Admin holds every scope. An unresolvable site reference fails closed for everyone else.
+  IF NOT public.site_esg_asset_scope_visible(nullif(p_body->>'site_ref','')) THEN
+    RAISE EXCEPTION 'site ESG / asset record outside your regions or projects' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF coalesce(btrim(p_body->>'code'),'') = '' OR coalesce(btrim(p_body->>'title_en'),'') = '' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/code', 'required', 'A code and an English title are required; the Arabic title is stored beside it.'))); END IF;
   IF p_kind = 'site_esg_assessment' THEN
@@ -164,9 +197,10 @@ BEGIN
   RETURN jsonb_build_object('id',nid,'version',ver); END $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.site_esg_assessments, public.asset_lifecycle TO pmis_definer;
+GRANT SELECT ON public.sites, public.projects, public.project_members TO pmis_definer;
 GRANT SELECT, DELETE ON public.site_esg_assessments, public.asset_lifecycle TO pmis_reset_owner;
 DO $$ DECLARE f text; BEGIN
-  FOREACH f IN ARRAY ARRAY['site_esg_asset_settings()', 'site_esg_asset_settings_state()', 'admin_set_site_esg_asset_settings(jsonb,text,integer)', 'site_esg_asset_gate()', 'site_esg_asset_json()', 'site_esg_asset_save(text,jsonb,text)', 'site_esg_json(text)', 'asset_lifecycle_json()'] LOOP
+  FOREACH f IN ARRAY ARRAY['site_esg_asset_settings()', 'site_esg_asset_settings_state()', 'admin_set_site_esg_asset_settings(jsonb,text,integer)', 'site_esg_asset_gate()', 'site_esg_asset_scope_visible(text)', 'site_esg_asset_json()', 'site_esg_asset_save(text,jsonb,text)', 'site_esg_json(text)', 'asset_lifecycle_json()'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f); END LOOP;

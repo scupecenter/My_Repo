@@ -1,7 +1,10 @@
 -- 9927_construction_pack: delay recovery, claims, extension-of-time notices and deadlines, HSE safety,
 -- final account and handover, on the contract lifecycle carrier. Mirror: db/sql/9927_construction_pack.sql.
 -- Additive only, stacked on 9636. Settings construction.pack default off; while off every function answers
--- not_found. Writes need admin.settings edit, a reason, and are audited; admins are notified through the
+-- not_found. Reads need the contract_lifecycle view grant and are filtered to the caller's regions and
+-- project memberships in SQL (construction_pack_scope_visible), the same scope the API checks; a record
+-- whose contract/project/site reference does not resolve to a scope the caller holds is visible only to a
+-- System Admin (fail closed, no leak). Writes need admin.settings edit, a reason, and are audited; admins are notified through the
 -- central notification engine (notify_emit) when the notify_admins setting is on.
 SELECT set_config('app.region_ids', '*', true);
 CREATE TABLE public.construction_delay_recovery (
@@ -84,7 +87,10 @@ DECLARE v jsonb; d jsonb := '{"enabled": false, "eot_notice_days": 28, "eot_resp
 BEGIN SELECT s.value INTO v FROM public.settings s WHERE s.key = 'construction.pack';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF; RETURN d || v; END $$;
 CREATE OR REPLACE FUNCTION public.construction_pack_settings_state() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+BEGIN IF public.app_actor() IS NULL
+     OR NOT (public.app_has_permission(public.app_actor(), 'contract_lifecycle', 'view')
+             OR public.app_has_permission(public.app_actor(), 'contract_lifecycle', 'edit'))
+  THEN RAISE EXCEPTION 'no right to view the construction pack' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN jsonb_build_object('settings', public.construction_pack_settings(), 'version', public.settings_etag('construction.pack'),
     'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'construction.pack')); END $$;
 CREATE OR REPLACE FUNCTION public.admin_set_construction_pack_settings(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
@@ -106,17 +112,69 @@ BEGIN
   PERFORM public.log_audit_write('construction_pack_settings_update', 'setting', 'construction.pack', cur, nxt, btrim(p_reason));
   RETURN public.construction_pack_settings_state(); END $$;
 CREATE OR REPLACE FUNCTION public.construction_pack_gate() RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+BEGIN IF public.app_actor() IS NULL
+     OR NOT public.app_has_permission(public.app_actor(), 'contract_lifecycle', 'view')
+  THEN RAISE EXCEPTION 'no right to view the construction pack' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT coalesce((public.construction_pack_settings() ->> 'enabled')::boolean, false) THEN PERFORM public.wf_err('not_found'); END IF; END $$;
+-- Scope of one construction record for the signed-in caller: the contract_lifecycle view regions
+-- (wf_actor_regions, null = every region) and project membership (app_project_visible) of every scope the
+-- record references -- its contract (through the contract's site and project label), its project and its
+-- site. Every reference that is present must resolve and be in scope; a record with no resolvable scope
+-- anchor is visible only to a System Admin, so an out-of-region or non-member record never leaks.
+CREATE OR REPLACE FUNCTION public.construction_pack_scope_visible(p_contract_ref text, p_project_ref text, p_site_ref text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  regs int[] := public.wf_actor_regions('contract_lifecycle', 'view');
+  anchored boolean := false;
+  r record;
+BEGIN
+  IF public.app_actor() IS NULL THEN RETURN false; END IF;
+  IF public.app_actor_is_system_admin() THEN RETURN true; END IF;
+  IF p_site_ref IS NOT NULL AND btrim(p_site_ref) <> '' THEN
+    SELECT s.region_id, s.project_id INTO r FROM public.sites s
+     WHERE s.site_code = p_site_ref OR s.id::text = p_site_ref LIMIT 1;
+    IF NOT FOUND THEN RETURN false; END IF;
+    anchored := true;
+    IF regs IS NOT NULL AND NOT (r.region_id = ANY (regs)) THEN RETURN false; END IF;
+    IF NOT public.app_project_visible(r.project_id) THEN RETURN false; END IF;
+  END IF;
+  IF p_project_ref IS NOT NULL AND btrim(p_project_ref) <> '' THEN
+    SELECT p.id AS project_id, p.region_id INTO r FROM public.projects p
+     WHERE p.code = p_project_ref OR p.id::text = p_project_ref LIMIT 1;
+    IF NOT FOUND THEN RETURN false; END IF;
+    anchored := true;
+    IF regs IS NOT NULL AND r.region_id IS NOT NULL AND NOT (r.region_id = ANY (regs)) THEN RETURN false; END IF;
+    IF NOT public.app_project_visible(r.project_id) THEN RETURN false; END IF;
+  END IF;
+  IF p_contract_ref IS NOT NULL AND btrim(p_contract_ref) <> '' THEN
+    SELECT c.site_id, c.project_label INTO r FROM public.pmo_contracts c WHERE c.contract_ref = p_contract_ref LIMIT 1;
+    IF NOT FOUND THEN RETURN false; END IF;
+    IF r.site_id IS NOT NULL THEN
+      anchored := true;
+      SELECT s.region_id, s.project_id INTO r FROM public.sites s WHERE s.id = r.site_id;
+      IF NOT FOUND THEN RETURN false; END IF;
+      IF regs IS NOT NULL AND NOT (r.region_id = ANY (regs)) THEN RETURN false; END IF;
+      IF NOT public.app_project_visible(r.project_id) THEN RETURN false; END IF;
+    ELSIF r.project_label IS NOT NULL AND btrim(r.project_label) <> '' THEN
+      SELECT p.id AS project_id, p.region_id INTO r FROM public.projects p
+       WHERE p.code = r.project_label OR p.id::text = r.project_label LIMIT 1;
+      IF NOT FOUND THEN RETURN false; END IF;
+      anchored := true;
+      IF regs IS NOT NULL AND r.region_id IS NOT NULL AND NOT (r.region_id = ANY (regs)) THEN RETURN false; END IF;
+      IF NOT public.app_project_visible(r.project_id) THEN RETURN false; END IF;
+    END IF;
+  END IF;
+  RETURN anchored;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.construction_pack_json() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN PERFORM public.construction_pack_gate();
   RETURN jsonb_build_object('settings', public.construction_pack_settings(),
-   'delay_recovery', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,contract_ref,project_ref,title_en,title_ar,delay_days,recovered_days,cause,recovery_plan,owner_id,due_date,status,version FROM public.construction_delay_recovery WHERE removed_at IS NULL) x),'[]'::jsonb),
-   'claims', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,contract_ref,project_ref,title_en,title_ar,claim_kind,event_date,notice_date,notice_deadline,amount,currency,days_claimed,days_awarded,amount_awarded,status,version FROM public.construction_claims WHERE removed_at IS NULL) x),'[]'::jsonb),
-   'eot_notices', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.notice_deadline) FROM (SELECT id,code,contract_ref,project_ref,title_en,title_ar,event_date,notice_date,notice_deadline,response_deadline,days_requested,days_granted,revised_completion_date,status,version FROM public.construction_eot_notices WHERE removed_at IS NULL) x),'[]'::jsonb),
-   'hse_events', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.occurred_at DESC) FROM (SELECT id,code,project_ref,site_ref,title_en,title_ar,event_kind,occurred_at,lost_days,man_hours,root_cause,corrective_action,owner_id,due_date,status,version FROM public.construction_hse_events WHERE removed_at IS NULL) x),'[]'::jsonb),
-   'final_accounts', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,contract_ref,project_ref,title_en,title_ar,currency,original_value,variations_value,claims_value,deductions,retention_released,previously_paid,(original_value+variations_value+claims_value-deductions-previously_paid) AS balance_due,completion_date,final_account_due,handover_date,defects_end_date,handover_checklist,status,version FROM public.construction_final_accounts WHERE removed_at IS NULL) x),'[]'::jsonb));
+   'delay_recovery', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,contract_ref,project_ref,title_en,title_ar,delay_days,recovered_days,cause,recovery_plan,owner_id,due_date,status,version FROM public.construction_delay_recovery WHERE removed_at IS NULL AND public.construction_pack_scope_visible(contract_ref, project_ref, NULL)) x),'[]'::jsonb),
+   'claims', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,contract_ref,project_ref,title_en,title_ar,claim_kind,event_date,notice_date,notice_deadline,amount,currency,days_claimed,days_awarded,amount_awarded,status,version FROM public.construction_claims WHERE removed_at IS NULL AND public.construction_pack_scope_visible(contract_ref, project_ref, NULL)) x),'[]'::jsonb),
+   'eot_notices', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.notice_deadline) FROM (SELECT id,code,contract_ref,project_ref,title_en,title_ar,event_date,notice_date,notice_deadline,response_deadline,days_requested,days_granted,revised_completion_date,status,version FROM public.construction_eot_notices WHERE removed_at IS NULL AND public.construction_pack_scope_visible(contract_ref, project_ref, NULL)) x),'[]'::jsonb),
+   'hse_events', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.occurred_at DESC) FROM (SELECT id,code,project_ref,site_ref,title_en,title_ar,event_kind,occurred_at,lost_days,man_hours,root_cause,corrective_action,owner_id,due_date,status,version FROM public.construction_hse_events WHERE removed_at IS NULL AND public.construction_pack_scope_visible(NULL, project_ref, site_ref)) x),'[]'::jsonb),
+   'final_accounts', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,contract_ref,project_ref,title_en,title_ar,currency,original_value,variations_value,claims_value,deductions,retention_released,previously_paid,(original_value+variations_value+claims_value-deductions-previously_paid) AS balance_due,completion_date,final_account_due,handover_date,defects_end_date,handover_checklist,status,version FROM public.construction_final_accounts WHERE removed_at IS NULL AND public.construction_pack_scope_visible(contract_ref, project_ref, NULL)) x),'[]'::jsonb));
 END $$;
 -- Deadlines picture: late or due-soon EOT/claim notices, overdue recovery and HSE actions, final accounts due,
 -- and the LTIFR (lost-time injuries per million man-hours) against the configured target.
@@ -124,14 +182,14 @@ CREATE OR REPLACE FUNCTION public.construction_deadlines_json() RETURNS jsonb LA
 DECLARE st jsonb := public.construction_pack_settings(); lti int; mh numeric;
 BEGIN PERFORM public.construction_pack_gate();
   SELECT count(*) FILTER (WHERE event_kind IN ('lost_time_injury','fatality')), coalesce(sum(man_hours),0) INTO lti, mh
-    FROM public.construction_hse_events WHERE removed_at IS NULL;
+    FROM public.construction_hse_events WHERE removed_at IS NULL AND public.construction_pack_scope_visible(NULL, project_ref, site_ref);
   RETURN jsonb_build_object(
-   'eot_notice_overdue', (SELECT count(*) FROM public.construction_eot_notices WHERE removed_at IS NULL AND notice_date IS NULL AND notice_deadline < current_date AND status NOT IN ('withdrawn','rejected')),
-   'eot_response_overdue', (SELECT count(*) FROM public.construction_eot_notices WHERE removed_at IS NULL AND response_deadline IS NOT NULL AND response_deadline < current_date AND status IN ('notified','particulars_submitted','under_review')),
-   'claim_notice_overdue', (SELECT count(*) FROM public.construction_claims WHERE removed_at IS NULL AND notice_date IS NULL AND notice_deadline IS NOT NULL AND notice_deadline < current_date AND status NOT IN ('withdrawn','rejected','settled')),
-   'recovery_overdue', (SELECT count(*) FROM public.construction_delay_recovery WHERE removed_at IS NULL AND due_date IS NOT NULL AND due_date < current_date AND status IN ('open','in_progress')),
-   'hse_action_overdue', (SELECT count(*) FROM public.construction_hse_events WHERE removed_at IS NULL AND due_date IS NOT NULL AND due_date < current_date AND status <> 'closed'),
-   'final_account_overdue', (SELECT count(*) FROM public.construction_final_accounts WHERE removed_at IS NULL AND final_account_due IS NOT NULL AND final_account_due < current_date AND status IN ('draft','submitted','under_review')),
+   'eot_notice_overdue', (SELECT count(*) FROM public.construction_eot_notices WHERE removed_at IS NULL AND public.construction_pack_scope_visible(contract_ref, project_ref, NULL) AND notice_date IS NULL AND notice_deadline < current_date AND status NOT IN ('withdrawn','rejected')),
+   'eot_response_overdue', (SELECT count(*) FROM public.construction_eot_notices WHERE removed_at IS NULL AND public.construction_pack_scope_visible(contract_ref, project_ref, NULL) AND response_deadline IS NOT NULL AND response_deadline < current_date AND status IN ('notified','particulars_submitted','under_review')),
+   'claim_notice_overdue', (SELECT count(*) FROM public.construction_claims WHERE removed_at IS NULL AND public.construction_pack_scope_visible(contract_ref, project_ref, NULL) AND notice_date IS NULL AND notice_deadline IS NOT NULL AND notice_deadline < current_date AND status NOT IN ('withdrawn','rejected','settled')),
+   'recovery_overdue', (SELECT count(*) FROM public.construction_delay_recovery WHERE removed_at IS NULL AND public.construction_pack_scope_visible(contract_ref, project_ref, NULL) AND due_date IS NOT NULL AND due_date < current_date AND status IN ('open','in_progress')),
+   'hse_action_overdue', (SELECT count(*) FROM public.construction_hse_events WHERE removed_at IS NULL AND public.construction_pack_scope_visible(NULL, project_ref, site_ref) AND due_date IS NOT NULL AND due_date < current_date AND status <> 'closed'),
+   'final_account_overdue', (SELECT count(*) FROM public.construction_final_accounts WHERE removed_at IS NULL AND public.construction_pack_scope_visible(contract_ref, project_ref, NULL) AND final_account_due IS NOT NULL AND final_account_due < current_date AND status IN ('draft','submitted','under_review')),
    'ltifr', CASE WHEN mh > 0 THEN round(lti * 1000000 / mh, 3) END, 'ltifr_target', st -> 'hse_ltifr_target');
 END $$;
 CREATE OR REPLACE FUNCTION public.construction_pack_save(p_kind text, p_body jsonb, p_reason text) RETURNS jsonb
@@ -139,6 +197,10 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE actor uuid := public.app_actor(); st jsonb := public.construction_pack_settings(); nid uuid; ver int; recipients uuid[];
 BEGIN
   PERFORM public.construction_pack_gate(); PERFORM public.calc_require_admin('settings', true); PERFORM public.calc_require_reason(p_reason);
+  -- A record may only be written into a scope the caller holds (region and project membership);
+  -- a System Admin holds every scope. An unresolvable reference fails closed for everyone else.
+  IF NOT public.construction_pack_scope_visible(nullif(p_body->>'contract_ref',''), nullif(p_body->>'project_ref',''), nullif(p_body->>'site_ref','')) THEN
+    RAISE EXCEPTION 'construction record outside your regions or projects' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_kind = 'delay_recovery' THEN
     INSERT INTO public.construction_delay_recovery (code,contract_ref,project_ref,title_en,title_ar,delay_days,recovered_days,cause,recovery_plan,owner_id,due_date,status,created_by,updated_by)
     VALUES (p_body->>'code',nullif(p_body->>'contract_ref',''),nullif(p_body->>'project_ref',''),p_body->>'title_en',nullif(p_body->>'title_ar',''),
@@ -209,9 +271,10 @@ BEGIN
   RETURN jsonb_build_object('id',nid,'version',ver); END $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.construction_delay_recovery, public.construction_claims, public.construction_eot_notices, public.construction_hse_events, public.construction_final_accounts TO pmis_definer;
+GRANT SELECT ON public.sites, public.projects, public.project_members, public.pmo_contracts TO pmis_definer;
 GRANT SELECT, DELETE ON public.construction_delay_recovery, public.construction_claims, public.construction_eot_notices, public.construction_hse_events, public.construction_final_accounts TO pmis_reset_owner;
 DO $$ DECLARE f text; BEGIN
-  FOREACH f IN ARRAY['construction_pack_settings()', 'construction_pack_settings_state()', 'admin_set_construction_pack_settings(jsonb,text,integer)', 'construction_pack_gate()', 'construction_pack_json()', 'construction_deadlines_json()', 'construction_pack_save(text,jsonb,text)'] LOOP
+  FOREACH f IN ARRAY['construction_pack_settings()', 'construction_pack_settings_state()', 'admin_set_construction_pack_settings(jsonb,text,integer)', 'construction_pack_gate()', 'construction_pack_scope_visible(text,text,text)', 'construction_pack_json()', 'construction_deadlines_json()', 'construction_pack_save(text,jsonb,text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f); END LOOP;

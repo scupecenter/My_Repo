@@ -2,7 +2,12 @@
 
 Migration 9927 on the contract lifecycle carrier, settings `construction.pack`, off by default.
 Admin only chooses, activates and adds data; writes need admin.settings edit, a reason, and are audited;
-admins are notified through the central notification engine when `notify_admins` is on.
+admins are notified through the central notification engine when `notify_admins` is on. Reads
+(`GET /construction/settings`, `GET /construction`, `GET /construction/deadlines`) need the
+`contract_lifecycle` view grant in the API and again in SQL, and every record is filtered in SQL
+(`construction_pack_scope_visible`) to the caller's view regions and project memberships through its
+contract, project and site references; a record whose reference does not resolve into that scope is
+visible only to a System Admin, and a record may only be written into a scope the caller holds.
 
 - **Delay recovery** (`construction_delay_recovery`): delay and recovered days, cause
   (employer/contractor/neutral/force majeure/concurrent), recovery plan, owner, due date, status.

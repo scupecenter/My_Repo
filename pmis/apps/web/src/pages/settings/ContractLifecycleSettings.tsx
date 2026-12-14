@@ -3,8 +3,10 @@ import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import {
-  CONSTRUCTION_PACK_SEED, CONTRACT_LIFECYCLE_SEED, useConstructionPackSettings, useSaveConstructionPackSettings,
-  type ConstructionPackSettings, type ContractLifecycleSettings,
+  CONSTRUCTION_PACK_SEED, CONTRACT_LIFECYCLE_SEED, SITE_ESG_ASSET_SEED,
+  useConstructionPackSettings, useSaveConstructionPackSettings,
+  useSaveSiteEsgAssetSettings, useSiteEsgAssetSettings,
+  type ConstructionPackSettings, type ContractLifecycleSettings, type SiteEsgAssetSettings,
 } from '@/api/contractLifecycle';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures, type UiFeaturesPatch } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -79,6 +81,7 @@ export function ContractLifecycleSettings() {
             onChange={(e) => setF({ ...v, lifecycle: { ...v.lifecycle, require_reason: e.target.checked } })} />{t('cls.require_reason')}</label>
       </section>
       <ConstructionPackSettingsSection can={can} />
+      <SiteEsgAssetSettingsSection can={can} />
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
@@ -149,6 +152,67 @@ function ConstructionPackSettingsSection({ can }: { can: boolean }) {
       ) : <p className="text-sm text-mute" data-testid="construction-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="construction-dialog" title={t('cls.construction_title')} busy={save.isPending}
+          error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ settings: v, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
+      )}
+    </section>
+  );
+}
+
+const SITE_ESG_ASSET_DAY_FIELDS = [
+  ['warranty_alert_days', 730], ['maintenance_alert_days', 730],
+] as const;
+
+/**
+ * Site ESG and asset lifecycle (migration 10948): ESG assessments with CO2e and score, and asset
+ * warranty/maintenance. Off by default; the admin only chooses, activates and adds data. Saving
+ * needs a reason and is audited, like the construction pack above.
+ */
+function SiteEsgAssetSettingsSection({ can }: { can: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useSiteEsgAssetSettings(), save = useSaveSiteEsgAssetSettings();
+  const [f, setF] = useState<SiteEsgAssetSettings | null>(null);
+  const [open, setOpen] = useState(false);
+  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="site-esg-asset-error">{errText(q.error, t)}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
+  const v = f ?? { ...SITE_ESG_ASSET_SEED, ...q.data.settings };
+  const badDays = SITE_ESG_ASSET_DAY_FIELDS.some(([key, max]) => !Number.isInteger(v[key]) || v[key] < 1 || v[key] > max);
+  const badFactors = !(v.diesel_co2e_kg_per_litre >= 0) || v.diesel_co2e_kg_per_litre > 100
+    || !(v.grid_co2e_kg_per_kwh >= 0) || v.grid_co2e_kg_per_kwh > 100
+    || !(v.esg_target_score >= 0) || v.esg_target_score > 100;
+  return (
+    <section className="card space-y-3 p-4" data-testid="site-esg-asset-settings">
+      <div><h2 className="font-bold">{t('cls.esg_title')}</h2><p className="text-sm text-mute">{t('cls.esg_note')}</p></div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" disabled={!can} data-testid="esg-enabled" checked={v.enabled}
+          onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('cls.esg_enabled')}</label>
+      {(['diesel_co2e_kg_per_litre', 'grid_co2e_kg_per_kwh', 'esg_target_score'] as const).map((key) => (
+        <label key={key} className="flex items-center gap-2 text-sm">
+          <span className="min-w-52">{t(`cls.esg_${key}`)}</span>
+          <input type="number" min={0} step="any" disabled={!can} data-testid={`esg-${key}`} className="input w-24" value={v[key]}
+            onChange={(e) => setF({ ...v, [key]: Number(e.target.value) })} />
+        </label>
+      ))}
+      {SITE_ESG_ASSET_DAY_FIELDS.map(([key, max]) => (
+        <label key={key} className="flex items-center gap-2 text-sm">
+          <span className="min-w-52">{t(`cls.esg_${key}`)}</span>
+          <input type="number" min={1} max={max} disabled={!can} data-testid={`esg-${key}`} className="input w-24" value={v[key]}
+            onChange={(e) => setF({ ...v, [key]: Number(e.target.value) })} />
+        </label>
+      ))}
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" disabled={!can} data-testid="esg-notify_admins" checked={v.notify_admins}
+          onChange={(e) => setF({ ...v, notify_admins: e.target.checked })} />{t('cls.esg_notify_admins')}</label>
+      {can ? (
+        <div className="flex gap-2">
+          <button type="button" className="btn btn-accent" data-testid="esg-save" disabled={!f || badDays || badFactors}
+            onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn" data-testid="esg-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+        </div>
+      ) : <p className="text-sm text-mute" data-testid="esg-read-only">{t('tstd.settings_read_only')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="esg-dialog" title={t('cls.esg_title')} busy={save.isPending}
           error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ settings: v, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
       )}
