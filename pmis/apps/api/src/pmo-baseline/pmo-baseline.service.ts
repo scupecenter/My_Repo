@@ -115,7 +115,7 @@ export class PmoBaselineService {
     await this.access.requireAdmin("admin.settings", "view");
   }
 
-  private async siteRead(_siteId: string) {
+  private async siteRead() {
     const regs = await this.access.regions("sites", "view");
     if (regs !== null && regs.length === 0) {
       throw problems.notFound("The site does not exist or is not visible to you.");
@@ -219,7 +219,7 @@ export class PmoBaselineService {
 
   /** GET /pmo-baseline/evm/:site_id */
   async evm(rawId: string) {
-    await this.siteRead(rawId);
+    await this.siteRead();
     const id = parse(uuidSchema, rawId);
     return parse(
       evmStatusSchema,
@@ -229,7 +229,7 @@ export class PmoBaselineService {
 
   /** GET /pmo-baseline/evm/:site_id/availability */
   async evmAvailability(rawId: string) {
-    await this.siteRead(rawId);
+    await this.siteRead();
     const id = parse(uuidSchema, rawId);
     return parse(
       evmAvailabilitySchema,
@@ -239,7 +239,7 @@ export class PmoBaselineService {
 
   /** GET /pmo-baseline/progress/:site_id */
   async taskProgress(rawId: string) {
-    await this.siteRead(rawId);
+    await this.siteRead();
     const id = parse(uuidSchema, rawId);
     return parse(
       taskProgressSchema,
@@ -249,7 +249,7 @@ export class PmoBaselineService {
 
   /** GET /pmo-baseline/actuals/:site_id */
   async actuals(rawId: string) {
-    await this.siteRead(rawId);
+    await this.siteRead();
     const id = parse(uuidSchema, rawId);
     return parse(
       actualsSummarySchema,
