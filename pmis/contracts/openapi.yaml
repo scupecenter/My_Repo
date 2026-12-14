@@ -2229,6 +2229,19 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /integrations/esign/envelopes:
+    get:
+      tags: [integrations]
+      operationId: listEsignEnvelopes
+      summary: The e-signature envelopes
+      description: |
+        0.15.4296. FT-39. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The envelopes.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
     post:
       tags: [integrations]
       operationId: createEsignEnvelope
@@ -2788,19 +2801,6 @@ paths:
               schema: {$ref: '#/components/schemas/PmoBaselineRollup'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-    get:
-      tags: [integrations]
-      operationId: listEsignEnvelopes
-      summary: The e-signature envelopes
-      description: |
-        0.15.4296. FT-39. `Cache-Control: no-store`.
-      responses:
-        '200':
-          description: The envelopes.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
   /integrations/esign/envelopes/{envelope_id}:
     get:
       tags: [integrations]
