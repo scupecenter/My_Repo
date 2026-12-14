@@ -17,6 +17,8 @@ export const BUSINESS_CASE_SETTINGS = {
   hurdle_rate_pct: 10,
   cost_of_delay_months: 6,
   require_economics_clear_hurdle: false,
+  require_sustainability: false,
+  require_ethics_review: false,
   labels: { en: "Business case and post-implementation review", ar: "دراسة الجدوى ومراجعة ما بعد التنفيذ" },
 } as const;
 
@@ -218,5 +220,81 @@ export function businessCaseEconomics(
     options,
     best_key: options[0]?.key ?? null,
     recommended_is_best: !!bc.recommended_key && options[0]?.key === bc.recommended_key,
+  };
+}
+
+/** Sustainability and ethics (PMI/PRINCE2 wave, PLC-058..060/069/088/139
+ * anchors): a sustainability number is never accepted on its own. Every
+ * metric names its unit, its source (measurement, document or register
+ * record) and the decision it informs; an ethics review is cleared only
+ * with conflicts declared, a named reviewer and a recorded decision, and
+ * a blocked review stops approval. No parallel engine: these verdicts sit
+ * on the one business case beside economics, leakage and PIR, and the
+ * database doors enforce the same rules. Off by default in settings. */
+export interface SustainabilityMetric {
+  key: string;
+  value: number | null;
+  unit: string;
+  source: string;
+  decision: string;
+  baseline?: number | null;
+  target?: number | null;
+}
+export interface EthicsReview {
+  status: "not_started" | "in_review" | "cleared" | "blocked";
+  reviewer_id: string | null;
+  conflicts_declared: boolean;
+  decision: string;
+}
+export function sustainabilityErrors(
+  metrics: SustainabilityMetric[],
+  cfg: { require_sustainability: boolean } = BUSINESS_CASE_SETTINGS,
+): string[] {
+  const errors: string[] = [];
+  if (cfg.require_sustainability && !metrics.length) errors.push("sustainability_required");
+  const seen = new Set<string>();
+  for (const m of metrics) {
+    if (!m.key.trim()) errors.push("sustainability_key_required");
+    else if (seen.has(m.key)) errors.push(`sustainability_duplicate:${m.key}`);
+    seen.add(m.key);
+    if (m.value !== null && !Number.isFinite(m.value)) errors.push(`sustainability_value_invalid:${m.key}`);
+    if (m.value !== null && !m.unit.trim()) errors.push(`sustainability_unit_required:${m.key}`);
+    if (m.value !== null && m.source.trim().length < 3) errors.push(`sustainability_source_required:${m.key}`);
+    if (m.value !== null && m.decision.trim().length < 3) errors.push(`sustainability_decision_required:${m.key}`);
+    if ((m.baseline ?? null) !== null && m.source.trim().length < 3) errors.push(`sustainability_source_required:${m.key}`);
+    if ((m.target ?? null) !== null && m.decision.trim().length < 3) errors.push(`sustainability_decision_required:${m.key}`);
+  }
+  return [...new Set(errors)];
+}
+export function ethicsErrors(
+  review: EthicsReview | null,
+  cfg: { require_ethics_review: boolean } = BUSINESS_CASE_SETTINGS,
+): string[] {
+  if (!review) return cfg.require_ethics_review ? ["ethics_review_required"] : [];
+  const errors: string[] = [];
+  if (review.status === "blocked") errors.push("ethics_blocked");
+  if (cfg.require_ethics_review && review.status !== "cleared" && review.status !== "blocked") {
+    errors.push("ethics_review_not_cleared");
+  }
+  if (review.status === "cleared") {
+    if (!review.conflicts_declared) errors.push("ethics_conflicts_not_declared");
+    if (!review.reviewer_id) errors.push("ethics_reviewer_required");
+    if (review.decision.trim().length < 3) errors.push("ethics_decision_required");
+  }
+  return errors;
+}
+/** One verdict for the case surface, reports and Ask/AI consumers. */
+export function sustainabilityEthicsVerdict(
+  metrics: SustainabilityMetric[],
+  review: EthicsReview | null,
+  cfg: { require_sustainability: boolean; require_ethics_review: boolean } = BUSINESS_CASE_SETTINGS,
+): { errors: string[]; metrics: number; sourced_metrics: number; ethics_status: string; approvable: boolean } {
+  const errors = [...sustainabilityErrors(metrics, cfg), ...ethicsErrors(review, cfg)];
+  return {
+    errors,
+    metrics: metrics.length,
+    sourced_metrics: metrics.filter((m) => m.value === null || (m.source.trim().length >= 3 && m.decision.trim().length >= 3)).length,
+    ethics_status: review?.status ?? "not_started",
+    approvable: errors.length === 0,
   };
 }

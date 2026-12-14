@@ -10,6 +10,9 @@ import {
   optionValueEconomics,
   paybackYears,
   pirState,
+  sustainabilityEthicsVerdict,
+  sustainabilityErrors,
+  ethicsErrors,
 } from "../src/pmo-benefits/business-case.rules";
 
 describe("business case, leakage and PIR (11624)", () => {
@@ -73,5 +76,29 @@ describe("business case, leakage and PIR (11624)", () => {
     expect(pirState({ go_live_date: "2026-09-01", today: "2026-12-13", closed_at: null, lessons: null, benefits_verdict: null }).status).toBe("overdue");
     expect(pirState({ go_live_date: "2026-09-01", today: "2026-12-13", closed_at: "2026-12-13", lessons: null, benefits_verdict: null }).errors)
       .toEqual(["lessons_required", "benefits_verdict_required"]);
+  });
+  it("refuses a sustainability number without unit, source and decision", () => {
+    const bare = [{ key: "co2e", value: 120, unit: "", source: "", decision: "" }];
+    expect(sustainabilityErrors(bare)).toEqual([
+      "sustainability_unit_required:co2e",
+      "sustainability_source_required:co2e",
+      "sustainability_decision_required:co2e",
+    ]);
+    const sourced = [{ key: "co2e", value: 120, unit: "tCO2e", source: "Fuel invoices 2026-Q3", decision: "Approve fleet renewal" }];
+    expect(sustainabilityErrors(sourced)).toEqual([]);
+    expect(sustainabilityErrors([], { require_sustainability: true })).toEqual(["sustainability_required"]);
+    expect(sustainabilityErrors([{ key: "waste", value: null, unit: "", source: "", decision: "" }])).toEqual([]);
+  });
+  it("blocks approval on a blocked or incomplete ethics review", () => {
+    expect(ethicsErrors({ status: "blocked", reviewer_id: "u1", conflicts_declared: true, decision: "Conflict unresolved" }))
+      .toEqual(["ethics_blocked"]);
+    expect(ethicsErrors({ status: "cleared", reviewer_id: null, conflicts_declared: false, decision: "" }))
+      .toEqual(["ethics_conflicts_not_declared", "ethics_reviewer_required", "ethics_decision_required"]);
+    expect(ethicsErrors(null, { require_ethics_review: true })).toEqual(["ethics_review_required"]);
+    const v = sustainabilityEthicsVerdict(
+      [{ key: "co2e", value: 5, unit: "tCO2e", source: "Meter readings", decision: "Gate decision" }],
+      { status: "cleared", reviewer_id: "u2", conflicts_declared: true, decision: "No conflict found" },
+      { require_sustainability: true, require_ethics_review: true });
+    expect(v).toMatchObject({ approvable: true, sourced_metrics: 1, ethics_status: "cleared" });
   });
 });

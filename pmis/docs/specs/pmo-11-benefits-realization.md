@@ -136,3 +136,26 @@ the PIR clock, leakage warning threshold, completeness requirements and the econ
 - Tests: rules economics in `pmo-business-case.test.ts`; full API flow in
   `pmo-business-case-api.test.ts` (off by default, settings gate, economics/leakage/PIR,
   self-approval refused, incomplete submit refused).
+
+## Sustainability and ethics on the business case (PMI/PRINCE2 wave 2026-12-14)
+
+Anchors PLC-058..060 (typed fields, conditional requirement, evidence),
+PLC-069 (tolerance), PLC-088 (one state, escalation only) and PLC-139
+(indicators without mixing versions); benefits/closure side of topic 3
+stays with the owner-after-closure, negative-benefits and PIR slices
+above — nothing rebuilt. Sustainability and ethics were absent from the
+codebase and the Master, so they land here, on the one business case:
+
+- `sustainability_metrics` (key, value, unit, source, decision, optional
+  baseline/target): a number without its unit, its source and the
+  decision it informs is refused in the rules module and in the SQL save
+  door; duplicates are named. No figure is invented by the system.
+- `ethics_review` (status, reviewer, conflicts declared, decision):
+  cleared needs all three; blocked stops submit/approve.
+- Settings `require_sustainability` / `require_ethics_review` in the
+  stored `pmo.business_case` setting, off by default; completeness
+  (`pmo_business_case_errors`) and the approve door enforce the same
+  verdict the surface, reports and Ask/AI read as `sustainability`.
+- Relations: project/portfolio on the case, benefits register leakage,
+  PIR closure verdict; permissions, step-up, If-Match and audit are the
+  existing business-case doors. Mobile reads the same verdict field.

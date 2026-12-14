@@ -98,6 +98,10 @@ GRANT SELECT, DELETE ON public.pmo_business_cases TO pmis_reset_owner;
 -- also reads the real benefits register (9628) target/realized totals.
 -- No new table.
 ALTER TABLE public.pmo_business_cases
+  ADD COLUMN IF NOT EXISTS sustainability_metrics jsonb NOT NULL DEFAULT '[]'::jsonb
+    CHECK (jsonb_typeof(sustainability_metrics) = 'array'),
+  ADD COLUMN IF NOT EXISTS ethics_review jsonb
+    CHECK (ethics_review IS NULL OR jsonb_typeof(ethics_review) = 'object'),
   ADD COLUMN IF NOT EXISTS benefit_lines jsonb NOT NULL DEFAULT '[]'::jsonb
     CHECK (jsonb_typeof(benefit_lines) = 'array'),
   ADD COLUMN IF NOT EXISTS portfolio_code text
@@ -130,6 +134,8 @@ BEGIN
     'hurdle_rate_pct', coalesce((v ->> 'hurdle_rate_pct')::numeric, 10),
     'cost_of_delay_months', coalesce((v ->> 'cost_of_delay_months')::int, 6),
     'require_economics_clear_hurdle', coalesce(v #>> '{require_economics_clear_hurdle}' = 'true', false),
+    'require_sustainability', coalesce(v #>> '{require_sustainability}' = 'true', false),
+    'require_ethics_review', coalesce(v #>> '{require_ethics_review}' = 'true', false),
     'labels', jsonb_build_object('en', 'Business case and post-implementation review',
                                  'ar', 'دراسة الجدوى ومراجعة ما بعد التنفيذ'),
     'updated_at', s.updated_at, 'updated_by', s.updated_by,
@@ -150,7 +156,8 @@ BEGIN
   FOR k IN SELECT jsonb_object_keys(p_body) LOOP
     IF k NOT IN ('enabled', 'pir_due_days_after_go_live', 'leakage_warn_pct', 'require_options',
                  'require_do_nothing_option', 'discount_rate_pct', 'hurdle_rate_pct',
-                 'cost_of_delay_months', 'require_economics_clear_hurdle') THEN
+                 'cost_of_delay_months', 'require_economics_clear_hurdle',
+                 'require_sustainability', 'require_ethics_review') THEN
       errs := errs || public.reg_err_item('/' || k, 'unknown_field', 'This field is not a business-case setting.');
     END IF;
   END LOOP;
@@ -208,7 +215,8 @@ BEGIN
     'id', r.id, 'project_id', r.project_id, 'portfolio_code', r.portfolio_code,
     'title_en', r.title_en, 'title_ar', r.title_ar, 'options', r.options,
     'recommended_key', r.recommended_key, 'risks', r.risks, 'rationale', r.rationale,
-    'benefit_lines', r.benefit_lines, 'status', r.status,
+    'benefit_lines', r.benefit_lines, 'sustainability_metrics', r.sustainability_metrics,
+    'ethics_review', r.ethics_review, 'status', r.status,
     'go_live_date', r.go_live_date, 'pir_closed_at', r.pir_closed_at,
     'pir_lessons', r.pir_lessons, 'pir_verdict', r.pir_verdict,
     'created_by', r.created_by, 'created_at', r.created_at,
@@ -236,6 +244,27 @@ BEGIN
     errs := errs || '"recommendation_not_an_option"'::jsonb; END IF;
   IF jsonb_array_length(r.risks) < 1 THEN errs := errs || '"risks_required"'::jsonb; END IF;
   IF char_length(btrim(r.rationale)) < 10 THEN errs := errs || '"rationale_required"'::jsonb; END IF;
+  -- Sustainability/ethics gate (same verdict as business-case.rules.ts):
+  -- no number without unit, source and decision; a blocked or uncleared
+  -- required ethics review stops submit/approve.
+  IF (cfg ->> 'require_sustainability')::boolean AND jsonb_array_length(r.sustainability_metrics) < 1 THEN
+    errs := errs || '"sustainability_required"'::jsonb; END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r.sustainability_metrics) m
+             WHERE jsonb_typeof(m -> 'value') = 'number'
+               AND (coalesce(btrim(m ->> 'unit'), '') = ''
+                    OR char_length(btrim(coalesce(m ->> 'source', ''))) < 3
+                    OR char_length(btrim(coalesce(m ->> 'decision', ''))) < 3)) THEN
+    errs := errs || '"sustainability_source_decision_required"'::jsonb; END IF;
+  IF coalesce(r.ethics_review ->> 'status', '') = 'blocked' THEN
+    errs := errs || '"ethics_blocked"'::jsonb; END IF;
+  IF (cfg ->> 'require_ethics_review')::boolean
+     AND coalesce(r.ethics_review ->> 'status', 'not_started') NOT IN ('cleared', 'blocked') THEN
+    errs := errs || '"ethics_review_not_cleared"'::jsonb; END IF;
+  IF coalesce(r.ethics_review ->> 'status', '') = 'cleared'
+     AND (coalesce((r.ethics_review ->> 'conflicts_declared')::boolean, false) = false
+          OR coalesce(btrim(r.ethics_review ->> 'reviewer_id'), '') = ''
+          OR char_length(btrim(coalesce(r.ethics_review ->> 'decision', ''))) < 3) THEN
+    errs := errs || '"ethics_clearance_incomplete"'::jsonb; END IF;
   RETURN errs;
 END $$;
 
@@ -306,7 +335,8 @@ BEGIN
   END IF;
   FOR k IN SELECT jsonb_object_keys(p_body) LOOP
     IF k NOT IN ('project_id', 'portfolio_code', 'title_en', 'title_ar', 'options', 'recommended_key',
-                 'risks', 'rationale', 'benefit_lines', 'go_live_date') THEN
+                 'risks', 'rationale', 'benefit_lines', 'go_live_date',
+                 'sustainability_metrics', 'ethics_review') THEN
       errs := errs || public.reg_err_item('/' || k, 'unknown_field', 'This field is not part of a business case.');
     END IF;
   END LOOP;
@@ -340,18 +370,44 @@ BEGIN
                 OR coalesce(l ->> 'cause', 'other') NOT IN ('delay', 'scope_cut', 'adoption', 'measurement', 'other')) THEN
     errs := errs || public.reg_err_item('/benefit_lines', 'invalid', 'Every line has a key, planned, realised and a named cause.');
   END IF;
+  IF jsonb_typeof(coalesce(p_body -> 'sustainability_metrics', '[]'::jsonb)) <> 'array'
+     OR jsonb_array_length(coalesce(p_body -> 'sustainability_metrics', '[]'::jsonb)) > 50 THEN
+    errs := errs || public.reg_err_item('/sustainability_metrics', 'invalid', 'At most 50 sustainability metrics.');
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p_body -> 'sustainability_metrics', '[]'::jsonb)) m
+             WHERE coalesce(btrim(m ->> 'key'), '') = ''
+                OR (jsonb_typeof(m -> 'value') = 'number'
+                    AND (coalesce(btrim(m ->> 'unit'), '') = ''
+                         OR char_length(btrim(coalesce(m ->> 'source', ''))) < 3
+                         OR char_length(btrim(coalesce(m ->> 'decision', ''))) < 3))) THEN
+    errs := errs || public.reg_err_item('/sustainability_metrics', 'invalid',
+      'A sustainability number needs its unit, source and the decision it informs.');
+  END IF;
+  IF p_body ? 'ethics_review' AND p_body -> 'ethics_review' <> 'null'::jsonb
+     AND coalesce(p_body -> 'ethics_review' ->> 'status', '') NOT IN ('not_started', 'in_review', 'cleared', 'blocked') THEN
+    errs := errs || public.reg_err_item('/ethics_review', 'invalid', 'not_started, in_review, cleared or blocked.');
+  END IF;
+  IF coalesce(p_body -> 'ethics_review' ->> 'status', '') = 'cleared'
+     AND (coalesce((p_body -> 'ethics_review' ->> 'conflicts_declared')::boolean, false) = false
+          OR coalesce(btrim(p_body -> 'ethics_review' ->> 'reviewer_id'), '') = ''
+          OR char_length(btrim(coalesce(p_body -> 'ethics_review' ->> 'decision', ''))) < 3) THEN
+    errs := errs || public.reg_err_item('/ethics_review', 'invalid',
+      'A cleared ethics review needs conflicts declared, a reviewer and a decision.');
+  END IF;
   IF jsonb_array_length(errs) > 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
   END IF;
   IF p_id IS NULL THEN
     INSERT INTO public.pmo_business_cases
       (project_id, portfolio_code, title_en, title_ar, options, recommended_key, risks, rationale,
-       benefit_lines, go_live_date, created_by, updated_by)
+       benefit_lines, go_live_date, sustainability_metrics, ethics_review, created_by, updated_by)
     VALUES (nullif(p_body ->> 'project_id', '')::uuid, nullif(btrim(p_body ->> 'portfolio_code'), ''),
       btrim(p_body ->> 'title_en'), nullif(btrim(p_body ->> 'title_ar'), ''),
       coalesce(p_body -> 'options', '[]'::jsonb), nullif(btrim(p_body ->> 'recommended_key'), ''),
       coalesce(p_body -> 'risks', '[]'::jsonb), coalesce(p_body ->> 'rationale', ''),
       coalesce(p_body -> 'benefit_lines', '[]'::jsonb), nullif(p_body ->> 'go_live_date', '')::date,
+      coalesce(p_body -> 'sustainability_metrics', '[]'::jsonb),
+      CASE WHEN p_body -> 'ethics_review' = 'null'::jsonb THEN NULL ELSE p_body -> 'ethics_review' END,
       public.app_actor(), public.app_actor())
     RETURNING id INTO nid;
     PERFORM public.log_audit_write('pmo_business_case_create', 'pmo_business_case', nid::text,
@@ -376,6 +432,10 @@ BEGIN
     rationale = CASE WHEN p_body ? 'rationale' THEN p_body ->> 'rationale' ELSE rationale END,
     benefit_lines = CASE WHEN p_body ? 'benefit_lines' THEN p_body -> 'benefit_lines' ELSE benefit_lines END,
     go_live_date = CASE WHEN p_body ? 'go_live_date' THEN nullif(p_body ->> 'go_live_date', '')::date ELSE go_live_date END,
+    sustainability_metrics = CASE WHEN p_body ? 'sustainability_metrics' THEN p_body -> 'sustainability_metrics' ELSE sustainability_metrics END,
+    ethics_review = CASE WHEN p_body ? 'ethics_review'
+      THEN CASE WHEN p_body -> 'ethics_review' = 'null'::jsonb THEN NULL ELSE p_body -> 'ethics_review' END
+      ELSE ethics_review END,
     status = 'draft', version = version + 1, updated_by = public.app_actor(), updated_at = clock_timestamp()
   WHERE id = r.id;
   PERFORM public.log_audit_write('pmo_business_case_update', 'pmo_business_case', r.id::text,

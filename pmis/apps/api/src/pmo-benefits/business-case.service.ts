@@ -10,8 +10,8 @@ import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import {
-  businessCaseEconomics, leakageByCause, pirState,
-  type BusinessCaseOption, type BenefitLine,
+  businessCaseEconomics, leakageByCause, pirState, sustainabilityEthicsVerdict,
+  type BusinessCaseOption, type BenefitLine, type EthicsReview, type SustainabilityMetric,
 } from './business-case.rules';
 
 const reason = z.string().trim().min(3).max(1000);
@@ -31,6 +31,21 @@ const benefitLine = z.object({
   realised: z.number().min(-1_000_000_000_000).max(1_000_000_000_000),
   cause: z.enum(['delay', 'scope_cut', 'adoption', 'measurement', 'other']).nullable(),
 }).strict();
+const sustainabilityMetric = z.object({
+  key: z.string().trim().min(1).max(80),
+  value: z.number().min(-1_000_000_000_000).max(1_000_000_000_000).nullable(),
+  unit: z.string().trim().max(40),
+  source: z.string().trim().max(500),
+  decision: z.string().trim().max(500),
+  baseline: z.number().nullable().optional(),
+  target: z.number().nullable().optional(),
+}).strict();
+const ethicsReview = z.object({
+  status: z.enum(['not_started', 'in_review', 'cleared', 'blocked']),
+  reviewer_id: uuidSchema.nullable(),
+  conflicts_declared: z.boolean(),
+  decision: z.string().trim().max(1000),
+}).strict();
 const saveSchema = z.object({
   reason,
   project_id: uuidSchema.nullable().optional(),
@@ -42,6 +57,8 @@ const saveSchema = z.object({
   risks: z.array(z.string().trim().min(1).max(500)).max(50),
   rationale: z.string().trim().max(4000),
   benefit_lines: z.array(benefitLine).max(100).optional(),
+  sustainability_metrics: z.array(sustainabilityMetric).max(50).optional(),
+  ethics_review: ethicsReview.nullable().optional(),
   go_live_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
 }).strict();
 const decideSchema = z.object({
@@ -63,6 +80,8 @@ const settingsSchema = z.object({
   hurdle_rate_pct: z.number().min(0).max(100),
   cost_of_delay_months: z.number().int().min(0).max(60),
   require_economics_clear_hurdle: z.boolean(),
+  require_sustainability: z.boolean().optional(),
+  require_ethics_review: z.boolean().optional(),
 }).strict();
 
 type Json = Record<string, unknown>;
@@ -114,7 +133,12 @@ export class PmoBusinessCaseService {
       benefits_verdict: (row.pir_verdict as 'realised' | 'partially_realised' | 'not_realised' | null) ?? null,
       due_days: Number(settings.pir_due_days_after_go_live ?? 90),
     });
-    return { ...row, economics, leakage, pir };
+    const sustainability = sustainabilityEthicsVerdict(
+      (row.sustainability_metrics ?? []) as SustainabilityMetric[],
+      (row.ethics_review ?? null) as EthicsReview | null,
+      { require_sustainability: settings.require_sustainability === true,
+        require_ethics_review: settings.require_ethics_review === true });
+    return { ...row, economics, leakage, pir, sustainability };
   }
 
   /** GET /settings/pmo-business-case */
@@ -193,6 +217,11 @@ export class PmoBusinessCaseService {
     const version = parseIfMatch(ifMatch);
     if (action === 'approve') {
       const cur = await this.get(auth, id);
+      const sust = cur.sustainability as { errors: string[]; approvable: boolean };
+      if (!sust.approvable) {
+        throw problems.validation([{ path: '/sustainability_metrics', code: 'sustainability_ethics_gate',
+          message: `Sustainability/ethics gate: ${sust.errors.join(', ')}.` }]);
+      }
       const settings = (cur.settings ?? {}) as Json;
       if (settings.require_economics_clear_hurdle === true) {
         const economics = cur.economics as { options: { key: string; clears_hurdle: boolean }[] };
