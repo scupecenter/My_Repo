@@ -320,7 +320,7 @@ export class NotificationsService {
     const b = parse(z.object({
       event: z.object({
         root_event_id: z.string().trim().min(1).max(200),
-        kind: z.enum(['checkpoint', 'exception', 'highlight', 'decision', 'stage_gate', 'engagement_review']),
+        kind: z.enum(['checkpoint', 'exception', 'highlight', 'decision', 'stage_gate', 'engagement_review', 'initiation']),
         project_ref: z.string().trim().min(1).max(120),
         period: z.string().trim().min(1).max(60),
         source_ref: z.string().trim().min(1).max(300),

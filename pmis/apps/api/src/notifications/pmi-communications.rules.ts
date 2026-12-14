@@ -89,7 +89,7 @@ export interface StakeholderRef {
 }
 export interface CommunicationEvent {
   root_event_id: string;
-  kind: 'checkpoint' | 'exception' | 'highlight' | 'decision' | 'stage_gate' | 'engagement_review';
+  kind: 'checkpoint' | 'exception' | 'highlight' | 'decision' | 'stage_gate' | 'engagement_review' | 'initiation';
   project_ref: string;
   period: string;
   /** Report dedupe key / decision reference the message points at. */
@@ -176,4 +176,103 @@ export function planCommunications(
   const summary: Record<string, number> = {};
   for (const m of messages) summary[m.decision] = (summary[m.decision] ?? 0) + 1;
   return { problems, messages, summary };
+}
+
+/**
+ * Role governance (decisions 318-320) for communications/notifications:
+ * audiences are project roles — Users Admin, committee chair/members,
+ * Executive/Sponsor (several allowed, one lead accountable + deputy), PMO,
+ * PM, engineers, quality, finance, acceptance, operations, contractor.
+ * Escalation goes to the lead Sponsor (deputy when the lead is away) and
+ * the committee chair; PMO Controlling receives governance oversight, not
+ * daily delivery traffic, and never bypasses Sponsor/Board or independent
+ * acceptance; Directive PMO routing exists only when an Admin activates
+ * it. Board Executive alone owns Business Case notices, Senior User owns
+ * benefits/acceptance notices, Senior Supplier feasibility/resources/
+ * quality notices, and the PM acts inside stage tolerance.
+ */
+export const COMMUNICATION_ROLES = [
+  'users_admin', 'committee_chair', 'committee_member', 'executive_sponsor',
+  'board_executive', 'senior_user', 'senior_supplier', 'pmo', 'pm',
+  'engineer', 'quality', 'finance', 'acceptance', 'operations', 'contractor',
+] as const;
+export type CommunicationRole = (typeof COMMUNICATION_ROLES)[number];
+
+export interface RoleAudience {
+  role: CommunicationRole;
+  user_ids: string[];
+  lead_user_id?: string | null;
+  deputy_user_id?: string | null;
+  lead_available?: boolean;
+}
+
+export function roleAudienceProblems(audiences: RoleAudience[]): string[] {
+  const problems: string[] = [];
+  const byRole = new Map(audiences.map((a) => [a.role, a]));
+  for (const role of COMMUNICATION_ROLES) {
+    if (!byRole.get(role)?.user_ids.length) problems.push(`role_unassigned:${role}`);
+  }
+  if ((byRole.get('board_executive')?.user_ids.length ?? 0) > 1) {
+    problems.push('board_executive_must_be_single');
+  }
+  const sponsor = byRole.get('executive_sponsor');
+  if (sponsor?.user_ids.length) {
+    if (!sponsor.lead_user_id || !sponsor.user_ids.includes(sponsor.lead_user_id)) {
+      problems.push('sponsor_lead_required');
+    }
+    if (!sponsor.deputy_user_id || !sponsor.user_ids.includes(sponsor.deputy_user_id)
+      || sponsor.deputy_user_id === sponsor.lead_user_id) {
+      problems.push('sponsor_deputy_required');
+    }
+  }
+  return problems;
+}
+
+export type RoleNoticeKind =
+  | 'business_case' | 'benefits_acceptance' | 'feasibility_resources_quality'
+  | 'stage_delivery' | 'governance_oversight' | 'escalation' | 'general';
+
+/** Resolve the accountable recipients for one notice kind. Returns user ids
+ *  by reference only; sending stays with the centralized unit. */
+export function roleNoticeRecipients(i: {
+  kind: RoleNoticeKind;
+  audiences: RoleAudience[];
+  within_stage_tolerance?: boolean;
+  pmo_mode?: 'controlling' | 'directive';
+  directive_activated_by_admin?: boolean;
+}): { recipients: string[]; accountable_role: CommunicationRole | null; problems: string[] } {
+  const byRole = new Map(i.audiences.map((a) => [a.role, a]));
+  const ids = (r: CommunicationRole) => byRole.get(r)?.user_ids ?? [];
+  const sponsor = byRole.get('executive_sponsor');
+  const sponsorAccountable = sponsor
+    ? [sponsor.lead_available === false && sponsor.deputy_user_id
+        ? sponsor.deputy_user_id : sponsor.lead_user_id].filter((x): x is string => Boolean(x))
+    : [];
+  const problems: string[] = [];
+  switch (i.kind) {
+    case 'business_case':
+      return { recipients: ids('board_executive'), accountable_role: 'board_executive', problems };
+    case 'benefits_acceptance':
+      return { recipients: [...new Set([...ids('senior_user'), ...ids('acceptance')])],
+        accountable_role: 'senior_user', problems };
+    case 'feasibility_resources_quality':
+      return { recipients: [...new Set([...ids('senior_supplier'), ...ids('quality')])],
+        accountable_role: 'senior_supplier', problems };
+    case 'stage_delivery': {
+      if (i.within_stage_tolerance !== true) problems.push('outside_stage_tolerance_escalates');
+      const directive = i.pmo_mode === 'directive' && i.directive_activated_by_admin === true;
+      if (i.pmo_mode === 'directive' && !directive) problems.push('pmo_directive_requires_admin_activation');
+      return { recipients: directive ? [...new Set([...ids('pm'), ...ids('pmo')])] : ids('pm'),
+        accountable_role: 'pm', problems };
+    }
+    case 'governance_oversight':
+      return { recipients: [...new Set([...ids('pmo'), ...ids('committee_chair'), ...sponsorAccountable])],
+        accountable_role: 'pmo', problems };
+    case 'escalation':
+      return { recipients: [...new Set([...sponsorAccountable, ...ids('committee_chair'), ...ids('board_executive')])],
+        accountable_role: 'executive_sponsor', problems };
+    case 'general':
+      return { recipients: [...new Set(i.audiences.flatMap((a) => a.user_ids))],
+        accountable_role: null, problems };
+  }
 }
