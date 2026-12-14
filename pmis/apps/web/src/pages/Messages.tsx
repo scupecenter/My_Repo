@@ -1218,7 +1218,6 @@ export function Messages() {
   const features = useMessageFeatures();
   const chFeatures = useChannelsFeatures();
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [composing, setComposing] = useState(false);
   const [channeling, setChanneling] = useState(false);
   // UX-1: /messages?new=1&subject=... opens the new-message form with the subject filled in
   const [params, setParams] = useSearchParams();
