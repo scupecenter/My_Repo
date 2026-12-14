@@ -325,9 +325,11 @@ BEGIN
     def := pg_get_functiondef(r.oid);
     IF position('''construction_delay_recovery''' IN def) > 0 THEN
       found := true;
-    ELSIF position('''register_record_locks'', ''register_records'',' IN def) > 0 THEN
-      def := replace(def, '''register_record_locks'', ''register_records'',',
-        '''register_record_locks'', ''construction_delay_recovery'', ''construction_claims'', ''construction_eot_notices'', ''construction_hse_events'', ''construction_final_accounts'', ''register_records'',');
+    ELSIF position('''baseline_entries'', ''baseline_versions'',' IN def) > 0 THEN
+      -- The register anchor is no longer adjacent in the accumulated function;
+      -- insert before the baseline rows, the anchor 9643/9646 use.
+      def := replace(def, '''baseline_entries'', ''baseline_versions'',',
+        '''construction_delay_recovery'', ''construction_claims'', ''construction_eot_notices'', ''construction_hse_events'', ''construction_final_accounts'', ''baseline_entries'', ''baseline_versions'',');
       EXECUTE def;
       found := true;
     END IF;

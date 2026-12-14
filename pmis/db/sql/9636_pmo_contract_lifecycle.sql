@@ -359,11 +359,11 @@ BEGIN
     def := pg_get_functiondef(r.oid);
     IF position('''pmo_contracts''' IN def) > 0 THEN
       found := true;
-    ELSIF position('''register_record_locks'', ''register_records'',' IN def) > 0
-      AND position('''import_batch_rows''];' IN def) > 0 THEN
-      def := replace(def, '''register_record_locks'', ''register_records'',',
-        '''register_record_locks'', ''pmo_contracts'', ''register_records'',');
-      def := replace(def, '''import_batch_rows''];', '''import_batch_rows'', ''pmo_contract_amendments'', ''pmo_contract_events''];');
+    ELSIF position('''baseline_entries'', ''baseline_versions'',' IN def) > 0 THEN
+      -- The register/import anchors are no longer adjacent in the accumulated
+      -- function; insert before the baseline rows, the anchor 9643/9646 use.
+      def := replace(def, '''baseline_entries'', ''baseline_versions'',',
+        '''pmo_contract_amendments'', ''pmo_contract_events'', ''pmo_contracts'', ''baseline_entries'', ''baseline_versions'',');
       EXECUTE def;
       found := true;
     END IF;
