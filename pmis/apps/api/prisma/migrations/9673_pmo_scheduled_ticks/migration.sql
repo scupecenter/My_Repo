@@ -77,10 +77,15 @@ CREATE TABLE IF NOT EXISTS public.pmo_ticks (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
--- The ONE scheduler registry (job_registry) registers the pmo_ticks loop once, in the engine
--- carrier (#4026, migration 9920, is_active=false); this carrier keeps only the per-tick
--- config/journal below and does not register the loop again (P0-5, no duplicate registration).
--- Every tick here is OFF when seeded, so nothing runs before an admin switches both on.
+-- The ONE scheduler registry (job_registry) registers the pmo_ticks loop once, here, OFF
+-- (is_active=false): a missing registry row means ON in job_enabled(), so without this row the
+-- loop would run before an admin switches it on, and the canonical code list in job-gate.ts
+-- would have no seed. ON CONFLICT DO NOTHING keeps a later carrier's row (the engine carrier
+-- planned the same registration) from duplicating it. Every tick below is also OFF when
+-- seeded, so nothing runs before an admin switches both on.
+INSERT INTO job_registry (code, label_en, label_ar, cadence, is_active) VALUES
+  ('pmo_ticks', 'PMO scheduled ticks', 'تكتات مكتب إدارة المشاريع المجدولة', 'daily', false)
+ON CONFLICT (code) DO NOTHING;
 INSERT INTO public.pmo_ticks (code, name_en, name_ar) VALUES
   ('risk_snapshot', 'Risk snapshot', 'لقطة المخاطر'),
   ('contract_expiry', 'Contract expiry', 'انتهاء العقود'),

@@ -13,7 +13,8 @@
 -- exist. Every step is guarded and idempotent: where an owning carrier is
 -- still absent (allocations, risk snapshots), its binding stays pending and
 -- the guarded seams in 9673 keep answering instead of failing.
--- RESET. None: constraints, indexes and one trigger only.
+-- RESET. The DELETE tables of 9670/9671/9673 take their place in data_reset_core's
+-- delete order here (see the block below); no table of its own.
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -55,6 +56,38 @@ BEGIN
   END IF;
   IF to_regclass('public.pmo_risk_exposure_snapshots') IS NOT NULL THEN
     EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS pmo_risk_exposure_snapshots_day ON public.pmo_risk_exposure_snapshots (snapshot_date, scope, COALESCE(site_id, ''00000000-0000-0000-0000-000000000000''::uuid), COALESCE(portfolio_id, ''00000000-0000-0000-0000-000000000000''::uuid))';
+  END IF;
+END $$;
+
+-- Data reset delete order (the 9644 pattern): the DELETE tables 9670/9671/9673 put in
+-- data_reset_plan also take their place in data_reset_core's order, before the baseline rows
+-- (children first), or a real reset refuses with tables without a place in the delete order.
+-- The three 9673 tables also get the DELETE grant the reset owner needs (9673 granted only
+-- SELECT, UPDATE). Idempotent: a table already in the order is left alone.
+DO $$
+DECLARE def text; add text := ''; t text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  FOREACH t IN ARRAY ARRAY['pmo_gate_decision_deliveries', 'pmo_gate_execution_queue',
+                           'pmo_demand_project_queue', 'pmo_demand_projects',
+                           'pmo_settlements', 'pmo_gate_due_dates', 'pmo_portfolio_reviews'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL AND position('''' || t || '''' IN def) = 0 THEN
+      add := add || '''' || t || ''', ';
+    END IF;
+  END LOOP;
+  IF add <> '' THEN
+    IF position('''baseline_entries'', ''baseline_versions'',' IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_core: the delete order anchor was not found';
+    END IF;
+    EXECUTE replace(def, '''baseline_entries'', ''baseline_versions'',',
+      add || '''baseline_entries'', ''baseline_versions'',');
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    FOREACH t IN ARRAY ARRAY['pmo_settlements', 'pmo_gate_due_dates', 'pmo_portfolio_reviews'] LOOP
+      IF to_regclass('public.' || t) IS NOT NULL THEN
+        EXECUTE format('GRANT SELECT, DELETE ON public.%I TO pmis_reset_owner', t);
+      END IF;
+    END LOOP;
   END IF;
 END $$;
 

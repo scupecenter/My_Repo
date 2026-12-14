@@ -3,8 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
-import { team, type Team } from "./reg-helpers";
-import { plainAdmin } from "./wf-helpers";
+import { actor, makeSite, plainAdmin, type Actor, type Site } from "./wf-helpers";
 
 /**
  * PMO path and automation (contract 0.15.9670, migrations 9670-9678): acceptance case A (exactly one
@@ -45,6 +44,14 @@ const codesOf = (body: { errors?: { code: string; path?: string }[] }): string[]
   (body.errors ?? []).map((e) => `${e.path}:${e.code}`).sort();
 
 const REASON = "pmo path test";
+/** One entry holder and a site in an existing region: this file needs no register matrix team. */
+interface Team { entry: Actor; site: Site }
+const team = async (): Promise<Team> => {
+  const entry = await actor(app, db, { level: "entry", grants: [["grid_power", "view"], ["grid_power", "create"], ["grid_power", "edit"]], regions: [5], modules: null });
+  const site = await makeSite(db, 5, { prefix: "REG" });
+  return { entry, site };
+};
+
 const today = new Date().toISOString().slice(0, 10);
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
@@ -83,7 +90,7 @@ const mkDecision = async (o: {
 describe("pmo path and automation (contract 0.15.9670)", () => {
   it("acceptance case A: one project per demand, queued without the projects table and drained with the stub", async () => {
     const admin = await plainAdmin(app, db);
-    const a: Team = await team(app, db, "pmo-j2-a", "grid_power", 7);
+    const a: Team = await team();
 
     // the intake capacity pre-check and the dedup pre-check, before anything is accepted
     const cap = await admin.api.call("get", `/pmo/intake-capacity?site_id=${a.site.id}&amount=10000`);
@@ -190,7 +197,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
 
   it("acceptance case A continued: an accept creates exactly one project when the table exists", async () => {
     const admin = await plainAdmin(app, db);
-    const a: Team = await team(app, db, "pmo-j2-b", "grid_power", 8);
+    const a: Team = await team();
     const d2 = await mkDemand({
       code: "J2-D2",
       title: "J2 demand two",
@@ -212,7 +219,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
 
   it("acceptance case B: a gate decision reaches its owner, dedupes, and a kill is recorded not executed", async () => {
     const admin = await plainAdmin(app, db);
-    const a: Team = await team(app, db, "pmo-j2-c", "grid_power", 9);
+    const a: Team = await team();
 
     const go = await mkDecision({ gate: "plan", subjectId: a.site.id, decision: "go", decidedBy: admin.user.id, evidence: '{"reviewed": true}' });
     const goRead = await admin.api.call("get", `/pmo/gate-decisions/${go}`);
@@ -266,7 +273,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
 
   it("registers PMO automation flows, enables one, and emits each event exactly once", async () => {
     const admin = await plainAdmin(app, db);
-    const a: Team = await team(app, db, "pmo-j2-d", "grid_power", 7);
+    const a: Team = await team();
     const d2 = await mkDemand({
       code: "J2-D3",
       title: "J2 demand three",
@@ -330,7 +337,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
 
   it("runs the ticks dormant, settles an allocation through the settlement link, and reconciles", async () => {
     const admin = await plainAdmin(app, db);
-    const a: Team = await team(app, db, "pmo-j2-e", "grid_power", 8);
+    const a: Team = await team();
 
     const ticks = await admin.api.call("get", "/pmo/ticks");
     expect(ticks.status).toBe(200);
@@ -515,7 +522,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
 
   it("routes by PMO type, seats a named board, and measures maturity from observed state", async () => {
     const admin = await plainAdmin(app, db);
-    const a: Team = await team(app, db, "pmo-j2-f", "grid_power", 9);
+    const a: Team = await team();
     const d2 = await mkDemand({
       code: "J2-D4",
       title: "J2 demand four",
@@ -595,7 +602,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
 
   it("lists the PMO approval areas, checks funding quorum, and writes the pmo.path settings with metrics", async () => {
     const admin = await plainAdmin(app, db);
-    const a: Team = await team(app, db, "pmo-j2-g", "grid_power", 7);
+    const a: Team = await team();
     const d2 = await mkDemand({
       code: "J2-D5",
       title: "J2 demand five",

@@ -32,6 +32,14 @@ VALUES ('pmo.path',
   now())
 ON CONFLICT (key) DO NOTHING;
 
+-- The central settings registry (9639) declares pmo.path once, with the complete seed default
+-- above, so the completeness check stays empty and an admin sees the key in one place (the
+-- 9658/9687 pattern). Global scope only: every reader reads the settings table.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('pmo.path', 'pmo', 'object', '{"version": 1, "demand": {"intake_max_open_per_site": 5, "auto_create": true, "dedup_window_days": 90}, "gates": {"notify_on_decision": true, "due_default_days": 14, "late_threshold_days": 7, "kill_requires_manual_execution": true}, "automation": {"enabled": false}, "ticks": {"contract": {"notice_days": 30, "auto_terminate_expired": false}, "portfolio_review": {"cadence_days": 90, "notice_days": 14, "escalation_days": 7, "notify_board": true, "include_benefits": true, "include_gates": true, "include_finance": true, "include_demands": true}}, "governance": {"board_seat_default": "member"}, "approvals": {"pmo_areas_enabled": true}}'::jsonb, 'admin_save_pmo_path_settings', '/settings/data/pmo-path', 'PMO path settings (migration 9677): demand intake, gate delivery, automation, tick parameters, governance and approvals. Automation is OFF by default.', 'settings registry PMO path key (9677): key seeded by this carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["version","demand","gates","automation","ticks","governance","approvals"]}'::jsonb, '{"control":"json","section":"data/pmo-path","label_en":"PMO path settings","label_ar":"إعدادات مسار مكتب إدارة المشاريع","order":102}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/data/pmo-path","en":"PMO path settings screen","ar":"شاشة إعدادات مسار مكتب إدارة المشاريع"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
 -- Reads one dotted path out of the pmo.path document (pmo_path_setting('gates.late_threshold_days')
 -- returns 7). NULL when the document or the path is missing — every caller supplies its default.
 CREATE OR REPLACE FUNCTION public.pmo_path_setting(p_path text) RETURNS jsonb
