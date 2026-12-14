@@ -1614,6 +1614,18 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/odata/:x/$count'],
   ['get', '/settings/due-date-escalation'],
   ['put', '/settings/due-date-escalation'],
+  // PMO-02 (migration 9612): demand intake and scoring, funding scenarios.
+  ['get', '/pmo-demands'],
+  ['get', '/pmo-demands/:x'],
+  ['get', '/pmo-funding-scenarios'],
+  ['get', '/pmo-funding-scenarios/:x'],
+  ['get', '/settings/pmo-demand'],
+  ['post', '/pmo-demands'],
+  ['post', '/pmo-demands/:x/decide'],
+  ['post', '/pmo-demands/:x/score'],
+  ['post', '/pmo-demands/:x/withdraw'],
+  ['post', '/pmo-funding-scenarios'],
+  ['put', '/settings/pmo-demand'],
   // PMO-03 (migration 9795): stage gates, decision rights and maturity.
   ['get', '/pmo/stage-gates/decision-rights'],
   ['get', '/pmo/stage-gates/decisions'],

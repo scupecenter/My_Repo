@@ -110,12 +110,6 @@ DO $$ BEGIN
   END IF;
 END $$;
 
-INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('pmo_demand_registry_isolation_applied', 'workflow', NULL,
-  jsonb_build_object('keys', jsonb_build_array('pmo.demand','pmo.settings','pmo.telecom_metrics'),
-    'isolation', 'project_isolation policy refreshed for site-bound tables'),
-  'Settings registry completeness and project isolation for PMO demand (migration 9887).');
-
 -- Data reset classification (9900): register rows are project data
 -- (DELETE, part 'sites'); the reset owner may delete them.
 DO $$
@@ -139,20 +133,25 @@ END $$;
 -- Data reset delete order: a DELETE classification alone is not enough, the
 -- tables must also take their place in data_reset_core's order (children
 -- first, before the baseline rows), or the reset refuses them outright.
+-- Only the seven-argument data_reset_core carries the delete order list.
+-- The five-argument overload is a delegating wrapper with no list, so it
+-- must never be patched (or scanned for the anchor): target the exact
+-- signature, as 9643-9646 do.
 DO $$
-DECLARE r record; def text; t text;
+DECLARE def text; t text; missing text := '';
   marker text := '''baseline_entries'', ''baseline_versions'',';
 BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
   FOREACH t IN ARRAY ARRAY['pmo_gate_assurance', 'pmo_decision_register'] LOOP
-    FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
-      def := pg_get_functiondef(r.oid);
-      IF position('''' || t || '''' IN def) = 0 THEN
-        IF position(marker IN def) = 0 THEN
-          RAISE EXCEPTION 'data_reset_core: the delete order anchor was not found'; END IF;
-        EXECUTE replace(def, marker, '''' || t || ''', ' || marker);
-      END IF;
-    END LOOP;
+    IF position('''' || t || '''' IN def) = 0 THEN
+      missing := missing || '''' || t || ''', ';
+    END IF;
   END LOOP;
+  IF missing <> '' THEN
+    IF position(marker IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_core: the delete order anchor was not found'; END IF;
+    EXECUTE replace(def, marker, missing || marker);
+  END IF;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
