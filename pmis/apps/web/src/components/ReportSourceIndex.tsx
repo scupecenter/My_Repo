@@ -30,7 +30,7 @@ export function isStale(source: SourceStat, staleDays: number): boolean {
 }
 
 /** C1-14 (migration 10321): one source card of the index — row count, last update (+ stale tag), quality status. */
-export function SourceCard({ source, staleDays }: { source: SourceStat; staleDays: number }) {
+function SourceCard({ source, staleDays }: { source: SourceStat; staleDays: number }) {
   const toast = useToast();
   const refresh = useRefreshSource();
   const stale = source.stale || isStale(source, staleDays);
@@ -57,7 +57,7 @@ export function SourceCard({ source, staleDays }: { source: SourceStat; staleDay
 }
 
 /** The certified badge + the certified-only filter state for the library. */
-export function CertifiedBadge({ reportKey }: { reportKey: string }) {
+function CertifiedBadge({ reportKey }: { reportKey: string }) {
   const { data } = useCertification(reportKey);
   if (!data || !data.certified) return null;
   return (
@@ -177,7 +177,7 @@ const GOV_LABELS = {
  * draft), the quality monitor over source history, and the full governance
  * settings. Certification itself stays the panel above.
  */
-export function ReportGovernancePanel({ reportKey, definition, lang = 'en' }: {
+function ReportGovernancePanel({ reportKey, definition, lang = 'en' }: {
   reportKey: string; definition: Record<string, unknown>; lang?: 'en' | 'ar';
 }) {
   const L = GOV_LABELS[lang];

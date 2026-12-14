@@ -11,7 +11,7 @@ export interface SourceStat {
   quality_measured_at: string | null;
 }
 
-export interface SourceIndexSettings {
+interface SourceIndexSettings {
   show_row_count: boolean;
   show_last_updated: boolean;
   show_quality: boolean;
@@ -110,7 +110,7 @@ export interface GovernanceSettings {
   quality_monitor_enabled: boolean; quality_history_days: number; quality_flap_changes: number;
   quality_stale_warning_days: number; version: number; can_edit: boolean;
 }
-export interface ReportVersion {
+interface ReportVersion {
   id: string; report_key: string; version: number; definition: Record<string, unknown>;
   definition_hash: string; status: 'draft' | 'in_review' | 'approved' | 'rejected' | 'superseded';
   author_id: string | null; note: string | null; decided_by: string | null; decided_at: string | null;
@@ -149,7 +149,7 @@ export const useDecideReportVersion = (reportKey: string) =>
 export const useRollbackReportVersion = (reportKey: string) =>
   versionMutation(reportKey, (body: { version: number; reason: string }) =>
     api.post<ReportVersion>(`/reports/source-index/versions/${reportKey}/rollback`, { body }));
-export interface QualityMonitorSource {
+interface QualityMonitorSource {
   source_key: string; register_key: string; current_status: 'ok' | 'warning' | 'critical';
   measurements: number; changes: number;
   summary: { current: string | null; changes: number; flapping: boolean; critical_since: string | null; alerts: string[] };
