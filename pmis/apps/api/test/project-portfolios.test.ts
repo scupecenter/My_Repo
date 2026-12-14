@@ -36,8 +36,14 @@ describe('portfolios unify projects (P-03)', () => {
     viewer = await actor(app, db, { regions: [1], grants: [['portfolio', 'view']] });
     reader = await actor(app, db, { grants: [['dashboard', 'view']] });
     await buildFixture(db, admin.user.id, viewer.user.id);
-    // The fixture sites join the one seeded project; B1 and B2 join a second project, so the site-weighted mean can be checked.
-    await db.query(`UPDATE sites SET project_id = (SELECT id FROM projects WHERE code = 'PMIS')`);
+    // The one seeded project is 'program' (migration 2640), not PMIS: PMIS is
+    // created here explicitly, so the fixture never assumes a seed that does
+    // not exist (assuming it silently left every site project-less).
+    const pmisIns = await db.query(`INSERT INTO projects (code, name_en, name_ar) VALUES ('PMIS', 'PMIS', 'PMIS') ON CONFLICT (code) DO UPDATE SET code = EXCLUDED.code RETURNING id`);
+    const pmisId = pmisIns.rows[0].id as string;
+    expect(pmisId).toBeTruthy();
+    // The fixture sites join PMIS; B1 and B2 join a second project, so the site-weighted mean can be checked.
+    await db.query(`UPDATE sites SET project_id = $1`, [pmisId]);
     const ins = await db.query(`INSERT INTO projects (code, name_en, name_ar) VALUES ('SECOND', 'Second', 'الثاني') RETURNING id`);
     secondId = ins.rows[0].id as string;
     await db.query(`UPDATE sites SET project_id = $1 WHERE site_code IN ('B1', 'B2')`, [secondId]);
@@ -114,6 +120,11 @@ describe('portfolios unify projects (P-03)', () => {
     // Region 1 only: T1..T4 and T6 (T5 cancelled), never the region-5 sites.
     expect(all!.sites).toBe(5);
     expect(all!.projects.map((p) => p.project?.code).sort()).toEqual(['PMIS']);
+    // PMIS is visible to the authorised caller above and hidden from a caller
+    // without the portfolio.view grant (403, no PMIS figures leak).
+    const denied = await reader.api.call('get', '/project-portfolios/rollup');
+    expect(denied.status).toBe(403);
+    expect(JSON.stringify(denied.body)).not.toContain('PMIS');
   });
 
   it('moves a project between portfolios, and taking it out leaves it under unassigned', async () => {
