@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useSession } from '@/api/hooks';
-import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
+import { useHandoverOpenCounts, useCancelSnagRecord, useReinspect, useRaiseNcr, useCloseCapa, useCreateRecord, useNewVersion, useRecordClaim, useRecordHistory, useRecordOp, useRecordTriage, useRecordTransfer, useRegisterRecord, useRegisterRecords, useUpdateRecord, useContractorCompanies, type RecordOp, type TriageOp } from '@/api/registers';
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
@@ -157,7 +157,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const declaredLinks = useRegisterLinks(key).data;
   const session = useSession().data;
   const matrix = useMatrix().data;
-  const create = useCreateRecord(key), update = useUpdateRecord(key), op = useRecordOp(key), cancelSnag = useCancelSnagRecord(), claim = useRecordClaim(key), newVersion = useNewVersion(key), transfer = useRecordTransfer(key), triageOp = useRecordTriage(key);
+  const create = useCreateRecord(key), update = useUpdateRecord(key), op = useRecordOp(key), cancelSnag = useCancelSnagRecord(), reinspect = useReinspect(), raiseNcr = useRaiseNcr(), closeCapa = useCloseCapa(), claim = useRecordClaim(key), newVersion = useNewVersion(key), transfer = useRecordTransfer(key), triageOp = useRecordTriage(key);
   const hist = useRecordHistory(key, record?.id ?? null);
   const comments = useRegisterComments(key, record?.id ?? '', !!record?.region_id);
   const addComment = useAddRegisterComment(key, record?.id ?? '');
@@ -350,7 +350,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
     } else if (dirty) update.mutate({ record, patch: { data: patchData(def, record.data, typed(data)), ...(party !== (record.external_party?.id ?? '') ? { external_party_id: party || null } : {}) } }, { onSuccess: (r) => { setDirty(false); run('submit', r); }, onError: fail });
     else run('submit', record);
   };
-  const busy = create.isPending || update.isPending || op.isPending || cancelSnag.isPending || claim.isPending || newVersion.isPending || transfer.isPending || triageOp.isPending;
+  const busy = create.isPending || update.isPending || op.isPending || cancelSnag.isPending || reinspect.isPending || raiseNcr.isPending || closeCapa.isPending || claim.isPending || newVersion.isPending || transfer.isPending || triageOp.isPending;
   const triageState = record?.triage?.state;
   const triageWaiting = triageState === 'pending' || triageState === 'deferred';
   const triageRun = (o: TriageOp, note?: string, duplicateOf?: string) => {
@@ -601,6 +601,9 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           {record && act('new_version') && <button className="btn" data-testid="reg-new-version" disabled={busy} onClick={() => newVersion.mutate(record, { onSuccess: (r) => { toast(t('registers.version_created')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.new_version')}</button>}
           {record && act('transfer') && <button className="btn" data-testid="reg-transfer" disabled={busy} onClick={() => transfer.mutate({ record }, { onSuccess: () => toast(t('registers.transferred')), onError: fail })}><ArrowRightLeft size={16} />{t('registers.transfer')}</button>}
           {record && act('void') && <button className="btn" data-testid="reg-void" disabled={busy} onClick={() => setVoiding(true)}><Ban size={16} />{t('registers.void')}</button>}
+          {record && act('reinspect') && <button className="btn" data-testid="reg-reinspect" disabled={busy} onClick={() => reinspect.mutate(record, { onSuccess: (r) => { toast(t('registers.reinspect_done')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.reinspect')}</button>}
+          {record && act('raise_ncr') && <button className="btn" data-testid="reg-raise-ncr" disabled={busy} onClick={() => raiseNcr.mutate(record, { onSuccess: (r) => { toast(t('registers.raise_ncr_done')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.raise_ncr')}</button>}
+          {record && act('close_capa') && <button className="btn" data-testid="reg-close-capa" disabled={busy} onClick={() => closeCapa.mutate(record, { onSuccess: () => toast(t('registers.close_capa_done')), onError: fail })}><FilePlus2 size={16} />{t('registers.close_capa')}</button>}
           {record && act('cancel_snag') && <button className="btn btn-danger" data-testid="reg-cancel-snag" disabled={busy} onClick={() => setCancelling(true)}><Ban size={16} />{t('registers.cancel_snag')}</button>}
           {record && canClaim && <button className="btn" data-testid="reg-claim" disabled={busy} onClick={() => claim.mutate({ record, op: 'claim' }, { onError: fail })}><HandMetal size={16} />{t('drawer.claim')}</button>}
           {record && mine && <button className="btn" data-testid="reg-release" disabled={busy} onClick={() => claim.mutate({ record, op: 'release' }, { onError: fail })}><UserMinus size={16} />{t('drawer.release')}</button>}
