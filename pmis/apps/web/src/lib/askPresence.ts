@@ -18,10 +18,10 @@ export interface AskPresencePrefs {
   excludedSurfaces: string[];
 }
 export const ASK_SURFACES = ['connect', 'reports', 'records', 'tables', 'centres'] as const;
-export const ASK_PANEL_MIN = 360;
-export const ASK_PANEL_MAX = 560;
+const ASK_PANEL_MIN = 360;
+const ASK_PANEL_MAX = 560;
 const KEY = 'sham.askPresence';
-export const DEFAULT_ASK_PRESENCE: AskPresencePrefs = {
+const DEFAULT_ASK_PRESENCE: AskPresencePrefs = {
   show: 'full', panelSide: 'end', panelWidth: 460, mobileEntry: 'fab', excludedSurfaces: [],
 };
 export function clampPanelWidth(w: number): number {
