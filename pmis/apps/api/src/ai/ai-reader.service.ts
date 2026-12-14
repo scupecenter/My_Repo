@@ -3,6 +3,13 @@ import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
+import { parse } from "../common/zod";
+import {
+  buildCitation, buildQueryPlan, driftReport, incidentResponse, normalizePlatform, planOrchestration,
+  platformGate, platformStatus, semanticRefusal, validatePlatform,
+  type AiIncidentKind, type AiNumberCitation, type AiPlatformSettings, type AiQueryPlan,
+} from "./ai-platform";
+import { aiCostMeter, aiPlatformCallerContext } from "./ai-platform-context";
 
 /**
  * AI record reader (BUILD-AI-01 lane B, contract 0.15.9586, citations spec docs/spec/ai-answer-citations.md).
@@ -51,17 +58,23 @@ export interface AiRecordList {
   total: number;
   next_cursor: number | null;
   max_records: number;
+  citation: AiNumberCitation;
+  query_plan: AiQueryPlan;
 }
 
 export interface AiRecordOpenResult {
   records: AiRecordView[];
   max_records: number;
+  citation: AiNumberCitation;
+  query_plan: AiQueryPlan;
 }
 
 export interface AiRecordAggregate {
   kind: AiRecordKind;
   total: number;
   max_records: number;
+  citation: AiNumberCitation;
+  query_plan: AiQueryPlan;
 }
 
 interface GateRow {
@@ -90,6 +103,79 @@ export class AiReaderService {
     const g = rows[0];
     if (!g || g.access === "off") throw problems.forbidden("action_forbidden", "AI access is off.");
     if (!g.scoped) throw problems.forbidden("action_forbidden", "No AI read scope for this kind of data.");
+    // AI platform gate (AI-01/SYS-12): hierarchy + multi-level kill switch + tool contract, off by default.
+    const platform = await this.platformSettings();
+    const ctx = platform.enabled ? await aiPlatformCallerContext(this.db) : {};
+    const gate = platformGate(platform, { ...ctx, capability: "reader", tool: "ai.records.read", spent_today: aiCostMeter.spentToday() });
+    if (!gate.allowed) throw problems.forbidden("action_forbidden", gate.reason ?? "AI platform gate refused the read.");
+  }
+
+  /** The AI platform settings in force (ai.reader.platform, 9587), read on every call; off by default. */
+  async platformSettings(): Promise<AiPlatformSettings> {
+    const rows = await this.db.tx.$queryRaw<{ r: { platform?: unknown } | null }[]>(Prisma.sql`SELECT ai_reader_cfg() AS r`);
+    return normalizePlatform(rows[0]?.r?.platform);
+  }
+
+  /** Platform state for Settings > AI (admin door in the database): settings, tools, metrics, OWASP map. */
+  async platformState(): Promise<Record<string, unknown>> {
+    const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT ai_reader_state() AS r`);
+    const state = rows[0]!.r;
+    const p = normalizePlatform(state.platform);
+    return { ...state, status: { ...platformStatus(p), cost: aiCostMeter.snapshot(p, p.limits.max_cost_per_day) } };
+  }
+
+  /** Save platform settings through the audited door (admin, reason, If-Match version). */
+  async setPlatform(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      platform: z.record(z.string(), z.unknown()),
+      reason: z.string().trim().min(3).max(1000),
+      version: z.number().int().min(0).optional(),
+    }).strict(), raw);
+    const platform = normalizePlatform(b.platform);
+    const errs = validatePlatform(platform);
+    if (errs.length) throw problems.validation(errs.map((m) => ({ path: "/platform", code: "invalid", message: m })));
+    const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT admin_set_ai_platform(${JSON.stringify(platform)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS r`);
+    const state = rows[0]!.r;
+    return { ...state, status: platformStatus(normalizePlatform(state.platform)) };
+  }
+
+  /**
+   * Platform simulation (admin): the gate, orchestrator plan, semantic check, drift and incident
+   * response a request would get, without calling a model or touching data.
+   */
+  async platformSimulate(raw: unknown): Promise<Record<string, unknown>> {
+    await this.platformState();
+    const b = parse(z.object({
+      capability: z.string().max(60).optional(), tool: z.string().max(80).optional(),
+      text: z.string().max(4000).optional(), provider_kind: z.enum(["local", "external"]).optional(),
+      region: z.string().max(60).optional(), metric: z.string().max(80).optional(),
+      tenant: z.string().max(120).optional(), project: z.string().max(120).optional(),
+      user: z.string().max(120).optional(), roles: z.array(z.string().max(120)).max(50).optional(),
+      steps: z.array(z.object({ tool: z.string().min(1).max(80), records: z.number().int().min(0).optional(),
+        depends_on: z.array(z.number().int().min(0)).max(20).optional(),
+        origin: z.enum(["user", "system", "retrieved", "tool_output"]).optional() }).strict()).max(50).optional(),
+      baseline: z.object({ pass_rate: z.number().min(0).max(1), citation_rate: z.number().min(0).max(1),
+        latency_p95_ms: z.number().min(0), cost_per_request: z.number().min(0) }).strict().optional(),
+      current: z.object({ pass_rate: z.number().min(0).max(1), citation_rate: z.number().min(0).max(1),
+        latency_p95_ms: z.number().min(0), cost_per_request: z.number().min(0) }).strict().optional(),
+      incident: z.enum(["restricted_leak", "wrong_number_published", "unauthorized_change", "prompt_injection", "cost_runaway", "provider_outage"]).optional(),
+    }).strict(), raw);
+    const p = await this.platformSettings();
+    // Default: the real caller context; an admin may name another scope to preview it.
+    const caller = await aiPlatformCallerContext(this.db);
+    const ctx = { tenant: b.tenant ?? caller.tenant, project: b.project ?? caller.project,
+      user: b.user ?? caller.user, roles: b.roles ?? caller.roles };
+    return {
+      context: ctx,
+      cost: aiCostMeter.snapshot(p, p.limits.max_cost_per_day),
+      gate: platformGate(p, { ...ctx, capability: b.capability ?? "ask", tool: b.tool, text: b.text, provider_kind: b.provider_kind, region: b.region, spent_today: aiCostMeter.spentToday() }),
+      plan: b.steps ? planOrchestration(p, b.steps, { ...ctx, capability: b.capability ?? "ask" }) : null,
+      semantic_refusal: b.metric ? semanticRefusal(p, b.metric) : null,
+      drift: b.baseline && b.current ? driftReport(p, b.baseline, b.current) : null,
+      incident: b.incident ? incidentResponse(p, b.incident as AiIncidentKind) : null,
+      status: platformStatus(p),
+    };
   }
 
   /** The field codes the AI side omits (privacy.masked_fields, scope ai or both; migration 1843). */
@@ -139,7 +225,13 @@ export class AiReaderService {
       : kind === "company" ? await this.listCompanies(pat, take, skip)
       : await this.listWarehouseItems(pat, take, skip);
     const next = skip + items.length < total ? skip + items.length : null;
-    return { kind, items, total, next_cursor: next, max_records: cap };
+    const platform = await this.platformSettings();
+    const filters = { kind, q: q ?? null, cursor: skip, limit: take };
+    return {
+      kind, items, total, next_cursor: next, max_records: cap,
+      citation: buildCitation({ metric: "ai.record_list_total", value: total, filters, record_count: total, drilldown: "/ai/records/list" }),
+      query_plan: buildQueryPlan(platform, { intent: `list ${kind}`, metric: "ai.record_list_total", entities: [kind], filters, limit: take, estimated_rows: total }),
+    };
   }
 
   /** Opens several records at once (at most the cap): hidden or missing ids are silently omitted, never revealed. */
@@ -154,7 +246,13 @@ export class AiReaderService {
       const view = await this.tryReadRecord(it.kind, it.id);
       if (view) records.push(view);
     }
-    return { records, max_records: cap };
+    const platform = await this.platformSettings();
+    const filters = { requested: items.length };
+    return {
+      records, max_records: cap,
+      citation: buildCitation({ metric: "ai.record_open_count", value: records.length, filters, record_count: records.length, drilldown: "/ai/records/open" }),
+      query_plan: buildQueryPlan(platform, { intent: "open records", metric: "ai.record_open_count", entities: [...new Set(items.map((it) => it.kind))], filters, limit: cap, estimated_rows: items.length }),
+    };
   }
 
   /** The records one free-form ask may read: the anchor records, or a word search across the kinds - at most the cap in all. */
@@ -222,7 +320,13 @@ export class AiReaderService {
       : kind === "document" ? await this.countDocuments(pat)
       : kind === "company" ? await this.countCompanies(pat)
       : await this.countWarehouseItems(pat);
-    return { kind, total, max_records: cap };
+    const platform = await this.platformSettings();
+    const filters = { kind, q: q ?? null };
+    return {
+      kind, total, max_records: cap,
+      citation: buildCitation({ metric: "ai.record_count", value: total, filters, record_count: total, drilldown: "/ai/records/aggregate" }),
+      query_plan: buildQueryPlan(platform, { intent: `count ${kind}`, metric: "ai.record_count", entities: [kind], filters, limit: cap, estimated_rows: total }),
+    };
   }
 
   /** Fixed columns become fields only while their code is not masked; a masked code never appears. */

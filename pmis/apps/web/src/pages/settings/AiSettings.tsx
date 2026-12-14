@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiState, useSetAiConfig, useSetAiKey } from '@/api/ai';
+import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey } from '@/api/ai';
 import type { AiConfig, AiProviderKind } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { AiWriteSettings } from './AiWriteSettings';
 
 const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory'] as const;
 const trimCfg = (c: AiConfig): AiConfig => ({
@@ -27,11 +28,20 @@ const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.
  * per-feature switches; daily limits; the per-use audit. A System Admin or an all-regions delegate of `ai` edit saves
  * with a reason and a step-up (audited). Switching the mode back to off is the instant kill switch.
  */
+
+type PlatObj = Record<string, unknown>;
+const asPlatObj = (v: unknown): PlatObj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as PlatObj) : {});
+const platAt = (o: PlatObj, path: string[]): unknown => path.reduce<unknown>((acc, k) => asPlatObj(acc)[k], o);
+
 export function AiSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey();
   const calls = useAiCalls(!!q.data?.can_edit);
+  const platformQ = useAiPlatform(!!q.data?.can_edit), setPlatform = useSetAiPlatform(), simulatePlatform = useAiPlatformSimulate();
+  const [platformText, setPlatformText] = useState<string | null>(null);
+  const [platformDraft, setPlatformDraft] = useState<PlatObj | null>(null);
+  const [platformOpen, setPlatformOpen] = useState(false);
   const [draft, setDraft] = useState<AiConfig | null>(null);
   const [keyProvider, setKeyProvider] = useState<AiProviderKind>('external');
   const [key, setKeyText] = useState('');
@@ -54,6 +64,28 @@ export function AiSettings() {
   const ok = okProvider('local') && okProvider('external') && cfg.per_user_daily >= 1 && cfg.per_user_daily <= 1000 && cfg.global_daily >= 1 && cfg.global_daily <= 100000 && cfg.retention_days >= 7 && cfg.retention_days <= 3650;
   const setC = (p: Partial<AiConfig>) => setDraft({ ...cfg, ...p });
   const setP = (kind: AiProviderKind, p: Partial<AiConfig['providers']['local']>) => setDraft({ ...cfg, providers: { ...cfg.providers, [kind]: { ...cfg.providers[kind], ...p } } });
+  const plat: PlatObj = platformDraft ?? asPlatObj(platformQ.data?.platform);
+  const setPlat = (path: string[], value: unknown) => {
+    const next = JSON.parse(JSON.stringify(plat)) as PlatObj;
+    let cur: PlatObj = next;
+    for (const k of path.slice(0, -1)) { cur[k] = { ...asPlatObj(cur[k]) }; cur = cur[k] as PlatObj; }
+    cur[path[path.length - 1]!] = value;
+    setPlatformDraft(next); setPlatformText(null);
+  };
+  const platCheck = (labelKey: string, path: string[], testid: string) => (
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" data-testid={testid} checked={platAt(plat, path) === true}
+        onChange={(e) => setPlat(path, e.target.checked)} />{t(labelKey)}
+    </label>
+  );
+  const platNum = (labelKey: string, path: string[], testid: string, step = '1') => (
+    <label className="space-y-1 text-sm"><span>{t(labelKey)}</span>
+      <input className="input" dir="ltr" type="number" min={0} step={step} data-testid={testid}
+        value={typeof platAt(plat, path) === 'number' ? (platAt(plat, path) as number) : 0}
+        onChange={(e) => setPlat(path, Number(e.target.value))} />
+    </label>
+  );
+  const platCost = asPlatObj(asPlatObj(platformQ.data?.status).cost);
   const save = (reason: string) => set.mutate({ version: cur.version, config: trimCfg(cfg), reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setKeyText(''); } });
   const saveKey = (reason: string) => setKey.mutate({ provider: keyProvider, key, reason }, { onSuccess: () => { toast(t('settings.audited')); setKeyOpen(false); setKeyText(''); } });
   const kill = (reason: string) => set.mutate({ version: cur.version, config: trimCfg({ ...cfg, access: 'off' }), reason }, { onSuccess: () => { toast(t('settings.audited')); setKillOpen(false); setDraft(null); } });
@@ -160,10 +192,75 @@ export function AiSettings() {
       <label className="block space-y-1 text-sm"><span>{t('aiset.redact')}</span>
         <textarea className="input" rows={2} data-testid="aiset-redact" value={cfg.redact.join('\n')} onChange={(e) => setC({ redact: e.target.value.split('\n') })} />
       </label>
+      <fieldset className="space-y-2 rounded border p-3" data-testid="aiset-platform">
+        <legend className="px-1 text-sm font-medium">{t('aiset.platform_title')}</legend>
+        <p className="text-xs text-mute">{t('aiset.platform_note')}</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {platCheck('aiset.platform_enabled', ['enabled'], 'aiset-platform-enabled')}
+          {platCheck('aiset.platform_hierarchy', ['hierarchy', 'enabled'], 'aiset-platform-hierarchy')}
+          {platCheck('aiset.platform_kill', ['kill_switch', 'enabled'], 'aiset-platform-kill')}
+          {platCheck('aiset.platform_kill_global', ['kill_switch', 'global'], 'aiset-platform-kill-global')}
+          {platCheck('aiset.platform_classification', ['classification', 'enabled'], 'aiset-platform-classification')}
+          {platCheck('aiset.platform_no_training', ['classification', 'no_training'], 'aiset-platform-no-training')}
+          {platCheck('aiset.platform_citations', ['citations', 'enabled'], 'aiset-platform-citations')}
+          {platCheck('aiset.platform_cite_every_number', ['citations', 'require_every_number'], 'aiset-platform-cite-every')}
+          {platCheck('aiset.platform_orchestrator', ['orchestrator', 'enabled'], 'aiset-platform-orchestrator')}
+          {platCheck('aiset.platform_tools', ['tools', 'enabled'], 'aiset-platform-tools')}
+          {platCheck('aiset.platform_semantic', ['semantic', 'enabled'], 'aiset-platform-semantic')}
+          {platCheck('aiset.platform_security', ['security', 'enabled'], 'aiset-platform-security')}
+        </div>
+        <label className="block space-y-1 text-sm"><span>{t('aiset.platform_kill_reason')}</span>
+          <input className="input" maxLength={500} data-testid="aiset-platform-kill-reason"
+            value={typeof platAt(plat, ['kill_switch', 'reason']) === 'string' ? (platAt(plat, ['kill_switch', 'reason']) as string) : ''}
+            onChange={(e) => setPlat(['kill_switch', 'reason'], e.target.value)} />
+        </label>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="space-y-1 text-sm"><span>{t('aiset.platform_class_default')}</span>
+            <select className="input" data-testid="aiset-platform-class-default"
+              value={typeof platAt(plat, ['classification', 'default']) === 'string' ? (platAt(plat, ['classification', 'default']) as string) : 'internal'}
+              onChange={(e) => setPlat(['classification', 'default'], e.target.value)}>
+              {['public', 'internal', 'sensitive', 'restricted'].map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.platform_class_max_external')}</span>
+            <select className="input" data-testid="aiset-platform-class-max-external"
+              value={typeof platAt(plat, ['classification', 'max_external']) === 'string' ? (platAt(plat, ['classification', 'max_external']) as string) : 'internal'}
+              onChange={(e) => setPlat(['classification', 'max_external'], e.target.value)}>
+              {['public', 'internal', 'sensitive'].map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
+          {platNum('aiset.platform_max_steps', ['orchestrator', 'max_steps'], 'aiset-platform-max-steps')}
+          {platNum('aiset.platform_max_records', ['limits', 'max_records'], 'aiset-platform-max-records')}
+          {platNum('aiset.platform_max_cost_day', ['limits', 'max_cost_per_day'], 'aiset-platform-max-cost-day', '0.01')}
+          {platNum('aiset.platform_cost_per_1k', ['limits', 'estimated_cost_per_1k_tokens'], 'aiset-platform-cost-per-1k', '0.0001')}
+          {platNum('aiset.platform_alert_pct', ['limits', 'alert_at_pct'], 'aiset-platform-alert-pct')}
+        </div>
+        <p className="text-sm text-mute" data-testid="aiset-platform-cost">
+          {t('aiset.platform_cost_today', { spent: String(platCost.spent_today ?? 0), limit: String(platCost.limit ?? 0), state: String(platCost.state ?? 'unlimited') })}
+        </p>
+        <textarea className="input" dir="ltr" rows={6} data-testid="aiset-platform-json" aria-label={t('aiset.platform_advanced_json')}
+          value={platformText ?? JSON.stringify(plat, null, 1)}
+          onChange={(e) => setPlatformText(e.target.value)} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="btn" data-testid="aiset-platform-save" disabled={platformText === null && platformDraft === null}
+            onClick={() => setPlatformOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn" data-testid="aiset-platform-simulate" disabled={simulatePlatform.isPending}
+            onClick={() => simulatePlatform.mutate({ capability: 'ask' })}>{t('aiset.platform_simulate')}</button>
+        </div>
+        {simulatePlatform.isError && <p className="text-sm text-mute">{errText(simulatePlatform.error, t)}</p>}
+        {simulatePlatform.data && (
+          <pre className="overflow-auto text-xs" dir="ltr" data-testid="aiset-platform-simulate-result">
+            {JSON.stringify(simulatePlatform.data, null, 1)}
+          </pre>
+        )}
+      </fieldset>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-accent ms-auto" data-testid="aiset-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>
       </div>
       <p className="text-sm text-mute" data-testid="aiset-usage">{t('aiset.usage', { today: cur.usage?.today ?? 0, limit: cfg.global_daily })}</p>
+      <FormDialog open={platformOpen} onClose={() => setPlatformOpen(false)} title={t('aiset.platform_title')} testid="aiset-platform-dialog"
+        onSubmit={(reason: string) => { try { setPlatform.mutate({ platform: platformText !== null ? JSON.parse(platformText) as Record<string, unknown> : plat, reason, version: platformQ.data?.version }, { onSuccess: () => { toast(t('settings.audited')); setPlatformOpen(false); setPlatformText(null); setPlatformDraft(null); } }); } catch { /* invalid JSON is not saved */ } }}
+        busy={setPlatform.isPending} error={setPlatform.isError ? errText(setPlatform.error, t) : null} submitLabel={t('common.save')} />
       <FormDialog open={open} onClose={() => setOpen(false)} title={t('aiset.save_title')} testid="aiset-dialog" onSubmit={save} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} disabled={!ok} submitLabel={t('common.save')} />
       <FormDialog open={killOpen} onClose={() => setKillOpen(false)} title={t('aiset.kill_title')} testid="aiset-kill-dialog" onSubmit={kill} busy={set.isPending} error={set.isError ? errText(set.error, t) : null} submitLabel={t('aiset.kill')} />
       <FormDialog open={keyOpen} onClose={() => { setKeyOpen(false); setKeyText(''); }} title={t('aiset.key_title')} testid="aiset-key-dialog" onSubmit={saveKey} busy={setKey.isPending} error={setKey.isError ? errText(setKey.error, t) : null} disabled={key.trim().length < 8} submitLabel={t('common.save')}>
@@ -171,6 +268,7 @@ export function AiSettings() {
         <input className="input" dir="ltr" type="password" autoComplete="off" maxLength={500} placeholder={t('aiset.key_ph')} aria-label={t('aiset.key_ph')} data-testid="aiset-key-input" value={key} onChange={(e) => setKeyText(e.target.value)} />
         <p className="text-sm text-mute">{t('aiset.key_note')}</p>
       </FormDialog>
+      <AiWriteSettings />
       {calls.data && (
         <div>
           <h3 className="font-medium">{t('aiset.calls_title')}</h3>
