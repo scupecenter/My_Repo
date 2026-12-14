@@ -823,6 +823,7 @@ The records of the custom registers (keys `custom_...`) are one part, `custom_re
 
 - `plc22_initiation_packages`, `plc22_initiation_assignments`,
   `plc22_steering_committees`, `plc22_steering_members`,
+  `plc22_steering_meetings`, `plc22_steering_attendance`, `plc22_steering_votes`,
   `plc22_initiation_decisions` and `plc22_initiation_ai_drafts` (12083) are
   project records: DELETE with project data, children before parents;
   initiation settings in `plc22.creation` are KEEP.
