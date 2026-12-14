@@ -1,8 +1,15 @@
 /**
- * GAP2-03: the critical path method. A small, pure engine: tasks with a duration and predecessors (finish to start, with an optional lag in days),
- * a forward pass (earliest start and finish), a backward pass from a finish date (latest start and finish), the total float and the free float of
- * each task, the critical tasks (float at or below a limit) and the longest path. Day numbers are whole days. Nothing here is saved or sent anywhere.
+ * GAP2-03: the critical path method view for the web Gantt. This is an
+ * adapter, not a second engine: the one dependency graph engine
+ * (apps/api/src/engines/graph.ts, the same code behind
+ * POST /engines/graph/validate) does the topological order and the
+ * forward/backward CPM pass; here tasks (finish-to-start predecessors with
+ * an optional lag in whole days, an optional not-before day) are mapped to
+ * its nodes/edges and its schedule rows are mapped back. Day numbers are
+ * whole days. Nothing here is saved or sent anywhere.
  */
+import { scheduleGraph, topologicalOrder, type GraphEdge, type GraphNode } from '../../../api/src/engines/graph';
+
 export interface CpmTask {
   id: string;
   /** Whole days, 0 or more. */
@@ -16,28 +23,25 @@ export interface CpmRow { id: string; es: number; ef: number; ls: number; lf: nu
 export interface CpmResult { ok: true; rows: Record<string, CpmRow>; order: string[]; finish: number; deadline: number; path: string[] }
 export interface CpmCycle { ok: false; cycle: string[] }
 
-/** Topological order; a cycle returns the ids that could not be ordered. */
-export function topoOrder(tasks: CpmTask[]): { order: string[] } | { cycle: string[] } {
+/** Map tasks to the one graph engine: unknown predecessors are ignored, a repeated predecessor keeps its largest lag. */
+function toGraph(tasks: CpmTask[]): { nodes: GraphNode[]; edges: GraphEdge[] } {
   const ids = new Set(tasks.map((t) => t.id));
-  const indeg = new Map<string, number>();
-  const next = new Map<string, string[]>();
-  for (const t of tasks) { indeg.set(t.id, 0); next.set(t.id, []); }
+  const nodes = tasks.map((t) => ({ id: t.id, duration: Math.max(0, Math.trunc(t.duration)), notBefore: t.notBefore }));
+  const byPair = new Map<string, GraphEdge>();
   for (const t of tasks) for (const p of t.preds) {
     if (!ids.has(p.id)) continue;
-    indeg.set(t.id, (indeg.get(t.id) ?? 0) + 1);
-    next.get(p.id)!.push(t.id);
+    const k = `${p.id}->${t.id}`;
+    const prev = byPair.get(k);
+    if (!prev || (p.lag ?? 0) > (prev.lag ?? 0)) byPair.set(k, { from: p.id, to: t.id, type: 'FS', lag: p.lag ?? 0 });
   }
-  const queue = tasks.filter((t) => (indeg.get(t.id) ?? 0) === 0).map((t) => t.id);
-  const order: string[] = [];
-  while (queue.length) {
-    const id = queue.shift()!;
-    order.push(id);
-    for (const n of next.get(id) ?? []) {
-      indeg.set(n, (indeg.get(n) ?? 0) - 1);
-      if (indeg.get(n) === 0) queue.push(n);
-    }
-  }
-  return order.length === tasks.length ? { order } : { cycle: tasks.map((t) => t.id).filter((id) => !order.includes(id)) };
+  return { nodes, edges: [...byPair.values()] };
+}
+
+/** Topological order; a cycle returns the ids that could not be ordered. */
+export function topoOrder(tasks: CpmTask[]): { order: string[] } | { cycle: string[] } {
+  const { nodes, edges } = toGraph(tasks);
+  const { order, unordered } = topologicalOrder(nodes, edges);
+  return unordered.length ? { cycle: unordered } : { order };
 }
 
 /**
@@ -45,46 +49,11 @@ export function topoOrder(tasks: CpmTask[]): { order: string[] } | { cycle: stri
  * float of 0). `criticalAt` is the float at or below which a task is critical (default 0). A predecessor id that is not a task is ignored.
  */
 export function computeCpm(tasks: CpmTask[], opts: { deadline?: number; criticalAt?: number } = {}): CpmResult | CpmCycle {
-  const topo = topoOrder(tasks);
-  if ('cycle' in topo) return { ok: false, cycle: topo.cycle };
-  const by = new Map(tasks.map((t) => [t.id, t]));
-  const rows: Record<string, CpmRow> = {};
-  const succ = new Map<string, { id: string; lag: number }[]>();
-  for (const t of tasks) succ.set(t.id, []);
-  for (const t of tasks) for (const p of t.preds) if (by.has(p.id)) succ.get(p.id)!.push({ id: t.id, lag: p.lag ?? 0 });
-  const dur = (t: CpmTask) => Math.max(0, Math.trunc(t.duration));
-  for (const id of topo.order) {
-    const t = by.get(id)!;
-    let es = t.notBefore ?? 0;
-    for (const p of t.preds) { const r = rows[p.id]; if (r) es = Math.max(es, r.ef + (p.lag ?? 0)); }
-    rows[id] = { id, es, ef: es + dur(t), ls: 0, lf: 0, totalFloat: 0, freeFloat: 0, critical: false };
+  const { nodes, edges } = toGraph(tasks);
+  const sched = scheduleGraph(nodes, edges, opts);
+  if (!sched) {
+    const topo = topoOrder(tasks);
+    return { ok: false, cycle: 'cycle' in topo ? topo.cycle : [] };
   }
-  const finish = tasks.length ? Math.max(...tasks.map((t) => rows[t.id]!.ef)) : 0;
-  const deadline = opts.deadline ?? finish;
-  const limit = opts.criticalAt ?? 0;
-  for (const id of [...topo.order].reverse()) {
-    const t = by.get(id)!;
-    const r = rows[id]!;
-    let lf = deadline;
-    for (const s of succ.get(id) ?? []) lf = Math.min(lf, rows[s.id]!.ls - s.lag);
-    r.lf = lf;
-    r.ls = lf - dur(t);
-    r.totalFloat = r.ls - r.es;
-    let free = (succ.get(id) ?? []).length ? Infinity : deadline - r.ef;
-    for (const s of succ.get(id) ?? []) free = Math.min(free, rows[s.id]!.es - s.lag - r.ef);
-    r.freeFloat = Number.isFinite(free) ? free : 0;
-    r.critical = r.totalFloat <= limit;
-  }
-  // the longest path: from the task that finishes last, back through the predecessor that sets its start
-  const path: string[] = [];
-  let cur = tasks.length ? tasks.reduce((a, b) => (rows[b.id]!.ef > rows[a.id]!.ef ? b : a)).id : '';
-  while (cur) {
-    path.unshift(cur);
-    const t = by.get(cur)!;
-    let pick = '';
-    let best = -Infinity;
-    for (const p of t.preds) { const r = rows[p.id]; if (r && r.ef + (p.lag ?? 0) > best) { best = r.ef + (p.lag ?? 0); pick = p.id; } }
-    cur = pick && best >= rows[t.id]!.es ? pick : '';
-  }
-  return { ok: true, rows, order: topo.order, finish, deadline, path };
+  return { ok: true, rows: sched.rows, order: sched.order, finish: sched.finish, deadline: sched.deadline, path: sched.path };
 }

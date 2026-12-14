@@ -177,3 +177,49 @@ DO $$ DECLARE f text; BEGIN
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('site_esg_asset_applied','workflow',NULL,jsonb_build_object('migration',10948,'note','Site ESG assessments and asset lifecycle with warranty and maintenance. Off by default.'),
  'Telecom portfolio points 34-35 (migration 10948): site ESG and asset lifecycle pack, off by default.');
+
+-- Settings registry declaration for the key seeded above (the registry of
+-- 9639 runs before this migration in lexical order; declared with its seed
+-- shape, complete settings, so the completeness check stays empty).
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('site.esg_asset', 'site', 'object', '{"enabled": false, "diesel_co2e_kg_per_litre": 2.68, "grid_co2e_kg_per_kwh": 0.5, "esg_target_score": 70, "warranty_alert_days": 60, "maintenance_alert_days": 30, "notify_admins": true}'::jsonb, 'admin_set_site_esg_asset_settings', '/settings/screens/contract-lifecycle', 'Site ESG and asset lifecycle settings: emission factors, ESG target, warranty and maintenance alert windows (migration 10948). Off by default.', 'site ESG asset registry (10948): key seeded by 10948, declared with its seed shape', now(), ARRAY['global'], '{"required_keys":["enabled","diesel_co2e_kg_per_litre","grid_co2e_kg_per_kwh","esg_target_score","warranty_alert_days","maintenance_alert_days","notify_admins"]}'::jsonb, '{"control":"json","section":"screens/contract-lifecycle","label_en":"Site ESG / asset settings","label_ar":"إعدادات ESG للموقع والأصول","order":121}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/contract-lifecycle","en":"Contract lifecycle settings screen","ar":"شاشة إعدادات دورة حياة العقود"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+-- Data reset classification: the site ESG / asset lifecycle tables are deleted with the sites
+-- part (patched in place and idempotently like 9613/9636; the reset role
+-- already holds SELECT/DELETE above).
+DO $$
+DECLARE def text;
+  marker text := '(''document_site_overrides'', ''delete'', ''documents'', ''ARRAY[''''documents'''']''),';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''site_esg_assessments''' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_plan: the document_site_overrides row was not found';
+    END IF;
+    def := replace(def, marker, marker
+      || ' (''site_esg_assessments'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),'
+      || ' (''asset_lifecycle'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+  END IF;
+  EXECUTE def;
+END $$;
+
+DO $$
+DECLARE r record; def text; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''site_esg_assessments''' IN def) > 0 THEN
+      found := true;
+    ELSIF position('''register_record_locks'', ''register_records'',' IN def) > 0 THEN
+      def := replace(def, '''register_record_locks'', ''register_records'',',
+        '''register_record_locks'', ''site_esg_assessments'', ''asset_lifecycle'', ''register_records'',');
+      EXECUTE def;
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN
+    RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found';
+  END IF;
+END $$;

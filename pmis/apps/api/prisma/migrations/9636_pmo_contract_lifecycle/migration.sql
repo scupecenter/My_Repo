@@ -387,3 +387,15 @@ DO $g$ BEGIN
     PERFORM public.approval_engine_attach('contract_amendment');
   END IF;
 EXCEPTION WHEN OTHERS THEN RAISE WARNING 'approval engine attach (9636) skipped: %', SQLERRM; END $g$;
+
+-- Project isolation (9183/9432): pmo_contracts carries a site_id, so it takes
+-- the same restrictive policy the 9887 sweep adds to site-bound tables; added
+-- here too so a database where 9887 already ran is covered when 9636 lands.
+DO $$ BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
+     AND to_regprocedure('public.app_site_project_visible(uuid)') IS NOT NULL
+     AND to_regprocedure('public.app_is_seeding()') IS NOT NULL THEN
+    EXECUTE 'DROP POLICY IF EXISTS project_isolation ON public.pmo_contracts';
+    EXECUTE 'CREATE POLICY project_isolation ON public.pmo_contracts AS RESTRICTIVE FOR ALL USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR site_id IS NULL OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR site_id IS NULL OR public.app_site_project_visible(site_id))';
+  END IF;
+END $$;

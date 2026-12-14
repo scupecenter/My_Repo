@@ -222,3 +222,52 @@ DO $$ DECLARE f text; BEGIN
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('construction_pack_applied','workflow',NULL,jsonb_build_object('migration',9927,'note','Construction delay recovery, claims, EOT notices, HSE, final account and handover, off by default.'),
  'Global-comparison gaps (migration 9927): construction pack, off by default.');
+
+-- Settings registry declaration for the key seeded above (the registry of
+-- 9639 runs before this migration in lexical order; declared with its seed
+-- shape, complete settings, so the completeness check stays empty).
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('construction.pack', 'construction', 'object', '{"enabled": false, "eot_notice_days": 28, "eot_response_days": 42, "claim_notice_days": 28, "delay_recovery_trigger_days": 14, "hse_ltifr_target": 1, "final_account_days": 90, "require_handover_checklist": true, "notify_admins": true}'::jsonb, 'admin_set_construction_pack_settings', '/settings/screens/contract-lifecycle', 'Construction pack settings: delay recovery, claims, EOT notices, HSE and final account (migration 9927). Off by default.', 'construction pack registry (9927): key seeded by 9927, declared with its seed shape', now(), ARRAY['global'], '{"required_keys":["enabled","eot_notice_days","eot_response_days","claim_notice_days","delay_recovery_trigger_days","hse_ltifr_target","final_account_days","require_handover_checklist","notify_admins"]}'::jsonb, '{"control":"json","section":"screens/contract-lifecycle","label_en":"Construction pack settings","label_ar":"إعدادات حزمة الإنشاء","order":120}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/contract-lifecycle","en":"Contract lifecycle settings screen","ar":"شاشة إعدادات دورة حياة العقود"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+-- Data reset classification: the construction pack tables are deleted with the sites
+-- part (patched in place and idempotently like 9613/9636; the reset role
+-- already holds SELECT/DELETE above).
+DO $$
+DECLARE def text;
+  marker text := '(''document_site_overrides'', ''delete'', ''documents'', ''ARRAY[''''documents'''']''),';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''construction_delay_recovery''' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_plan: the document_site_overrides row was not found';
+    END IF;
+    def := replace(def, marker, marker
+      || ' (''construction_delay_recovery'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),'
+      || ' (''construction_claims'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),'
+      || ' (''construction_eot_notices'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),'
+      || ' (''construction_hse_events'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),'
+      || ' (''construction_final_accounts'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+  END IF;
+  EXECUTE def;
+END $$;
+
+DO $$
+DECLARE r record; def text; found boolean := false;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('''construction_delay_recovery''' IN def) > 0 THEN
+      found := true;
+    ELSIF position('''register_record_locks'', ''register_records'',' IN def) > 0 THEN
+      def := replace(def, '''register_record_locks'', ''register_records'',',
+        '''register_record_locks'', ''construction_delay_recovery'', ''construction_claims'', ''construction_eot_notices'', ''construction_hse_events'', ''construction_final_accounts'', ''register_records'',');
+      EXECUTE def;
+      found := true;
+    END IF;
+  END LOOP;
+  IF NOT found THEN
+    RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found';
+  END IF;
+END $$;
