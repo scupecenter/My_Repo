@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -167,11 +168,12 @@ describe('approval engine (9920)', () => {
     expect(defs.tick).not.toContain('cal_today()');
     expect(defs.inbox).not.toContain("status = 'draft'");
     expect(defs.inbox).toContain('LIMIT lim');
-    const sql = readFileSync(new URL('../../../db/sql/9920_engine_f_state_time_locks.sql', import.meta.url), 'utf8');
-    const mirror = readFileSync(new URL('../prisma/migrations/9920_engine_f_state_time_locks/migration.sql', import.meta.url), 'utf8');
+    const root = resolve(process.cwd(), '../..');
+    const sql = readFileSync(resolve(root, 'db/sql/9920_engine_f_state_time_locks.sql'), 'utf8');
+    const mirror = readFileSync(resolve(process.cwd(), 'prisma/migrations/9920_engine_f_state_time_locks/migration.sql'), 'utf8');
     expect(mirror).toBe(sql);
     expect(sql).toContain("RAISE EXCEPTION 'notif_catalogue: the catalogue anchor was not found'");
-    const contract = readFileSync(new URL('../../../contracts/openapi.yaml', import.meta.url), 'utf8');
+    const contract = readFileSync(resolve(root, 'contracts/openapi.yaml'), 'utf8');
     expect(contract).toContain('break_glass_reason');
     expect(contract).toContain('self_approval_forbidden');
     expect(contract).toContain('escalate_workdays');
