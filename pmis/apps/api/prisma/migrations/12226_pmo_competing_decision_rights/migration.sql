@@ -329,7 +329,7 @@ END $$;
 -- Funding scenario (9612 shape) on the one prioritisation ranking.
 CREATE OR REPLACE FUNCTION public.pmo_funding_scenario_json(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE sc public.pmo_funding_scenarios%ROWTYPE; prio jsonb;
+DECLARE sc record; prio jsonb; -- 9612 sorts after 12226 lexically; record avoids a creation-time type lookup
 BEGIN
   IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
     RAISE EXCEPTION 'pmo funding scenarios: admin.settings view required' USING ERRCODE = 'insufficient_privilege';
