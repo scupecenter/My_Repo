@@ -174,8 +174,8 @@ export interface paths {
         get?: never;
         /**
          * Enable and configure one external integration (reason, audited)
-         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira` or `release` (404 `not_found`
-         *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 500 characters; leaving it out keeps the
+         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
+         *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
          *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
          */
         put: operations["saveExternalIntegration"];
@@ -226,6 +226,66 @@ export interface paths {
          *     1000 characters.
          */
         post: operations["pushExternalSyncLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/teams/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a notification to the team channel now (reason, audited)
+         * @description 0.15.9619. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue. `reason` 3 to 1000 characters.
+         */
+        post: operations["teamsNotify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/teams/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The team chat message log
+         * @description 0.15.9619. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listTeamsMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/teams/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound team channel webhook (public, HMAC-signed)
+         * @description 0.15.9619. Public. The channel signs the raw body with the configured security token (`Authorization: HMAC <base64>`; 401 on a bad signature or when inbound is not configured).
+         */
+        post: operations["teamsWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -47552,7 +47612,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "scim" | "esign" | "erp" | "jira" | "release";
+                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams";
             };
             cookie?: never;
         };
@@ -47696,6 +47756,99 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published";
+                    /** @enum {string} */
+                    entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document";
+                    local_id?: string;
+                    title: string;
+                    text?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Posted (or recorded failed). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listTeamsMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The team chat messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    teamsWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     scimListUsers: {
