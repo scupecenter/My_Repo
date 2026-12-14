@@ -10,9 +10,15 @@ import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import {
-  businessCaseEconomics, leakageByCause, pirState, sustainabilityEthicsVerdict,
-  type BusinessCaseOption, type BenefitLine, type EthicsReview, type SustainabilityMetric,
+  assessBusinessCaseChange, benefitMeasureErrors, benefitRealizationDashboard,
+  businessCaseEconomics, feasibilityErrors, gateReaffirmationErrors, leakageByCause,
+  pirState, sustainabilityEthicsVerdict, BUSINESS_CASE_CONSUMPTION_CONTRACT,
+  type BenefitMeasure, type BusinessCaseOption, type EthicsReview, type SustainabilityMetric,
 } from './business-case.rules';
+import {
+  aiDraftDiff, aiDraftErrors, aiDraftFingerprint, aiDraftTransitionErrors,
+  type AiDraft, type AiDraftStatus,
+} from './ai-draft.rules';
 
 const reason = z.string().trim().min(3).max(1000);
 const money = z.number().min(0).max(1_000_000_000_000);
@@ -25,11 +31,37 @@ const option = z.object({
   cost: money, benefit: money,
   cash_flows: z.array(cashFlow).max(31).optional(),
 }).strict();
+const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const benefitLine = z.object({
   key: z.string().trim().min(1).max(120),
   planned: z.number().min(-1_000_000_000_000).max(1_000_000_000_000),
   realised: z.number().min(-1_000_000_000_000).max(1_000_000_000_000),
   cause: z.enum(['delay', 'scope_cut', 'adoption', 'measurement', 'other']).nullable(),
+  measure: z.string().trim().max(200).optional(),
+  unit: z.string().trim().max(40).optional(),
+  baseline_value: z.number().nullable().optional(),
+  baseline_date: dateOnly.nullable().optional(),
+  target_value: z.number().nullable().optional(),
+  target_date: dateOnly.nullable().optional(),
+  owner_id: uuidSchema.nullable().optional(),
+  source: z.string().trim().max(500).optional(),
+}).strict();
+const assumption = z.object({
+  key: z.string().trim().min(1).max(80), text: z.string().trim().min(3).max(1000),
+  owner_id: uuidSchema.nullable().optional(), validate_by: dateOnly.nullable().optional(),
+  status: z.enum(['open', 'validated', 'invalidated']).optional(),
+}).strict();
+const funding = z.object({
+  source: z.string().trim().min(3).max(200), amount: money,
+  currency: z.string().regex(/^[A-Z]{3}$/), secured: z.boolean(),
+  tranche: z.string().trim().max(120).nullable().optional(),
+  available_from: dateOnly.nullable().optional(),
+}).strict();
+const feasibility = z.object({
+  dimension: z.enum(['technical', 'commercial', 'financial', 'operational', 'legal', 'environmental', 'schedule']),
+  verdict: z.enum(['feasible', 'feasible_with_conditions', 'not_feasible', 'not_assessed']),
+  evidence: z.string().trim().max(1000), conditions: z.string().trim().max(1000).nullable().optional(),
+  assessed_by: uuidSchema.nullable().optional(), assessed_at: dateOnly.nullable().optional(),
 }).strict();
 const sustainabilityMetric = z.object({
   key: z.string().trim().min(1).max(80),
@@ -39,6 +71,11 @@ const sustainabilityMetric = z.object({
   decision: z.string().trim().max(500),
   baseline: z.number().nullable().optional(),
   target: z.number().nullable().optional(),
+  owner_id: uuidSchema.nullable().optional(),
+  target_date: dateOnly.nullable().optional(),
+  review_date: dateOnly.nullable().optional(),
+  evidence_ref: z.string().trim().max(500).nullable().optional(),
+  status: z.enum(['planned', 'on_track', 'at_risk', 'achieved', 'missed']).optional(),
 }).strict();
 const ethicsReview = z.object({
   status: z.enum(['not_started', 'in_review', 'cleared', 'blocked']),
@@ -57,13 +94,23 @@ const saveSchema = z.object({
   risks: z.array(z.string().trim().min(1).max(500)).max(50),
   rationale: z.string().trim().max(4000),
   benefit_lines: z.array(benefitLine).max(100).optional(),
+  assumptions: z.array(assumption).max(100).optional(),
+  funding: funding.nullable().optional(),
+  feasibility: z.array(feasibility).max(20).optional(),
   sustainability_metrics: z.array(sustainabilityMetric).max(50).optional(),
   ethics_review: ethicsReview.nullable().optional(),
   go_live_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
 }).strict();
 const decideSchema = z.object({
   reason,
-  action: z.enum(['submit', 'approve', 'reject', 'pir_close']),
+  action: z.enum(['submit', 'approve', 'reject', 'pir_close', 'change_request', 'gate_reaffirm']),
+  reference: z.string().trim().max(120).nullable().optional(),
+  gate: z.string().trim().max(120).nullable().optional(),
+  gate_decision: z.enum(['reaffirmed', 'rejected', 'deferred']).nullable().optional(),
+  proposed: z.object({
+    recommended_key: z.string().trim().max(60).nullable().optional(),
+    options: z.array(option).max(12), funding: funding.nullable().optional(),
+  }).strict().nullable().optional(),
   go_live_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   pir_closed_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   pir_lessons: z.string().trim().max(4000).nullable().optional(),
@@ -82,6 +129,32 @@ const settingsSchema = z.object({
   require_economics_clear_hurdle: z.boolean(),
   require_sustainability: z.boolean().optional(),
   require_ethics_review: z.boolean().optional(),
+  require_feasibility: z.boolean().optional(),
+  require_funding: z.boolean().optional(),
+  change_materiality_pct: z.number().min(0).max(100).optional(),
+}).strict();
+const aiDraftSchema = z.object({
+  reason,
+  kind: z.enum(['business_case', 'plan', 'document']),
+  place: z.string().trim().min(3).max(500),
+  target_ref: z.string().trim().max(500).nullable().optional(),
+  values: z.record(z.string(), z.unknown()),
+  current_values: z.record(z.string(), z.unknown()).optional(),
+  attributes: z.record(z.string(), z.unknown()).optional(),
+  relations: z.array(z.object({ type: z.string().trim().min(1).max(80),
+    ref: z.string().trim().min(3).max(500) }).strict()).max(50).optional(),
+  owner_id: uuidSchema,
+  due_date: dateOnly.nullable().optional(),
+  evidence: z.array(z.string().trim().min(3).max(500)).max(50).optional(),
+  sources: z.array(z.object({ ref: z.string().trim().min(3).max(500),
+    title: z.string().trim().max(300).optional(),
+    read_at: z.string().trim().max(60).optional() }).strict()).min(1).max(100),
+  context_refs: z.array(z.string().trim().min(3).max(500)).min(1).max(100),
+  idempotency_key: z.string().trim().min(8).max(160),
+}).strict();
+const aiDraftDecideSchema = z.object({
+  reason,
+  action: z.enum(['submit_review', 'approve', 'reject', 'apply', 'undo']),
 }).strict();
 
 type Json = Record<string, unknown>;
@@ -123,8 +196,19 @@ export class PmoBusinessCaseService {
     const options = (row.options ?? []) as BusinessCaseOption[];
     const economics = businessCaseEconomics(
       { options, recommended_key: (row.recommended_key as string | null) ?? null, risks: [], rationale: '' }, cfg);
-    const leakage = leakageByCause(
-      (row.benefit_lines ?? []) as BenefitLine[], Number(settings.leakage_warn_pct ?? 20));
+    const benefitLines = (row.benefit_lines ?? []) as BenefitMeasure[];
+    const leakage = leakageByCause(benefitLines, Number(settings.leakage_warn_pct ?? 20));
+    const benefit_dashboard = benefitRealizationDashboard(benefitLines);
+    const feasibility = {
+      errors: feasibilityErrors({
+        options, recommended_key: (row.recommended_key as string | null) ?? null,
+        risks: (row.risks ?? []) as string[], rationale: String(row.rationale ?? ''),
+        assumptions: (row.assumptions ?? []) as never, funding: (row.funding ?? null) as never,
+        feasibility: (row.feasibility ?? []) as never, benefit_lines: benefitLines,
+      }, { require_feasibility: settings.require_feasibility === true,
+           require_funding: settings.require_funding === true }),
+      benefit_measure_errors: benefitMeasureErrors(benefitLines),
+    };
     const pir = pirState({
       go_live_date: (row.go_live_date as string | null) ?? null,
       today: new Date().toISOString().slice(0, 10),
@@ -138,7 +222,8 @@ export class PmoBusinessCaseService {
       (row.ethics_review ?? null) as EthicsReview | null,
       { require_sustainability: settings.require_sustainability === true,
         require_ethics_review: settings.require_ethics_review === true });
-    return { ...row, economics, leakage, pir, sustainability };
+    return { ...row, economics, leakage, benefit_dashboard, feasibility, pir, sustainability,
+      consumption_contract: BUSINESS_CASE_CONSUMPTION_CONTRACT };
   }
 
   /** GET /settings/pmo-business-case */
@@ -232,6 +317,117 @@ export class PmoBusinessCaseService {
         }
       }
     }
+    if (action === 'change_request') {
+      const cur = await this.get(auth, id);
+      const proposed = body.proposed ?? {
+        recommended_key: (cur.recommended_key as string | null) ?? null,
+        options: (cur.options ?? []) as BusinessCaseOption[],
+        funding: (cur.funding ?? null) as never,
+      };
+      const assessment = assessBusinessCaseChange({
+        baseline: (cur.approved_baseline ?? null) as never,
+        current: { recommended_key: (cur.recommended_key as string | null) ?? null,
+          options: (cur.options ?? []) as BusinessCaseOption[], funding: (cur.funding ?? null) as never },
+        proposed: { recommended_key: proposed.recommended_key ?? null,
+          options: proposed.options, funding: (proposed.funding ?? null) as never },
+        change_request: { reference: body.reference ?? '', reason: why,
+          requested_by: auth.user.id },
+        materiality_pct: Number(((cur.settings ?? {}) as Json).change_materiality_pct ?? 10),
+      });
+      if (assessment.errors.length) {
+        throw problems.validation(assessment.errors.map((code) => ({
+          path: '/reference', code, message: `Change request refused: ${code}.` })));
+      }
+      const saved = await this.one<Json>(Prisma.sql`SELECT pmo_business_case_decide(${id}::uuid, ${action}::text, ${JSON.stringify({
+        reference: body.reference, impact: assessment.impact, material: assessment.material,
+        requires_gate_reaffirmation: assessment.requires_gate_reaffirmation })}::jsonb, ${why}::text, ${version}::int) AS j`);
+      return { ...this.enrich(saved), change_assessment: assessment };
+    }
+    if (action === 'gate_reaffirm') {
+      const errs = gateReaffirmationErrors({
+        gate: body.gate ?? '', decided_by: auth.user.id,
+        requested_by: '', decision: body.gate_decision ?? 'deferred',
+        baseline_version: 1 });
+      const real = errs.filter((e) => e !== 'baseline_version_required');
+      if (real.length) {
+        throw problems.validation(real.map((code) => ({
+          path: '/gate', code, message: `Gate reaffirmation refused: ${code}.` })));
+      }
+      return this.enrich(await this.one<Json>(Prisma.sql`SELECT pmo_business_case_decide(${id}::uuid, ${action}::text, ${JSON.stringify({
+        reference: body.reference, gate: body.gate, decision: body.gate_decision })}::jsonb, ${why}::text, ${version}::int) AS j`));
+    }
     return this.enrich(await this.one<Json>(Prisma.sql`SELECT pmo_business_case_decide(${id}::uuid, ${action}::text, ${JSON.stringify(body)}::jsonb, ${why}::text, ${version}::int) AS j`));
+  }
+
+  /** GET /pmo-business-cases/benefit-dashboard — PMO expected/realised/deviation. */
+  async benefitDashboard(auth: AuthContext): Promise<Json> {
+    const r = await this.list(auth, {});
+    const items = ((r.items ?? []) as Json[]).map((i) => ({
+      id: i.id, project_id: i.project_id ?? null, portfolio_code: i.portfolio_code ?? null,
+      status: i.status, benefit_dashboard: i.benefit_dashboard,
+    }));
+    return { items, consumption_contract: BUSINESS_CASE_CONSUMPTION_CONTRACT };
+  }
+
+  /** POST /pmo-business-cases/ai-drafts (admin, step-up): proposal only,
+   * idempotent, diffed against the current values the caller names. */
+  async createAiDraft(auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    const { reason: why, current_values: current, ...body } = parse(aiDraftSchema, raw);
+    await this.stepUp.require(auth);
+    const draft = body as unknown as AiDraft;
+    const errors = aiDraftErrors(draft);
+    if (errors.length) {
+      throw problems.validation(errors.map((code) => ({
+        path: '/sources', code, message: `AI draft refused: ${code}.` })));
+    }
+    const payload = { ...body, diff: aiDraftDiff(current ?? {}, body.values),
+      previous_values: current ?? null, fingerprint: aiDraftFingerprint(draft) };
+    return this.one<Json>(Prisma.sql`SELECT pmo_ai_draft_create(${JSON.stringify(payload)}::jsonb, ${why}::text) AS j`);
+  }
+
+  /** GET /pmo-business-cases/ai-drafts?status= */
+  async listAiDrafts(auth: AuthContext, q: Record<string, unknown>): Promise<Json> {
+    await this.requireRead(auth);
+    const status = oneParam(q, 'status');
+    return this.one<Json>(Prisma.sql`SELECT pmo_ai_drafts_list(${status ?? null}::text, ${100}::int) AS j`);
+  }
+
+  /** GET /pmo-business-cases/benefit-dashboard — PMO expected/realised/deviation. */
+  async benefitDashboard(auth: AuthContext): Promise<Json> {
+    const r = await this.list(auth, {});
+    const items = ((r.items ?? []) as Json[]).map((i) => ({
+      id: i.id, project_id: i.project_id ?? null, portfolio_code: i.portfolio_code ?? null,
+      status: i.status, benefit_dashboard: i.benefit_dashboard,
+    }));
+    return { items, consumption_contract: BUSINESS_CASE_CONSUMPTION_CONTRACT };
+  }
+
+  /** POST /pmo-business-cases/ai-drafts/{id}/decide (admin, step-up,
+   * If-Match): review, approve (never the creator), reject, apply after
+   * approval, or undo an applied draft. No sending or commitment here. */
+  async decideAiDraft(auth: AuthContext, rawId: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    const id = parse(uuidSchema, rawId);
+    const { reason: why, action } = parse(aiDraftDecideSchema, raw);
+    await this.stepUp.require(auth);
+    const version = parseIfMatch(ifMatch);
+    const to: AiDraftStatus = action === 'submit_review' ? 'in_review'
+      : action === 'approve' ? 'approved' : action === 'reject' ? 'rejected'
+      : action === 'apply' ? 'applied' : 'undone';
+    const list = await this.listAiDrafts(auth, {});
+    const current = ((list.items ?? []) as Json[]).find((i) => i.id === id);
+    if (current) {
+      const errors = aiDraftTransitionErrors({
+        from: current.status as AiDraftStatus, to,
+        actor_id: auth.user.id,
+        created_by: String(current.created_by ?? ''),
+        can_review: true, can_approve: true });
+      if (errors.length) {
+        throw problems.validation(errors.map((code) => ({
+          path: '/action', code, message: `AI draft transition refused: ${code}.` })));
+      }
+    }
+    return this.one<Json>(Prisma.sql`SELECT pmo_ai_draft_decide(${id}::uuid, ${action}::text, ${why}::text, ${version}::int) AS j`);
   }
 }

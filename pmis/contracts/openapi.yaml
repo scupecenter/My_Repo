@@ -38263,6 +38263,49 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo-business-cases/ai-drafts:
+    get:
+      tags: [pmo]
+      operationId: listPmoAiDrafts
+      summary: List AI drafts for business cases, plans and documents (proposal only)
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [pmo]
+      operationId: createPmoAiDraft
+      summary: Create an AI draft (authorised context, place, values, attributes, relations, owner, dates, evidence, sources, diff; idempotent; no commitment, sending or approval)
+      x-db-path: pmo_ai_draft_create
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-business-cases/ai-drafts/{id}/decide:
+    post:
+      tags: [pmo]
+      operationId: decidePmoAiDraft
+      summary: Review, approve (never the creator), reject, apply after approval, or undo an AI draft
+      x-db-path: pmo_ai_draft_decide
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-business-cases/benefit-dashboard:
+    get:
+      tags: [pmo]
+      operationId: pmoBenefitDashboard
+      summary: PMO benefit dashboard (expected, realised and deviation per case and benefit)
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
   /pmo-business-cases/leakage-register:
     get:
       tags: [pmo]
@@ -61030,6 +61073,9 @@ components:
         cost_of_delay_months: { type: integer, minimum: 0, maximum: 60 }
         require_economics_clear_hurdle: { type: boolean }
         require_sustainability: { type: boolean, description: 'Sustainability gate: a case needs at least one sourced metric (unit, source, decision) before submit/approve. Off by default.' }
+        require_feasibility: { type: boolean, description: 'Feasibility gate: every dimension assessed with evidence before submit/approve. Off by default.' }
+        require_funding: { type: boolean, description: 'Funding gate: named, secured funding covering the recommended option. Off by default.' }
+        change_materiality_pct: { type: number, minimum: 0, maximum: 100, description: 'Post-approval change materiality threshold; past it gate reaffirmation is required.' }
         require_ethics_review: { type: boolean, description: 'Ethics gate: a cleared review (conflicts declared, reviewer, decision) is required; blocked stops approval. Off by default.' }
         labels:
           type: object
@@ -61070,6 +61116,11 @@ components:
         decision: { type: string, maxLength: 500 }
         baseline: { type: [number, 'null'] }
         target: { type: [number, 'null'] }
+        owner_id: { type: [string, 'null'], format: uuid }
+        target_date: { type: [string, 'null'], format: date }
+        review_date: { type: [string, 'null'], format: date }
+        evidence_ref: { type: [string, 'null'], maxLength: 500 }
+        status: { type: string, enum: [planned, on_track, at_risk, achieved, missed] }
     PmoEthicsReview:
       type: object
       additionalProperties: false
@@ -61117,6 +61168,14 @@ components:
         planned: { type: number }
         realised: { type: number }
         cause: { type: [string, 'null'], enum: [delay, scope_cut, adoption, measurement, other, null] }
+        measure: { type: string, maxLength: 200 }
+        unit: { type: string, maxLength: 40 }
+        baseline_value: { type: [number, 'null'] }
+        baseline_date: { type: [string, 'null'], format: date }
+        target_value: { type: [number, 'null'] }
+        target_date: { type: [string, 'null'], format: date }
+        owner_id: { type: [string, 'null'], format: uuid }
+        source: { type: string, maxLength: 500 }
     PmoBusinessCaseInput:
       type: object
       additionalProperties: false
@@ -61140,7 +61199,7 @@ components:
       additionalProperties: false
       required: [action, reason]
       properties:
-        action: { type: string, enum: [submit, approve, reject, pir_close] }
+        action: { type: string, enum: [submit, approve, reject, pir_close, change_request, gate_reaffirm] }
         go_live_date: { type: [string, 'null'], format: date }
         pir_closed_at: { type: [string, 'null'], format: date }
         pir_lessons: { type: [string, 'null'], maxLength: 4000 }

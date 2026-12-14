@@ -102,3 +102,69 @@ describe("business case, leakage and PIR (11624)", () => {
     expect(v).toMatchObject({ approvable: true, sourced_metrics: 1, ethics_status: "cleared" });
   });
 });
+
+import {
+  assessBusinessCaseChange, benefitMeasureErrors, benefitRealizationDashboard,
+  feasibilityErrors, gateReaffirmationErrors, BUSINESS_CASE_CONSUMPTION_CONTRACT,
+} from "../src/pmo-benefits/business-case.rules";
+
+describe("initiation completion: feasibility, benefits, change, gate", () => {
+  const dims = ["technical", "commercial", "financial", "operational", "legal", "environmental", "schedule"] as const;
+  const bc = {
+    options: [
+      { key: "nothing", is_do_nothing: true, cost: 0, benefit: 0 },
+      { key: "build", is_do_nothing: false, cost: 1000, benefit: 1800 },
+    ],
+    recommended_key: "build", risks: ["adoption"], rationale: "Net value positive",
+    assumptions: [{ key: "demand", text: "Demand holds", status: "open" as const }],
+    funding: { source: "Capital budget", amount: 1200, currency: "USD", secured: true },
+    feasibility: dims.map((dimension) => ({ dimension, verdict: "feasible" as const, evidence: "Assessed with evidence" })),
+  };
+  it("passes a complete feasibility and funding pass and names the gaps", () => {
+    expect(feasibilityErrors(bc, { require_feasibility: true, require_funding: true })).toEqual([]);
+    expect(feasibilityErrors({ ...bc, funding: null }, { require_funding: true })).toContain("funding_required");
+    expect(feasibilityErrors({ ...bc, feasibility: [] }, { require_feasibility: true }))
+      .toContain("feasibility_not_assessed:technical");
+    expect(BUSINESS_CASE_CONSUMPTION_CONTRACT.owner).toBe("pmo_business_cases");
+    expect(BUSINESS_CASE_CONSUMPTION_CONTRACT.consumer_must_not_store).toContain("options");
+  });
+  it("measures a benefit with baseline, target, date, owner and source", () => {
+    const line = { key: "onair", planned: 100, realised: 80, cause: "delay" as const,
+      measure: "Sites on air", unit: "sites", baseline_value: 40, baseline_date: "2026-01-01",
+      target_value: 100, target_date: "2027-01-01", owner_id: "u1", source: "Site register" };
+    expect(benefitMeasureErrors([line])).toEqual([]);
+    expect(benefitMeasureErrors([{ key: "x", planned: 1, realised: 0, cause: null }]))
+      .toEqual(["benefit_measure_incomplete:x"]);
+    const dash = benefitRealizationDashboard([line]);
+    expect(dash.totals).toMatchObject({ expected: 100, realised: 80, deviation: -20, deviation_pct: -20, below_target: 1 });
+    expect(dash.items[0]).toMatchObject({ status: "below_target", owner_id: "u1" });
+  });
+  it("keeps the approved baseline and gates a material change", () => {
+    const baseline = { version: 3, approved_by: "u2", approved_at: "2026-12-14T00:00:00Z", snapshot: { frozen: true } };
+    const small = assessBusinessCaseChange({ baseline, current: bc,
+      proposed: { ...bc, options: [bc.options[0]!, { ...bc.options[1]!, cost: 1050 }] },
+      change_request: { reference: "CR-1", reason: "Price update", requested_by: "u1" } });
+    expect(small).toMatchObject({ material: false, may_apply: true, baseline_preserved: true, baseline_version: 3 });
+    const big = assessBusinessCaseChange({ baseline, current: bc,
+      proposed: { ...bc, options: [bc.options[0]!, { ...bc.options[1]!, cost: 1500 }] },
+      change_request: { reference: "CR-2", reason: "Scope growth", requested_by: "u1" } });
+    expect(big).toMatchObject({ material: true, requires_gate_reaffirmation: true, may_apply: false });
+    expect(assessBusinessCaseChange({ baseline: null, current: bc, proposed: bc, change_request: null }).errors)
+      .toEqual(["approved_baseline_required", "change_request_required"]);
+    expect(gateReaffirmationErrors({ gate: "Gate 2", decided_by: "u1", requested_by: "u1",
+      decision: "reaffirmed", baseline_version: 3 })).toEqual(["gate_decider_is_requester"]);
+    expect(gateReaffirmationErrors({ gate: "Gate 2", decided_by: "u9", requested_by: "u1",
+      decision: "reaffirmed", baseline_version: 3 })).toEqual([]);
+  });
+  it("requires an owned, dated, evidenced sustainability target", () => {
+    expect(sustainabilityErrors([{ key: "co2e", value: 5, unit: "tCO2e", source: "Meters",
+      decision: "Gate", target: 3 }])).toEqual([
+      "sustainability_owner_required:co2e",
+      "sustainability_target_date_required:co2e",
+      "sustainability_evidence_required:co2e",
+    ]);
+    expect(sustainabilityErrors([{ key: "co2e", value: 5, unit: "tCO2e", source: "Meters",
+      decision: "Gate", target: 3, owner_id: "u1", target_date: "2027-06-01",
+      evidence_ref: "Meter export 2026" }])).toEqual([]);
+  });
+});

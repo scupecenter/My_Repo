@@ -44,3 +44,23 @@ export function useBusinessCaseOps() {
       mutationFn: ({ id, version, ...body }) => api.post(`/pmo-business-cases/${id}/decide`, { version, body }), ...opts }),
   };
 }
+
+/** AI draft (business case / plan / document): proposal only, diffed and
+ * sourced; review/approve/apply/undo are separate authorised acts. */
+export interface PmoAiDraftInput {
+  reason: string; kind: 'business_case' | 'plan' | 'document'; place: string;
+  target_ref?: string | null; values: Record<string, unknown>;
+  current_values?: Record<string, unknown>; attributes?: Record<string, unknown>;
+  relations?: { type: string; ref: string }[]; owner_id: string;
+  due_date?: string | null; evidence?: string[];
+  sources: { ref: string; title?: string }[]; context_refs: string[];
+  idempotency_key: string;
+}
+export const useAiDrafts = () => useQuery({
+  queryKey: [...BC_KEY, 'ai-drafts'], retry: false,
+  queryFn: () => api.get<{ items: Record<string, unknown>[] }>('/pmo-business-cases/ai-drafts'),
+});
+export const useBenefitDashboard = () => useQuery({
+  queryKey: [...BC_KEY, 'benefit-dashboard'], retry: false,
+  queryFn: () => api.get<{ items: Record<string, unknown>[] }>('/pmo-business-cases/benefit-dashboard'),
+});

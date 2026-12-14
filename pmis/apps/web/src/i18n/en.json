@@ -16563,6 +16563,9 @@
     "verdict_realised": "Realised",
     "verdict_partially_realised": "Partially realised",
     "verdict_not_realised": "Not realised",
+    "benefit_dashboard": "Expected {{expected}} · realised {{realised}} · deviation {{deviation}} ({{pct}}%)",
+    "feasibility_blocked": "Feasibility/funding gaps: {{errors}}",
+    "ai_draft_note": "AI drafts are proposals only: review and approval by an authorised person come before any application.",
     "register_leakage": "Benefits-register leakage by portfolio"
   },
   "pmoMetrics": {

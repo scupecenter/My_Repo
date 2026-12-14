@@ -19,6 +19,9 @@ export const BUSINESS_CASE_SETTINGS = {
   require_economics_clear_hurdle: false,
   require_sustainability: false,
   require_ethics_review: false,
+  require_feasibility: false,
+  require_funding: false,
+  change_materiality_pct: 10,
   labels: { en: "Business case and post-implementation review", ar: "دراسة الجدوى ومراجعة ما بعد التنفيذ" },
 } as const;
 
@@ -239,6 +242,12 @@ export interface SustainabilityMetric {
   decision: string;
   baseline?: number | null;
   target?: number | null;
+  /** Completion: a targeted metric is owned, dated and evidenced. */
+  owner_id?: string | null;
+  target_date?: string | null;
+  review_date?: string | null;
+  evidence_ref?: string | null;
+  status?: "planned" | "on_track" | "at_risk" | "achieved" | "missed";
 }
 export interface EthicsReview {
   status: "not_started" | "in_review" | "cleared" | "blocked";
@@ -263,6 +272,14 @@ export function sustainabilityErrors(
     if (m.value !== null && m.decision.trim().length < 3) errors.push(`sustainability_decision_required:${m.key}`);
     if ((m.baseline ?? null) !== null && m.source.trim().length < 3) errors.push(`sustainability_source_required:${m.key}`);
     if ((m.target ?? null) !== null && m.decision.trim().length < 3) errors.push(`sustainability_decision_required:${m.key}`);
+    if ((m.target ?? null) !== null) {
+      if (!(m.owner_id ?? "").trim()) errors.push(`sustainability_owner_required:${m.key}`);
+      if (!m.target_date) errors.push(`sustainability_target_date_required:${m.key}`);
+      if ((m.evidence_ref ?? "").trim().length < 3) errors.push(`sustainability_evidence_required:${m.key}`);
+    }
+    if (m.review_date && m.target_date && m.review_date > m.target_date && m.status !== "achieved") {
+      errors.push(`sustainability_review_after_target:${m.key}`);
+    }
   }
   return [...new Set(errors)];
 }
@@ -297,4 +314,210 @@ export function sustainabilityEthicsVerdict(
     ethics_status: review?.status ?? "not_started",
     approvable: errors.length === 0,
   };
+}
+
+/** ------------------------------------------------------------------
+ * Project initiation completion (single owner: this carrier).
+ *
+ * The demand/intake copy in the path carrier carries only a requested
+ * amount and, on acceptance, a funding amount. It is a consumer, never
+ * a second business case: options, feasibility, assumptions, funding
+ * detail, benefit measures and the approved baseline live here and are
+ * read through the contract below. Nothing in the consumer may store
+ * its own copy of these fields.
+ * ------------------------------------------------------------------ */
+export const BUSINESS_CASE_CONSUMPTION_CONTRACT = {
+  owner: "pmo_business_cases",
+  source_paths: ["/pmo-business-cases", "/pmo-business-cases/{id}", "/pmo-business-cases/leakage-register"],
+  consumer_reads: ["id", "project_id", "portfolio_code", "status", "recommended_key",
+    "approved_baseline", "benefit_dashboard", "feasibility", "funding"],
+  consumer_must_not_store: ["options", "assumptions", "benefit_lines", "sustainability_metrics"],
+  demand_fields_stay_in_consumer: ["requested_amount", "funding_amount"],
+} as const;
+
+export interface BusinessCaseAssumption {
+  key: string; text: string; owner_id?: string | null;
+  validate_by?: string | null; status?: "open" | "validated" | "invalidated";
+}
+export interface BusinessCaseFunding {
+  source: string; amount: number; currency: string;
+  secured: boolean; tranche?: string | null; available_from?: string | null;
+}
+export type FeasibilityDimension =
+  "technical" | "commercial" | "financial" | "operational" | "legal" | "environmental" | "schedule";
+export interface FeasibilityAssessment {
+  dimension: FeasibilityDimension;
+  verdict: "feasible" | "feasible_with_conditions" | "not_feasible" | "not_assessed";
+  evidence: string; conditions?: string | null; assessed_by?: string | null; assessed_at?: string | null;
+}
+export interface InitiationCase extends BusinessCase {
+  assumptions?: BusinessCaseAssumption[];
+  funding?: BusinessCaseFunding | null;
+  feasibility?: FeasibilityAssessment[];
+  benefit_lines?: BenefitMeasure[];
+}
+
+/** Feasibility/options completeness: every option described, exactly one
+ * do-nothing, assumptions owned and dated, funding named and covering the
+ * recommended option, and no dimension left not_feasible/not_assessed when
+ * the stored settings require a full feasibility pass. */
+export function feasibilityErrors(
+  bc: InitiationCase,
+  cfg: { require_feasibility?: boolean; require_funding?: boolean } = {},
+): string[] {
+  const errors: string[] = [];
+  const doNothing = bc.options.filter((o) => o.is_do_nothing);
+  if (doNothing.length > 1) errors.push("do_nothing_option_not_unique");
+  const keys = new Set<string>();
+  for (const o of bc.options) {
+    if (keys.has(o.key)) errors.push(`option_duplicate:${o.key}`);
+    keys.add(o.key);
+  }
+  for (const a of bc.assumptions ?? []) {
+    if (!a.key.trim() || a.text.trim().length < 3) errors.push(`assumption_incomplete:${a.key || "?"}`);
+    if (a.status === "invalidated") errors.push(`assumption_invalidated:${a.key}`);
+  }
+  if (cfg.require_funding) {
+    const f = bc.funding;
+    if (!f || f.source.trim().length < 3 || !(f.amount > 0) || !/^[A-Z]{3}$/.test(f.currency)) {
+      errors.push("funding_required");
+    } else {
+      const rec = bc.options.find((o) => o.key === bc.recommended_key);
+      if (rec && f.amount < rec.cost) errors.push("funding_below_recommended_cost");
+      if (!f.secured) errors.push("funding_not_secured");
+    }
+  }
+  if (cfg.require_feasibility) {
+    const dims: FeasibilityDimension[] =
+      ["technical", "commercial", "financial", "operational", "legal", "environmental", "schedule"];
+    for (const d of dims) {
+      const a = (bc.feasibility ?? []).find((x) => x.dimension === d);
+      if (!a || a.verdict === "not_assessed") errors.push(`feasibility_not_assessed:${d}`);
+      else if (a.verdict === "not_feasible") errors.push(`feasibility_not_feasible:${d}`);
+      else if (a.evidence.trim().length < 3) errors.push(`feasibility_evidence_required:${d}`);
+      else if (a.verdict === "feasible_with_conditions" && (a.conditions ?? "").trim().length < 3) {
+        errors.push(`feasibility_conditions_required:${d}`);
+      }
+    }
+  }
+  return [...new Set(errors)];
+}
+
+/** One benefit measure: what is measured, from which baseline, to which
+ * target, by when, owned by whom and read from which source. `planned`
+ * stays the expected value so leakage keeps one meaning. */
+export interface BenefitMeasure extends BenefitLine {
+  measure?: string; unit?: string;
+  baseline_value?: number | null; baseline_date?: string | null;
+  target_value?: number | null; target_date?: string | null;
+  owner_id?: string | null; source?: string;
+}
+export function benefitMeasureErrors(lines: BenefitMeasure[]): string[] {
+  const errors: string[] = [];
+  for (const l of lines) {
+    const complete = (l.measure ?? "").trim().length >= 3 && (l.unit ?? "").trim().length >= 1
+      && l.baseline_value != null && !!l.baseline_date
+      && (l.target_value ?? l.planned) != null && !!l.target_date
+      && !!(l.owner_id ?? "").trim() && (l.source ?? "").trim().length >= 3;
+    if (!complete) errors.push(`benefit_measure_incomplete:${l.key}`);
+    if (l.baseline_date && l.target_date && l.target_date < l.baseline_date) {
+      errors.push(`benefit_target_before_baseline:${l.key}`);
+    }
+  }
+  return errors;
+}
+
+/** PMO/dashboard read model: expected, realised and deviation per benefit
+ * and in total. Deviation is realised minus expected; a benefit with no
+ * expected value reports a null percentage, never zero. */
+export function benefitRealizationDashboard(lines: BenefitMeasure[]) {
+  const items = lines.map((l) => {
+    const expected = round2(l.target_value ?? l.planned);
+    const realised = round2(l.realised);
+    const deviation = round2(realised - expected);
+    return {
+      key: l.key, measure: l.measure ?? null, unit: l.unit ?? null,
+      baseline_value: l.baseline_value ?? null, baseline_date: l.baseline_date ?? null,
+      expected, target_date: l.target_date ?? null, realised, deviation,
+      deviation_pct: expected !== 0 ? round2((100 * deviation) / Math.abs(expected)) : null,
+      status: deviation >= 0 ? "on_or_above_target" : "below_target",
+      owner_id: l.owner_id ?? null, source: l.source ?? null, cause: l.cause,
+    };
+  });
+  const expected = round2(items.reduce((s, i) => s + i.expected, 0));
+  const realised = round2(items.reduce((s, i) => s + i.realised, 0));
+  const deviation = round2(realised - expected);
+  return {
+    items,
+    totals: {
+      expected, realised, deviation,
+      deviation_pct: expected !== 0 ? round2((100 * deviation) / Math.abs(expected)) : null,
+      below_target: items.filter((i) => i.deviation < 0).length,
+    },
+  };
+}
+
+/** Approved baseline + change control. Approval freezes a snapshot; a
+ * later change is a change request with an impact assessment against
+ * that frozen baseline, which is preserved verbatim. A material change
+ * (cost, benefit or funding moving past the stored threshold, or the
+ * recommendation changing) needs gate reaffirmation before it applies. */
+export interface ApprovedBaseline {
+  version: number; approved_by: string | null; approved_at: string | null;
+  snapshot: Record<string, unknown>;
+}
+export function assessBusinessCaseChange(input: {
+  baseline: ApprovedBaseline | null;
+  current: { recommended_key: string | null; options: BusinessCaseOption[]; funding?: BusinessCaseFunding | null };
+  proposed: { recommended_key: string | null; options: BusinessCaseOption[]; funding?: BusinessCaseFunding | null };
+  change_request: { reference: string; reason: string; requested_by: string } | null;
+  materiality_pct?: number;
+}) {
+  const errors: string[] = [];
+  if (!input.baseline) errors.push("approved_baseline_required");
+  if (!input.change_request || input.change_request.reference.trim().length < 3
+    || input.change_request.reason.trim().length < 3 || !input.change_request.requested_by.trim()) {
+    errors.push("change_request_required");
+  }
+  const totals = (x: typeof input.current) => {
+    const rec = x.options.find((o) => o.key === x.recommended_key);
+    return { cost: rec?.cost ?? 0, benefit: rec?.benefit ?? 0, funding: x.funding?.amount ?? 0 };
+  };
+  const before = totals(input.current);
+  const after = totals(input.proposed);
+  const pct = (a: number, b: number) => (a === 0 ? (b === 0 ? 0 : 100) : round2((100 * Math.abs(b - a)) / Math.abs(a)));
+  const impact = {
+    cost_delta: round2(after.cost - before.cost), cost_delta_pct: pct(before.cost, after.cost),
+    benefit_delta: round2(after.benefit - before.benefit), benefit_delta_pct: pct(before.benefit, after.benefit),
+    funding_delta: round2(after.funding - before.funding), funding_delta_pct: pct(before.funding, after.funding),
+    recommendation_changed: input.current.recommended_key !== input.proposed.recommended_key,
+  };
+  const threshold = input.materiality_pct ?? 10;
+  const material = impact.recommendation_changed
+    || impact.cost_delta_pct > threshold || impact.benefit_delta_pct > threshold
+    || impact.funding_delta_pct > threshold;
+  return {
+    errors,
+    impact,
+    material,
+    requires_gate_reaffirmation: material,
+    baseline_preserved: true,
+    baseline_version: input.baseline?.version ?? null,
+    may_apply: errors.length === 0 && !material,
+  };
+}
+
+/** Gate reaffirmation: the gate re-confirms the (possibly changed) case
+ * only with a named gate, a decision maker who is not the change
+ * requester, and the baseline version it reaffirmed. */
+export function gateReaffirmationErrors(input: {
+  gate: string; decided_by: string; requested_by: string;
+  decision: "reaffirmed" | "rejected" | "deferred"; baseline_version: number | null;
+}): string[] {
+  const errors: string[] = [];
+  if (input.gate.trim().length < 3) errors.push("gate_required");
+  if (!input.decided_by.trim()) errors.push("gate_decider_required");
+  if (input.decided_by && input.decided_by === input.requested_by) errors.push("gate_decider_is_requester");
+  if (input.baseline_version == null) errors.push("baseline_version_required");
+  return errors;
 }

@@ -534,3 +534,583 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- ---------------------------------------------------------------------------
+-- Initiation completion (2026-12-14): feasibility/options, assumptions and
+-- funding on the one business case; benefit measures keep planned as the
+-- expected value; approval freezes an approved baseline and later change
+-- goes through a change request with impact assessment and, when material,
+-- gate reaffirmation. The demand/intake copy in the path carrier stays a
+-- consumer (requested/funding amount only) and stores no copy of these
+-- fields. Sustainability targets are owned, dated and evidenced.
+ALTER TABLE public.pmo_business_cases
+  ADD COLUMN IF NOT EXISTS assumptions jsonb NOT NULL DEFAULT '[]'::jsonb
+    CHECK (jsonb_typeof(assumptions) = 'array'),
+  ADD COLUMN IF NOT EXISTS funding jsonb
+    CHECK (funding IS NULL OR jsonb_typeof(funding) = 'object'),
+  ADD COLUMN IF NOT EXISTS feasibility jsonb NOT NULL DEFAULT '[]'::jsonb
+    CHECK (jsonb_typeof(feasibility) = 'array'),
+  ADD COLUMN IF NOT EXISTS approved_baseline jsonb
+    CHECK (approved_baseline IS NULL OR jsonb_typeof(approved_baseline) = 'object'),
+  ADD COLUMN IF NOT EXISTS change_requests jsonb NOT NULL DEFAULT '[]'::jsonb
+    CHECK (jsonb_typeof(change_requests) = 'array');
+
+CREATE OR REPLACE FUNCTION pmo_business_case_settings_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.settings%ROWTYPE; v jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO s FROM public.settings WHERE key = 'pmo.business_case';
+  v := coalesce(s.value, '{}'::jsonb);
+  RETURN jsonb_build_object(
+    'enabled', coalesce(v #>> '{enabled}' = 'true', false),
+    'pir_due_days_after_go_live', coalesce((v ->> 'pir_due_days_after_go_live')::int, 90),
+    'leakage_warn_pct', coalesce((v ->> 'leakage_warn_pct')::numeric, 20),
+    'require_options', coalesce(v #>> '{require_options}' <> 'false', true),
+    'require_do_nothing_option', coalesce(v #>> '{require_do_nothing_option}' <> 'false', true),
+    'discount_rate_pct', coalesce((v ->> 'discount_rate_pct')::numeric, 8),
+    'hurdle_rate_pct', coalesce((v ->> 'hurdle_rate_pct')::numeric, 10),
+    'cost_of_delay_months', coalesce((v ->> 'cost_of_delay_months')::int, 6),
+    'require_economics_clear_hurdle', coalesce(v #>> '{require_economics_clear_hurdle}' = 'true', false),
+    'require_sustainability', coalesce(v #>> '{require_sustainability}' = 'true', false),
+    'require_ethics_review', coalesce(v #>> '{require_ethics_review}' = 'true', false),
+    'require_feasibility', coalesce(v #>> '{require_feasibility}' = 'true', false),
+    'require_funding', coalesce(v #>> '{require_funding}' = 'true', false),
+    'change_materiality_pct', coalesce((v ->> 'change_materiality_pct')::numeric, 10),
+    'labels', jsonb_build_object('en', 'Business case and post-implementation review',
+                                 'ar', 'دراسة الجدوى ومراجعة ما بعد التنفيذ'),
+    'updated_at', s.updated_at, 'updated_by', s.updated_by,
+    'version', public.settings_etag('pmo.business_case'),
+    'can_edit', (public.app_actor_is_admin('settings', 'edit')
+                 AND public.app_actor_region_filter('settings', 'edit') IS NULL));
+END $$;
+
+CREATE OR REPLACE FUNCTION pmo_business_case_snapshot(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.pmo_business_cases%ROWTYPE;
+BEGIN
+  SELECT * INTO r FROM public.pmo_business_cases WHERE id = p_id;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  RETURN jsonb_build_object(
+    'id', r.id, 'project_id', r.project_id, 'portfolio_code', r.portfolio_code,
+    'title_en', r.title_en, 'title_ar', r.title_ar, 'options', r.options,
+    'recommended_key', r.recommended_key, 'risks', r.risks, 'rationale', r.rationale,
+    'benefit_lines', r.benefit_lines, 'assumptions', r.assumptions, 'funding', r.funding,
+    'feasibility', r.feasibility, 'approved_baseline', r.approved_baseline,
+    'change_requests', r.change_requests, 'sustainability_metrics', r.sustainability_metrics,
+    'ethics_review', r.ethics_review, 'status', r.status,
+    'go_live_date', r.go_live_date, 'pir_closed_at', r.pir_closed_at,
+    'pir_lessons', r.pir_lessons, 'pir_verdict', r.pir_verdict,
+    'created_by', r.created_by, 'created_at', r.created_at,
+    'updated_by', r.updated_by, 'updated_at', r.updated_at,
+    'approved_by', r.approved_by, 'approved_at', r.approved_at, 'version', r.version);
+END $$;
+
+CREATE OR REPLACE FUNCTION pmo_business_case_errors(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.pmo_business_cases%ROWTYPE; cfg jsonb; errs jsonb := '[]'::jsonb;
+BEGIN
+  SELECT * INTO r FROM public.pmo_business_cases WHERE id = p_id;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  cfg := public.pmo_business_case_settings_json();
+  IF (cfg ->> 'require_options')::boolean AND jsonb_array_length(r.options) < 2 THEN
+    errs := errs || '"options_required"'::jsonb; END IF;
+  IF (cfg ->> 'require_do_nothing_option')::boolean AND NOT EXISTS (
+       SELECT 1 FROM jsonb_array_elements(r.options) o WHERE o ->> 'is_do_nothing' = 'true') THEN
+    errs := errs || '"do_nothing_option_required"'::jsonb; END IF;
+  IF r.recommended_key IS NULL OR btrim(r.recommended_key) = '' THEN
+    errs := errs || '"recommendation_required"'::jsonb;
+  ELSIF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r.options) o WHERE o ->> 'key' = r.recommended_key) THEN
+    errs := errs || '"recommendation_not_an_option"'::jsonb; END IF;
+  IF jsonb_array_length(r.risks) < 1 THEN errs := errs || '"risks_required"'::jsonb; END IF;
+  IF char_length(btrim(r.rationale)) < 10 THEN errs := errs || '"rationale_required"'::jsonb; END IF;
+  -- Sustainability/ethics gate (same verdict as business-case.rules.ts):
+  -- no number without unit, source and decision; a blocked or uncleared
+  -- required ethics review stops submit/approve.
+  IF (cfg ->> 'require_sustainability')::boolean AND jsonb_array_length(r.sustainability_metrics) < 1 THEN
+    errs := errs || '"sustainability_required"'::jsonb; END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r.sustainability_metrics) m
+             WHERE jsonb_typeof(m -> 'value') = 'number'
+               AND (coalesce(btrim(m ->> 'unit'), '') = ''
+                    OR char_length(btrim(coalesce(m ->> 'source', ''))) < 3
+                    OR char_length(btrim(coalesce(m ->> 'decision', ''))) < 3)) THEN
+    errs := errs || '"sustainability_source_decision_required"'::jsonb; END IF;
+  IF coalesce(r.ethics_review ->> 'status', '') = 'blocked' THEN
+    errs := errs || '"ethics_blocked"'::jsonb; END IF;
+  IF (cfg ->> 'require_ethics_review')::boolean
+     AND coalesce(r.ethics_review ->> 'status', 'not_started') NOT IN ('cleared', 'blocked') THEN
+    errs := errs || '"ethics_review_not_cleared"'::jsonb; END IF;
+  IF coalesce(r.ethics_review ->> 'status', '') = 'cleared'
+     AND (coalesce((r.ethics_review ->> 'conflicts_declared')::boolean, false) = false
+          OR coalesce(btrim(r.ethics_review ->> 'reviewer_id'), '') = ''
+          OR char_length(btrim(coalesce(r.ethics_review ->> 'decision', ''))) < 3) THEN
+    errs := errs || '"ethics_clearance_incomplete"'::jsonb; END IF;
+  -- Initiation completion: feasibility, funding, benefit measures and
+  -- owned/dated/evidenced sustainability targets (same verdict as rules).
+  IF (cfg ->> 'require_funding')::boolean THEN
+    IF r.funding IS NULL OR char_length(btrim(coalesce(r.funding ->> 'source', ''))) < 3
+       OR jsonb_typeof(r.funding -> 'amount') IS DISTINCT FROM 'number'
+       OR (r.funding ->> 'amount')::numeric <= 0
+       OR coalesce(r.funding ->> 'currency', '') !~ '^[A-Z]{3}$' THEN
+      errs := errs || '"funding_required"'::jsonb;
+    ELSIF coalesce((r.funding ->> 'secured')::boolean, false) = false THEN
+      errs := errs || '"funding_not_secured"'::jsonb;
+    ELSIF EXISTS (SELECT 1 FROM jsonb_array_elements(r.options) o
+                  WHERE o ->> 'key' = r.recommended_key
+                    AND (r.funding ->> 'amount')::numeric < (o ->> 'cost')::numeric) THEN
+      errs := errs || '"funding_below_recommended_cost"'::jsonb;
+    END IF;
+  END IF;
+  IF (cfg ->> 'require_feasibility')::boolean THEN
+    IF EXISTS (SELECT 1 FROM unnest(ARRAY['technical','commercial','financial','operational','legal','environmental','schedule']) d
+               WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r.feasibility) f
+                                 WHERE f ->> 'dimension' = d
+                                   AND f ->> 'verdict' IN ('feasible','feasible_with_conditions')
+                                   AND char_length(btrim(coalesce(f ->> 'evidence', ''))) >= 3
+                                   AND (f ->> 'verdict' <> 'feasible_with_conditions'
+                                        OR char_length(btrim(coalesce(f ->> 'conditions', ''))) >= 3))) THEN
+      errs := errs || '"feasibility_incomplete"'::jsonb;
+    END IF;
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r.assumptions) a
+             WHERE coalesce(a ->> 'status', 'open') = 'invalidated') THEN
+    errs := errs || '"assumption_invalidated"'::jsonb;
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(r.sustainability_metrics) m
+             WHERE jsonb_typeof(m -> 'target') = 'number'
+               AND (coalesce(btrim(m ->> 'owner_id'), '') = ''
+                    OR coalesce(btrim(m ->> 'target_date'), '') = ''
+                    OR char_length(btrim(coalesce(m ->> 'evidence_ref', ''))) < 3)) THEN
+    errs := errs || '"sustainability_target_incomplete"'::jsonb;
+  END IF;
+  RETURN errs;
+END $$;
+
+CREATE OR REPLACE FUNCTION pmo_business_case_save(p_id uuid, p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.pmo_business_cases%ROWTYPE; before jsonb; k text; errs jsonb := '[]'::jsonb; nid uuid;
+BEGIN
+  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT (public.pmo_business_case_settings_json() ->> 'enabled')::boolean THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Business case is off in settings.'));
+  END IF;
+  IF jsonb_typeof(p_body) IS DISTINCT FROM 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('', 'invalid', 'The body must be an object.')));
+  END IF;
+  FOR k IN SELECT jsonb_object_keys(p_body) LOOP
+    IF k NOT IN ('project_id', 'portfolio_code', 'title_en', 'title_ar', 'options', 'recommended_key',
+                 'risks', 'rationale', 'benefit_lines', 'go_live_date',
+                 'sustainability_metrics', 'ethics_review', 'assumptions', 'funding', 'feasibility') THEN
+      errs := errs || public.reg_err_item('/' || k, 'unknown_field', 'This field is not part of a business case.');
+    END IF;
+  END LOOP;
+  IF jsonb_typeof(coalesce(p_body -> 'options', '[]'::jsonb)) <> 'array'
+     OR jsonb_array_length(coalesce(p_body -> 'options', '[]'::jsonb)) > 12 THEN
+    errs := errs || public.reg_err_item('/options', 'invalid', 'At most 12 options.');
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p_body -> 'options', '[]'::jsonb)) o
+             WHERE coalesce(btrim(o ->> 'key'), '') = ''
+                OR jsonb_typeof(o -> 'cost') IS DISTINCT FROM 'number'
+                OR jsonb_typeof(o -> 'benefit') IS DISTINCT FROM 'number'
+                OR (o ->> 'cost')::numeric < 0 OR (o ->> 'benefit')::numeric < 0) THEN
+    errs := errs || public.reg_err_item('/options', 'invalid', 'Every option has a key and non-negative cost and benefit.');
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p_body -> 'options', '[]'::jsonb)) o,
+                    jsonb_array_elements(coalesce(o -> 'cash_flows', '[]'::jsonb)) f
+             WHERE jsonb_typeof(f -> 'year_offset') IS DISTINCT FROM 'number'
+                OR (f ->> 'year_offset')::numeric NOT BETWEEN 0 AND 30
+                OR jsonb_typeof(f -> 'cost') IS DISTINCT FROM 'number'
+                OR jsonb_typeof(f -> 'benefit') IS DISTINCT FROM 'number') THEN
+    errs := errs || public.reg_err_item('/options', 'invalid', 'Cash flows carry year_offset 0 to 30, cost and benefit.');
+  END IF;
+  IF jsonb_typeof(coalesce(p_body -> 'benefit_lines', '[]'::jsonb)) <> 'array'
+     OR jsonb_array_length(coalesce(p_body -> 'benefit_lines', '[]'::jsonb)) > 100 THEN
+    errs := errs || public.reg_err_item('/benefit_lines', 'invalid', 'At most 100 benefit lines.');
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p_body -> 'benefit_lines', '[]'::jsonb)) l
+             WHERE coalesce(btrim(l ->> 'key'), '') = ''
+                OR jsonb_typeof(l -> 'planned') IS DISTINCT FROM 'number'
+                OR jsonb_typeof(l -> 'realised') IS DISTINCT FROM 'number'
+                OR coalesce(l ->> 'cause', 'other') NOT IN ('delay', 'scope_cut', 'adoption', 'measurement', 'other')) THEN
+    errs := errs || public.reg_err_item('/benefit_lines', 'invalid', 'Every line has a key, planned, realised and a named cause.');
+  END IF;
+  IF jsonb_typeof(coalesce(p_body -> 'sustainability_metrics', '[]'::jsonb)) <> 'array'
+     OR jsonb_array_length(coalesce(p_body -> 'sustainability_metrics', '[]'::jsonb)) > 50 THEN
+    errs := errs || public.reg_err_item('/sustainability_metrics', 'invalid', 'At most 50 sustainability metrics.');
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p_body -> 'sustainability_metrics', '[]'::jsonb)) m
+             WHERE coalesce(btrim(m ->> 'key'), '') = ''
+                OR (jsonb_typeof(m -> 'value') = 'number'
+                    AND (coalesce(btrim(m ->> 'unit'), '') = ''
+                         OR char_length(btrim(coalesce(m ->> 'source', ''))) < 3
+                         OR char_length(btrim(coalesce(m ->> 'decision', ''))) < 3))) THEN
+    errs := errs || public.reg_err_item('/sustainability_metrics', 'invalid',
+      'A sustainability number needs its unit, source and the decision it informs.');
+  END IF;
+  IF p_body ? 'ethics_review' AND p_body -> 'ethics_review' <> 'null'::jsonb
+     AND coalesce(p_body -> 'ethics_review' ->> 'status', '') NOT IN ('not_started', 'in_review', 'cleared', 'blocked') THEN
+    errs := errs || public.reg_err_item('/ethics_review', 'invalid', 'not_started, in_review, cleared or blocked.');
+  END IF;
+  IF coalesce(p_body -> 'ethics_review' ->> 'status', '') = 'cleared'
+     AND (coalesce((p_body -> 'ethics_review' ->> 'conflicts_declared')::boolean, false) = false
+          OR coalesce(btrim(p_body -> 'ethics_review' ->> 'reviewer_id'), '') = ''
+          OR char_length(btrim(coalesce(p_body -> 'ethics_review' ->> 'decision', ''))) < 3) THEN
+    errs := errs || public.reg_err_item('/ethics_review', 'invalid',
+      'A cleared ethics review needs conflicts declared, a reviewer and a decision.');
+  END IF;
+  IF jsonb_array_length(errs) > 0 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
+  END IF;
+  IF p_id IS NULL THEN
+    INSERT INTO public.pmo_business_cases
+      (project_id, portfolio_code, title_en, title_ar, options, recommended_key, risks, rationale,
+       benefit_lines, go_live_date, sustainability_metrics, ethics_review, assumptions, funding,
+       feasibility, created_by, updated_by)
+    VALUES (nullif(p_body ->> 'project_id', '')::uuid, nullif(btrim(p_body ->> 'portfolio_code'), ''),
+      btrim(p_body ->> 'title_en'), nullif(btrim(p_body ->> 'title_ar'), ''),
+      coalesce(p_body -> 'options', '[]'::jsonb), nullif(btrim(p_body ->> 'recommended_key'), ''),
+      coalesce(p_body -> 'risks', '[]'::jsonb), coalesce(p_body ->> 'rationale', ''),
+      coalesce(p_body -> 'benefit_lines', '[]'::jsonb), nullif(p_body ->> 'go_live_date', '')::date,
+      coalesce(p_body -> 'sustainability_metrics', '[]'::jsonb),
+      CASE WHEN p_body -> 'ethics_review' = 'null'::jsonb THEN NULL ELSE p_body -> 'ethics_review' END,
+      coalesce(p_body -> 'assumptions', '[]'::jsonb),
+      CASE WHEN p_body -> 'funding' = 'null'::jsonb THEN NULL ELSE p_body -> 'funding' END,
+      coalesce(p_body -> 'feasibility', '[]'::jsonb),
+      public.app_actor(), public.app_actor())
+    RETURNING id INTO nid;
+    PERFORM public.log_audit_write('pmo_business_case_create', 'pmo_business_case', nid::text,
+      NULL, public.pmo_business_case_snapshot(nid), btrim(p_reason));
+    RETURN public.pmo_business_case_get(nid);
+  END IF;
+  SELECT * INTO r FROM public.pmo_business_cases WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF p_version IS NOT NULL AND p_version <> r.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF r.status NOT IN ('draft', 'rejected') THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a draft or rejected business case is edited.'));
+  END IF;
+  before := public.pmo_business_case_snapshot(r.id);
+  UPDATE public.pmo_business_cases SET
+    project_id = CASE WHEN p_body ? 'project_id' THEN nullif(p_body ->> 'project_id', '')::uuid ELSE project_id END,
+    portfolio_code = CASE WHEN p_body ? 'portfolio_code' THEN nullif(btrim(p_body ->> 'portfolio_code'), '') ELSE portfolio_code END,
+    title_en = CASE WHEN p_body ? 'title_en' THEN btrim(p_body ->> 'title_en') ELSE title_en END,
+    title_ar = CASE WHEN p_body ? 'title_ar' THEN nullif(btrim(p_body ->> 'title_ar'), '') ELSE title_ar END,
+    options = CASE WHEN p_body ? 'options' THEN p_body -> 'options' ELSE options END,
+    recommended_key = CASE WHEN p_body ? 'recommended_key' THEN nullif(btrim(p_body ->> 'recommended_key'), '') ELSE recommended_key END,
+    risks = CASE WHEN p_body ? 'risks' THEN p_body -> 'risks' ELSE risks END,
+    rationale = CASE WHEN p_body ? 'rationale' THEN p_body ->> 'rationale' ELSE rationale END,
+    benefit_lines = CASE WHEN p_body ? 'benefit_lines' THEN p_body -> 'benefit_lines' ELSE benefit_lines END,
+    go_live_date = CASE WHEN p_body ? 'go_live_date' THEN nullif(p_body ->> 'go_live_date', '')::date ELSE go_live_date END,
+    sustainability_metrics = CASE WHEN p_body ? 'sustainability_metrics' THEN p_body -> 'sustainability_metrics' ELSE sustainability_metrics END,
+    ethics_review = CASE WHEN p_body ? 'ethics_review'
+      THEN CASE WHEN p_body -> 'ethics_review' = 'null'::jsonb THEN NULL ELSE p_body -> 'ethics_review' END
+      ELSE ethics_review END,
+    assumptions = CASE WHEN p_body ? 'assumptions' THEN p_body -> 'assumptions' ELSE assumptions END,
+    funding = CASE WHEN p_body ? 'funding'
+      THEN CASE WHEN p_body -> 'funding' = 'null'::jsonb THEN NULL ELSE p_body -> 'funding' END
+      ELSE funding END,
+    feasibility = CASE WHEN p_body ? 'feasibility' THEN p_body -> 'feasibility' ELSE feasibility END,
+    status = 'draft', version = version + 1, updated_by = public.app_actor(), updated_at = clock_timestamp()
+  WHERE id = r.id;
+  PERFORM public.log_audit_write('pmo_business_case_update', 'pmo_business_case', r.id::text,
+    before, public.pmo_business_case_snapshot(r.id), btrim(p_reason));
+  RETURN public.pmo_business_case_get(r.id);
+END $$;
+
+CREATE OR REPLACE FUNCTION pmo_business_case_decide(p_id uuid, p_action text, p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.pmo_business_cases%ROWTYPE; before jsonb; errs jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT (public.pmo_business_case_settings_json() ->> 'enabled')::boolean THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Business case is off in settings.'));
+  END IF;
+  IF p_action NOT IN ('submit', 'approve', 'reject', 'pir_close', 'change_request', 'gate_reaffirm') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/action', 'invalid', 'submit, approve, reject, pir_close, change_request or gate_reaffirm.')));
+  END IF;
+  SELECT * INTO r FROM public.pmo_business_cases WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF p_version IS NOT NULL AND p_version <> r.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  before := public.pmo_business_case_snapshot(r.id);
+  IF p_action = 'submit' THEN
+    IF r.status NOT IN ('draft', 'rejected') THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a draft is submitted.')); END IF;
+    errs := public.pmo_business_case_errors(r.id);
+    IF jsonb_array_length(errs) > 0 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+    UPDATE public.pmo_business_cases SET status = 'submitted', version = version + 1,
+      updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE id = r.id;
+  ELSIF p_action = 'approve' THEN
+    IF r.status <> 'submitted' THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a submitted case is approved.')); END IF;
+    IF r.created_by = public.app_actor() THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The approver is not the creator.')); END IF;
+    errs := public.pmo_business_case_errors(r.id);
+    IF jsonb_array_length(errs) > 0 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+    UPDATE public.pmo_business_cases SET status = 'approved', approved_by = public.app_actor(),
+      approved_at = clock_timestamp(),
+      approved_baseline = jsonb_build_object('version', r.version + 1,
+        'approved_by', public.app_actor(), 'approved_at', clock_timestamp(),
+        'snapshot', public.pmo_business_case_snapshot(r.id)),
+      go_live_date = coalesce(nullif(p_body ->> 'go_live_date', '')::date, go_live_date),
+      version = version + 1, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE id = r.id;
+  ELSIF p_action = 'reject' THEN
+    IF r.status <> 'submitted' THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a submitted case is rejected.')); END IF;
+    UPDATE public.pmo_business_cases SET status = 'rejected', version = version + 1,
+      updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE id = r.id;
+  ELSIF p_action = 'change_request' THEN
+    -- Post-approval change: the approved baseline is preserved verbatim;
+    -- the request (reference, reason, requester, impact, materiality and
+    -- whether gate reaffirmation is required) is appended, never applied
+    -- silently. Applying a material change needs gate_reaffirm first.
+    IF r.status <> 'approved' OR r.approved_baseline IS NULL THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'A change request needs an approved case with a frozen baseline.')); END IF;
+    IF char_length(btrim(coalesce(p_body ->> 'reference', ''))) < 3
+       OR jsonb_typeof(p_body -> 'impact') IS DISTINCT FROM 'object' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/reference', 'required', 'A change request needs a reference and an impact assessment.'))); END IF;
+    UPDATE public.pmo_business_cases SET
+      change_requests = change_requests || jsonb_build_array(jsonb_build_object(
+        'reference', btrim(p_body ->> 'reference'), 'reason', btrim(p_reason),
+        'requested_by', public.app_actor(), 'requested_at', clock_timestamp(),
+        'impact', p_body -> 'impact',
+        'material', coalesce((p_body ->> 'material')::boolean, false),
+        'requires_gate_reaffirmation', coalesce((p_body ->> 'requires_gate_reaffirmation')::boolean, false),
+        'baseline_version', (r.approved_baseline ->> 'version')::int,
+        'status', 'open')),
+      version = version + 1, updated_by = public.app_actor(), updated_at = clock_timestamp()
+    WHERE id = r.id;
+  ELSIF p_action = 'gate_reaffirm' THEN
+    IF r.status <> 'approved' OR r.approved_baseline IS NULL THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Gate reaffirmation needs an approved case.')); END IF;
+    IF char_length(btrim(coalesce(p_body ->> 'gate', ''))) < 3
+       OR coalesce(p_body ->> 'decision', '') NOT IN ('reaffirmed', 'rejected', 'deferred') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/gate', 'required', 'Gate reaffirmation needs a named gate and a decision.'))); END IF;
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(r.change_requests) c
+               WHERE c ->> 'reference' = p_body ->> 'reference'
+                 AND c ->> 'requested_by' = public.app_actor()::text) THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The gate decider is not the change requester.')); END IF;
+    UPDATE public.pmo_business_cases SET
+      change_requests = (
+        SELECT coalesce(jsonb_agg(
+          CASE WHEN c ->> 'reference' = p_body ->> 'reference'
+               THEN c || jsonb_build_object('gate', btrim(p_body ->> 'gate'),
+                      'gate_decision', p_body ->> 'decision',
+                      'gate_decided_by', public.app_actor(),
+                      'gate_decided_at', clock_timestamp(),
+                      'status', CASE WHEN p_body ->> 'decision' = 'reaffirmed' THEN 'reaffirmed' ELSE p_body ->> 'decision' END)
+               ELSE c END), '[]'::jsonb)
+        FROM jsonb_array_elements(change_requests) c),
+      version = version + 1, updated_by = public.app_actor(), updated_at = clock_timestamp()
+    WHERE id = r.id;
+  ELSE  -- pir_close
+    IF r.status <> 'approved' OR r.pir_closed_at IS NOT NULL THEN
+      PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only an approved case with an open PIR closes its PIR.')); END IF;
+    IF coalesce(r.go_live_date, nullif(p_body ->> 'go_live_date', '')::date) IS NULL THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/go_live_date', 'required', 'The PIR clock needs the go-live date.'))); END IF;
+    IF char_length(btrim(coalesce(p_body ->> 'pir_lessons', ''))) < 3
+       OR coalesce(p_body ->> 'pir_verdict', '') NOT IN ('realised', 'partially_realised', 'not_realised') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/pir_lessons', 'required', 'PIR closure needs lessons and a benefits verdict.'))); END IF;
+    UPDATE public.pmo_business_cases SET
+      go_live_date = coalesce(go_live_date, nullif(p_body ->> 'go_live_date', '')::date),
+      pir_closed_at = coalesce(nullif(p_body ->> 'pir_closed_at', '')::date, current_date),
+      pir_lessons = btrim(p_body ->> 'pir_lessons'), pir_verdict = p_body ->> 'pir_verdict',
+      version = version + 1, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE id = r.id;
+  END IF;
+  PERFORM public.log_audit_write('pmo_business_case_' || p_action, 'pmo_business_case', r.id::text,
+    before, public.pmo_business_case_snapshot(r.id), btrim(p_reason));
+  RETURN public.pmo_business_case_get(r.id);
+END $$;
+
+-- AI draft (business case / plan / document): a proposal only. It names
+-- its exact place, values, attributes, relations, owner, dates, evidence
+-- and sources inside the authorised context, and carries the diff the
+-- service computed. Review/approve/apply/undo are separate authorised
+-- acts; the approver is never the creator; creation is idempotent on
+-- (created_by, idempotency_key) with a content fingerprint; every write
+-- is audited. Nothing is committed, sent or approved by the draft itself.
+CREATE TABLE IF NOT EXISTS public.pmo_ai_drafts (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind            text NOT NULL CHECK (kind IN ('business_case', 'plan', 'document')),
+  place           text NOT NULL CHECK (char_length(btrim(place)) >= 3),
+  target_ref      text,
+  values          jsonb NOT NULL CHECK (jsonb_typeof(values) = 'object'),
+  attributes      jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(attributes) = 'object'),
+  relations       jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(relations) = 'array'),
+  owner_id        uuid REFERENCES public.users (id),
+  due_date        date,
+  evidence        jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(evidence) = 'array'),
+  sources         jsonb NOT NULL CHECK (jsonb_typeof(sources) = 'array'),
+  context_refs    jsonb NOT NULL CHECK (jsonb_typeof(context_refs) = 'array'),
+  diff            jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(diff) = 'array'),
+  previous_values jsonb CHECK (previous_values IS NULL OR jsonb_typeof(previous_values) = 'object'),
+  status          text NOT NULL DEFAULT 'draft'
+    CHECK (status IN ('draft', 'in_review', 'approved', 'rejected', 'applied', 'undone')),
+  idempotency_key text NOT NULL CHECK (char_length(idempotency_key) >= 8),
+  fingerprint     text NOT NULL,
+  created_by      uuid REFERENCES public.users (id),
+  reviewed_by     uuid REFERENCES public.users (id),
+  approved_by     uuid REFERENCES public.users (id),
+  version         integer NOT NULL DEFAULT 1 CHECK (version >= 1),
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (created_by, idempotency_key)
+);
+DO $$
+BEGIN
+  EXECUTE 'ALTER TABLE public.pmo_ai_drafts ENABLE ROW LEVEL SECURITY';
+  EXECUTE 'ALTER TABLE public.pmo_ai_drafts FORCE ROW LEVEL SECURITY';
+  EXECUTE 'DROP POLICY IF EXISTS pmo_ai_drafts_definer ON public.pmo_ai_drafts';
+  EXECUTE 'CREATE POLICY pmo_ai_drafts_definer ON public.pmo_ai_drafts FOR ALL TO pmis_definer USING (true) WITH CHECK (true)';
+  EXECUTE 'ALTER TABLE public.pmo_ai_drafts OWNER TO pmis_definer';
+END $$;
+GRANT SELECT, DELETE ON public.pmo_ai_drafts TO pmis_reset_owner;
+DO $$
+DECLARE def text; anchor text := '(''pmo_business_cases'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_ai_drafts''' IN def) = 0 AND position(anchor IN def) > 0 THEN
+    def := replace(def, anchor, anchor || ', (''pmo_ai_drafts'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')');
+    EXECUTE def;
+  END IF;
+END $$;
+
+DO $$
+DECLARE r record; def text; marker text := '''plan_freeze_rows'', ''plan_freezes'',';
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position(marker IN def) > 0 AND position('pmo_ai_drafts' IN def) = 0 THEN
+      EXECUTE regexp_replace(def, marker, '''pmo_ai_drafts'', ' || marker);
+    END IF;
+  END LOOP;
+END $$;
+
+CREATE OR REPLACE FUNCTION pmo_ai_draft_snapshot(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.pmo_ai_drafts%ROWTYPE;
+BEGIN
+  SELECT * INTO r FROM public.pmo_ai_drafts WHERE id = p_id;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  RETURN jsonb_build_object('id', r.id, 'kind', r.kind, 'place', r.place,
+    'target_ref', r.target_ref, 'values', r.values, 'attributes', r.attributes,
+    'relations', r.relations, 'owner_id', r.owner_id, 'due_date', r.due_date,
+    'evidence', r.evidence, 'sources', r.sources, 'context_refs', r.context_refs,
+    'diff', r.diff, 'previous_values', r.previous_values, 'status', r.status,
+    'idempotency_key', r.idempotency_key, 'fingerprint', r.fingerprint,
+    'created_by', r.created_by, 'reviewed_by', r.reviewed_by,
+    'approved_by', r.approved_by, 'version', r.version,
+    'created_at', r.created_at, 'updated_at', r.updated_at);
+END $$;
+
+CREATE OR REPLACE FUNCTION pmo_ai_draft_create(p_body jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE nid uuid; existing public.pmo_ai_drafts%ROWTYPE;
+BEGIN
+  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO existing FROM public.pmo_ai_drafts
+   WHERE created_by = public.app_actor()
+     AND idempotency_key = p_body ->> 'idempotency_key';
+  IF FOUND THEN
+    IF existing.fingerprint <> p_body ->> 'fingerprint' THEN
+      PERFORM public.wf_err('precondition_failed',
+        jsonb_build_object('detail', 'Idempotency key already used for different content.'));
+    END IF;
+    RETURN public.pmo_ai_draft_snapshot(existing.id)
+      || jsonb_build_object('idempotent_replay', true);
+  END IF;
+  INSERT INTO public.pmo_ai_drafts
+    (kind, place, target_ref, values, attributes, relations, owner_id, due_date,
+     evidence, sources, context_refs, diff, previous_values, idempotency_key,
+     fingerprint, created_by)
+  VALUES (p_body ->> 'kind', btrim(p_body ->> 'place'), nullif(p_body ->> 'target_ref', ''),
+    p_body -> 'values', coalesce(p_body -> 'attributes', '{}'::jsonb),
+    coalesce(p_body -> 'relations', '[]'::jsonb),
+    nullif(p_body ->> 'owner_id', '')::uuid, nullif(p_body ->> 'due_date', '')::date,
+    coalesce(p_body -> 'evidence', '[]'::jsonb), p_body -> 'sources',
+    p_body -> 'context_refs', coalesce(p_body -> 'diff', '[]'::jsonb),
+    CASE WHEN p_body -> 'previous_values' = 'null'::jsonb THEN NULL ELSE p_body -> 'previous_values' END,
+    p_body ->> 'idempotency_key', p_body ->> 'fingerprint', public.app_actor())
+  RETURNING id INTO nid;
+  PERFORM public.log_audit_write('pmo_ai_draft_create', 'pmo_ai_draft', nid::text,
+    NULL, public.pmo_ai_draft_snapshot(nid), btrim(p_reason));
+  RETURN public.pmo_ai_draft_snapshot(nid) || jsonb_build_object('idempotent_replay', false);
+END $$;
+
+CREATE OR REPLACE FUNCTION pmo_ai_drafts_list(p_status text DEFAULT NULL, p_limit integer DEFAULT 100) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE items jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT coalesce(jsonb_agg(s ORDER BY s ->> 'updated_at' DESC), '[]'::jsonb) INTO items
+  FROM (SELECT public.pmo_ai_draft_snapshot(id) AS s FROM public.pmo_ai_drafts
+        WHERE p_status IS NULL OR status = p_status
+        ORDER BY updated_at DESC LIMIT least(greatest(coalesce(p_limit, 100), 1), 200)) q;
+  RETURN jsonb_build_object('items', items);
+END $$;
+
+CREATE OR REPLACE FUNCTION pmo_ai_draft_decide(p_id uuid, p_action text, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.pmo_ai_drafts%ROWTYPE; before jsonb; ns text;
+BEGIN
+  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO r FROM public.pmo_ai_drafts WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF p_version IS NOT NULL AND p_version <> r.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  before := public.pmo_ai_draft_snapshot(r.id);
+  ns := CASE p_action
+    WHEN 'submit_review' THEN 'in_review'
+    WHEN 'approve' THEN 'approved'
+    WHEN 'reject' THEN 'rejected'
+    WHEN 'apply' THEN 'applied'
+    WHEN 'undo' THEN 'undone'
+    ELSE NULL END;
+  IF ns IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/action', 'invalid', 'submit_review, approve, reject, apply or undo.')));
+  END IF;
+  IF NOT ((r.status = 'draft' AND ns IN ('in_review', 'rejected'))
+       OR (r.status = 'in_review' AND ns IN ('approved', 'rejected'))
+       OR (r.status = 'approved' AND ns = 'applied')
+       OR (r.status = 'applied' AND ns = 'undone')) THEN
+    PERFORM public.wf_err('invalid_transition',
+      jsonb_build_object('detail', 'AI draft transition ' || r.status || ' -> ' || ns || ' is not allowed.'));
+  END IF;
+  IF ns IN ('approved', 'applied') AND r.created_by = public.app_actor() THEN
+    PERFORM public.wf_err('invalid_transition',
+      jsonb_build_object('detail', 'The approver is not the creator.'));
+  END IF;
+  UPDATE public.pmo_ai_drafts SET status = ns,
+    reviewed_by = CASE WHEN ns = 'in_review' THEN public.app_actor() ELSE reviewed_by END,
+    approved_by = CASE WHEN ns = 'approved' THEN public.app_actor() ELSE approved_by END,
+    version = version + 1, updated_at = clock_timestamp()
+  WHERE id = r.id;
+  PERFORM public.log_audit_write('pmo_ai_draft_' || p_action, 'pmo_ai_draft', r.id::text,
+    before, public.pmo_ai_draft_snapshot(r.id), btrim(p_reason));
+  RETURN public.pmo_ai_draft_snapshot(r.id);
+END $$;
+
+DO $$
+DECLARE f record;
+BEGIN
+  FOR f IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+           WHERE n.nspname = 'public' AND p.proname = ANY (ARRAY[
+             'pmo_ai_draft_snapshot', 'pmo_ai_draft_create', 'pmo_ai_drafts_list', 'pmo_ai_draft_decide'])
+  LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f.sig);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f.sig);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f.sig);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f.sig);
+    END IF;
+  END LOOP;
+END $$;

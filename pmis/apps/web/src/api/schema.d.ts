@@ -49016,6 +49016,15 @@ export interface components {
                 warning: boolean;
                 by_cause: { cause: string; amount: number }[];
             };
+            benefit_dashboard?: {
+                items: { key: string; expected: number; realised: number; deviation: number;
+                    deviation_pct: number | null; status: string }[];
+                totals: { expected: number; realised: number; deviation: number;
+                    deviation_pct: number | null; below_target: number };
+            };
+            feasibility?: { errors: string[]; benefit_measure_errors: string[] };
+            assumptions?: { key: string; text: string }[];
+            funding?: { source: string; amount: number; currency: string; secured: boolean } | null;
             pir?: {
                 status: "not_due" | "due" | "overdue" | "closed";
                 due_date: string | null;

@@ -257,6 +257,20 @@ export function PmoBusinessCasePanel() {
               key: m.key, value: m.value ?? '—', unit: m.unit, source: m.source, decision: m.decision,
             })}</p>
           ))}
+          {c.benefit_dashboard && c.benefit_dashboard.totals.expected !== 0 && (
+            <p className="text-mute" data-testid={`pmo-benefit-dashboard-${c.id}`}>
+              {t('pmoBusinessCase.benefit_dashboard', {
+                expected: c.benefit_dashboard.totals.expected,
+                realised: c.benefit_dashboard.totals.realised,
+                deviation: c.benefit_dashboard.totals.deviation,
+                pct: c.benefit_dashboard.totals.deviation_pct ?? '—',
+              })}
+            </p>
+          )}
+          {c.feasibility && c.feasibility.errors.length > 0 && (
+            <p className="text-mute">{t('pmoBusinessCase.feasibility_blocked', {
+              errors: c.feasibility.errors.join(', ') })}</p>
+          )}
           {c.pir && <p className="text-mute">{t('pmoBusinessCase.pir', {
             status: t(`pmoBusinessCase.pir_${c.pir.status}`), due: c.pir.due_date ?? '—',
           })}</p>}

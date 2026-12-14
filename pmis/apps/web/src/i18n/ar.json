@@ -16697,6 +16697,9 @@
     "verdict_realised": "محققة",
     "verdict_partially_realised": "محققة جزئيًا",
     "verdict_not_realised": "غير محققة",
+    "benefit_dashboard": "المتوقع {{expected}} · المحقق {{realised}} · الانحراف {{deviation}} ({{pct}}%)",
+    "feasibility_blocked": "فجوات الجدوى/التمويل: {{errors}}",
+    "ai_draft_note": "مسودات الذكاء مقترحات فقط: المراجعة والاعتماد من مخوّل قبل أي تطبيق.",
     "register_leakage": "تسرب سجل المنافع بحسب المحفظة"
   },
   "pmoMetrics": {

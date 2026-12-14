@@ -36,6 +36,27 @@ export class PmoBusinessCasesController {
     return this.svc.list(auth, q);
   }
 
+  @Get('ai-drafts')
+  listAiDrafts(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.listAiDrafts(auth, q);
+  }
+
+  @Post('ai-drafts') @HttpCode(201)
+  createAiDraft(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createAiDraft(auth, body);
+  }
+
+  @Post('ai-drafts/:id/decide') @HttpCode(200)
+  decideAiDraft(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.svc.decideAiDraft(auth, id, ifMatch, body);
+  }
+
+  @Get('benefit-dashboard')
+  benefitDashboard(@Auth() auth: AuthContext) {
+    return this.svc.benefitDashboard(auth);
+  }
+
   @Get('leakage-register')
   leakageRegister(@Auth() auth: AuthContext) {
     return this.svc.leakageRegister(auth);
