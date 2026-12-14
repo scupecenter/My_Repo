@@ -84,6 +84,8 @@ describe('Report Center', () => {
     const open = await screen.findByTestId('rc-ask-open');
     expect(open).toHaveTextContent(/Ask/);
     expect(screen.getByTestId('rc-ask-contextual')).toBeInTheDocument();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
     fireEvent.click(screen.getByTestId('rc-view'));
     await screen.findByTestId('rc-asof');
     fireEvent.click(open);
