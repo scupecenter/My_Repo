@@ -35,7 +35,9 @@ const reinspect = (a: { api: Team['entry']['api'] }, id: string) => a.api.call('
 describe('re-inspection of a failed Quality inspection', () => {
   it('creates a linked Pending record with the copied fields, leaves the failed record alone, and allows one open re-inspection at a time', async () => {
     const f = await failed(`QC-${U}-1`);
-    expect(f.allowed_actions).toContain('reinspect');
+    // allowed_actions are per caller: reinspect is offered to whoever may create Quality records (the entry holder), not to the approver whose response approveAll returns.
+    const seenByEntry = await t.entry.api.call('get', recPath('quality', f.id as string));
+    expect(seenByEntry.body.allowed_actions).toContain('reinspect');
     const res = await reinspect(t.entry, f.id as string);
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ state: 'entry', record_type: 'qc', site_id: t.site.id });

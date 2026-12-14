@@ -50,13 +50,33 @@ export class HealthController {
     try {
       const h = (await this.db.client.$queryRaw<{ j: { jobs_failed_24h: number; integrity: Record<string, { status: string | null }>; alerts_ran_at: string | null } }[]>(
         Prisma.sql`SELECT log_health() AS j`))[0]!.j;
-      const mail = await this.mail.healthWord().catch(() => 'failing' as const);
+      // Health settings (9373): switches, thresholds and the storage timeout.
+      // Defaults equal the old constants; a disabled check answers 'disabled'
+      // and never degrades. The database word is always real.
+      const cfg = await this.db.client.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT health_check_cfg() AS j`)
+        .then((r) => r[0]?.j ?? {}).catch(() => ({} as Record<string, unknown>));
+      const on = (k: string) => cfg[k] !== false;
+      const mail = on('check_mail') ? await this.mail.healthWord().catch(() => 'failing' as const) : 'disabled' as const;
       const integ = Object.values(h.integrity ?? {}).map((x) => x?.status ?? null);
-      const integrity = integ.includes('broken') ? 'broken' : integ.length > 0 && integ.every((x) => x === 'ok') ? 'ok' : 'unknown';
-      const jobs = Number(h.jobs_failed_24h ?? 0) > 0 ? 'failing' : 'ok';
-      const [storage, migrations] = await Promise.all([this.checks.storage(), this.checks.migrations().catch(() => 'unmanaged' as const)]);
-      const pdf = this.checks.pdf();
-      const degraded = mail === 'failing' || integrity === 'broken' || jobs === 'failing' || storage === 'failing' || migrations === 'behind';
+      const integrityWord = integ.includes('broken') ? 'broken' : integ.length > 0 && integ.every((x) => x === 'ok') ? 'ok' : 'unknown';
+      const integrity = on('check_integrity') ? integrityWord : 'disabled';
+      let jobsFailed = Number(h.jobs_failed_24h ?? 0);
+      if (typeof cfg.jobs_failed_window_hours === 'number' && cfg.jobs_failed_window_hours !== 24) {
+        jobsFailed = await this.db.client.$queryRaw<{ n: number }[]>(
+          Prisma.sql`SELECT health_jobs_failed_count(${cfg.jobs_failed_window_hours}::int) AS n`)
+          .then((r) => Number(r[0]?.n ?? jobsFailed)).catch(() => jobsFailed);
+      }
+      const threshold = typeof cfg.jobs_failed_threshold === 'number' ? cfg.jobs_failed_threshold : 1;
+      const jobs = on('check_jobs') ? (jobsFailed >= threshold ? 'failing' : 'ok') : 'disabled';
+      const timeoutMs = typeof cfg.storage_timeout_ms === 'number' ? cfg.storage_timeout_ms : undefined;
+      const [storage, migrations] = await Promise.all([
+        on('check_storage') ? this.checks.storage(timeoutMs) : Promise.resolve('disabled' as const),
+        on('check_migrations') ? this.checks.migrations().catch(() => 'unmanaged' as const) : Promise.resolve('disabled' as const),
+      ]);
+      const pdf = on('check_pdf') ? this.checks.pdf() : 'disabled' as const;
+      const degraded = mail === 'failing' || integrity === 'broken'
+        || (integrity === 'unknown' && cfg.integrity_unknown_degraded === true)
+        || jobs === 'failing' || storage === 'failing' || migrations === 'behind';
       return { status: degraded ? 'degraded' : 'ok', checks: { database: 'ok', migrations, storage, mail, integrity, jobs, pdf } };
     } catch {
       res.status(503);
