@@ -66002,7 +66002,7 @@ paths:
     post:
       tags:
       - pmo
-      operationId: createPmoScenario
+      operationId: createPmoPortfolioScenario
       summary: Create a portfolio scenario (reason, audited)
       description: '0.15.9690. A scenario may link to a #1933 what-if scenario; the link stays `unresolved_until_1933` until #1933 merges.
 
@@ -66031,7 +66031,7 @@ paths:
     get:
       tags:
       - pmo
-      operationId: getPmoScenario
+      operationId: getPmoPortfolioScenario
       summary: One portfolio scenario with its projects and runs (0.15.9690)
       description: '0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise).
 

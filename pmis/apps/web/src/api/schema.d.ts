@@ -105965,7 +105965,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    createPmoScenario: {
+    createPmoPortfolioScenario: {
         parameters: {
             query?: never;
             header?: never;
@@ -105992,7 +105992,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getPmoScenario: {
+    getPmoPortfolioScenario: {
         parameters: {
             query?: never;
             header?: never;
