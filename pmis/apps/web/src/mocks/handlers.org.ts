@@ -307,7 +307,7 @@ export const orgHandlers = [
     return HttpResponse.json(threadBody(t, me), { status: 201 });
   }),
   // ---- MSG-1 GAP-3 (2895): task proposals
-  http.post(`${B}/messages/:id/task-proposals`, async ({ params, request }) => {
+  http.post(`${B}/messages/actions/:id/task-proposals`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const me = meId(), hit = findMsg(me, params.id as string);
     if (!hit || hit.x.deleted_at) return problem(404, 'not_found', 'Message not found');
@@ -343,7 +343,7 @@ export const orgHandlers = [
     r.status = 'linked'; r.task_id = b.task_id; r.linked_by = me; r.linked_at = now(); save();
     return new HttpResponse(null, { status: 204 });
   }),
-  http.get(`${B}/messages/task-proposals/for-task/:task_id`, ({ params }) => {
+  http.get(`${B}/messages/task-proposals-for-task/:task_id`, ({ params }) => {
     const g = guard(); if (g) return g;
     const me = meId();
     return HttpResponse.json(O().taskProposals.filter((r) => r.task_id === params.task_id && r.status === 'linked' && !!thread(r.thread_id, me)));

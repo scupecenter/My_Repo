@@ -620,7 +620,7 @@ export const useTaskProposals = (threadId: string, enabled = true) =>
 export const useProposeTask = (threadId: string) => {
   const qc = useQueryClient();
   return useMutation<TaskProposal, ApiError, { id: string; title?: string }>({
-    mutationFn: (b) => api.post<TaskProposal>(`/messages/${b.id}/task-proposals`, { body: { title: b.title } }),
+    mutationFn: (b) => api.post<TaskProposal>(`/messages/actions/${b.id}/task-proposals`, { body: { title: b.title } }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
   });
 };

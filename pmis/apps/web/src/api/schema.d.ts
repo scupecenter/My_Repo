@@ -1843,7 +1843,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/messages/{message_id}/task-proposals": {
+    "/messages/actions/{message_id}/task-proposals": {
         parameters: {
             query?: never;
             header?: never;
@@ -1931,7 +1931,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/messages/task-proposals/for-task/{task_id}": {
+    "/messages/task-proposals-for-task/{task_id}": {
         parameters: {
             query?: never;
             header?: never;

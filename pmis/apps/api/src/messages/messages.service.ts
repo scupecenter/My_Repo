@@ -1595,7 +1595,7 @@ export class MessagesService {
 
   // ---------------------------------------------------------------- MSG-1 GAP-3 (2895): propose a task from a message
 
-  /** POST /messages/{id}/task-proposals: any member proposes; never creates a task (no ad-hoc creation exists). */
+  /** POST /messages/actions/{id}/task-proposals: any member proposes; never creates a task (no ad-hoc creation exists). */
   async proposeTask(auth: AuthContext, id: string, raw: unknown): Promise<MessageTaskProposalDto> {
     const b = parse(proposeTaskSchema, raw);
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
@@ -1641,7 +1641,7 @@ export class MessagesService {
     }
   }
 
-  /** GET /messages/task-proposals/for-task/{task_id}: the source messages of a task, for the thread members. */
+  /** GET /messages/task-proposals-for-task/{task_id}: the source messages of a task, for the thread members. */
   async taskProposalSources(auth: AuthContext, taskId: string): Promise<MessageTaskProposalDto[]> {
     if (!uuidSchema.safeParse(taskId).success) throw problems.notFound();
     const rows = await this.db.tx.$queryRaw<{ r: MessageTaskProposalDto[] }[]>(

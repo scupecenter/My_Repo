@@ -507,8 +507,6 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
       )}
     </article>
   );
-    </article>
-  );
 }
 
 /** M2 (2110): the channel header - members, add/remove (channel admin), rename, archive, mute and leave. Server doors enforce the rights; a refusal shows inline. */

@@ -111,11 +111,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/meetings/:id/minutes'],
   ['put', '/messages/threads/:id/prefs'],
   // MSG-1 GAP-3 (2895): propose a task from a message.
-  ['post', '/messages/:id/task-proposals'],
+  ['post', '/messages/actions/:id/task-proposals'],
   ['get', '/messages/threads/:id/task-proposals'],
   ['post', '/messages/task-proposals/:id/withdraw'],
   ['post', '/messages/task-proposals/:id/link-task'],
-  ['get', '/messages/task-proposals/for-task/:sub'],
+  ['get', '/messages/task-proposals-for-task/:sub'],
   ['put', '/settings/channels-features'],
   ['put', '/settings/meetings-features'],
   ['put', '/settings/messaging-features'],
