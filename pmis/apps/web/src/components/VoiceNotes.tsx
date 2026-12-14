@@ -175,6 +175,9 @@ function VoiceAssistant({ d, targetType, targetId }: { d: VoiceNotesData; target
   const { t, i18n } = useTranslation();
   const [text, setText] = useState('');
   const [listening, setListening] = useState(false);
+  const [interim, setInterim] = useState('');
+  const [lowConfidence, setLowConfidence] = useState(false);
+  const [reading, setReading] = useState<'idle' | 'speaking' | 'paused'>('idle');
   const [confirming, setConfirming] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const recRef = useRef<{ stop: () => void } | null>(null);
@@ -187,19 +190,41 @@ function VoiceAssistant({ d, targetType, targetId }: { d: VoiceNotesData; target
     const w = window as unknown as { SpeechRecognition?: new () => Record<string, unknown>; webkitSpeechRecognition?: new () => Record<string, unknown> };
     const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
     if (!Ctor) { setErr(t('voice.dictation_unsupported')); return; }
-    const r = new Ctor() as { lang: string; interimResults: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
-    r.lang = lang; r.interimResults = false;
-    r.onresult = (e) => { const said = e.results[0]?.[0]?.transcript ?? ''; setText((prev) => (prev ? `${prev} ${said}` : said)); };
-    r.onend = () => setListening(false);
-    r.onerror = () => { setListening(false); setErr(t('voice.mic_denied')); };
+    const r = new Ctor() as { lang: string; interimResults: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string; confidence?: number }> & { isFinal?: boolean }> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+    r.lang = lang; r.interimResults = true;
+    setInterim(''); setLowConfidence(false);
+    r.onresult = (e) => {
+      let interimText = '';
+      for (let i = 0; i < e.results.length; i += 1) {
+        const alt = e.results[i]?.[0];
+        if (!alt?.transcript) continue;
+        if (e.results[i]?.isFinal) {
+          const said = alt.transcript;
+          setText((prev) => (prev ? `${prev} ${said}` : said));
+          setConfirming(false);
+          if (typeof alt.confidence === 'number' && alt.confidence > 0 && alt.confidence < 0.6) setLowConfidence(true);
+        } else interimText += alt.transcript;
+      }
+      setInterim(interimText);
+    };
+    r.onend = () => { setListening(false); setInterim(''); };
+    r.onerror = () => { setListening(false); setInterim(''); setErr(t('voice.mic_denied')); };
     recRef.current = r; setListening(true); r.start();
   };
   const readAloud = () => {
     if (!text.trim() || typeof speechSynthesis === 'undefined') return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text.trim());
-    u.lang = lang; u.rate = Math.min(2, Math.max(0.5, d.tts_rate ?? 1));
+    u.lang = lang; u.rate = Math.min(1.5, Math.max(0.75, d.tts_rate ?? 1));
+    u.onend = () => setReading('idle');
+    u.onerror = () => setReading('idle');
+    setReading('speaking');
     speechSynthesis.speak(u);
+  };
+  const pauseReading = () => {
+    if (typeof speechSynthesis === 'undefined') return;
+    if (reading === 'speaking') { speechSynthesis.pause(); setReading('paused'); }
+    else if (reading === 'paused') { speechSynthesis.resume(); setReading('speaking'); }
   };
   return (
     <div className="mt-2 space-y-2 rounded-md border border-line p-2" data-testid="voice-assistant">
@@ -212,12 +237,15 @@ function VoiceAssistant({ d, targetType, targetId }: { d: VoiceNotesData; target
           ? <button type="button" className="btn btn-sm" data-testid="voice-dictate-stop" onClick={() => recRef.current?.stop()}>{t('voice.stop')}</button>
           : <button type="button" className="btn btn-sm" data-testid="voice-dictate" onClick={dictate}>{t('voice.dictate')}</button>)}
         {d.tts_enabled && <button type="button" className="btn btn-sm" data-testid="voice-read" disabled={!text.trim()} onClick={readAloud}>{t('voice.read_aloud')}</button>}
-        {d.tts_enabled && <button type="button" className="btn btn-sm" data-testid="voice-read-stop" onClick={() => typeof speechSynthesis !== 'undefined' && speechSynthesis.cancel()}>{t('voice.read_stop')}</button>}
+        {d.tts_enabled && reading !== 'idle' && <button type="button" className="btn btn-sm" data-testid="voice-read-pause" onClick={pauseReading}>{reading === 'paused' ? t('voice.read_resume') : t('voice.read_pause')}</button>}
+        {d.tts_enabled && <button type="button" className="btn btn-sm" data-testid="voice-read-stop" onClick={() => { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); setReading('idle'); }}>{t('voice.read_stop')}</button>}
         {d.commands_enabled && !confirming && <button type="button" className="btn btn-sm btn-accent" data-testid="voice-ask" disabled={!text.trim()} onClick={() => setConfirming(true)}>{t('voice.ask_confirm_first')}</button>}
         {d.commands_enabled && confirming && <button type="button" className="btn btn-sm btn-accent" data-testid="voice-ask-confirm" onClick={() => { window.dispatchEvent(new CustomEvent('ask:open', { detail: { question: text.trim(), surface: 'records', entity: { kind: targetType, id: targetId } } })); setConfirming(false); }}>{t('voice.ask_confirm')}</button>}
         {d.commands_enabled && confirming && <button type="button" className="btn btn-sm" data-testid="voice-ask-cancel" onClick={() => setConfirming(false)}>{t('common.cancel')}</button>}
       </div>
-      {listening && <p role="status" className="text-xs text-mute" data-testid="voice-listening">{t('voice.recording')}</p>}
+      {listening && <p role="status" className="text-xs text-mute" data-testid="voice-listening">{t('voice.recording')}{interim ? ` - ${interim}` : ''}</p>}
+      {lowConfidence && <p role="alert" className="text-xs text-lateInk" data-testid="voice-low-confidence">{t('voice.low_confidence')}</p>}
+      {confirming && <p className="text-xs text-mute" data-testid="voice-ask-impact">{t('voice.ask_impact_note')}</p>}
       {err && <p role="alert" className="text-xs text-lateInk">{err}</p>}
     </div>
   );

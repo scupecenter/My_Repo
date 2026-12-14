@@ -16290,7 +16290,11 @@
     "ask_confirm": "Confirm: ask",
     "raw_zero_note": "Dictation audio is not stored (raw retention 0 by default). Nothing runs without your confirmation.",
     "provider_unavailable": "Dictation is unavailable: the configured provider has no engine in this installation, so nothing is recognised, stored or sent anywhere. Choosing the browser provider instead means the browser's speech recogniser may send audio to the browser vendor's service for recognition.",
-    "raw_kept_note": "Raw dictation audio is never stored by this panel. The {{n}}-day raw retention applies only to a configured local/external engine; none is configured, so nothing is kept or sent. Nothing runs without your confirmation."
+    "raw_kept_note": "Raw dictation audio is never stored by this panel. The {{n}}-day raw retention applies only to a configured local/external engine; none is configured, so nothing is kept or sent. Nothing runs without your confirmation.",
+    "low_confidence": "Part of the dictation was unclear - check the text before confirming.",
+    "read_pause": "Pause reading",
+    "read_resume": "Resume reading",
+    "ask_impact_note": "This sends the question above to your private Ask. Nothing is posted, and any action Ask proposes still needs its own confirmation."
   },
   "vns": {
     "title": "Voice",
