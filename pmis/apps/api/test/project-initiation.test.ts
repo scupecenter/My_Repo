@@ -76,7 +76,7 @@ describe('project initiation', () => {
     expect(keys).toContain('acceptance'); // never exempted
     expect(keys).not.toContain('budget_funding');
     expect(keys).not.toContain('procurement');
-    expect(String(card.deficiencies[0].link)).toContain('initiation=');
+    expect(String(card.deficiencies[0]?.link)).toContain('initiation=');
   });
 
   it('expired exemption satisfies nothing', () => {
@@ -95,13 +95,13 @@ describe('project initiation', () => {
       plcTemplate: 'telecom', plcTemplateVersion: 'v3' }) as Record<string, Record<string, unknown>>;
     expect(views.issuable).toBe(true);
     for (const k of ['brief', 'charter', 'pid']) {
-      expect(views[k].generatedOnly).toBe(true);
-      expect(views[k].editableInPlace).toBe(false);
-      expect(String(views[k].fingerprint)).toHaveLength(64);
+      expect(views[k]?.generatedOnly).toBe(true);
+      expect(views[k]?.editableInPlace).toBe(false);
+      expect(String(views[k]?.fingerprint)).toHaveLength(64);
     }
-    const stages = (views.charter.plc as Record<string, unknown>).stages as Array<Record<string, unknown>>;
+    const stages = (views.charter?.plc as Record<string, unknown>).stages as Array<Record<string, unknown>>;
     expect(stages.length).toBeGreaterThan(0);
-    expect(stages[0].gateKey).toBeTruthy();
+    expect(stages[0]?.gateKey).toBeTruthy();
   });
 
   it('Steering Committee formation and decisions on existing gate/quorum only', () => {

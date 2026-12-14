@@ -78,7 +78,7 @@ export interface InitiationPackage {
   policy?: Record<string, unknown>; link_options?: Record<string, unknown>;
   validation?: Record<string, unknown>;
 }
-export interface InitiationDashboard {
+interface InitiationDashboard {
   packages?: InitiationPackage[];
   roles?: Array<{ code: string; label_en: string; label_ar: string }>;
   steering_formed?: number; decisions_due?: number;

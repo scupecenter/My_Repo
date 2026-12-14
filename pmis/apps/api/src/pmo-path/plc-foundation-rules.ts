@@ -772,5 +772,5 @@ export function nextPlcEscalation(input: {
   if (!input.deadlineExpired) return input.current;
   req(input.reason, 'escalation reason');
   const index = input.current === null ? -1 : PLC_ESCALATION_LADDER.indexOf(input.current);
-  return PLC_ESCALATION_LADDER[Math.min(index + 1, PLC_ESCALATION_LADDER.length - 1)];
+  return PLC_ESCALATION_LADDER[Math.min(index + 1, PLC_ESCALATION_LADDER.length - 1)] ?? null;
 }

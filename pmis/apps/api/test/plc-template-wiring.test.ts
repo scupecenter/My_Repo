@@ -91,7 +91,7 @@ describe('plc template wiring: preview guards', () => {
     const p = plcTemplatePreview(base);
     expect(p.views.list).toHaveLength(6);
     expect(p.views.timeline.map((s) => s.order)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(p.views.tree[0].children[0]).toEqual({ kind: 'gate', code: 'feasibility_gate' });
+    expect(p.views.tree[0]?.children[0]).toEqual({ kind: 'gate', code: 'feasibility_gate' });
     expect(p.publishes).toBe(false);
     expect(p.activates).toBe(false);
     expect(p.writes).toBe(false);

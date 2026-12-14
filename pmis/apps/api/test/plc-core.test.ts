@@ -48,7 +48,7 @@ describe('plc core: template to draft copy', () => {
   it('preview diff names added, removed and changed stages before submit', () => {
     const copy = draftCopy();
     copy.stages = copy.stages.slice(0, 5);
-    copy.stages[0] = { ...copy.stages[0], mandatory: false };
+    copy.stages[0] = { ...(copy.stages[0] as NonNullable<typeof copy.stages[0]>), mandatory: false };
     const diff = previewPlcCopy(template, copy);
     expect(diff.removedStages).toEqual(['closure_benefits']);
     expect(diff.changedStages).toEqual(['intake_feasibility']);
@@ -117,7 +117,7 @@ describe('plc core: submit freeze and decision guard', () => {
     const b = submitPlcCopy({ copy, settings, submittedBy: creator, submittedAt: '2026-12-14T10:00:00Z' });
     expect(a.lifecycleVersion).toBe(1);
     expect(a.fingerprint).toBe(b.fingerprint);
-    expect(a.policy.quorum_majority_veto_delegation.value).toBe(2);
+    expect(a.policy.quorum_majority_veto_delegation?.value).toBe(2);
   });
 
   it('a settings conflict stops the submit and shows both sources', () => {

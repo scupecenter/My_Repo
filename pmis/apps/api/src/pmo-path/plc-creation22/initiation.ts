@@ -344,9 +344,9 @@ export function mergeInitiationLayers(
       next.authorityLimits = authorityMin(base.authorityLimits, overlay.authorityLimits);
     }
     next.enabled = base.enabled === true && overlay.enabled !== false;
-    const overlayModeRank = str(overlay.pmoMode) === 'directive'
+    const overlayModeRank: number = str(overlay.pmoMode) === 'directive'
         && base.directiveAdminActivated !== true
-      ? PMO_MODE_RANK.controlling : (PMO_MODE_RANK[str(overlay.pmoMode)] ?? -1);
+      ? (PMO_MODE_RANK.controlling ?? -1) : (PMO_MODE_RANK[str(overlay.pmoMode)] ?? -1);
     if (overlayModeRank > (PMO_MODE_RANK[str(base.pmoMode)] ?? -1)) {
       next.pmoMode = overlay.pmoMode;
     }
@@ -547,15 +547,15 @@ export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): 
   const byRole = (code: string) => assignments.filter((a) => str(a.roleCode) === code && str(a.userId));
   const primarySponsors = assignments.filter((a) => ['executive_sponsor'].includes(str(a.roleCode)) && bool(a.isPrimary) && str(a.userId));
   const sponsors = assignments.filter((a) => ['executive_sponsor', 'sponsor'].includes(str(a.roleCode)) && str(a.userId));
-  const primarySponsorId = primarySponsors.length === 1 ? str(primarySponsors[0].userId) : '';
+  const primarySponsorId = primarySponsors.length === 1 ? str(primarySponsors[0]?.userId) : '';
   if (sponsors.length === 0) add('sponsor_missing', 'assignments', 'sponsor', 'executive_sponsor', 'Every project needs an assigned Sponsor user.', 'كل مشروع يحتاج مستخدم Sponsor معينًا.');
   if (primarySponsors.length !== 1) add('primary_sponsor_not_one', 'assignments', 'executive_sponsor', 'executive_sponsor', 'Exactly one primary Sponsor/Executive is accountable.', 'مسؤول رئيسي واحد فقط Sponsor/Executive.');
   if (primarySponsorId && settings.sponsorDeputyRequired === true
-    && !str(primarySponsors[0].deputyUserId)) {
+    && !str(primarySponsors[0]?.deputyUserId)) {
     add('sponsor_deputy_missing', 'assignments', 'deputyUserId', 'executive_sponsor', 'Primary Sponsor needs a named deputy.', 'الراعي الرئيسي يحتاج بديلًا مسمى.');
   }
   const pms = byRole('project_manager');
-  const pmId = pms.length ? str((pms.find((a) => bool(a.isPrimary)) ?? pms[0]).userId) : '';
+  const pmId = pms.length ? str((pms.find((a) => bool(a.isPrimary)) ?? pms[0])?.userId) : '';
   if (!pmId) add('pm_missing', 'assignments', 'project_manager', 'executive_sponsor', 'Assign an actual Project Manager user.', 'عيّن مستخدم مدير مشروع فعليًا.');
   if (pmId && pmId === primarySponsorId) add('pm_is_sponsor', 'assignments', 'project_manager', 'executive_sponsor', 'Project Manager and primary Sponsor must be different users.', 'مدير المشروع والراعي الرئيسي يجب أن يكونا مستخدمين مختلفين.');
 
@@ -606,7 +606,7 @@ export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): 
     }
     const executives = members.filter((m) => str(m.interest) === 'executive');
     if (executives.length !== 1) add('steering_executive_not_one', 'steering', 'executive', 'steering_chair', 'Exactly one Executive interest sits on the Board.', 'مصلحة Executive واحدة فقط في اللجنة.');
-    if (primarySponsorId && executives.length === 1 && str(executives[0].userId) !== primarySponsorId) {
+    if (primarySponsorId && executives.length === 1 && str(executives[0]?.userId) !== primarySponsorId) {
       add('steering_executive_mismatch', 'steering', 'executive', 'executive_sponsor', 'Board Executive is the primary Sponsor.', 'Executive في اللجنة هو الراعي الرئيسي.');
     }
     if (members.length < 3) add('steering_too_small', 'steering', 'members', 'steering_chair', 'Steering Committee needs at least three actual members.', 'اللجنة تحتاج ثلاثة أعضاء فعليين على الأقل.');
@@ -900,7 +900,7 @@ export function applyAiDraftChanges(base: Json, changes: unknown,
       if (!node[part] || typeof node[part] !== 'object' || Array.isArray(node[part])) node[part] = {};
       node = node[part] as Json;
     }
-    node[parts[parts.length - 1]] = c.after ?? null;
+    node[parts[parts.length - 1] as string] = c.after ?? null;
   }
   return next;
 }

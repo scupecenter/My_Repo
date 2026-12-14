@@ -652,7 +652,7 @@ export async function runPlc22(store: Plc22Store, ctx: Plc22Ctx, op: string,
         const [key, level, state, ownerRecordId, owner, reason,
           exemptionApprover, exemptionExpiresAt] =
           line.split('|').map((x) => x.trim());
-        return { key, level: level as never, state: state as never,
+        return { key: key ?? '', level: level as never, state: state as never,
           ownerRecordId, owner, reason, exemptionApprover, exemptionExpiresAt };
       }).filter((e) => e.key);
       const card = assessInitiationCard({ entries,
