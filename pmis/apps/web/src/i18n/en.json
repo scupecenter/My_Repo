@@ -12978,7 +12978,14 @@
     "ni_collapse_window": "Collapse window (minutes)",
     "ni_urgent_floor": "Urgent score floor",
     "ni_fatigue_state": "Unread today {{unread}} of cap {{cap}}",
-    "ni_over_cap": "over the fatigue cap"
+    "ni_over_cap": "over the fatigue cap",
+    "ni_deadline_window": "Deadline window (hours)",
+    "ni_deadline_boost": "Deadline boost",
+    "ni_smart_send": "Smart send-time suggestion inside quiet hours",
+    "ni_quiet_start": "Quiet hours start (hour)",
+    "ni_quiet_end": "Quiet hours end (hour)",
+    "ni_conflict_notify": "Notify record owner on offline conflict resolution",
+    "ni_suggested_send": "Suggested send {{at}}"
   },
   "calFeed": {
     "title": "My calendar feed",

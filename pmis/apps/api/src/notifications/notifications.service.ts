@@ -11,7 +11,8 @@ import { DbService } from '../db/db.service';
 import { parseIfMatch } from '../common/etag';
 import { StepUpService } from '../auth/step-up.service';
 import {
-  fatigueState, scoreAndCollapse, type IntelligenceItem, type NotificationIntelligenceSettings,
+  fatigueState, planConflictResolution, scoreAndCollapse, withIntelligenceDefaults,
+  type IntelligenceItem, type NotificationIntelligenceSettings,
 } from './notification-intelligence';
 
 /** The kinds the contract lists; any other kind written by the database is shown as `system`. */
@@ -22,13 +23,40 @@ const KINDS = new Set([
   'levels_converted', 'permit_transferred', 'site_region_moved', 'assignment_request', 'data_reset_request', 'triage_decision', 'alert_rule',
 ]);
 
+const weightMap = z.record(z.string().min(1).max(80), z.number().int().min(-100).max(100));
 const intelligenceSettingsBody = z.object({
   enabled: z.boolean(),
   fatigue_cap_per_day: z.number().int().min(1).max(10000),
   collapse_window_minutes: z.number().int().min(1).max(10080),
   urgent_score_floor: z.number().int().min(0).max(100),
   kind_weights: z.record(z.string().min(1).max(80), z.number().int().min(0).max(100)),
+  role_weights: weightMap.optional(),
+  deadline_window_hours: z.number().int().min(1).max(8760).optional(),
+  deadline_boost: z.number().int().min(0).max(100).optional(),
+  fatigue_cap_by_role: z.record(z.string().min(1).max(80), z.number().int().min(1).max(10000)).optional(),
+  smart_send_time_enabled: z.boolean().optional(),
+  quiet_start_hour: z.number().int().min(0).max(23).optional(),
+  quiet_end_hour: z.number().int().min(0).max(23).optional(),
+  send_step_minutes: z.number().int().min(1).max(1440).optional(),
+  max_defer_hours: z.number().int().min(0).max(168).optional(),
+  conflict_notify_owner: z.boolean().optional(),
+  conflict_dedupe_window_hours: z.number().int().min(1).max(720).optional(),
   reason: z.string().trim().min(3).max(1000),
+}).strict();
+
+const conflictResolutionBody = z.object({
+  record_ref: z.string().trim().min(1).max(200),
+  owner_user_id: uuidSchema,
+  server_version: z.number().int().min(0),
+  base_version: z.number().int().min(0),
+  fields: z.array(z.object({
+    field: z.string().trim().min(1).max(120),
+    choice: z.enum(['mine', 'theirs', 'merge']),
+    attachment: z.boolean().optional(),
+  }).strict()).min(1).max(200),
+  recovered_fields: z.array(z.string().trim().min(1).max(120)).max(200).optional(),
+  keep_both: z.boolean().optional(),
+  link: z.string().trim().max(500).nullable().optional(),
 }).strict();
 
 const snoozeSchema = z
@@ -174,11 +202,14 @@ export class NotificationsService {
   async intelligenceState(auth: AuthContext): Promise<unknown> {
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
       Prisma.sql`SELECT notification_intelligence_state() AS j`);
-    const state = rows[0]!.j as unknown as NotificationIntelligenceSettings & { version: number; can_edit: boolean };
+    const raw = rows[0]!.j as unknown as Partial<NotificationIntelligenceSettings> & { version: number; can_edit: boolean };
+    const state = { ...withIntelligenceDefaults(raw), version: raw.version, can_edit: raw.can_edit };
     if (!state.enabled) return { ...state, items: [], fatigue: null };
     const seen = await this.visible(auth.user.id);
-    const inbox = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`
-      SELECT ${COLS} FROM notifications n
+    const role = auth.state.isAdmin ? 'admin' : 'member';
+    const inbox = await this.db.tx.$queryRaw<(Row & { deadline_at: Date | null })[]>(Prisma.sql`
+      SELECT ${COLS}, coalesce(ti.due_date, ti.sla_target_date, ti.planned_date)::timestamptz AS deadline_at
+      FROM notifications n LEFT JOIN task_instances ti ON ti.id = n.task_id
       WHERE n.user_id = ${auth.user.id}::uuid AND n.channel = 'in_app'
         AND (n.snoozed_until IS NULL OR n.snoozed_until <= now()) AND ${seen}
       ORDER BY n.created_at DESC, n.id DESC LIMIT 500`);
@@ -186,19 +217,50 @@ export class NotificationsService {
       id: r.id, kind: KINDS.has(r.kind) ? r.kind : 'system', title: r.title, link: r.link,
       created_at: new Date(r.created_at).toISOString(),
       read_at: r.read_at ? new Date(r.read_at).toISOString() : null,
+      deadline_at: r.deadline_at ? new Date(r.deadline_at).toISOString() : null,
+      recipient_role: role,
     }));
     const now = new Date();
-    return { ...state, items: scoreAndCollapse(items, state, now), fatigue: fatigueState(items, state, now) };
+    return { ...state, items: scoreAndCollapse(items, state, now), fatigue: fatigueState(items, state, now, role) };
   }
 
   async setIntelligenceSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<unknown> {
-    const { reason, ...body } = parse(intelligenceSettingsBody, raw);
+    const { reason, ...partial } = parse(intelligenceSettingsBody, raw);
+    const body = withIntelligenceDefaults(partial);
     await this.access.requireAdmin('settings', 'edit');
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     await this.db.tx.$queryRaw(Prisma.sql`
       SELECT admin_set_notification_intelligence(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS j`);
     return this.intelligenceState(auth);
+  }
+
+  /**
+   * Offline conflict resolution (PLATREV-29 residual, migration 12086): the
+   * field choices are planned by the one rules module (explicit
+   * mine/theirs/merge, attachments keep both, server-version guard, no
+   * silent overwrite), then the definer door audits the resolution and, when
+   * the stored settings allow it, notifies the record owner through the one
+   * centralized notifications unit with a dedupe window.
+   */
+  async conflictResolution(auth: AuthContext, raw: unknown): Promise<unknown> {
+    const body = parse(conflictResolutionBody, raw);
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT notification_intelligence_state() AS j`);
+    const settings = withIntelligenceDefaults(rows[0]!.j as Partial<NotificationIntelligenceSettings>);
+    const plan = planConflictResolution(body, settings);
+    if (!plan.ok) {
+      throw problems.validation(plan.unresolved.map((f) => ({
+        path: '/fields', code: 'invalid',
+        message: `Conflict field ${f} has no explicit resolution; nothing was overwritten.`,
+      })));
+    }
+    const out = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT conflict_resolution_notify(${JSON.stringify({
+        ...body, audit: plan.audit, notify_owner: plan.notify_owner, dedupe_key: plan.dedupe_key,
+        dedupe_window_hours: settings.conflict_dedupe_window_hours, actor: auth.user.id,
+      })}::jsonb) AS j`);
+    return { ...out[0]!.j, explain: plan.explain, dedupe_key: plan.dedupe_key };
   }
 
   async readAll(auth: AuthContext): Promise<void> {

@@ -13098,7 +13098,14 @@
     "ni_collapse_window": "نافذة الطي (دقائق)",
     "ni_urgent_floor": "حد درجة العاجل",
     "ni_fatigue_state": "غير المقروء اليوم {{unread}} من سقف {{cap}}",
-    "ni_over_cap": "فوق سقف الإجهاد"
+    "ni_over_cap": "فوق سقف الإجهاد",
+    "ni_deadline_window": "نافذة الموعد النهائي (ساعات)",
+    "ni_deadline_boost": "تعزيز الموعد النهائي",
+    "ni_smart_send": "اقتراح وقت إرسال ذكي داخل ساعات الهدوء",
+    "ni_quiet_start": "بداية ساعات الهدوء (ساعة)",
+    "ni_quiet_end": "نهاية ساعات الهدوء (ساعة)",
+    "ni_conflict_notify": "إشعار مالك السجل عند حل تعارض دون اتصال",
+    "ni_suggested_send": "الإرسال المقترح {{at}}"
   },
   "calFeed": {
     "title": "خلاصة التقويم الخاصة بي",

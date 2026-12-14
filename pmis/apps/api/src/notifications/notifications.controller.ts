@@ -14,6 +14,12 @@ export class NotificationsController {
     return this.svc.list(auth, q);
   }
 
+  @Post('conflict-resolution')
+  @HttpCode(200)
+  conflictResolution(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.conflictResolution(auth, body);
+  }
+
   @Post('read-all')
   @HttpCode(204)
   async readAll(@Auth() auth: AuthContext): Promise<void> {

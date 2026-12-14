@@ -28923,6 +28923,21 @@ export interface components {
             kind_weights: {
                 [key: string]: number;
             };
+            role_weights?: {
+                [key: string]: number;
+            };
+            deadline_window_hours?: number;
+            deadline_boost?: number;
+            fatigue_cap_by_role?: {
+                [key: string]: number;
+            };
+            smart_send_time_enabled?: boolean;
+            quiet_start_hour?: number;
+            quiet_end_hour?: number;
+            send_step_minutes?: number;
+            max_defer_hours?: number;
+            conflict_notify_owner?: boolean;
+            conflict_dedupe_window_hours?: number;
         };
         NotificationIntelligenceItem: {
             /** Format: uuid */
@@ -28940,6 +28955,12 @@ export interface components {
             explain: string[];
             /** @description Exact repeats collapsed into this row. */
             collapsed_count: number;
+            /** Format: date-time */
+            deadline_at?: string | null;
+            recipient_role?: string | null;
+            /** Format: date-time */
+            suggested_send_at?: string | null;
+            send_explain?: string[];
         };
         /** @description 0.15.11730. Setting `notifications.intelligence` (migration 11730) with the scored inbox while enabled. */
         NotificationIntelligenceState: {
@@ -28950,6 +28971,21 @@ export interface components {
             kind_weights: {
                 [key: string]: number;
             };
+            role_weights: {
+                [key: string]: number;
+            };
+            deadline_window_hours: number;
+            deadline_boost: number;
+            fatigue_cap_by_role: {
+                [key: string]: number;
+            };
+            smart_send_time_enabled: boolean;
+            quiet_start_hour: number;
+            quiet_end_hour: number;
+            send_step_minutes: number;
+            max_defer_hours: number;
+            conflict_notify_owner: boolean;
+            conflict_dedupe_window_hours: number;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -28961,6 +28997,7 @@ export interface components {
                 unread_today: number;
                 cap: number;
                 over_cap: boolean;
+                role?: string | null;
             } | null;
         };
         NotificationPrefs: {
