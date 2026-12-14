@@ -4,6 +4,8 @@ import { useAckApiPerfAlert, useApiPerf, useSaveApiPerf, type ApiPerfSettings as
 import { errText, FormDialog } from '@/components/FormDialog';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Perf57Surface } from '@/components/Perf57Surface';
+import { perf57Client } from '@/api/perf57';
 
 const BOOLS = ['enabled', 'nplus1_enabled', 'alerts_enabled', 'regression_enabled'] as const;
 // Ranges are the door's own (migration 11987): the admin only chooses, nothing out of range is offered.
@@ -140,5 +142,6 @@ export function ApiPerfSettings() {
         <p className="text-sm">{t('apiPerf.confirm')}</p>
       </FormDialog>
     </section>
+      <Perf57Surface client={perf57Client()} title={t('perf57.title')} />
   );
 }

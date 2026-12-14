@@ -16814,5 +16814,32 @@
     "draft_body": "نص المسودة",
     "queue_offline": "إضافة للطابور دون اتصال",
     "sync_now": "مزامنة الآن"
+  },
+  "perf57": {
+    "title": "قياس الأداء على نطاق واسع وحدود N+1",
+    "loading": "جارٍ تحميل قياس الأداء…",
+    "scope": "النطاق",
+    "regions": "المناطق",
+    "all_regions": "كل المناطق",
+    "items": "البنود",
+    "out_of_scope": "حدود الأداء الآمن",
+    "settings": "الإعدادات المخزنة",
+    "settings_layers": "طبقات الإعدادات",
+    "layer": "الطبقة",
+    "scope_id": "معرف النطاق",
+    "settings_value": "قيمة الإعدادات (JSON)",
+    "reason": "السبب",
+    "save_settings": "حفظ الإعدادات",
+    "rollback": "تراجع",
+    "rollback_version": "التراجع إلى إصدار",
+    "export": "تصدير الإعدادات",
+    "diff": "معاينة / فرق",
+    "operation": "العملية",
+    "run": "تشغيل",
+    "records": "السجلات",
+    "create_record": "إنشاء سجل",
+    "new_record_title": "عنوان سجل جديد",
+    "due": "الاستحقاق",
+    "saved": "تم الحفظ"
   }
 }
