@@ -923,13 +923,17 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/data-quality'],
   ['put', '/settings/data-quality'],
   ['get', '/reports/data-quality'],
-  // C5-8 (migration 10521): the Data quality trends settings, trend series, threshold alerts and snapshot prune.
+  // Migrations 10521/10522 (C5-8/C5-9): data quality trends, alerts, snapshots and anomalies (apps/api: data-quality/data-quality.controller).
   ['get', '/settings/data-quality/trends'],
   ['put', '/settings/data-quality/trends'],
+  ['get', '/settings/data-quality/anomaly'],
+  ['put', '/settings/data-quality/anomaly'],
   ['get', '/reports/data-quality/trend'],
   ['get', '/reports/data-quality/trend.csv'],
   ['get', '/reports/data-quality/alerts'],
   ['post', '/reports/data-quality/snapshots/prune'],
+  ['get', '/reports/data-quality/anomalies'],
+  ['post', '/reports/data-quality/anomalies/:id/acknowledge'],
   ['get', '/media/settings'],
   ['put', '/media/settings'],
   ['get', '/media/items'],
