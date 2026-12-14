@@ -109,7 +109,7 @@ export function resolvePlcTolerance(
 ): PlcResolvedTolerance {
   const mine = caps.filter((c) => c.dimension === dimension);
   if (mine.length === 0) fail(`no tolerance cap defined for ${dimension}; safe default is closed`);
-  const unit = mine[0].unit;
+  const unit = mine[0]?.unit;
   let best: PlcResolvedTolerance | null = null;
   for (const cap of mine) {
     if (cap.unit !== unit) {
@@ -322,7 +322,7 @@ export function detectPlcRequestSplitting(input: {
       eachWithinCapAlone: true,
     };
   }
-  const anchor = mine[0];
+  const anchor = mine[0] as PlcToleranceRequest;
   const counted = mine.filter((r) => {
     const at = Date.parse(r.requestedAt);
     return (

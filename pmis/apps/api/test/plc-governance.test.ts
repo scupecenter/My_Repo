@@ -86,7 +86,7 @@ describe('plc governance: quorum, majority, veto, abstention, absence (PLC-064)'
         { voter_id: 'pm-1', role: 'accountable', vote: 'approve' },
       ],
     });
-    expect(noVeto.decision.excluded[0].reason).toMatch(/no veto/);
+    expect(noVeto.decision.excluded[0]?.reason).toMatch(/no veto/);
     expect(noVeto.decision.verdict).toBe('approved');
   });
   it('separation: creator, executor and exception requester are blocked', () => {
@@ -145,7 +145,7 @@ describe('plc governance: conflict, delegation, alternate (PLC-065/066)', () => 
         { voter_id: 'pm-1', role: 'accountable', vote: 'approve' },
       ],
     });
-    expect(sub.conflictDelegation.delegations[0].valid).toBe(false);
+    expect(sub.conflictDelegation.delegations[0]?.valid).toBe(false);
     expect(sub.decision.quorumMet).toBe(false);
   });
   it('alternate activation follows the stored mode and absence, decision-only', () => {
@@ -159,8 +159,8 @@ describe('plc governance: conflict, delegation, alternate (PLC-065/066)', () => 
         { voter_id: 'pm-1', role: 'accountable', vote: 'approve' },
       ],
     });
-    expect(r.alternate.activations[0].valid).toBe(true);
-    expect(r.alternate.activations[0].visibleScope).toBe('decision_only');
+    expect(r.alternate.activations[0]?.valid).toBe(true);
+    expect(r.alternate.activations[0]?.visibleScope).toBe('decision_only');
     const early = assessPlcGovernanceFromSettings({
       ...base,
       votes: [
@@ -171,7 +171,7 @@ describe('plc governance: conflict, delegation, alternate (PLC-065/066)', () => 
         { voter_id: 'pm-1', role: 'accountable', vote: 'approve' },
       ],
     });
-    expect(early.alternate.activations[0].valid).toBe(false);
+    expect(early.alternate.activations[0]?.valid).toBe(false);
   });
 });
 

@@ -56,6 +56,7 @@ export function plcEscalationDue(
     .filter((s) => elapsed >= s.after_hours);
   if (due.length === 0) return null;
   const current = due[due.length - 1];
+  if (!current) return null;
   return {
     step: current.step,
     reason: current.reason,

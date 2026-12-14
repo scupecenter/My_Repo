@@ -154,7 +154,7 @@ export class PmoBaselineController {
   saveEvmSettings(@Body() body: unknown) { return this.svc.saveEvmSettings(body); }
 
   @Get("evm")
-  evmOverview() { return this.svc.evm(); }
+  evmOverview() { return this.svc.evmOverview(); }
 
   @Get("plc-tolerance/settings")
   plcToleranceSettings() { return this.svc.plcToleranceSettings(); }

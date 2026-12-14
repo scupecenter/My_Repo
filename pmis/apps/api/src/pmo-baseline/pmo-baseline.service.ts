@@ -392,7 +392,7 @@ export class PmoBaselineService {
       reason: z.string().trim().min(3).max(1000), version: z.number().int().optional() }).strict(), raw);
     return this.call(Prisma.sql`SELECT admin_set_pmo_evm_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
   }
-  async evm() {
+  async evmOverview() {
     await this.adminRead();
     return this.call(Prisma.sql`SELECT pmo_evm_json() AS j`);
   }
@@ -656,7 +656,7 @@ export class PmoBaselineService {
     const after = (await this.call(
       Prisma.sql`SELECT plc_decision_vote(${id}::uuid, ${JSON.stringify(b)}::jsonb) AS j`,
     )) as typeof current;
-    const d = after.decision as Record<string, unknown> & {
+    const d = after.decision as unknown as Record<string, unknown> & {
       scope_type: never; scope_ref: string; decision_type: string; amount: number | null;
       creator_id: string; executor_id: string; verifier_id: string | null;
       exception_requester_id: string | null; opened_at: string;
