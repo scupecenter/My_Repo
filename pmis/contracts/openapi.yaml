@@ -20297,10 +20297,22 @@ paths:
       tags: [ask]
       operationId: initiationProposal
       summary: Project-initiation assistant proposal decision (12114)
-      description: Draft-only proposals in the twelve initiation topics (business case, document, plan, task, milestone, workflow, WBS, sequence, risk, resource, quality, communications) with correct place, attributes, relations, owner, dates, dependencies, evidence, Diff/preview, sources and copied-vs-inferred separation. Propose/review/edit/approve/reject/undo under the role+permission matrix (server-derived dashboard grants/roles); official entry only on approval, through the record owner; idempotency and audit enforced; Ask never commits, sends, activates or changes evidence. Settings ask.features.initiation, off by default.
+      description: Draft-only proposals in the initiation topics (business case, document, plan, task, milestone, workflow, WBS, sequence, risk, resource, quality, communications, finance, contracts, stakeholder, steering committee) with correct place, attributes, relations, owner, dates, dependencies, evidence, Diff/preview, sources and copied-vs-inferred separation. Propose/review/edit/approve/reject/undo under the role+permission matrix (server-derived dashboard grants/roles); official entry only on approval, through the record owner; idempotency and audit enforced; Ask never commits, sends, activates or changes evidence. Settings ask.features.initiation, off by default.
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: Decision with next status, preview and (on approval) the record-owner entry instruction., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ask/supporting-draft:
+    post:
+      tags: [ask]
+      operationId: supportingDraft
+      summary: Fully Supporting Ask draft preview for any suitable surface (INIT-07)
+      description: One clear Ask in initiation/projects/tasks/milestones/workflow/WBS/sequence/risks/resources/quality/finance/contracts/documents/reports/tables/Dashboard/PMO/Connect/mobile, explanation-only in Settings (no draft there). Analysis and Draft creation only inside the requester permissions/membership/scope (server-derived dashboard regions); place, values, attributes, relations, owner, dates, dependencies, sources and Diff for Review. Approve only by an authorised human other than the creator, through the owning door; AI never approves, sends, activates or changes evidence.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Draft-only preview with placement and review state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}

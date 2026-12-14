@@ -28,7 +28,10 @@ import {
   type AskContext, type AskState, type AskTurn,
 } from './ask-bundle';
 import { normalizeExperience } from './ask-extensions';
-import { buildPmiReportAskContext } from './plc-ask-draft-contract';
+import {
+  ASK_SUPPORT_SURFACES, buildFullySupportingDraft, buildPmiReportAskContext,
+  resolveAskPlacement,
+} from './plc-ask-draft-contract';
 import {
   INITIATION_TOPICS, INITIATION_TOPIC_DEFS, initiationAskSettings,
   initiationReviewDecision, type InitiationProposal,
@@ -107,7 +110,7 @@ const saveSchema = z
     }).strict().optional(),
     initiation: z.object({
       enabled: z.boolean(),
-      topics_enabled: z.array(z.enum(INITIATION_TOPICS)).max(12),
+      topics_enabled: z.array(z.enum(INITIATION_TOPICS)).max(16),
       require_evidence: z.boolean(), require_diff_preview: z.boolean(),
       separate_copied_inferred: z.boolean(), review_required: z.boolean(),
       approver_roles: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
@@ -390,6 +393,14 @@ export class AskService {
     }
     const actor_roles = await this.access.dashboardTabs();
     const proposal = b.proposal as unknown as InitiationProposal;
+    // Creator is bound to the authenticated actor: a proposer cannot
+    // spoof another creator, and review/approve/reject need a named
+    // creator who is not the decider (enforced again in the rules).
+    if ((b.action === 'propose' || b.action === 'edit' || b.action === 'undo')
+        && proposal.created_by && proposal.created_by !== auth.user.id) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The draft creator must be the authenticated proposer.' });
+    }
+    if (!proposal.created_by) proposal.created_by = auth.user.id;
     const decision = initiationReviewDecision({
       cfg, proposal, action: b.action, actor_roles, actor_permissions,
       seen_idempotency_keys: b.seen_idempotency_keys, actor_id: auth.user.id, now: new Date(),
@@ -419,6 +430,78 @@ export class AskService {
         place: proposal.place,
       },
     } as unknown as Json;
+  }
+
+  /**
+   * INIT-07 Fully Supporting Ask draft preview for any suitable surface
+   * (initiation/projects/tasks/milestones/workflow/WBS/sequence/risks/
+   * resources/quality/finance/contracts/documents/reports/tables/
+   * Dashboard/PMO/Connect/mobile; Settings explanation-only). Scope is
+   * server-derived: context/place/relation/dependency refs must be
+   * `region:<id>` inside the caller's dashboard view regions (or any
+   * region for an all-regions caller). Draft only — AI never approves,
+   * sends, activates or changes evidence; approval belongs to an
+   * authorised human other than the creator, through the owning door.
+   */
+  async supportingDraft(auth: AuthContext, raw: unknown): Promise<Json> {
+    const f = await this.open();
+    void f;
+    const b = parse(z.object({
+      surface: z.enum(ASK_SUPPORT_SURFACES),
+      context_ref: z.string().trim().min(1).max(200),
+      draft: z.object({
+        kind: z.string().trim().min(1).max(120),
+        place_ref: z.string().trim().min(1).max(200),
+        values: z.record(z.string().max(80), z.unknown()),
+        attributes: z.record(z.string().max(80), z.unknown()).optional(),
+        relations: z.array(z.object({
+          type: z.string().trim().min(1).max(60), target_ref: z.string().trim().min(1).max(200),
+        }).strict()).max(200).optional(),
+        owner_id: z.string().trim().max(200).nullable().optional(),
+        starts_at: z.string().trim().max(60).nullable().optional(),
+        due_at: z.string().trim().max(60).nullable().optional(),
+        dependencies: z.array(z.string().trim().min(1).max(200)).max(200).optional(),
+        sources: z.record(z.string().max(80), z.string().trim().min(1).max(300)),
+        diff: z.array(z.object({
+          field: z.string().trim().min(1).max(120), from: z.unknown(), to: z.unknown(),
+          source: z.string().trim().min(1).max(300),
+        }).strict()).min(1).max(500),
+      }).strict(),
+      ai_action: z.object({
+        approve: z.boolean().optional(), send: z.boolean().optional(),
+        activate: z.boolean().optional(), change_evidence: z.boolean().optional(),
+      }).strict().optional(),
+    }).strict(), raw);
+    const regions = await this.access.regions('dashboard', 'view');
+    if (regions !== null && regions.length === 0) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Ask drafts need dashboard view scope.' });
+    }
+    const refs = [b.context_ref, b.draft.place_ref,
+      ...(b.draft.relations ?? []).map((r) => r.target_ref), ...(b.draft.dependencies ?? [])];
+    const scope_refs = regions === null ? refs
+      : refs.filter((r) => r.startsWith('region:') && regions.includes(Number(r.slice(7))));
+    const permissions = ['ask.read'];
+    if (await this.access.hasGrant(auth, 'dashboard', 'create')
+        || await this.access.hasGrant(auth, 'dashboard', 'edit')) permissions.push('ask.propose_draft');
+    try {
+      const draft = buildFullySupportingDraft({
+        surface: b.surface,
+        requester: { id: auth.user.id, member: true, permissions, scope_refs },
+        context_ref: b.context_ref, draft: b.draft, ai_action: b.ai_action,
+      });
+      const placement = resolveAskPlacement(
+        { show: true, position: 'header', size: 'standard', shortcut: null, excluded_surfaces: [] },
+        b.surface);
+      await this.syslog.write('info', 'ask_supporting_draft', {
+        surface: b.surface, kind: draft.kind, context_ref: draft.context_ref,
+        place_ref: draft.place_ref, official: false,
+      }, auth.user.id);
+      return { ...draft, placement } as unknown as Json;
+    } catch (e) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: e instanceof Error ? e.message : 'The Ask draft is not valid.',
+      });
+    }
   }
 
   async ask(auth: AuthContext, raw: unknown): Promise<Json> {

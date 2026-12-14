@@ -140,6 +140,7 @@ export function normalizeAskExperience(raw: Partial<AskExperience> | undefined):
 export const INITIATION_TOPICS = [
   'business_case', 'document', 'plan', 'task', 'milestone', 'workflow',
   'wbs', 'sequence', 'risk', 'resource', 'quality', 'communications',
+  'finance', 'contracts', 'stakeholder', 'steering_committee',
 ] as const;
 export type InitiationTopic = (typeof INITIATION_TOPICS)[number];
 export interface InitiationAskSettings {

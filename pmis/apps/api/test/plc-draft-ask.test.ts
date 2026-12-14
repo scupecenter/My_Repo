@@ -58,10 +58,11 @@ describe('project-initiation assistant (inside the one Ask, off by default)', ()
     expires_at: '2999-01-01T00:00:00Z', idempotency_key: 'k1', status: 'draft',
   };
   const actor = { actor_roles: ['pmo'], actor_permissions: ['dashboard.create', 'dashboard.edit', 'dashboard.approve'] };
-  it('defaults off; all twelve topics have an owner and required attributes', () => {
+  it('defaults off; all initiation topics have an owner and required attributes', () => {
     expect(initiationAskSettings(null).enabled).toBe(false);
     expect(INITIATION_TOPICS).toEqual(['business_case', 'document', 'plan', 'task', 'milestone',
-      'workflow', 'wbs', 'sequence', 'risk', 'resource', 'quality', 'communications']);
+      'workflow', 'wbs', 'sequence', 'risk', 'resource', 'quality', 'communications',
+      'finance', 'contracts', 'stakeholder', 'steering_committee']);
     for (const d of INITIATION_TOPIC_DEFS) {
       expect(d.owner_module && d.title_en && d.title_ar).toBeTruthy();
       expect(d.required_attributes.length).toBeGreaterThan(0);

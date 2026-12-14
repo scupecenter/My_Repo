@@ -110,11 +110,20 @@ BEGIN
     IF jsonb_typeof(p_value -> 'initiation') <> 'object'
        OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_value -> 'initiation') x
                   WHERE x NOT IN ('enabled','topics_enabled','require_evidence','require_diff_preview','separate_copied_inferred','review_required','approver_roles','reviewer_roles','idempotency_required','undo_before_approval','audit_enabled','max_proposals'))
-       OR jsonb_typeof(p_value #> ARRAY['initiation','enabled']) <> 'boolean'
-       OR jsonb_typeof(p_value #> ARRAY['initiation','topics_enabled']) <> 'array'
-       OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p_value #> ARRAY['initiation','topics_enabled']) t
-                  WHERE t NOT IN ('business_case','document','plan','task','milestone','workflow','wbs','sequence','risk','resource','quality','communications')) THEN
-      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'initiation is the project-initiation assistant settings inside ask.features (off by default; topics are the twelve initiation topics).'));
+       OR (p_value -> 'initiation' ? 'enabled' AND jsonb_typeof(p_value #> ARRAY['initiation','enabled']) <> 'boolean')
+       OR (p_value -> 'initiation' ? 'topics_enabled' AND jsonb_typeof(p_value #> ARRAY['initiation','topics_enabled']) <> 'array')
+       OR EXISTS (SELECT 1 FROM jsonb_each(p_value -> 'initiation') e
+                  WHERE e.key IN ('require_evidence','require_diff_preview','separate_copied_inferred','review_required','idempotency_required','undo_before_approval','audit_enabled')
+                    AND jsonb_typeof(e.value) <> 'boolean')
+       OR EXISTS (SELECT 1 FROM jsonb_each(p_value -> 'initiation') e
+                  WHERE e.key IN ('approver_roles','reviewer_roles')
+                    AND (jsonb_typeof(e.value) <> 'array' OR jsonb_array_length(e.value) NOT BETWEEN 1 AND 20
+                         OR EXISTS (SELECT 1 FROM jsonb_array_elements(e.value) r WHERE jsonb_typeof(r) <> 'string')))
+       OR (p_value -> 'initiation' ? 'max_proposals'
+           AND coalesce((p_value #>> ARRAY['initiation','max_proposals'])::integer, 0) NOT BETWEEN 1 AND 500)
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(p_value #> ARRAY['initiation','topics_enabled'], '[]'::jsonb)) t
+                  WHERE t NOT IN ('business_case','document','plan','task','milestone','workflow','wbs','sequence','risk','resource','quality','communications','finance','contracts','stakeholder','steering_committee')) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'initiation is the project-initiation assistant settings inside ask.features (off by default; topics are the initiation topics).'));
     END IF;
     clean := jsonb_set(clean, '{initiation}', (cur -> 'initiation') || (p_value -> 'initiation'));
   END IF;

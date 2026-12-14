@@ -173,6 +173,7 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
           data-position={visibility.position}
           aria-label={t('ask.title')}
           aria-expanded={panelOpen}
+          aria-keyshortcuts={shortcut ?? undefined}
           title={shortcut ? `${t('ask.title')} (${shortcut})` : t('ask.title')}
           onClick={() => { setContext(null); setOpen((v) => !v); }}
         >
@@ -188,6 +189,7 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
           data-testid="ask-panel"
           data-size={visibility.size}
           data-surface={surface}
+          data-mode={surface === 'settings' ? 'explain_only' : 'draft_support'}
           data-connect-surface
           className={`card fixed inset-x-0 bottom-0 z-50 flex flex-col overflow-y-auto rounded-t-2xl p-3 shadow-xl md:inset-x-auto md:bottom-auto md:top-16 md:w-[min(var(--ask-panel-w),94vw)] md:rounded-2xl ${presence.panelSide === 'start' ? 'md:start-4' : 'md:end-4'} ${SIZE_CLASS[visibility.size]}`}
           style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', '--ask-panel-w': `${presence.panelWidth}px` } as CSSProperties}
@@ -214,6 +216,11 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
               <button type="button" role="tab" aria-selected={tab === 'ask'} className="btn btn-sm min-h-11" data-testid="ask-tab-experience" onClick={() => setTab('ask')}>{t('ask.title')}</button>
               <button type="button" role="tab" aria-selected={tab === 'conversations'} className="btn btn-sm min-h-11" data-testid="ask-tab-conversations" onClick={() => setTab('conversations')}>{t('ask.conversations')}</button>
             </div>
+          )}
+          {surface === 'settings' && (
+            <p className="mb-2 text-xs text-mute" data-testid="ask-settings-explain-only">
+              {t('ask.settings_explain_only', { defaultValue: 'In Settings, Ask explains only — it creates no draft and changes nothing.' })}
+            </p>
           )}
           {tab === 'conversations' && experience.connect && connect.data?.enabled === true ? (
             <div className="flex min-h-0 flex-col" data-testid="ask-connect-conversations">

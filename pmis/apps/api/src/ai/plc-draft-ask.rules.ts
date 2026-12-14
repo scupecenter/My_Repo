@@ -152,6 +152,7 @@ export function plcApplyPlan(args: {
 export const INITIATION_TOPICS = [
   'business_case', 'document', 'plan', 'task', 'milestone', 'workflow',
   'wbs', 'sequence', 'risk', 'resource', 'quality', 'communications',
+  'finance', 'contracts', 'stakeholder', 'steering_committee',
 ] as const;
 export type InitiationTopic = (typeof INITIATION_TOPICS)[number];
 export interface InitiationTopicDef {
@@ -174,6 +175,10 @@ export const INITIATION_TOPIC_DEFS: InitiationTopicDef[] = [
   { key: 'resource', title_en: 'Resource', title_ar: 'الموارد', owner_module: 'resources', required_attributes: ['kind', 'quantity'] },
   { key: 'quality', title_en: 'Quality', title_ar: 'الجودة', owner_module: 'quality', required_attributes: ['criterion', 'method'] },
   { key: 'communications', title_en: 'Communications', title_ar: 'الاتصالات', owner_module: 'communications', required_attributes: ['audience', 'channel', 'cadence'] },
+  { key: 'finance', title_en: 'Finance', title_ar: 'المالية', owner_module: 'finance', required_attributes: ['amount', 'currency', 'basis'] },
+  { key: 'contracts', title_en: 'Contracts', title_ar: 'العقود', owner_module: 'contracts', required_attributes: ['counterparty', 'kind', 'value'] },
+  { key: 'stakeholder', title_en: 'Stakeholders', title_ar: 'أصحاب المصلحة', owner_module: 'communications.stakeholders', required_attributes: ['name', 'group', 'influence', 'interest'] },
+  { key: 'steering_committee', title_en: 'Steering committee', title_ar: 'لجنة التوجيه', owner_module: 'pmo.steering_committee', required_attributes: ['chair', 'members', 'cadence'] },
 ];
 export const initiationTopicDef = (key: string): InitiationTopicDef | undefined =>
   INITIATION_TOPIC_DEFS.find((t) => t.key === key);
@@ -293,6 +298,15 @@ export function initiationProposalProblems(
   if (p.dates?.due && Number.isNaN(due)) out.push('due_date_invalid');
   if (!Number.isNaN(start) && !Number.isNaN(due) && due < start) out.push('due_before_start');
   if ((p.dependencies ?? []).includes(p.id)) out.push('dependency_on_self');
+  const dupCheck = (xs: string[], code: string) => {
+    const seen = new Set<string>();
+    for (const x of xs) { if (seen.has(x)) out.push(`${code}:${x}`); seen.add(x); }
+  };
+  dupCheck((p.relations ?? []).map((r) => `${r.kind}:${r.ref}`), 'relation_duplicate');
+  dupCheck(p.dependencies ?? [], 'dependency_duplicate');
+  dupCheck((p.diff ?? []).map((d) => d.field), 'diff_field_duplicate');
+  for (const r of p.relations ?? []) if (!r.kind?.trim() || !r.ref?.trim()) out.push('relation_ref_required');
+  if (!p.dates?.start && !p.dates?.due) out.push('dates_required');
   if (cfg.require_evidence && !(p.evidence ?? []).some((e) => e.ref?.trim())) out.push('evidence_required');
   if (cfg.require_diff_preview && !(p.diff ?? []).length) out.push('diff_preview_required');
   for (const d of p.diff ?? []) {
@@ -358,6 +372,8 @@ export function initiationReviewDecision(args: {
     problems.push(...initiationProposalProblems(cfg, { ...p, status: 'draft' }, args.now));
     next = 'draft';
   } else if (action === 'review') {
+    if (!p.created_by?.trim()) problems.push('creator_required');
+    if (args.actor_id && p.created_by && args.actor_id === p.created_by) problems.push('creator_cannot_review_own_draft');
     if (p.status !== 'draft') problems.push('review_requires_draft');
     next = 'in_review';
   } else if (action === 'edit') {
@@ -365,6 +381,7 @@ export function initiationReviewDecision(args: {
     problems.push(...initiationProposalProblems(cfg, { ...p, status: 'draft' }, args.now));
     next = 'draft';
   } else if (action === 'approve') {
+    if (!p.created_by?.trim()) problems.push('creator_required');
     if (args.actor_id && p.created_by && args.actor_id === p.created_by) problems.push('creator_cannot_approve_own_draft');
     if (cfg.review_required && p.status !== 'in_review') problems.push('approve_requires_review');
     if (!cfg.review_required && p.status !== 'draft' && p.status !== 'in_review') problems.push('approve_requires_draft_or_review');
