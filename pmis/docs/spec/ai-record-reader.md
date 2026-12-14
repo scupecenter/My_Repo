@@ -22,6 +22,8 @@ Status: built in this PR. One read path from the AI features to the workspace re
 ## Tests
 `apps/api/test/ai-reader.test.ts`: allow and deny per kind (a row outside the caller's regions answers 404, the same shape as a missing id), the ai-right, per-kind scope (no scope 403 on every kind; a companies-only scope opens only companies), group-membership-grants-nothing and mode-off refusals, and masked-field omission and restore.
 
+The per-kind `ai_read.<scope>` gate is checked before any row is read; a caller without the scope for a kind is refused for that kind only.
+
 ## The multi-record path (lane C, contract 0.15.9587)
 Three endpoints over the same reader - the same gate (ai right, the kind's ai_read scope 9592, mode not off), the same masking, the same non-revelation:
 
