@@ -469,12 +469,14 @@ GRANT EXECUTE ON FUNCTION report_ai_anomaly_link_output(uuid, uuid) TO pmis_app;
 DO $$
 DECLARE t text; f text; def text;
 BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''report_ai_outputs''' IN def) = 0 THEN
-    IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the access_requests anchor was not found'; END IF;
-    def := replace(def, '''access_requests''', '''access_requests''', ''report_ai_outputs'', ''report_ai_anomalies''');
-    EXECUTE def;
-  END IF;
+  FOREACH t IN ARRAY ARRAY['report_ai_outputs','report_ai_anomalies'] LOOP
+    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+    IF position('''' || t || '''' IN def) = 0 THEN
+      IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the access_requests anchor was not found'; END IF;
+      def := replace(def, '''access_requests''', '''access_requests'', ''' || t || '''');
+      EXECUTE def;
+    END IF;
+  END LOOP;
   FOREACH t IN ARRAY ARRAY['report_ai_outputs','report_ai_anomalies'] LOOP
     EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
