@@ -198,6 +198,8 @@ import { ScopedSettingsController } from './settings/scoped-settings.controller'
 import { SettingsEngineController } from './settings/settings-engine.controller';
 import { SettingsEngineService } from './settings/settings-engine.service';
 import { ScopedSettingsService } from './settings/scoped-settings.service';
+import { PmoTypeController } from './settings/pmo-type.controller';
+import { PmoTypeService } from './settings/pmo-type.service';
 import { WeatherController } from './weather/weather.controller';
 import { WeatherService } from './weather/weather.service';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
@@ -531,6 +533,7 @@ GuestAccessController,
       SystemValuesController, // 0.15.2785 (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
+      PmoTypeController, // PMO-13 (own line)
       WeatherController, // 0.15.2770 (own line)
       SchedulesController, // 0.15.2772 (own line)
       PasskeySettingController, PasskeyController, // S4
@@ -644,6 +647,7 @@ GuestAccessService,
       SystemValuesService, // 0.15.2785 (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
       SettingsEngineService, // 0.15.9640 (own line)
+      PmoTypeService, // PMO-13 (own line)
       WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
