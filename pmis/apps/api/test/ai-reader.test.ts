@@ -14,7 +14,7 @@ import { Actor, actor, groupWith, makeSite, makeTask } from './wf-helpers';
  * setting back at the end.
  */
 let app: NestExpressApplication;
-let regionId = 5;
+const regionId = 5;
 let db: PgClient;
 let aiUser: Actor;
 let viewer: Actor;

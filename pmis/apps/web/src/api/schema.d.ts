@@ -13467,15 +13467,25 @@ export interface paths {
         trace?: never;
     };
     "/ai/ask/convert": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         put?: never;
+        /**
+         * Convert an ask answer to a proposed task, report or decision (0.15.9734)
+         * @description Proposal only: the proposal is stored in the caller's own session state and audited (ai_ask_proposal_create); creating the real task or report, or taking the decision, stays with its own domain door, permission and approval. Owner only (404 otherwise); refused while ai.config memory.proposals_enabled is off.
+         */
         post: operations["convertAiAsk"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/ask/sessions": {
         parameters: {
             query?: never;
@@ -13499,6 +13509,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/ask/sessions/{session_id}": {
         parameters: {
             query?: never;
@@ -13520,8 +13531,13 @@ export interface paths {
         delete: operations["deleteAskSession"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename one of my ask sessions (0.15.9734, ask memory)
+         * @description Gives the caller's own live session a working title (1..120 characters, audited). Owner only: anyone else - and an expired session - answers 404, so existence is never leaked.
+         */
+        patch: operations["renameAskSession"];
         trace?: never;
+    };
     "/ai/ask": {
         parameters: {
             query?: never;
@@ -13541,6 +13557,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/records/{kind}/{id}": {
         parameters: {
             query?: never;
@@ -29282,13 +29299,8 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        AiAskTurn: {
-            seq: number;
-            question: string;
-            answer: string;
-            sources: components["schemas"]["AiSource"][];
-            /** Format: date-time */
-            created_at: string;
+        AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
+            turns: components["schemas"]["AiAskTurn"][];
         };
         AiAskAnswer: {
             /** Format: uuid */
@@ -29300,8 +29312,6 @@ export interface components {
         AiAskBundle: {
             [key: string]: unknown;
         };
-        /** @description The free-form ask answer with its unified bundle; id is null on a clarification. */
-        /** @description The free-form ask answer with its unified bundle; id is null on a clarification. */
         AiAskSessionSummary: {
             /** Format: uuid */
             id: string;
@@ -29316,12 +29326,19 @@ export interface components {
              * @description 24 hours after the last turn.
              */
             expires_at: string;
+            /** @description Structured visible dialogue state: context envelope, clarification answer, proposals, turn count, last sources. */
             state?: {
                 [key: string]: unknown;
             };
         };
-        /** @description INT-02 unified result bundle: version, request_id, execution_status, answer, deterministic table/chart, openable citations, query plan, QC warnings, clarification, proposed actions, visible state. */
-        /** @description INT-02 unified result bundle: version, request_id, execution_status, answer, deterministic table/chart, openable citations, query plan, QC warnings, clarification, proposed actions, visible state. */
+        AiAskTurn: {
+            seq: number;
+            question: string;
+            answer: string;
+            sources: components["schemas"]["AiSource"][];
+            /** Format: date-time */
+            created_at: string;
+        };
         StageGateEvidenceItem: {
             key: string;
             label_en: string;
@@ -51222,6 +51239,38 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    renameAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The renamed session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSessionSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     postAiAsk: {
         parameters: {
             query?: never;
@@ -51238,9 +51287,11 @@ export interface operations {
                      * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
                      */
                     session_id?: string;
+                    /** @description AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language}; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state. */
                     context?: {
                         [key: string]: unknown;
                     };
+                    /** @description ASK-03: the chosen clarification option id; recorded in the visible state. */
                     clarification_answer?: string;
                     /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
                     records?: {
@@ -51252,7 +51303,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The answer, the records it read and the unified INT-02 bundle. */
+            /** @description The answer, the records it read and the unified INT-02 bundle (table, chart, openable citations, query plan, QC warnings, clarification, proposed actions, execution status, visible state). An ambiguous question answers needs_clarification with options and no model call (id null). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -51265,6 +51316,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     listAskSessions: {
         parameters: {
             query?: never;
@@ -51286,7 +51338,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
-}
+    };
     getAskSession: {
         parameters: {
             query?: never;
@@ -51311,6 +51363,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
+    };
     deleteAskSession: {
         parameters: {
             query?: never;
@@ -51337,6 +51390,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
+    };
     createAskSession: {
         parameters: {
             query?: never;
@@ -51344,7 +51398,16 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Optional starting context envelope, validated and re-read as the caller, stored as the visible dialogue state. */
+                    context?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
         responses: {
             /** @description The new session (untitled until its first turn). */
             200: {
@@ -51358,16 +51421,48 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     convertAiAsk: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": { session_id: string; kind: "task" | "report" | "decision"; title: string; note?: string } } };
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    session_id: string;
+                    /** @enum {string} */
+                    kind: "task" | "report" | "decision";
+                    title: string;
+                    note?: string;
+                };
+            };
+        };
         responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": { proposal: { [key: string]: unknown }; execution_status: "proposed" } } };
+            /** @description The stored proposal and its execution status (proposed, never executed here). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        proposal: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        execution_status: "proposed";
+                    };
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     listEntityKinds: {
         parameters: {
             query?: never;
