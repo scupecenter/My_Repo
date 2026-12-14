@@ -522,7 +522,7 @@ describe('hybrid mode list', () => {
       'POST /warehouse/movements/:id/cancel', 'GET /as-built/items', 'POST /as-built/items', 'GET /as-built/items/:id', 'PATCH /as-built/items/:id', 'POST /tasks/:id/overrides',
       'POST /overrides/:override_id/revert', 'GET /me/tasks', 'GET /me/menu-counts', 'GET /me/day', 'GET /me/tasks.ics', 'GET /settings/comment-threads',
       'PUT /settings/comment-threads', 'GET /exports/parts', 'POST /exports/master', 'GET /exports/master', 'GET /exports/master/:id/download', 'GET /exports/schedules',
-      'PUT /exports/schedules', 'DELETE /exports/schedules/:id', 'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp', 'POST /settings/dlp/versions',
+      'PUT /exports/schedules', 'DELETE /exports/schedules/:id', 'POST /exports/schedules/test-send', 'POST /exports/schedules/:id/transfer', 'GET /exports/schedules/calendar', 'GET /exports/calendar/settings', 'PUT /exports/calendar/settings', 'GET /exports/subscriptions', 'PUT /exports/subscriptions', 'DELETE /exports/subscriptions/:id', 'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp', 'POST /settings/dlp/versions',
       'GET /settings/table-display', 'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features', 'GET /settings/engine/constants',
       'GET /settings/engine/defaults', 'GET /settings/engine/where-used', 'GET /settings/engine/search', 'PUT /settings/engine/value', 'DELETE /settings/engine/value',
       'GET /mailbox/module', 'PUT /mailbox/module', 'GET /mailbox/account', 'PUT /mailbox/account', 'DELETE /mailbox/account', 'POST /mailbox/sync', 'GET /mailbox/messages',
