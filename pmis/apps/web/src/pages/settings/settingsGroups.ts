@@ -38,7 +38,7 @@ export const PMO_SETTINGS_AREAS: readonly PmoSettingsArea[] = [
   { key: 'gates', brings: 'PMO-03 (stage gates)' },
   { key: 'benefits', brings: 'PMO-11 (benefits)' },
   { key: 'risks', brings: 'PMO-05 (risks across projects)' },
-  { key: 'evm', brings: 'PMO EVM thresholds (earned value)' },
+  { key: 'evm', brings: 'PMO EVM thresholds (earned value)', to: '/admin/settings/data/pmo-baseline' },
   { key: 'reports', brings: 'PMO-09 (PMO reports)' },
   { key: 'allocation', brings: 'PMO-04 (resource allocation)' },
 ];
