@@ -26,6 +26,10 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.config.jobsEnabled) return;
     const a = setInterval(() => void gated(this.db, 'security_alerts', () => this.evaluateAlerts()), ALERT_EVERY_MS);
     const p = setInterval(() => void gated(this.db, 'log_purge', () => this.purge()), PURGE_EVERY_MS);
+    // 9184: the Audit Log rows older than the live window move to the archive (daily, idempotent, nothing is deleted)
+    const ar = setInterval(() => void this.archiveAuditLog(), PURGE_EVERY_MS);
+    ar.unref();
+    this.timers.push(ar);
     const w = setInterval(() => void gated(this.db, 'historical_waiver_expire', () => this.expireHistoricalWaiver()), ALERT_EVERY_MS);
     // 0149 (W7): the automatic lock of the Daily Plan and the reminder of an empty next working day (dp_tick, idempotent)
     const dp = setInterval(() => void gated(this.db, 'daily_plan', () => this.dailyPlanTick()), ALERT_EVERY_MS);
@@ -41,6 +45,7 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     w.unref();
     this.timers.push(a, p, w);
     setTimeout(() => void gated(this.db, 'log_purge', () => this.purge()), 60_000).unref();
+    setTimeout(() => void this.archiveAuditLog(), 90_000).unref();
   }
 
   onModuleDestroy(): void {
@@ -117,6 +122,11 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   /** 0240: raises the security alert `backup_missing` when no backup succeeded in the last 24 hours (once a calendar day). */
   backupMissingCheck(): Promise<number | null> {
     return this.run('backup_check', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT backup_missing_check() AS n`)[0]?.n ?? 0));
+  }
+
+  /** 9184: moves the Audit Log rows older than logs.audit_retention (default 12 months) to audit_log_archive. Returns the rows moved. */
+  archiveAuditLog(): Promise<number | null> {
+    return this.run('audit_log_archive', async (tx) => Number((await tx.$queryRaw<{ n: bigint }[]>`SELECT log_archive_audit_log() AS n`)[0]?.n ?? 0));
   }
 
   purge(): Promise<number | null> {

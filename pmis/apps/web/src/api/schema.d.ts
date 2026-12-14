@@ -41978,6 +41978,11 @@ export interface components {
              * @default 365
              */
             audit_log_days: number;
+            /**
+             * @description Migration 9184: months the Audit Log stays in the live table. Older rows move to the archive table, never deleted.
+             * @default 12
+             */
+            audit_log_months?: number;
             version: number;
             /** Format: date-time */
             updated_at?: string;
@@ -41988,6 +41993,8 @@ export interface components {
             system_log_days: number;
             security_log_days: number;
             audit_log_days: number;
+            /** @description Optional. Shortening it needs a recent step-up. */
+            audit_log_months?: number;
         };
         SecurityLogEntry: {
             /**

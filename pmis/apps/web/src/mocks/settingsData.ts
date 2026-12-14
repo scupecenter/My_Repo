@@ -151,7 +151,7 @@ export function initCfg() {
       matrix: CATALOGUE.map((c) => ({ type_code: c.code, channels: { ...c.default_channels }, cells: c.system_admins_only ? [{ kind: 'group' as const, id: COLUMNS[2].id, on: true }] : COLUMNS.slice(0, 2).map((x) => ({ kind: x.kind, id: x.id, on: true })) })),
       version: 1,
     } as NotificationPolicy,
-    retention: { system_log_days: 365, security_log_days: 730, audit_log_days: 365, version: 1 } as LogRetention,
+    retention: { system_log_days: 365, security_log_days: 730, audit_log_days: 365, audit_log_months: 12, version: 1 } as LogRetention,
     legalHold: { enabled: false, scope: ['audit_log'], matter: '', hold_until: null, notify_on_release: true, active: false, version: 1, updated_at: null, updated_by: null } as LogLegalHold,
     // ENG-24 (0.15.3030): the unified notifications switch, off by default.
     notificationsModule: { enabled: false, version: 0, updated_at: null, updated_by: null } as NotificationsModule,
