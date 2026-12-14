@@ -35,7 +35,7 @@ describe('AI-07.01 meeting transcription consent and cited proposals', () => {
     ]);
     expect(reviewed[0]).toMatchObject({ status: 'ready_for_human_approval', citation: { segmentId: 's1', startSeconds: 42 } });
     expect(reviewed[1]).toMatchObject({ status: 'incomplete', missing: ['owner', 'dueDate'] });
-    expect(reviewed[1].ownerId).toBeUndefined();
+    expect(reviewed[1]!.ownerId).toBeUndefined();
     expect(reviewed[2]).toMatchObject({ status: 'rejected_uncited' });
   });
 });
@@ -79,7 +79,7 @@ describe('AI-13.04 translation integrity, glossary, ambiguity, bidi', () => {
     expect(checkGlossary('the site is ready', 'المحطة جاهزة', entries)).toEqual([]);
   });
   it('flags ambiguity for a human and isolates bidi tokens', () => {
-    expect(flagAmbiguities([{ span: 'bank', alternatives: ['بنك', 'ضفة'] }])[0].resolution).toBe('needs_human_choice');
+    expect(flagAmbiguities([{ span: 'bank', alternatives: ['بنك', 'ضفة'] }])[0]!.resolution).toBe('needs_human_choice');
     expect(isolateBidiTokens('الموقع PMIS-1042 جاهز')).toContain('⁦PMIS-1042⁩');
   });
 });
