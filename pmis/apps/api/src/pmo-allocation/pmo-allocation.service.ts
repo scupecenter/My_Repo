@@ -700,8 +700,8 @@ export class PmoAllocationService {
     if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on sites for an initiation AI draft.');
     const cfg = await this.getSettings();
     try {
-      const draft = buildInitiationResourceAiDraft({ ...(body as never), proposed_by: auth.user.id,
-        settings: { ai_draft_enabled: cfg.initiation_ai_draft_enabled === true } });
+      const draft = buildInitiationResourceAiDraft({ ...body, proposed_by: auth.user.id,
+        settings: { ai_draft_enabled: cfg.initiation_ai_draft_enabled === true } } as never);
       return { preview_only: true, writes: false, draft,
         review_roles: ['pmo_controlling', 'senior_supplier', 'quality'],
         approve_roles: ['executive_sponsor', 'steering_board', 'senior_supplier'],

@@ -362,7 +362,7 @@ export type InitiationResourceAction =
   | 'commit_resource' | 'approve_quality' | 'close_ncr' | 'release_finance'
   | 'accept_operations' | 'deliver_work' | 'override_decision'
   | 'review_draft' | 'approve_draft' | 'waive_qualification';
-export const INITIATIONRESOURCEROLE_MATRIX: Record<InitiationResourceRole,
+export const INITIATION_RESOURCE_ROLE_MATRIX: Record<InitiationResourceRole,
   { governance_rank: number; responsibilities: string[]; may: InitiationResourceAction[]; may_not: string[] }> = {
   users_admin: { governance_rank: 1, responsibilities: ['user accounts, membership and role assignment'], may: ['manage_users'], may_not: ['approve_initiation', 'accept_deliverable', 'assure'] },
   steering_board: { governance_rank: 100, responsibilities: ['project direction, gate and exception decisions'], may: ['approve_initiation', 'set_tolerance', 'exceed_tolerance', 'override_decision', 'approve_draft', 'waive_qualification'], may_not: ['assure_own_decision'] },
@@ -401,7 +401,7 @@ export function initiationResourceAuthority(input: {
       && ['assign_work_package', 'commit_resource', 'exceed_tolerance'].includes(input.action)) {
     return no('pmo_controlling', 'PM decides inside stage tolerances; beyond tolerance escalates to PMO Controlling, then Sponsor/Board');
   }
-  const cell = INITIATIONRESOURCEROLE_MATRIX[input.role];
+  const cell = INITIATION_RESOURCE_ROLE_MATRIX[input.role];
   if (!cell) return no(null, `unknown role:${String(input.role)}`);
   if (cell.may.includes(input.action)) return yes(`${input.role} may ${input.action}`);
   const owner: Partial<Record<InitiationResourceAction, InitiationResourceRole>> = {
