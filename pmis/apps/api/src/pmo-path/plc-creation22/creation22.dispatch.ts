@@ -657,7 +657,7 @@ export async function runPlc22(store: Plc22Store, ctx: Plc22Ctx, op: string,
       }).filter((e) => e.key);
       const card = assessInitiationCard({ entries,
         projectType: s(body, 'projectType'), size: s(body, 'size'),
-        riskLevel: s(body, 'riskLevel') });
+        riskLevel: s(body, 'riskLevel'), settings });
       const decision = card.complete ? 'initiation_card_complete'
         : 'initiation_deficiencies_open';
       const rec = await save(store, ctx, item, 'initiation-card',
@@ -681,9 +681,14 @@ export async function runPlc22(store: Plc22Store, ctx: Plc22Ctx, op: string,
     }
     case 'steering-committee': {
       const members = list(body, 'members').map((line) => {
-        const i = line.lastIndexOf(':');
-        return { userId: i < 0 ? line : line.slice(0, i).trim(),
-          role: i < 0 ? 'member' : line.slice(i + 1).trim() };
+        const [userId, role, ...flags] = line.split(':').map((x) => x.trim());
+        const flag = flags.join(':');
+        return { userId: userId ?? '', role: role || 'member',
+          ...(flag.startsWith('delegateFor=')
+            ? { delegateFor: flag.slice('delegateFor='.length) } : {}),
+          ...(flag.startsWith('substituteFor=')
+            ? { substituteFor: flag.slice('substituteFor='.length) } : {}),
+          ...(flag === 'conflict' ? { conflictDeclared: true } : {}) };
       }).filter((m) => m.userId);
       const committee = assessSteeringCommittee({ members,
         cadenceDays: n(body, 'cadenceDays') || undefined, settings });
@@ -703,6 +708,11 @@ export async function runPlc22(store: Plc22Store, ctx: Plc22Ctx, op: string,
         gateDecisionId: s(body, 'gateDecisionId'),
         quorumPolicyId: s(body, 'quorumPolicyId'),
         quorumMetOnEngine: bool(body, 'quorumMetOnEngine'),
+        presentMemberIds: list(body, 'presentMemberIds'),
+        delegateForIds: list(body, 'delegateForIds'),
+        substituteForIds: list(body, 'substituteForIds'),
+        conflictedMemberIds: list(body, 'conflictedMemberIds'),
+        settings,
         decision: s(body, 'decision'), reason: s(body, 'reason') });
       const decision = result.recorded ? 'steering_decision_recorded'
         : 'steering_decision_refused';
@@ -722,25 +732,41 @@ export async function runPlc22(store: Plc22Store, ctx: Plc22Ctx, op: string,
       return { ...result, recordId: rec.id };
     }
     case 'ai-initiation-draft': {
+      // Review/Approve is per the authenticated user's real permission:
+      // the reviewer is the server-derived actor, never a body claim.
+      const reviewing = ['approve', 'reject'].includes(s(body, 'reviewDecision'));
+      const reviewerPermitted = ctx.scope.is_admin
+        || ctx.grants.includes('approvals.approve')
+        || ctx.grants.includes('deliverables.edit');
       const result = assessAiInitiationDraft({
         proposedValues: s(body, 'proposedValues'), place: s(body, 'place'),
         attributes: s(body, 'attributes'), relations: s(body, 'relations'),
         diff: s(body, 'diff'), sources: s(body, 'sources'),
         requestedAction: s(body, 'requestedAction'),
-        reviewer: s(body, 'reviewer'),
-        reviewerPermitted: bool(body, 'reviewerPermitted'),
+        reviewer: reviewing ? ctx.scope.user_id : s(body, 'reviewer'),
+        reviewerPermitted: reviewing ? reviewerPermitted
+          : bool(body, 'reviewerPermitted'),
         reviewDecision: s(body, 'reviewDecision') });
       const rec = await save(store, ctx, item, 'ai-initiation-draft',
         `AI initiation draft ${s(body, 'project')}`,
-        { ...body, ...result, locked: INITIATION_LOCKED },
+        { ...body, ...result, locked: INITIATION_LOCKED,
+          serverDerivedReviewer: reviewing ? ctx.scope.user_id : null,
+          reviewerPermitted },
         result.decision === 'draft_approved_by_human' ? 'done' : 'pending');
-      return { ...result, recordId: rec.id };
+      return { ...result, serverDerivedReviewer: reviewing
+        ? ctx.scope.user_id : null, reviewerPermitted, recordId: rec.id };
     }
     case 'initiation-context': {
       const context = buildInitiationContext({ state: s(body, 'state'),
         mandatoryOpen: n(body, 'mandatoryOpen'), nextGate: s(body, 'nextGate'),
         steeringFormed: bool(body, 'steeringFormed'),
-        nextSteeringMeeting: s(body, 'nextSteeringMeeting') });
+        nextSteeringMeeting: s(body, 'nextSteeringMeeting'),
+        acceptanceRecordId: s(body, 'acceptanceRecordId'),
+        handoverRecordId: s(body, 'handoverRecordId'),
+        closureRecordId: s(body, 'closureRecordId'),
+        benefitReviewId: s(body, 'benefitReviewId'),
+        benefitOwner: s(body, 'benefitOwner'),
+        benefitReviewDate: s(body, 'benefitReviewDate') });
       const rec = await save(store, ctx, item, 'initiation-context',
         `Initiation context ${s(body, 'project')}`,
         { ...body, context }, 'done');

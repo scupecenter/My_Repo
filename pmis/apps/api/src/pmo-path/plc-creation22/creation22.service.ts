@@ -10,7 +10,7 @@ import { PLC22_OPS, runPlc22 } from './creation22.dispatch';
 import { INITIATION_ACTIONS, INITIATION_DEFAULTS, INITIATION_SCOPES, PMO_MODES,
   initiationSettings, roleCatalogue, steeringDecision, validateAiDraft,
   validateInitiationPackage, type Json } from './initiation';
-import { INITIATION_ENTRY_POINTS, INITIATION_FORM_ROUTE, INITIATION_LOCKED,
+import { INITIATION_ENTRY_POINTS, INITIATION_FORM_ROUTE, INITIATION_ITEMS, INITIATION_LOCKED,
   INITIATION_OPS, INITIATION_REQUIREMENTS, INITIATION_ROLE_MATRIX,
   INITIATION_SETTINGS_DEFAULTS } from './project-initiation';
 
@@ -100,7 +100,7 @@ export class PlcCreation22Service implements OnModuleInit, OnModuleDestroy {
       grants: ctx.grants, settings, settingsLayers: resolved.layers ?? [],
       settingsScopes: ['global', 'tenant', 'project', 'role', 'user'],
       operations: [...PLC22_OPS, ...INITIATION_OPS], outOfScope: PLC22_OUT_OF_SCOPE,
-      initiation: { formRoute: INITIATION_FORM_ROUTE,
+      initiation: { items: INITIATION_ITEMS, formRoute: INITIATION_FORM_ROUTE,
         entryPoints: INITIATION_ENTRY_POINTS,
         requirements: INITIATION_REQUIREMENTS,
         roleMatrix: INITIATION_ROLE_MATRIX, locked: INITIATION_LOCKED,
