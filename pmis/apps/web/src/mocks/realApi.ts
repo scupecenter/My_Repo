@@ -1035,6 +1035,15 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/data-quality'],
   ['put', '/settings/data-quality'],
   ['get', '/reports/data-quality'],
+  // Contract 0.15.2520: voice notes (apps/api: voice; migration 2520).
+  ['get', '/voice-notes/config'],
+  ['put', '/voice-notes/config'],
+  ['get', '/voice-notes'],
+  ['post', '/voice-notes'],
+  ['get', '/voice-notes/:id/audio'],
+  ['put', '/voice-notes/:id/transcript'],
+  ['post', '/voice-notes/:id/withdraw'],
+  ['post', '/admin/voice-notes/purge'],
   // Migrations 10521/10522 (C5-8/C5-9): data quality trends, alerts, snapshots and anomalies (apps/api: data-quality/data-quality.controller).
   ['get', '/settings/data-quality/trends'],
   ['put', '/settings/data-quality/trends'],
