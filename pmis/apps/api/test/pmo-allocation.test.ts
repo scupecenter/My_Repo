@@ -265,7 +265,7 @@ describe('pmo allocation', () => {
       // warn mode assigns with the warning named and notifies the person once
       await put({ qualification_mode: 'warn', critical_skill_requirements: requirement,
         qualification_waiver_enabled: true, qualification_notify_enabled: true });
-      const warned = await req(requester, base({ person_id: requester.user.id, hours: 10,
+      const warned = await req(admin, base({ person_id: requester.user.id, hours: 10,
         start_date: '2027-02-01', end_date: '2027-02-05' }));
       expect(warned.status).toBe(201);
       expect(warned.body).toMatchObject({ qualification_warning: true });
@@ -277,7 +277,8 @@ describe('pmo allocation', () => {
       // commit re-checks: switching back to block refuses the warned request
       await put({ qualification_mode: 'block', critical_skill_requirements: requirement,
         qualification_waiver_enabled: true, qualification_notify_enabled: true });
-      const commitRefused = await admin.api.call('post', `/pmo/allocations/${warned.body.id}/commit`,
+      const approver = await plainAdmin(app, db);
+      const commitRefused = await approver.api.call('post', `/pmo/allocations/${warned.body.id}/commit`,
         { version: 1, reason: REASON });
       expect(commitRefused.status).toBe(422);
       expect(JSON.stringify(commitRefused.body)).toContain('qualification_');
