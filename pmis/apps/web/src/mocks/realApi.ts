@@ -911,6 +911,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/ai/feedback/candidates'],
   ['post', '/settings/ai/routing/simulate'],
   ['post', '/settings/ai/prompt-diff'], // 0.15.9588/0.15.9937: free-form ask, feedback and AI governance settings routes
+  ['get', '/settings/ai/platform'],
+  ['put', '/settings/ai/platform'],
+  ['post', '/settings/ai/platform/simulate'],
+  ['post', '/settings/ai/automation/simulate'],
   ['get', '/settings/login-page/public'],
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],

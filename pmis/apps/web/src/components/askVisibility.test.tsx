@@ -112,7 +112,7 @@ describe('Ask visibility on every surface (9939)', () => {
     await waitFor(() => expect(screen.queryByTestId('topbar-ask')).toBeNull());
     expect(screen.queryByTestId('ask-contextual')).toBeNull();
     unmount();
-    renderApp(<><AskButton slot="header_start" /><AskButton slot="header_end" /></>, { route: '/dashboard' });
+    renderApp(<><AskButton slot="header_start" /><AskButton slot="header_end" /></>, { route: '/sites' });
     const header = await screen.findByTestId('topbar-ask');
     expect(screen.getAllByTestId('topbar-ask')).toHaveLength(1);
     expect(header).toHaveAttribute('data-position', 'header_start');
@@ -125,7 +125,7 @@ describe('Ask visibility on every surface (9939)', () => {
 
   it('contextual bar is present in flow on a reports screen and opens Ask with context', async () => {
     await signIn('pm');
-    await setAsk({ enabled: true });
+    await setAsk({ enabled: true, experience: EXP });
     const u = userEvent.setup();
     renderApp(
       <Routes><Route path="/reports" element={<><AskButton /><AskContextBar /><p>Report work</p></>} /></Routes>,
