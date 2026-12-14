@@ -1031,7 +1031,8 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   );
 }
 
-export function NewMessageDialog({ onClose }: { onClose: () => void }) {
+/** `subject`: a prefill from the command bar or the + button on a site page (UX-1); the person can edit it. */
+export function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: () => void; subject?: string }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const contacts = useMessageContacts();
@@ -1039,7 +1040,7 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
   const start = useStartThread();
   const [to, setTo] = useState('');
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
-  const [subject, setSubject] = useState('');
+  const [subject, setSubject] = useState(initialSubject.slice(0, SUBJECT_MAX));
   const [body, setBody] = useState('');
   const [extras, setExtras] = useState<{ files: { id: string; name: string }[]; links: MessageLinkInput[] }>({ files: [], links: [] });
   const chatUpload = useUploadChatAttachment(null); // FT-10's staged upload for a thread not yet started
@@ -1231,8 +1232,13 @@ export function Messages() {
   const features = useMessageFeatures();
   const chFeatures = useChannelsFeatures();
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [composing, setComposing] = useState(false);
   const [channeling, setChanneling] = useState(false);
+  // UX-1: /messages?new=1&subject=... opens the new-message form with the subject filled in
+  const [params] = useSearchParams();
+  const [composingState, setComposing] = useState(false);
+  const prefill = params.get('subject') ?? '';
+  const wantNew = params.get('new') === '1';
+  const composing = composingState || wantNew;
   const list = useMessageThreads(unreadOnly);
   const pinsFx = usePinsFeatures();
   const pinsOn = pinsFx.data?.enabled === true;
@@ -1272,7 +1278,7 @@ export function Messages() {
           {threadId ? <ThreadView key={threadId} id={threadId} features={features.data} /> : <p className="p-10 text-center text-mute" data-testid="thread-none">{t('messages.pick')}</p>}
         </div>
       </div>
-      {composing && <NewMessageDialog onClose={() => setComposing(false)} />}
+      {composing && <NewMessageDialog subject={prefill} onClose={() => setComposing(false)} />}
       {channeling && <NewChannelDialog onClose={() => setChanneling(false)} />}
     </div>
   );
