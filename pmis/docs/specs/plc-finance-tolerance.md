@@ -124,4 +124,7 @@ Charter signatory, one Executive as board chair/case owner, Senior User
 benefits/acceptance, Senior Supplier feasibility/resources/quality,
 Controlling PMO above the PM without overriding Sponsor, board or
 independent acceptance; silence is never approval). Compute only, no
-write, no new migration, no parallel finance engine.
+write, no new migration, no parallel finance engine. Door:
+`POST /pmo-baseline/plc-business-case-finance/assess` (admin read,
+strict schema, unknown fields refused; the verdict approves nothing
+and silence/timeout never approve).

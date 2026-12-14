@@ -391,3 +391,21 @@ describe('INIT-02 business case finance limits (#3914 side)', () => {
     expect(() => assessPlcBusinessCaseFinance({ ...base, approvalLimit: 3000 })).toThrow(/approval limit/);
   });
 });
+
+describe('INIT-02 business case finance assess door schema (#3914)', () => {
+  it('strict schema accepts the assess body and refuses forged fields', async () => {
+    const { plcBusinessCaseFinanceAssessSchema } =
+      await import('../src/pmo-baseline/pmo-baseline.schema');
+    const body = { recommended_cost: 1000, recommended_benefit: 1800,
+      forecast_cost: 1050, forecast_benefit: 1800, budget_cap: 2000,
+      contingency_pct: 10, approval_limit: 500, cost_tolerance_pct: 10,
+      benefit_tolerance_pct: 15, sensitivity_pct: 20, commitment_amount: 400 };
+    expect(plcBusinessCaseFinanceAssessSchema.safeParse(body).success).toBe(true);
+    expect(plcBusinessCaseFinanceAssessSchema.safeParse(
+      { ...body, escalate_to: 'pmo' }).success).toBe(false);
+    expect(plcBusinessCaseFinanceAssessSchema.safeParse(
+      { ...body, budget_cap: -1 }).success).toBe(false);
+    expect(plcBusinessCaseFinanceAssessSchema.safeParse(
+      { ...body, sensitivity_pct: 5000 }).success).toBe(false);
+  });
+});

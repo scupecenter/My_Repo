@@ -52,9 +52,11 @@ import {
   plcBudgetCreateSchema,
   plcReserveDrawdownSchema,
   plcGovernanceLayerResolveSchema,
+  plcBusinessCaseFinanceAssessSchema,
 } from "./pmo-baseline.schema";
 import {
-  assessPlcBudget, assessPlcReserveDrawdown, assessPlcToleranceFromSettings,
+  assessPlcBudget, assessPlcBusinessCaseFinance, assessPlcReserveDrawdown,
+  assessPlcToleranceFromSettings,
   type PlcBudget, type PlcToleranceSettings,
 } from "./plc-finance";
 import {
@@ -980,6 +982,35 @@ export class PmoBaselineService {
       decision: b.decision ?? null, verdict,
       idempotency_key: b.idempotency_key ?? null,
     })}::jsonb, ${b.reason}::text) AS j`);
+  }
+  /** INIT-02: compute-only Business Case finance verdict (budget cap,
+   *  contingency, approval limit, cost/benefit tolerance, sensitivity).
+   *  Forecast/approval breach escalates to the lead Sponsor before
+   *  commitment; budget-cap breach stops until an Executive/board
+   *  decision; Controlling PMO never overrides Sponsor/board/acceptance;
+   *  silence is never approval. Writes nothing, approves nothing. */
+  async plcBusinessCaseFinanceAssess(raw: unknown) {
+    await this.adminRead();
+    const b = parse(plcBusinessCaseFinanceAssessSchema, raw);
+    try {
+      return { assessment: assessPlcBusinessCaseFinance({
+        recommendedCost: b.recommended_cost,
+        recommendedBenefit: b.recommended_benefit,
+        forecastCost: b.forecast_cost,
+        forecastBenefit: b.forecast_benefit,
+        budgetCap: b.budget_cap,
+        contingencyPct: b.contingency_pct,
+        approvalLimit: b.approval_limit,
+        costTolerancePct: b.cost_tolerance_pct,
+        benefitTolerancePct: b.benefit_tolerance_pct,
+        sensitivityPct: b.sensitivity_pct,
+        commitmentAmount: b.commitment_amount,
+      }) };
+    } catch (e) {
+      throw problems.validation([
+        { path: "/budget_cap", code: "plc_business_case_finance", message: (e as Error).message },
+      ]);
+    }
   }
   /** Unified layer resolution over the stored decision quorum. */
   async plcGovernanceLayerResolve(raw: unknown) {

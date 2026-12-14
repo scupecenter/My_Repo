@@ -275,6 +275,12 @@ export class PmoBaselineController {
     return this.svc.plcReserveDrawdown(id, body);
   }
 
+  @Post("plc-business-case-finance/assess")
+  @HttpCode(200)
+  plcBusinessCaseFinanceAssess(@Body() body: unknown) {
+    return this.svc.plcBusinessCaseFinanceAssess(body);
+  }
+
   @Post("plc-governance/layer")
   @HttpCode(200)
   plcGovernanceLayerResolve(@Body() body: unknown) {

@@ -764,3 +764,24 @@ export const plcGovernanceLayerResolveSchema = z
     amount: z.number().min(0).nullable().optional(),
   })
   .strict();
+/** INIT-02 Business Case finance assess door (carrier #3914): compute
+ *  only over the one Business Case in #3864. An unset/zero budget cap is
+ *  refused by the assessor, never treated as unlimited; percentages are
+ *  bounded and unknown fields are rejected, so no escalation target,
+ *  quorum or approval can be forged through this door. */
+const plcPct = z.number().min(0).max(1000);
+export const plcBusinessCaseFinanceAssessSchema = z
+  .object({
+    recommended_cost: plcMoney,
+    recommended_benefit: plcMoney,
+    forecast_cost: plcMoney,
+    forecast_benefit: plcMoney,
+    budget_cap: plcMoney,
+    contingency_pct: plcPct,
+    approval_limit: plcMoney,
+    cost_tolerance_pct: plcPct,
+    benefit_tolerance_pct: plcPct,
+    sensitivity_pct: plcPct,
+    commitment_amount: plcMoney,
+  })
+  .strict();

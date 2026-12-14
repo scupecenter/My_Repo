@@ -900,6 +900,18 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-business-case-finance/assess:
+    post:
+      tags: [settings]
+      operationId: pmoPlcBusinessCaseFinanceAssess
+      summary: Assess Business Case finance limits and tolerance (INIT-02, compute only, writes nothing)
+      description: Budget cap, contingency, approval limit, cost/benefit tolerance and sensitivity over the one Business Case; forecast or approval-limit breach escalates to the lead Sponsor before commitment, budget-cap breach stops until an Executive/board decision, an unset cap refuses and is never unlimited, Controlling PMO never overrides Sponsor, board or independent acceptance, and silence is never approval.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-baseline/plc-governance/layer:
     post:
       tags: [settings]
