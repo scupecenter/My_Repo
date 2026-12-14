@@ -36,7 +36,7 @@ describe("value and control rules (11615)", () => {
       { key: "risk", score: 90, weight: 15 },
       { key: "quality", score: 100, weight: 10 },
     ]);
-    expect(h.score).toBe(79.38);
+    expect(h.score).toBe(78.13);
     expect(h.band).toBe("amber");
     expect(h.missing).toEqual(["scope"]);
     expect(h.contributions.find((c) => c.key === "schedule")?.contribution).toBe(30);

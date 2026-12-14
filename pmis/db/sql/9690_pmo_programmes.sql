@@ -603,3 +603,9 @@ BEGIN
   IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: function not found'; END IF;
   IF NOT found THEN RAISE EXCEPTION 'data_reset_core: no delete-order anchor was found'; END IF;
 END $$;
+
+-- Settings registry declaration (9639): the key seeded above is declared with its owner door and screen.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('pmo.features.settings', 'pmo', 'object', '{"version": 0}'::jsonb, 'admin_save_pmo_features_settings', '/settings/data/features', 'PMO features settings document: toggles and knobs of the PMO bundle, off by default (migration 9690).', 'pmo settings registry: key seeded in this migration, declared with its seed shape', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"data/features","label_en":"PMO features","label_ar":"مزايا مكتب إدارة المشاريع","order":120}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/features","en":"PMO features","ar":"مزايا مكتب إدارة المشاريع"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;

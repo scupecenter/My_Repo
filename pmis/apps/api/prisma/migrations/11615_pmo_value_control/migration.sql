@@ -13,3 +13,9 @@ VALUES ('pmo.value_control',
   'Value economics, early warning, health index, control tower, infra readiness gate, reprioritization (migration 11615). Off by default.',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
+
+-- Settings registry declaration (9639): the key seeded above is declared with its owner door and screen.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('pmo.value_control', 'pmo', 'object', '{"enabled": false}'::jsonb, 'admin_save_setting', '/settings/data/registry', 'Value economics, early warning, health index, control tower, infra readiness gate and reprioritization, off by default (migration 11615).', 'pmo settings registry: key seeded in this migration, declared with its seed shape', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"data/registry","label_en":"PMO value control","label_ar":"التحكم في القيمة","order":122}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/registry","en":"PMO value control","ar":"التحكم في القيمة"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;

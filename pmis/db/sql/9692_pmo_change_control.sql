@@ -432,7 +432,7 @@ BEGIN
   END IF;
   EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_change_control_boards TO pmis_reset_owner';
   EXECUTE 'GRANT SELECT, DELETE ON public.pmo_change_requests, public.pmo_change_decisions, public.pmo_portfolio_change_log TO pmis_reset_owner';
-  EXECUTE 'GRANT SELECT, DELETE ON public.pmo_ccb_members TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_ccb_members TO pmis_reset_owner';
 END $$;
 
 DO $$

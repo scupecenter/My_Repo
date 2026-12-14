@@ -282,7 +282,8 @@ BEGIN
     END LOOP;
   END IF;
   EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_audit_packages TO pmis_reset_owner';
-  EXECUTE 'GRANT SELECT, DELETE ON public.pmo_audit_package_items, public.pmo_gate_evidence TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, DELETE ON public.pmo_gate_evidence TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_audit_package_items TO pmis_reset_owner';
 END $$;
 
 DO $$

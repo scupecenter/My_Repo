@@ -233,7 +233,7 @@ BEGIN
       EXECUTE format('REVOKE ALL ON public.%I FROM %s', t, CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, pmis_app' ELSE 'pmis_app' END);
     END LOOP;
   END IF;
-  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_monte_carlo_runs TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, DELETE ON public.pmo_monte_carlo_runs TO pmis_reset_owner';
   EXECUTE 'GRANT SELECT, DELETE ON public.pmo_monte_carlo_inputs, public.pmo_monte_carlo_results TO pmis_reset_owner';
 END $$;
 

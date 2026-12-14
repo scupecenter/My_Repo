@@ -3,8 +3,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
-import { team, type Team } from "./reg-helpers";
-import { plainAdmin } from "./wf-helpers";
+import { actor, plainAdmin } from "./wf-helpers";
 
 /**
  * PMO missing features (contract 0.15.9690, migrations 9690-9699, H-01..H-16): programmes over several
@@ -36,8 +35,9 @@ const REASON = "pmo features test";
 describe("pmo features (contract 0.15.9690)", () => {
   it("programmes, dependencies, change control, monte carlo, optimization, capacity, ai, stakeholders, audit, roadmap, lessons, benefits, comments, documents and portal", async () => {
     const admin = await plainAdmin(app, db);
-    const a: Team = await team(app, db, "pmo-j4-a", "grid_power", 7);
-    const outsider: Team = await team(app, db, "pmo-j4-out", "grid_power", 7);
+    const grants: [string, string][] = [["grid_power", "view"], ["grid_power", "create"], ["grid_power", "edit"]];
+    const a = { entry: await actor(app, db, { level: "entry", grants, regions: [7], modules: null }) };
+    const outsider = { entry: await actor(app, db, { level: "entry", grants, regions: [7], modules: null }) };
     const portfolioId = randomUUID();
     const projectA = randomUUID();
     const projectB = randomUUID();

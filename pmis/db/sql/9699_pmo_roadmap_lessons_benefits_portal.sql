@@ -500,7 +500,7 @@ BEGIN
       EXECUTE format('REVOKE ALL ON public.%I FROM %s', t, CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN 'sham_app, pmis_app' ELSE 'pmis_app' END);
     END LOOP;
   END IF;
-  EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_roadmap_items, public.pmo_roadmap_scenarios, public.pmo_lessons, public.pmo_portal_grants TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, DELETE ON public.pmo_roadmap_items, public.pmo_roadmap_scenarios, public.pmo_lessons, public.pmo_portal_grants TO pmis_reset_owner';
   EXECUTE 'GRANT SELECT, DELETE ON public.pmo_roadmap_moves, public.pmo_lesson_suggestions TO pmis_reset_owner';
 END $$;
 

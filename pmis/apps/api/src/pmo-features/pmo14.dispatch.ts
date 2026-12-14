@@ -20,7 +20,7 @@ export const PMO14_OPS: Ai48Op[] = [
   { op: 'document-classification', item: 'AI-06.04', write: true, fields: [f('documentId', 'Document id', 'معرف المستند'), f('accessible', 'Caller can access document', 'للمستدعي وصول', 'boolean'), f('proposals', 'Proposals (tag|linkType|linkId|confidence per line)', 'المقترحات', 'textarea')] },
   { op: 'record-timeline', item: 'AI-06.05', write: true, fields: [f('recordId', 'Record id', 'معرف السجل'), f('events', 'Events (at|title|documentId|approved true/false per line)', 'الأحداث', 'textarea')] },
   { op: 'field-photo', item: 'AI-08.01', write: true, fields: [f('photoId', 'Photo id', 'معرف الصورة'), f('stage', 'Stage', 'المرحلة'), f('element', 'Element', 'العنصر'), f('confidence', 'Classification confidence 0..1', 'الثقة', 'number'), f('findings', 'Findings (kind|x|y|confidence per line)', 'الملاحظات', 'textarea')] },
-  { op: 'plc-change-impact', item: 'PLC-072', write: true, fields: [f('changeId', 'Change id', 'معرف التغيير'), f('scope', 'Scope change', 'تغيير النطاق', 'textarea'), f('days', 'Days impact', 'أثر الأيام', 'number'), f('cost', 'Cost impact', 'أثر الكلفة', 'number'), f('qualityRisk', 'Quality risk 0..100', 'خطر الجودة', 'number'), f('gates', 'Gates csv', 'البوابات'), f('milestones', 'Milestones csv', 'المعالم'), f('wbs', 'WBS csv', 'WBS'), f('contracts', 'Contracts csv', 'العقود'), f('approved', 'Approved by authorized decision', 'معتمد بقرار مخول', 'boolean')] },
+  { op: 'plc-change-impact', item: 'PLC-072', write: true, fields: [f('changeId', 'Change id', 'معرف التغيير'), f('scopeChange', 'Scope change', 'تغيير النطاق', 'textarea'), f('days', 'Days impact', 'أثر الأيام', 'number'), f('cost', 'Cost impact', 'أثر الكلفة', 'number'), f('qualityRisk', 'Quality risk 0..100', 'خطر الجودة', 'number'), f('gates', 'Gates csv', 'البوابات'), f('milestones', 'Milestones csv', 'المعالم'), f('wbs', 'WBS csv', 'WBS'), f('contracts', 'Contracts csv', 'العقود'), f('approved', 'Approved by authorized decision', 'معتمد بقرار مخول', 'boolean')] },
   { op: 'gate-feasibility', item: 'PLC-073', write: true, fields: [f('gate', 'Mandatory gate', 'البوابة الإلزامية'), f('rationale', 'Updated rationale', 'المبرر المحدث', 'textarea'), f('previousRationale', 'Start rationale', 'مبرر البدء', 'textarea'), f('benefit', 'Benefit 0..100', 'المنفعة', 'number'), f('cost', 'Cost 0..100', 'الكلفة', 'number'), f('risk', 'Risk 0..100', 'الخطر', 'number')] },
 ];
 type Body = Record<string, unknown>;
@@ -153,7 +153,7 @@ export async function runPmo14(store: Ai48Store, ctx: Ai48Ctx, op: string, body:
       return { ...result, record };
     }
     case 'plc-change-impact': {
-      const result = plcChangeImpact({ scope: str(body, 'scope'), days: num(body, 'days'), cost: num(body, 'cost'),
+      const result = plcChangeImpact({ scope: str(body, 'scopeChange'), days: num(body, 'days'), cost: num(body, 'cost'),
         qualityRisk: num(body, 'qualityRisk'), gates: csv(body, 'gates'), milestones: csv(body, 'milestones'),
         wbs: csv(body, 'wbs'), contracts: csv(body, 'contracts') },
         { maxDays: settingNum(settings, 'changeMaxDays', 30), maxCost: settingNum(settings, 'changeMaxCost', 100000),

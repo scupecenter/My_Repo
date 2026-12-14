@@ -392,3 +392,8 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_governance_applied', 'workflow', NULL, jsonb_build_object('migration', 9922, 'note', 'Delegation limits, tolerances, NPV/IRR appraisal and mandatory red-status narrative, off by default.'),
         'Global-comparison gaps (migration 9922): Delegation limits, tolerances, NPV/IRR appraisal and mandatory red-status narrative, off by default.');
 
+-- Settings registry declaration (9639): the key seeded above is declared with its owner door and screen.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('pmo.governance', 'pmo', 'object', '{"enabled": false}'::jsonb, 'admin_set_pmo_governance_settings', '/settings/data/features', 'PMO governance: delegation limits, tolerances, appraisal and red-status narrative, off by default (migration 9922).', 'pmo settings registry: key seeded in this migration, declared with its seed shape', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"data/features","label_en":"PMO governance","label_ar":"حوكمة مكتب إدارة المشاريع","order":121}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/features","en":"PMO governance","ar":"حوكمة مكتب إدارة المشاريع"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
