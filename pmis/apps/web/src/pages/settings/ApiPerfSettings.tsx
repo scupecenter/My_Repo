@@ -141,7 +141,7 @@ export function ApiPerfSettings() {
         onSubmit={(reason) => { if (ackId) ack.mutate({ id: ackId, reason }, { onSuccess: () => setAckId(null) }); }}>
         <p className="text-sm">{t('apiPerf.confirm')}</p>
       </FormDialog>
-    </section>
       <Perf57Surface client={perf57Client()} title={t('perf57.title')} />
+    </section>
   );
 }
