@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import '@/i18n';
+import { MemoryRouter } from 'react-router-dom';
 import { AskModesPanel } from './AskModesPanel';
 
 // PLATREV-20261213-06/07/10/11: the modes surface drives the one guarded
@@ -14,7 +15,7 @@ vi.mock('@/api/ask', () => ({
 
 describe('AskModesPanel (PLATREV 06/07/10/11)', () => {
   it('06 multi-step: plan request sends multi_step with the question', () => {
-    render(<AskModesPanel />);
+    render(<MemoryRouter><AskModesPanel /></MemoryRouter>);
     fireEvent.change(screen.getByTestId('ask-modes-question'), { target: { value: 'sites delayed and why' } });
     fireEvent.click(screen.getByTestId('ask-modes-plan'));
     expect(mutate).toHaveBeenCalledWith(
@@ -23,7 +24,7 @@ describe('AskModesPanel (PLATREV 06/07/10/11)', () => {
   });
 
   it('07 compare and 11 research and 10 saved each expose their panel', () => {
-    render(<AskModesPanel />);
+    render(<MemoryRouter><AskModesPanel /></MemoryRouter>);
     fireEvent.click(screen.getByTestId('ask-mode-compare'));
     expect(screen.getByTestId('ask-modes-compare-items')).toBeTruthy();
     fireEvent.change(screen.getByTestId('ask-modes-compare-items'), { target: { value: 'A | sites=10\nB | sites=14' } });

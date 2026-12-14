@@ -191,12 +191,12 @@ export function AskModesPanel() {
           </div>
           {rows.length > 0 && (
             <div className="overflow-x-auto" data-testid="ask-modes-compare-table">
-              <table className="w-full text-xs"><tbody>
+              <dl className="w-full text-xs">
                 {rows.map((r, i) => (
-                  <tr key={i}><td className="font-semibold">{String(r.field ?? r.label ?? '')}</td>
-                    <td>{JSON.stringify(r.values ?? r.delta ?? r)}</td></tr>
+                  <div key={i} className="flex gap-2"><dt className="font-semibold">{String(r.field ?? r.label ?? '')}</dt>
+                    <dd>{JSON.stringify(r.values ?? r.delta ?? r)}</dd></div>
                 ))}
-              </tbody></table>
+              </dl>
             </div>
           )}
           {typeof out?.export_markdown === 'string' && (
