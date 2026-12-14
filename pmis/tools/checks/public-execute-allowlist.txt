@@ -1,0 +1,6 @@
+# SECURITY DEFINER functions that stay EXECUTE-able by PUBLIC (tools/checks/public-execute-allowlist.txt),
+# one per line as name(identity arguments) with the reason after " # ".
+# Enforced by apps/api/test/public-execute-gate.test.ts against the live catalogue
+# (has_function_privilege('public', oid, 'EXECUTE')): a PUBLIC definer door not listed here fails,
+# and a listed door that is no longer PUBLIC-executable fails as stale. Revoke PUBLIC in the owning
+# migration instead of adding a row whenever the door is not a policy/helper predicate.

@@ -1,8 +1,8 @@
-import { ai48Client } from '@/api/ai48';
+import { design48AutomationClient } from '@/api/aiDesign48Automation';
 import { Ai48Surface } from '@/components/Ai48Surface';
 
 
-const client = ai48Client('automation');
+const client = design48AutomationClient;
 
 /** Automation and operations manager: persisted surface in its place (settings, records, operations). */
 export function AiDesign48Automation() {
