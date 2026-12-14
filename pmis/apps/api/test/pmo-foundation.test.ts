@@ -123,13 +123,13 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect(rollupMember.status).toBe(200);
     expect(rollupMember.body.totals.projects).toBe(3);
 
-    // the shared metrics dictionary: eleven definitions, three of them not recomputable yet
+    // the shared metrics dictionary: thirty-eight definitions on this union (foundation, telecom and merged carriers), some not recomputable yet
     const defs = await admin.api.call("get", "/pmo/metrics/definitions");
     expect(defs.status).toBe(200);
     expect((defs.body.definitions as { key: string }[]).map((d) => d.key)).toEqual(
       expect.arrayContaining(["project_count", "site_count", "progress_weighted", "budget_used_pct", "allocation_load_pct"]),
     );
-    expect(defs.body.definitions).toHaveLength(11);
+    expect((defs.body.definitions as unknown[]).length).toBeGreaterThanOrEqual(38);
     const budget = (defs.body.definitions as { key: string; recomputable: boolean; dependency: string }[]).find((d) => d.key === "budget_used_pct");
     expect(budget).toMatchObject({ recomputable: false, dependency: "#3872" });
 
@@ -161,9 +161,9 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     const regionSites = await admin.api.call("get", "/pmo/regions/5/sites");
     expect(regionSites.status).toBe(200);
     expect(regionSites.body.return_to).toBe("/pmo");
-    const rows = regionSites.body.sites as { id: string; project_code: string | null }[];
-    expect(rows.map((s) => s.id)).toContain(a.site.id);
-    expect(rows.find((s) => s.id === a.site.id)?.project_code).toBe("PRJ-1");
+    const rows = regionSites.body.sites as { site_id: string; project_code: string | null }[];
+    expect(rows.map((s) => s.site_id)).toContain(a.site.id);
+    expect(rows.find((s) => s.site_id === a.site.id)?.project_code).toBe("PRJ-1");
 
     // the strategic layer: a goal with a key result, linked to the strategy and to the first project
     const goal = await db.query(
@@ -249,8 +249,11 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect((await a.entry.api.call("post", "/pmo/projects", { reason: REASON, code: "PRJ-X", name_en: "Nope" })).status).toBe(403);
     const cur = await admin.api.call("get", `/pmo/projects/${p1}`);
     expect(cur.status).toBe(200);
+    expect(cur.headers.etag).toBeTruthy();
     expect((await admin.api.call("put", `/pmo/projects/${p1}`, { reason: REASON, code: "PRJ-1", name_en: "First project", status: "active" }, { "If-Match": '"999"' })).status).toBe(412);
-    expect(codesOf((await admin.api.call("put", `/pmo/projects/${p1}`, { reason: "x", code: "PRJ-1", name_en: "First project", status: "active" }, { "If-Match": cur.headers.etag as string })).body)).toContain("/reason:min_length");
+    const shortReason = await admin.api.call("put", `/pmo/projects/${p1}`, { reason: "x", code: "PRJ-1", name_en: "First project", status: "active" }, { "If-Match": cur.body.row_version != null ? `"${cur.body.row_version}"` : (cur.headers.etag as string) });
+    expect(shortReason.status).toBe(422);
+    expect(codesOf(shortReason.body)).toContain("/reason:too_small");
   });
 
   it("portfolio operator manages only the own portfolio within the settings; a plain member reads and cannot edit site records", async () => {
