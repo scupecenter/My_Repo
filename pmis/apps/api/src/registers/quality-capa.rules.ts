@@ -94,6 +94,9 @@ export interface QualityCapaSettings {
   independent_reviewer: boolean;
   effectiveness_days: number;
   recheck_required: boolean;
+  overdue_escalation_days: number;
+  recurrence_escalation_count: number;
+  ai_draft_enabled: boolean;
 }
 export const QUALITY_CAPA_SEED: QualityCapaSettings = {
   enabled: true,
@@ -103,6 +106,9 @@ export const QUALITY_CAPA_SEED: QualityCapaSettings = {
   independent_reviewer: true,
   effectiveness_days: 30,
   recheck_required: true,
+  overdue_escalation_days: 7,
+  recurrence_escalation_count: 3,
+  ai_draft_enabled: false,
 };
 export function qualityCapaSettings(section: unknown): QualityCapaSettings {
   const o = section && typeof section === "object" && !Array.isArray(section) ? (section as Record<string, unknown>) : {};
@@ -121,6 +127,9 @@ export function qualityCapaSettings(section: unknown): QualityCapaSettings {
     independent_reviewer: bool("independent_reviewer"),
     effectiveness_days: days(o.effectiveness_days, QUALITY_CAPA_SEED.effectiveness_days),
     recheck_required: bool("recheck_required"),
+    overdue_escalation_days: days(o.overdue_escalation_days, QUALITY_CAPA_SEED.overdue_escalation_days),
+    recurrence_escalation_count: Math.min(100, Math.max(1, days(o.recurrence_escalation_count, QUALITY_CAPA_SEED.recurrence_escalation_count))),
+    ai_draft_enabled: bool("ai_draft_enabled"),
   };
 }
 

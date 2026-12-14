@@ -169,6 +169,32 @@ export class RegistersController {
     return this.tag(res, await this.registers.closeCapa(auth, id));
   }
 
+  /** INIT-05/PMI-02: initiation Quality/Acceptance assessment (preview only). */
+  @Post('quality/initiation-assessment')
+  @HttpCode(200)
+  initiationQualityAssessment(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.registers.initiationQualityAssessment(auth, (body ?? {}) as Record<string, unknown>);
+  }
+
+  /** PMI-02: open/overdue/repeat NCR report in the caller's scope. */
+  @Get('quality/ncr-report')
+  ncrReport(@Auth() auth: AuthContext) {
+    return this.registers.ncrReport(auth);
+  }
+
+  /** INIT-AI: governed quality/acceptance AI draft; never closes or accepts. */
+  @Post('quality/initiation-ai-draft')
+  @HttpCode(200)
+  initiationQualityAiDraft(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.registers.initiationQualityAiDraft(auth, (body ?? {}) as Record<string, unknown>);
+  }
+
+  @Post('quality/roles')
+  @HttpCode(200)
+  initiationQualityRoles(@Body() body: unknown) {
+    return this.registers.initiationQualityRoles((body ?? {}) as Record<string, unknown>);
+  }
+
   @Get(':key/records/:id/history')
   history(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Query() q: Record<string, unknown>) {
     return this.registers.history(auth, key, id, q);

@@ -45,7 +45,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   contract_lifecycle: { enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14, default_currency: 'LYD', amendment_approval_levels: 1, require_reason: true },
   triage: { keys: true, later: 'tomorrow', group: 'none', bulk_confirm: 20 },
   // 0.15.11990: quality failure -> NCR -> root cause -> CAPA -> retest -> independent verification.
-  quality_capa: { enabled: true, ncr_severities: ['Critical', 'Major'], sla_days: { Critical: 7, Major: 14, Minor: 30 }, critical_blocks_acceptance: true, independent_reviewer: true, effectiveness_days: 30, recheck_required: true },
+  quality_capa: { enabled: true, ncr_severities: ['Critical', 'Major'], sla_days: { Critical: 7, Major: 14, Minor: 30 }, critical_blocks_acceptance: true, independent_reviewer: true, effectiveness_days: 30, recheck_required: true, overdue_escalation_days: 7, recurrence_escalation_count: 3, ai_draft_enabled: false },
 };
 
 export const useUiFeaturesSetting = (enabled = true) =>

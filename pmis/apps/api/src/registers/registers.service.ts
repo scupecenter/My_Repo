@@ -20,6 +20,12 @@ import { resolveMentions } from '../common/mentions';
 import { evidenceDot } from '../site-master/site-master.service';
 import { normaliseNumber } from './duplicate-numbers';
 import { blockingNcrs, capaClosureErrorsFor, capaDueDate, failureEventKey, qualityCapaSettings, reinspectionGate, severityOpensNcr, type QualityCapaSettings } from './quality-capa.rules';
+import {
+  INITIATION_QUALITY_PERMISSIONS, INITIATION_QUALITY_ROLE_MATRIX, assessInitiationQualityPlan,
+  assessInitiationQualityRoleHolders, buildInitiationQualityAiDraft, effectiveInitiationQualitySettings,
+  initiationAcceptanceGate, initiationQualityAuthority, ncrEscalationReport,
+  type InitiationQualityPlan, type NcrReportRow,
+} from './initiation-quality.rules';
 import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
 import { DocumentsService } from '../documents/documents.service';
 import { FinanceControlsService } from '../finance-hub/finance-controls.service';
@@ -1265,6 +1271,84 @@ export class RegistersService {
     await this.call<string>(auth, Prisma.sql`SELECT reg_save_record('quality'::text, ${id}::uuid, ${row.version}::int, NULL::uuid, NULL::text,
       ${JSON.stringify({ ncr_status: 'Verified', closed_date: new Date().toISOString().slice(0, 10), verification: `Verified by ${auth.user.id}` })}::jsonb, NULL::jsonb, NULL::uuid, false)::text AS r`);
     return this.get(auth, 'quality', id);
+  }
+
+
+  /** INIT-05/PMI-02: initiation Quality/Acceptance assessment, role
+   * holders and acceptance gate. Preview only under the caller's own
+   * quality view scope; NCR/CAPA writing stays with the register
+   * doors, sending with centralized notifications. */
+  async initiationQualityAssessment(auth: AuthContext, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const regions = await this.access.regions('quality', 'view');
+    if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for the initiation assessment.');
+    void auth;
+    const capa = await this.qualityCapa();
+    try {
+      const verdict = assessInitiationQualityPlan(body.plan as InitiationQualityPlan, body.settings as never, capa);
+      const roles = assessInitiationQualityRoleHolders((body.role_holders as never) ?? {});
+      const gate = body.acceptance ? initiationAcceptanceGate(body.acceptance as never) : null;
+      const problemsList = [...verdict.problems, ...roles.problems, ...(gate?.problems ?? [])];
+      return { preview_only: true, writes: false, ready: problemsList.length === 0,
+        problems: problemsList, warnings: [...verdict.warnings, ...roles.warnings],
+        dashboard_row: { ...verdict.dashboard_row, ready: problemsList.length === 0 },
+        triggers: verdict.triggers, acceptance_gate: gate,
+        permissions: INITIATION_QUALITY_PERMISSIONS,
+        settings: effectiveInitiationQualitySettings(body.settings ?? {}),
+        quality_capa_settings: capa, caller_scope: { regions: regions ?? 'all' } };
+    } catch (e) {
+      throw problems.validation([{ path: '/plan', code: 'invalid', message: e instanceof Error ? e.message : 'Initiation assessment refused.' }]);
+    }
+  }
+
+  /** PMI-02 report: open/overdue/repeat NCRs in the caller's region
+   * scope (app_region_read), with overdue/recurrence escalation. */
+  async ncrReport(auth: AuthContext): Promise<Record<string, unknown>> {
+    const regions = await this.access.regions('quality', 'view');
+    if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for the NCR report.');
+    void auth;
+    const rows = await this.db.tx.$queryRaw<NcrReportRow[]>(Prisma.sql`
+      SELECT coalesce(r.data ->> 'record_code', '') AS code,
+        coalesce(r.data ->> 'severity', '') AS severity,
+        coalesce(r.data ->> 'ncr_status', 'Open') AS status, r.state::text AS state,
+        r.data ->> 'due_date' AS due_date, r.data ->> 'raised_date' AS raised_date,
+        r.data ->> 'linked_record' AS linked_record, s.site_code AS site_code,
+        ep.name AS contractor
+      FROM register_records r
+      LEFT JOIN sites s ON s.id = r.site_id
+      LEFT JOIN external_parties ep ON ep.id = r.external_party_id
+      WHERE r.register_key = 'quality' AND r.record_type = 'ncr' AND r.is_current
+        AND r.state <> 'voided' AND app_region_read(r.is_global, r.region_id)`);
+    const capa = await this.qualityCapa();
+    const report = ncrEscalationReport(rows, new Date().toISOString().slice(0, 10), capa);
+    return { ...report, settings: capa, caller_scope: { regions: regions ?? 'all' } };
+  }
+
+  /** INIT-AI: governed AI draft under the caller's own permission and
+   * scope; enabled only by the stored quality_capa admin setting.
+   * AI never closes an NCR, accepts, approves, submits or sends. */
+  async initiationQualityAiDraft(auth: AuthContext, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const regions = await this.access.regions('quality', 'view');
+    if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for an initiation AI draft.');
+    const capa = await this.qualityCapa();
+    try {
+      const draft = buildInitiationQualityAiDraft({ ...(body as never), proposed_by: auth.user.id,
+        settings: { ai_draft_enabled: capa.ai_draft_enabled === true } });
+      return { preview_only: true, writes: false, draft,
+        review_roles: ['quality', 'senior_user', 'senior_supplier', 'assurance'],
+        approve_roles: ['executive_sponsor', 'steering_board', 'senior_user', 'acceptance'],
+        forbidden_ai_actions: ['approve', 'submit', 'send', 'activate', 'accept', 'close_ncr'],
+        caller_scope: { user_id: auth.user.id, regions: regions ?? 'all' } };
+    } catch (e) {
+      throw problems.validation([{ path: '/draft', code: 'invalid', message: e instanceof Error ? e.message : 'AI draft refused.' }]);
+    }
+  }
+
+  async initiationQualityRoles(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const regions = await this.access.regions('quality', 'view');
+    if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for the role matrix.');
+    return { matrix: INITIATION_QUALITY_ROLE_MATRIX,
+      holders: assessInitiationQualityRoleHolders((body.role_holders as never) ?? {}),
+      verdict: body.role && body.action ? initiationQualityAuthority(body as never) : null };
   }
 
   // ------------------------------------------------------------------ Q111: the explicit conversion of the old free text of a meeting

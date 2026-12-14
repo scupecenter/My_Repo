@@ -340,3 +340,159 @@ export function assertInitiationQualityDraftApproved(draft: InitiationQualityAiD
     throw new Error(`draft_not_approved:${draft.status} — no official record, acceptance or sending before approval`);
   }
 }
+
+/* --- Role authority (decisions 318-320) -------------------------------
+ * One role model per project: Users Admin, Steering Board/Committee,
+ * Executive/Sponsor, PMO (controlling), Project Manager, Senior User,
+ * Senior Supplier, independent Assurance, engineers, Quality, Finance,
+ * Acceptance, Operations and Contractor. PMO Controlling governs above
+ * the PM, but never overrides the Sponsor/Board, independent Assurance
+ * or independent Acceptance. The PM decides inside stage tolerances;
+ * beyond tolerance escalates. Senior User owns benefits and user
+ * acceptance; Senior Supplier owns feasibility, resources and supplier
+ * quality; Assurance is independent of delivery. Settings name the
+ * holders per project; this verdict is the one authority calculator. */
+export type InitiationQualityRole =
+  | 'users_admin' | 'steering_board' | 'executive_sponsor' | 'pmo_controlling'
+  | 'project_manager' | 'senior_user' | 'senior_supplier' | 'assurance'
+  | 'engineer' | 'quality' | 'finance' | 'acceptance' | 'operations'
+  | 'contractor' | 'team_member';
+export type InitiationQualityAction =
+  | 'manage_users' | 'approve_initiation' | 'set_tolerance' | 'exceed_tolerance'
+  | 'accept_benefits' | 'accept_deliverable' | 'assure' | 'assign_work_package'
+  | 'commit_resource' | 'approve_quality' | 'close_ncr' | 'release_finance'
+  | 'accept_operations' | 'deliver_work' | 'override_decision'
+  | 'review_draft' | 'approve_draft' | 'waive_qualification';
+export const INITIATIONQUALITYROLE_MATRIX: Record<InitiationQualityRole,
+  { governance_rank: number; responsibilities: string[]; may: InitiationQualityAction[]; may_not: string[] }> = {
+  users_admin: { governance_rank: 1, responsibilities: ['user accounts, membership and role assignment'], may: ['manage_users'], may_not: ['approve_initiation', 'accept_deliverable', 'assure'] },
+  steering_board: { governance_rank: 100, responsibilities: ['project direction, gate and exception decisions'], may: ['approve_initiation', 'set_tolerance', 'exceed_tolerance', 'override_decision', 'approve_draft', 'waive_qualification'], may_not: ['assure_own_decision'] },
+  executive_sponsor: { governance_rank: 95, responsibilities: ['business case, benefits ownership with Senior User, tolerance escalation'], may: ['approve_initiation', 'set_tolerance', 'exceed_tolerance', 'accept_benefits', 'approve_draft', 'waive_qualification'], may_not: ['assure_own_decision'] },
+  pmo_controlling: { governance_rank: 80, responsibilities: ['controlling governance above the PM: standards, stage control, exception routing'], may: ['review_draft', 'approve_draft', 'assign_work_package', 'commit_resource'], may_not: ['override_sponsor_or_board', 'override_assurance', 'override_independent_acceptance', 'waive_qualification'] },
+  project_manager: { governance_rank: 60, responsibilities: ['delivery inside stage tolerances, team and Work Packages'], may: ['assign_work_package', 'deliver_work', 'review_draft'], may_not: ['exceed_tolerance_without_escalation', 'accept_own_deliverable', 'assure_own_project'] },
+  senior_user: { governance_rank: 85, responsibilities: ['benefits, user needs and user acceptance'], may: ['accept_benefits', 'accept_deliverable', 'review_draft', 'approve_draft'], may_not: ['commit_supplier_resources'] },
+  senior_supplier: { governance_rank: 85, responsibilities: ['feasibility, resources and supplier quality'], may: ['commit_resource', 'approve_quality', 'review_draft', 'approve_draft'], may_not: ['accept_benefits', 'assure_own_supply'] },
+  assurance: { governance_rank: 90, responsibilities: ['independent assurance of viability, quality and control'], may: ['assure', 'review_draft'], may_not: ['deliver_work', 'approve_own_assurance'] },
+  engineer: { governance_rank: 40, responsibilities: ['technical delivery of assigned Work Packages'], may: ['deliver_work'], may_not: ['accept_own_work'] },
+  quality: { governance_rank: 55, responsibilities: ['quality plan, inspection, NCR/CAPA effectiveness'], may: ['approve_quality', 'close_ncr', 'review_draft'], may_not: ['close_own_capa_without_independent_reviewer'] },
+  finance: { governance_rank: 55, responsibilities: ['budget, reserve and financial release'], may: ['release_finance', 'review_draft'], may_not: ['accept_deliverable'] },
+  acceptance: { governance_rank: 70, responsibilities: ['independent acceptance against criteria and evidence'], may: ['accept_deliverable', 'review_draft', 'approve_draft'], may_not: ['accept_own_work'] },
+  operations: { governance_rank: 55, responsibilities: ['operational readiness and handover acceptance'], may: ['accept_operations', 'review_draft'], may_not: ['approve_initiation'] },
+  contractor: { governance_rank: 30, responsibilities: ['contracted delivery and evidence'], may: ['deliver_work'], may_not: ['accept_own_work', 'close_own_ncr', 'approve_draft'] },
+  team_member: { governance_rank: 35, responsibilities: ['assigned Work Package tasks'], may: ['deliver_work'], may_not: ['accept_own_work'] },
+};
+export function initiationQualityAuthority(input: {
+  role: InitiationQualityRole; action: InitiationQualityAction;
+  within_stage_tolerance?: boolean; actor_id?: string | null;
+  owner_id?: string | null; proposer_id?: string | null;
+}): { allowed: boolean; escalate_to: InitiationQualityRole | null; reason: string } {
+  const no = (escalate_to: InitiationQualityRole | null, reason: string) => ({ allowed: false, escalate_to, reason });
+  const yes = (reason: string) => ({ allowed: true, escalate_to: null, reason });
+  if (input.action === 'override_decision' && input.role === 'pmo_controlling') {
+    return no('executive_sponsor', 'PMO Controlling governs above the PM but never overrides Sponsor/Board, Assurance or independent Acceptance');
+  }
+  if ((input.action === 'accept_deliverable' || input.action === 'accept_benefits' || input.action === 'assure')
+      && input.actor_id && input.owner_id && input.actor_id === input.owner_id) {
+    return no('assurance', 'independent acceptance/assurance: the owner cannot accept or assure own work');
+  }
+  if (input.action === 'approve_draft' && input.actor_id && input.proposer_id && input.actor_id === input.proposer_id) {
+    return no(null, 'draft approver must differ from the proposer; AI never approves');
+  }
+  if (input.role === 'project_manager' && input.within_stage_tolerance === false
+      && ['assign_work_package', 'commit_resource', 'exceed_tolerance'].includes(input.action)) {
+    return no('pmo_controlling', 'PM decides inside stage tolerances; beyond tolerance escalates to PMO Controlling, then Sponsor/Board');
+  }
+  const cell = INITIATIONQUALITYROLE_MATRIX[input.role];
+  if (!cell) return no(null, `unknown role:${String(input.role)}`);
+  if (cell.may.includes(input.action)) return yes(`${input.role} may ${input.action}`);
+  const owner: Partial<Record<InitiationQualityAction, InitiationQualityRole>> = {
+    manage_users: 'users_admin', approve_initiation: 'steering_board', set_tolerance: 'executive_sponsor',
+    exceed_tolerance: 'steering_board', accept_benefits: 'senior_user', accept_deliverable: 'acceptance',
+    assure: 'assurance', assign_work_package: 'project_manager', commit_resource: 'senior_supplier',
+    approve_quality: 'quality', close_ncr: 'quality', release_finance: 'finance',
+    accept_operations: 'operations', deliver_work: 'engineer', override_decision: 'steering_board',
+    review_draft: 'pmo_controlling', approve_draft: 'executive_sponsor', waive_qualification: 'steering_board',
+  };
+  return no(owner[input.action] ?? null, `${input.role} may not ${input.action}; escalate to ${owner[input.action] ?? 'the accountable role'}`);
+}
+/** Role holders named per project in settings; missing accountable
+ * roles block initiation approval, deputies only warn. */
+export function assessInitiationQualityRoleHolders(
+  holders: Partial<Record<InitiationQualityRole, string | null>>,
+): { ready: boolean; problems: string[]; warnings: string[] } {
+  const required: InitiationQualityRole[] = ['executive_sponsor', 'pmo_controlling', 'project_manager',
+    'senior_user', 'senior_supplier', 'assurance', 'quality', 'finance', 'acceptance', 'operations'];
+  const problems = required.filter((r) => !holders[r]?.trim()).map((r) => `role_holder_required:${r}`);
+  const ids = required.map((r) => holders[r]).filter(Boolean) as string[];
+  if (holders.assurance && (holders.assurance === holders.project_manager || holders.assurance === holders.pmo_controlling)) {
+    problems.push('assurance_must_be_independent_of_delivery_and_pmo');
+  }
+  if (holders.acceptance && holders.acceptance === holders.project_manager) problems.push('acceptance_must_be_independent_of_pm');
+  const warnings = ids.length !== new Set(ids).size ? ['one_person_holds_multiple_accountable_roles'] : [];
+  return { ready: problems.length === 0, problems, warnings };
+}
+
+/* --- NCR report, recurrence and overdue escalation (PMI-02) ---------- */
+export interface NcrReportRow {
+  code: string; severity: string; status: string; state: string;
+  due_date: string | null; raised_date: string | null;
+  linked_record: string | null; site_code: string | null; contractor: string | null;
+}
+export function ncrEscalationReport(rows: NcrReportRow[], todayIso: string,
+  settings?: { overdue_escalation_days?: number; recurrence_escalation_count?: number }): {
+  open: NcrReportRow[]; overdue: NcrReportRow[]; escalations: { code: string; reason: string; escalate_to: string }[];
+  repeat_groups: { key: string; count: number; codes: string[] }[];
+  by_severity: Record<string, number>; by_site: Record<string, number>; by_contractor: Record<string, number>;
+  triggers: InitiationTrigger[] } {
+  const open = rows.filter((r) => r.state !== 'voided' && !['closed', 'verified'].includes(r.status.trim().toLowerCase()));
+  const overdue = open.filter((r) => r.due_date && r.due_date < todayIso);
+  const escDays = settings?.overdue_escalation_days ?? 7;
+  const recCount = settings?.recurrence_escalation_count ?? 3;
+  const escalations: { code: string; reason: string; escalate_to: string }[] = [];
+  for (const r of overdue) {
+    const days = Math.floor((Date.parse(todayIso) - Date.parse(r.due_date as string)) / 86400000);
+    if (days >= escDays) escalations.push({ code: r.code, reason: `capa_overdue_${days}d`, escalate_to: 'quality' });
+    if (r.severity.trim().toLowerCase() === 'critical') {
+      escalations.push({ code: r.code, reason: 'critical_ncr_overdue_blocks_acceptance', escalate_to: 'steering_board' });
+    }
+  }
+  const groups = new Map<string, string[]>();
+  for (const r of rows.filter((x) => x.state !== 'voided')) {
+    const key = `${r.site_code ?? ''}:${r.contractor ?? ''}:${r.severity.trim().toLowerCase()}`;
+    groups.set(key, [...(groups.get(key) ?? []), r.code]);
+  }
+  const repeat_groups = [...groups.entries()].filter(([, c]) => c.length >= recCount)
+    .map(([key, codes]) => ({ key, count: codes.length, codes }));
+  for (const g of repeat_groups) {
+    escalations.push({ code: g.codes[g.codes.length - 1] as string,
+      reason: `recurrence_${g.count}_raise_severity_and_capa`, escalate_to: 'senior_supplier' });
+  }
+  const count = (f: (r: NcrReportRow) => string | null) => {
+    const out: Record<string, number> = {};
+    for (const r of open) { const k = f(r) ?? 'unknown'; out[k] = (out[k] ?? 0) + 1; }
+    return out;
+  };
+  return { open, overdue, escalations, repeat_groups,
+    by_severity: count((r) => r.severity), by_site: count((r) => r.site_code),
+    by_contractor: count((r) => r.contractor),
+    triggers: escalations.map((e) => ({ kind: 'ncr_escalation',
+      dedupe_key: `ncr-escalation:${e.code}:${e.reason}`,
+      audit_event: 'quality.initiation.ncr_escalated', notify: true })) };
+}
+/** Acceptance gate (INIT-05): criteria/evidence present, no blocking
+ * critical NCR, no open conditional-pass condition. Senior User /
+ * independent Acceptance decide; AI and PMO never accept. */
+export function initiationAcceptanceGate(input: {
+  criteria: { ref: string; measure: string | null; evidence_ref: string | null }[];
+  blocking_ncr_codes: string[]; open_condition_keys: string[];
+}): { may_accept: boolean; problems: string[] } {
+  const problems: string[] = [];
+  if (!input.criteria.length) problems.push('acceptance_criteria_required');
+  for (const c of input.criteria) {
+    if (!c.measure?.trim()) problems.push(`criterion_measure_required:${c.ref}`);
+    if (!c.evidence_ref?.trim()) problems.push(`criterion_evidence_required:${c.ref}`);
+  }
+  for (const code of input.blocking_ncr_codes) problems.push(`critical_ncr_blocks_acceptance:${code}`);
+  for (const k of input.open_condition_keys) problems.push(`conditional_pass_condition_open:${k}`);
+  return { may_accept: problems.length === 0, problems };
+}

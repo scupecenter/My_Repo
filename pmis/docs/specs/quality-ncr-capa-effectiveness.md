@@ -67,3 +67,23 @@ never decide, approver differs from proposer, stale base version
 refuses, no official record/acceptance/NCR closure/sending before
 approval (`assertInitiationQualityDraftApproved`), undo returns the
 revert patch with its audit event. AI drafts are off by default.
+
+## Initiation Quality/Acceptance, NCR report, roles and AI draft (INIT-05/PMI-02/INIT-AI, 318-320)
+- `POST /registers/quality/initiation-assessment`: measurable criteria,
+  QC checkpoints, NCR/CAPA path, role holders, acceptance gate
+  (criteria+evidence, no blocking critical NCR, no open conditional
+  condition), PMO/Dashboard row and triggers. Preview only under the
+  caller's quality view scope.
+- `GET /registers/quality/ncr-report`: region-scoped open/overdue/
+  repeat NCR report by severity/site/contractor, with overdue and
+  recurrence escalation from `quality_capa` settings
+  (`overdue_escalation_days`, `recurrence_escalation_count`).
+- `POST /registers/quality/roles`: role matrix 318-320 — Senior User
+  benefits/acceptance, Senior Supplier feasibility/resources/quality,
+  independent Assurance/Acceptance, Quality closes NCR only through
+  CAPA effectiveness, Contractor never accepts or closes own work,
+  PMO Controlling never overrides Sponsor/Board/Assurance/Acceptance.
+- Settings: `quality_capa.ai_draft_enabled` off by default;
+  `POST /registers/quality/initiation-ai-draft` is draft only under the
+  caller's own permission/scope; AI never closes an NCR, accepts,
+  approves, submits or sends.

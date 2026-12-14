@@ -63,3 +63,28 @@ describe("initiation quality AI draft governance", () => {
     expect(transitionInitiationQualityAiDraft(approved, "undo", approver).revert_patch).toEqual({ acceptance_owner_id: null });
   });
 });
+
+import { assessInitiationQualityRoleHolders, initiationAcceptanceGate, initiationQualityAuthority, ncrEscalationReport } from "../src/registers/initiation-quality.rules";
+describe("role authority 318-320 + NCR report/acceptance (PMI-02/INIT-05)", () => {
+  it("quality closes NCR, senior user accepts benefits, contractor never accepts own work", () => {
+    expect(initiationQualityAuthority({ role: "quality", action: "close_ncr" }).allowed).toBe(true);
+    expect(initiationQualityAuthority({ role: "contractor", action: "close_ncr" }).allowed).toBe(false);
+    expect(initiationQualityAuthority({ role: "pmo_controlling", action: "override_decision" }).allowed).toBe(false);
+    expect(assessInitiationQualityRoleHolders({}).problems.length).toBeGreaterThan(0);
+  });
+  it("report shows open/overdue/repeat and escalates overdue critical", () => {
+    const rows = [1, 2, 3].map((i) => ({ code: `QC-${i}-NCR`, severity: "Critical", status: "Open", state: "approved",
+      due_date: "2026-12-01", raised_date: "2026-11-24", linked_record: `QC-${i}`, site_code: "S1", contractor: "C1" }));
+    const r = ncrEscalationReport(rows, "2026-12-14");
+    expect(r.open).toHaveLength(3); expect(r.overdue).toHaveLength(3);
+    expect(r.repeat_groups[0]).toMatchObject({ count: 3 });
+    expect(r.escalations.map((e) => e.reason)).toContain("critical_ncr_overdue_blocks_acceptance");
+    expect(r.by_site).toEqual({ S1: 3 });
+  });
+  it("acceptance gate blocks on missing evidence, blocking NCR and open conditions", () => {
+    expect(initiationAcceptanceGate({ criteria: [{ ref: "AC1", measure: "VSWR<=1.5", evidence_ref: null }],
+      blocking_ncr_codes: ["QC-1-NCR"], open_condition_keys: ["c1"] }).may_accept).toBe(false);
+    expect(initiationAcceptanceGate({ criteria: [{ ref: "AC1", measure: "VSWR<=1.5", evidence_ref: "sweep-1" }],
+      blocking_ncr_codes: [], open_condition_keys: [] }).may_accept).toBe(true);
+  });
+});
