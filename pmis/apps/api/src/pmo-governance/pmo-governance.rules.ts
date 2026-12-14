@@ -72,7 +72,7 @@ export function readinessGate(a: ReadinessAssessment, requireAll = true) {
 // ---------------------------------------------------------- 21 workforce planning
 export interface WorkforceRow { skill: string; period: string; demand_fte: number; supply_fte: number; contractor_fte: number;
   skill_level?: number | null; required_level?: number | null; successors?: number | null; critical_roles?: number | null }
-export function workforceGaps(rows: WorkforceRow[], cfg = PMO_GOVERNANCE_SETTINGS.workforce) {
+export function workforceGaps(rows: WorkforceRow[], cfg: { target_utilisation_pct: number; overload_pct: number; contractor_share_cap_pct: number; succession_cover_min: number } = PMO_GOVERNANCE_SETTINGS.workforce) {
   return rows.map((r) => {
     const total = round2(r.supply_fte + r.contractor_fte);
     const gap = round2(r.demand_fte - total);
@@ -122,7 +122,7 @@ export function goalAlignmentScore(l: GoalLinks): { score: number; gaps: string[
 export type ReprioritizationTrigger = "funding" | "risk" | "strategy";
 export interface PriorityCandidate { project_key: string; current_rank: number; value_score: number; risk_score: number; strategy_score: number; funding_available: boolean }
 export function reprioritize(candidates: PriorityCandidate[], trigger: ReprioritizationTrigger,
-  cfg = PMO_GOVERNANCE_SETTINGS.reprioritization) {
+  cfg: { require_human_approval: boolean; min_score_delta: number } = PMO_GOVERNANCE_SETTINGS.reprioritization) {
   const scored = candidates.map((c) => {
     const score = round2(c.value_score * 0.5 + c.strategy_score * 0.3 - c.risk_score * 0.2 + (c.funding_available ? 10 : -20));
     return { ...c, score };
@@ -137,7 +137,7 @@ export function reprioritize(candidates: PriorityCandidate[], trigger: Repriorit
 // ---------------------------------------------------------- 24 business case
 export interface BusinessCaseInput { planned_benefit: number; realized_benefit: number; planned_cost: number; actual_cost: number;
   completed_on?: string | null; pir_completed_on?: string | null; today?: string }
-export function businessCaseHealth(b: BusinessCaseInput, cfg = PMO_GOVERNANCE_SETTINGS.business_case) {
+export function businessCaseHealth(b: BusinessCaseInput, cfg: { leakage_warn_pct: number; pir_due_days: number } = PMO_GOVERNANCE_SETTINGS.business_case) {
   const leakage = b.planned_benefit > 0 ? round2((100 * Math.max(0, b.planned_benefit - b.realized_benefit)) / b.planned_benefit) : null;
   const costOverrun = b.planned_cost > 0 ? round2((100 * (b.actual_cost - b.planned_cost)) / b.planned_cost) : null;
   let pirDue: string | null = null, pirOverdue = false;

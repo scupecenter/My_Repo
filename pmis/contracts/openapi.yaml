@@ -39177,6 +39177,7 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
   /settings/pmo-governance:
     get:
+      tags: [pmo]
       operationId: getPmoGovernanceSettings
       summary: PMO governance settings (11720)
       responses:
@@ -39226,6 +39227,7 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
     put:
+      tags: [pmo]
       operationId: setPmoGovernanceSettings
       summary: Save PMO governance settings
       requestBody:
@@ -39241,6 +39243,7 @@ paths:
               schema: { type: object, additionalProperties: true }
   /pmo/governance/business-cases:
     get:
+      tags: [pmo]
       operationId: listPmoBusinessCases
       summary: Business cases with ROI/NPV/IRR appraisal
       responses:
@@ -39250,6 +39253,7 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
     post:
+      tags: [pmo]
       operationId: savePmoBusinessCase
       summary: Save a business case
       requestBody:
@@ -39265,6 +39269,7 @@ paths:
               schema: { type: object, additionalProperties: true }
   /pmo/governance/appraise:
     post:
+      tags: [pmo]
       operationId: appraisePmoCashflows
       summary: Appraise cashflows
       requestBody:
@@ -39280,6 +39285,7 @@ paths:
               schema: { type: object, additionalProperties: true }
   /pmo/governance/readiness:
     get:
+      tags: [pmo]
       operationId: listPmoReadiness
       summary: Readiness gate assessments
       responses:
@@ -39289,6 +39295,7 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
     post:
+      tags: [pmo]
       operationId: savePmoReadiness
       summary: Save a readiness assessment
       requestBody:
@@ -39304,6 +39311,7 @@ paths:
               schema: { type: object, additionalProperties: true }
   /pmo/governance/gate-assurance:
     get:
+      tags: [pmo]
       operationId: listPmoGateAssurance
       summary: Gate assurance register and coverage
       responses:
@@ -39313,6 +39321,7 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
     post:
+      tags: [pmo]
       operationId: savePmoGateAssurance
       summary: Save gate assurance
       requestBody:
@@ -39328,6 +39337,7 @@ paths:
               schema: { type: object, additionalProperties: true }
   /pmo/governance/decisions:
     get:
+      tags: [pmo]
       operationId: listPmoDecisions
       summary: Decision register, analytics and evidence pack
       responses:
@@ -39337,6 +39347,7 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
     post:
+      tags: [pmo]
       operationId: savePmoDecision
       summary: Save a decision
       requestBody:
@@ -39352,6 +39363,7 @@ paths:
               schema: { type: object, additionalProperties: true }
   /pmo/governance/workforce:
     get:
+      tags: [pmo]
       operationId: getPmoWorkforce
       summary: Workforce gaps and scenarios
       responses:
@@ -39361,6 +39373,7 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
     post:
+      tags: [pmo]
       operationId: savePmoWorkforce
       summary: Save workforce plan rows
       requestBody:
@@ -39376,6 +39389,7 @@ paths:
               schema: { type: object, additionalProperties: true }
   /pmo/governance/goals-alignment:
     get:
+      tags: [pmo]
       operationId: getPmoGoalsAlignment
       summary: Goals alignment with investment, funding and benefits
       responses:
@@ -39386,6 +39400,7 @@ paths:
               schema: { type: object, additionalProperties: true }
   /pmo/governance/reprioritization:
     get:
+      tags: [pmo]
       operationId: listPmoReprioritization
       summary: Reprioritization proposals
       responses:
@@ -39395,6 +39410,7 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
     post:
+      tags: [pmo]
       operationId: proposePmoReprioritization
       summary: Propose reprioritization
       requestBody:
@@ -39410,6 +39426,12 @@ paths:
               schema: { type: object, additionalProperties: true }
   /pmo/governance/reprioritization/{id}/decide:
     post:
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      tags: [pmo]
       operationId: decidePmoReprioritization
       summary: Human decision on a reprioritization proposal
       requestBody:
