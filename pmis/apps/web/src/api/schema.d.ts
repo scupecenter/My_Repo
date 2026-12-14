@@ -4,6 +4,24 @@
  */
 
 export interface paths {
+    "/pmo-wbs/{site_id}/structures/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** WBS structures settings */
+        get: operations["pmoWbsStructuresSettings"];
+        /** Save WBS structures settings (audited) */
+        put: operations["pmoWbsStructuresSettingsSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entity-kinds": {
         parameters: {
             query?: never;
@@ -10434,6 +10452,330 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff-registry/bulk-deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate selected rows (admin only, one step-up)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. Each row goes through `people_set_staff_status` with the sign-in cascade; already-inactive rows are skipped, unknown/self/break-glass/privileged/last-admin rows fail alone and are listed. Audited per row plus one `staff_registry.bulk_deactivated` summary.
+         */
+        post: operations["bulkDeactivateStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff-registry/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the issued TPL-STAFF template (admin only)
+         * @description Hidden `_tpl` sheet (`template_id` TPL-STAFF, version 1), locked headers, drop-downs for team, region and status, and an instructions sheet.
+         */
+        get: operations["downloadStaffTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/structures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** OBS/CBS/RBS/WPS structures and control accounts of one site */
+        get: operations["pmoWbsStructures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/dictionary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The WBS dictionary of one site with RACI */
+        get: operations["pmoWbsDictionary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/control-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save a control account (audited) */
+        post: operations["pmoControlAccountSave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/structures/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save an OBS/CBS/RBS/WPS structure node (audited) */
+        post: operations["pmoWbsStructureNodeSave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/nodes/{node_id}/structure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the dictionary and structure assignment of one WBS node (audited) */
+        put: operations["pmoWbsNodeStructureSave"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/coding/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The next WBS child code by the coding settings */
+        get: operations["pmoWbsCodingNext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The WBS tree of one site, with its dependencies
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+         *     The live nodes with their level in the tree and the baseline date of the milestone they name, the live dependencies, and the approved
+         *     baseline version in force. Needs `view` on the dashboard module (caller's regions).
+         */
+        get: operations["pmoWbsTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a WBS node (audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+         *     otherwise). The finish is derived from the start plus the duration in working days on the default work calendar. Audit `pmo_wbs_node_create`.
+         */
+        post: operations["pmoWbsNodeCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/nodes/{node_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a WBS node (version required, audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+         *     (403 `action_forbidden` otherwise). `version` is required: send the version you read (422 `validation_failed` `required` without it, 409
+         *     `conflict` on a stale one). Audit `pmo_wbs_node_update`.
+         */
+        put: operations["pmoWbsNodeUpdate"];
+        post?: never;
+        /**
+         * Hide a WBS node (audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown node. Needs the existing `overrides.reassign` grant
+         *     (403 `action_forbidden` otherwise). The node is hidden, never deleted; refused while it has live children or live dependencies (409
+         *     `invalid_transition`). Audit `pmo_wbs_node_hide`.
+         */
+        delete: operations["pmoWbsNodeHide"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add or update a WBS dependency (audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Needs the existing `overrides.reassign` grant (403 `action_forbidden`
+         *     otherwise). A dependency that closes a cycle is refused (422 `validation_failed`). Audit `pmo_wbs_dependency_create` / `pmo_wbs_dependency_update`.
+         */
+        post: operations["pmoWbsDependencySave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/wbs/dependencies/{dependency_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hide a WBS dependency (audited)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off or for an unknown dependency. Needs the existing `overrides.reassign`
+         *     grant (403 `action_forbidden` otherwise). The dependency is hidden, never deleted. Audit `pmo_wbs_dependency_hide`.
+         */
+        delete: operations["pmoWbsDependencyHide"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/cpm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The critical path of one site's WBS
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's regions.
+         *     The forward and backward pass over the live nodes and dependencies, in working days on the default work calendar, against the approved
+         *     baseline version in force (or `baseline_version`). Needs `view` on the dashboard module (caller's regions).
+         */
+        get: operations["pmoWbsCpm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate the WBS schedule with adjustments (computes, never stores the plan)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. Computes, without writing the plan, the effect of the given
+         *     `adjustments` (at most 20: `supply_delay`, `shift`, `extra_crew`, the same kinds as the what-if engine) on the WBS dates and the critical
+         *     path, against the approved baseline version in force (or `baseline_version_id`); `scenario_id` reads the adjustments of a saved what-if
+         *     scenario instead. The run itself is stored as a journal row. Needs `view` on the dashboard module (caller's regions). Rate limited per
+         *     user (429 `rate_limited`).
+         */
+        post: operations["pmoWbsSimulate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The resource-levelled schedule preview with suggested moves (suggests only)
+         * @description 0.15.9648. PMO-06. 404 while the interface feature `pmo_wbs` is off. The weekly demand per skill from the critical-path dates against
+         *     the capacity plan, with the moves that would bring overloaded weeks back inside capacity. The moves are suggestions only: nothing is
+         *     applied, the person moves a node through the normal WBS save. Needs `view` on the dashboard module (caller's regions). Rate limited per
+         *     user (429 `rate_limited`).
+         */
+        post: operations["pmoWbsLevel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff-registry/import": {
         parameters: {
             query?: never;
@@ -13692,6 +14034,140 @@ export interface paths {
          * @description Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
          */
         post: operations["postAiDocReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The voice notes setting
+         * @description 0.15.2520. Readable by every signed-in person. Voice notes are off by default.
+         */
+        get: operations["getVoiceConfig"];
+        /**
+         * Change the voice notes setting (audited, reason required)
+         * @description 0.15.2520. Send `If-Match`. Only the fields sent change. `retention_days` null keeps every note for ever. admin.settings.
+         */
+        put: operations["setVoiceConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The voice notes of a site, a task or a snag
+         * @description 0.15.2520. Follows the read scope of the record. `can_add` says whether the caller has the edit right in its region. Withdrawn and purged notes are not listed.
+         */
+        get: operations["listVoiceNotes"];
+        put?: never;
+        /**
+         * Add a voice note
+         * @description 0.15.2520. Needs the switch on and the edit right in the region of the record (sites for a site or task, quality for a snag). The type is decided from the bytes (webm, m4a, ogg, wav, mp3). The file is virus scanned before it is stored; a refused file is 422 file_rejected and nothing is stored. Over the size limit is 413; longer than the limit is 422.
+         */
+        post: operations["addVoiceNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes/{id}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The audio of a note
+         * @description 0.15.2520. Streams the stored audio; answers a single Range request (206) so a phone can seek. Follows the read scope of the record.
+         */
+        get: operations["getVoiceNoteAudio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes/{id}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Type or clear the transcript of a note
+         * @description 0.15.2520. A person types it; nothing is sent to any service. Needs the edit right in the region of the record and the transcript option on. Empty or null clears it.
+         */
+        put: operations["setVoiceNoteTranscript"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a note (hide it)
+         * @description 0.15.2520. The author, or admin.settings. The audio stays in the store; it is hidden. Audited with the reason.
+         */
+        post: operations["withdrawVoiceNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/voice-notes/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove the notes older than the retention (admin run)
+         * @description 0.15.2520. admin.settings. Refused (422) while `retention_days` is null. Marks the old notes purged and removes their objects from the store. No background job runs this.
+         */
+        post: operations["purgeVoiceNotes"];
         delete?: never;
         options?: never;
         head?: never;
@@ -30885,6 +31361,49 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        VoiceNotes: {
+            enabled: boolean;
+            transcript: boolean;
+            max_seconds: number;
+            can_add: boolean;
+            items: components["schemas"]["VoiceNote"][];
+        };
+        VoiceNote: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            target_type: "site" | "task" | "snag";
+            /** Format: uuid */
+            target_id: string;
+            mime_type: string;
+            size_bytes: number;
+            duration_ms: number;
+            transcript?: string | null;
+            /** Format: uuid */
+            created_by?: string;
+            author_name?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            mine: boolean;
+            purged?: boolean;
+        };
+        VoiceConfigInput: {
+            enabled?: boolean;
+            max_seconds?: number;
+            max_mb?: number;
+            retention_days?: number | null;
+            transcript?: boolean;
+            reason: string;
+        };
+        VoiceConfig: {
+            version: number;
+            enabled: boolean;
+            max_seconds: number;
+            max_mb: number;
+            /** @description null = no auto-delete (the default). */
+            retention_days: number | null;
+            transcript: boolean;
+        };
         /** @description N-135. A page with its body (a small Markdown subset) and the files the caller may read. */
         KbArticle: components["schemas"]["KbArticleSummary"] & {
             body_en: string;
@@ -33456,6 +33975,7 @@ export interface components {
             /** @description Also list companies with no flag. */
             show_ok?: boolean;
         };
+        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
         UiCpm: {
             /** @description Compute float and mark near critical stages (default true). */
             enabled?: boolean;
@@ -33472,6 +33992,18 @@ export interface components {
             deadline_offset_days?: number;
             /** @description No stage counts as shorter than this many days (default 0). */
             min_duration_days?: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404. */
+        UiPmoWbs: {
+            enabled?: boolean;
+            /** @description Suggest moves that level overloaded weeks (default true). */
+            levelling_enabled?: boolean;
+            /** @description A node with this many days of float or less is near critical (default 5). */
+            near_days?: number;
+            /** @description At most this many suggested moves per level run (default 20). */
+            max_moves?: number;
+            /** @description The weeks the level preview covers (default 12). */
+            horizon_weeks?: number;
         };
         UiFieldFirst: {
             /** @description A bottom tab bar on phones. */
@@ -35058,6 +35590,295 @@ export interface components {
                 open: boolean;
             }[];
         };
+        /** @description 0.15.9648 (PMO-06): one work package of the WBS of a site. planned_finish is derived from planned_start plus duration_days working days on the default work calendar. */
+        PmoWbsNode: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parent_id: string | null;
+            level: number;
+            code: string;
+            name: string;
+            name_ar?: string | null;
+            milestone_code: string | null;
+            /**
+             * Format: date
+             * @description The baseline date of the linked milestone in the approved baseline version in force.
+             */
+            baseline_date: string | null;
+            /** Format: date */
+            planned_start: string | null;
+            /** Format: date */
+            planned_finish: string | null;
+            /** @description Working days. */
+            duration_days: number;
+            /** @description Person-days. */
+            effort_days: number;
+            /** @description A skill code of the capacity plan. */
+            skill_code: string | null;
+            /** @enum {string} */
+            status: "planned" | "active" | "done" | "on_hold";
+            /** Format: date */
+            actual_start: string | null;
+            /** Format: date */
+            actual_finish: string | null;
+            version: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the save body; version is required on update (the version read, 409 on a stale one). */
+        PmoWbsNodeWrite: {
+            /** Format: uuid */
+            parent_id?: string | null;
+            code: string;
+            name: string;
+            name_ar?: string | null;
+            milestone_code?: string | null;
+            /** Format: date */
+            planned_start?: string | null;
+            duration_days: number;
+            effort_days?: number;
+            skill_code?: string | null;
+            /** @enum {string} */
+            status?: "planned" | "active" | "done" | "on_hold";
+            /** Format: date */
+            actual_start?: string | null;
+            /** Format: date */
+            actual_finish?: string | null;
+            version?: number;
+        };
+        PmoWbsNodeSaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            level: number;
+        };
+        /** @description 0.15.9648 (PMO-06): one dependency between two WBS nodes. lag_days is working days. */
+        PmoWbsDependency: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            from_node_id: string;
+            /** Format: uuid */
+            to_node_id: string;
+            /** @enum {string} */
+            kind: "FS" | "SS" | "FF" | "SF";
+            lag_days: number;
+            version: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the save body; saving the same from, to and kind updates the lag. */
+        PmoWbsDependencyWrite: {
+            /** Format: uuid */
+            from_node_id: string;
+            /** Format: uuid */
+            to_node_id: string;
+            /** @enum {string} */
+            kind?: "FS" | "SS" | "FF" | "SF";
+            lag_days?: number;
+        };
+        PmoWbsDependencySaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the WBS of one site. */
+        PmoWbsTree: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            region_id: number;
+            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
+            nodes: components["schemas"]["PmoWbsNode"][];
+            dependencies: components["schemas"]["PmoWbsDependency"][];
+            /** @description False while the caller lacks the grant that saves nodes. */
+            can_write: boolean;
+        };
+        /** @description 0.15.9648 (PMO-06): one baseline version (the writer of #3179/#2958). */
+        PmoWbsBaselineVersion: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            label: string | null;
+            status: string;
+        };
+        /** @description 0.15.9648 (PMO-06): one WBS node with its early and late dates, float and state. Done nodes carry no float. */
+        PmoWbsCpmNode: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            level: number;
+            /** @enum {string} */
+            status: "planned" | "active" | "done" | "on_hold";
+            done: boolean;
+            /** Format: date */
+            es: string | null;
+            /** Format: date */
+            ef: string | null;
+            /** Format: date */
+            ls: string | null;
+            /** Format: date */
+            lf: string | null;
+            /** @description Working days of float. */
+            float_days: number | null;
+            /** @enum {string} */
+            state: "critical" | "near" | "ok" | "done";
+            /** Format: date */
+            baseline_date: string | null;
+            duration_days: number;
+            effort_days: number;
+            skill_code: string | null;
+        };
+        /** @description 0.15.9648 (PMO-06): the critical path of one site WBS, in working days on the default work calendar. */
+        PmoWbsCpm: {
+            /** Format: date */
+            as_of: string;
+            /** Format: date */
+            finish: string | null;
+            /** Format: date */
+            baseline_finish: string | null;
+            /** @description Calendar days the finish sits after the baseline finish (negative: ahead). */
+            variance_days: number | null;
+            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
+            nodes: components["schemas"]["PmoWbsCpmNode"][];
+            /** @description The codes of the open nodes with no float, in early-start order. */
+            critical_path: string[];
+        };
+        /** @description 0.15.9648 (PMO-06): one adjustment of a WBS simulation, the same three kinds as the what-if engine (#1933) at WBS granularity. supply_delay: days 1 to 365, optionally from_node (a node code: that node and the ones starting on or after it). shift: node_id required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally skill_code. note at most 200 characters. Days are working days. */
+        PmoWbsAdjustment: {
+            /** @enum {string} */
+            kind: "supply_delay" | "shift" | "extra_crew";
+            days?: number;
+            crews_pct?: number;
+            /** Format: uuid */
+            node_id?: string;
+            from_node?: string;
+            skill_code?: string;
+            note?: string;
+        };
+        /** @description 0.15.9648 (PMO-06): the simulation input: a baseline version (or the approved one in force), the adjustments (at most 20), or a saved what-if scenario id whose adjustments are used instead. */
+        PmoWbsSimulateRequest: {
+            /** Format: uuid */
+            baseline_version_id?: string | null;
+            /** Format: uuid */
+            scenario_id?: string | null;
+            adjustments?: components["schemas"]["PmoWbsAdjustment"][];
+        };
+        /** @description 0.15.9648 (PMO-06): the simulation. cur is the current path, sim the adjusted one; the plan itself is never written. */
+        PmoWbsSimulateResult: {
+            /** Format: date */
+            as_of: string;
+            source: {
+                /** @enum {string} */
+                kind: "baseline";
+                /** Format: uuid */
+                baseline_version_id: string | null;
+                baseline_version: number | null;
+                label: string | null;
+                /** Format: uuid */
+                scenario_id: string | null;
+            };
+            adjustments: number;
+            totals: {
+                nodes?: number;
+                affected?: number;
+                later?: number;
+                earlier?: number;
+                unchanged?: number;
+                /** Format: date */
+                cur_finish?: string | null;
+                /** Format: date */
+                sim_finish?: string | null;
+                /** @description Calendar days. */
+                delta_days?: number | null;
+                vs_base_days?: number | null;
+            };
+            nodes: {
+                /** Format: uuid */
+                id?: string;
+                code?: string;
+                /** Format: date */
+                cur_start?: string | null;
+                /** Format: date */
+                cur_finish?: string | null;
+                /** Format: date */
+                sim_start?: string | null;
+                /** Format: date */
+                sim_finish?: string | null;
+                /** @description Calendar days the finish moves. */
+                delta_days?: number | null;
+                critical?: boolean;
+            }[];
+            critical_path: string[];
+            critical_path_cur: string[];
+        };
+        /** @description 0.15.9648 (PMO-06): the level input: a baseline version (or the approved one in force) and the horizon in weeks. */
+        PmoWbsLevelRequest: {
+            /** Format: uuid */
+            baseline_version_id?: string | null;
+            horizon_weeks?: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the resource-levelled schedule preview. moves are suggestions only: nothing is applied. */
+        PmoWbsLevel: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            region_id: number;
+            /** Format: date */
+            as_of: string;
+            horizon_weeks: number;
+            /** @description The Mondays of the horizon. */
+            weeks: string[];
+            skills: {
+                skill?: string;
+                name_en?: string;
+                /** @description Days per week from the capacity plan. */
+                capacity_days?: number;
+                cells?: {
+                    /** Format: date */
+                    week?: string;
+                    demand_days?: number;
+                    /** @enum {string} */
+                    status?: "none" | "ok" | "tight" | "over";
+                }[];
+            }[];
+            nodes: {
+                /** Format: uuid */
+                id?: string;
+                code?: string;
+                skill?: string | null;
+                /** @description The index of the week the node starts in. */
+                week?: number;
+                /** @description Person-days in that week. */
+                days?: number;
+                /** Format: date */
+                planned_finish?: string | null;
+            }[];
+            unestimated: {
+                /** Format: date */
+                week?: string;
+                /** @description Nodes with no skill or no effort in that week. */
+                count?: number;
+            }[];
+            levelling_enabled: boolean;
+            /** @description At most this many suggested moves (the pmo_wbs setting). */
+            max_moves: number;
+            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
+            /** Format: date */
+            finish: string | null;
+            moves: {
+                /** Format: uuid */
+                node_id: string;
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                code: string;
+                skill: string;
+                from_week: number;
+                to_week: number;
+                days: number;
+            }[];
+            /** @description False while the levelling setting is off (the preview is still shown, with no moves). */
+            levelled: boolean;
+        };
+        /** @description 0.15.833. The setting `comments.threads` (migration 0833). */
         CommentThreadSettings: {
             /** @description Replies and field comments are accepted. Off refuses new ones; existing comments read as before. */
             enabled: boolean;
@@ -39689,6 +40510,7 @@ export interface components {
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
+            pmo_wbs: components["schemas"]["UiPmoWbs"];
             contract_lifecycle: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesPatch: {
@@ -39722,6 +40544,7 @@ export interface components {
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            pmo_wbs?: components["schemas"]["UiPmoWbs"];
             contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesSetting: {
@@ -54291,6 +55114,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Not signed in, session expired, `mfa_required`, or `step_up_required` (with `step_up_url`). Carries the `WWW-Authenticate: Bearer` challenge (RFC 9110). */
         Unauthorized: {
             headers: {
                 /** @description The challenge; always `Bearer`. */
@@ -54301,6 +55125,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Signed in but not allowed (`pending_assignment`, `module_forbidden`, `action_forbidden`, `field_read_only`, `self_beneficiary`, `delegate_forbidden`, `not_eligible_holder`). */
         Forbidden: {
             headers: {
                 [name: string]: unknown;
@@ -54309,6 +55134,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Not found, or outside the caller's visibility. */
         NotFound: {
             headers: {
                 [name: string]: unknown;
@@ -54317,6 +55143,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `legal_hold`). */
         Conflict: {
             headers: {
                 [name: string]: unknown;
@@ -54325,6 +55152,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The resource existed but has expired (`export_expired`). */
         Gone: {
             headers: {
                 [name: string]: unknown;
@@ -54333,6 +55161,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description `If-Match` does not match the current version (`precondition_failed`). Re-read and retry. */
         PreconditionFailed: {
             headers: {
                 [name: string]: unknown;
@@ -54341,6 +55170,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description `If-Match` is missing (`precondition_required`). */
         PreconditionRequired: {
             headers: {
                 [name: string]: unknown;
@@ -54349,6 +55179,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description File larger than the slot allows (`file_too_large`). */
         PayloadTooLarge: {
             headers: {
                 [name: string]: unknown;
@@ -54357,6 +55188,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Validation failed (`validation_failed`, `list_parent_mismatch`, `note_required`, `mandatory_slots_missing`, `mandatory_fields_missing`, `open_snags`, `empty_cell`, `workflow_invalid`, `master_impact_unconfirmed`, `file_rejected`, `template_rejected`, `insufficient_stock`, `confirmation_mismatch`). */
         Unprocessable: {
             headers: {
                 [name: string]: unknown;
@@ -54365,6 +55197,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds. */
         ServiceUnavailable: {
             headers: {
                 "Retry-After"?: number;
@@ -54374,6 +55207,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Rate limited or account locked (`rate_limited`, `account_locked`). */
         TooManyRequests: {
             headers: {
                 "Retry-After"?: number;
@@ -54383,6 +55217,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Transition applied; the task after the transition and what happened. */
         TaskTransition: {
             headers: {
                 ETag: components["headers"]["ETag"];
@@ -54392,18 +55227,6 @@ export interface components {
                 "application/json": components["schemas"]["TransitionResult"];
             };
         };
-        /** @description Not signed in, session expired, `mfa_required`, or `step_up_required` (with `step_up_url`). Carries the `WWW-Authenticate: Bearer` challenge (RFC 9110). */
-        /** @description Signed in but not allowed (`pending_assignment`, `module_forbidden`, `action_forbidden`, `field_read_only`, `self_beneficiary`, `delegate_forbidden`, `not_eligible_holder`). */
-        /** @description Not found, or outside the caller's visibility. */
-        /** @description State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `legal_hold`). */
-        /** @description The resource existed but has expired (`export_expired`). */
-        /** @description `If-Match` does not match the current version (`precondition_failed`). Re-read and retry. */
-        /** @description `If-Match` is missing (`precondition_required`). */
-        /** @description File larger than the slot allows (`file_too_large`). */
-        /** @description Validation failed (`validation_failed`, `list_parent_mismatch`, `note_required`, `mandatory_slots_missing`, `mandatory_fields_missing`, `open_snags`, `empty_cell`, `workflow_invalid`, `master_impact_unconfirmed`, `file_rejected`, `template_rejected`, `insufficient_stock`, `confirmation_mismatch`). */
-        /** @description 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds. */
-        /** @description Rate limited or account locked (`rate_limited`, `account_locked`). */
-        /** @description Transition applied; the task after the transition and what happened. */
     };
     parameters: {
         /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
@@ -54486,7 +55309,6 @@ export interface components {
         /** @description Notification. */
         NotificationId: string;
     };
-    requestBodies: never;
     headers: {
         /** @description Version of the resource, to send back as `If-Match`. */
         ETag: string;
@@ -54495,6 +55317,772 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    withdrawVoiceNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Withdrawn. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setVoiceNoteTranscript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceNote"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setVoiceConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    purgeVoiceNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        purged: number;
+                        removed: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listVoiceNotes: {
+        parameters: {
+            query: {
+                target_type: "site" | "task" | "snag";
+                target_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notes, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceNotes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getVoiceNoteAudio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The audio. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/*": string;
+                };
+            };
+            /** @description A part of the audio. */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description The range cannot be served. */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getVoiceConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    addVoiceNote: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @enum {string} */
+                    target_type: "site" | "task" | "snag";
+                    /** Format: uuid */
+                    target_id: string;
+                    duration_ms: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceNote"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsStructuresSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsStructuresSettingsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsStructures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsDictionary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoControlAccountSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsStructureNodeSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsNodeStructureSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsCodingNext: {
+        parameters: {
+            query?: {
+                parent_id?: string;
+            };
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tree. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsTree"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pmoWbsNodeCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsNodeWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsNodeSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsNodeUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsNodeWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsNodeSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsNodeHide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    pmoWbsDependencySave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsDependencyWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsDependencySaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbsDependencyHide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                dependency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pmoWbsCpm: {
+        parameters: {
+            query?: {
+                baseline_version?: string;
+            };
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsCpm"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pmoWbsSimulate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsSimulateRequest"];
+            };
+        };
+        responses: {
+            /** @description The simulation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsSimulateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            /** @description Rate limited. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pmoWbsLevel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PmoWbsLevelRequest"];
+            };
+        };
+        responses: {
+            /** @description The preview and the suggested moves. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWbsLevel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            /** @description Rate limited. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listEntityKinds: {
         parameters: {
             query?: never;
