@@ -42,6 +42,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'PmoAllocationSettings.tsx',
   'PmoExportSettings.tsx',
   'PmoReportsSettings.tsx',
+  'PmoType.tsx',
   'PortfolioSettings.tsx',
   'RagThresholds.tsx',
   'RegistryKeyCards.tsx',
@@ -60,6 +61,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'MeetingsSettings.tsx',
   'MessagingSettings.tsx',
   'ReactionsSettings.tsx',
+  'AskSettings.tsx',
   'StageGatesSettings.tsx',
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
