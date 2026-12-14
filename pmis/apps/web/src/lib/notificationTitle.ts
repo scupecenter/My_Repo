@@ -5,6 +5,8 @@ import type { TFunction } from 'i18next';
 
 const EXACT: Record<string, string> = {
   "A new site was approved": "t_a_new_site_was_approved",
+  "A report source turned critical": "t_a_report_source_turned_critical",
+  "A report certification is expiring soon": "t_a_report_certification_is_expiring_soon",
   "Your structure proposal was rejected": "t_your_structure_proposal_was_rejected",
   "Your structure proposal was applied": "t_your_structure_proposal_was_applied",
   "A structure proposal waits for review": "t_a_structure_proposal_waits_for_review",
@@ -89,10 +91,15 @@ const EXACT: Record<string, string> = {
   "Your proofing pin was approved": "t_your_proofing_pin_was_approved",
   "Your proofing pin was rejected": "t_your_proofing_pin_was_rejected",
   "Changes were requested on your proofing pin": "t_changes_were_requested_on_your_proofing_pin",
+  "Allocation committed": "t_allocation_committed",
+  "Allocation released": "t_allocation_released",
+  "Allocation cancelled": "t_allocation_cancelled",
+  "Allocation resolved": "t_allocation_resolved",
   "External channel": "t_external_channel"
 };
 
 const PATTERNS: [RegExp, string][] = [
+  [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
   [/^Marketplace: (.+)$/, 'p_marketplace'],
   [/^Escalated: (.+)$/, 'p_escalation_notice'],

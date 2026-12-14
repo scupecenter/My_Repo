@@ -48,6 +48,7 @@ const CALLER_SUPPLIED = new Set([
   // 2120_meetings: the RSVP notice carries the meeting title the organizer wrote (caller-supplied, like p_title).
   'm.title',
   // 12085_engines_hub_persisted: the outbox dispatch writes the title the caller stored (p_title), like p_title above.
+  // 12041/12084 ai48/perf57 persisted: the notify door stores the caller title in the outbox; the drain copies o.title (same caller-supplied class as p_title).
   'o.title',
 ]);
 
