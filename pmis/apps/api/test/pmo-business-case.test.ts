@@ -286,10 +286,10 @@ describe("INIT-02 initiation, Charter/Mandate, roles, gate, AI draft", () => {
     const review = {
       status: "cleared" as const, reviewer_id: "rev", conflicts_declared: true,
       decision: "cleared", escalation_owner_id: "owner",
-      code_of_conduct: { version: "v3", owner_id: "owner", document_ref: "doc:code-v3" },
+      code_of_conduct: { version: "v3", owner_id: "owner", document_ref: "doc:code-v3", effective_date: "2026-01-01" },
       declarations: [
         { person_id: "p1", role: "pm", code_version: "v3", declared_at: "2026-01-01",
-          due_date: "2026-01-15", conflict_status: "none" as const },
+          due_date: "2026-01-15", conflict_status: "none" as const, evidence_ref: "sign:p1-v3" },
         { person_id: "p2", role: "buyer", code_version: "v2", declared_at: null,
           due_date: "2026-02-01", conflict_status: "none" as const },
       ],
@@ -353,10 +353,68 @@ describe("INIT-02 initiation, Charter/Mandate, roles, gate, AI draft", () => {
     const classified = sustainabilityEthicsVerdict(
       [{ key: "jobs", value: 10, unit: "jobs", source: "HR plan", decision: "gate",
          category: "social", lifecycle_stage: "operate", impact_direction: "positive",
-         measurement_method: "payroll count" }],
+         measurement_method: "payroll count", period: "2026-Q4", review_date: "2027-03-31",
+         baseline: 8, target: 12, owner_id: "owner", target_date: "2027-06-30",
+         evidence_ref: "hr:jobs-2026" }],
       null, { require_sustainability: true, require_ethics_review: false,
-        require_esg_classification: true });
+        require_esg_classification: true, today: "2026-12-14" });
     expect(classified.by_category).toEqual({ social: 1 });
     expect(classified.approvable).toBe(true);
+    expect(classified.impact[0]).toMatchObject({ key: "jobs", unit: "jobs",
+      source: "HR plan", period: "2026-Q4", deviation_vs_baseline_pct: 25,
+      deviation_vs_target_pct: -16.67 });
   });
+  it("PMI-08 completion: zero supplier assessments, below-threshold pass and escalation-due block", () => {
+    const base = { status: "cleared" as const, reviewer_id: "rev",
+      conflicts_declared: true, decision: "ok", escalation_owner_id: "owner",
+      code_of_conduct: { version: "v3", owner_id: "owner",
+        document_ref: "doc:code-v3", effective_date: "2026-01-01" },
+      supplier_criteria: [{ key: "carbon", label: "Carbon",
+        category: "environmental" as const, weight: 100, threshold: 80,
+        unit: "score", method: "inventory", required: true }] };
+    expect(ethicsRegisterErrors({ ...base, supplier_assessments: [] },
+      { require_supplier_criteria: true, today: "2026-12-14" }))
+      .toContain("supplier_assessments_required");
+    expect(ethicsRegisterErrors({ ...base, supplier_assessments: [
+      { supplier_id: "sup1", criterion_key: "carbon", score: 50,
+        verdict: "pass" as const, assessed_by: "rev",
+        assessed_at: "2026-12-01", evidence_ref: "audit:sup1" }] },
+      { require_supplier_criteria: true, today: "2026-12-14" }))
+      .toContain("supplier_assessment_below_threshold:sup1:carbon");
+    const due = ethicsRegisterErrors({ ...base, conflicts: [
+      { id: "c9", person_id: "p1", related_party_type: "supplier" as const,
+        related_party_id: "sup1", description: "declared family link",
+        declared: true, severity: "high" as const, owner_id: "owner",
+        status: "open" as const, due_date: "2027-06-01" }] },
+      { today: "2026-12-14" });
+    expect(due).toContain("conflict_escalation_due:c9");
+    const escalated = ethicsRegisterErrors({ ...base, conflicts: [
+      { id: "c9", person_id: "p1", related_party_type: "supplier" as const,
+        related_party_id: "sup1", description: "declared family link",
+        declared: true, severity: "high" as const, owner_id: "owner",
+        status: "escalated" as const, escalated_to_id: "owner",
+        escalated_at: "2026-12-10", due_date: "2027-06-01" }] },
+      { today: "2026-12-14" });
+    expect(escalated).not.toContain("conflict_escalation_due:c9");
+  });
+  it("PMI-08 completion: ESG categories, review clock and declaration evidence are judged", () => {
+    expect(sustainabilityErrors(
+      [{ key: "co2e", value: 5, unit: "tCO2e", source: "Meters", decision: "gate",
+         category: "environmental", lifecycle_stage: "operate",
+         impact_direction: "negative", measurement_method: "ISO 14064",
+         factor_ref: "factor:diesel" }],
+      { require_sustainability: true, require_esg_classification: true,
+        require_esg_categories: ["environmental", "social"], today: "2026-12-14" }))
+      .toEqual(expect.arrayContaining(["sustainability_classification_incomplete:co2e",
+        "sustainability_review_required:co2e", "sustainability_category_required:social"]));
+    expect(ethicsRegisterErrors(
+      { status: "in_review", reviewer_id: "rev", conflicts_declared: false, decision: "",
+        declarations: [{ person_id: "p1", role: "pm", code_version: "v3",
+          declared_at: "2026-12-01", due_date: "2026-12-01",
+          conflict_status: "none" as const }] },
+      { require_declarations: true, today: "2026-12-14" }))
+      .toEqual(expect.arrayContaining(["declaration_evidence_required:p1",
+        "declaration_rate_below_threshold"]));
+  });
+
 });

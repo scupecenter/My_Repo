@@ -48895,6 +48895,7 @@ export interface components {
             declaration_min_rate_pct?: number; supplier_min_coverage_pct?: number;
             conflict_escalation_days?: number; esg_review_cadence_months?: number;
             code_of_conduct_version?: string; ethics_notify_channels?: string[];
+            require_esg_categories?: string[]; conflict_escalation_severities?: string[];
             labels?: { en?: string; ar?: string };
             updated_at?: string | null;
             updated_by?: string | null;
@@ -48926,6 +48927,7 @@ export interface components {
             declaration_min_rate_pct?: number; supplier_min_coverage_pct?: number;
             conflict_escalation_days?: number; esg_review_cadence_months?: number;
             code_of_conduct_version?: string; ethics_notify_channels?: string[];
+            require_esg_categories?: string[]; conflict_escalation_severities?: string[];
             reason: components["schemas"]["Reason"];
         };
         PmoInitiation: {

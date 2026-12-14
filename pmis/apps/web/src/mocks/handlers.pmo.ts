@@ -78,6 +78,7 @@ let bcSettings = { enabled: false, pir_due_days_after_go_live: 90, leakage_warn_
   declaration_min_rate_pct: 100, supplier_min_coverage_pct: 100,
   conflict_escalation_days: 5, esg_review_cadence_months: 3,
   code_of_conduct_version: "", ethics_notify_channels: ["in_app"],
+  require_esg_categories: [] as string[], conflict_escalation_severities: ["high", "critical"],
   labels: { en: "Business case and post-implementation review", ar: "دراسة الجدوى ومراجعة ما بعد التنفيذ" },
   updated_at: null as string | null, updated_by: null as string | null, version: 0, can_edit: true };
 const bcCases: Record<string, unknown>[] = [];

@@ -142,9 +142,10 @@ describe('pmo business case (11624)', () => {
     const ethics = {
       status: 'in_review', reviewer_id: other.u.id, conflicts_declared: false,
       decision: 'register open', escalation_owner_id: other.u.id,
-      code_of_conduct: { version: 'v3', owner_id: other.u.id, document_ref: 'doc:code-v3' },
+      code_of_conduct: { version: 'v3', owner_id: other.u.id, document_ref: 'doc:code-v3', effective_date: '2026-01-01' },
       declarations: [{ person_id: ad.u.id, role: 'buyer', code_version: 'v3',
-        declared_at: '2026-12-14', due_date: '2026-12-14', conflict_status: 'none' }],
+        declared_at: '2026-12-14', due_date: '2026-12-14', conflict_status: 'none',
+        evidence_ref: 'sign:buyer-v3' }],
       conflicts: [{ id: 'c1', person_id: ad.u.id, related_party_type: 'supplier',
         related_party_id: null, description: 'family link to a supplier', declared: false,
         severity: 'high', owner_id: other.u.id, status: 'open' }],
@@ -157,7 +158,8 @@ describe('pmo business case (11624)', () => {
       sustainability_metrics: [{ key: 'co2e', value: 12, unit: 'tCO2e',
         source: 'fuel invoices', decision: 'gate', category: 'environmental',
         lifecycle_stage: 'operate', impact_direction: 'negative',
-        measurement_method: 'ISO 14064', factor_ref: 'factor:diesel-2026' }],
+        measurement_method: 'ISO 14064', factor_ref: 'factor:diesel-2026',
+        period: '2026-Q4', review_date: '2027-03-31' }],
       ethics_review: ethics });
     expect(made.status).toBe(201);
     expect(made.body.sustainability.ethics_register).toMatchObject({
@@ -165,6 +167,9 @@ describe('pmo business case (11624)', () => {
       conflicts_undeclared: 1, escalation_required: true, auditable: true });
     expect(made.body.sustainability.approvable).toBe(false);
     expect(made.body.errors).toContain('conflict_undeclared_escalation_required');
+    expect(made.body.errors).toContain('supplier_assessments_required');
+    expect(made.body.sustainability.impact[0]).toMatchObject({ key: 'co2e',
+      unit: 'tCO2e', period: '2026-Q4', factor_ref: 'factor:diesel-2026' });
     expect((await ad.api.call('post', `/pmo-business-cases/${made.body.id}/decide`,
       { action: 'submit', reason: REASON }, { 'If-Match': '"1"' })).status).toBeGreaterThanOrEqual(400);
     // An assessment of a supplier that does not exist is refused by the guard.
@@ -184,5 +189,76 @@ describe('pmo business case (11624)', () => {
       `SELECT count(*)::int AS n FROM public.notifications
         WHERE user_id = $1 AND kind = 'pmo_ethics_escalation'`, [other.u.id]);
     expect(notice.rows[0].n).toBeGreaterThanOrEqual(1);
+    const mail = await db.query(
+      `SELECT count(*)::int AS n FROM public.notifications
+        WHERE user_id = $1 AND kind = 'pmo_ethics_escalation' AND channel = 'email'`,
+      [other.u.id]);
+    expect(mail.rows[0].n).toBeGreaterThanOrEqual(1);
+  });
+
+  it('PMI-08 completion: lead Sponsor approves, AI draft apply/undo really write the register', async () => {
+    const ad = await admin();
+    const sponsor = await admin();
+    const third = await admin();
+    const { version, data } = await settingsOf(ad.api);
+    const off = await ad.api.call('put', '/settings/pmo-business-case',
+      { ...data, enabled: true, require_code_of_conduct: false,
+        require_declarations: false, require_supplier_criteria: false,
+        require_esg_classification: false, code_of_conduct_version: '',
+        reason: REASON }, { 'If-Match': `"${version}"` });
+    expect(off.status).toBe(200);
+    const made = await ad.api.call('post', '/pmo-business-cases', { ...caseBody,
+      title_en: 'PMI-08 sponsor approval case', portfolio_code: 'PF-10',
+      initiation: { problem_statement: 'Capacity gap in the north region',
+        sponsors: [{ user_id: sponsor.u.id, lead: true, deputy_id: null }] } });
+    expect(made.status).toBe(201);
+    const id = made.body.id as string;
+    expect((await ad.api.call('post', `/pmo-business-cases/${id}/decide`,
+      { action: 'submit', reason: REASON }, { 'If-Match': '"1"' })).status).toBe(200);
+    // A third admin is not the lead Sponsor/Executive: approval is refused.
+    expect((await third.api.call('post', `/pmo-business-cases/${id}/decide`,
+      { action: 'approve', reason: REASON }, { 'If-Match': '"2"' })).status)
+      .toBeGreaterThanOrEqual(400);
+    const approved = await sponsor.api.call('post', `/pmo-business-cases/${id}/decide`,
+      { action: 'approve', reason: REASON }, { 'If-Match': '"2"' });
+    expect(approved.status).toBe(200);
+    expect(approved.body.status).toBe('approved');
+
+    // AI draft on a fresh draft case: apply writes, undo restores.
+    const draftCase = await ad.api.call('post', '/pmo-business-cases', { ...caseBody,
+      title_en: 'PMI-08 AI draft case', portfolio_code: 'PF-11' });
+    expect(draftCase.status).toBe(201);
+    const caseId = draftCase.body.id as string;
+    const ethics = { status: 'in_review', reviewer_id: sponsor.u.id,
+      conflicts_declared: false, decision: 'ai drafted register',
+      escalation_owner_id: sponsor.u.id,
+      code_of_conduct: { version: 'v4', owner_id: sponsor.u.id,
+        document_ref: 'doc:code-v4', effective_date: '2026-06-01' },
+      declarations: [], conflicts: [], supplier_criteria: [],
+      supplier_assessments: [] };
+    const draft = await ad.api.call('post', '/pmo-business-cases/ai-drafts', {
+      reason: REASON, kind: 'business_case', place: `pmo_business_cases/${caseId}`,
+      target_ref: caseId, values: { ethics_review: ethics },
+      owner_id: ad.u.id, sources: [{ ref: `pmo_business_cases/${caseId}` }],
+      context_refs: [`pmo_business_cases/${caseId}`],
+      idempotency_key: `pmi08-ai-${caseId}` });
+    expect(draft.status).toBe(201);
+    const draftId = draft.body.id as string;
+    let v = draft.body.version as number;
+    for (const action of ['submit_review', 'approve', 'apply']) {
+      const r = await sponsor.api.call('post',
+        `/pmo-business-cases/ai-drafts/${draftId}/decide`,
+        { action, reason: REASON }, { 'If-Match': `"${v}"` });
+      expect(r.status).toBe(200);
+      v = r.body.version as number;
+    }
+    const applied = await ad.api.call('get', `/pmo-business-cases/${caseId}`);
+    expect(applied.body.ethics_review.code_of_conduct.version).toBe('v4');
+    const undone = await sponsor.api.call('post',
+      `/pmo-business-cases/ai-drafts/${draftId}/decide`,
+      { action: 'undo', reason: REASON }, { 'If-Match': `"${v}"` });
+    expect(undone.status).toBe(200);
+    const restored = await ad.api.call('get', `/pmo-business-cases/${caseId}`);
+    expect(restored.body.ethics_review ?? null).toBeNull();
   });
 });

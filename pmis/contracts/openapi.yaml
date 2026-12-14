@@ -61092,7 +61092,9 @@ components:
         conflict_escalation_days: { type: integer, minimum: 0, maximum: 365 }
         esg_review_cadence_months: { type: integer, minimum: 1, maximum: 36 }
         code_of_conduct_version: { type: string, maxLength: 60, description: 'Pinned code-of-conduct version; empty = the version on the case.' }
-        ethics_notify_channels: { type: array, items: { type: string, enum: [in_app, email, sms, whatsapp] }, description: 'Escalation notification channels (unified notifications).' }
+        ethics_notify_channels: { type: array, items: { type: string, enum: [in_app, email] }, description: 'Escalation notification rows this producer emits; sms/whatsapp follow the unified notification policy and personal preferences.' }
+        require_esg_categories: { type: array, items: { type: string, enum: [environmental, social, governance, supplier] }, description: 'PMI-08 indicator categories that must each carry a classified metric. Empty by default.' }
+        conflict_escalation_severities: { type: array, items: { type: string, enum: [low, medium, high, critical] }, description: 'Open conflicts at these severities must be escalated. Default high and critical.' }
         labels:
           type: object
           properties:
@@ -61136,7 +61138,9 @@ components:
         conflict_escalation_days: { type: integer, minimum: 0, maximum: 365 }
         esg_review_cadence_months: { type: integer, minimum: 1, maximum: 36 }
         code_of_conduct_version: { type: string, maxLength: 60, description: 'Pinned code-of-conduct version; empty = the version on the case.' }
-        ethics_notify_channels: { type: array, items: { type: string, enum: [in_app, email, sms, whatsapp] }, description: 'Escalation notification channels (unified notifications).' }
+        ethics_notify_channels: { type: array, items: { type: string, enum: [in_app, email] }, description: 'Escalation notification rows this producer emits; sms/whatsapp follow the unified notification policy and personal preferences.' }
+        require_esg_categories: { type: array, items: { type: string, enum: [environmental, social, governance, supplier] }, description: 'PMI-08 indicator categories that must each carry a classified metric. Empty by default.' }
+        conflict_escalation_severities: { type: array, items: { type: string, enum: [low, medium, high, critical] }, description: 'Open conflicts at these severities must be escalated. Default high and critical.' }
         reason: { $ref: '#/components/schemas/Reason' }
     PmoInitiation:
       type: object
@@ -61346,6 +61350,10 @@ components:
         declaration_overdue: { type: boolean }
         escalation_to: { type: [string, 'null'] }
         by_category: { type: object, additionalProperties: { type: integer } }
+        impact:
+          type: array
+          description: 'Measured impact per metric: value with unit, source, factor, method, period and decision, deviation against baseline and target computed server-side (null when not computable).'
+          items: { type: object, additionalProperties: true }
         ethics_register:
           type: object
           description: 'Auditable PMI-08 aggregate computed from the register on the case; the sustainability report reads this, never re-entered counts.'
@@ -61366,6 +61374,10 @@ components:
             supplier_assessed: { type: integer }
             supplier_coverage: { type: [number, 'null'] }
             supplier_failed: { type: integer }
+            supplier_conditional: { type: integer }
+            conflicts_escalation_due: { type: integer }
+            conflicts_escalation_due_refs: { type: array, items: { type: string } }
+            declarations_due: { type: array, items: { type: object, additionalProperties: true } }
             escalation_required: { type: boolean }
             escalation_owner_id: { type: [string, 'null'] }
             notify_channels: { type: array, items: { type: string } }

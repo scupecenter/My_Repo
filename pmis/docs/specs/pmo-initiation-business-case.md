@@ -87,3 +87,26 @@ On the same business case (no parallel engine, no second register):
   aggregate (declaration rate/overdue refs, undeclared/escalated
   conflicts, supplier coverage) that the sustainability report reads
   from this case; counts are never re-entered in the report.
+
+Completion hardening (same carrier, no new PR): supplier criteria with
+zero assessments refuse (`supplier_assessments_required`), a pass below
+the criterion threshold (with its unit) refuses, declaration completeness
+needs evidence and the configured minimum rate, the code needs an
+effective date, open conflicts at a configured severity or inside the
+escalation window must be escalated (owner + time) and notify the
+escalation owner — else reviewer, else lead Sponsor, else Executive —
+by in-app and, when configured, a deduped email row (sms/whatsapp stay
+with the unified notification policy and personal preferences). ESG
+classification needs period and a review date inside the review cadence;
+`require_esg_categories` names indicator categories that must each carry
+a classified metric, and the verdict `impact` list carries measured
+deviation against baseline/target with unit, source, factor, method,
+period and decision. Approval by a named lead Sponsor or Executive only,
+never the creator and never the ethics reviewer who cleared. An approved
+AI draft naming its case really applies the allowlisted sustainability
+metrics / ethics register (server-side snapshot of the actual previous
+values) and undo restores it; an approved case still changes only
+through change request and gate reaffirmation. The panel edits the full
+settings (cadence, grace, rates, escalation window, review cadence,
+pinned code version, email channel, indicator categories) and updates an
+existing case register by merging entries, never dropping stored ones.

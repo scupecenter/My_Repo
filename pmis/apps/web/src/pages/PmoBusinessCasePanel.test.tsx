@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { initiationPayload, sustainabilityPayload, type InitiationForm, type SustainabilityForm } from './PmoBusinessCasePanel';
+import { initiationPayload, mergeSustainabilityPayload, sustainabilityPayload, type InitiationForm, type SustainabilityForm } from './PmoBusinessCasePanel';
 
 const empty: SustainabilityForm = {
   key: '', value: '', unit: '', baseline: '', target: '', source: '', decision: '',
   category: '', lifecycleStage: '', impactDirection: '', measurementMethod: '', factorRef: '',
+  period: '', reviewDate: '',
   ethicsStatus: 'not_started', reviewerId: '', conflictsDeclared: false, ethicsDecision: '',
-  codeVersion: '', codeOwnerId: '', codeDocumentRef: '', declarantId: '', declarantRole: '',
-  declarationDue: '', declaredAt: '', declarationConflict: 'none',
+  codeVersion: '', codeOwnerId: '', codeDocumentRef: '', codeEffectiveDate: '',
+  declarantId: '', declarantRole: '',
+  declarationDue: '', declaredAt: '', declarationConflict: 'none', declarationEvidence: '',
   conflictId: '', conflictPersonId: '', conflictSupplierId: '', conflictDescription: '',
   conflictDeclared: false, conflictSeverity: 'high', escalationOwnerId: '',
   criterionKey: '', criterionLabel: '', criterionWeight: '100', criterionMethod: '',
@@ -82,5 +84,28 @@ describe('initiationPayload', () => {
       senior_supplier_id: 'v1', pm_id: 'pm1' });
     expect(out.initiation.charter.financial.budget_cap).toBe(2000);
     expect(out.initiation.charter.signed_by_sponsor).toBe(false);
+  });
+});
+
+describe('mergeSustainabilityPayload', () => {
+  it('keeps existing register entries when one entry is updated', () => {
+    const existing = {
+      sustainability_metrics: [{ key: 'co2e', value: 1 }, { key: 'jobs', value: 2 }],
+      ethics_review: { status: 'in_review', reviewer_id: 'rev', conflicts_declared: false,
+        decision: 'open',
+        declarations: [{ person_id: 'p1', code_version: 'v3' }, { person_id: 'p2', code_version: 'v3' }],
+        conflicts: [{ id: 'c1' }], supplier_criteria: [{ key: 'carbon' }],
+        supplier_assessments: [{ supplier_id: 's1', criterion_key: 'carbon' }] },
+    };
+    const out = mergeSustainabilityPayload(existing as never, { ...empty,
+      key: 'co2e', value: '9', unit: 'tCO2e', source: 'meters', decision: 'gate',
+      declarantId: 'p1', declarantRole: 'pm', codeVersion: 'v3',
+      declarationDue: '2027-01-01', declaredAt: '2026-12-14',
+      declarationEvidence: 'sign:p1' }) as {
+      sustainability_metrics: { key: string }[];
+      ethics_review: { declarations: { person_id: string }[]; conflicts: unknown[] } };
+    expect(out.sustainability_metrics.map((m) => m.key).sort()).toEqual(['co2e', 'jobs']);
+    expect(out.ethics_review.declarations.map((d) => d.person_id).sort()).toEqual(['p1', 'p2']);
+    expect(out.ethics_review.conflicts).toHaveLength(1);
   });
 });

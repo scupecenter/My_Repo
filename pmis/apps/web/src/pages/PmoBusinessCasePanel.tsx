@@ -22,12 +22,12 @@ export interface SustainabilityForm {
   key: string; value: string; unit: string; baseline: string; target: string;
   source: string; decision: string;
   category: string; lifecycleStage: string; impactDirection: string;
-  measurementMethod: string; factorRef: string;
+  measurementMethod: string; factorRef: string; period: string; reviewDate: string;
   ethicsStatus: 'not_started' | 'in_review' | 'cleared' | 'blocked';
   reviewerId: string; conflictsDeclared: boolean; ethicsDecision: string;
-  codeVersion: string; codeOwnerId: string; codeDocumentRef: string;
+  codeVersion: string; codeOwnerId: string; codeDocumentRef: string; codeEffectiveDate: string;
   declarantId: string; declarantRole: string; declarationDue: string;
-  declaredAt: string; declarationConflict: 'none' | 'declared';
+  declaredAt: string; declarationConflict: 'none' | 'declared'; declarationEvidence: string;
   conflictId: string; conflictPersonId: string; conflictSupplierId: string;
   conflictDescription: string; conflictDeclared: boolean;
   conflictSeverity: 'low' | 'medium' | 'high' | 'critical'; escalationOwnerId: string;
@@ -48,14 +48,18 @@ export function sustainabilityPayload(f: SustainabilityForm) {
     ...(f.impactDirection ? { impact_direction: f.impactDirection as 'positive' | 'negative' | 'neutral' } : {}),
     ...(f.measurementMethod.trim() ? { measurement_method: f.measurementMethod.trim() } : {}),
     ...(f.factorRef.trim() ? { factor_ref: f.factorRef.trim() } : {}),
+    ...(f.period.trim() ? { period: f.period.trim() } : {}),
+    ...(f.reviewDate ? { review_date: f.reviewDate } : {}),
   }] : [];
   const register = {
     ...(f.codeVersion.trim() ? { code_of_conduct: { version: f.codeVersion.trim(),
-      owner_id: f.codeOwnerId.trim() || null, document_ref: f.codeDocumentRef.trim() || null } } : {}),
+      owner_id: f.codeOwnerId.trim() || null, document_ref: f.codeDocumentRef.trim() || null,
+      effective_date: f.codeEffectiveDate || null } } : {}),
     ...(f.declarantId.trim() ? { declarations: [{ person_id: f.declarantId.trim(),
       role: f.declarantRole.trim(), code_version: f.codeVersion.trim(),
       declared_at: f.declaredAt || null, due_date: f.declarationDue,
-      conflict_status: f.declarationConflict }] } : {}),
+      conflict_status: f.declarationConflict,
+      evidence_ref: f.declarationEvidence.trim() || null }] } : {}),
     ...(f.conflictId.trim() ? { conflicts: [{ id: f.conflictId.trim(),
       person_id: f.conflictPersonId.trim(), related_party_type: 'supplier' as const,
       related_party_id: f.conflictSupplierId.trim() || null,
@@ -77,6 +81,42 @@ export function sustainabilityPayload(f: SustainabilityForm) {
         conflicts_declared: f.conflictsDeclared, decision: f.ethicsDecision.trim(), ...register }
     : null;
   return { sustainability_metrics: metrics, ethics_review: ethics };
+}
+/** Updating an existing case merges the form entry into the stored
+ * register by identity (metric key, declarant+code version, conflict id,
+ * criterion key, supplier+criterion) — existing declarations, conflicts,
+ * criteria and assessments are never dropped by a one-entry form. */
+export function mergeSustainabilityPayload(
+  existing: { sustainability_metrics?: unknown[]; ethics_review?: Record<string, unknown> | null },
+  f: SustainabilityForm,
+) {
+  const next = sustainabilityPayload(f);
+  const byKey = (rows: unknown[] | undefined, key: (r: Record<string, unknown>) => string,
+    incoming: unknown[]) => {
+    const map = new Map<string, unknown>();
+    for (const r of rows ?? []) map.set(key(r as Record<string, unknown>), r);
+    for (const r of incoming) map.set(key(r as Record<string, unknown>), r);
+    return [...map.values()];
+  };
+  const e = (existing.ethics_review ?? {}) as Record<string, unknown>;
+  const n = (next.ethics_review ?? {}) as Record<string, unknown>;
+  const ethics = next.ethics_review === null && !existing.ethics_review ? null : {
+    ...e, ...n,
+    declarations: byKey(e.declarations as unknown[],
+      (r) => `${r.person_id}:${r.code_version}`, (n.declarations as unknown[]) ?? []),
+    conflicts: byKey(e.conflicts as unknown[],
+      (r) => String(r.id), (n.conflicts as unknown[]) ?? []),
+    supplier_criteria: byKey(e.supplier_criteria as unknown[],
+      (r) => String(r.key), (n.supplier_criteria as unknown[]) ?? []),
+    supplier_assessments: byKey(e.supplier_assessments as unknown[],
+      (r) => `${r.supplier_id}:${r.criterion_key}`,
+      (n.supplier_assessments as unknown[]) ?? []),
+  };
+  return {
+    sustainability_metrics: byKey(existing.sustainability_metrics,
+      (r) => String(r.key), next.sustainability_metrics),
+    ethics_review: ethics,
+  };
 }
 export interface InitiationForm {
   problem: string; assumption: string; sponsorId: string; executiveId: string;
@@ -129,9 +169,11 @@ export function PmoBusinessCasePanel() {
   const [sus, setSus] = useState<SustainabilityForm>({
     key: '', value: '', unit: '', baseline: '', target: '', source: '', decision: '',
     category: '', lifecycleStage: '', impactDirection: '', measurementMethod: '', factorRef: '',
+    period: '', reviewDate: '',
     ethicsStatus: 'not_started', reviewerId: '', conflictsDeclared: false, ethicsDecision: '',
-    codeVersion: '', codeOwnerId: '', codeDocumentRef: '', declarantId: '', declarantRole: '',
-    declarationDue: '', declaredAt: '', declarationConflict: 'none',
+    codeVersion: '', codeOwnerId: '', codeDocumentRef: '', codeEffectiveDate: '',
+    declarantId: '', declarantRole: '',
+    declarationDue: '', declaredAt: '', declarationConflict: 'none', declarationEvidence: '',
     conflictId: '', conflictPersonId: '', conflictSupplierId: '', conflictDescription: '',
     conflictDeclared: false, conflictSeverity: 'high', escalationOwnerId: '',
     criterionKey: '', criterionLabel: '', criterionWeight: '100', criterionMethod: '',
@@ -147,8 +189,8 @@ export function PmoBusinessCasePanel() {
   const setIniField = (k: keyof InitiationForm, v: string) =>
     setIni((prev) => ({ ...prev, [k]: v }));
   const s = settingsQ.data;
-  const busy = ops.create.isPending || ops.decide.isPending || ops.saveSettings.isPending;
-  const err = ops.create.error ?? ops.decide.error ?? ops.saveSettings.error;
+  const busy = ops.create.isPending || ops.decide.isPending || ops.saveSettings.isPending || ops.update.isPending;
+  const err = ops.create.error ?? ops.decide.error ?? ops.saveSettings.error ?? ops.update.error;
 
   if (settingsQ.isError || casesQ.isError) return null; // no grant: the register page stays as it was
   if (!s || !casesQ.data) return null;
@@ -168,6 +210,17 @@ export function PmoBusinessCasePanel() {
     ...sustainabilityPayload(sus),
     ...initiationPayload(ini),
     go_live_date: goLive || null,
+  });
+  const updateRegister = (c: PmoBusinessCase) => ops.update.mutate({
+    id: c.id, version: c.version,
+    body: {
+      reason, title_en: c.title_en, title_ar: c.title_ar ?? null,
+      project_id: c.project_id ?? null, portfolio_code: c.portfolio_code ?? null,
+      options: c.options, recommended_key: c.recommended_key ?? null,
+      risks: c.risks, rationale: c.rationale, benefit_lines: c.benefit_lines,
+      initiation: c.initiation ?? null, go_live_date: c.go_live_date ?? null,
+      ...mergeSustainabilityPayload(c as never, sus),
+    } as never,
   });
   const decide = (c: PmoBusinessCase, action: 'submit' | 'approve' | 'reject' | 'pir_close') =>
     ops.decide.mutate({ id: c.id, version: c.version, action, reason,
@@ -201,6 +254,10 @@ export function PmoBusinessCasePanel() {
     esg_review_cadence_months: s.esg_review_cadence_months ?? 3,
     code_of_conduct_version: s.code_of_conduct_version ?? '',
     ethics_notify_channels: s.ethics_notify_channels ?? ['in_app'],
+    require_esg_categories: (s as { require_esg_categories?: string[] }).require_esg_categories ?? [],
+    conflict_escalation_severities:
+      (s as { conflict_escalation_severities?: string[] }).conflict_escalation_severities
+      ?? ['high', 'critical'],
     ...patch,
   });
 
@@ -252,6 +309,45 @@ export function PmoBusinessCasePanel() {
               <input type="checkbox" className="ms-2" data-testid={`pmo-business-case-${k}`}
                 checked={s[k] === true} disabled={busy || reason.trim().length < 3}
                 onChange={(e) => saveSettings({ [k]: e.target.checked } as Partial<typeof s>)} />
+            </label>
+          ))}
+          {([['declaration_cadence_months', 'declaration_cadence', 1, 60],
+             ['declaration_overdue_grace_days', 'declaration_grace', 0, 365],
+             ['declaration_min_rate_pct', 'declaration_min_rate', 0, 100],
+             ['supplier_min_coverage_pct', 'supplier_min_coverage', 0, 100],
+             ['conflict_escalation_days', 'conflict_escalation_days', 0, 365],
+             ['esg_review_cadence_months', 'esg_review_cadence', 1, 36]] as const).map(([k, label, min, max]) => (
+            <label key={k}>{t(`pmoBusinessCase.${label}`)}
+              <input type="number" className="input mt-1 w-24" min={min} max={max}
+                defaultValue={(s as unknown as Record<string, number>)[k]}
+                data-testid={`pmo-business-case-${k}`}
+                disabled={busy || reason.trim().length < 3}
+                onBlur={(e) => saveSettings({ [k]: Number(e.target.value) } as Partial<typeof s>)} />
+            </label>
+          ))}
+          <label>{t('pmoBusinessCase.pinned_code_version')}
+            <input className="input mt-1 w-28" defaultValue={s.code_of_conduct_version ?? ''}
+              data-testid="pmo-business-case-code-version"
+              disabled={busy || reason.trim().length < 3}
+              onBlur={(e) => saveSettings({ code_of_conduct_version: e.target.value.trim() })} />
+          </label>
+          <label>{t('pmoBusinessCase.notify_email')}
+            <input type="checkbox" className="ms-2" data-testid="pmo-business-case-notify-email"
+              checked={(s.ethics_notify_channels ?? ['in_app']).includes('email')}
+              disabled={busy || reason.trim().length < 3}
+              onChange={(e) => saveSettings({
+                ethics_notify_channels: e.target.checked ? ['in_app', 'email'] : ['in_app'] })} />
+          </label>
+          {(['environmental', 'social'] as const).map((cat) => (
+            <label key={cat}>{t(`pmoBusinessCase.require_category_${cat}`)}
+              <input type="checkbox" className="ms-2" data-testid={`pmo-business-case-category-${cat}`}
+                checked={((s as { require_esg_categories?: string[] }).require_esg_categories ?? []).includes(cat)}
+                disabled={busy || reason.trim().length < 3}
+                onChange={(e) => {
+                  const cur = (s as { require_esg_categories?: string[] }).require_esg_categories ?? [];
+                  saveSettings({ require_esg_categories: e.target.checked
+                    ? [...cur, cat] : cur.filter((x) => x !== cat) } as Partial<typeof s>);
+                }} />
             </label>
           ))}
           <label>{t('pmoBusinessCase.require_charter')}
@@ -342,8 +438,10 @@ export function PmoBusinessCasePanel() {
               onChange={(e) => setSusField('ethicsDecision', e.target.value)} /></label>
           {([['category', 'metric_category'], ['lifecycleStage', 'lifecycle_stage'],
              ['impactDirection', 'impact_direction'], ['measurementMethod', 'measurement_method'],
+             ['period', 'metric_period'], ['reviewDate', 'metric_review_date'],
              ['factorRef', 'factor_ref'], ['codeVersion', 'code_version'], ['codeOwnerId', 'code_owner'],
-             ['codeDocumentRef', 'code_document'], ['declarantId', 'declarant'], ['declarantRole', 'declarant_role'],
+             ['codeDocumentRef', 'code_document'], ['codeEffectiveDate', 'code_effective_date'],
+             ['declarationEvidence', 'declaration_evidence'], ['declarantId', 'declarant'], ['declarantRole', 'declarant_role'],
              ['declarationDue', 'declaration_due'], ['declaredAt', 'declared_at'],
              ['conflictId', 'conflict_id'], ['conflictPersonId', 'conflict_person'],
              ['conflictSupplierId', 'conflict_supplier'], ['conflictDescription', 'conflict_description'],
@@ -353,7 +451,7 @@ export function PmoBusinessCasePanel() {
              ['assessmentEvidence', 'assessment_evidence']] as const).map(([k, label]) => (
             <label key={k}>{t(`pmoBusinessCase.${label}`)}
               <input className="input mt-1 w-full" data-testid={`pmo-ethics-${k}`}
-                type={k === 'declarationDue' || k === 'declaredAt' ? 'date' : 'text'}
+                type={['declarationDue', 'declaredAt', 'codeEffectiveDate', 'reviewDate'].includes(k) ? 'date' : 'text'}
                 value={sus[k] as string}
                 onChange={(e) => setSusField(k, e.target.value)} /></label>
           ))}
@@ -463,9 +561,12 @@ export function PmoBusinessCasePanel() {
           })}</p>}
           {s.enabled && (
             <div className="mt-1 flex flex-wrap gap-2">
-              {(c.status === 'draft' || c.status === 'rejected') && (
+              {(c.status === 'draft' || c.status === 'rejected') && (<>
+                <button type="button" className="btn" disabled={busy || reason.trim().length < 3}
+                  data-testid={`pmo-ethics-update-${c.id}`} onClick={() => updateRegister(c)}>
+                  {t('pmoBusinessCase.update_register')}</button>
                 <button type="button" className="btn" disabled={busy} onClick={() => decide(c, 'submit')}>
-                  {t('pmoBusinessCase.submit')}</button>)}
+                  {t('pmoBusinessCase.submit')}</button></>)}
               {c.status === 'submitted' && (<>
                 <button type="button" className="btn btn-accent" disabled={busy} onClick={() => decide(c, 'approve')}>
                   {t('pmoBusinessCase.approve')}</button>

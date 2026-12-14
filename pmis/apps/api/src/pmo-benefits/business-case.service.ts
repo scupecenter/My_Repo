@@ -237,7 +237,11 @@ const settingsSchema = z.object({
   conflict_escalation_days: z.number().int().min(0).max(365).optional(),
   esg_review_cadence_months: z.number().int().min(1).max(36).optional(),
   code_of_conduct_version: z.string().trim().max(60).optional(),
-  ethics_notify_channels: z.array(z.enum(['in_app', 'email', 'sms', 'whatsapp'])).min(1).max(4).optional(),
+  // in_app + email are the notification rows this producer can emit;
+  // sms/whatsapp follow the unified notification policy and user prefs.
+  ethics_notify_channels: z.array(z.enum(['in_app', 'email'])).min(1).max(2).optional(),
+  require_esg_categories: z.array(z.enum(['environmental', 'social', 'governance', 'supplier'])).max(4).optional(),
+  conflict_escalation_severities: z.array(z.enum(['low', 'medium', 'high', 'critical'])).min(1).max(4).optional(),
   require_feasibility: z.boolean().optional(),
   require_funding: z.boolean().optional(),
   change_materiality_pct: z.number().min(0).max(100).optional(),
@@ -346,7 +350,12 @@ export class PmoBusinessCaseService {
         conflict_escalation_days: Number(settings.conflict_escalation_days ?? 5),
         code_of_conduct_version: String(settings.code_of_conduct_version ?? ''),
         ethics_notify_channels: Array.isArray(settings.ethics_notify_channels)
-          ? settings.ethics_notify_channels as string[] : ['in_app'] });
+          ? settings.ethics_notify_channels as string[] : ['in_app'],
+        require_esg_categories: Array.isArray(settings.require_esg_categories)
+          ? settings.require_esg_categories as string[] : [],
+        conflict_escalation_severities: Array.isArray(settings.conflict_escalation_severities)
+          ? settings.conflict_escalation_severities as string[] : ['high', 'critical'],
+        esg_review_cadence_months: Number(settings.esg_review_cadence_months ?? 3) });
     const initiationPkg = (row.initiation ?? null) as Initiation | null;
     const initiationErrs = initiationErrors(initiationPkg, {
       require_charter_mandate: settings.require_charter_mandate === true,

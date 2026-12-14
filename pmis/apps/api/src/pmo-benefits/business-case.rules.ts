@@ -31,6 +31,10 @@ export const BUSINESS_CASE_SETTINGS = {
   esg_review_cadence_months: 3,
   code_of_conduct_version: "",
   ethics_notify_channels: ["in_app"] as string[],
+  /** Indicator categories that must each carry a classified metric. */
+  require_esg_categories: [] as string[],
+  /** Open conflicts at these severities must be escalated, not left open. */
+  conflict_escalation_severities: ["high", "critical"] as string[],
   require_feasibility: false,
   require_funding: false,
   change_materiality_pct: 10,
@@ -361,6 +365,9 @@ export interface EthicsSettings {
   conflict_escalation_days?: number;
   code_of_conduct_version?: string;
   ethics_notify_channels?: string[];
+  require_esg_categories?: string[];
+  conflict_escalation_severities?: string[];
+  esg_review_cadence_months?: number;
   today?: string;
 }
 const addDays = (iso: string, days: number): string =>
@@ -396,11 +403,20 @@ export function ethicsRegisterAggregate(review: EthicsReview | null, cfg: Ethics
   const grace = cfg.declaration_overdue_grace_days ?? 0;
   const cadence = cfg.declaration_cadence_months ?? 12;
   const declarations = review?.declarations ?? [];
-  const complete = declarations.filter((d) => !!d.declared_at && d.code_version.trim().length > 0);
+  const complete = declarations.filter((d) => !!d.declared_at && d.code_version.trim().length > 0
+    && d.role.trim().length > 0 && (d.evidence_ref ?? "").trim().length >= 3);
+  const dueOf = (d: EthicsDeclaration) =>
+    d.declared_at ? (d.next_due_date ?? addMonths(d.declared_at, cadence)) : d.due_date;
   const overdue = declarations.filter((d) => {
-    const due = d.declared_at ? (d.next_due_date ?? addMonths(d.declared_at, cadence)) : d.due_date;
+    const due = dueOf(d);
     return due && addDays(due, grace) < today;
   });
+  const declarationsDue = declarations.map((d) => ({
+    person_id: d.person_id, role: d.role, code_version: d.code_version,
+    declared_at: d.declared_at ?? null, due_date: d.due_date,
+    next_due_date: dueOf(d) ?? null,
+    overdue: !!dueOf(d) && addDays(dueOf(d) as string, grace) < today,
+  }));
   const undeclared = undeclaredConflicts(review);
   const conflicts = review?.conflicts ?? [];
   const escalated = conflicts.filter((c) => c.status === "escalated" || !!c.escalated_at);
@@ -411,8 +427,10 @@ export function ethicsRegisterAggregate(review: EthicsReview | null, cfg: Ethics
   const requiredKeys = criteria.filter((c) => c.required !== false).map((c) => c.key);
   const fullyAssessed = [...suppliers].filter((id) => requiredKeys.length > 0
     && requiredKeys.every((k) => assessments.some((a) => a.supplier_id === id && a.criterion_key === k)));
+  const severities = cfg.conflict_escalation_severities?.length
+    ? cfg.conflict_escalation_severities : ["high", "critical"];
   const escalationDue = conflicts.filter((c) => (c.status === "open")
-    && (c.severity === "high" || c.severity === "critical" || !c.declared
+    && (severities.includes(c.severity) || !c.declared
       || (!!c.due_date && addDays(c.due_date, -(cfg.conflict_escalation_days ?? 5)) <= today)));
   return {
     code_version: review?.code_of_conduct?.version ?? null,
@@ -421,6 +439,7 @@ export function ethicsRegisterAggregate(review: EthicsReview | null, cfg: Ethics
     declaration_rate: declarations.length ? round2((100 * complete.length) / declarations.length) : null,
     declarations_overdue: overdue.length,
     declarations_overdue_refs: overdue.map((d) => `${d.person_id}:${d.code_version}:${d.due_date}`),
+    declarations_due: declarationsDue,
     conflicts_total: conflicts.length,
     conflicts_undeclared: undeclared.length,
     conflicts_undeclared_refs: undeclared.map((c) => c.id),
@@ -431,6 +450,9 @@ export function ethicsRegisterAggregate(review: EthicsReview | null, cfg: Ethics
     supplier_assessed: fullyAssessed.length,
     supplier_coverage: suppliers.size ? round2((100 * fullyAssessed.length) / suppliers.size) : null,
     supplier_failed: assessments.filter((a) => a.verdict === "fail").length,
+    supplier_conditional: assessments.filter((a) => a.verdict === "conditional").length,
+    conflicts_escalation_due: escalationDue.length,
+    conflicts_escalation_due_refs: escalationDue.map((c) => c.id),
     escalation_required: undeclared.length > 0 || overdue.length > 0 || escalationDue.length > 0,
     escalation_owner_id: review?.escalation_owner_id ?? review?.reviewer_id ?? null,
     notify_channels: cfg.ethics_notify_channels?.length ? cfg.ethics_notify_channels : ["in_app"],
@@ -447,7 +469,7 @@ export function ethicsRegisterErrors(review: EthicsReview | null, cfg: EthicsSet
   }
   const agg = ethicsRegisterAggregate(review, cfg);
   const code = review.code_of_conduct;
-  if (cfg.require_code_of_conduct && (!code?.version?.trim() || !code.owner_id
+  if (cfg.require_code_of_conduct && (!code?.version?.trim() || !code.owner_id || !code.effective_date
     || (code.document_ref ?? "").trim().length < 3)) errors.push("code_of_conduct_required");
   if (cfg.code_of_conduct_version?.trim() && code && code.version !== cfg.code_of_conduct_version.trim()) {
     errors.push("code_of_conduct_version_mismatch");
@@ -463,6 +485,10 @@ export function ethicsRegisterErrors(review: EthicsReview | null, cfg: EthicsSet
     seenPerson.add(k);
     if (d.declared_at && d.declared_at.slice(0, 10) > (cfg.today ?? new Date().toISOString().slice(0, 10))) {
       errors.push(`declaration_in_future:${d.person_id}`);
+    }
+    if (cfg.require_declarations && d.declared_at
+      && (d.evidence_ref ?? "").trim().length < 3) {
+      errors.push(`declaration_evidence_required:${d.person_id}`);
     }
   }
   if (cfg.require_declarations && !(review.declarations ?? []).length) errors.push("declarations_required");
@@ -484,12 +510,18 @@ export function ethicsRegisterErrors(review: EthicsReview | null, cfg: EthicsSet
     }
   }
   if (agg.conflicts_undeclared > 0) errors.push("conflict_undeclared_escalation_required");
+  for (const id of agg.conflicts_escalation_due_refs) {
+    if (!agg.conflicts_undeclared_refs.includes(id)) {
+      errors.push(`conflict_escalation_due:${id}`);
+    }
+  }
   const criteria = review.supplier_criteria ?? [];
   if (cfg.require_supplier_criteria && !criteria.length) errors.push("supplier_criteria_required");
   const seenCrit = new Set<string>();
   let weight = 0;
   for (const c of criteria) {
-    if (!c.key?.trim() || !c.label?.trim() || c.method.trim().length < 3 || !(c.weight > 0)) {
+    if (!c.key?.trim() || !c.label?.trim() || c.method.trim().length < 3 || !(c.weight > 0)
+      || ((c.threshold ?? null) !== null && !(c.unit ?? "").trim())) {
       errors.push(`supplier_criterion_incomplete:${c.key || "?"}`);
     }
     if (seenCrit.has(c.key)) errors.push(`supplier_criterion_duplicate:${c.key}`);
@@ -502,9 +534,18 @@ export function ethicsRegisterErrors(review: EthicsReview | null, cfg: EthicsSet
       || (a.evidence_ref ?? "").trim().length < 3)) {
       errors.push(`supplier_assessment_incomplete:${a.supplier_id}:${a.criterion_key}`);
     }
+    const crit = criteria.find((c) => c.key === a.criterion_key);
+    if (crit && (crit.threshold ?? null) !== null && (a.score ?? null) !== null
+      && (a.score as number) < (crit.threshold as number) && a.verdict === "pass") {
+      errors.push(`supplier_assessment_below_threshold:${a.supplier_id}:${a.criterion_key}`);
+    }
   }
-  if (cfg.require_supplier_criteria && agg.supplier_coverage !== null
-    && agg.supplier_coverage < (cfg.supplier_min_coverage_pct ?? 100)) {
+  if (cfg.require_supplier_criteria && criteria.length && agg.supplier_total === 0) {
+    errors.push("supplier_assessments_required");
+  }
+  if (cfg.require_supplier_criteria
+    && (agg.supplier_coverage ?? 0) < (cfg.supplier_min_coverage_pct ?? 100)
+    && agg.supplier_total > 0) {
     errors.push("supplier_coverage_below_threshold");
   }
   if (agg.supplier_failed > 0) errors.push("supplier_assessment_failed");
@@ -512,7 +553,9 @@ export function ethicsRegisterErrors(review: EthicsReview | null, cfg: EthicsSet
 }
 export function sustainabilityErrors(
   metrics: SustainabilityMetric[],
-  cfg: { require_sustainability: boolean; require_esg_classification?: boolean } = BUSINESS_CASE_SETTINGS,
+  cfg: { require_sustainability: boolean; require_esg_classification?: boolean;
+    require_esg_categories?: string[]; esg_review_cadence_months?: number;
+    today?: string } = BUSINESS_CASE_SETTINGS,
 ): string[] {
   const errors: string[] = [];
   if (cfg.require_sustainability && !metrics.length) errors.push("sustainability_required");
@@ -535,11 +578,24 @@ export function sustainabilityErrors(
     if (cfg.require_esg_classification && m.value !== null
       && (!m.category || !m.lifecycle_stage || !m.impact_direction
         || (m.measurement_method ?? "").trim().length < 3
+        || !(m.period ?? "").trim()
         || ((m.category === "environmental") && (m.factor_ref ?? "").trim().length < 3))) {
       errors.push(`sustainability_classification_incomplete:${m.key}`);
     }
+    if (cfg.require_esg_classification && m.value !== null && !m.review_date) {
+      errors.push(`sustainability_review_required:${m.key}`);
+    }
+    if (cfg.require_esg_classification && m.review_date && m.status !== "achieved"
+      && m.review_date < (cfg.today ?? new Date().toISOString().slice(0, 10))) {
+      errors.push(`sustainability_review_overdue:${m.key}`);
+    }
     if (m.review_date && m.target_date && m.review_date > m.target_date && m.status !== "achieved") {
       errors.push(`sustainability_review_after_target:${m.key}`);
+    }
+  }
+  for (const cat of cfg.require_esg_categories ?? []) {
+    if (!metrics.some((m) => m.category === cat && m.value !== null)) {
+      errors.push(`sustainability_category_required:${cat}`);
     }
   }
   return [...new Set(errors)];
@@ -569,7 +625,8 @@ export function sustainabilityEthicsVerdict(
     & EthicsSettings & { require_esg_classification?: boolean } = BUSINESS_CASE_SETTINGS,
 ): { errors: string[]; metrics: number; sourced_metrics: number; ethics_status: string; approvable: boolean;
      breaches: string[]; supplier_criteria: number; declaration_overdue: boolean; escalation_to: string | null;
-     by_category: Record<string, number>; ethics_register: ReturnType<typeof ethicsRegisterAggregate> } {
+     by_category: Record<string, number>; ethics_register: ReturnType<typeof ethicsRegisterAggregate>;
+     impact: Array<Record<string, unknown>> } {
   const register = ethicsRegisterAggregate(review, cfg);
   const errors = [...sustainabilityErrors(metrics, cfg), ...ethicsErrors(review, cfg),
     ...ethicsRegisterErrors(review, cfg)];
@@ -597,6 +654,31 @@ export function sustainabilityEthicsVerdict(
     by_category: metrics.reduce<Record<string, number>>((acc, m) => {
       const k = m.category ?? "unclassified"; acc[k] = (acc[k] ?? 0) + 1; return acc;
     }, {}),
+    // Measured impact, never a bare classification: each figure keeps its
+    // unit, source, factor, method, period and decision, with deviation
+    // against baseline and target computed here (null when not computable).
+    impact: metrics.map((m) => {
+      const dev = (ref: number | null | undefined) =>
+        m.value !== null && ref !== null && ref !== undefined && ref !== 0
+          ? round2((100 * (m.value - ref)) / Math.abs(ref)) : null;
+      return {
+        key: m.key, category: m.category ?? null,
+        lifecycle_stage: m.lifecycle_stage ?? null,
+        impact_direction: m.impact_direction ?? null,
+        value: m.value, unit: m.unit, source: m.source, decision: m.decision,
+        baseline: m.baseline ?? null, target: m.target ?? null,
+        deviation_vs_baseline_pct: dev(m.baseline),
+        deviation_vs_target_pct: dev(m.target),
+        threshold: m.threshold ?? null, direction: m.direction ?? "at_most",
+        measurement_method: m.measurement_method ?? null,
+        factor_ref: m.factor_ref ?? null, period: m.period ?? null,
+        owner_id: m.owner_id ?? null, target_date: m.target_date ?? null,
+        review_date: m.review_date ?? null,
+        next_review_date: m.review_date
+          ? addMonths(m.review_date, cfg.esg_review_cadence_months ?? 3) : null,
+        evidence_ref: m.evidence_ref ?? null, status: m.status ?? null,
+      };
+    }),
     ethics_register: register,
   };
 }
