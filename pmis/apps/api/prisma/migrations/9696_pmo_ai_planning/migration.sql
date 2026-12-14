@@ -277,18 +277,18 @@ BEGIN
   END IF;
 END $$;
 DO $$
-DECLARE r record; def text; hit int := 0;
+DECLARE r record; def text; hit int := 0; found boolean := false;
 BEGIN
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
     def := pg_get_functiondef(r.oid);
     hit := hit + 1;
-    IF position('''pmo_ai_forecasts''' IN def) = 0 THEN
-    IF position('''baseline_entries''' IN def) > 0 THEN
+    IF position('''pmo_ai_forecasts''' IN def) > 0 THEN
+      found := true;
+    ELSIF position('''baseline_entries''' IN def) > 0 THEN
+      found := true;
       EXECUTE replace(def, '''baseline_entries''', '''pmo_ai_forecasts'', ''pmo_ai_next_actions'', ''pmo_ai_assist_calls'', ''baseline_entries''');
-    ELSE
-      RAISE EXCEPTION 'data_reset_core: no delete-order anchor was found';
-    END IF;
     END IF;
   END LOOP;
   IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: function not found'; END IF;
+  IF NOT found THEN RAISE EXCEPTION 'data_reset_core: no delete-order anchor was found'; END IF;
 END $$;
