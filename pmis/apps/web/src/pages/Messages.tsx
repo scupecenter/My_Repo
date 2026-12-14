@@ -745,7 +745,7 @@ function ThreadPanel({ id, features, meId, targets, onClose }: { id: string; fea
 
 function ThreadView({ id, features }: { id: string; features?: MessagingFeaturesState }) {
   const { t } = useTranslation();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const focus = params.get('focus');
   const me = useMe(true);
   const nav = useNavigate();
@@ -1217,7 +1217,7 @@ export function Messages() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [channeling, setChanneling] = useState(false);
   // UX-1: /messages?new=1&subject=... opens the new-message form with the subject filled in
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const [composingState, setComposing] = useState(false);
   const prefill = params.get('subject') ?? '';
   const wantNew = params.get('new') === '1';
@@ -1261,7 +1261,7 @@ export function Messages() {
           {threadId ? <ThreadView key={threadId} id={threadId} features={features.data} /> : <p className="p-10 text-center text-mute" data-testid="thread-none">{t('messages.pick')}</p>}
         </div>
       </div>
-      {composing && <NewMessageDialog onClose={() => setComposing(false)} />}
+      {composing && <NewMessageDialog subject={prefill} onClose={() => setComposing(false)} />}
       {channeling && <NewChannelDialog onClose={() => setChanneling(false)} />}
     </div>
   );

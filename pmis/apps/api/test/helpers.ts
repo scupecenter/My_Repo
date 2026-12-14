@@ -65,7 +65,8 @@ export async function superDb(solo = false): Promise<PgClient> {
 
 /**
  * The notification suites switch shared settings rows (notifications.personal allow_personal/dedupe,
- * notifications.alert_dedupe, notifications.quiet_summary, notifications.escalation) that every parallel
+ * notifications.alert_dedupe, notifications.quiet_summary, notifications.escalation, notifications.policy
+ * switch/hourly cap) that every parallel
  * suite on the one test database reads: a personal PUT meets 403 while allow_personal is off, and the
  * alert-dedupe BEFORE INSERT gate can suppress another suite's notification insert while grouping is on.
  * Those suites serialise on this one advisory lock for their whole file instead of retrying through each
