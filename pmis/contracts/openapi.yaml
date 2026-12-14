@@ -38972,55 +38972,6 @@ components:
       required: true
       description: Custom field definition.
       schema: {type: string, format: uuid}
-    NotificationIntelligenceInput:
-      allOf:
-        - $ref: '#/components/schemas/WithReason'
-        - type: object
-          required: [enabled, fatigue_cap_per_day, collapse_window_minutes, urgent_score_floor, kind_weights]
-          properties:
-            enabled: { type: boolean, description: 'Notification intelligence on or off (off by default).' }
-            fatigue_cap_per_day: { type: integer, minimum: 1, maximum: 10000 }
-            collapse_window_minutes: { type: integer, minimum: 1, maximum: 10080 }
-            urgent_score_floor: { type: integer, minimum: 0, maximum: 100 }
-            kind_weights: { type: object, additionalProperties: { type: integer, minimum: 0, maximum: 100 }, description: 'Per-kind priority weight; other kinds use the base weight.' }
-    NotificationIntelligenceItem:
-      type: object
-      required: [id, kind, title, created_at, priority_score, urgent, explain, collapsed_count]
-      properties:
-        id: { type: string, format: uuid }
-        kind: { type: string }
-        title: { type: string }
-        link: { type: [string, 'null'] }
-        created_at: { type: string, format: date-time }
-        read_at: { type: [string, 'null'], format: date-time }
-        priority_score: { type: integer, minimum: 0, maximum: 100 }
-        urgent: { type: boolean }
-        explain: { type: array, items: { type: string }, description: 'Why this score, in named parts.' }
-        collapsed_count: { type: integer, minimum: 0, description: 'Exact repeats collapsed into this row.' }
-    NotificationIntelligenceState:
-      type: object
-      description: '0.15.11730. Setting `notifications.intelligence` (migration 11730) with the scored inbox while enabled.'
-      required: [enabled, fatigue_cap_per_day, collapse_window_minutes, urgent_score_floor, kind_weights, version, can_edit, items]
-      properties:
-        enabled: { type: boolean }
-        fatigue_cap_per_day: { type: integer, minimum: 1, maximum: 10000 }
-        collapse_window_minutes: { type: integer, minimum: 1, maximum: 10080 }
-        urgent_score_floor: { type: integer, minimum: 0, maximum: 100 }
-        kind_weights: { type: object, additionalProperties: { type: integer, minimum: 0, maximum: 100 } }
-        updated_at: { type: [string, 'null'], format: date-time }
-        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
-        version: { type: integer, description: The ETag value. }
-        can_edit: { type: boolean }
-        items: { type: array, items: { $ref: '#/components/schemas/NotificationIntelligenceItem' } }
-        fatigue:
-          oneOf:
-            - type: object
-              required: [unread_today, cap, over_cap]
-              properties:
-                unread_today: { type: integer }
-                cap: { type: integer }
-                over_cap: { type: boolean }
-            - { type: 'null' }
     NotificationId:
       name: notification_id
       in: path
@@ -39980,6 +39931,55 @@ components:
         decide_note: {type: [string, 'null']}
         applied_at: {type: [string, 'null'], format: date-time}
         version: {type: integer}
+    NotificationIntelligenceInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, fatigue_cap_per_day, collapse_window_minutes, urgent_score_floor, kind_weights]
+          properties:
+            enabled: { type: boolean, description: 'Notification intelligence on or off (off by default).' }
+            fatigue_cap_per_day: { type: integer, minimum: 1, maximum: 10000 }
+            collapse_window_minutes: { type: integer, minimum: 1, maximum: 10080 }
+            urgent_score_floor: { type: integer, minimum: 0, maximum: 100 }
+            kind_weights: { type: object, additionalProperties: { type: integer, minimum: 0, maximum: 100 }, description: 'Per-kind priority weight; other kinds use the base weight.' }
+    NotificationIntelligenceItem:
+      type: object
+      required: [id, kind, title, created_at, priority_score, urgent, explain, collapsed_count]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        title: { type: string }
+        link: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        read_at: { type: [string, 'null'], format: date-time }
+        priority_score: { type: integer, minimum: 0, maximum: 100 }
+        urgent: { type: boolean }
+        explain: { type: array, items: { type: string }, description: 'Why this score, in named parts.' }
+        collapsed_count: { type: integer, minimum: 0, description: 'Exact repeats collapsed into this row.' }
+    NotificationIntelligenceState:
+      type: object
+      description: '0.15.11730. Setting `notifications.intelligence` (migration 11730) with the scored inbox while enabled.'
+      required: [enabled, fatigue_cap_per_day, collapse_window_minutes, urgent_score_floor, kind_weights, version, can_edit, items]
+      properties:
+        enabled: { type: boolean }
+        fatigue_cap_per_day: { type: integer, minimum: 1, maximum: 10000 }
+        collapse_window_minutes: { type: integer, minimum: 1, maximum: 10080 }
+        urgent_score_floor: { type: integer, minimum: 0, maximum: 100 }
+        kind_weights: { type: object, additionalProperties: { type: integer, minimum: 0, maximum: 100 } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/NotificationIntelligenceItem' } }
+        fatigue:
+          oneOf:
+            - type: object
+              required: [unread_today, cap, over_cap]
+              properties:
+                unread_today: { type: integer }
+                cap: { type: integer }
+                over_cap: { type: boolean }
+            - { type: 'null' }
     NotificationPrefs:
       type: object
       required: [version, types, dnd, snooze_until, quiet_now, org]
