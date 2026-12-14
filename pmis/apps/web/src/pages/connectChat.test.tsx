@@ -111,7 +111,7 @@ describe('connect chat (M1)', () => {
     messagesAt(`/messages/${T1}`);
     await screen.findByTestId('msg-original');
     const file = new File(['hello'], 'visit-notes.txt', { type: 'text/plain' });
-    await u.upload(screen.getByTestId('reply-attach-input'), file);
+    await u.upload(await screen.findByTestId('reply-attach-input'), file);
     await within(screen.getByTestId('reply-extras')).findByText('visit-notes.txt');
     await u.type(screen.getByTestId('reply-body'), 'The notes from today');
     await u.click(screen.getByTestId('reply-send'));
@@ -139,7 +139,7 @@ describe('attachment limits (Settings > Messaging)', () => {
     await signIn('reviewer');
     messagesAt(`/messages/${T1}`);
     await screen.findByTestId('msg-original');
-    expect(screen.getByTestId('reply-attach-limits')).toHaveTextContent('Up to 5 files, 10 MB each.');
+    expect(await screen.findByTestId('reply-attach-limits')).toHaveTextContent('Up to 5 files, 10 MB each.');
   });
 });
 
