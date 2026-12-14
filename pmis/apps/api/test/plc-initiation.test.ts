@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INITIATION_DEFAULTS, initiationSettings, roleCatalogue,
+import { INITIATION_DEFAULTS, applyAiDraftChanges, initiationSettings, roleCatalogue,
   steeringDecision, validateAiDraft, validateInitiationPackage } from '../src/pmo-path/plc-creation22/initiation';
 
 const u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -24,11 +24,15 @@ function completePayload() {
       assignment(u(10), 'operations'), assignment(u(11), 'contractor'), assignment(u(12), 'assurance'),
       assignment(u(13), 'engineer'), assignment(u(14), 'team_member'),
       assignment(u(1), 'steering_chair'), assignment(u(5), 'steering_member'),
+      assignment(u(17), 'steering_secretary'), assignment(u(18), 'observer'),
     ],
-    steering: { required: true, chairUserId: u(1), quorumPercent: 50, members: [
-      { userId: u(1), interest: 'executive', deputyUserId: u(3), voting: true, veto: true },
-      { userId: u(5), interest: 'senior_user', deputyUserId: u(10), voting: true },
-      { userId: u(6), interest: 'senior_supplier', deputyUserId: u(11), voting: true },
+    steering: { required: true, chairUserId: u(1), secretaryUserId: u(17), quorumPercent: 50, members: [
+      { userId: u(1), interest: 'executive', deputyUserId: u(3), voting: true, veto: true,
+        delegation: { kinds: ['initiation_package', 'steering'], validTo: '2099-01-01T00:00:00.000Z' } },
+      { userId: u(5), interest: 'senior_user', deputyUserId: u(10), voting: true,
+        delegation: { kinds: ['steering'], validTo: '2099-01-01T00:00:00.000Z' } },
+      { userId: u(6), interest: 'senior_supplier', deputyUserId: u(11), voting: true,
+        delegation: { validTo: '2099-01-01T00:00:00.000Z' } },
       { userId: u(8), interest: 'finance', voting: true },
     ] },
     tolerances: { project: { costPct: 10, scheduleDays: 30, benefitShortfallPct: 10 },
@@ -67,7 +71,7 @@ describe('project initiation package and Steering Committee (INIT-01/07/08)', ()
     const members = completePayload().steering.members;
     const conflicted = members.map((m: any) => m.interest === 'finance' ? { ...m, conflictDeclared: true } : m);
     const r: any = steeringDecision({ members: conflicted, votes: [
-      { userId: u(3), onBehalfOfUserId: u(1), vote: 'approve' },
+      { userId: u(3), onBehalfOfUserId: u(1), vote: 'approve', kind: 'steering' },
       { userId: u(5), vote: 'approve' },
       { userId: u(8), vote: 'approve' },
       { userId: u(5), vote: 'approve' },
@@ -111,5 +115,37 @@ describe('project initiation package and Steering Committee (INIT-01/07/08)', ()
     expect(bad.ok).toBe(false);
     expect(bad.problems).toEqual(expect.arrayContaining([
       'change_0_forbidden_path', 'change_0_source_missing', 'change_0_confidence_missing']));
+  });
+  it('committee by policy, secretary, limited delegation, PMO/Admin never vote or approve', () => {
+    const small: any = completePayload();
+    small.identity = { ...small.identity, size: 'small', risk: 'low', type: 'delivery' };
+    small.governance.steeringRequired = false; small.steering = { members: [] };
+    expect(validateInitiationPackage(small, INITIATION_DEFAULTS).steering_required).toBe(false);
+    const noSecretary: any = completePayload();
+    delete noSecretary.steering.secretaryUserId;
+    noSecretary.assignments = noSecretary.assignments.filter((a: any) => a.roleCode !== 'steering_secretary');
+    expect(validateInitiationPackage(noSecretary, INITIATION_DEFAULTS).deficiencies.map((d) => d.code))
+      .toContain('steering_secretary_missing');
+    const unlimited: any = completePayload();
+    unlimited.steering.members[0].delegation = {};
+    expect(validateInitiationPackage(unlimited, INITIATION_DEFAULTS).deficiencies.map((d) => d.code))
+      .toContain('steering_delegation_unlimited');
+    const roles = new Map(roleCatalogue(initiationSettings({})).map((r) => [r.code, r]));
+    for (const code of ['pmo', 'admin', 'steering_secretary', 'observer', 'engineer']) {
+      expect(roles.get(code)!.actions).not.toContain('vote');
+      expect(roles.get(code)!.actions).not.toContain('approve');
+    }
+    expect(roles.get('pmo')!.scopes).toContain('portfolio');
+  });
+  it('AI Draft partial application changes only its own selected paths', () => {
+    const base = { charter: { purpose: 'a', scopeIn: ['x'] }, identity: { code: 'P1' } };
+    const next: any = applyAiDraftChanges(base, [
+      { path: 'charter.purpose', after: 'b' },
+      { path: 'identity.code', after: 'HACK' },
+      { path: 'evidence.verified', after: true },
+    ], ['charter.purpose']);
+    expect(next.charter.purpose).toBe('b');
+    expect(next.identity.code).toBe('P1');
+    expect(next.evidence).toBeUndefined();
   });
 });
