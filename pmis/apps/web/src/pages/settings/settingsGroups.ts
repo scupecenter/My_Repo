@@ -27,18 +27,19 @@ export const SETTINGS_GOALS: readonly SettingsGoal[] = [
 ];
 
 /**
- * The seven PMO settings areas the PMO group links (must-have P2-1). No PMO settings page exists
- * on main yet: each area names the PMO package that brings its page, and `to` stays undefined until
- * that page lands — the landing page then links it, and never shows a dead link. When a PMO package
- * lands its settings page, it sets `to` here to the page's route (for example `/admin/settings/pmo/type`).
+ * The seven PMO settings areas the PMO group links (must-have P2-1). An area links (`to`) once its
+ * settings page exists, and names the PMO package that brings it until then — never a dead link.
+ * Type (data/pmo-type), gates (workflow/advanced-ops, StageGatesSettings), reports (pmo/reports) and
+ * allocation (pmo/allocation) pages are on main and linked here; benefits, risks and EVM are set by
+ * the carriers that land their pages (PMO-11, PMO-05 and the EVM baseline carrier).
  */
 export interface PmoSettingsArea { key: string; brings: string; to?: string }
 export const PMO_SETTINGS_AREAS: readonly PmoSettingsArea[] = [
-  { key: 'type', brings: 'PMO-13 (PMO type)' },
-  { key: 'gates', brings: 'PMO-03 (stage gates)' },
+  { key: 'type', brings: 'PMO-13 (PMO type)', to: '/admin/settings/data/pmo-type' },
+  { key: 'gates', brings: 'PMO-03 (stage gates)', to: '/admin/settings/workflow/advanced-ops' },
   { key: 'benefits', brings: 'PMO-11 (benefits)', to: '/admin/settings/screens/pmo-benefits' },
   { key: 'risks', brings: 'PMO-05 (risks across projects)' },
   { key: 'evm', brings: 'PMO EVM thresholds (earned value)' },
-  { key: 'reports', brings: 'PMO-09 (PMO reports)' },
-  { key: 'allocation', brings: 'PMO-04 (resource allocation)' },
+  { key: 'reports', brings: 'PMO-09 (PMO reports)', to: '/admin/settings/pmo/reports' },
+  { key: 'allocation', brings: 'PMO-04 (resource allocation)', to: '/admin/settings/pmo/allocation' },
 ];
