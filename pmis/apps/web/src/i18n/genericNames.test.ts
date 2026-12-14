@@ -23,6 +23,10 @@ const ALLOW = new Set([
   'np.ch_chat',
   'np.matrix_channels_note',
   'np.matrix_chat_note',
+  // N-063 channels (4038/9651/9652): provider labels and functional how-to for the external
+  // messenger channels; the external systems keep their own names, not our product naming.
+  'outbound.whatsapp_template_note',
+  'npp.note',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }
