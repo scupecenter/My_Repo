@@ -23,3 +23,37 @@ Status: built in this PR. One read path from the AI features to the workspace re
 `apps/api/test/ai-reader.test.ts`: allow and deny per kind (a row outside the caller's regions answers 404, the same shape as a missing id), the ai-right, per-kind scope (no scope 403 on every kind; a companies-only scope opens only companies), group-membership-grants-nothing and mode-off refusals, and masked-field omission and restore.
 
 The per-kind `ai_read.<scope>` gate is checked before any row is read; a caller without the scope for a kind is refused for that kind only.
+
+## The multi-record path (lane C, contract 0.15.9587)
+Three endpoints over the same reader - the same gate (ai right, the kind's ai_read scope 9592, mode not off), the same masking, the same non-revelation:
+
+- `POST /ai/records/list` `{ kind, q?, cursor?, limit? }` lists the ids and display labels of one kind as the caller, page by page. `q` is a text filter on the display columns. The page is at most the record cap in force; the answer is `{ kind, items, total, next_cursor, max_records }` and `next_cursor` (an offset) is null at the end. The total only ever covers records the caller may see.
+- `POST /ai/records/open` `{ items: [{ kind, id }] }` reads several records at once, at most the cap. More ids than the cap is 422 naming the cap. A hidden or missing id is silently omitted from the answer, so a batch never reveals whether a hidden record exists.
+- `POST /ai/records/aggregate` `{ kind, q? }` counts the records of one kind the caller may see, optionally narrowed by the same text filter: `{ kind, total, max_records }`.
+
+### The record cap
+The most records one call may touch is `ai.reader.max_records` (migration 9587, seeded 20, a guarded settings key). No default cap exists anywhere in code: the endpoints read the cap on every call through `ai_reader_max_records()`, so a change takes effect on the next call without a deploy. A System Admin changes it through `admin_set_ai_reader(max_records, reason, If-Match version)` - audited `ai_reader_update`, same door shape as the masking list (1843). `ai_reader_state()` is the read side for the admin screen.
+
+
+## AI platform layer (AI-01, AI-02, AI-12, SYS, SEC)
+
+One deterministic core (`apps/api/src/ai/ai-platform.ts`) under Ask and the AI features; Ask is a
+surface over it, never a second engine. Settings live once in `ai.reader.platform` (migration 9587),
+every switch off by default, saved through `PUT /settings/ai/platform` (admin, reason, If-Match,
+audit `ai_platform_update`), read through `GET /settings/ai/platform` and dry-run through
+`POST /settings/ai/platform/simulate`.
+
+- Hierarchy global -> tenant -> project -> role -> user with provenance, preview and rollback snapshot.
+- Multi-level emergency stop: global, tenant, project, capability, tool, automation, user, role, provider.
+- Data classification (public/internal/sensitive/restricted), secret block, PII redaction,
+  no training on customer data by default, residency with no silent fallback region.
+- Every deterministic number carries a citation (value, metric + version, definition, source,
+  filters, as-of, record count, formula, query id, drill-down) and a visible query plan;
+  list/open/aggregate return both. Uncited numbers in a narrative are detected for blocking.
+- Semantic metric catalogue and tool registry with strict contracts; the orchestrator validates a
+  proposed plan (steps, approvals, idempotency, tool origin) before anything runs.
+- Evaluation drift (pass/citation/latency/cost) with alert or rollback, and incident response
+  (restricted leak, wrong number, unauthorized change, injection, cost runaway, provider outage).
+- SEC controls: prompt-injection guard, output sanitization, file-scan quarantine, cache
+  invalidation on settings/permission change, deletion propagation to derived stores, consumption
+  limits, supply-chain inventory, and the OWASP LLM01-10 control map in the status answer.
