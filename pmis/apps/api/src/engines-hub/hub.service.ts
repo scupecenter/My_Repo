@@ -129,7 +129,7 @@ export class HubService implements OnModuleInit, OnModuleDestroy {
   }
 
   async run(auth: AuthContext, raw: unknown) {
-    const ctx = await this.ctx(auth);
+    await this.ctx(auth);
     const b = parse(runBody, raw);
     rejectForgedScope(b.body);
     const settings = await this.store.effectiveSettings(HUB_SETTINGS_KEY, HUB_DEFAULTS,
