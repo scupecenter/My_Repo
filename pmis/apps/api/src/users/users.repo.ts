@@ -10,7 +10,10 @@ export interface PickerItem {
   employee_id: string | null;
 }
 
-export interface UserRef { id: string; display_name: string; employee_id: string | null }
+/** 8072: a presence snapshot attached to user refs in connect surfaces while the door is on (absent while it is off). */
+export interface PresenceRef { status: string; message: string | null; last_active_at?: string | null }
+
+export interface UserRef { id: string; display_name: string; employee_id: string | null; presence?: PresenceRef }
 export interface DepartmentRef { id: string; code: string; name_en: string; name_ar: string | null }
 export interface GroupRef { id: string; name: string; is_system_admins: boolean }
 
@@ -20,9 +23,9 @@ export interface UserDto extends UserRef {
   locale: string;
   theme: string;
   /** 0130: the stored personal UI design; null = the organization default. */
-  ui_brand: 'current' | 'sham' | 'executive' | 'field' | 'obsidian' | 'sahara' | null;
+  ui_brand: 'current' | 'sham' | 'executive' | 'field' | 'obsidian' | 'sahara' | 'primer' | null;
   /** 0130: the design the user sees (ui_effective_brand). */
-  brand: 'current' | 'sham' | 'executive' | 'field' | 'obsidian' | 'sahara';
+  brand: 'current' | 'sham' | 'executive' | 'field' | 'obsidian' | 'sahara' | 'primer';
   /** 0241: the stored personal appearance choices; {} = the organization defaults. 0197: may carry the key `sidebar` (the personal side menu). */
   ui_prefs: ProfileUiPrefs;
   /** 0241: the appearance the user sees (ui_effective_prefs: own choices, else the organization defaults). */
