@@ -1,6 +1,6 @@
--- 9944_engines_registry_guard (contract 0.15.9944): the unified-engines settings keys
+-- 9953_engines_registry_guard (contract 0.15.9944): the unified-engines settings keys
 -- declared in the central registry on a fresh install.
--- Mirror: db/sql/9944_engines_registry_guard.sql (kept byte-identical).
+-- Mirror: db/sql/9953_engines_registry_guard.sql (kept byte-identical).
 --
 -- 10962_settings_registry_engines_keys declares `engines` and `engines.import_learning`
 -- on an existing install, but in lexical migration order 10962 runs before the registry
