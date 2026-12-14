@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   useCalendarSettings, useDeleteDeliverySubscription, useDeliverySubscriptions,
@@ -45,13 +45,13 @@ export function ReportCalendarPanel() {
   const [reason, setReason] = useState('');
   const cfg = settings.data;
   const [draft, setDraft] = useState<Omit<CalendarSettings, 'version' | 'can_edit'> | null>(null);
-  useEffect(() => {
-    if (cfg && draft === null) {
-      const { version: _v, can_edit: _c, ...rest } = cfg;
-      void _v; void _c;
-      setDraft(rest);
-    }
-  }, [cfg, draft]);
+  // Seed the editable draft once the settings arrive (adjusting state during
+  // render, the React-recommended alternative to setState in an effect).
+  if (cfg && draft === null) {
+    const { version: _v, can_edit: _c, ...rest } = cfg;
+    void _v; void _c;
+    setDraft(rest);
+  }
   const move = (n: number) => {
     if (view === 'week') { setAnchor(addDays(anchor, n * 7)); return; }
     const d = new Date(`${anchor.slice(0, 8)}01T00:00:00Z`);

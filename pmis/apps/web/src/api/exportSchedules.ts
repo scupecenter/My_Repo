@@ -52,7 +52,7 @@ export interface CalendarSettings {
   version: number; can_edit: boolean;
 }
 export interface CalendarOccurrence { item_id: string; name: string; kind: string; date: string; send_time: number; weekend: boolean; conflict: boolean; holiday: boolean; missed: boolean; recipients: number; definition_version: number | null; version_mode: string }
-export interface ScheduleCalendar {
+interface ScheduleCalendar {
   from: string; to: string; total: number;
   days: { date: string; weekend: boolean; holiday: boolean; load: number; occurrences: CalendarOccurrence[] }[];
   conflicts: { date: string; send_time: number; count: number; names: string[] }[];
@@ -74,7 +74,7 @@ export const useSaveCalendarSettings = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['calendarSettings'] }); void qc.invalidateQueries({ queryKey: ['scheduleCalendar'] }); },
   });
 };
-export interface DeliverySubscription {
+interface DeliverySubscription {
   id: string; target_kind: 'report' | 'design' | 'pack'; target_key: string; name: string;
   cadence: 'daily' | 'weekly' | 'monthly'; weekday: number | null; day_of_month: number | null;
   send_time: number; format: 'csv' | 'pdf' | 'xlsx'; channel: 'in_app' | 'mail' | 'both';

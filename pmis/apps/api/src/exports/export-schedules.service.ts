@@ -331,7 +331,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
     const rows = await this.db.tx.$queryRaw<{ r: { items: Record<string, unknown>[] } }[]>(
       Prisma.sql`SELECT report_subscription_list() AS r`);
     return {
-      items: rows[0]!.r.items.map((i) => ({
+      items: rows[0]!.r.items.map((i): Record<string, unknown> => ({
         ...i,
         next_due: i.paused ? null : nextDue({
           cadence: i.cadence as CalendarItem['cadence'],
