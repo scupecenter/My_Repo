@@ -277,30 +277,6 @@ BEGIN
 END $$;
 
 -- Data reset coverage (0152 pattern, as task_checklist_items 0887): a note goes with its site, task or snag (ON DELETE CASCADE), in the sites part. The stored objects of the deleted
--- notes are moved to the quarantine directory with the others (never deleted). data_reset_plan() and data_reset_core() are accumulating functions: patch the stored text once, and raise when an anchor is gone.
-DO $$
-DECLARE def text; anchor text := '(''task_level_voters'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''voice_notes''' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the task_level_voters row was not found'; END IF;
-    EXECUTE replace(def, anchor, anchor || ' (''voice_notes'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
-  END IF;
-END $$;
-
-DO $$
-DECLARE def text; anchor text := '''team_scope_checks'', ''comment_mentions'', '; files text := 'UNION ALL SELECT storage_key FROM public.snag_photos';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
-  IF position('public.voice_notes' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found'; END IF;
-    IF position(files IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the stored-objects list was not found'; END IF;
-    def := replace(def, anchor, anchor || '''voice_notes'', ');
-    def := replace(def, files, files || chr(10) || '      UNION ALL SELECT storage_key FROM public.voice_notes');
-    EXECUTE def;
-  END IF;
-END $$;
-
 DO $$
 DECLARE f text;
 BEGIN
