@@ -316,7 +316,6 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | auth_device_pass | KEEP | New-device email code (0292): one-time passes. |
 | auth_device_bypass | KEEP | New-device email code (0292): per-user bypass flags. |
 | auth_pending | KEEP | Pending sign-ins (5 minutes, single use); identity, expires by itself. |
-| rate_limit_events | KEEP | Rate-limit windows and failed sign-in counts (migration 1380): transient request state with no site data, expires by itself and is swept by rl_sweep; written only through the rl_* definer functions. |
 | idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
 | user_sessions | KEEP | Rows stay; every open session is ended (revoked, reason `project_data_reset`). Safer: nobody keeps a page of deleted data open. |
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
@@ -363,9 +362,29 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| report_source_stats | Cached source freshness/quality metrics (migration 10321); report governance configuration, kept. |
+| report_certifications | Certified reports and their terms (migration 10321); kept. |
+| report_certification_log | Certification history (migration 10321); kept. |
+| report_lineage_snapshots | Lineage snapshot per report run (migration 10321); kept. |
+| report_definition_versions | Report definition versions and approval state (migration 11711); kept. |
+| report_definition_version_log | Definition version history (migration 11711); kept. |
+| report_source_quality_history | Source quality history for the monitor (migration 11711); kept. |
 | workflow_definitions | KEEP | Workflow versions. |
 | marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
+| integration_links, integration_connectors | KEEP | ERP linkage (9569): the links and their policies are configuration. |
+| integration_identities | KEEP | ERP linkage (9569): machine identities (hashes only, never secrets) are configuration; a reset revokes nothing. |
+| integration_value_maps | KEEP | ERP linkage (9570): value, currency and unit translations are configuration of the link. |
+| integration_conflicts | KEEP | ERP linkage (9570): the conflict ledger (pick, who, when) is audit evidence. |
+| integration_runs | KEEP | ERP linkage (9570): run history (started, finished, counters, error) is audit evidence. |
+| integration_record_refs | MIXED with its record | ERP linkage (9571): the external key of a record goes with the part of that record. |
+| integration_field_provenance | MIXED with its record | ERP linkage (9571): field provenance goes with the part of its record. |
+| integration_outbox | DELETE with imports | ERP linkage (9572): the outbox is operational queue state, emptied with the imports part. |
+| integration_deliveries | KEEP | ERP linkage (9574): delivery history (what went where, when, with which result) is audit evidence. |
+| integration_edi_templates | KEEP | ERP linkage (9578): the data-defined templates are configuration. |
+| integration_attachments | MIXED with its record | ERP linkage (9578): the attachment crossing log goes with the part of its record. |
+| integration_subscriptions | KEEP | ERP linkage (9579): event subscriptions are configuration of the link. |
+| integration_field_ownership | KEEP | ERP linkage (9780): which side owns a field (owner, warn-on-edit) is configuration of the link. |
 | field_form_submissions | KEEP | Forms filled in Field mode (1496), one row per client_id; kept in the keep list of data_reset_plan() by migration 1496. |
 | mail_accounts | KEEP | Mail accounts (2200): a reset of operational data does not touch mail. |
 | mail_account_secrets | KEEP | Mail account credentials (2200): kept with mail_accounts. |
@@ -498,8 +517,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_meta | KEEP | Team scope rules version. |
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
-| inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
-| inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
 | search_corpora | KEEP | Search corpus registry (engine package H): configuration. |
 | score_profiles | KEEP | Score profiles and bands (engine package H): configuration. |
@@ -569,9 +586,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
-| github_repos | KEEP | GitHub repositories (4263): the webhook configuration and the PR link history survive a data reset; the link history is the audit trail of what changed a task or a record. |
-| github_links | KEEP | GitHub PR links (4263): kept with github_repos. |
-| github_events | KEEP | GitHub webhook deliveries (4263): kept with github_repos. |
 
 ### Logs (KEEP, append-only)
 
@@ -599,6 +613,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | legal_holds | KEEP | The legal holds of Documents (migration 1370): who placed and who released each hold, when and why. Evidence, never deleted by a reset. While any hold is active a real reset is refused (a dry run is not). Written only by the definer doors `legal_hold_place` and `legal_hold_release`. |
 | inbound_proposals | KEEP | Inbound intake proposals log (4085, append-only). |
 | inbound_files | KEEP | Held inbound files log (4086, append-only). |
+| data_quality_snapshots | KEEP | Daily Data quality board snapshots (migration 10521): one count per check per day, append-only derived history; a reset never deletes them. |
+| data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
 
 ### MIXED
 

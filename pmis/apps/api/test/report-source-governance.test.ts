@@ -90,33 +90,33 @@ describe('source index routes (10321)', () => {
   });
 
   it('refreshes a real source and refuses an unknown one', async () => {
-    const ok = await admin.api.call('post', `${PATH}/src_sites/refresh`, { body: {} });
-    expect(ok.status).toBe(200);
-    expect(ok.body.source_key).toBe('src_sites');
+    const ok = await admin.api.call('post', `${PATH}/src_procurement/refresh`, {});
+    expect(ok.status).toBe(201);
+    expect(ok.body.source_key).toBe('src_procurement');
     expect(ok.body.count_available).toBe(true);
     expect(typeof ok.body.row_count).toBe('number');
-    const bad = await admin.api.call('post', `${PATH}/src_nope/refresh`, { body: {} });
+    const bad = await admin.api.call('post', `${PATH}/src_nope/refresh`, {});
     expect(bad.status).toBe(404);
   });
 
   it('certifies a report end to end: request -> grant -> revoke, with a log', async () => {
     const key = 'c1-14-test-report';
-    const req = await admin.api.call('post', `${PATH}/certifications/${key}/request`, { body: { note: 'please review' } });
-    expect(req.status).toBe(200);
+    const req = await admin.api.call('post', `${PATH}/certifications/${key}/request`, { note: 'please review' });
+    expect(req.status).toBe(201);
     expect(req.body.status).toBe('requested');
     const grant = await admin.api.call('post', `${PATH}/certifications/${key}/grant`, {
-      body: { note: 'approved', reason: 'C1-14 test: certified.' },
+      note: 'approved', reason: 'C1-14 test: certified.',
     });
-    expect(grant.status).toBe(200);
+    expect(grant.status).toBe(201);
     expect(grant.body.status).toBe('certified');
     expect(grant.body.certified).toBe(true);
     expect(typeof grant.body.expires_at).toBe('string');
-    const clash = await admin.api.call('post', `${PATH}/certifications/${key}/request`, { body: {} });
+    const clash = await admin.api.call('post', `${PATH}/certifications/${key}/request`, {});
     expect(clash.status).toBe(409);
     const revoke = await admin.api.call('post', `${PATH}/certifications/${key}/revoke`, {
-      body: { note: 'definition changed', reason: 'C1-14 test: revoked.' },
+      note: 'definition changed', reason: 'C1-14 test: revoked.',
     });
-    expect(revoke.status).toBe(200);
+    expect(revoke.status).toBe(201);
     expect(revoke.body.status).toBe('revoked');
     expect(revoke.body.log.map((l: { action: string }) => l.action)).toEqual(['revoked', 'certified', 'requested']);
   });
@@ -124,9 +124,9 @@ describe('source index routes (10321)', () => {
   it('stores a lineage snapshot and prunes it to the visible sources', async () => {
     const key = 'c1-14-test-report';
     const save = await admin.api.call('post', `${PATH}/lineage/${key}/snapshot`, {
-      body: { run_id: 'run-1', definition: def },
+      run_id: 'run-1', definition: def,
     });
-    expect(save.status).toBe(200);
+    expect(save.status).toBe(201);
     const full = await admin.api.call('get', `${PATH}/lineage/${key}`);
     expect(full.status).toBe(200);
     expect(full.body.snapshot).toBe(true);

@@ -241,34 +241,25 @@ END $$;
 CREATE OR REPLACE FUNCTION report_source_stats_refresh_one(p_source_key text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  reg text; cnt bigint; upd timestamptz; has_table boolean; has_updated boolean;
+  reg text; cnt bigint; upd timestamptz;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_source_key IS NULL OR p_source_key !~ '^src_[a-z][a-z0-9_]{1,60}$' THEN PERFORM public.wf_err('validation_failed'); END IF;
   reg := substring(p_source_key FROM 5);
   IF NOT EXISTS (SELECT 1 FROM register_definitions d WHERE d.register_key = reg AND d.is_active) THEN PERFORM public.wf_err('not_found'); END IF;
-  SELECT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname = 'public' AND c.relname = reg AND c.relkind = 'r') INTO has_table;
-  IF has_table THEN
-    SELECT reltuples::bigint INTO cnt FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'public' AND c.relname = reg;
-    SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = reg AND column_name = 'updated_at') INTO has_updated;
-    IF has_updated THEN
-      BEGIN
-        EXECUTE format('SELECT max(updated_at) FROM public.%I', reg) INTO upd;
-      EXCEPTION WHEN OTHERS THEN upd := NULL;
-      END;
-    END IF;
-  END IF;
+  -- A source is a register: its rows are the register records, its last
+  -- update their latest updated_at (there is no table named like the register).
+  SELECT count(*), max(updated_at) INTO cnt, upd
+    FROM public.register_records WHERE register_key = reg;
   INSERT INTO report_source_stats (source_key, register_key, row_count, last_updated_at, updated_at)
   VALUES (p_source_key, reg, cnt, upd, now())
   ON CONFLICT (source_key) DO UPDATE SET
-    row_count = coalesce(EXCLUDED.row_count, report_source_stats.row_count),
-    last_updated_at = coalesce(EXCLUDED.last_updated_at, report_source_stats.last_updated_at),
+    row_count = EXCLUDED.row_count,
+    last_updated_at = EXCLUDED.last_updated_at,
     updated_at = now();
   RETURN (SELECT jsonb_build_object('source_key', s.source_key, 'register_key', s.register_key, 'row_count', s.row_count,
     'last_updated_at', s.last_updated_at, 'quality_status', s.quality_status,
-    'count_available', has_table) FROM report_source_stats s WHERE s.source_key = p_source_key);
+    'count_available', true) FROM report_source_stats s WHERE s.source_key = p_source_key);
 END $$;
 
 -- Set a source's quality status (System Admin). A fall to critical suspends
@@ -482,9 +473,14 @@ BEGIN
   END IF;
 END $$;
 
-GRANT SELECT ON report_source_stats, report_certifications, report_certification_log, report_lineage_snapshots TO pmis_definer;
-GRANT SELECT ON report_source_stats, report_certifications, report_certification_log, report_lineage_snapshots TO pmis_app;
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON report_source_stats, report_certifications, report_certification_log, report_lineage_snapshots FROM pmis_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON report_source_stats, report_certifications, report_certification_log, report_lineage_snapshots TO pmis_definer;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON report_source_stats, report_certifications, report_certification_log, report_lineage_snapshots FROM sham_app, pmis_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON report_source_stats, report_certifications, report_certification_log, report_lineage_snapshots FROM pmis_app;
+  END IF;
+END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('report_source_governance_applied', 'workflow', NULL,
@@ -493,3 +489,38 @@ VALUES ('report_source_governance_applied', 'workflow', NULL,
           'read', 'report_source_index_state', 'write', 'admin_set_report_source_index',
           'audit', jsonb_build_array('report_source_index_update', 'report_source_quality_update', 'report_certification_request', 'report_certification_grant', 'report_certification_revoke')),
         'C1-14: source index governance (freshness, quality, certified reports, lineage) — migration 10321.');
+
+-- Central settings registry (9639): declare reports.source_index once, with its seed default,
+-- owner door and screen, so the registry completeness check stays empty.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('reports.source_index', 'reports', 'object', '{"show_row_count": true, "show_last_updated": true, "show_quality": true, "stale_days": 30, "certification_duration_days": 180, "certification_review_warning_days": 14, "certifier_role": "reports_certifier"}'::jsonb, 'admin_set_report_source_index', '/settings/data/report-library', 'Report source index governance (migration 10321): freshness, quality, certification term and certifier role.',
+   'report source governance (10321): key seeded by this migration, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["show_row_count","stale_days","certification_duration_days"]}'::jsonb, '{"control":"json","section":"data/report-library","label_en":"Report source index","label_ar":"فهرس مصادر التقارير","order":110}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/report-library","en":"Report library settings","ar":"إعدادات مكتبة التقارير"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+-- Mail kind catalogue: the two kinds this migration writes join mail_kind_catalogue() (1070 pattern).
+DO $$
+DECLARE def text; k text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  FOREACH k IN ARRAY ARRAY['report_source_critical', 'report_certification_expiring'] LOOP
+    IF position(quote_literal(k) IN def) = 0 THEN
+      IF def !~ E'\n\s*\]\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+      def := regexp_replace(def, E'(\n\s*)\]\) WITH ORDINALITY', E',\1  ' || quote_literal(k) || E'\1]) WITH ORDINALITY');
+    END IF;
+  END LOOP;
+  EXECUTE def;
+END $$;
+
+-- Data reset (0152): KEEP, patched in place next to access_requests (0361 pattern).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''report_source_stats''' IN def) = 0 THEN
+    IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the access_requests anchor was not found'; END IF;
+    def := replace(def, '''access_requests''',
+      '''access_requests'', ''report_source_stats'', ''report_certifications'', ''report_certification_log'', ''report_lineage_snapshots''');
+    EXECUTE def;
+  END IF;
+END $$;

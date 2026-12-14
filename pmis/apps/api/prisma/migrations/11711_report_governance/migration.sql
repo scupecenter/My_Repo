@@ -149,11 +149,8 @@ CREATE INDEX IF NOT EXISTS report_source_quality_history_key ON report_source_qu
 COMMENT ON TABLE report_source_quality_history IS 'Source quality history (11711): every measured status, for trend, flapping and stale-measurement monitoring. Door table.';
 
 ALTER TABLE report_definition_versions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE report_definition_versions FORCE ROW LEVEL SECURITY;
 ALTER TABLE report_definition_version_log ENABLE ROW LEVEL SECURITY;
-ALTER TABLE report_definition_version_log FORCE ROW LEVEL SECURITY;
 ALTER TABLE report_source_quality_history ENABLE ROW LEVEL SECURITY;
-ALTER TABLE report_source_quality_history FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_definition_versions' AND policyname = 'report_definition_versions_door') THEN
     CREATE POLICY report_definition_versions_door ON report_definition_versions FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
@@ -434,7 +431,7 @@ ALTER TABLE public.report_source_quality_history OWNER TO pmis_definer;
 REVOKE ALL ON public.report_definition_versions FROM PUBLIC;
 REVOKE ALL ON public.report_definition_version_log FROM PUBLIC;
 REVOKE ALL ON public.report_source_quality_history FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON public.report_definition_versions TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.report_definition_versions TO pmis_definer;
 GRANT SELECT, INSERT ON public.report_definition_version_log TO pmis_definer;
 GRANT SELECT, INSERT, DELETE ON public.report_source_quality_history TO pmis_definer;
 GRANT SELECT, UPDATE ON public.report_definition_versions TO pmis_reset_owner;
@@ -468,3 +465,11 @@ BEGIN
     REVOKE ALL ON FUNCTION reports_governance_cfg() FROM pmis_app;
   END IF;
 END $$;
+
+-- Central settings registry (9639): declare reports.governance once, with its seed default,
+-- owner door and screen, so the registry completeness check stays empty.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('reports.governance', 'reports', 'object', '{"versioning_enabled":true,"approval_required":false,"separation_of_duties":false,"require_approved_for_certification":false,"max_versions_per_report":50,"quality_monitor_enabled":true,"quality_history_days":365,"quality_flap_changes":3,"quality_stale_warning_days":30}'::jsonb, 'admin_set_reports_governance', '/settings/data/report-library', 'Report governance (migration 11711): definition versioning, approval workflow, certification gate and quality monitor.',
+   'report governance (11711): key seeded by this migration, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["versioning_enabled","approval_required","quality_monitor_enabled"]}'::jsonb, '{"control":"json","section":"data/report-library","label_en":"Report governance","label_ar":"حوكمة التقارير","order":111}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/report-library","en":"Report library settings","ar":"إعدادات مكتبة التقارير"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;

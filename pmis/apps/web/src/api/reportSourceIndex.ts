@@ -134,7 +134,7 @@ export const useReportVersions = (reportKey: string, enabled = true) => useQuery
   queryFn: () => api.get<{ report_key: string; approved_version: number | null; published_version: number | null; certified_version: number | null; certification_stale: boolean; items: ReportVersion[]; log: { action: string; created_at: string; note: string | null }[] }>(
     `/reports/source-index/versions/${reportKey}`),
 });
-const versionMutation = (reportKey: string, fn: (body: never) => Promise<ReportVersion>) => {
+const versionMutation = <T,>(reportKey: string, fn: (body: T) => Promise<ReportVersion>) => {
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-versions', reportKey] }) });
 };
