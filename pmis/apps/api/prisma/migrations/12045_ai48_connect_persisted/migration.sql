@@ -331,7 +331,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.ai48_trigger_tick() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE r record; escalated int := 0; dispatched jsonb;
+DECLARE r public.ai48_records; escalated int := 0; dispatched jsonb;
 BEGIN
   IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
     RAISE EXCEPTION 'ai48: actor or signed job required' USING ERRCODE = 'insufficient_privilege'; END IF;
