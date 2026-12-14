@@ -28,16 +28,17 @@ CREATE TABLE public.ai_semantic_chunks (
   source_id text NOT NULL,
   chunk_seq integer NOT NULL CHECK (chunk_seq >= 0),
   content text NOT NULL CHECK (char_length(content) <= 4000),
-  embedding vector(3072) NOT NULL,
+  embedding vector NOT NULL,
   region_id uuid NULL,
   source_updated_at timestamptz NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (source_kind, source_id, chunk_seq)
 );
 CREATE INDEX ai_semantic_chunks_source ON public.ai_semantic_chunks (source_kind, source_id);
--- The embedding column is sized at the maximum configurable dim; the doors enforce vector_dims(embedding) = the
--- configured dim on write, so one column serves every ai.semantic.embedding_dim without a rebuild.
-CREATE INDEX ai_semantic_chunks_hnsw ON public.ai_semantic_chunks USING hnsw (embedding vector_cosine_ops);
+-- The embedding column carries no typmod: the doors enforce vector_dims(embedding) = the configured dim
+-- (384..3072) on write, so one column serves every ai.semantic.embedding_dim without a rebuild. No hnsw
+-- index: pgvector caps hnsw at 2000 dimensions for vector, above the configurable maximum, so ranking is an
+-- exact cosine scan over the enabled kinds (the index only ranks; every hit is re-read as the caller).
 
 CREATE TABLE public.ai_semantic_state (
   source_kind text PRIMARY KEY CHECK (source_kind IN ('document', 'message', 'mail', 'calendar', 'dashboard')),
