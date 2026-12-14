@@ -207,6 +207,8 @@ import { PlcFoundation28Controller } from './pmo-path/plc-foundation28/foundatio
 import { PlcFoundation28Service } from './pmo-path/plc-foundation28/foundation28.service';
 import { PlcSurfaces15Controller } from './pmo-path/plc-surfaces15/surfaces15.controller';
 import { PlcSurfaces15Service } from './pmo-path/plc-surfaces15/surfaces15.service';
+import { PlcCreation22Controller } from './pmo-path/plc-creation22/creation22.controller';
+import { PlcCreation22Service } from './pmo-path/plc-creation22/creation22.service';
 import { PmoGovernanceController } from './pmo-governance/pmo-governance.controller';
 import { PmoGovernanceService } from './pmo-governance/pmo-governance.service';
 import { ScopedSettingsController } from './settings/scoped-settings.controller';
@@ -541,7 +543,7 @@ GuestAccessController,
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
-      PmoPathController, PmoPathSettingsController, PlcSurfaces15Controller, PlcFoundation28Controller, // PMO bundle J-2 (own line)
+      PmoPathController, PmoPathSettingsController, PlcSurfaces15Controller, PlcCreation22Controller, PlcFoundation28Controller, // PMO bundle J-2 (own line)
       PmoGovernanceController, // 0.15.11720 PMO governance wiring (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
@@ -649,7 +651,7 @@ GuestAccessService,
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
-      PmoPathService, PlcSurfaces15Service, PlcFoundation28Service, // PMO bundle J-2 (own line)
+      PmoPathService, PlcSurfaces15Service, PlcCreation22Service, PlcFoundation28Service, // PMO bundle J-2 (own line)
       PmoGovernanceService, // 0.15.11720 PMO governance wiring (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
       SettingsEngineService, // 0.15.9640 (own line)
