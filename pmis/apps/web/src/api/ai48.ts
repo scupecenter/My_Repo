@@ -17,7 +17,7 @@ export interface Ai48SurfaceData {
 }
 
 export function ai48Client(group: string) {
-  const base = `/ai/design48/${group}`;
+  const base = group === 'qal22' ? '/ai/qal' : `/ai/design48/${group}`;
   const key = ['ai48', group];
   return {
     useSurface: () => useQuery({ queryKey: [...key, 'surface'], queryFn: () => api.get<Ai48SurfaceData>(`${base}/surface`) }),
