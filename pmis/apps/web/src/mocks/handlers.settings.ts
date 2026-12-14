@@ -4033,6 +4033,26 @@ export const settingsHandlers = [
         const rng: Record<string, [number, number]> = { expiry_warn_days: [1, 365], renewal_warn_days: [1, 365], critical_days: [0, 90], amendment_approval_levels: [1, 3] };
         for (const [key, [lo, hi]] of Object.entries(rng)) if (o[key] !== undefined && (!Number.isInteger(o[key]) || (o[key] as number) < lo || (o[key] as number) > hi)) errs.push({ path: `${path}/${key}`, code: 'out_of_range' });
         if (o.default_currency !== undefined && (typeof o.default_currency !== 'string' || !/^[A-Z]{3}$/.test(o.default_currency))) errs.push({ path: `${path}/default_currency`, code: 'invalid' });
+      } else if (name === 'quality_capa') {
+        // 0.15.11990: quality failure -> NCR -> CAPA settings (ui.features section quality_capa, seed in uiFeatures.ts).
+        const keys = ['enabled', 'ncr_severities', 'sla_days', 'critical_blocks_acceptance', 'independent_reviewer', 'effectiveness_days', 'recheck_required', 'overdue_escalation_days', 'recurrence_escalation_count', 'ai_draft_enabled', 'initiation'];
+        for (const key of Object.keys(o)) if (!keys.includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
+        for (const key of ['enabled', 'critical_blocks_acceptance', 'independent_reviewer', 'recheck_required', 'ai_draft_enabled']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
+        if (o.ncr_severities !== undefined && (!Array.isArray(o.ncr_severities) || o.ncr_severities.some((x) => typeof x !== 'string' || !x.trim()))) errs.push({ path: `${path}/ncr_severities`, code: 'invalid' });
+        const sla = o.sla_days as Record<string, unknown> | undefined;
+        if (sla !== undefined && (typeof sla !== 'object' || sla === null || Array.isArray(sla) || Object.values(sla).some((v) => !Number.isInteger(v) || (v as number) < 0 || (v as number) > 3650))) errs.push({ path: `${path}/sla_days`, code: 'invalid' });
+        const rng: Record<string, [number, number]> = { effectiveness_days: [0, 3650], overdue_escalation_days: [0, 3650], recurrence_escalation_count: [1, 100] };
+        for (const [key, [lo, hi]] of Object.entries(rng)) if (o[key] !== undefined && (!Number.isInteger(o[key]) || (o[key] as number) < lo || (o[key] as number) > hi)) errs.push({ path: `${path}/${key}`, code: 'out_of_range' });
+        const ini = o.initiation as Record<string, unknown> | undefined;
+        if (ini !== undefined) {
+          if (typeof ini !== 'object' || ini === null || Array.isArray(ini)) errs.push({ path: `${path}/initiation`, code: 'invalid' });
+          else {
+            const ikeys = ['enabled', 'plan_required', 'min_acceptance_criteria', 'min_qc_checkpoints', 'require_measurable_criteria', 'require_independent_effectiveness_reviewer', 'ai_draft_enabled', 'notify_on_blocked'];
+            for (const key of Object.keys(ini)) if (!ikeys.includes(key)) errs.push({ path: `${path}/initiation/${key}`, code: 'unknown_key' });
+            for (const key of ['enabled', 'plan_required', 'require_measurable_criteria', 'require_independent_effectiveness_reviewer', 'ai_draft_enabled', 'notify_on_blocked']) if (ini[key] !== undefined && typeof ini[key] !== 'boolean') errs.push({ path: `${path}/initiation/${key}`, code: 'invalid' });
+            for (const key of ['min_acceptance_criteria', 'min_qc_checkpoints']) if (ini[key] !== undefined && (!Number.isInteger(ini[key]) || (ini[key] as number) < 0 || (ini[key] as number) > 100)) errs.push({ path: `${path}/initiation/${key}`, code: 'out_of_range' });
+          }
+        }
       } else errs.push({ path, code: 'unknown_key' });
     }
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });

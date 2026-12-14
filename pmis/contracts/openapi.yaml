@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.12222
+  version: 0.15.12223
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - PMI/PRINCE2 report Ask context (2026-12-14, topic 9, no migration): `POST /ask/pmi-report-context` builds a sourced, proposal-only context over an exception/checkpoint/highlight report assembled in the Report Center — dedupe key, lineage and decision/tolerance/stage references carried, mismatched decision or unsourced claim refused, gated by the one Ask switch and dashboard view scope, same context on wide/mobile/connect/field. Ask never issues, approves or re-sends the report. Additive, no new permission key.
@@ -12,6 +12,7 @@ info:
     - 0.15.9588 (2026-12-09): the free-form ask feature (BUILD-AI-01 lane D; migration 9588, mirror `db/sql/9588_ai_ask_feature.sql`; specs `docs/spec/ai-record-reader.md` and `docs/spec/ai-answer-citations.md`). The `ask` feature switch joins `ai.config` (default off like every feature) and `ai_calls` may name it; the question itself runs through the one Ask panel and `POST /ask` (anchored records, visible context, history, Connect threads) consuming the AI record reader through the one AiInterface — the "Ask about this record" button on every record page opens that panel with the record as its context. Every record is read as the caller through the reader (row security, masked fields omitted, hidden records never revealed), at most the record cap (`ai.reader.max_records`), and citations name only records actually read. The migration only widens the feature lists of 1661 (ai_cfg default, admin_set_ai_config, ai_call_begin, the ai_calls check) to include `ask`; no table, grant or permission change.
     - 0.15.9587 (2026-12-09): the AI multi-record path (BUILD-AI-01 lane C; migration 9587, mirror `db/sql/9587_ai_reader_settings.sql`; spec `docs/spec/ai-record-reader.md`). New `POST /ai/records/list`, `POST /ai/records/open` and `POST /ai/records/aggregate` over the same reader as `GET /ai/records/{kind}/{id}` (caller row security, masked fields omitted, hidden records never revealed). One call touches at most the record cap kept in Settings (`ai.reader.max_records`, seeded 20); there is no default cap in code, the cap is read on every call, and a System Admin changes it through `admin_set_ai_reader` (reason, If-Match, audit `ai_reader_update`) without a deploy. Over-cap `open` answers 422 naming the cap; `list` is paginated (offset cursor) with the page at most the cap. Additive; no table or permission change. AI platform layer (AI-01/AI-02/AI-12/SYS/SEC, same migration): ai.reader.platform settings (hierarchy, multi-level emergency stop, classification/no-training/residency, citations, orchestrator/tool registry/semantic layer, drift/incidents, SEC controls; all off by default) behind GET/PUT /settings/ai/platform and POST /settings/ai/platform/simulate; list/open/aggregate also return citation and query_plan for every number.
     - 0.15.9949 (2026-12-14): offline conflict inbox completion (migration 9949, mirror `db/sql/9949_offline_conflict_inbox.sql`). Additive, off by default: `UiFieldPwa` gains optional `conflict_enabled`, `conflict_auto_merge`, `conflict_manual_fields`, `conflict_attachment_fields`, `conflict_keep_both`, `conflict_notify_owner`, `conflict_max_retries`, `conflict_backoff_base_seconds`, `conflict_backoff_cap_seconds` (Settings > Screens > Field mode). While `conflict_enabled` is off the Field queue offers no conflict resolution and nothing is overwritten; while on, per-field keep-mine/keep-server/merge rebases onto the current server version with the resolution audit and owner-notify flag in the queued edit. No new path, permission, role or grant.
+    - 0.15.11990 (2026-12-14, migration 11990, mirror `db/sql/11990_quality_ncr_capa.sql`): quality failure, NCR and CAPA effectiveness wired into the existing Quality register (record types qc/itp/snag/ncr; no parallel register or engine, PLC-022/078/132). Re-inspection of a failed approved QC/ITP record (`POST /registers/quality/records/{record_id}/reinspect`, 201, one open follow-up per failure event, 409 while pending or after a passed re-inspection) and bulk submit/approve/return through the per-record doors. New `POST /registers/quality/records/{record_id}/ncr` (201): the ONE non-conformance of a failed inspection (`<code>-NCR`, `linked_record` = failed code, `failure_event_key` idempotency key, severity/SLA due date/contractor carried; a repeat call answers the existing NCR). Root cause, corrective/preventive action, owner, evidence and effectiveness live on the NCR record (new Quality fields). New `POST /registers/quality/records/{record_id}/capa-close`: closure needs named evidence, a passed approved retest, an effectiveness check whose due date arrived and a reviewer independent of owner and raiser; a notification or an Ask answer never closes an NCR. A critical open NCR blocks acceptance/readiness approval for its site (409). Settings `ui.features.quality_capa` (`UiQualityCapa`: enabled, ncr_severities, sla_days, critical_blocks_acceptance, independent_reviewer, effectiveness_days, recheck_required). `RegisterRecord.allowed_actions` gains `reinspect`, `raise_ncr`, `close_capa`. Register transitions keep notifying holders; the same records read in reports, AI record reading and mobile through the register doors.
     - 0.15.9942 (2026-12-14): the Data quality trends settings key registered in the central registry (migration 9942, mirror `db/sql/9942_data_quality_trends_registry.sql`). Additive, no new path. `data_quality.trends` (seeded by migration 10521, which replays before 9639 creates `settings_registry`, so the declaration lives here after 9640) is declared once with its exact seed default (freshness off, 30 days, thresholds empty, warn at 80%, weekly summary, notify off, 365-day snapshot retention), global scope, owner door `admin_set_data_quality_trends`, its Data quality screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty. No default changes; admin-set values are untouched. No permission, role or grant change.
     - 0.15.10948 (2026-12-13): Site ESG and asset lifecycle (migration 10948, mirror `db/sql/10948_site_esg_asset_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`site.esg_asset`): site ESG assessments with CO2e and score, and asset lifecycle with warranty and maintenance due flags. New paths `GET`/`PUT /site-esg-asset/settings` (the pack settings; save needs `contract_lifecycle` edit plus `admin.settings` edit in SQL, a reason, and is audited), `GET /site-esg-asset` (settings plus assessments and assets; 404 `not_found` while the pack is off), `GET /site-esg-asset/esg` (the ESG picture, optional `period`), `GET /site-esg-asset/assets` (the warranty/maintenance picture) and `POST /site-esg-asset/{kind}` (kind `site_esg_assessment` or `asset_lifecycle`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships through its site; an unresolvable site reference is visible only to a System Admin. Settings are edited in Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle, and the records are shown and added on the contract lifecycle page.
     - 0.15.9927 (2026-12-12): Construction pack (migration 9927, mirror `db/sql/9927_construction_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`construction.pack`): delay recovery, claims, extension-of-time notices with deadlines, HSE safety with LTIFR, and final account with handover checklist. New paths `GET`/`PUT /construction/settings` (the pack settings; save needs `admin.settings` edit, a reason, and is audited), `GET /construction` (settings plus delay recovery, claims, EOT notices, HSE events and final accounts; 404 `not_found` while the pack is off), `GET /construction/deadlines` (overdue notices, responses, recovery and HSE actions, final accounts due, LTIFR against target) and `POST /construction/{kind}` (kind `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Settings are edited in Settings > Screens > Contract lifecycle > Construction pack. Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin.
@@ -32021,6 +32022,180 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/quality/records/{record_id}/reinspect:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: reinspectQualityRecord
+      summary: Re-inspect a failed Quality inspection (0.15.11990)
+      description: |
+        Creates a new Quality record for an approved QC or ITP record whose result is Fail or Rejected: same type, site and party; stage, activity, point type,
+        description, severity and team copied; result Pending; `linked_record` = the failed record code; code `<old>-R<n>`; `failure_event_key` names the event.
+        The normal create door applies (rights, region, field rules, L1/L2 route, notifications). 409 while an earlier re-inspection is Pending or after one passed; 422 otherwise.
+      responses:
+        '201': {description: 'The new record, in entry.', headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterRecord'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/records/{record_id}/ncr:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: raiseQualityNcr
+      summary: Raise the one non-conformance of a failed inspection (0.15.11990)
+      description: |
+        Creates the Quality `ncr` record of a failed approved QC/ITP inspection when its severity opens an NCR under `ui.features.quality_capa`:
+        code `<code>-NCR`, `linked_record` and `failure_event_key` name the failure event, severity, description, stage, activity, contractor and the SLA due date are carried.
+        Idempotent: a repeat call answers the existing NCR of the same failure event instead of duplicating it. 422 when the record is not a failed approved
+        inspection or its severity does not open an NCR.
+      responses:
+        '201': {description: The non-conformance record (new or the existing one of this failure event)., headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterRecord'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/records/{record_id}/capa-close:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: closeQualityCapa
+      summary: Verify and close the corrective action of an NCR (0.15.11990)
+      description: |
+        The caller is the reviewer. Closure needs named evidence on the NCR record, a passed approved re-inspection of the failed record, an effectiveness
+        check whose due date has arrived, and a reviewer independent of the action owner and the raiser (settings may relax independence/recheck).
+        Sets `ncr_status` Verified with the closure date. A notification or an Ask answer never closes an NCR. 409 when already closed; 422 naming each missing piece.
+      responses:
+        '200': {description: The closed non-conformance record., headers: {ETag: {$ref: '#/components/headers/ETag'}}, content: {application/json: {schema: {$ref: '#/components/schemas/RegisterRecord'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/initiation-assessment:
+    post:
+      tags: [registers]
+      operationId: assessInitiationQuality
+      summary: Initiation Quality/Acceptance assessment (INIT-05/PMI-02)
+      description: 'Preview only under the caller quality view scope: measurable criteria, QC checkpoints, NCR/CAPA path, role holders 318-320, acceptance gate, PMO dashboard row and triggers.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/ncr-report:
+    get:
+      tags: [registers]
+      operationId: qualityNcrReport
+      summary: NCR open/overdue/repeat report (PMI-02)
+      description: 'Region-scoped report with overdue and recurrence escalation per quality_capa settings.'
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/initiation-ai-draft:
+    post:
+      tags: [registers]
+      operationId: draftInitiationQualityAi
+      summary: Governed initiation quality AI draft (INIT-AI)
+      description: 'Draft only under the caller own permission and scope, enabled by quality_capa ai_draft_enabled. AI never closes an NCR, accepts, approves, submits or sends.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/initiation-ai-drafts:
+    post:
+      tags: [registers]
+      operationId: createInitiationQualityDraft
+      summary: Save a governed initiation quality AI draft (INIT-AI, 12223)
+      description: 'Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The saved draft with its lifecycle status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [registers]
+      operationId: listInitiationQualityDrafts
+      summary: List saved initiation quality AI drafts (12223)
+      parameters:
+      - {name: initiation_card_ref, in: query, required: false, schema: {type: string}}
+      - {name: status, in: query, required: false, schema: {type: string, enum: [draft, in_review, approved, rejected, undone]}}
+      responses:
+        '200': {description: 'Drafts visible to the caller (own, or review/approve scope).', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /registers/quality/initiation-ai-drafts/{id}:
+    get:
+      tags: [registers]
+      operationId: getInitiationQualityDraft
+      summary: One saved initiation quality AI draft (12223)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The draft., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /registers/quality/initiation-ai-drafts/{id}/transition:
+    post:
+      tags: [registers]
+      operationId: transitionInitiationQualityDraft
+      summary: Review, approve, reject or undo an initiation quality AI draft (12223)
+      description: 'Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [submit_review, approve, reject, undo]}
+                current_version: {type: integer, minimum: 0}
+                reason: {type: string, maxLength: 1000}
+      responses:
+        '200': {description: 'The draft after the transition, with triggers.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/quality/roles:
+    post:
+      tags: [registers]
+      operationId: initiationQualityRoles
+      summary: Project role matrix and authority verdict (318-320)
+      description: 'Senior User benefits/acceptance, Senior Supplier feasibility/resources/quality, independent Assurance and Acceptance, PMO Controlling without override.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records/{record_id}/triage:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -53866,6 +54041,7 @@ components:
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
+        quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
         pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
@@ -53901,6 +54077,7 @@ components:
         triage: { $ref: '#/components/schemas/UiTriage' }
         notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
+        quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
     UiFeaturesSetting:
@@ -55742,7 +55919,7 @@ components:
         external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
         return_count: { type: integer }
         last_return_note: { type: [string, 'null'] }
-        allowed_actions: { type: array, items: { type: string, enum: [edit, submit, review, approve, reject, void, claim, release, new_version, transfer, cancel_snag, triage] } }
+        allowed_actions: { type: array, items: { type: string, enum: [edit, submit, review, approve, reject, void, claim, release, new_version, transfer, cancel_snag, triage, reinspect, raise_ncr, close_capa] } }
         triage:
           type: object
           additionalProperties: false
@@ -66099,6 +66276,21 @@ components:
         status: { type: string }
         scan_status: { type: string }
         reason: { type: string }
+    UiQualityCapa:
+      type: object
+      description: '0.15.11990: quality failure, NCR and CAPA effectiveness settings (ui.features section quality_capa).'
+      properties:
+        enabled: { type: boolean, description: The NCR/CAPA chain switch (default true). }
+        ncr_severities: { type: array, items: { type: string }, description: 'Severities that open a non-conformance (default Critical, Major).' }
+        sla_days: { type: object, additionalProperties: { type: integer, minimum: 0, maximum: 3650 }, description: 'CAPA due-date SLA in days per severity (default Critical 7, Major 14, Minor 30).' }
+        critical_blocks_acceptance: { type: boolean, description: A critical open NCR blocks acceptance/readiness approval for its site (default true). }
+        independent_reviewer: { type: boolean, description: The CAPA closure reviewer must differ from owner and raiser (default true). }
+        effectiveness_days: { type: integer, minimum: 0, maximum: 3650, description: Effectiveness re-check delay in days (default 30). }
+        recheck_required: { type: boolean, description: Closure needs a passed approved re-inspection (default true). }
+        overdue_escalation_days: { type: integer, minimum: 0, maximum: 3650, description: CAPA overdue days before escalation (default 7). }
+        recurrence_escalation_count: { type: integer, minimum: 1, maximum: 100, description: Repeat NCR count that escalates severity/CAPA (default 3). }
+        ai_draft_enabled: { type: boolean, description: 'Governed initiation quality AI drafts (default false; draft only, AI never closes or accepts).' }
+        initiation: { type: object, additionalProperties: true, description: 'Stored initiation Quality settings (12223): enabled, plan_required, min_acceptance_criteria, min_qc_checkpoints, require_measurable_criteria, require_independent_effectiveness_reviewer, ai_draft_enabled, notify_on_blocked.' }
     TaskSourceRulesInput:
       type: object
       required: [rows, reason]
