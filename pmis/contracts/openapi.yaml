@@ -38219,7 +38219,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /pmo-business-cases:
     get:
       tags: [pmo]
@@ -38262,7 +38262,7 @@ paths:
               schema: { $ref: '#/components/schemas/PmoBusinessCase' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /pmo-business-cases/leakage-register:
     get:
       tags: [pmo]
@@ -38322,7 +38322,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /pmo-business-cases/{id}/decide:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -38354,7 +38354,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /pmo-demands:
     get:
       tags: [pmo]

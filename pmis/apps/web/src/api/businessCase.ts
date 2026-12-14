@@ -11,7 +11,7 @@ export type PmoBusinessCaseInput = S['PmoBusinessCaseInput'];
 export type PmoBusinessCaseList = S['PmoBusinessCaseList'];
 export type PmoBenefitsLeakageRegister = S['PmoBenefitsLeakageRegister'];
 
-export const BC_KEY = ['pmo-business-cases'] as const;
+const BC_KEY = ['pmo-business-cases'] as const;
 
 export const useBusinessCaseSettings = () => useQuery({
   queryKey: [...BC_KEY, 'settings'], retry: false,

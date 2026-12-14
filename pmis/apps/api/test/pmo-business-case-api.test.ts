@@ -33,8 +33,14 @@ async function admin() {
 async function settingsOf(api: Api) {
   const cur = await api.call('get', '/settings/pmo-business-case');
   expect(cur.status).toBe(200);
-  const { version, can_edit, labels, updated_at, updated_by, ...data } = cur.body;
-  return { version: version as number, data };
+  const data = { ...cur.body };
+  const version = data.version as number;
+  delete data.version;
+  delete data.can_edit;
+  delete data.labels;
+  delete data.updated_at;
+  delete data.updated_by;
+  return { version, data };
 }
 const caseBody = {
   reason: REASON, title_en: 'Fibre rollout business case', portfolio_code: 'PF-01',

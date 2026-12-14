@@ -172,7 +172,8 @@ export const pmoHandlers = [
     if (request.headers.get("If-Match") !== `"${bcSettings.version}"`) return problem(412, "precondition_failed", "Changed by someone else; reload");
     const b = (await request.json()) as Record<string, unknown>;
     if (!b.reason || String(b.reason).trim().length < 3) return problem(422, "validation_failed", "A reason is required");
-    const { reason: _reason, ...rest } = b;
+    const rest = { ...b };
+    delete rest.reason;
     bcSettings = { ...bcSettings, ...rest, version: bcSettings.version + 1 } as typeof bcSettings;
     return HttpResponse.json(bcSettings, tag(bcSettings.version));
   }),
