@@ -517,22 +517,22 @@ BEGIN
   END IF;
 END $$;
 DO $$
-DECLARE r record; def text; hit int := 0;
+DECLARE r record; def text; marker text := '''plan_freeze_rows'', ''plan_freezes'','; hit int := 0;
 BEGIN
+  -- Only the overload carrying the cascaded delete list is patched (9648/10946 style):
+  -- a legacy overload without the marker is not the delete order and must not fail
+  -- the migration. Children (raci, control accounts) before the structure nodes,
+  -- all before the sites.
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
     def := pg_get_functiondef(r.oid);
-    hit := hit + 1;
-    IF position('''pmo_wbs_raci''' IN def) = 0 THEN
-    IF position('''pmo_wbs_dependencies''' IN def) > 0 THEN
-      EXECUTE replace(def, '''pmo_wbs_dependencies''', '''pmo_wbs_raci'', ''pmo_control_accounts'', ''pmo_structure_nodes'', ''pmo_wbs_dependencies''');
-    ELSIF position('''baseline_entries''' IN def) > 0 THEN
-      EXECUTE replace(def, '''baseline_entries''', '''pmo_wbs_raci'', ''pmo_control_accounts'', ''pmo_structure_nodes'', ''baseline_entries''');
-    ELSE
-      RAISE EXCEPTION 'data_reset_core: no delete-order anchor was found';
-    END IF;
+    IF position(marker IN def) > 0 THEN
+      hit := hit + 1;
+      IF position('''pmo_wbs_raci''' IN def) = 0 THEN
+        EXECUTE replace(def, marker, '''pmo_wbs_raci'', ''pmo_control_accounts'', ''pmo_structure_nodes'', ' || marker);
+      END IF;
     END IF;
   END LOOP;
-  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: function not found'; END IF;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: the plan_freeze_rows entry was not found'; END IF;
 END $$;
 
 -- Settings registry (9639): declare pmo.wbs.structures and launch.scenario once with their seed
