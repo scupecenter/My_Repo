@@ -274,7 +274,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.construction_delay_recovery, publ
 GRANT SELECT ON public.sites, public.projects, public.project_members, public.pmo_contracts TO pmis_definer;
 GRANT SELECT, DELETE ON public.construction_delay_recovery, public.construction_claims, public.construction_eot_notices, public.construction_hse_events, public.construction_final_accounts TO pmis_reset_owner;
 DO $$ DECLARE f text; BEGIN
-  FOREACH f IN ARRAY['construction_pack_settings()', 'construction_pack_settings_state()', 'admin_set_construction_pack_settings(jsonb,text,integer)', 'construction_pack_gate()', 'construction_pack_scope_visible(text,text,text)', 'construction_pack_json()', 'construction_deadlines_json()', 'construction_pack_save(text,jsonb,text)'] LOOP
+  FOREACH f IN ARRAY ARRAY['construction_pack_settings()', 'construction_pack_settings_state()', 'admin_set_construction_pack_settings(jsonb,text,integer)', 'construction_pack_gate()', 'construction_pack_scope_visible(text,text,text)', 'construction_pack_json()', 'construction_deadlines_json()', 'construction_pack_save(text,jsonb,text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f); END LOOP;
