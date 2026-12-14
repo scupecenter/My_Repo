@@ -174,8 +174,8 @@ export interface paths {
         get?: never;
         /**
          * Enable and configure one external integration (reason, audited)
-         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira` or `release` (404 `not_found`
-         *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 500 characters; leaving it out keeps the
+         * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
+         *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
          *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
          */
         put: operations["saveExternalIntegration"];
@@ -226,6 +226,66 @@ export interface paths {
          *     1000 characters.
          */
         post: operations["pushExternalSyncLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/teams/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a notification to the team channel now (reason, audited)
+         * @description 0.15.9619. System Admin (403 `action_forbidden` otherwise). The integration must be enabled; `event_type` must be in the configured `notify_on` catalogue. `reason` 3 to 1000 characters.
+         */
+        post: operations["teamsNotify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/teams/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The team chat message log
+         * @description 0.15.9619. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listTeamsMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/teams/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound team channel webhook (public, HMAC-signed)
+         * @description 0.15.9619. Public. The channel signs the raw body with the configured security token (`Authorization: HMAC <base64>`; 401 on a bad signature or when inbound is not configured).
+         */
+        post: operations["teamsWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16832,6 +16892,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/portfolio-exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The exception-first portfolio dashboard settings (0.15.11614)
+         * @description 0.15.11614. The setting `dashboard.portfolio_exceptions`: enabled (default false), SPI and lag thresholds, decision window, max items, ordering, region/unassigned inclusion, freshness warning and performance budget. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+         */
+        get: operations["getPortfolioExceptions"];
+        /**
+         * Save the exception-first portfolio dashboard settings (reason, If-Match, audited)
+         * @description 0.15.11614. System Admin, or a delegation of `admin.settings` edit for all regions. The full document plus `reason`; ranges as on the GET. One audit row `portfolio_exceptions_update` with before and after.
+         */
+        put: operations["setPortfolioExceptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/portfolio-insight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolio insight settings (0.15.10947)
+         * @description 0.15.10947. The setting `portfolio.insight`: enabled (default false, preserved exactly), benchmark minimum sample, capability target maturity, coverage default radius, engagement overdue days, contractor-360 minimum sample and notify-admins. `version` is the ETag. Reads need `dashboard.view`.
+         */
+        get: operations["getPortfolioInsightSettings"];
+        /**
+         * Save the portfolio insight settings (reason, If-Match, audited)
+         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. The settings keys plus `reason`; unknown keys are refused. One audit row `portfolio_insight_settings_update` with before and after.
+         */
+        put: operations["setPortfolioInsightSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolio insight records in one document (0.15.10947)
+         * @description 0.15.10947. Stakeholder engagements, benchmark metrics, telecom capabilities, site coverage profiles and lesson project links, with the settings. The records carry no region and the aggregations span every region, so data reads need `dashboard.view` in all regions plus the pmo dashboard tab; a region-scoped caller is 403. While `portfolio.insight` is off (the default) the answer is 404 `not_found` from the database gate.
+         */
+        get: operations["getPortfolioInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/stakeholder-engagement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stakeholder engagement picture (0.15.10947)
+         * @description 0.15.10947. Overdue next actions, sentiment counts and influence/interest quadrants. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getStakeholderEngagement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/benchmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Internal benchmarking for one metric and period (0.15.10947)
+         * @description 0.15.10947. Own scopes only, ranked above the configured minimum sample with median, best and gaps. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when metric or period is missing.
+         */
+        get: operations["getPortfolioBenchmark"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/capability-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telecom capability map by domain (0.15.10947)
+         * @description 0.15.10947. Average maturity against target and below-target counts per domain. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getCapabilityMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/contractor-360": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contractor 360 aggregation (0.15.10947)
+         * @description 0.15.10947. Computed on read from the existing sources only, with the 0-100 score or null below the minimum sample. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getContractor360"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/coverage-layer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Coverage layer for the existing site map (0.15.10947)
+         * @description 0.15.10947. One row per coverage profile joined to the site coordinates the existing map draws. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getCoverageLayer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lessons linked to a new project (0.15.10947)
+         * @description 0.15.10947. Approved Lessons Learned with the link state for the project, optionally filtered by category. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when project is missing.
+         */
+        get: operations["getLessonsForNewProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save one portfolio insight record (reason, audited)
+         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. `kind` is one of stakeholder_engagement, benchmark_metric, telecom_capability, site_coverage_profile, lesson_project_link. The record plus `reason`; a code and an English title are required and the Arabic title is stored beside it. Each kind also requires its own fields (benchmark_metric: metric_code, scope_ref, period, value; telecom_capability: domain; site_coverage_profile: site_ref; lesson_project_link: lesson_ref, project_ref) and a status of that kind; a missing or invalid field is 422 `validation_failed` with field-level errors. Audited `portfolio_insight_<kind>_save`; admins are notified through the central notification engine when `notify_admins` is on. While off the answer is 404 `not_found`.
+         */
+        post: operations["savePortfolioInsight"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/custom-widgets": {
         parameters: {
             query?: never;
@@ -26584,6 +26852,243 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo-reports/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The metrics dictionary (0.15.9649)
+         * @description 0.15.9649. The metrics of the dictionary, each with its definition, formula, inputs and coverage inputs, with the dictionary version for If-Match. A signed-in user with the dashboard view right.
+         */
+        get: operations["getPmoMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-reports/metrics/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One metric of the dictionary (0.15.9649)
+         * @description 0.15.9649. One metric with its definition, formula, inputs and coverage inputs. Unknown key is 404.
+         */
+        get: operations["getPmoMetric"];
+        /**
+         * Save one metric (0.15.9649)
+         * @description 0.15.9649. Saves one metric of the dictionary (System Admin, reason, If-Match version, audited as pmo_metric_save). A save that changes nothing is 409.
+         */
+        put: operations["putPmoMetric"];
+        post?: never;
+        /**
+         * Delete one metric (0.15.9649)
+         * @description 0.15.9649. Deletes one metric of the dictionary (System Admin, reason, If-Match version, audited as pmo_metric_delete). A metric used by a schedule is 409.
+         */
+        delete: operations["deletePmoMetric"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-reports/metrics/{key}/value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The value of one metric (0.15.9649)
+         * @description 0.15.9649. The value of one metric for a region and an as-of date, with its formula, inputs, numerator, denominator and coverage ratio. A weighted indicator shows its formula, inputs and coverage ratio; a direct count matches its drill-down count. Unknown key is 404.
+         */
+        get: operations["getPmoReportMetricValue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-reports/metrics/{key}/drill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The drill-down of one metric (0.15.9649)
+         * @description 0.15.9649. The records behind one metric, under the same predicates as its value, so the count matches the value of a direct metric. Unknown key is 404.
+         */
+        get: operations["getPmoMetricDrill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-reports/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolio aggregation (0.15.9649)
+         * @description 0.15.9649. One row per site in scope with progress and planned percentages, and the totals (site count, measured count, coverage ratio, progress, planned, ahead). The region, the as-of date and the row security of the caller are applied before aggregation.
+         */
+        get: operations["getPmoReportPortfolio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-reports/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO reports setting (0.15.9649)
+         * @description 0.15.9649. The switch that lets schedules marked unattended run without their owner, the default window and the row cap. Every signed-in user.
+         */
+        get: operations["getPmoReportSettings"];
+        /**
+         * Save the PMO reports setting (0.15.9649)
+         * @description 0.15.9649. Saves the switch, the default window and the row cap (System Admin, reason, If-Match version, audited as pmo_reports_update). A save that changes nothing is 409.
+         */
+        put: operations["putPmoReportSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-reports/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's report schedules (0.15.9649)
+         * @description 0.15.9649. The caller's own schedules. Opening the schedules also runs the caller's due schedules in that same request.
+         */
+        get: operations["getPmoReportSchedules"];
+        /**
+         * Save a report schedule (0.15.9649)
+         * @description 0.15.9649. Saves one of the caller's own schedules (at most 20 per owner). A schedule names one report, at most 20 metrics, at most one region, an optional from/to window, and at most 20 recipients restricted to report readers.
+         */
+        put: operations["putPmoReportSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-reports/schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a report schedule (0.15.9649)
+         * @description 0.15.9649. Deletes one of the caller's own schedules. Another person's schedule is 404.
+         */
+        delete: operations["deletePmoReportSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-reports/schedules/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a report schedule now (0.15.9649)
+         * @description 0.15.9649. Runs one of the caller's own schedules now, as the owner, and records the run. A replay of the same due instant returns the run that is already there.
+         */
+        post: operations["runPmoReportSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-reports/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report runs (0.15.9649)
+         * @description 0.15.9649. The runs of the caller's own schedules, newest first; a System Admin sees all.
+         */
+        get: operations["getPmoReportRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-reports/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One report run (0.15.9649)
+         * @description 0.15.9649. One run of the caller's own schedules, with the computed snapshot. Another person's run is 404.
+         */
+        get: operations["getPmoReportRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
     "/ai/write": {
         parameters: {
             query?: never;
@@ -26978,8 +27483,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-
-}
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
@@ -34634,6 +35137,215 @@ export interface components {
             } | null;
             version: number;
             can_edit: boolean;
+        };
+        PmoMetric: {
+            key: string;
+            title_en: string;
+            title_ar: string;
+            definition_en: string;
+            definition_ar: string;
+            /** @enum {string} */
+            kind: "direct" | "weighted" | "derived";
+            formula: string;
+            inputs: components["schemas"]["PmoMetricInputRef"][];
+            /** @enum {string} */
+            source: "sites" | "dash_project_status" | "dictionary";
+            /** @enum {string} */
+            drill: "sites" | "values" | "none";
+            unit: string;
+            active: boolean;
+        };
+        PmoMetricInputRef: {
+            name: string;
+            /** @enum {string} */
+            source: "sites" | "dash_project_status" | "dictionary";
+        };
+        PmoMetricInput: {
+            title_en: string;
+            title_ar: string;
+            definition_en: string;
+            definition_ar: string;
+            /** @enum {string} */
+            kind: "direct" | "weighted" | "derived";
+            formula: string;
+            inputs: components["schemas"]["PmoMetricInputRef"][];
+            /** @enum {string} */
+            source: "sites" | "dash_project_status" | "dictionary";
+            /** @enum {string} */
+            drill: "sites" | "values" | "none";
+            unit: string;
+            active: boolean;
+            reason: string;
+        };
+        PmoDictionary: {
+            /** @description The reportable (live-computable) subset. */
+            items: components["schemas"]["PmoMetric"][];
+            /** @description Stored-value definitions from the dictionary tables (the single source when present). */
+            stored_items?: components["schemas"]["PmoMetric"][];
+            /** @enum {string} */
+            source?: "dictionary_tables" | "setting";
+            value_door?: string;
+            can_edit?: boolean;
+            version: number;
+        };
+        PmoReportMetricValue: {
+            key: string;
+            /** @enum {string} */
+            kind: "direct" | "weighted" | "derived";
+            value: number | null;
+            numerator: number | null;
+            denominator: number | null;
+            coverage_ratio: number | null;
+            formula: string;
+            inputs: components["schemas"]["PmoMetricInputRef"][];
+            unit: string;
+            /** Format: date */
+            as_of: string;
+            drill_count: number;
+            /** @enum {string} */
+            value_source?: "live_compute" | "stored";
+            /** @enum {string} */
+            status?: "available" | "unavailable";
+            unavailable_reason?: string | null;
+            /** Format: date */
+            ref_date?: string | null;
+        };
+        PmoDrill: {
+            key: string;
+            count: number;
+            rows: {
+                [key: string]: unknown;
+            }[];
+        };
+        PmoReportPortfolio: {
+            /** Format: date */
+            as_of: string;
+            region_id: number | null;
+            site_count: number;
+            measured_count: number;
+            coverage_ratio: number | null;
+            progress_pct: number | null;
+            planned_pct: number | null;
+            ahead_pct: number | null;
+            truncated?: boolean;
+            max_rows?: number;
+            sites: {
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                site_name: string;
+                site_name_ar?: string | null;
+                region_id: number;
+                project_phase?: string | null;
+                progress_pct: number | null;
+                planned_pct: number | null;
+                measured: boolean;
+            }[];
+        };
+        PmoReportSettings: {
+            enabled?: boolean;
+            odata_enabled?: boolean;
+            scheduled_enabled?: boolean;
+            notify_on_run?: boolean;
+            notify_on_failure?: boolean;
+            drill_limit?: number;
+            max_schedules_per_owner?: number;
+            run_retention_days?: number;
+            unattended: boolean;
+            default_window_days: number;
+            max_rows: number;
+            version: number;
+        };
+        PmoReportSettingsInput: {
+            enabled?: boolean;
+            odata_enabled?: boolean;
+            scheduled_enabled?: boolean;
+            notify_on_run?: boolean;
+            notify_on_failure?: boolean;
+            drill_limit?: number;
+            max_schedules_per_owner?: number;
+            run_retention_days?: number;
+            unattended: boolean;
+            default_window_days: number;
+            max_rows: number;
+            reason: string;
+        };
+        PmoReportSchedule: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            cadence: "daily" | "weekly" | "monthly";
+            weekday?: number;
+            day_of_month?: number;
+            spec: {
+                /** @enum {string} */
+                report_key?: "portfolio";
+                metrics?: string[];
+                regions?: number[];
+                /** Format: date */
+                from?: string;
+                /** Format: date */
+                to?: string;
+                /** @description Report readers only (users with the dashboard view right). */
+                recipients?: string[];
+            };
+            enabled: boolean;
+            unattended: boolean;
+            /** Format: date-time */
+            created_at: string;
+            due: boolean;
+            /** Format: date-time */
+            next_due_at: string;
+            /** Format: uuid */
+            last_run_id: string | null;
+            last_error: string | null;
+        };
+        PmoReportScheduleInput: {
+            /** Format: uuid */
+            id?: string;
+            name: string;
+            /** @enum {string} */
+            cadence: "daily" | "weekly" | "monthly";
+            weekday?: number;
+            day_of_month?: number;
+            spec?: {
+                /** @enum {string} */
+                report_key?: "portfolio";
+                metrics?: string[];
+                regions?: number[];
+                /** Format: date */
+                from?: string;
+                /** Format: date */
+                to?: string;
+                /** @description Report readers only (users with the dashboard view right). */
+                recipients?: string[];
+            };
+            enabled?: boolean;
+            unattended?: boolean;
+        };
+        PmoReportRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schedule_id: string | null;
+            /** Format: uuid */
+            owner_id: string;
+            report_key: string;
+            scope: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "running" | "succeeded" | "failed";
+            result: {
+                [key: string]: unknown;
+            } | null;
+            error: string | null;
+            idempotency_key: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
         };
         ContractorPerformanceRow: {
             /** Format: uuid */
@@ -47581,7 +48293,6 @@ export interface components {
             mine?: boolean;
             second_approved?: boolean;
         };
-
     };
     responses: {
         /** @description Malformed request. */
@@ -48018,7 +48729,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "scim" | "esign" | "erp" | "jira" | "release";
+                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams";
             };
             cookie?: never;
         };
@@ -48162,6 +48873,99 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    teamsNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    event_type: "task_created" | "task_completed" | "task_overdue" | "record_submitted" | "record_approved" | "sla_breach" | "release_published";
+                    /** @enum {string} */
+                    entity_type?: "task" | "record" | "site" | "contractor" | "invoice" | "document";
+                    local_id?: string;
+                    title: string;
+                    text?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Posted (or recorded failed). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listTeamsMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The team chat messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    teamsWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     scimListUsers: {
@@ -76785,6 +77589,407 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getPortfolioExceptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings document. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        spi_threshold: number;
+                        lag_pp_threshold: number;
+                        site_lag_pp_threshold: number;
+                        decision_window_days: number;
+                        max_items: number;
+                        /** @enum {string} */
+                        ordering: "severity" | "next_date" | "lag";
+                        include_regions: boolean;
+                        include_unassigned: boolean;
+                        freshness_warn_days: number;
+                        perf_p95_budget_ms: number;
+                        version: number;
+                        /** Format: date-time */
+                        updated_at: string | null;
+                        updated_by: {
+                            /** Format: uuid */
+                            id?: string;
+                            display_name?: string;
+                            employee_id?: string | null;
+                        } | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPortfolioExceptions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    enabled: boolean;
+                    spi_threshold: number;
+                    lag_pp_threshold: number;
+                    site_lag_pp_threshold: number;
+                    decision_window_days: number;
+                    max_items: number;
+                    /** @enum {string} */
+                    ordering: "severity" | "next_date" | "lag";
+                    include_regions: boolean;
+                    include_unassigned: boolean;
+                    freshness_warn_days: number;
+                    perf_p95_budget_ms: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPortfolioInsightSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        settings: {
+                            enabled: boolean;
+                            benchmark_min_sample: number;
+                            capability_target_maturity: number;
+                            coverage_default_radius_km: number;
+                            engagement_overdue_days: number;
+                            contractor360_min_sample: number;
+                            notify_admins: boolean;
+                        };
+                        version: number;
+                        /** Format: date-time */
+                        updated_at: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPortfolioInsightSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    enabled: boolean;
+                    benchmark_min_sample?: number;
+                    capability_target_maturity?: number;
+                    coverage_default_radius_km?: number;
+                    engagement_overdue_days?: number;
+                    contractor360_min_sample?: number;
+                    notify_admins?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPortfolioInsight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The insight document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getStakeholderEngagement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The engagement picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPortfolioBenchmark: {
+        parameters: {
+            query: {
+                metric: string;
+                period: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The benchmark ranking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCapabilityMap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The capability map. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getContractor360: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contractor 360 rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCoverageLayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The coverage layer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getLessonsForNewProject: {
+        parameters: {
+            query: {
+                project: string;
+                category?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lessons with link states. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePortfolioInsight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "stakeholder_engagement" | "benchmark_metric" | "telecom_capability" | "site_coverage_profile" | "lesson_project_link";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    code: string;
+                    title_en: string;
+                    title_ar?: string | null;
+                    /** @description benchmark_metric: required. */
+                    metric_code?: string | null;
+                    /** @enum {string} */
+                    scope_kind?: "region" | "project" | "contractor" | "site_type" | "wave";
+                    /** @description benchmark_metric: required. */
+                    scope_ref?: string | null;
+                    /** @description benchmark_metric: required. */
+                    period?: string | null;
+                    /** @description benchmark_metric: required. */
+                    value?: number | null;
+                    /**
+                     * @description telecom_capability: required.
+                     * @enum {string}
+                     */
+                    domain?: "radio_access" | "core_network" | "transmission" | "optical_fiber" | "grid_power" | "civil_works" | "site_acquisition" | "operations" | "digital";
+                    /** @description site_coverage_profile: required. */
+                    site_ref?: string | null;
+                    /** @description lesson_project_link: required. */
+                    lesson_ref?: string | null;
+                    /** @description lesson_project_link: required. */
+                    project_ref?: string | null;
+                    /** @description A status of the kind; benchmark_metric has none. */
+                    status?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved, with the record id and version. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getCustomWidgets: {
         parameters: {
             query?: never;
@@ -94129,6 +95334,417 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PmoScenarioAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dictionary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDictionary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoMetric: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The metric. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoMetric"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putPmoMetric: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoMetricInput"];
+            };
+        };
+        responses: {
+            /** @description The dictionary after the save. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDictionary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    deletePmoMetric: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dictionary after the delete. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDictionary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoReportMetricValue: {
+        parameters: {
+            query?: {
+                region_id?: number;
+                as_of?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoReportMetricValue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoMetricDrill: {
+        parameters: {
+            query?: {
+                region_id?: number;
+                as_of?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The drill-down. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDrill"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoReportPortfolio: {
+        parameters: {
+            query?: {
+                region_id?: number;
+                as_of?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portfolio. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoReportPortfolio"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoReportSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoReportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putPmoReportSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoReportSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The setting after the save. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoReportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoReportSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PmoReportSchedule"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putPmoReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoReportScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description The schedules after the save. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PmoReportSchedule"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deletePmoReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedules after the delete. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PmoReportSchedule"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runPmoReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoReportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoReportRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PmoReportRun"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoReportRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoReportRun"];
                 };
             };
             401: components["responses"]["Unauthorized"];
