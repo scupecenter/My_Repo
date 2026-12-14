@@ -50833,10 +50833,29 @@ export interface components {
                 by_cause: { cause: string; amount: number }[];
             };
             benefit_dashboard?: {
-                items: { key: string; expected: number; realised: number; deviation: number;
-                    deviation_pct: number | null; status: string }[];
-                totals: { expected: number; realised: number; deviation: number;
-                    deviation_pct: number | null; below_target: number };
+                items: {
+                    key: string;
+                    measure: string | null;
+                    unit: string | null;
+                    baseline_value: number | null;
+                    baseline_date: string | null;
+                    expected: number;
+                    target_date: string | null;
+                    realised: number;
+                    deviation: number;
+                    deviation_pct: number | null;
+                    status: "on_or_above_target" | "below_target";
+                    owner_id: string | null;
+                    source: string | null;
+                    cause: "delay" | "scope_cut" | "adoption" | "measurement" | "other" | null;
+                }[];
+                totals: {
+                    expected: number;
+                    realised: number;
+                    deviation: number;
+                    deviation_pct: number | null;
+                    below_target: number;
+                };
             };
             feasibility?: { errors: string[]; benefit_measure_errors: string[] };
             assumptions?: { key: string; text: string }[];
