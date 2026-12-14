@@ -49,13 +49,17 @@ import {
   plcReasonSchema,
   plcDeviationOpenSchema,
   plcDeviationSettleSchema,
+  plcBudgetCreateSchema,
+  plcReserveDrawdownSchema,
+  plcGovernanceLayerResolveSchema,
 } from "./pmo-baseline.schema";
 import {
-  assessPlcToleranceFromSettings,
-  type PlcToleranceSettings,
+  assessPlcBudget, assessPlcReserveDrawdown, assessPlcToleranceFromSettings,
+  type PlcBudget, type PlcToleranceSettings,
 } from "./plc-finance";
 import {
   assessPlcGovernanceFromSettings,
+  resolvePlcGovernanceLayer,
   resolvePlcResponsibility,
   type PlcGovernanceSettings,
   type PlcGovernanceVote,
@@ -893,4 +897,97 @@ export class PmoBaselineService {
     return this.call(Prisma.sql`SELECT pmo_evm_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
   }
 
+
+  // --- Budget, reserve and unified governance layers (initiation) ---
+  private plcBudgetFrom(b: {
+    project_ref: string; currency: string; base_estimate: number;
+    contingency_reserve: number; management_reserve: number;
+    funding_source: string; funding_amount: number; committed?: number;
+    actual?: number; forecast_at_completion?: number | null;
+    contingency_drawn?: number; management_drawn?: number;
+  }): PlcBudget {
+    return {
+      projectRef: b.project_ref, currency: b.currency,
+      baseEstimate: b.base_estimate, contingencyReserve: b.contingency_reserve,
+      managementReserve: b.management_reserve, fundingSource: b.funding_source,
+      fundingAmount: b.funding_amount, committed: b.committed, actual: b.actual,
+      forecastAtCompletion: b.forecast_at_completion ?? null,
+      contingencyDrawn: b.contingency_drawn, managementDrawn: b.management_drawn,
+    };
+  }
+  /** Compute-only budget verdict; tolerance and quorum stay stored. */
+  async plcBudgetAssess(raw: unknown) {
+    await this.adminRead();
+    const b = parse(plcBudgetCreateSchema, raw);
+    return { assessment: assessPlcBudget(this.plcBudgetFrom(b.budget)) };
+  }
+  async plcBudgetCreate(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(plcBudgetCreateSchema, raw);
+    const assessment = assessPlcBudget(this.plcBudgetFrom(b.budget));
+    if (assessment.errors.length) {
+      throw problems.validation(assessment.errors.map((code) => ({
+        path: "/budget", code, message: `Budget refused: ${code}.` })));
+    }
+    return this.call(Prisma.sql`SELECT plc_budget_create(${JSON.stringify({
+      ...b.budget, assessment, idempotency_key: b.idempotency_key ?? null,
+    })}::jsonb, ${b.reason}::text) AS j`);
+  }
+  async plcBudgetList() {
+    await this.adminRead();
+    return this.call(Prisma.sql`SELECT plc_budget_list() AS j`);
+  }
+  async plcBudgetGet(id: string) {
+    await this.adminRead();
+    return this.call(Prisma.sql`SELECT plc_budget_get(${id}::uuid) AS j`);
+  }
+  /** Reserve drawdown against the persisted budget: contingency inside
+   *  tolerance is managed/reported; management reserve needs a governance
+   *  decision by someone other than the requester (existing quorum). */
+  async plcReserveDrawdown(id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(plcReserveDrawdownSchema, raw);
+    const current = (await this.call(
+      Prisma.sql`SELECT plc_budget_get(${id}::uuid) AS j`,
+    )) as { budget: Record<string, unknown> };
+    const stored = current.budget;
+    const budget = this.plcBudgetFrom({
+      project_ref: String(stored.project_ref), currency: String(stored.currency),
+      base_estimate: Number(stored.base_estimate),
+      contingency_reserve: Number(stored.contingency_reserve),
+      management_reserve: Number(stored.management_reserve),
+      funding_source: String(stored.funding_source),
+      funding_amount: Number(stored.funding_amount),
+      committed: Number(stored.committed ?? 0), actual: Number(stored.actual ?? 0),
+      forecast_at_completion: stored.forecast_at_completion == null
+        ? null : Number(stored.forecast_at_completion),
+      contingency_drawn: Number(stored.contingency_drawn ?? 0),
+      management_drawn: Number(stored.management_drawn ?? 0),
+    });
+    const verdict = assessPlcReserveDrawdown({
+      budget, reserve: b.reserve, amount: b.amount, requesterId: b.requester_id,
+      withinTolerance: b.within_tolerance,
+      decision: b.decision ? { decision: b.decision.decision,
+        deciderId: b.decision.decider_id ?? null,
+        reference: b.decision.reference ?? null } : null,
+    });
+    if (!verdict.mayDraw) {
+      throw problems.validation(verdict.errors.map((code) => ({
+        path: "/amount", code, message: `Reserve drawdown refused: ${code}.` })));
+    }
+    return this.call(Prisma.sql`SELECT plc_reserve_drawdown(${id}::uuid, ${JSON.stringify({
+      reserve: b.reserve, amount: b.amount, requester_id: b.requester_id,
+      decision: b.decision ?? null, verdict,
+      idempotency_key: b.idempotency_key ?? null,
+    })}::jsonb, ${b.reason}::text) AS j`);
+  }
+  /** Unified layer resolution over the stored decision quorum. */
+  async plcGovernanceLayerResolve(raw: unknown) {
+    await this.adminRead();
+    const b = parse(plcGovernanceLayerResolveSchema, raw);
+    const state = await this.plcGovernanceState();
+    return { ...resolvePlcGovernanceLayer({
+      settings: state.settings, startLayer: b.start_layer, amount: b.amount ?? null,
+    }), settings_version: state.version };
+  }
 }

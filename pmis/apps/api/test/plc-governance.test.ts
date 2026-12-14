@@ -200,3 +200,30 @@ describe('plc governance: revocation and escalation (PLC-067/068)', () => {
     expect(r.mayApprove).toBe(false);
   });
 });
+
+import { resolvePlcGovernanceLayer } from '../src/pmo-baseline/plc-governance';
+
+describe('plc governance: unified layers over the existing quorum', () => {
+  it('floors the one stored quorum by layer and references external areas', () => {
+    const gate = resolvePlcGovernanceLayer({ settings, startLayer: 'gate', amount: 100 });
+    expect(gate).toMatchObject({ layer: 'gate', scope_type: 'gate', quorum_area_ref: 'pmo_stage_gate' });
+    expect(gate.quorum.source).toBe('pmo.plc.governance.decision');
+    expect(gate.quorum.quorum_min).toBe(Math.max(settings.decision.quorum_min, 2));
+    const portfolio = resolvePlcGovernanceLayer({ settings, startLayer: 'portfolio', amount: 100 });
+    expect(portfolio.quorum.quorum_min).toBe(Math.max(settings.decision.quorum_min, 3));
+    expect(portfolio.quorum.majority_pct).toBe(settings.decision.majority_pct);
+  });
+  it('escalates past an exceeded amount ceiling to the next layer', () => {
+    const layered = { ...settings, layers: [
+      { layer: 'project' as const, amount_ceiling: 1000, quorum_floor: 2 },
+      { layer: 'programme' as const, amount_ceiling: 10000, quorum_floor: 3 },
+      { layer: 'portfolio' as const, amount_ceiling: null, quorum_floor: 4 },
+    ] };
+    expect(resolvePlcGovernanceLayer({ settings: layered, startLayer: 'project', amount: 500 }))
+      .toMatchObject({ layer: 'project', escalated_from: [] });
+    expect(resolvePlcGovernanceLayer({ settings: layered, startLayer: 'project', amount: 5000 }))
+      .toMatchObject({ layer: 'programme', escalated_from: ['project'] });
+    expect(resolvePlcGovernanceLayer({ settings: layered, startLayer: 'project', amount: 50000 }))
+      .toMatchObject({ layer: 'portfolio', escalated_from: ['project', 'programme'] });
+  });
+});

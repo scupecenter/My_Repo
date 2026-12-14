@@ -56,6 +56,8 @@ export interface PlcGovernanceSettings {
   escalation: {
     steps: { step: "reminder" | "alternate" | "higher" | "committee"; after_hours: number; reason: string }[];
   };
+  /** Unified layers over the one decision quorum; absent = defaults. */
+  layers?: PlcGovernanceLayerRule[];
 }
 
 export const PLC_GOVERNANCE_SETTINGS_DEFAULT: PlcGovernanceSettings = {
@@ -353,5 +355,80 @@ export function assessPlcGovernanceFromSettings(input: PlcGovernanceAssessInput)
       steps,
     },
     mayApprove: verdict === "approved",
+  };
+}
+
+/** ------------------------------------------------------------------
+ * Unified governance layers over the existing quorum (initiation).
+ *
+ * Portfolio, programme, project, stage and gate are layers of ONE
+ * governance contract, not five engines: the stored decision policy
+ * above (quorum_min, majority, veto, abstention, absence) is the only
+ * quorum, and a layer only raises the quorum floor and names the scope
+ * whose responsibility row decides. The external approval-quorum areas
+ * (funding/demand/gate areas owned by the path carrier) are referenced
+ * by area name as a contract, never re-implemented here; change control
+ * stays with its carrier. A missing layer configuration falls back to
+ * the stored policy unchanged, never to an invented approver.
+ * ------------------------------------------------------------------ */
+export type PlcGovernanceLayer = "portfolio" | "programme" | "project" | "stage" | "gate";
+export interface PlcGovernanceLayerRule {
+  layer: PlcGovernanceLayer;
+  /** Amount ceiling for this layer; null means no ceiling at this layer. */
+  amount_ceiling: number | null;
+  /** Quorum floor at this layer; the effective quorum is max(policy, floor). */
+  quorum_floor: number;
+  /** External approval-quorum area referenced as a contract, if any. */
+  quorum_area_ref?: string | null;
+}
+export const PLC_GOVERNANCE_LAYERS_DEFAULT: PlcGovernanceLayerRule[] = [
+  { layer: "gate", amount_ceiling: null, quorum_floor: 2, quorum_area_ref: "pmo_stage_gate" },
+  { layer: "stage", amount_ceiling: null, quorum_floor: 2, quorum_area_ref: null },
+  { layer: "project", amount_ceiling: null, quorum_floor: 2, quorum_area_ref: null },
+  { layer: "programme", amount_ceiling: null, quorum_floor: 3, quorum_area_ref: null },
+  { layer: "portfolio", amount_ceiling: null, quorum_floor: 3, quorum_area_ref: "pmo_demand" },
+];
+const LAYER_SCOPE: Record<PlcGovernanceLayer, PlcGovernanceScopeType> = {
+  portfolio: "record_type", programme: "record_type", project: "project",
+  stage: "stage", gate: "gate",
+};
+/** Resolve the deciding layer for an amount: the lowest layer whose
+ * ceiling covers it, escalating upward past every exceeded ceiling. */
+export function resolvePlcGovernanceLayer(input: {
+  settings: PlcGovernanceSettings & { layers?: PlcGovernanceLayerRule[] };
+  startLayer: PlcGovernanceLayer;
+  amount?: number | null;
+}) {
+  const rules = input.settings.layers?.length
+    ? input.settings.layers : PLC_GOVERNANCE_LAYERS_DEFAULT;
+  const order: PlcGovernanceLayer[] = ["gate", "stage", "project", "programme", "portfolio"];
+  let idx = order.indexOf(input.startLayer);
+  const amount = input.amount ?? null;
+  const escalatedFrom: PlcGovernanceLayer[] = [];
+  while (idx < order.length - 1) {
+    const rule = rules.find((r) => r.layer === order[idx]);
+    if (rule?.amount_ceiling != null && amount != null && amount > rule.amount_ceiling) {
+      escalatedFrom.push(order[idx]!);
+      idx += 1;
+    } else break;
+  }
+  const layer = order[idx]!;
+  const rule = rules.find((r) => r.layer === layer)
+    ?? PLC_GOVERNANCE_LAYERS_DEFAULT.find((r) => r.layer === layer)!;
+  const policy = input.settings.decision;
+  return {
+    layer,
+    scope_type: LAYER_SCOPE[layer],
+    escalated_from: escalatedFrom,
+    quorum_area_ref: rule.quorum_area_ref ?? null,
+    /** The one existing quorum, floored by the layer; no second engine. */
+    quorum: {
+      quorum_min: Math.max(policy.quorum_min, rule.quorum_floor),
+      majority_pct: policy.majority_pct,
+      veto_roles: policy.veto_roles,
+      abstain_counts_toward_quorum: policy.abstain_counts_toward_quorum,
+      absence_effect: policy.absence_effect,
+      source: "pmo.plc.governance.decision",
+    },
   };
 }

@@ -505,6 +505,19 @@ export const plcGovernanceSettingsSchema = z
     revocation: z
       .object({ reassign_to: z.enum(["accountable", "alternate", "committee"]) })
       .strict(),
+    layers: z
+      .array(
+        z
+          .object({
+            layer: z.enum(["portfolio", "programme", "project", "stage", "gate"]),
+            amount_ceiling: z.number().min(0).nullable(),
+            quorum_floor: z.number().int().min(1).max(50),
+            quorum_area_ref: z.string().trim().min(1).max(100).nullable().optional(),
+          })
+          .strict(),
+      )
+      .max(10)
+      .optional(),
     escalation: z
       .object({
         steps: z
@@ -697,5 +710,57 @@ export const plcDeviationSettleSchema = z
     decider_id: plcId.nullable().optional(),
     reason: z.string().trim().min(3).max(1000),
     close: z.boolean().optional(),
+  })
+  .strict();
+
+/** Budget and reserve (initiation finance, carrier #3914): one budget
+ *  model over the existing tolerance caps and the one governance quorum. */
+const plcMoney = z.number().min(0).max(1_000_000_000_000);
+export const plcBudgetSchema = z
+  .object({
+    project_ref: plcId,
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    base_estimate: plcMoney,
+    contingency_reserve: plcMoney,
+    management_reserve: plcMoney,
+    funding_source: z.string().trim().min(3).max(200),
+    funding_amount: plcMoney,
+    committed: plcMoney.optional(),
+    actual: plcMoney.optional(),
+    forecast_at_completion: plcMoney.nullable().optional(),
+    contingency_drawn: plcMoney.optional(),
+    management_drawn: plcMoney.optional(),
+  })
+  .strict();
+export const plcBudgetCreateSchema = z
+  .object({
+    budget: plcBudgetSchema,
+    reason: z.string().trim().min(3).max(1000),
+    idempotency_key: z.string().trim().min(8).max(200).optional(),
+  })
+  .strict();
+export const plcReserveDrawdownSchema = z
+  .object({
+    reserve: z.enum(["contingency", "management"]),
+    amount: z.number().positive().max(1_000_000_000_000),
+    requester_id: plcId,
+    reason: z.string().trim().min(3).max(1000),
+    within_tolerance: z.boolean(),
+    decision: z
+      .object({
+        decision: z.enum(["approved", "rejected", "pending", "timed_out"]),
+        decider_id: plcId.nullable().optional(),
+        reference: z.string().trim().min(1).max(200).nullable().optional(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    idempotency_key: z.string().trim().min(8).max(200).optional(),
+  })
+  .strict();
+export const plcGovernanceLayerResolveSchema = z
+  .object({
+    start_layer: z.enum(["portfolio", "programme", "project", "stage", "gate"]),
+    amount: z.number().min(0).nullable().optional(),
   })
   .strict();

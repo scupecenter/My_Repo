@@ -255,6 +255,32 @@ export class PmoBaselineController {
   @HttpCode(200)
   plcDeviationSettle(@Param("id") id: string, @Body() body: unknown) { return this.svc.plcDeviationSettle(id, body); }
 
+  @Post("plc-budget/assess")
+  @HttpCode(200)
+  plcBudgetAssess(@Body() body: unknown) { return this.svc.plcBudgetAssess(body); }
+
+  @Post("plc-budget/budgets")
+  @HttpCode(201)
+  plcBudgetCreate(@Body() body: unknown) { return this.svc.plcBudgetCreate(body); }
+
+  @Get("plc-budget/budgets")
+  plcBudgetList() { return this.svc.plcBudgetList(); }
+
+  @Get("plc-budget/budgets/:id")
+  plcBudgetGet(@Param("id") id: string) { return this.svc.plcBudgetGet(id); }
+
+  @Post("plc-budget/budgets/:id/drawdown")
+  @HttpCode(200)
+  plcReserveDrawdown(@Param("id") id: string, @Body() body: unknown) {
+    return this.svc.plcReserveDrawdown(id, body);
+  }
+
+  @Post("plc-governance/layer")
+  @HttpCode(200)
+  plcGovernanceLayerResolve(@Body() body: unknown) {
+    return this.svc.plcGovernanceLayerResolve(body);
+  }
+
   @Post("evm/:kind")
   @HttpCode(200)
   saveEvm(@Param("kind") kind: string, @Body() body: unknown) { return this.svc.saveEvm(kind, body); }

@@ -642,3 +642,205 @@ DO $$ DECLARE f text; BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Budget and reserve register (initiation finance): one budget model over
+-- the existing tolerance caps and the one governance quorum. Cost
+-- baseline = base estimate + contingency; total budget adds management
+-- reserve. Drawdowns are append-only, idempotent and audited in the
+-- governance event register; a reserve is never overdrawn in the door.
+CREATE TABLE IF NOT EXISTS public.plc_budgets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_ref text NOT NULL,
+  currency text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
+  base_estimate numeric NOT NULL CHECK (base_estimate >= 0),
+  contingency_reserve numeric NOT NULL CHECK (contingency_reserve >= 0),
+  management_reserve numeric NOT NULL CHECK (management_reserve >= 0),
+  funding_source text NOT NULL,
+  funding_amount numeric NOT NULL CHECK (funding_amount >= 0),
+  committed numeric NOT NULL DEFAULT 0 CHECK (committed >= 0),
+  actual numeric NOT NULL DEFAULT 0 CHECK (actual >= 0),
+  forecast_at_completion numeric CHECK (forecast_at_completion IS NULL OR forecast_at_completion >= 0),
+  contingency_drawn numeric NOT NULL DEFAULT 0 CHECK (contingency_drawn >= 0),
+  management_drawn numeric NOT NULL DEFAULT 0 CHECK (management_drawn >= 0),
+  assessment jsonb NOT NULL DEFAULT '{}'::jsonb,
+  idempotency_key text,
+  created_by uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  version integer NOT NULL DEFAULT 1,
+  CHECK (contingency_drawn <= contingency_reserve),
+  CHECK (management_drawn <= management_reserve)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS plc_budgets_idem_idx
+  ON public.plc_budgets (created_by, idempotency_key) WHERE idempotency_key IS NOT NULL;
+CREATE TABLE IF NOT EXISTS public.plc_reserve_drawdowns (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  budget_id uuid NOT NULL REFERENCES public.plc_budgets(id) ON DELETE CASCADE,
+  reserve text NOT NULL CHECK (reserve IN ('contingency','management')),
+  amount numeric NOT NULL CHECK (amount > 0),
+  requester_id text NOT NULL,
+  decision jsonb,
+  verdict jsonb NOT NULL DEFAULT '{}'::jsonb,
+  reason text NOT NULL,
+  idempotency_key text,
+  created_by uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS plc_reserve_drawdowns_idem_idx
+  ON public.plc_reserve_drawdowns (created_by, idempotency_key) WHERE idempotency_key IS NOT NULL;
+
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['plc_budgets','plc_reserve_drawdowns'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_definer_read', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+      EXECUTE format('CREATE POLICY %I ON public.%I FOR SELECT TO pmis_definer, pmis_reset_owner USING (true)', t || '_definer_read', t);
+      EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+    ELSE
+      EXECUTE format('CREATE POLICY %I ON public.%I FOR SELECT TO pmis_definer USING (true)', t || '_definer_read', t);
+    END IF;
+    EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+    END IF;
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
+    EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);
+  END LOOP;
+END $$;
+DO $$ DECLARE def text; BEGIN
+  BEGIN def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  EXCEPTION WHEN OTHERS THEN RETURN; END;
+  IF position('''plc_budgets''' IN def) = 0 AND position('''plc_decisions''' IN def) > 0 THEN
+    def := replace(def, '''plc_decisions''',
+      '''plc_budgets'', ''plc_reserve_drawdowns'', ''plc_decisions''');
+    EXECUTE def;
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.plc_budget_json(b public.plc_budgets) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT jsonb_build_object('budget', to_jsonb(b) - 'created_by',
+    'drawdowns', coalesce((SELECT jsonb_agg(to_jsonb(d) - 'created_by' ORDER BY d.created_at)
+      FROM public.plc_reserve_drawdowns d WHERE d.budget_id = b.id), '[]'::jsonb))
+$$;
+
+CREATE OR REPLACE FUNCTION public.plc_budget_create(p_body jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.plc_gov_actor(); row_ public.plc_budgets;
+BEGIN
+  IF NOT public.plc_gov_is_admin() THEN
+    RAISE EXCEPTION 'plc budget: admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF char_length(btrim(coalesce(p_reason, ''))) < 3 THEN
+    RAISE EXCEPTION 'plc budget: reason required' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO row_ FROM public.plc_budgets
+   WHERE created_by = actor AND idempotency_key IS NOT NULL
+     AND idempotency_key = p_body ->> 'idempotency_key';
+  IF FOUND THEN RETURN public.plc_budget_json(row_) || jsonb_build_object('idempotent_replay', true); END IF;
+  INSERT INTO public.plc_budgets
+    (project_ref, currency, base_estimate, contingency_reserve, management_reserve,
+     funding_source, funding_amount, committed, actual, forecast_at_completion,
+     contingency_drawn, management_drawn, assessment, idempotency_key, created_by)
+  VALUES (p_body ->> 'project_ref', p_body ->> 'currency',
+    (p_body ->> 'base_estimate')::numeric, (p_body ->> 'contingency_reserve')::numeric,
+    (p_body ->> 'management_reserve')::numeric, p_body ->> 'funding_source',
+    (p_body ->> 'funding_amount')::numeric,
+    coalesce((p_body ->> 'committed')::numeric, 0), coalesce((p_body ->> 'actual')::numeric, 0),
+    nullif(p_body ->> 'forecast_at_completion', '')::numeric,
+    coalesce((p_body ->> 'contingency_drawn')::numeric, 0),
+    coalesce((p_body ->> 'management_drawn')::numeric, 0),
+    coalesce(p_body -> 'assessment', '{}'::jsonb),
+    nullif(p_body ->> 'idempotency_key', ''), actor)
+  RETURNING * INTO row_;
+  INSERT INTO public.plc_governance_events (kind, ref_id, actor_id, payload)
+  VALUES ('budget_create', row_.id, actor, jsonb_build_object('reason', btrim(p_reason)));
+  RETURN public.plc_budget_json(row_) || jsonb_build_object('idempotent_replay', false);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.plc_budget_list() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.plc_gov_actor();
+BEGIN
+  IF NOT public.plc_gov_is_admin() THEN
+    RAISE EXCEPTION 'plc budget: admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN jsonb_build_object('items', coalesce((
+    SELECT jsonb_agg(public.plc_budget_json(b) ORDER BY b.updated_at DESC)
+    FROM (SELECT * FROM public.plc_budgets ORDER BY updated_at DESC LIMIT 200) b), '[]'::jsonb));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.plc_budget_get(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.plc_gov_actor(); row_ public.plc_budgets;
+BEGIN
+  IF NOT public.plc_gov_is_admin() THEN
+    RAISE EXCEPTION 'plc budget: admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO row_ FROM public.plc_budgets WHERE id = p_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'plc budget: not found' USING ERRCODE = 'no_data_found'; END IF;
+  RETURN public.plc_budget_json(row_);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.plc_reserve_drawdown(p_id uuid, p_body jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.plc_gov_actor(); row_ public.plc_budgets; amt numeric;
+BEGIN
+  IF NOT public.plc_gov_is_admin() THEN
+    RAISE EXCEPTION 'plc budget: admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF char_length(btrim(coalesce(p_reason, ''))) < 3 THEN
+    RAISE EXCEPTION 'plc budget: reason required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.plc_reserve_drawdowns
+             WHERE created_by = actor AND idempotency_key IS NOT NULL
+               AND idempotency_key = p_body ->> 'idempotency_key') THEN
+    SELECT * INTO row_ FROM public.plc_budgets WHERE id = p_id;
+    RETURN public.plc_budget_json(row_) || jsonb_build_object('idempotent_replay', true);
+  END IF;
+  amt := (p_body ->> 'amount')::numeric;
+  SELECT * INTO row_ FROM public.plc_budgets WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'plc budget: not found' USING ERRCODE = 'no_data_found'; END IF;
+  IF p_body ->> 'reserve' = 'contingency' THEN
+    IF row_.contingency_drawn + amt > row_.contingency_reserve THEN
+      RAISE EXCEPTION 'plc budget: contingency reserve insufficient' USING ERRCODE = 'check_violation';
+    END IF;
+    UPDATE public.plc_budgets SET contingency_drawn = contingency_drawn + amt,
+      version = version + 1, updated_at = now() WHERE id = p_id RETURNING * INTO row_;
+  ELSIF p_body ->> 'reserve' = 'management' THEN
+    IF row_.management_drawn + amt > row_.management_reserve THEN
+      RAISE EXCEPTION 'plc budget: management reserve insufficient' USING ERRCODE = 'check_violation';
+    END IF;
+    UPDATE public.plc_budgets SET management_drawn = management_drawn + amt,
+      version = version + 1, updated_at = now() WHERE id = p_id RETURNING * INTO row_;
+  ELSE
+    RAISE EXCEPTION 'plc budget: reserve is contingency or management' USING ERRCODE = 'check_violation';
+  END IF;
+  INSERT INTO public.plc_reserve_drawdowns
+    (budget_id, reserve, amount, requester_id, decision, verdict, reason, idempotency_key, created_by)
+  VALUES (p_id, p_body ->> 'reserve', amt, p_body ->> 'requester_id',
+    CASE WHEN p_body -> 'decision' = 'null'::jsonb THEN NULL ELSE p_body -> 'decision' END,
+    coalesce(p_body -> 'verdict', '{}'::jsonb), btrim(p_reason),
+    nullif(p_body ->> 'idempotency_key', ''), actor);
+  INSERT INTO public.plc_governance_events (kind, ref_id, actor_id, payload)
+  VALUES ('reserve_drawdown', p_id, actor,
+    jsonb_build_object('reserve', p_body ->> 'reserve', 'amount', amt, 'reason', btrim(p_reason)));
+  RETURN public.plc_budget_json(row_) || jsonb_build_object('idempotent_replay', false);
+END $$;
+
+DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY['plc_budget_json(public.plc_budgets)','plc_budget_create(jsonb,text)',
+    'plc_budget_list()','plc_budget_get(uuid)','plc_reserve_drawdown(uuid,jsonb,text)'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM sham_app', f);
+    END IF;
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;

@@ -81,3 +81,33 @@ existing carriers, each merge gated on full green CI and exact-head
 audit PASS. This carrier is dirty against main with red CI on its
 pre-slice head; conflict resolution with main belongs to the merge
 wave and is not forced here.
+
+## Budget, reserve and unified governance layers (initiation, 2026-12-14)
+
+One budget model in this carrier (migration 12078 expanded in place,
+mirror byte-identical): cost baseline = base estimate + contingency
+reserve (known risks, project-manager controlled inside the existing
+tolerance caps); total budget adds management reserve (unknown unknowns,
+released only by a governance decision). Funding is named (source,
+amount, currency) and a funding gap is reported, never assumed away.
+`POST /pmo-baseline/plc-budget/assess` is compute-only;
+`POST/GET /pmo-baseline/plc-budget/budgets`, `GET .../budgets/{id}` and
+`POST .../budgets/{id}/drawdown` persist the register with append-only,
+idempotent, audited drawdowns; a reserve is never overdrawn in the door,
+contingency inside tolerance is managed and reported, and management
+reserve (or any drawdown outside tolerance) needs an approved decision
+by someone other than the requester — silence and timeout never approve.
+
+Governance layers are unified over the existing quorum:
+portfolio/programme/project/stage/gate are layers of the one
+`pmo.plc.governance` decision policy (quorum, majority, veto, abstention,
+absence). A layer (`layers` in the stored settings, defaults when absent)
+only sets an amount ceiling and a quorum floor and may reference an
+external approval-quorum area by name (`pmo_stage_gate`, `pmo_demand`) as
+a contract; it never re-implements that area's quorum. Amounts past a
+layer ceiling escalate to the next layer. `POST
+/pmo-baseline/plc-governance/layer` resolves the deciding layer from the
+stored settings only. Change control and programme/portfolio structures
+stay with their own carriers and consume these contracts; nothing is
+duplicated from them. Checking, audit, CI, merging and operational
+acceptance remain separate.

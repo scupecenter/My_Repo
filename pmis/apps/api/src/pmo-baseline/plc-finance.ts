@@ -677,3 +677,114 @@ export function assessPlcToleranceFromSettings(input: {
     writes: false,
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* Budget and reserve (initiation finance, carrier #3914)              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * One budget, one reserve model. The cost baseline is the base estimate
+ * plus contingency reserve (known risks, project-manager controlled
+ * within tolerance); the total budget adds management reserve (unknown
+ * unknowns, released only by a governance decision). Funding is named
+ * and never silently assumed. Tolerance stays the existing narrowest-cap
+ * contract above; change control and programme/portfolio structures stay
+ * with their own carriers and consume this contract, never a second
+ * finance engine.
+ */
+export interface PlcBudget {
+  projectRef: string;
+  currency: string;
+  baseEstimate: number;
+  contingencyReserve: number;
+  managementReserve: number;
+  fundingSource: string;
+  fundingAmount: number;
+  committed?: number;
+  actual?: number;
+  forecastAtCompletion?: number | null;
+  contingencyDrawn?: number;
+  managementDrawn?: number;
+}
+export interface PlcBudgetAssessment {
+  projectRef: string; currency: string;
+  costBaseline: number; totalBudget: number;
+  fundingAmount: number; fundingGap: number;
+  committed: number; actual: number;
+  forecastAtCompletion: number | null;
+  forecastVariance: number | null;
+  contingencyRemaining: number; managementRemaining: number;
+  errors: string[];
+  verdict: "within_budget" | "forecast_over_baseline" | "forecast_over_budget" | "funding_gap" | "invalid";
+}
+export function assessPlcBudget(b: PlcBudget): PlcBudgetAssessment {
+  const errors: string[] = [];
+  const nonNeg = (v: number, label: string) => {
+    if (!Number.isFinite(v) || v < 0) errors.push(`${label}_invalid`);
+    return Number.isFinite(v) ? v : 0;
+  };
+  const base = nonNeg(b.baseEstimate, "base_estimate");
+  const contingency = nonNeg(b.contingencyReserve, "contingency_reserve");
+  const management = nonNeg(b.managementReserve, "management_reserve");
+  const funding = nonNeg(b.fundingAmount, "funding_amount");
+  if (!/^[A-Z]{3}$/.test(b.currency)) errors.push("currency_invalid");
+  if (b.fundingSource.trim().length < 3) errors.push("funding_source_required");
+  const contingencyDrawn = nonNeg(b.contingencyDrawn ?? 0, "contingency_drawn");
+  const managementDrawn = nonNeg(b.managementDrawn ?? 0, "management_drawn");
+  if (contingencyDrawn > contingency) errors.push("contingency_overdrawn");
+  if (managementDrawn > management) errors.push("management_reserve_overdrawn");
+  const costBaseline = r2(base + contingency);
+  const totalBudget = r2(costBaseline + management);
+  const forecast = b.forecastAtCompletion == null ? null : r2(finite(b.forecastAtCompletion, "forecast"));
+  const fundingGap = r2(Math.max(0, totalBudget - funding));
+  const verdict: PlcBudgetAssessment["verdict"] = errors.length ? "invalid"
+    : fundingGap > 0 ? "funding_gap"
+    : forecast != null && forecast > totalBudget ? "forecast_over_budget"
+    : forecast != null && forecast > costBaseline ? "forecast_over_baseline"
+    : "within_budget";
+  return {
+    projectRef: b.projectRef, currency: b.currency, costBaseline, totalBudget,
+    fundingAmount: r2(funding), fundingGap,
+    committed: r2(b.committed ?? 0), actual: r2(b.actual ?? 0),
+    forecastAtCompletion: forecast,
+    forecastVariance: forecast == null ? null : r2(forecast - totalBudget),
+    contingencyRemaining: r2(contingency - contingencyDrawn),
+    managementRemaining: r2(management - managementDrawn),
+    errors, verdict,
+  };
+}
+
+/** Reserve drawdown: contingency inside tolerance is managed and
+ * reported; management reserve, or any drawdown past the remaining
+ * reserve, needs an explicit governance decision by someone other than
+ * the requester. Silence and timeout are never approval. */
+export function assessPlcReserveDrawdown(input: {
+  budget: PlcBudget;
+  reserve: "contingency" | "management";
+  amount: number;
+  requesterId: string;
+  decision?: { decision: "approved" | "rejected" | "pending" | "timed_out"; deciderId?: string | null; reference?: string | null } | null;
+  withinTolerance: boolean;
+}) {
+  const assessed = assessPlcBudget(input.budget);
+  const remaining = input.reserve === "contingency"
+    ? assessed.contingencyRemaining : assessed.managementRemaining;
+  const errors: string[] = [...assessed.errors];
+  if (!Number.isFinite(input.amount) || input.amount <= 0) errors.push("amount_invalid");
+  if (input.amount > remaining) errors.push("reserve_insufficient");
+  const needsDecision = input.reserve === "management" || !input.withinTolerance;
+  let mayDraw = errors.length === 0 && !needsDecision;
+  if (needsDecision && errors.length === 0) {
+    const d = input.decision;
+    if (!d || d.decision !== "approved") errors.push("governance_decision_required");
+    else if (!d.deciderId || d.deciderId === input.requesterId) errors.push("decider_is_requester");
+    else if (!(d.reference ?? "").trim()) errors.push("decision_reference_required");
+    else mayDraw = true;
+  }
+  return {
+    reserve: input.reserve, amount: r2(input.amount), remainingBefore: remaining,
+    remainingAfter: mayDraw ? r2(remaining - input.amount) : remaining,
+    needsGovernanceDecision: needsDecision, mayDraw, errors,
+    budget: assessed,
+  };
+}

@@ -313,3 +313,49 @@ describe('plc finance: stored-settings assessment wiring (PLC-069/070/071)', () 
     expect(r.mayCommit).toBe(false);
   });
 });
+
+import { assessPlcBudget, assessPlcReserveDrawdown } from '../src/pmo-baseline/plc-finance';
+
+describe('plc finance: budget and reserve (initiation)', () => {
+  const budget = {
+    projectRef: 'PRJ-1', currency: 'USD', baseEstimate: 1000,
+    contingencyReserve: 100, managementReserve: 50,
+    fundingSource: 'Capital budget', fundingAmount: 1150,
+    committed: 400, actual: 300, forecastAtCompletion: 1080,
+  };
+  it('builds baseline and total budget and names a funding gap', () => {
+    expect(assessPlcBudget(budget)).toMatchObject({
+      costBaseline: 1100, totalBudget: 1150, fundingGap: 0, verdict: 'within_budget',
+      contingencyRemaining: 100, managementRemaining: 50,
+    });
+    expect(assessPlcBudget({ ...budget, fundingAmount: 1000 }).verdict).toBe('funding_gap');
+    expect(assessPlcBudget({ ...budget, forecastAtCompletion: 1120 }).verdict)
+      .toBe('forecast_over_baseline');
+    expect(assessPlcBudget({ ...budget, forecastAtCompletion: 1200 }).verdict)
+      .toBe('forecast_over_budget');
+    expect(assessPlcBudget({ ...budget, contingencyDrawn: 150 }).errors)
+      .toContain('contingency_overdrawn');
+  });
+  it('draws contingency inside tolerance and gates management reserve', () => {
+    expect(assessPlcReserveDrawdown({ budget, reserve: 'contingency', amount: 40,
+      requesterId: 'pm-1', withinTolerance: true }))
+      .toMatchObject({ mayDraw: true, remainingAfter: 60, needsGovernanceDecision: false });
+    expect(assessPlcReserveDrawdown({ budget, reserve: 'management', amount: 20,
+      requesterId: 'pm-1', withinTolerance: true }).errors)
+      .toContain('governance_decision_required');
+    expect(assessPlcReserveDrawdown({ budget, reserve: 'management', amount: 20,
+      requesterId: 'pm-1', withinTolerance: true,
+      decision: { decision: 'timed_out', deciderId: 'dir-1', reference: 'DEC-1' } }).mayDraw)
+      .toBe(false);
+    expect(assessPlcReserveDrawdown({ budget, reserve: 'management', amount: 20,
+      requesterId: 'pm-1', withinTolerance: true,
+      decision: { decision: 'approved', deciderId: 'pm-1', reference: 'DEC-1' } }).errors)
+      .toContain('decider_is_requester');
+    expect(assessPlcReserveDrawdown({ budget, reserve: 'management', amount: 20,
+      requesterId: 'pm-1', withinTolerance: true,
+      decision: { decision: 'approved', deciderId: 'dir-1', reference: 'DEC-1' } }))
+      .toMatchObject({ mayDraw: true, remainingAfter: 30 });
+    expect(assessPlcReserveDrawdown({ budget, reserve: 'contingency', amount: 500,
+      requesterId: 'pm-1', withinTolerance: true }).errors).toContain('reserve_insufficient');
+  });
+});

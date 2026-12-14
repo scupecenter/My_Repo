@@ -842,6 +842,77 @@ paths:
         '200': {description: Simulation result with baseline_changed false., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-baseline/plc-budget/assess:
+    post:
+      tags: [settings]
+      operationId: pmoPlcBudgetAssess
+      summary: Assess a budget and reserve position (compute only, writes nothing)
+      description: Cost baseline is base estimate plus contingency reserve; total budget adds management reserve; funding gap and forecast variance are reported, never assumed away.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-budget/budgets:
+    post:
+      tags: [settings]
+      operationId: pmoPlcBudgetCreate
+      summary: Create a persisted budget with contingency and management reserve (idempotent, audited)
+      x-db-path: plc_budget_create
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pmoPlcBudgetList
+      summary: List persisted budgets with reserve drawdowns
+      x-db-path: plc_budget_list
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo-baseline/plc-budget/budgets/{id}:
+    get:
+      tags: [settings]
+      operationId: pmoPlcBudgetGet
+      summary: One persisted budget with its reserve drawdowns
+      x-db-path: plc_budget_get
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-baseline/plc-budget/budgets/{id}/drawdown:
+    post:
+      tags: [settings]
+      operationId: pmoPlcReserveDrawdown
+      summary: Draw down contingency (inside tolerance) or management reserve (governance decision required)
+      x-db-path: plc_reserve_drawdown
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-governance/layer:
+    post:
+      tags: [settings]
+      operationId: pmoPlcGovernanceLayerResolve
+      summary: Resolve the deciding governance layer over the one stored decision quorum
+      description: Portfolio, programme, project, stage and gate layers set amount ceilings and quorum floors only; the stored decision policy stays the only quorum and external approval-quorum areas are referenced by name.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
   /pmo-baseline/plc-tolerance/settings:
     get:
       tags: [settings]

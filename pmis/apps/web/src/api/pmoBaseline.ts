@@ -297,3 +297,27 @@ export const useSavePmiUncertaintySettings = () =>
 export const useSimulatePmiUncertainty = () =>
   usePmoBaselineMutation<PmiUncertaintyResult, Record<string, unknown>>((body) =>
     api.post("/pmo-baseline/pmi-uncertainty/simulate", { body }));
+
+/** Budget, reserve and unified governance layers (initiation, #3914):
+ *  one budget model over the stored tolerance caps and the one quorum. */
+export interface PlcBudgetRow {
+  id: string; project_ref: string; currency: string; base_estimate: number;
+  contingency_reserve: number; management_reserve: number;
+  funding_source: string; funding_amount: number;
+  contingency_drawn: number; management_drawn: number;
+}
+export const usePlcBudgets = () =>
+  useQuery({ queryKey: [KEY, "plc-budgets"], queryFn: () =>
+    api.get<{ items: { budget: PlcBudgetRow }[] }>("/pmo-baseline/plc-budget/budgets") });
+export const useAssessPlcBudget = () =>
+  usePmoBaselineMutation<Record<string, unknown>, Record<string, unknown>>((body) =>
+    api.post("/pmo-baseline/plc-budget/assess", { body }));
+export const useCreatePlcBudget = () =>
+  usePmoBaselineMutation<Record<string, unknown>, Record<string, unknown>>((body) =>
+    api.post("/pmo-baseline/plc-budget/budgets", { body }));
+export const usePlcReserveDrawdown = () =>
+  usePmoBaselineMutation<Record<string, unknown>, { id: string; body: Record<string, unknown> }>(({ id, body }) =>
+    api.post(`/pmo-baseline/plc-budget/budgets/${id}/drawdown`, { body }));
+export const useResolvePlcGovernanceLayer = () =>
+  usePmoBaselineMutation<Record<string, unknown>, Record<string, unknown>>((body) =>
+    api.post("/pmo-baseline/plc-governance/layer", { body }));
