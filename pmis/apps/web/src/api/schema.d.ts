@@ -38327,6 +38327,24 @@ export interface components {
              * @enum {string}
              */
             distance_unit?: "km" | "mi";
+            /** @description 0.15.9949. Optional (default false). The offline conflict inbox in the Field queue. */
+            conflict_enabled?: boolean;
+            /** @description 0.15.9949. Optional (default false). Auto-merge fields only one side changed. */
+            conflict_auto_merge?: boolean;
+            /** @description 0.15.9949. Optional (default []). Fields that always need a manual choice. */
+            conflict_manual_fields?: string[];
+            /** @description 0.15.9949. Optional (default []). Attachment fields; both versions kept. */
+            conflict_attachment_fields?: string[];
+            /** @description 0.15.9949. Optional (default true). Keep both versions in the resolution record. */
+            conflict_keep_both?: boolean;
+            /** @description 0.15.9949. Optional (default true). Notify the record owner on resolution. */
+            conflict_notify_owner?: boolean;
+            /** @description 0.15.9949. Optional (default 5). */
+            conflict_max_retries?: number;
+            /** @description 0.15.9949. Optional (default 30). */
+            conflict_backoff_base_seconds?: number;
+            /** @description 0.15.9949. Optional (default 1800). */
+            conflict_backoff_cap_seconds?: number;
         };
         /** @description 0.15.341. The site map on real tiles (Settings > Screens > Map). `enabled` is the switch (off by default); `tile_url` is empty (no tiles, the outline map stays) or a path on this server with {z}, {x} and {y}, such as /tiles/{z}/{x}/{y}.png: never another host, so the Content-Security-Policy is unchanged. Tiles are served by the customer server (self-hosted); no external account or key. */
         UiMap: {
