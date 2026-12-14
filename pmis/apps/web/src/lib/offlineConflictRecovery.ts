@@ -170,6 +170,7 @@ export function planOfflineConflictRecovery(
     conflicts,
     recoveredFields,
     keepBothVersions: settings.keepBothVersions,
+    recovered: Object.fromEntries(recoveredFields.map((f) => [f, merged[f]])),
     reason: 'Only non-overlapping fields changed: recovered onto the current server version.',
   };
 }
