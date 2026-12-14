@@ -51802,7 +51802,6 @@ export interface components {
         /** @description Notification. */
         NotificationId: string;
     };
-    };
     requestBodies: never;
     headers: {
         /** @description Version of the resource, to send back as `If-Match`. */
