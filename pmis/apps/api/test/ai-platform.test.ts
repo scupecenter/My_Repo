@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AI_PLATFORM_DEFAULTS, AI_TOOL_REGISTRY, buildCitation, buildQueryPlan, cacheFresh, classifyText,
-  consumptionRefusal, deletionPlan, detectInjection, driftReport, egressDecision, executePlan,
+  consumptionRefusal, costBudget, deletionPlan, detectInjection, driftReport, egressDecision, executePlan,
   extractNumbers, fileScanGate, incidentResponse, killSwitchRefusal, normalizePlatform, planOrchestration,
   platformGate, platformSnapshot, platformStatus, previewHierarchyChange, queryPlanMatches, redactPii,
   registerTools, resolveHierarchy, sanitizeModelOutput, semanticRefusal, supplyChainRefusal,
@@ -148,5 +148,16 @@ describe('AI platform (AI-01/AI-02/AI-12/SYS/SEC, off by default)', () => {
     const status = platformStatus(p);
     expect(status.no_training).toBe(true);
     expect(Object.keys(status.owasp_controls as object)).toHaveLength(10);
+  });
+  it('live cost budget: alert threshold, soft stop refuses new calls only at/over the daily limit', () => {
+    const p = on({ limits: { max_cost_per_day: 10, alert_at_pct: 80, estimated_cost_per_1k_tokens: 2 } });
+    expect(costBudget(p, 5).state).toBe('ok');
+    expect(costBudget(p, 8).state).toBe('alert');
+    expect(costBudget(p, 10)).toMatchObject({ state: 'soft_stop', remaining: 0 });
+    expect(costBudget(on({ limits: { max_cost_per_day: 0 } }), 999).state).toBe('unlimited');
+    expect(platformGate(p, { capability: 'ask', spent_today: 9.99 }).allowed).toBe(true);
+    const stopped = platformGate(p, { capability: 'ask', tenant: 'installation', project: 'PMIS', user: 'u1', roles: ['pm'], spent_today: 10 });
+    expect(stopped.allowed).toBe(false); expect(stopped.reason).toContain('soft stop');
+    expect(validatePlatform(on({ limits: { max_cost_per_day: -1 } })).join(' ')).toContain('max_cost_per_day');
   });
 });

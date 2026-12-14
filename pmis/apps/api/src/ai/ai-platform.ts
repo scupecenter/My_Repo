@@ -64,7 +64,7 @@ export interface AiPlatformSettings {
     consumption: { max_tokens_per_request: number; max_cost_per_request: number; max_agent_steps: number };
     supply_chain: { require_inventory: boolean; allowed_providers: string[] };
   };
-  limits: { max_records: number; max_cost_per_day: number; max_latency_ms: number; alert_at_pct: number };
+  limits: { max_records: number; max_cost_per_day: number; max_latency_ms: number; alert_at_pct: number; estimated_cost_per_1k_tokens: number };
 }
 
 export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
@@ -104,7 +104,7 @@ export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
     consumption: { max_tokens_per_request: 0, max_cost_per_request: 0, max_agent_steps: 8 },
     supply_chain: { require_inventory: true, allowed_providers: [] },
   },
-  limits: { max_records: 0, max_cost_per_day: 0, max_latency_ms: 0, alert_at_pct: 80 },
+  limits: { max_records: 0, max_cost_per_day: 0, max_latency_ms: 0, alert_at_pct: 80, estimated_cost_per_1k_tokens: 0 },
 };
 
 type Obj = Record<string, unknown>;
@@ -145,6 +145,8 @@ export function validatePlatform(p: AiPlatformSettings): string[] {
   if (p.security.deletion_propagation_hours < 1 || p.security.deletion_propagation_hours > 720)
     errs.push("deletion_propagation_hours must be 1..720");
   if (p.limits.alert_at_pct < 1 || p.limits.alert_at_pct > 100) errs.push("alert_at_pct must be 1..100");
+  if (p.limits.max_cost_per_day < 0) errs.push("max_cost_per_day must be at least 0 (0 = unlimited)");
+  if (p.limits.estimated_cost_per_1k_tokens < 0) errs.push("estimated_cost_per_1k_tokens must be at least 0");
   for (const t of p.tools.disabled_tools) if (!AI_TOOL_REGISTRY.some((x) => x.name === t)) errs.push(`disabled tool ${t} is not in the tool registry`);
   return errs;
 }
@@ -571,8 +573,19 @@ export const AI_OWASP_CONTROLS: Record<string, string> = {
 
 /* ---------------- Combined gate + status ---------------- */
 
+/** Live daily cost budget: ok / alert (at alert_at_pct) / soft_stop (new calls refused, in-flight finishes). Limit 0 = unlimited. */
+export function costBudget(p: AiPlatformSettings, spentToday: number, limit: number = p.limits.max_cost_per_day):
+  { spent_today: number; limit: number; remaining: number | null; alert_at_pct: number; state: "unlimited" | "ok" | "alert" | "soft_stop" } {
+  const spent = Math.max(0, spentToday);
+  if (!p.enabled || limit <= 0) return { spent_today: spent, limit, remaining: null, alert_at_pct: p.limits.alert_at_pct, state: "unlimited" };
+  const state = spent >= limit ? "soft_stop" : spent >= (limit * p.limits.alert_at_pct) / 100 ? "alert" : "ok";
+  return { spent_today: spent, limit, remaining: Math.max(0, limit - spent), alert_at_pct: p.limits.alert_at_pct, state };
+}
+
 export interface AiPlatformGateInput extends AiPlatformContext {
   text?: string; field_codes?: string[]; provider_kind?: "local" | "external"; region?: string; training?: boolean; classification?: AiClassification;
+  /** The live estimated cost already spent today; at/over the effective daily limit the gate soft-stops new calls. */
+  spent_today?: number;
 }
 /** The one pre-flight gate every AI surface runs: hierarchy, kill switch, classification/egress, secrets, tools. */
 export function platformGate(p: AiPlatformSettings, input: AiPlatformGateInput):
@@ -584,6 +597,9 @@ export function platformGate(p: AiPlatformSettings, input: AiPlatformGateInput):
   if (!effective.enabled) return { allowed: false, reason: "AI capability is disabled by the settings hierarchy for this scope", classification, effective, redact_required: false };
   const kill = killSwitchRefusal(p, input);
   if (kill) return { allowed: false, reason: kill, classification, effective, redact_required: false };
+  const budget = costBudget(p, input.spent_today ?? 0, effective.max_cost_per_day);
+  if (budget.state === "soft_stop")
+    return { allowed: false, reason: `AI daily cost soft stop: estimated ${budget.spent_today.toFixed(4)} of ${budget.limit} spent today; new calls are refused until tomorrow or an admin raises the limit (in-flight calls finish)`, classification, effective, redact_required: false };
   if (input.tool) {
     const tool = toolRefusal(p, input.tool, { ...input, classification });
     if (tool) return { allowed: false, reason: tool, classification, effective, redact_required: false };

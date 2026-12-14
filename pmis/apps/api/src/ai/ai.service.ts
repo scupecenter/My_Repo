@@ -23,6 +23,7 @@ import {
   buildCitation, normalizePlatform, platformGate, redactPii, sanitizeModelOutput, verifyNumericClaims,
   type AiPlatformSettings,
 } from "./ai-platform";
+import { aiCostMeter, aiPlatformCallerContext, estimateCallCost } from "./ai-platform-context";
 
 const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask"] as const;
 
@@ -458,7 +459,9 @@ export class AiService {
     // secret block and tool contract before any model call; inert while the platform is off.
     const platform = await this.platformSettings();
     const sensitivity0: AiSensitivity = opts.sensitivity ?? "internal";
+    const caller = platform.enabled ? await aiPlatformCallerContext(this.db) : {};
     const gate = platformGate(platform, {
+      ...caller, spent_today: aiCostMeter.spentToday(),
       capability: feature, tool: "ai.feature.run", text: prompt,
       provider_kind: opts.forceProvider ?? cfg.provider,
       classification: sensitivity0 === "sensitive" ? "sensitive" : undefined,
@@ -524,6 +527,10 @@ export class AiService {
           }
         }
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${answerText}::text)`);
+        const entry = gov.registry.entries.find((e) => e.provider === kind && e.model === model);
+        const per1k = entry && (entry.input_cost_per_1k + entry.output_cost_per_1k) > 0
+          ? entry.input_cost_per_1k + entry.output_cost_per_1k : platform.limits.estimated_cost_per_1k_tokens;
+        aiCostMeter.record(estimateCallCost(Buffer.byteLength(clean) + imageBytes, reply.responseBytes, per1k));
         return {
           id: callId, text: answerText, trace,
           routing: { order, reason: decision.reason, rule_id: decision.rule_id, provider_used: kind },
