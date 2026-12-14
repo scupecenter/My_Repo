@@ -10,6 +10,8 @@ import {
   downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
   useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useExternalFeatures, useExternalGuests, useHideLinkPreview, useInviteExternal, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft, useRemoveExternalGuest, useRevokeExternalInvite } from '@/api/msg';
 import { LinkPreviewCards } from '@/components/LinkPreviewCard';
+import { ChatAsk } from '@/components/ChatAsk';
+import { normalizeAskExperience, useAskFeatures, useConnectAskFeatures } from '@/api/ask';
 import { extractPreviewUrls, normalizePreviewUrl, previewDomain, previewUrlHash } from '@/lib/linkPreview';
 import { useSites } from '@/api/sites';
 import { useRegisterDefs } from '@/api/registers';
@@ -22,6 +24,7 @@ import { PresenceDot } from '@/components/PresenceDot';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime, fmtTime } from '@/lib/time';
 import { LoadingSkeleton } from '@/components/States';
+import { mobileSkeleton } from '@/lib/mobilePerf';
 import { insertMention, mentionQuery, splitMentions as splitTokenMentions } from '@/lib/x';
 import { applyMention, dedupeTargets, matchMentions, mentionQuery as mentionQueryAt, splitMentions as splitNameMentions, type MentionTarget } from '@/lib/mentions';
 
@@ -778,6 +781,12 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   // and syncs on the next save or reconnect; last write wins. An archived or muted thread keeps its draft read-only
   // (the door refuses), so the autosave does not even try there.
   const draftsFx = useDraftFeatures();
+  // Ask in chat is live only while Ask + the Connect surface + the Connect Ask switch are all on;
+  // otherwise "/ask ..." is an ordinary message and no text is swallowed.
+  const askFx = useAskFeatures();
+  const connectAskFx = useConnectAskFeatures();
+  const chatAskOn = askFx.data?.enabled === true && connectAskFx.data?.enabled === true
+    && normalizeAskExperience((askFx.data as { experience?: Parameters<typeof normalizeAskExperience>[0] } | undefined)?.experience).connect;
   const putDraft = usePutDraft(id);
   const putDraftRef = useRef(putDraft.mutate);
   useEffect(() => { putDraftRef.current = putDraft.mutate; });
@@ -842,7 +851,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   }, [focus, q.data]);
   if (q.isError) return <p role="alert" data-testid="thread-missing" className="p-6 text-mute">{t('messages.missing')}</p>;
   const th: MessageThread | undefined = q.data;
-  if (!th) return <LoadingSkeleton rows={3} />;
+  if (!th) return <LoadingSkeleton rows={mobileSkeleton('list', 3).rows} height={mobileSkeleton('list', 3).heightPx} />;
   const replies = [...th.replies].sort((a, b) => b.created_at.localeCompare(a.created_at)); // newest first, whatever the order of arrival
   const author = { id: me.data?.user.id ?? '', display_name: me.data?.user.display_name ?? '', employee_id: me.data?.user.employee_id ?? null };
   const other = th.participants.find((p) => p.id !== author.id);
@@ -864,6 +873,13 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const send = async () => {
     const text = body.trim();
     if (!text) return; // a message still needs its text; files alone do not send
+    // Ask in chat: "/ask <question>" never posts to the thread; it opens the private Ask panel with the question.
+    const askCmd = chatAskOn ? /^\/ask\s+([\s\S]+)$/.exec(text) : null;
+    if (askCmd) {
+      setBody('');
+      window.dispatchEvent(new CustomEvent('chat-ask:question', { detail: { threadId: id, question: askCmd[1]!.trim() } }));
+      return;
+    }
     setUploading(true);
     try {
       const chatIds: string[] = [];
@@ -962,6 +978,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
         <MentionTextarea id="reply-body" testid="reply-body" className="input mt-1 min-h-20" maxLength={draftsOn && draftsFx.data?.max_draft_chars ? Math.min(BODY_MAX, draftsFx.data.max_draft_chars) : BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={setBody} targets={targets}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }} />
         <p className="mt-1 text-xs text-mute" data-testid="reply-mention-hint">{t('messages.mention_hint')}</p>
+        <ChatAsk threadId={id} />
         {lpFx.data?.enabled === true && (() => {
           const cap = lpFx.data?.max_previews_per_message ?? 3;
           const staged = [...new Set(extractPreviewUrls(body).map(normalizePreviewUrl))].slice(0, cap);

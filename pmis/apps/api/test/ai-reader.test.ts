@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { startApp, superDbFor } from './helpers';
 import { G } from './reg-helpers';
-import { Actor, actor, makeSite, makeTask } from './wf-helpers';
+import { Actor, actor, groupWith, makeSite, makeTask } from './wf-helpers';
 
 /**
  * AI record reader (contract 0.15.9586): GET /ai/records/{kind}/{id} reads one register record, task, document, company
@@ -18,6 +18,9 @@ let regionId = 5;
 let db: PgClient;
 let aiUser: Actor;
 let viewer: Actor;
+let aiNoScope: Actor;
+let aiCompanyOnly: Actor;
+let groupMember: Actor;
 
 const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
 
@@ -51,6 +54,10 @@ beforeAll(async () => {
   await seedAiFixtures('');
   aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [regionId], modules: null });
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [regionId], modules: null });
+  aiNoScope = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [regionId], modules: null });
+  aiCompanyOnly = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read.companies', 'view'), ...G('sites', 'view')], regions: [regionId], modules: null });
+  groupMember = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [regionId], modules: null });
+  await groupWith(db, [groupMember.user.id]);
   await db.query(`UPDATE settings SET value = jsonb_set(value, '{access}', '"read"'::jsonb) WHERE key = 'ai.config'`);
 });
 
@@ -117,6 +124,22 @@ describe('GET /ai/records/{kind}/{id}', () => {
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{access}', '"read"'::jsonb) WHERE key = 'ai.config'`);
     const badKind = await read(aiUser, 'site', f.company!);
     expect([400, 422]).toContain(badKind.status);
+  });
+
+  it('the ai_read scope gates each kind: no scope is 403, one scope opens only its kind, group membership grants nothing', async () => {
+    const f = await fixtures();
+    for (const [kind, id] of [['register-record', f.regIn], ['task', f.taskIn], ['document', f.docIn], ['company', f.company], ['warehouse-item', f.item]] as const) {
+      const denied = await read(aiNoScope, kind, id!);
+      expect(denied.status, `${kind} without its ai_read scope is 403`).toBe(403);
+    }
+    const allowed = await read(aiCompanyOnly, 'company', f.company!);
+    expect(allowed.status, 'companies scope reads a company').toBe(200);
+    for (const [kind, id] of [['register-record', f.regIn], ['task', f.taskIn], ['document', f.docIn], ['warehouse-item', f.item]] as const) {
+      const denied = await read(aiCompanyOnly, kind, id!);
+      expect(denied.status, `${kind} stays closed for a companies-only scope`).toBe(403);
+    }
+    const member = await read(groupMember, 'company', f.company!);
+    expect(member.status, 'group membership without an ai grant is 403').toBe(403);
   });
 
   it('a masked field code is omitted from the answer; unmasking restores it', async () => {

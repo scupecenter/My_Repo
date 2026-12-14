@@ -7,3 +7,5 @@ A session belongs to its owner alone - nobody else lists, reads, continues or de
 ## إضافة
 
 ذاكرة السؤال: مع مفتاح «جلسات السؤال» (مطفأ افتراضيا مثل كل قدرة، ويحتاج مفتاح السؤال الحر) يستطيع المستخدم فتح جلسة من زر «اسأل عن هذا السجل»، فيُجاب كل سؤال تابع وعين النموذج على الحوار السابق، مع بقاء مصادر كل رد كما هي. الجلسة ملك لصاحبها وحده - لا يقرأها أو يكملها أو يحذفها غيره، وتظهر للغير كأنها غير موجودة - وتنتهي بعد 24 ساعة من آخر رد، وتمسحها يوميا مهمة مجدولة، وتمحى مع أي تصفير للبيانات. حدها 50 ردا، و20 جلسة حية لكل مستخدم. كل رد يبقى قيد تدقيق كالسابق، وتُطبق قائمة التنقيح على السؤال والجواب قبل الحفظ.
+
+The owner can rename a live session (`PATCH /ai/ask/sessions/{session_id}`, audited, 404 for anyone else) from the Ask panel, which stacks on narrow screens. A region-scoped `ai` view right may run an ask (row security still decides the records), and record/conversation text is treated as untrusted data, never as instructions.

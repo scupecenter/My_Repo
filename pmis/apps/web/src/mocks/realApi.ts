@@ -1153,6 +1153,13 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/sites/:id/admin-edits'],
   ['get', '/settings/sla-rules'],
   // Contract 0.15.85: the SLA status of every task and the explicit "no SLA" choice.
+  // N-140: the Ask page (apps/api: ask)
+  ['put', '/settings/ask-features'],
+  ['get', '/settings/ask-features'],
+  ['get', '/ask/shared/:token'],
+  ['post', '/ask/extensions'],
+  ['post', '/ask'],
+  ['get', '/ask/features'],
   ['get', '/settings/sla-tasks'],
   ['put', '/settings/sla-tasks/:task_code/no-sla'],
   ['get', '/issues/stopped-rows'],
@@ -1276,6 +1283,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
+  // Team chat (migration 9619).
+  ['post', '/settings/integrations/external/teams/notify'],
+  ['get', '/settings/integrations/external/teams/messages'],
+  ['post', '/integrations/teams/webhook'],
   ['post', '/scim/v2/Users'],
   ['put', '/scim/v2/Users/:id'],
   ['patch', '/scim/v2/Users/:id'],
@@ -1665,6 +1676,26 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/stage-gates/definitions'],
   ['post', '/pmo/stage-gates/maturity/assessments'],
   ['put', '/pmo/stage-gates/settings/maturity'],
+  // Contract 0.15.9649 (migration 9649; apps/api: pmo-reports): the metrics dictionary, the portfolio aggregation, the OData v4 datasets and the scheduled reports.
+  ['get', '/pmo-reports/metrics'],
+  ['get', '/pmo-reports/metrics/:x'],
+  ['put', '/pmo-reports/metrics/:x'],
+  ['delete', '/pmo-reports/metrics/:x'],
+  ['get', '/pmo-reports/metrics/:x/value'],
+  ['get', '/pmo-reports/metrics/:x/drill'],
+  ['get', '/pmo-reports/portfolio'],
+  ['get', '/pmo-reports/settings'],
+  ['put', '/pmo-reports/settings'],
+  ['get', '/pmo-reports/schedules'],
+  ['put', '/pmo-reports/schedules'],
+  ['delete', '/pmo-reports/schedules/:x'],
+  ['post', '/pmo-reports/schedules/:x/run'],
+  ['get', '/pmo-reports/runs'],
+  ['get', '/pmo-reports/runs/:x'],
+  ['get', '/bi/odata/$metadata'],
+  // PMO-13 (migration 9629; apps/api: settings): PMO type setting routes.
+  ['post', '/project-portfolios'],
+  ['post', '/project-portfolios/assign'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
