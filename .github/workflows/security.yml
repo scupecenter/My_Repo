@@ -27,20 +27,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      # A pull request scans its own commits only: the merge commit, the pull request commits and one more level of
-      # history, so the range below ends at main. A push to main and the weekly run fetch the whole history (depth 0).
-      - name: Fetch depth
-        id: depth
-        env:
-          EVENT: ${{ github.event_name }}
-          PR_COMMITS: ${{ github.event.pull_request.commits }}
-        run: |
-          if [ "$EVENT" = pull_request ] && [ "${PR_COMMITS:-0}" -gt 0 ] 2>/dev/null; then n=$((PR_COMMITS + 2)); else n=0; fi
-          echo "n=$n" >> "$GITHUB_OUTPUT"
+      # Always fetch the whole history (depth 0): the pull request scan below walks
+      # HEAD^1..HEAD, and a shallow fetch can cut that range short on long pull requests.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
         with:
           persist-credentials: false
-          fetch-depth: ${{ steps.depth.outputs.n }}
+          fetch-depth: 0
       - name: Install gitleaks
         run: |
           # Same pattern as osv-scanner below: download the tarball and the published checksums, verify, then extract.
@@ -51,9 +43,10 @@ jobs:
       - name: Scan the working tree
         run: gitleaks detect --source . --no-git --config .gitleaks.toml --redact --exit-code 1
       # HEAD is the merge of the pull request into main, so HEAD^1..HEAD is the merge commit and every commit the pull request adds.
+      # --no-merges keeps the scan on those commits themselves, not on merge diffs.
       - name: Scan the pull request commits
         if: github.event_name == 'pull_request'
-        run: gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1 --log-opts="HEAD^1..HEAD"
+        run: gitleaks detect --source . --config .gitleaks.toml --redact --exit-code 1 --log-opts="--no-merges HEAD^1..HEAD"
       # HEAD only: without --log-opts gitleaks scans every fetched ref (--all), so a
       # finding on an unmerged branch fails the main/weekly scan even when the main
       # tree and history are clean. Pull request commits are scanned above, before merge.
