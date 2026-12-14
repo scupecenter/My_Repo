@@ -315,6 +315,49 @@ model Region {
   @@map("regions")
 }
 
+// One project model (2640 portfolio layer + 9643 PMO foundation): the project is an access scope
+// (project_members, member-scoped read policy) and the PMO container (status, type, portfolio
+// membership). One seeded row `program` holds every site until projects are assigned.
+model Project {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code         String   @unique
+  name_en      String
+  name_ar      String?
+  is_active    Boolean  @default(true)
+  status       String   @default("draft") // draft | active | on_hold | terminated | complete
+  project_type String   @default("delivery") // delivery | program | operations | strategic
+  region_id    Int?
+  created_by   String?  @db.Uuid
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @updatedAt @db.Timestamptz(6)
+  row_version  Int      @default(1)
+
+  sites             Site[]
+  members           ProjectMember[]
+  portfolioProjects PmoPortfolioProject[]
+  rebalanceItems    PmoRebalanceItem[]
+  terminations      PmoTermination[]
+
+  @@map("projects")
+}
+
+// Multi Project (7226): membership drives the post-login picker and the switcher. One default per user.
+model ProjectMember {
+  project_id String   @db.Uuid
+  user_id    String   @db.Uuid
+  is_default Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Restrict)
+  user    User    @relation("ProjectMemberships", fields: [user_id], references: [id], onDelete: Cascade)
+  creator User?   @relation("ProjectMembershipCreator", fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@id([project_id, user_id])
+  @@index([user_id])
+  @@map("project_members")
+}
+
 // Fully admin-defined and flat: no main/sub-role split (owner decision 2026-10-29, migration 0016 dropped parent_role_id). Never deleted while assigned (FK + trigger).
 model Role {
   id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -380,7 +423,7 @@ model User {
   status               UserStatus  @default(pending_assignment)
   locale               String      @default("en")
   theme                String      @default("light")
-  ui_brand             String? // 0130: current | sham | executive | field | obsidian | sahara (0164); null = the organization default (setting ui.identity). Only through idm_update_own_profile
+  ui_brand             String? // 0130: current | sham | executive | field | obsidian | sahara (0164) | primer (9667); null = the organization default (setting ui.identity). Only through idm_update_own_profile
   is_break_glass       Boolean     @default(false)
   totp_secret_enc      String? // break-glass admin only, encrypted
   last_login_at        DateTime?   @db.Timestamptz(6)
@@ -408,6 +451,7 @@ model User {
   threads_started  MessageThread[]
   thread_links     MessageParticipant[]
   messages_written Message[]
+  message_attachments MessageAttachment[]
   announcements    Announcement[]
   announcements_in AnnouncementRecipient[]
   deleter          User?                   @relation("UserDeletedBy", fields: [deleted_by], references: [id], onDelete: SetNull)
@@ -416,6 +460,9 @@ model User {
   @@index([status])
   @@index([manager_id], map: "users_manager_idx")
   @@index([department_id], map: "users_department_idx")
+  project_memberships ProjectMember[] @relation("ProjectMemberships")
+  project_memberships_created ProjectMember[] @relation("ProjectMembershipCreator")
+
   @@map("users")
 }
 
@@ -598,6 +645,7 @@ model GroupMember {
   group_id String   @db.Uuid
   user_id  String   @db.Uuid
   added_at DateTime @default(now()) @db.Timestamptz(6)
+  ends_on  DateTime? @db.Date
   group    Group    @relation(fields: [group_id], references: [id], onDelete: Cascade)
   user     User     @relation(fields: [user_id], references: [id])
 
@@ -687,6 +735,7 @@ model Site {
   name                    String
   name_ar                 String? // 0070 (G9): the Arabic site name; name stays the English one
   region_id               Int
+  project_id              String?           @db.Uuid // N-133 (2640): the project this site rolls up to
   workflow_version_id     String            @db.Uuid // the workflow version this site runs on; changed only by migration
   sub_region              String?
   cluster_id              String?           @db.Uuid
@@ -723,6 +772,7 @@ model Site {
   updated_at              DateTime          @updatedAt @db.Timestamptz(6)
 
   region               Region                 @relation(fields: [region_id], references: [id])
+  project              Project?               @relation(fields: [project_id], references: [id])
   workflow             WorkflowDefinition     @relation(fields: [workflow_version_id], references: [id])
   cluster              Cluster?               @relation(fields: [cluster_id], references: [id])
   tasks                TaskInstance[]
@@ -730,18 +780,8 @@ model Site {
   DocumentSlot         DocumentSlot[]
   BaselineEntry        BaselineEntry[]
   ChangeRequest        ChangeRequest[]
-  RfDesignRecord       RfDesignRecord[]
-  AcquisitionCandidate AcquisitionCandidate[]
-  ProcurementRecord    ProcurementRecord[]
-  GecolRecord          GecolRecord[]
-  HlcRecord            HlcRecord[]
-  PermitRecord         PermitRecord[]
   WarehouseSerial      WarehouseSerial[]
   WarehouseSiteQty     WarehouseSiteQty[]
-  QualityInspection    QualityInspection[]
-  Issue                Issue[]
-  ReadinessHandover    ReadinessHandover[]
-  AsBuiltRecord        AsBuiltRecord[]
   custom               Json                   @default("{}") @db.JsonB // admin-defined fields, validated by trigger
 
   @@unique([id, region_id]) // target of composite FKs (site_id, region_id)
@@ -751,6 +791,198 @@ model Site {
   @@index([project_phase, delivery_batch])
   @@index([custom], type: Gin)
   @@map("sites")
+}
+
+// PMO foundation (migrations 9643-9646, bundle J-1): one portfolio model over the unified Project
+// model above, with enforced membership levels, the strategic layer over the goals object of
+// migration 4245, the shared metrics dictionary, and the benefit-to-goal links (benefit reviews live in the benefit_reviews register, no parallel table).
+// The pmo_* tables are RLS-closed; reads and writes go only through the SECURITY DEFINER functions
+// of the same migrations (owner pmis_definer).
+model PmoPortfolio {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String   @unique
+  name_en     String
+  name_ar     String?
+  is_default  Boolean  @default(false)
+  created_by  String?  @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @updatedAt @db.Timestamptz(6)
+  row_version Int      @default(1)
+
+  projects PmoPortfolioProject[]
+  members  PmoPortfolioMember[]
+
+  @@map("pmo_portfolios")
+}
+
+model PmoPortfolioProject {
+  portfolio_id String   @db.Uuid
+  project_id   String   @db.Uuid
+  created_by   String?  @db.Uuid
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  portfolio PmoPortfolio @relation(fields: [portfolio_id], references: [id], onDelete: Cascade)
+  project   Project      @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@id([portfolio_id, project_id])
+  @@unique([project_id])
+  @@index([portfolio_id])
+  @@map("pmo_portfolio_projects")
+}
+
+model PmoPortfolioMember {
+  portfolio_id String   @db.Uuid
+  user_id      String   @db.Uuid
+  level        String // executive | pmo | delivery | operator (operator manages the own portfolio only, within the portfolio settings)
+  created_by   String?  @db.Uuid
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  portfolio PmoPortfolio @relation(fields: [portfolio_id], references: [id], onDelete: Cascade)
+
+  @@id([portfolio_id, user_id])
+  @@index([user_id])
+  @@map("pmo_portfolio_members")
+}
+
+model PmoStrategy {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String   @unique
+  name_en     String
+  name_ar     String?
+  horizon     String?
+  status      String   @default("draft") // draft | active | archived
+  created_by  String?  @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @updatedAt @db.Timestamptz(6)
+  row_version Int      @default(1)
+
+  goals          PmoStrategyGoal[]
+  rebalanceRuns  PmoRebalanceRun[]
+
+  @@map("pmo_strategies")
+}
+
+model PmoStrategyGoal {
+  strategy_id String   @db.Uuid
+  goal_id     String   @db.Uuid
+  created_by  String?  @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  strategy PmoStrategy @relation(fields: [strategy_id], references: [id], onDelete: Cascade)
+
+  @@id([strategy_id, goal_id])
+  @@index([goal_id])
+  @@map("pmo_strategy_goals")
+}
+
+model PmoRebalanceRun {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  strategy_id String   @db.Uuid
+  status      String   @default("decided") // decided | applied
+  decided_by  String?  @db.Uuid
+  reason      String
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  strategy PmoStrategy       @relation(fields: [strategy_id], references: [id], onDelete: Cascade)
+  items    PmoRebalanceItem[]
+
+  @@map("pmo_rebalance_runs")
+}
+
+model PmoRebalanceItem {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  run_id     String   @db.Uuid
+  project_id String   @db.Uuid
+  action     String // increase | decrease | hold | terminate
+  reason     String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  run     PmoRebalanceRun @relation(fields: [run_id], references: [id], onDelete: Cascade)
+  project Project         @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([run_id, project_id])
+  @@index([project_id])
+  @@map("pmo_rebalance_items")
+}
+
+model PmoTermination {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id String   @db.Uuid
+  decision   String   @default("terminate")
+  status     String   @default("requested") // requested | blocked | complete
+  decided_by String?  @db.Uuid
+  reason     String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @updatedAt @db.Timestamptz(6)
+
+  project Project               @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  steps   PmoTerminationStep[]
+
+  @@index([project_id])
+  @@map("pmo_terminations")
+}
+
+model PmoTerminationStep {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  termination_id String   @db.Uuid
+  step           String // project_status | funding_release | allocations_release | demand_close
+  status         String   @default("pending") // pending | done | blocked
+  dependency     String?
+  carrier_pr     Int?
+  detail         Json     @default("{}") @db.JsonB
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @updatedAt @db.Timestamptz(6)
+
+  termination PmoTermination @relation(fields: [termination_id], references: [id], onDelete: Cascade)
+
+  @@unique([termination_id, step])
+  @@map("pmo_termination_steps")
+}
+
+model PmoMetricDefinition {
+  key          String   @id
+  name_en      String
+  name_ar      String?
+  formula      String
+  unit         String   @default("count") // count | percent | ratio | days
+  scope        String   @default("portfolio") // portfolio | all
+  recomputable Boolean  @default(true)
+  dependency   String?
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  values PmoMetricValue[]
+
+  @@map("pmo_metric_definitions")
+}
+
+model PmoMetricValue {
+  scope_key   String
+  metric_key  String
+  ref_date    DateTime @db.Date
+  value       Decimal
+  inputs_hash String
+  computed_at DateTime @default(now()) @db.Timestamptz(6)
+  computed_by String?  @db.Uuid
+
+  definition PmoMetricDefinition @relation(fields: [metric_key], references: [key], onDelete: Cascade)
+
+  @@id([scope_key, metric_key, ref_date])
+  @@index([scope_key, ref_date])
+  @@map("pmo_metric_values")
+}
+
+model PmoBenefitGoalLink {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  benefit_id         String   @db.Uuid // logical reference to the benefits register of #3864 (no FK by design)
+  goal_id            String   @db.Uuid
+  measurement_source String
+  created_by         String?  @db.Uuid
+  created_at         DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([benefit_id, goal_id])
+  @@index([benefit_id])
+  @@index([goal_id])
+  @@map("pmo_benefit_goal_links")
 }
 
 // ============================================================================
@@ -1597,12 +1829,14 @@ model RoleAlias {
   @@map("role_aliases")
 }
 
+// U-26 (4030): kind master_header names a Master column by letter (target_key, no target_id).
 // DI-1 (0930): a written name (normalised by alias_norm) and the site, contractor or user it means. Never a grant. Written only by imp_entity_alias_save.
 model EntityAlias {
   kind       String
   alias      String
   label      String
-  target_id  String   @db.Uuid
+  target_id  String?  @db.Uuid
+  target_key String?
   source     String   @default("manual")
   is_active  Boolean  @default(true)
   note       String?
@@ -1671,7 +1905,7 @@ model MasterReconciliationDiff {
   header          String?
   field           String?
   master_value    String?
-  pmis_value      String?
+  sham_value      String?
   kind            String // diff, missing_in_pmis, missing_in_master, exception
   reason          String
   applicable      Boolean   @default(false)
@@ -2305,174 +2539,6 @@ model UserRoleAssignmentProfile {
 // 8. REGISTERS (lean; each is its own module)
 // ============================================================================
 
-model RfDesignRecord {
-  id                        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id                   String    @unique @db.Uuid
-  region_id                 Int
-  site                      Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  nominal_plan_issue_date   DateTime? @db.Date
-  nominal_lat               Decimal?  @db.Decimal(9, 6)
-  nominal_lon               Decimal?  @db.Decimal(9, 6)
-  search_ring_radius_m      Int?
-  search_ring_received_date DateTime? @db.Date
-  deviation_from_nominal_m  Decimal?  @db.Decimal(9, 1)
-  antenna_height_m          Decimal?  @db.Decimal(6, 1)
-  sectors                   Int?
-  azimuths                  String?
-  tilt                      String?
-  tss_plan_date             DateTime? @db.Date
-  custom                    Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([region_id])
-  @@index([custom], type: Gin)
-  @@map("rf_design_records")
-}
-
-model AcquisitionCandidate {
-  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id               String    @db.Uuid
-  region_id             Int
-  site                  Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  candidate_no          String
-  latitude              Decimal?  @db.Decimal(9, 6)
-  longitude             Decimal?  @db.Decimal(9, 6)
-  address               String?
-  distance_to_nominal_m Decimal?  @db.Decimal(9, 1)
-  within_search_ring    Boolean?
-  submitted_date        DateTime? @db.Date
-  mw_los_check          String?
-  test_pit_result       String?
-  tss_date              DateTime? @db.Date
-  selected              Boolean   @default(false)
-  selection_date        DateTime? @db.Date
-  owner_name            String?
-  ownership_type        String?
-  contact_person        String?
-  phone                 String?
-  email                 String?
-  negotiation_start     DateTime? @db.Date
-  contract_no           String?
-  contract_signoff_date DateTime? @db.Date
-  lease_expiry_date     DateTime? @db.Date
-  title_verified        Boolean?
-  custom                Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@unique([site_id, candidate_no])
-  @@index([region_id])
-  @@index([custom], type: Gin)
-  @@map("acquisition_candidates")
-}
-
-model ProcurementRecord {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id      String    @db.Uuid
-  region_id    Int
-  site         Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  scope        String // CW or TE
-  delivery     String? // outsourced / internal
-  pr_no        String?
-  pr_date      DateTime? @db.Date
-  po_wo_no     String?
-  po_wo_date   DateTime? @db.Date
-  party_id     String?   @db.Uuid
-  team_id      String?   @db.Uuid
-  order_status String?
-  remark       String?
-  custom       Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-  register_record_id String? @db.Uuid // 0019: the approved version that produced this row
-  record_version     Int?
-  hlc_approval_date  DateTime? @db.Date // 0042: scope HLC only, closes C3
-
-  @@index([site_id])
-  @@index([region_id, order_status])
-  @@index([custom], type: Gin)
-  @@map("procurement_records")
-}
-
-model GecolRecord {
-  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id                 String    @unique @db.Uuid
-  region_id               Int
-  site                    Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  pr_no                   String?
-  contractor              String?
-  survey_date             DateTime? @db.Date
-  layout_received         DateTime? @db.Date
-  layout_approved         DateTime? @db.Date
-  notice_date             DateTime? @db.Date
-  mos_date                DateTime? @db.Date
-  installation_finish     DateTime? @db.Date
-  aat_acceptance_date     DateTime? @db.Date
-  docs_approval_date      DateTime? @db.Date
-  meter_no                String?
-  power_on_date           DateTime? @db.Date
-  billing_conversion_date DateTime? @db.Date
-  status                  String?
-  remark                  String?
-  custom                  Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-  request_date            DateTime? @db.Date // Q56: the GECOL request is entered in the GECOL register
-  register_record_id      String?   @db.Uuid // 0019
-  record_version          Int?
-
-  @@index([region_id, status])
-  @@index([custom], type: Gin)
-  @@map("gecol_records")
-}
-
-model HlcRecord {
-  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id             String    @unique @db.Uuid
-  region_id           Int
-  site                Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  request_no          String? // legacy since 0042: the HLC request is a Procurement record of scope HLC
-  request_date        DateTime? @db.Date // legacy since 0042
-  fiber_uplink        String?
-  fiber_status        String?
-  internal_fiber_team String?
-  installation_date   DateTime? @db.Date
-  tx_link_tested_date DateTime? @db.Date
-  status              String?
-  remark              String?
-  custom              Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-  register_record_id  String?   @db.Uuid // 0019
-  record_version      Int?
-  link_received_date  DateTime? @db.Date // 0042: handover from HLC
-  in_service_date     DateTime? @db.Date // 0042: operation, closes C4
-  procurement_record_id String? @db.Uuid // 0042: the approved scope-HLC Procurement version
-
-  @@index([region_id, status])
-  @@index([custom], type: Gin)
-  @@map("hlc_records")
-}
-
-model PermitRecord {
-  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id          String    @db.Uuid
-  region_id        Int
-  site             Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  permit_type      String
-  applied_date     DateTime? @db.Date
-  status           String?
-  valid_from       DateTime? @db.Date
-  valid_to         DateTime? @db.Date
-  has_expiry       Boolean? // Q63c: yes = valid_to required once approved; no = permanent. Defaults from the permit type (trigger).
-  na_reason        String?
-  na_approved_by   String?
-  hse_checks       Json? // JSA/TRA, toolbox talk, work at height, lifting, LOTO, rescue
-  stop_work        Boolean   @default(false)
-  stop_lifted_date DateTime? @db.Date
-  remark           String?
-  custom           Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-  register_record_id String? @db.Uuid // 0019
-  record_version     Int?
-
-  @@index([site_id])
-  @@index([region_id, status])
-  @@index([valid_to])
-  @@index([custom], type: Gin)
-  @@map("permit_records")
-}
-
 model WarehouseItem {
   id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   item_code  String            @unique
@@ -2527,158 +2593,6 @@ model WarehouseSiteQty {
   @@unique([site_id, item_id])
   @@index([region_id])
   @@map("warehouse_site_qty")
-}
-
-model QualityInspection {
-  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  record_code        String    @unique
-  record_type        String
-  site_id            String    @db.Uuid
-  region_id          Int
-  site               Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  stage              String?
-  activity           String?
-  point_type         String?
-  description        String?
-  severity           String?
-  team               String?
-  party_id           String?   @db.Uuid
-  raised_date        DateTime? @db.Date
-  target_date        DateTime? @db.Date
-  result             String?
-  closed_date        DateTime? @db.Date
-  released_by        String?
-  root_cause         String?
-  linked_record_code String?
-  na_reason          String?
-  status             String?
-  blocking           Boolean   @default(false)
-  snag_id            String?   @db.Uuid
-  custom             Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([site_id])
-  @@index([region_id, status])
-  @@index([custom], type: Gin)
-  @@map("quality_inspections")
-}
-
-model Issue {
-  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id     String         @db.Uuid
-  region_id   Int
-  site        Site           @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  title       String
-  detail      String?
-  owner_id    String?        @db.Uuid
-  owner_text  String?
-  party_id    String?        @db.Uuid
-  raised_date DateTime       @db.Date
-  due_date    DateTime?      @db.Date
-  status      RegisterStatus @default(open)
-  closed_date DateTime?      @db.Date
-  delay_days  Int?
-  custom      Json           @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([site_id, status])
-  @@index([region_id, status])
-  @@index([custom], type: Gin)
-  @@map("issues")
-}
-
-model Risk {
-  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  risk_code      String         @unique
-  statement      String
-  category       String?
-  scope          String?
-  affected_sites Int?
-  probability    Int
-  impact         Int
-  response       String?
-  mitigation     String?
-  risk_owner     String?
-  action_owner   String?
-  target_date    DateTime?      @db.Date
-  status         RegisterStatus @default(open)
-  trend          String?
-  last_review    DateTime?      @db.Date
-  next_review    DateTime?      @db.Date
-  region_id      Int?
-  is_global      Boolean        @default(false) // explicit global row; NULL region alone never means global
-  custom         Json           @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([status])
-  @@index([custom], type: Gin)
-  @@map("risks")
-}
-
-model ReadinessHandover {
-  id                       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id                  String    @unique @db.Uuid
-  region_id                Int
-  site                     Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  commissioning_power_safe Boolean?
-  uplink_ready_date        DateTime? @db.Date
-  om_checklist             String?
-  na_reason                String?
-  om_accepted_by           String?
-  om_acceptance_date       DateTime? @db.Date
-  site_access_keys_handed  Boolean?
-  hoto_package_date        DateTime? @db.Date
-  legacy_handover_date     DateTime? @db.Date
-  obligations_closure_date DateTime? @db.Date
-  closure_approved_by      String?
-  closure_approval_date    DateTime? @db.Date
-  closure_ready            Boolean   @default(false)
-  custom                   Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([region_id])
-  @@index([custom], type: Gin)
-  @@map("readiness_handover")
-}
-
-model AsBuiltRecord {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id        String    @unique @db.Uuid
-  region_id      Int
-  site           Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  submitted_date DateTime? @db.Date
-  quantities     Json // item -> quantity (tower m, cables, trays, rods ...)
-  custom         Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([region_id])
-  @@index([custom], type: Gin)
-  @@map("as_built_records")
-}
-
-model Meeting {
-  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  title        String
-  meeting_date DateTime        @db.Timestamptz(6)
-  region_id    Int?
-  is_global    Boolean         @default(false) // explicit global row; NULL region alone never means global
-  attendees    Json?
-  minutes      String?
-  actions      MeetingAction[]
-  custom       Json            @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([meeting_date])
-  @@index([custom], type: Gin)
-  @@map("meetings")
-}
-
-model MeetingAction {
-  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  meeting_id  String         @db.Uuid
-  description String
-  owner_id    String?        @db.Uuid
-  due_date    DateTime?      @db.Date
-  status      RegisterStatus @default(open)
-  site_id     String?        @db.Uuid
-  meeting     Meeting        @relation(fields: [meeting_id], references: [id], onDelete: Cascade)
-
-  @@index([meeting_id])
-  @@map("meeting_actions")
 }
 
 // ============================================================================
@@ -2873,6 +2787,7 @@ model MessageThread {
   creator      User                 @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   participants MessageParticipant[]
   messages     Message[]
+  attachments  MessageAttachment[]
 
   @@map("message_threads")
 }
@@ -2899,11 +2814,38 @@ model Message {
   is_original Boolean  @default(false)
   created_at  DateTime @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
 
+  /** FT-10 (0.15.4256): the participants this message mentions. */
+  mention_user_ids String[] @default([]) @db.Uuid
+
   thread MessageThread @relation(fields: [thread_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   author User          @relation(fields: [author_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  attachments MessageAttachment[]
 
   @@index([thread_id, created_at], map: "messages_thread_idx")
   @@map("messages")
+}
+
+// FT-10 (0.15.4256): files attached to a chat message. thread_id and message_id are null from upload until the message is sent.
+model MessageAttachment {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  thread_id     String?  @db.Uuid
+  message_id    String?  @db.Uuid
+  uploaded_by   String   @db.Uuid
+  storage_key   String
+  original_name String
+  mime_type     String
+  ext           String
+  size_bytes    Int
+  sha256        String
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  thread  MessageThread? @relation(fields: [thread_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  message Message?       @relation(fields: [message_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  uploader User          @relation(fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([thread_id, created_at], map: "message_attachments_thread_idx")
+  @@index([message_id], map: "message_attachments_message_idx")
+  @@map("message_attachments")
 }
 
 model Announcement {
@@ -3304,4 +3246,220 @@ model IntakeStaged {
   @@index([status, kind, created_at])
   @@index([batch])
   @@map("intake_staged")
+}
+
+// Engine package H (migrations 9930-9934): search corpora/index, score profiles/factors/history,
+// contract schemas/versions, label catalogue, attachment profiles/records/downloads. Written only
+// through the guarded database doors (search_*, score_*, contract_*, label_*, attachment_*).
+model SearchCorpus {
+  key            String   @id
+  label_en       String
+  label_ar       String
+  module         String
+  scope_kind     String
+  owner_package  String   @default("search-engine")
+  consumer_state String   @default("registered")
+  weight         Int      @default(100)
+  enabled        Boolean  @default(true)
+  created_by     String?  @db.Uuid
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @default(now()) @db.Timestamptz(6)
+  entries        SearchIndexEntry[]
+
+  @@map("search_corpora")
+}
+
+model SearchIndexEntry {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  corpus_key String
+  corpus     SearchCorpus @relation(fields: [corpus_key], references: [key])
+  entity_id  String
+  title      String
+  subtitle   String?
+  href       String
+  region_id  Int?
+  body       String       @default("")
+  norm_text  String       @default("")
+  tsv        Unsupported("tsvector")?
+  updated_by String?      @db.Uuid
+  created_at DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at DateTime     @default(now()) @db.Timestamptz(6)
+
+  @@unique([corpus_key, entity_id])
+  @@index([region_id], map: "search_index_entries_region_idx")
+  @@map("search_index_entries")
+}
+
+model ScoreProfile {
+  key        String        @id
+  label_en   String
+  label_ar   String
+  module     String
+  bands      Json          @default("[{\"min\":85,\"band\":\"excellent\",\"rag\":\"green\"},{\"min\":70,\"band\":\"good\",\"rag\":\"green\"},{\"min\":50,\"band\":\"fair\",\"rag\":\"amber\"},{\"min\":0,\"band\":\"poor\",\"rag\":\"red\"}]")
+  enabled    Boolean       @default(true)
+  created_by String?       @db.Uuid
+  created_at DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at DateTime      @default(now()) @db.Timestamptz(6)
+  factors    ScoreFactor[]
+  history    ScoreHistory[]
+
+  @@map("score_profiles")
+}
+
+model ScoreFactor {
+  profile_key String
+  profile     ScoreProfile @relation(fields: [profile_key], references: [key])
+  code        String
+  label_en    String
+  label_ar    String
+  measure_key String
+  weight      Decimal      @db.Decimal
+  good        Decimal      @db.Decimal
+  bad         Decimal      @db.Decimal
+  min_sample  Int          @default(0)
+  enabled     Boolean      @default(true)
+
+  @@id([profile_key, code])
+  @@map("score_factors")
+}
+
+model ScoreHistory {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profile_key  String
+  profile      ScoreProfile @relation(fields: [profile_key], references: [key])
+  subject_type String
+  subject_id   String
+  region_id    Int?
+  total        Decimal?     @db.Decimal
+  band         String?
+  rag          String?
+  coverage_pct Decimal      @default(0) @db.Decimal
+  factors      Json         @default("[]")
+  evaluated_by String?      @db.Uuid
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+
+  @@index([profile_key, subject_type, subject_id, created_at(sort: Desc)], map: "score_history_subject_idx")
+  @@map("score_history")
+}
+
+model ContractSchema {
+  key              String                  @id
+  title            String
+  version          Int                     @default(1)
+  definition       Json
+  openapi_fragment String                  @default("")
+  db_check_sql     String                  @default("")
+  enabled          Boolean                 @default(true)
+  updated_by       String?                 @db.Uuid
+  created_at       DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime                @default(now()) @db.Timestamptz(6)
+  versions         ContractSchemaVersion[]
+
+  @@map("contract_schemas")
+}
+
+model ContractSchemaVersion {
+  key        String
+  schema     ContractSchema @relation(fields: [key], references: [key])
+  version    Int
+  definition Json
+  reason     String
+  created_by String?        @db.Uuid
+  created_at DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@id([key, version])
+  @@map("contract_schema_versions")
+}
+
+model LabelCatalogue {
+  key         String   @id
+  namespace   String
+  en          String
+  ar          String   @default("")
+  source      String   @default("ui")
+  description String?
+  version     Int      @default(1)
+  enabled     Boolean  @default(true)
+  updated_by  String?  @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([namespace], map: "label_catalogue_namespace_idx")
+  @@map("label_catalogue")
+}
+
+model AttachmentProfile {
+  key                String       @id
+  label_en           String
+  label_ar           String
+  module             String
+  owner_types        String[]     @default([])
+  mime_types         String[]     @default([])
+  extensions         String[]     @default([])
+  max_bytes          BigInt       @default(26214400)
+  require_virus_scan Boolean      @default(false)
+  strip_exif         Boolean      @default(true)
+  retention_days     Int          @default(0)
+  download_audit     Boolean      @default(true)
+  enabled            Boolean      @default(true)
+  created_by         String?      @db.Uuid
+  created_at         DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime     @default(now()) @db.Timestamptz(6)
+  attachments        Attachment[]
+
+  @@map("attachment_profiles")
+}
+
+model Attachment {
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profile_key        String
+  profile            AttachmentProfile   @relation(fields: [profile_key], references: [key])
+  owner_type         String
+  owner_id           String
+  region_id          Int?
+  storage_key        String              @unique
+  original_name      String
+  mime_type          String
+  size_bytes         BigInt
+  sha256             String?
+  status             String              @default("ready")
+  scan_status        String              @default("skipped")
+  exif_stripped      Boolean             @default(false)
+  retention_until    DateTime?           @db.Timestamptz(6)
+  download_count     Int                 @default(0)
+  last_downloaded_at DateTime?           @db.Timestamptz(6)
+  last_downloaded_by String?             @db.Uuid
+  created_by         String?             @db.Uuid
+  created_at         DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime            @default(now()) @db.Timestamptz(6)
+  downloads          AttachmentDownload[]
+
+  @@index([owner_type, owner_id, created_at(sort: Desc)], map: "attachments_owner_idx")
+  @@map("attachments")
+}
+
+model AttachmentDownload {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  attachment_id String     @db.Uuid
+  attachment    Attachment @relation(fields: [attachment_id], references: [id])
+  downloaded_by String?    @db.Uuid
+  purpose       String?
+  created_at    DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@map("attachment_downloads")
+}
+
+model LabelDraft {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  label_key     String
+  draft_ar      String
+  status        String    @default("draft")
+  source        String    @default("manual")
+  created_by    String?   @db.Uuid
+  reviewed_by   String?   @db.Uuid
+  review_reason String?
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  reviewed_at   DateTime? @db.Timestamptz(6)
+
+  @@map("label_drafts")
 }

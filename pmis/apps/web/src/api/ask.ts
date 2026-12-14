@@ -1,43 +1,64 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { components } from './schema';
+import type { AskMessage, AskQuestionResult, AskShareResult, AskThreadSummary, ConnectAsk, ConnectAskState } from './types';
 
-/** N-140 "Ask" stage A (migration 3210, contract 0.15.3210): the deterministic query assistant, off by default behind `ask.features`. */
-type S = components['schemas'];
-export type AskFeatures = S['AskFeatures'];
-export type AskFeaturesState = S['AskFeaturesState'];
-export type AskSaveInput = S['AskSaveInput'];
-export type AskAnswer = S['AskAnswer'];
+/** 8080 (design docs/spec/connect-ask.md): the Ask assistant surface. The top-bar button and panel, the conversation
+ * list, the question composer, the per-conversation delete and the share-to-thread action. Everything reads the guarded
+ * switch first; while `enabled` is false no Ask entry shows. */
 
-/** The public flags, for every signed-in user (`GET /ask/features`). Fails closed: an error reads as off. */
-export const useAskFeatures = () =>
-  useQuery({
-    queryKey: ['askFeatures'],
-    staleTime: 60_000,
-    queryFn: () => api.get<AskFeatures>('/ask/features'),
-  });
+/** The Ask switch, the caps and the module scope (8080); while off the top bar shows no Ask button. */
+export const useAskFeatures = (enabled = true) => useQuery({ queryKey: ['connect-ask-features'], enabled, queryFn: () => api.get<ConnectAsk>('/connect/ask/features'), staleTime: 30_000 });
 
-/** The full state with the version, for Settings > Ask (`GET /settings/ask-features`). */
-export const useAskSettings = () =>
-  useQuery({
-    queryKey: ['askSettings'],
-    queryFn: () => api.get<AskFeaturesState>('/settings/ask-features'),
-  });
+/** Settings > Connect > Ask (8080). */
+export const useConnectAskSettings = (enabled = true) => useQuery({ queryKey: ['connect-ask-settings'], enabled, queryFn: () => api.get<ConnectAskState>('/settings/connect-ask'), staleTime: 30_000 });
 
-export function useSetAskSettings() {
+export function useSetConnectAskSettings() {
   const qc = useQueryClient();
-  return useMutation<AskFeaturesState, ApiError, { version: number; body: AskSaveInput }>({
-    mutationFn: ({ version, body }) => api.put('/settings/ask-features', { version, body }),
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ['askSettings'] });
-      void qc.invalidateQueries({ queryKey: ['askFeatures'] });
+  return useMutation<ConnectAskState, ApiError, { version: number; reason: string; value: ConnectAsk }>({
+    mutationFn: ({ version, reason, value }) => api.put('/settings/connect-ask', { version, body: { reason, value } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['connect-ask-settings'] }); void qc.invalidateQueries({ queryKey: ['connect-ask-features'] }); },
+  });
+}
+
+/** My Ask conversations (8080). */
+export const useAskThreads = (enabled = true) => useQuery({ queryKey: ['ask-threads'], enabled, queryFn: () => api.get<AskThreadSummary[]>('/connect/ask/threads'), staleTime: 15_000 });
+
+/** The messages of the open conversation (8080); polled gently while the panel waits on the engine. */
+export const useAskMessages = (threadId: string | null) =>
+  useQuery({
+    queryKey: ['ask-messages', threadId],
+    enabled: threadId !== null,
+    queryFn: () => api.get<AskMessage[]>(`/connect/ask/threads/${threadId}/messages`),
+    refetchInterval: (q) => {
+      const rows = q.state.data ?? [];
+      return rows.length > 0 && rows[rows.length - 1]!.role === 'question' ? 3000 : false;
+    },
+  });
+
+/** Queue a question; a missing thread_id opens a new conversation (8080). */
+export function useAskQuestion() {
+  const qc = useQueryClient();
+  return useMutation<AskQuestionResult, ApiError, { thread_id?: string | null; question: string }>({
+    mutationFn: (b) => api.post('/connect/ask/questions', { body: b }),
+    onSettled: (_d, _e, v) => {
+      void qc.invalidateQueries({ queryKey: ['ask-threads'] });
+      void qc.invalidateQueries({ queryKey: ['ask-messages', v.thread_id ?? null] });
     },
   });
 }
 
-/** Ask a question (`POST /ask`). */
-export function useAsk() {
-  return useMutation<AskAnswer, ApiError, { question: string }>({
-    mutationFn: (body) => api.post('/ask', { body }),
+/** Delete one of my conversations (8080). */
+export function useDropAskThread() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { id: string }>({
+    mutationFn: ({ id }) => api.del(`/connect/ask/threads/${id}`),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['ask-threads'] }),
+  });
+}
+
+/** Share an answer into a Connect thread, citations attached as links (8080). */
+export function useShareAskAnswer(threadId: string) {
+  return useMutation<AskShareResult, ApiError, { message_id: string; target_thread_id: string }>({
+    mutationFn: (b) => api.post(`/connect/ask/threads/${threadId}/share`, { body: b }),
   });
 }
