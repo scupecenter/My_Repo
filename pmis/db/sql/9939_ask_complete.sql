@@ -194,3 +194,8 @@ REVOKE ALL ON FUNCTION public.ask_questions_today() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.ask_questions_today() FROM sham_app;
 GRANT EXECUTE ON FUNCTION public.ask_questions_today() TO pmis_definer;
 GRANT EXECUTE ON FUNCTION public.ask_questions_today() TO pmis_app;
+
+-- Question and its engine answer are written in one transaction, so now()
+-- would give both rows the same timestamp and scramble conversation order;
+-- clock_timestamp() keeps insertion order (9939).
+ALTER TABLE public.ask_messages ALTER COLUMN created_at SET DEFAULT clock_timestamp();
