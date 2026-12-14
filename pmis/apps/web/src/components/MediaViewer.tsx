@@ -10,6 +10,7 @@ import { MediaProofing } from './MediaProofing';
 import { PanoramaView } from './PanoramaView';
 import { Tip } from './Tip';
 import { LoadingSkeleton } from './States';
+import { mobileImageLoading, mobileSkeleton } from '@/lib/mobilePerf';
 
 /** Distance as people read it: metres under a kilometre, else kilometres with one decimal. */
 export const fmtDistance = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
@@ -50,8 +51,8 @@ export function MediaViewer({ it, ar, onClose }: { it: MediaItem; ar: boolean; o
             <div className="flex h-[min(62vh,560px)] items-center justify-center overflow-hidden rounded bg-card2" data-testid="viewer-stage">
               {video ? <video src={it.download_url} controls className="h-full w-full" data-testid="viewer-video" />
                 : pano && src ? <PanoramaView src={src} label={typeName} />
-                  : src ? <img src={src} alt={typeName} className="max-h-full max-w-full object-contain" data-testid="viewer-image" />
-                    : original.isError ? <p className="text-sm text-mute" data-testid="viewer-loading">{t('media.viewer_failed')}</p> : <div className="w-full p-4"><LoadingSkeleton rows={2} testid="viewer-loading" /></div>}
+                  : src ? <img src={src} alt={typeName} {...mobileImageLoading(true)} className="max-h-full max-w-full object-contain" data-testid="viewer-image" />
+                    : original.isError ? <p className="text-sm text-mute" data-testid="viewer-loading">{t('media.viewer_failed')}</p> : <div className="w-full p-4"><LoadingSkeleton rows={mobileSkeleton('list', 2).rows} height={mobileSkeleton('list', 2).heightPx} testid="viewer-loading" /></div>}
             </div>
             <div className="space-y-3 text-sm">
               <dl className="space-y-1" data-testid="viewer-facts">

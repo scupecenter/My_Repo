@@ -67,6 +67,7 @@ export function paint(prefs: Appearance): void {
   const el = document.documentElement;
   for (const k of Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]) {
     const v = prefs[k];
+    if (k === 'show_confirmations' || k === 'confirm_countdown') continue; // read by lib/confirmPrefs, no CSS attribute
     // `motion` reuses the unified motion system (#274: data-motion + styles/motion.css): the profile's
     // `reduced` forces reduced; `full` (the standard) leaves the browser choice (Settings > Screens > Motion).
     if (k === 'motion') {
