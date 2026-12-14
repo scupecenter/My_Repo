@@ -15,7 +15,7 @@
  * or assignment) and never sent before a permitted human approves it.
  */
 import {
-  qualificationEligibility,
+  effectiveQualificationSettings, qualificationEligibility,
   type CompetencyRow,
   type QualificationSettings,
 } from './qualification.rules';
@@ -149,15 +149,13 @@ export function assessInitiationResourcePlan(
         competencies: r.holder_competencies,
         start_date: r.start_date,
         end_date: r.end_date,
-        settings: {
-          qualification_guard_enabled: true,
-          critical_skill_codes: [r.skill_code],
-          ...(qualification ?? {}),
-        },
+        settings: (() => { const q = effectiveQualificationSettings(qualification);
+          return { ...q, qualification_mode: q.qualification_mode === 'off' ? 'block' as const : q.qualification_mode,
+            qualification_guard_enabled: true,
+            critical_skill_codes: [...new Set([...q.critical_skill_codes, r.skill_code.toLowerCase()])] }; })(),
       });
-      if (!verdict.eligible) problems.push(`holder_not_competent:${r.ref}:${verdict.status}`);
-      else if (verdict.status === 'expiring_soon') warnings.push(`competence_expiring_soon:${r.ref}:${verdict.valid_until}`);
-      for (const w of verdict.warnings) warnings.push(`holder_qualification_warning:${r.ref}:${w}`);
+      if (verdict.blocked) problems.push(`holder_not_competent:${r.ref}:${verdict.status}`);
+      else if (verdict.warning) warnings.push(`holder_competence_warning:${r.ref}:${verdict.status}:${verdict.valid_until ?? ''}`);
     }
   }
   const ready = problems.length === 0;
@@ -432,27 +430,44 @@ export function assessInitiationResourceRoleHolders(
 }
 
 /* --- Competence gap report (PMI-07 / INIT-05) ------------------------- */
+/** Rows are live verdicts (one per person and critical skill, computed by
+ * qualification.rules from the Competencies register); this only counts
+ * them and names one deduped trigger per gap or expiring qualification. */
 export function competenceGapReport(rows: {
   person_id: string | null; person_name: string | null; skill_code: string;
   status: string; valid_until: string | null; critical: boolean;
-}[]): { total: number; eligible: number; gaps: typeof rows; expiring_soon: typeof rows;
-  by_skill: Record<string, { total: number; gaps: number }>; triggers: InitiationTrigger[] } {
-  const gaps = rows.filter((r) => ['expired', 'missing', 'below_min_level', 'proof_missing', 'proof_no_expiry'].includes(r.status));
+  level?: string | null; min_level?: string | null; waiver_until?: string | null;
+}[]): { total: number; eligible: number; waived: number; gaps: typeof rows; expiring_soon: typeof rows;
+  by_skill: Record<string, { total: number; gaps: number; expiring_soon: number }>; triggers: InitiationTrigger[] } {
+  const gapStatuses = ['expired', 'missing', 'below_min_level', 'certificate_missing',
+    'evidence_missing', 'expiry_missing', 'proof_missing', 'proof_no_expiry'];
+  const gaps = rows.filter((r) => gapStatuses.includes(r.status));
   const expiring = rows.filter((r) => r.status === 'expiring_soon');
-  const by_skill: Record<string, { total: number; gaps: number }> = {};
+  const waived = rows.filter((r) => ['waived', 'exempt'].includes(r.status));
+  const by_skill: Record<string, { total: number; gaps: number; expiring_soon: number }> = {};
   for (const r of rows) {
-    by_skill[r.skill_code] ??= { total: 0, gaps: 0 };
+    by_skill[r.skill_code] ??= { total: 0, gaps: 0, expiring_soon: 0 };
     by_skill[r.skill_code].total += 1;
     if (gaps.includes(r)) by_skill[r.skill_code].gaps += 1;
+    if (expiring.includes(r)) by_skill[r.skill_code].expiring_soon += 1;
   }
-  const triggers: InitiationTrigger[] = [
+  const seen = new Set<string>();
+  const triggers: InitiationTrigger[] = [];
+  for (const t of [
     ...gaps.filter((r) => r.critical).map((r) => ({ kind: 'critical_competence_gap',
       dedupe_key: `competence-gap:${r.person_id ?? r.person_name}:${r.skill_code}:${r.status}`,
       audit_event: 'pmo.allocation.initiation.competence_gap', notify: true })),
     ...expiring.map((r) => ({ kind: 'competence_expiring_soon',
       dedupe_key: `competence-expiry:${r.person_id ?? r.person_name}:${r.skill_code}:${r.valid_until}`,
       audit_event: 'pmo.allocation.initiation.competence_expiring', notify: true })),
-  ];
-  return { total: rows.length, eligible: rows.length - gaps.length, gaps,
+    ...waived.map((r) => ({ kind: 'competence_waiver_expiring',
+      dedupe_key: `competence-waiver:${r.person_id ?? r.person_name}:${r.skill_code}:${r.waiver_until ?? r.valid_until}`,
+      audit_event: 'pmo.allocation.initiation.competence_waiver', notify: true })),
+  ]) {
+    if (seen.has(t.dedupe_key)) continue;
+    seen.add(t.dedupe_key);
+    triggers.push(t);
+  }
+  return { total: rows.length, eligible: rows.length - gaps.length, waived: waived.length, gaps,
     expiring_soon: expiring, by_skill, triggers };
 }

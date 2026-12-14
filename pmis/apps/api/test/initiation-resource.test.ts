@@ -94,3 +94,19 @@ describe("role authority 318-320 + competence gaps (PMI-07/INIT-05)", () => {
     expect(assessInitiationResourceRoleHolders({ project_manager: "pm" }).ready).toBe(false);
   });
 });
+
+describe("competence gap report live statuses (PMI-07)", () => {
+  it("counts level/certificate/evidence/expiry gaps and waived, one trigger per state", () => {
+    const rows = [
+      { person_id: "p1", person_name: "A", skill_code: "rf_rigging", status: "below_min_level", valid_until: "2028-01-01", critical: true },
+      { person_id: "p1", person_name: "A", skill_code: "rf_rigging", status: "below_min_level", valid_until: "2028-01-01", critical: true },
+      { person_id: "p2", person_name: "B", skill_code: "rf_rigging", status: "certificate_missing", valid_until: null, critical: true },
+      { person_id: "p3", person_name: "C", skill_code: "rf_rigging", status: "waived", valid_until: "2026-01-01", critical: true, waiver_until: "2027-03-31" },
+    ];
+    const r = competenceGapReport(rows);
+    expect(r).toMatchObject({ total: 4, eligible: 1, waived: 1 });
+    expect(r.by_skill.rf_rigging).toEqual({ total: 4, gaps: 3, expiring_soon: 0 });
+    expect(new Set(r.triggers.map((t) => t.dedupe_key)).size).toBe(r.triggers.length);
+    expect(r.triggers.map((t) => t.kind)).toContain("competence_waiver_expiring");
+  });
+});

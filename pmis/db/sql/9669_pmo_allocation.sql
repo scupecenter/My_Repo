@@ -61,7 +61,7 @@ CREATE TRIGGER b_settings_pmo_allocation_delete BEFORE DELETE ON settings FOR EA
 -- The setting as stored (only the door writes it); a damaged value reads as the default.
 CREATE OR REPLACE FUNCTION public.pmo_allocation_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false, "reallocation_enabled": false, "reallocation_go_live_weight": 60, "reallocation_capacity_weight": 40, "reallocation_min_score": 50, "reallocation_horizon_weeks": 8, "qualification_guard_enabled": false, "qualification_warn_only": false, "critical_skill_codes": [], "qualification_warn_days": 30, "qualification_min_levels": {}, "qualification_proof_required_skills": [], "initiation_ai_draft_enabled": false}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false, "reallocation_enabled": false, "reallocation_go_live_weight": 60, "reallocation_capacity_weight": 40, "reallocation_min_score": 50, "reallocation_horizon_weeks": 8, "qualification_guard_enabled": false, "qualification_warn_only": false, "critical_skill_codes": [], "qualification_warn_days": 30, "qualification_min_levels": {}, "qualification_proof_required_skills": [], "qualification_mode": "off", "critical_skill_requirements": [], "qualification_certificate_codes": {}, "qualification_waiver_enabled": true, "qualification_waiver_max_days": 366, "qualification_notify_enabled": false, "initiation_ai_draft_enabled": false}'::jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'pmo.allocation';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
@@ -93,7 +93,7 @@ BEGIN
     PERFORM public.wfe_err1('/', 'invalid', 'The allocation settings must be an object.');
   END IF;
   SELECT string_agg(key, ', ' ORDER BY key COLLATE "C") INTO bad FROM jsonb_object_keys(p_body) key
-   WHERE key NOT IN ('default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions', 'reallocation_enabled', 'reallocation_go_live_weight', 'reallocation_capacity_weight', 'reallocation_min_score', 'reallocation_horizon_weeks', 'qualification_guard_enabled', 'qualification_warn_only', 'critical_skill_codes', 'qualification_warn_days', 'qualification_min_levels', 'qualification_proof_required_skills', 'initiation_ai_draft_enabled');
+   WHERE key NOT IN ('default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions', 'reallocation_enabled', 'reallocation_go_live_weight', 'reallocation_capacity_weight', 'reallocation_min_score', 'reallocation_horizon_weeks', 'qualification_guard_enabled', 'qualification_warn_only', 'critical_skill_codes', 'qualification_warn_days', 'qualification_min_levels', 'qualification_proof_required_skills', 'qualification_mode', 'critical_skill_requirements', 'qualification_certificate_codes', 'qualification_waiver_enabled', 'qualification_waiver_max_days', 'qualification_notify_enabled', 'initiation_ai_draft_enabled');
   IF bad IS NOT NULL THEN PERFORM public.wfe_err1('/', 'unknown_field', format('Unknown keys: %s', bad)); END IF;
   IF NOT (p_body ->> 'default_mode') IN ('hours', 'percentages') THEN
     PERFORM public.wfe_err1('/default_mode', 'invalid', 'The default allocation mode is hours or percentages.');
@@ -166,6 +166,27 @@ BEGIN
      OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(p_body -> 'qualification_proof_required_skills') c WHERE c !~ '^[a-z0-9_]{2,30}$')) THEN
     PERFORM public.wfe_err1('/qualification_proof_required_skills', 'invalid', 'Proof-required skills are skill codes.');
   END IF;
+  IF p_body ? 'qualification_mode' AND (p_body ->> 'qualification_mode') NOT IN ('off', 'warn', 'block') THEN
+    PERFORM public.wfe_err1('/qualification_mode', 'invalid', 'off, warn or block.');
+  END IF;
+  IF p_body ? 'qualification_certificate_codes' AND (jsonb_typeof(p_body -> 'qualification_certificate_codes') <> 'object'
+     OR EXISTS (SELECT 1 FROM jsonb_each_text(p_body -> 'qualification_certificate_codes') e
+                 WHERE e.key !~ '^[a-z0-9_]{2,30}$' OR e.value !~ '^[a-z0-9_]{2,60}$')) THEN
+    PERFORM public.wfe_err1('/qualification_certificate_codes', 'invalid', 'Certificate codes map skill codes to certificate codes.');
+  END IF;
+  IF p_body ? 'critical_skill_requirements' AND jsonb_typeof(p_body -> 'critical_skill_requirements') <> 'array' THEN
+    PERFORM public.wfe_err1('/critical_skill_requirements', 'invalid', 'Requirements are a list per skill.');
+  END IF;
+  IF p_body ? 'qualification_waiver_enabled' AND jsonb_typeof(p_body -> 'qualification_waiver_enabled') <> 'boolean' THEN
+    PERFORM public.wfe_err1('/qualification_waiver_enabled', 'invalid', 'Waivers are on or off.');
+  END IF;
+  IF p_body ? 'qualification_notify_enabled' AND jsonb_typeof(p_body -> 'qualification_notify_enabled') <> 'boolean' THEN
+    PERFORM public.wfe_err1('/qualification_notify_enabled', 'invalid', 'Qualification notifications are on or off.');
+  END IF;
+  IF p_body ? 'qualification_waiver_max_days' AND (jsonb_typeof(p_body -> 'qualification_waiver_max_days') <> 'number'
+     OR (p_body ->> 'qualification_waiver_max_days')::numeric NOT BETWEEN 1 AND 730) THEN
+    PERFORM public.wfe_err1('/qualification_waiver_max_days', 'invalid', 'Whole days from 1 to 730.');
+  END IF;
   nxt := jsonb_build_object('default_mode', p_body ->> 'default_mode',
                             'default_weekly_hours', (p_body ->> 'default_weekly_hours')::int,
                             'over_allocation_pct', (p_body ->> 'over_allocation_pct')::int,
@@ -183,6 +204,14 @@ BEGIN
                             'qualification_warn_days', coalesce((p_body ->> 'qualification_warn_days')::int, 30),
                             'qualification_min_levels', coalesce(p_body -> 'qualification_min_levels', '{}'::jsonb),
                             'qualification_proof_required_skills', coalesce(p_body -> 'qualification_proof_required_skills', '[]'::jsonb),
+                            'qualification_mode', coalesce(p_body ->> 'qualification_mode',
+                              CASE WHEN NOT coalesce((p_body -> 'qualification_guard_enabled')::boolean, false) THEN 'off'
+                                   WHEN coalesce((p_body -> 'qualification_warn_only')::boolean, false) THEN 'warn' ELSE 'block' END),
+                            'critical_skill_requirements', coalesce(p_body -> 'critical_skill_requirements', '[]'::jsonb),
+                            'qualification_certificate_codes', coalesce(p_body -> 'qualification_certificate_codes', '{}'::jsonb),
+                            'qualification_waiver_enabled', coalesce((p_body -> 'qualification_waiver_enabled')::boolean, true),
+                            'qualification_waiver_max_days', coalesce((p_body ->> 'qualification_waiver_max_days')::int, 366),
+                            'qualification_notify_enabled', coalesce((p_body -> 'qualification_notify_enabled')::boolean, false),
                             'initiation_ai_draft_enabled', coalesce((p_body -> 'initiation_ai_draft_enabled')::boolean, false));
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('pmo.allocation',
@@ -482,27 +511,36 @@ END $$;
 -- exemption passes as exempt. Warn-only mode never refuses here; the
 -- verdict/warning is surfaced by the skills and gap doors instead.
 -- The same verdict as qualification.rules.ts; off by default.
-CREATE OR REPLACE FUNCTION public.pmo_alloc_qualification_guard(p_person uuid, p_skill text, p_end date) RETURNS void
+CREATE OR REPLACE FUNCTION public.pmo_alloc_qualification_guard(p_person uuid, p_skill text, p_end date, p_start date DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE cfg jsonb := public.pmo_allocation_cfg(); emp text; ok boolean; min_level text; proof_req boolean;
+DECLARE cfg jsonb := public.pmo_allocation_cfg(); emp text; ok boolean; min_level text; proof_req boolean; cert_code text; mode text; status text; ex_until date; valid_until date;
 BEGIN
-  IF NOT coalesce((cfg ->> 'qualification_guard_enabled')::boolean, false) THEN RETURN; END IF;
-  IF coalesce((cfg ->> 'qualification_warn_only')::boolean, false) THEN RETURN; END IF;
+  mode := coalesce(cfg ->> 'qualification_mode',
+    CASE WHEN NOT coalesce((cfg ->> 'qualification_guard_enabled')::boolean, false) THEN 'off'
+         WHEN coalesce((cfg ->> 'qualification_warn_only')::boolean, false) THEN 'warn' ELSE 'block' END);
+  IF mode = 'off' THEN RETURN jsonb_build_object('status', 'guard_off', 'mode', mode, 'eligible', true, 'blocked', false, 'warning', false); END IF;
   IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(cfg -> 'critical_skill_codes', '[]'::jsonb)) c
-                 WHERE lower(c) = lower(p_skill)) THEN RETURN; END IF;
+                 WHERE lower(c) = lower(p_skill)) THEN
+    RETURN jsonb_build_object('status', 'not_critical', 'mode', mode, 'eligible', true, 'blocked', false, 'warning', false);
+  END IF;
   IF p_person IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
       jsonb_build_object('path', '/person_id', 'code', 'qualification_missing',
         'message', 'Critical work names a person whose qualification can be checked.'))));
   END IF;
-  IF EXISTS (SELECT 1 FROM public.pmo_qualification_exemptions e
-              WHERE e.person_id = p_person AND lower(e.skill_code) = lower(p_skill)
-                AND e.revoked_at IS NULL AND e.valid_from <= p_end AND e.valid_until >= p_end) THEN
-    RETURN;
+  SELECT max(e.valid_until) INTO ex_until FROM public.pmo_qualification_exemptions e
+   WHERE e.person_id = p_person AND lower(e.skill_code) = lower(p_skill)
+     AND e.revoked_at IS NULL AND e.valid_from <= coalesce(p_start, p_end) AND e.valid_until >= p_end;
+  IF ex_until IS NOT NULL AND coalesce((cfg ->> 'qualification_waiver_enabled')::boolean, true) THEN
+    RETURN jsonb_build_object('status', 'exempt', 'mode', mode, 'eligible', true, 'blocked', false,
+      'warning', true, 'waiver_until', ex_until, 'warnings',
+      jsonb_build_array('qualification_exempt:' || lower(p_skill) || ':' || ex_until::text));
   END IF;
   min_level := cfg -> 'qualification_min_levels' ->> lower(p_skill);
   proof_req := EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(cfg -> 'qualification_proof_required_skills', '[]'::jsonb)) c
                         WHERE lower(c) = lower(p_skill));
+  cert_code := lower(coalesce(cfg -> 'qualification_certificate_codes' ->> lower(p_skill), ''));
+  IF cert_code <> '' THEN proof_req := true; END IF;
   SELECT employee_id INTO emp FROM public.users WHERE id = p_person;
   SELECT EXISTS (SELECT 1 FROM public.register_records r
                  WHERE r.register_key = 'staff_competencies' AND r.is_current AND r.state = 'approved'
@@ -514,16 +552,77 @@ BEGIN
                           WHEN 'Practitioner' THEN 2 WHEN 'Awareness' THEN 1 ELSE 0 END
                         >= CASE min_level WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3
                           WHEN 'Practitioner' THEN 2 ELSE 1 END)
-                   AND (NOT proof_req OR nullif(btrim(coalesce(r.data ->> 'certificate_no', r.data ->> 'proof_ref', '')), '') IS NOT NULL)
+                   AND (NOT proof_req OR nullif(btrim(coalesce(r.data ->> 'certificate_code', r.data ->> 'certificate_no', r.data ->> 'proof_ref', r.data ->> 'evidence_ref', '')), '') IS NOT NULL)
+                   AND (cert_code = '' OR lower(coalesce(r.data ->> 'certificate_code', r.data ->> 'certificate_no', '')) = cert_code)
                    AND (CASE WHEN proof_req THEN (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$'
                                   AND (r.data ->> 'expiry_date')::date >= p_end
                              ELSE coalesce(r.data ->> 'expiry_date', '') !~ '^\d{4}-\d{2}-\d{2}$'
                                   OR (r.data ->> 'expiry_date')::date >= p_end END)) INTO ok;
-  IF NOT ok THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
-      jsonb_build_object('path', '/skill_code', 'code', 'qualification_expired',
-        'message', 'No qualification for this critical skill is valid through the allocation end at the required level and proof.'))));
+  SELECT max(CASE WHEN (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$' THEN (r.data ->> 'expiry_date')::date END)
+    INTO valid_until FROM public.register_records r
+   WHERE r.register_key = 'staff_competencies' AND r.is_current AND r.state = 'approved'
+     AND lower(coalesce(r.data ->> 'competency', '')) = lower(p_skill)
+     AND ((r.data ->> 'holder_user') = p_person::text OR (emp IS NOT NULL AND (r.data ->> 'employee_no') = emp));
+  IF ok THEN
+    status := CASE WHEN valid_until IS NOT NULL
+      AND valid_until <= p_end + coalesce((cfg ->> 'qualification_warn_days')::int, 30)
+      THEN 'expiring_soon' ELSE 'eligible' END;
+    RETURN jsonb_build_object('status', status, 'mode', mode, 'eligible', true, 'blocked', false,
+      'warning', status = 'expiring_soon', 'valid_until', valid_until,
+      'warnings', CASE WHEN status = 'expiring_soon'
+        THEN jsonb_build_array('qualification_expiring_soon:' || lower(p_skill) || ':' || valid_until::text)
+        ELSE '[]'::jsonb END);
   END IF;
+  status := CASE
+    WHEN NOT EXISTS (SELECT 1 FROM public.register_records r
+      WHERE r.register_key = 'staff_competencies' AND r.is_current AND r.state = 'approved'
+        AND lower(coalesce(r.data ->> 'competency', '')) = lower(p_skill)
+        AND ((r.data ->> 'holder_user') = p_person::text OR (emp IS NOT NULL AND (r.data ->> 'employee_no') = emp))) THEN 'missing'
+    WHEN min_level IS NOT NULL AND EXISTS (SELECT 1 FROM public.register_records r
+      WHERE r.register_key = 'staff_competencies' AND r.is_current AND r.state = 'approved'
+        AND lower(coalesce(r.data ->> 'competency', '')) = lower(p_skill)
+        AND ((r.data ->> 'holder_user') = p_person::text OR (emp IS NOT NULL AND (r.data ->> 'employee_no') = emp))
+        AND CASE r.data ->> 'competency_level' WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3
+              WHEN 'Practitioner' THEN 2 WHEN 'Awareness' THEN 1 ELSE 0 END
+            < CASE min_level WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3 WHEN 'Practitioner' THEN 2 ELSE 1 END)
+      AND NOT EXISTS (SELECT 1 FROM public.register_records r
+      WHERE r.register_key = 'staff_competencies' AND r.is_current AND r.state = 'approved'
+        AND lower(coalesce(r.data ->> 'competency', '')) = lower(p_skill)
+        AND ((r.data ->> 'holder_user') = p_person::text OR (emp IS NOT NULL AND (r.data ->> 'employee_no') = emp))
+        AND CASE r.data ->> 'competency_level' WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3
+              WHEN 'Practitioner' THEN 2 WHEN 'Awareness' THEN 1 ELSE 0 END
+            >= CASE min_level WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3 WHEN 'Practitioner' THEN 2 ELSE 1 END)
+      THEN 'below_min_level'
+    WHEN cert_code <> '' AND valid_until IS NOT NULL AND valid_until >= p_end THEN 'certificate_missing'
+    WHEN proof_req AND valid_until IS NULL THEN 'proof_no_expiry'
+    ELSE 'expired' END;
+  IF mode = 'warn' THEN
+    RETURN jsonb_build_object('status', status, 'mode', mode, 'eligible', true, 'blocked', false,
+      'warning', true, 'valid_until', valid_until,
+      'warnings', jsonb_build_array('qualification_' || status || ':' || lower(p_skill)));
+  END IF;
+  PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+    jsonb_build_object('path', '/skill_code', 'code', 'qualification_' || status,
+      'message', 'No qualification for this critical skill is valid through the allocation end at the required level, certificate and proof.')),
+    'qualification', jsonb_build_object('status', status, 'mode', mode, 'blocked', true)));
+  RETURN NULL;
+END $$;
+
+-- One deduped qualification notice through the centralized unit, only
+-- when the stored setting enables it and the verdict warns.
+CREATE OR REPLACE FUNCTION public.pmo_alloc_qualification_notify(p_person uuid, p_skill text, p_verdict jsonb, p_region integer, p_extra uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.app_actor(); rcpts uuid[];
+BEGIN
+  IF NOT coalesce((public.pmo_allocation_cfg() ->> 'qualification_notify_enabled')::boolean, false) THEN RETURN; END IF;
+  IF NOT coalesce((p_verdict ->> 'warning')::boolean, false) THEN RETURN; END IF;
+  SELECT array_agg(DISTINCT u) INTO rcpts FROM unnest(ARRAY[p_person, p_extra]) u WHERE u IS NOT NULL AND u <> actor;
+  IF rcpts IS NULL THEN RETURN; END IF;
+  PERFORM public.notify_emit(rcpts, 'pmo_allocation',
+    'Qualification warning: ' || lower(p_skill) || ' (' || (p_verdict ->> 'status') || ')',
+    'Qualification for ' || lower(p_skill) || ' is ' || (p_verdict ->> 'status')
+      || coalesce(' until ' || (p_verdict ->> 'valid_until'), '') || '. Renewal or an approved exemption is due.',
+    '/pmo/allocation', NULL, p_region, 'pmo_allocation');
 END $$;
 
 -- Grant a qualification exemption (PMI-07). Only the Sponsor/Board
@@ -549,7 +648,10 @@ BEGIN
     PERFORM public.wfe_err1('/authority', 'invalid', 'executive_sponsor or steering_board.'); END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) NOT BETWEEN 3 AND 1000 THEN
     PERFORM public.wfe_err1('/reason', 'invalid', 'A reason of 3 to 1000 characters.'); END IF;
-  IF p_from IS NULL OR p_until IS NULL OR p_until < p_from OR p_until - p_from > 365 THEN
+  IF NOT coalesce((public.pmo_allocation_cfg() ->> 'qualification_waiver_enabled')::boolean, true) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Qualification waivers are off in settings.')); END IF;
+  IF p_from IS NULL OR p_until IS NULL OR p_until < p_from
+     OR p_until - p_from >= coalesce((public.pmo_allocation_cfg() ->> 'qualification_waiver_max_days')::int, 366) THEN
     PERFORM public.wfe_err1('/valid_until', 'invalid', 'A dated exemption of at most 366 days.'); END IF;
   INSERT INTO public.pmo_qualification_exemptions (person_id, skill_code, authority, reason, valid_from, valid_until, approved_by)
     VALUES (p_person, lower(p_skill), p_authority, btrim(p_reason), p_from, p_until, actor) RETURNING id INTO eid;
@@ -609,7 +711,7 @@ BEGIN
     SELECT jsonb_build_object(
       'person_id', coalesce(hu.id, eu.id), 'person_name', coalesce(hu.display_name, eu.display_name),
       'skill_code', lower(r.data ->> 'competency'), 'level', r.data ->> 'competency_level',
-      'certificate_no', r.data ->> 'certificate_no', 'proof_ref', r.data ->> 'proof_ref',
+      'certificate_no', r.data ->> 'certificate_no', 'proof_ref', r.data ->> 'proof_ref', 'certificate_code', coalesce(r.data ->> 'certificate_code', r.data ->> 'certificate_no'), 'evidence_ref', coalesce(r.data ->> 'evidence_ref', r.data ->> 'proof_ref'),
       'valid_until', CASE WHEN (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$' THEN r.data ->> 'expiry_date' END,
       'critical', true,
       'status', CASE
@@ -622,9 +724,13 @@ BEGIN
                  < CASE cfg -> 'qualification_min_levels' ->> lower(r.data ->> 'competency')
                      WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3 WHEN 'Practitioner' THEN 2 ELSE 1 END
           THEN 'below_min_level'
+        WHEN coalesce(cfg -> 'qualification_certificate_codes' ->> lower(r.data ->> 'competency'), '') <> ''
+             AND lower(coalesce(r.data ->> 'certificate_code', r.data ->> 'certificate_no', ''))
+                 <> lower(cfg -> 'qualification_certificate_codes' ->> lower(r.data ->> 'competency'))
+          THEN 'certificate_missing'
         WHEN EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(cfg -> 'qualification_proof_required_skills', '[]'::jsonb)) c
                       WHERE lower(c) = lower(r.data ->> 'competency'))
-             AND nullif(btrim(coalesce(r.data ->> 'certificate_no', r.data ->> 'proof_ref', '')), '') IS NULL
+             AND nullif(btrim(coalesce(r.data ->> 'certificate_no', r.data ->> 'proof_ref', r.data ->> 'evidence_ref', '')), '') IS NULL
           THEN 'proof_missing'
         WHEN EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(cfg -> 'qualification_proof_required_skills', '[]'::jsonb)) c
                       WHERE lower(c) = lower(r.data ->> 'competency'))
@@ -642,7 +748,22 @@ BEGIN
        AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(cfg -> 'critical_skill_codes', '[]'::jsonb)) c
                     WHERE lower(c) = lower(coalesce(r.data ->> 'competency', '')))
   ) x;
+  -- Allocated critical holders with no register row are missing, not invisible.
+  SELECT rows || coalesce(jsonb_agg(jsonb_build_object(
+      'person_id', a.person_id, 'person_name', coalesce(u.display_name, a.person_name),
+      'skill_code', lower(a.skill_code), 'level', NULL, 'certificate_no', NULL, 'proof_ref', NULL,
+      'certificate_code', NULL, 'evidence_ref', NULL, 'valid_until', NULL, 'critical', true,
+      'status', 'missing')), '[]'::jsonb) INTO rows
+    FROM (SELECT DISTINCT person_id, person_name, skill_code FROM public.pmo_allocations
+           WHERE removed_at IS NULL AND status IN ('requested', 'committed') AND person_id IS NOT NULL
+             AND (regs IS NULL OR region_id = ANY (regs))
+             AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(cfg -> 'critical_skill_codes', '[]'::jsonb)) c
+                          WHERE lower(c) = lower(skill_code))) a
+    LEFT JOIN public.users u ON u.id = a.person_id
+   WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(rows) x
+                      WHERE (x ->> 'person_id') = a.person_id::text AND lower(x ->> 'skill_code') = lower(a.skill_code));
   RETURN jsonb_build_object('as_of', end_d, 'guard_enabled', coalesce((cfg ->> 'qualification_guard_enabled')::boolean, false),
+    'mode', coalesce(cfg ->> 'qualification_mode', 'off'),
     'warn_only', coalesce((cfg ->> 'qualification_warn_only')::boolean, false), 'rows', rows);
 END $$;
 
@@ -651,7 +772,7 @@ CREATE OR REPLACE FUNCTION public.pmo_alloc_request(p_site uuid, p_person uuid, 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   actor uuid := public.app_actor(); regs int[]; site public.sites%ROWTYPE; errs jsonb := '[]'::jsonb;
-  aid uuid; extra jsonb; loads jsonb; would jsonb; nm text := nullif(btrim(coalesce(p_person_name, '')), '');
+  aid uuid; extra jsonb; loads jsonb; would jsonb; qual jsonb; nm text := nullif(btrim(coalesce(p_person_name, '')), '');
 BEGIN
   IF actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   regs := public.wf_actor_regions('sites', 'edit');
@@ -669,7 +790,7 @@ BEGIN
   IF p_start IS NULL OR p_end IS NULL OR p_end < p_start OR p_end - p_start > 365 THEN errs := errs || jsonb_build_array(jsonb_build_object('path', '/end_date', 'code', 'invalid', 'message', 'A dated span of at most 366 days, ending on or after it starts.')); END IF;
   IF p_note IS NOT NULL AND char_length(p_note) > 1000 THEN errs := errs || jsonb_build_array(jsonb_build_object('path', '/note', 'code', 'invalid', 'message', 'At most 1000 characters.')); END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  PERFORM public.pmo_alloc_qualification_guard(p_person, p_skill, p_end);
+  qual := public.pmo_alloc_qualification_guard(p_person, p_skill, p_end, p_start);
   INSERT INTO public.pmo_allocations (site_id, region_id, person_id, person_name, skill_code, mode, hours, pct, start_date, end_date, note, requested_by)
     VALUES (p_site, site.region_id, p_person, nm, p_skill, p_mode, CASE WHEN p_mode = 'hours' THEN p_hours END, CASE WHEN p_mode = 'percentages' THEN p_pct END, p_start, p_end, nullif(btrim(coalesce(p_note, '')), ''), actor)
     RETURNING id INTO aid;
@@ -679,15 +800,17 @@ BEGIN
     FROM jsonb_array_elements(loads) v WHERE v ->> 'status' = 'over'
       AND ((p_person IS NOT NULL AND (v ->> 'person_id')::uuid = p_person) OR (p_person IS NULL AND v ->> 'person_name' = nm));
   PERFORM public.log_audit_write('pmo_allocation_request', 'pmo_allocation', aid::text, NULL,
-    jsonb_build_object('site_id', p_site, 'person_id', p_person, 'skill_code', p_skill, 'mode', p_mode, 'start_date', p_start, 'end_date', p_end), NULL);
-  RETURN jsonb_build_object('id', aid, 'version', 1, 'status', 'requested', 'would_conflict', would);
+    jsonb_build_object('site_id', p_site, 'person_id', p_person, 'skill_code', p_skill, 'mode', p_mode, 'start_date', p_start, 'end_date', p_end, 'qualification', qual), NULL);
+  PERFORM public.pmo_alloc_qualification_notify(p_person, p_skill, qual, site.region_id, actor);
+  RETURN jsonb_build_object('id', aid, 'version', 1, 'status', 'requested', 'would_conflict', would,
+    'qualification', qual, 'qualification_warning', coalesce((qual ->> 'warning')::boolean, false));
 END $$;
 
 -- Commit a request: only a lead, never the requester, and never while any week of the span is over-allocated.
 CREATE OR REPLACE FUNCTION public.pmo_alloc_commit(p_id uuid, p_version integer, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  wr int[]; actor uuid := public.app_actor(); a public.pmo_allocations%ROWTYPE; extra jsonb; loads jsonb; over jsonb;
+  wr int[]; actor uuid := public.app_actor(); a public.pmo_allocations%ROWTYPE; extra jsonb; loads jsonb; over jsonb; qual jsonb;
 BEGIN
   wr := public.pmo_alloc_scope(true);
   SELECT * INTO a FROM public.pmo_allocations WHERE id = p_id AND removed_at IS NULL FOR UPDATE;
@@ -697,7 +820,7 @@ BEGIN
   IF p_version IS NULL OR p_version <> a.version THEN PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The allocation changed since it was read.')); END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) NOT BETWEEN 3 AND 1000 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/reason', 'code', 'invalid', 'message', 'A reason of 3 to 1000 characters.')))); END IF;
   IF a.requested_by = actor THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The requester cannot commit an own request.')); END IF;
-  PERFORM public.pmo_alloc_qualification_guard(a.person_id, a.skill_code, a.end_date);
+  qual := public.pmo_alloc_qualification_guard(a.person_id, a.skill_code, a.end_date, a.start_date);
   extra := jsonb_build_object('person_id', a.person_id, 'person_name', a.person_name, 'mode', a.mode, 'hours', a.hours, 'pct', a.pct, 'start_date', a.start_date, 'end_date', a.end_date);
   loads := public.pmo_alloc_loads(a.region_id, a.start_date, a.end_date, extra);
   SELECT coalesce(jsonb_agg(v ORDER BY (v ->> 'week')), '[]'::jsonb) INTO over
@@ -706,10 +829,12 @@ BEGIN
   IF jsonb_array_length(over) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/commit', 'code', 'conflict_over_allocated', 'message', 'Over-allocated weeks remain; resolve the conflict first.')), 'conflicts', over)); END IF;
   UPDATE public.pmo_allocations SET status = 'committed', decision_reason = btrim(p_reason), decided_by = actor, decided_at = now(), version = version + 1, updated_at = now() WHERE id = p_id;
   PERFORM public.log_audit_write('pmo_allocation_commit', 'pmo_allocation', p_id::text, jsonb_build_object('status', 'requested'),
-    jsonb_build_object('status', 'committed'), btrim(p_reason));
+    jsonb_build_object('status', 'committed', 'qualification', qual), btrim(p_reason));
   SELECT * INTO a FROM public.pmo_allocations WHERE id = p_id;
   PERFORM public.pmo_alloc_notify(a, 'Allocation committed');
-  RETURN public.pmo_alloc_row_json(a);
+  PERFORM public.pmo_alloc_qualification_notify(a.person_id, a.skill_code, qual, a.region_id, a.requested_by);
+  RETURN public.pmo_alloc_row_json(a) || jsonb_build_object('qualification', qual,
+    'qualification_warning', coalesce((qual ->> 'warning')::boolean, false));
 END $$;
 
 -- Release committed capacity back, or cancel a request. Both need a lead, a version and a reason.
@@ -756,7 +881,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public 
 DECLARE
   wr int[]; actor uuid := public.app_actor(); a public.pmo_allocations%ROWTYPE; errs jsonb := '[]'::jsonb;
   n_start date; n_end date; n_hours numeric; n_pct int;
-  n_person uuid; n_name text; extra jsonb; loads jsonb; over jsonb;
+  n_person uuid; n_name text; extra jsonb; loads jsonb; over jsonb; qual jsonb;
 BEGIN
   wr := public.pmo_alloc_scope(true);
   SELECT * INTO a FROM public.pmo_allocations WHERE id = p_id AND removed_at IS NULL FOR UPDATE;
@@ -778,7 +903,7 @@ BEGIN
     ELSE n_person := p_person; n_name := nullif(btrim(coalesce(p_person_name, '')), ''); END IF;
   END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  PERFORM public.pmo_alloc_qualification_guard(n_person, a.skill_code, n_end);
+  qual := public.pmo_alloc_qualification_guard(n_person, a.skill_code, n_end, n_start);
   IF a.status = 'committed' THEN
     extra := jsonb_build_object('person_id', n_person, 'person_name', n_name, 'mode', a.mode, 'hours', n_hours, 'pct', n_pct, 'start_date', n_start, 'end_date', n_end);
     loads := public.pmo_alloc_loads(a.region_id, n_start, n_end, extra, p_id);
@@ -792,10 +917,12 @@ BEGIN
     decision_reason = btrim(p_reason), decided_by = actor, decided_at = now(), version = version + 1, updated_at = now() WHERE id = p_id;
   PERFORM public.log_audit_write('pmo_allocation_resolve', 'pmo_allocation', p_id::text,
     jsonb_build_object('action', p_action, 'start_date', a.start_date, 'end_date', a.end_date, 'hours', a.hours, 'pct', a.pct, 'person_id', a.person_id),
-    jsonb_build_object('action', p_action, 'start_date', n_start, 'end_date', n_end, 'hours', n_hours, 'pct', n_pct, 'person_id', n_person), btrim(p_reason));
+    jsonb_build_object('action', p_action, 'start_date', n_start, 'end_date', n_end, 'hours', n_hours, 'pct', n_pct, 'person_id', n_person, 'qualification', qual), btrim(p_reason));
   SELECT * INTO a FROM public.pmo_allocations WHERE id = p_id;
   PERFORM public.pmo_alloc_notify(a, 'Allocation resolved');
-  RETURN public.pmo_alloc_row_json(a);
+  PERFORM public.pmo_alloc_qualification_notify(a.person_id, a.skill_code, qual, a.region_id, a.requested_by);
+  RETURN public.pmo_alloc_row_json(a) || jsonb_build_object('qualification', qual,
+    'qualification_warning', coalesce((qual ->> 'warning')::boolean, false));
 END $$;
 
 -- List allocations in the caller's regions, with the filters the screen needs.
@@ -870,7 +997,7 @@ BEGIN
   SELECT EXISTS (SELECT 1 FROM jsonb_array_elements(public.capacity_plan_cfg() -> 'skills') WHERE value ->> 'code' = p_skill) INTO in_plan;
   SELECT value ->> 'name_en' INTO skill_name FROM jsonb_array_elements(public.capacity_plan_cfg() -> 'skills') WHERE value ->> 'code' = p_skill LIMIT 1;
   SELECT coalesce(jsonb_agg(jsonb_build_object('competency', r.data ->> 'competency', 'level', r.data ->> 'competency_level',
-           'assessed_date', r.data ->> 'assessed_date', 'expiry_date', r.data ->> 'expiry_date', 'certificate_no', r.data ->> 'certificate_no', 'proof_ref', r.data ->> 'proof_ref',
+           'assessed_date', r.data ->> 'assessed_date', 'expiry_date', r.data ->> 'expiry_date', 'certificate_no', r.data ->> 'certificate_no', 'proof_ref', r.data ->> 'proof_ref', 'certificate_code', coalesce(r.data ->> 'certificate_code', r.data ->> 'certificate_no'), 'certificate_name', coalesce(r.data ->> 'certificate_name', r.data ->> 'certificate'), 'evidence_ref', coalesce(r.data ->> 'evidence_ref', r.data ->> 'proof_ref', r.data ->> 'document_ref'), 'certificate_code', coalesce(r.data ->> 'certificate_code', r.data ->> 'certificate_no'), 'evidence_ref', coalesce(r.data ->> 'evidence_ref', r.data ->> 'proof_ref'),
            'expired', CASE WHEN (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$' THEN (r.data ->> 'expiry_date')::date < public.cal_today() ELSE false END)
          ORDER BY (r.data ->> 'expiry_date') DESC NULLS LAST), '[]'::jsonb) INTO comps
     FROM public.register_records r
@@ -885,13 +1012,13 @@ BEGIN
   -- qualification has not expired (the service re-checks validity through
   -- the allocation end), best level first. An expired holder never appears.
   SELECT coalesce(jsonb_agg(jsonb_build_object('person_id', x.person_id, 'person_name', x.person_name,
-           'level', x.level, 'valid_until', x.valid_until, 'certificate_no', x.certificate_no, 'proof_ref', x.proof_ref)
+           'level', x.level, 'valid_until', x.valid_until, 'certificate_no', x.certificate_no, 'proof_ref', x.proof_ref, 'certificate_code', x.certificate_code, 'evidence_ref', x.evidence_ref)
          ORDER BY CASE x.level WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3 WHEN 'Practitioner' THEN 2 ELSE 1 END DESC,
                   x.valid_until DESC NULLS FIRST, x.person_name), '[]'::jsonb) INTO alts
     FROM (SELECT DISTINCT ON (coalesce(hu.id, eu.id)) coalesce(hu.id, eu.id) AS person_id,
                  coalesce(hu.display_name, eu.display_name) AS person_name,
                  r.data ->> 'competency_level' AS level,
-                 r.data ->> 'certificate_no' AS certificate_no, r.data ->> 'proof_ref' AS proof_ref,
+                 r.data ->> 'certificate_no' AS certificate_no, r.data ->> 'proof_ref' AS proof_ref, coalesce(r.data ->> 'certificate_code', r.data ->> 'certificate_no') AS certificate_code, coalesce(r.data ->> 'evidence_ref', r.data ->> 'proof_ref') AS evidence_ref,
                  CASE WHEN (r.data ->> 'expiry_date') ~ '^\d{4}-\d{2}-\d{2}$' THEN r.data ->> 'expiry_date' END AS valid_until
             FROM public.register_records r
             LEFT JOIN public.users hu ON (r.data ->> 'holder_user') ~ '^[0-9a-fA-F-]{36}$' AND hu.id = (r.data ->> 'holder_user')::uuid
@@ -1093,7 +1220,7 @@ BEGIN
                            'pmo_alloc_list(integer,text,uuid,uuid,date,date)', 'pmo_alloc_get(uuid)', 'pmo_alloc_skills(uuid,text)',
                            'pmo_alloc_simulate(jsonb,integer)', 'pmo_alloc_simulations_json()', 'pmo_alloc_simulation_get(uuid)',
                            'pmo_alloc_simulation_save(uuid,text,text,integer,jsonb,integer)', 'pmo_alloc_simulation_hide(uuid)',
-                           'pmo_alloc_notify(pmo_allocations,text)', 'pmo_alloc_export(integer,text)', 'pmo_alloc_qualification_guard(uuid,text,date)', 'pmo_qual_exemption_grant(uuid,text,text,text,date,date)', 'pmo_qual_exemption_revoke(uuid,text)', 'pmo_qual_exemptions_list()', 'pmo_alloc_qualification_gaps(date)'] LOOP
+                           'pmo_alloc_notify(pmo_allocations,text)', 'pmo_alloc_export(integer,text)', 'pmo_alloc_qualification_guard(uuid,text,date,date)', 'pmo_alloc_qualification_notify(uuid,text,jsonb,integer,uuid)', 'pmo_qual_exemption_grant(uuid,text,text,text,date,date)', 'pmo_qual_exemption_revoke(uuid,text)', 'pmo_qual_exemptions_list()', 'pmo_alloc_qualification_gaps(date)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);

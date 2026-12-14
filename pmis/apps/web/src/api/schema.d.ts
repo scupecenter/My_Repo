@@ -28509,6 +28509,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/allocations/qualification-gaps": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        get: operations["getPmoQualificationGaps"];
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/pmo/allocations/qualification-waivers": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        get: operations["listPmoQualificationWaivers"];
+        put?: never;
+        post: operations["createPmoQualificationWaiver"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/pmo/allocations/qualification-waivers/{id}/revoke": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        get?: never; put?: never;
+        post: operations["revokePmoQualificationWaiver"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/pmo/allocations/qualification-exemptions": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        get: operations["listPmoQualificationWaivers"];
+        put?: never;
+        post: operations["createPmoQualificationWaiver"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/pmo/allocations/qualification-exemptions/{id}/revoke": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        get?: never; put?: never;
+        post: operations["revokePmoQualificationWaiver"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/pmo/allocations/{id}": {
         parameters: {
             query?: never;
@@ -49805,11 +49836,21 @@ export interface components {
             reallocation_capacity_weight: number;
             reallocation_min_score: number;
             reallocation_horizon_weeks: number;
-            /** Format: date-time */
-            /** @description Qualification guard for critical skills (off by default). */
+            /** @description Derived from qualification_mode (mode is not off). */
             qualification_guard_enabled: boolean;
+            /** @enum {string} */
+            qualification_mode: "off" | "warn" | "block";
             critical_skill_codes: string[];
+            critical_skill_requirements: components["schemas"]["PmoCriticalSkillRequirement"][];
             qualification_warn_days: number;
+            qualification_warn_only: boolean;
+            qualification_min_levels: { [key: string]: "Awareness" | "Practitioner" | "Advanced" | "Trainer" };
+            qualification_proof_required_skills: string[];
+            qualification_certificate_codes: { [key: string]: string };
+            qualification_waiver_enabled: boolean;
+            qualification_waiver_max_days: number;
+            qualification_notify_enabled: boolean;
+            initiation_ai_draft_enabled?: boolean;
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
             /** @description The ETag value. */
@@ -49829,6 +49870,73 @@ export interface components {
             reallocation_capacity_weight: number;
             reallocation_min_score: number;
             reallocation_horizon_weeks: number;
+            qualification_guard_enabled?: boolean;
+            /** @enum {string} */
+            qualification_mode?: "off" | "warn" | "block";
+            critical_skill_codes?: string[];
+            critical_skill_requirements?: components["schemas"]["PmoCriticalSkillRequirement"][];
+            qualification_warn_days?: number;
+            qualification_warn_only?: boolean;
+            qualification_min_levels?: { [key: string]: "Awareness" | "Practitioner" | "Advanced" | "Trainer" };
+            qualification_proof_required_skills?: string[];
+            qualification_certificate_codes?: { [key: string]: string };
+            qualification_waiver_enabled?: boolean;
+            qualification_waiver_max_days?: number;
+            qualification_notify_enabled?: boolean;
+            initiation_ai_draft_enabled?: boolean;
+        };
+        PmoCriticalSkillRequirement: {
+            skill_code: string;
+            /** @enum {string|null} */
+            min_level?: "Awareness" | "Practitioner" | "Advanced" | "Trainer" | null;
+            mandatory_certificate?: boolean;
+            certificate_code?: string | null;
+            require_evidence?: boolean;
+            require_expiry?: boolean;
+        };
+        PmoQualificationEligibility: {
+            skill_code: string;
+            critical: boolean;
+            /** @enum {string} */
+            mode: "off" | "warn" | "block";
+            eligible: boolean;
+            blocked: boolean;
+            warning: boolean;
+            /** @enum {string} */
+            status: "eligible" | "expiring_soon" | "expired" | "missing" | "below_min_level" | "certificate_missing" | "evidence_missing" | "expiry_missing" | "waived" | "not_critical" | "guard_off";
+            valid_until: string | null;
+            level?: string | null;
+            min_level?: string | null;
+            certificate_code?: string | null;
+            evidence_ref?: string | null;
+            waiver?: components["schemas"]["PmoQualificationWaiver"] | null;
+            errors: string[];
+            warnings: string[];
+        };
+        PmoQualificationWaiver: {
+            id: string;
+            person_id: string;
+            person_name?: string | null;
+            skill_code: string;
+            valid_from: string;
+            valid_until: string;
+            reason: string;
+            /** @enum {string} */
+            status: "active" | "revoked";
+            approved_by: string;
+            approved_by_name?: string | null;
+            revoked_by?: string | null;
+            revoked_at?: string | null;
+            revoke_reason?: string | null;
+            version: number;
+            created_at?: string;
+            updated_at?: string;
+        };
+        PmoQualificationWaiverInput: components["schemas"]["WithReason"] & {
+            person_id: string;
+            skill_code: string;
+            valid_from: string;
+            valid_until: string;
         };
         PmoAllocation: {
             /** Format: uuid */
@@ -49865,6 +49973,8 @@ export interface components {
             updated_at: string;
             /** @description True when a request passed its request TTL without a decision. */
             expired: boolean;
+            qualification?: components["schemas"]["PmoQualificationEligibility"];
+            qualification_warning?: boolean;
         };
         PmoAllocationList: {
             items: components["schemas"]["PmoAllocation"][];
@@ -49912,6 +50022,8 @@ export interface components {
             /** @enum {string} */
             status: "requested" | "committed" | "released" | "cancelled";
             would_conflict: components["schemas"]["PmoAllocationConflict"][];
+            qualification?: components["schemas"]["PmoQualificationEligibility"];
+            qualification_warning?: boolean;
         };
         PmoAllocationConflict: {
             /** Format: uuid */
@@ -49951,20 +50063,16 @@ export interface components {
             direct_match: boolean;
             /** @enum {string|null} */
             best_level?: "Awareness" | "Practitioner" | "Advanced" | "Trainer" | null;
-            eligibility?: {
-                skill_code: string;
-                critical: boolean;
-                eligible: boolean;
-                status: "eligible" | "expiring_soon" | "expired" | "missing" | "not_critical" | "guard_off";
-                valid_until: string | null;
-                errors: string[];
-            };
+            eligibility?: components["schemas"]["PmoQualificationEligibility"];
+            waivers?: components["schemas"]["PmoQualificationWaiver"][];
             expiry_warning?: boolean;
             alternatives?: {
                 person_id: string | null;
                 person_name: string | null;
                 level: string | null;
                 valid_until: string | null;
+                certificate_code?: string | null;
+                evidence_ref?: string | null;
             }[];
 
         };
@@ -99761,6 +99869,7 @@ export interface operations {
         parameters: {
             query?: {
                 end_date?: string;
+                start_date?: string;
             };
             header?: never;
             path: {
@@ -99783,6 +99892,48 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoQualificationGaps: {
+        parameters: { query?: { end_date?: string; }; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            200: { headers: { [name: string]: unknown; }; content: { "application/json": { [key: string]: unknown; }; }; };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoQualificationWaivers: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            200: { headers: { [name: string]: unknown; }; content: { "application/json": { [key: string]: unknown; }; }; };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPmoQualificationWaiver: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody: { content: { "application/json": components["schemas"]["PmoQualificationWaiverInput"]; }; };
+        responses: {
+            201: { headers: { [name: string]: unknown; }; content: { "application/json": components["schemas"]["PmoQualificationWaiver"]; }; };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokePmoQualificationWaiver: {
+        parameters: { query?: never; header?: never; path: { id: string; }; cookie?: never; };
+        requestBody: { content: { "application/json": components["schemas"]["PmoAllocationDecision"]; }; };
+        responses: {
+            200: { headers: { [name: string]: unknown; }; content: { "application/json": components["schemas"]["PmoQualificationWaiver"]; }; };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
         };
     };

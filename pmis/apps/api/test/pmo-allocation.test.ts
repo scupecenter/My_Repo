@@ -51,6 +51,7 @@ afterAll(async () => {
   if (allocBefore !== undefined) await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'pmo.allocation'`, [JSON.stringify(allocBefore)]);
   await db.query(`DELETE FROM pmo_allocation_simulation_items WHERE simulation_id IN (SELECT id FROM pmo_allocation_simulations WHERE region_id = ${REGION})`);
   await db.query(`DELETE FROM pmo_allocation_simulations WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM pmo_qualification_exemptions WHERE skill_code = 'civil'`);
   await db.query(`DELETE FROM pmo_allocations WHERE site_id = $1`, [siteId]);
   await db.query(`DELETE FROM notifications WHERE kind = 'pmo_allocation'`);
   await db.query(`DELETE FROM sites WHERE id = $1`, [siteId]);
@@ -217,4 +218,107 @@ describe('pmo allocation', () => {
     const back = await admin.api.call('put', '/settings/pmo-allocation', { ...SETTINGS, reason: REASON }, { 'If-Match': String(on.headers.etag) });
     expect(back.status).toBe(200);
   });
+  it('qualification guard: block/warn, level/certificate/evidence/expiry, waiver, gaps, commit and reassign (PMI-07)', async () => {
+    const put = async (over: Record<string, unknown>) => {
+      const cur = await admin.api.call('get', '/settings/pmo-allocation');
+      const r = await admin.api.call('put', '/settings/pmo-allocation',
+        { ...SETTINGS, reason: REASON, ...over }, { 'If-Match': String(cur.headers.etag) });
+      expect(r.status).toBe(200);
+      return r;
+    };
+    const requirement = [{ skill_code: 'civil', min_level: 'Advanced', mandatory_certificate: true,
+      certificate_code: 'civil_cert', require_evidence: true, require_expiry: true }];
+    await db.query(`INSERT INTO register_definitions (register_key, name_en, module_key, enabled)
+      VALUES ('staff_competencies', 'Staff competencies', 'sites', true) ON CONFLICT (register_key) DO NOTHING`);
+    const seed = async (holder: string, data: Record<string, unknown>) => {
+      const rows = await q<{ id: string }>(db,
+        `INSERT INTO register_records (entity_id, is_current, register_key, state, is_global, data)
+         VALUES (gen_random_uuid(), true, 'staff_competencies', 'approved', true, $1::jsonb) RETURNING id`,
+        [JSON.stringify({ competency: 'civil', holder_user: holder, ...data })]);
+      return rows[0]!.id;
+    };
+    const qualifiedRow = await seed(personId, { competency_level: 'Advanced', assessed_date: '2026-01-01',
+      expiry_date: '2028-06-30', certificate_code: 'civil_cert', evidence_ref: 'doc:qualified' });
+    const expiredRow = await seed(requester.user.id, { competency_level: 'Practitioner', assessed_date: '2024-01-01',
+      expiry_date: '2026-01-01' });
+    try {
+      const blocked = await put({ qualification_mode: 'block', critical_skill_requirements: requirement,
+        qualification_waiver_enabled: true, qualification_waiver_max_days: 366, qualification_notify_enabled: true });
+      expect(blocked.body).toMatchObject({ qualification_mode: 'block', qualification_guard_enabled: true,
+        critical_skill_codes: ['civil'] });
+      const skills = await reader.api.call('get',
+        `/pmo/allocations/skills/${requester.user.id}/civil?start_date=2027-02-01&end_date=2027-02-05`);
+      expect(skills.status).toBe(200);
+      expect(skills.body.eligibility).toMatchObject({ critical: true, blocked: true, status: 'below_min_level' });
+      expect((skills.body.alternatives as { person_id: string }[]).map((a) => a.person_id)).toContain(personId);
+      const refused = await req(requester, base({ person_id: requester.user.id, hours: 10,
+        start_date: '2027-02-01', end_date: '2027-02-05' }));
+      expect(refused.status).toBe(422);
+      expect(JSON.stringify(refused.body)).toContain('qualification_below_min_level');
+      // warn mode assigns with the warning named and notifies the person once
+      await put({ qualification_mode: 'warn', critical_skill_requirements: requirement,
+        qualification_waiver_enabled: true, qualification_notify_enabled: true });
+      const warned = await req(admin, base({ person_id: requester.user.id, hours: 10,
+        start_date: '2027-02-01', end_date: '2027-02-05' }));
+      expect(warned.status).toBe(201);
+      expect(warned.body).toMatchObject({ qualification_warning: true });
+      expect(warned.body.qualification).toMatchObject({ status: 'below_min_level', warning: true });
+      const notes = await q<{ title: string }>(db,
+        `SELECT title FROM notifications WHERE user_id = $1 AND kind = 'pmo_allocation' AND title LIKE 'Qualification warning%'`,
+        [requester.user.id]);
+      expect(notes.length).toBe(1);
+      // commit re-checks: switching back to block refuses the warned request
+      await put({ qualification_mode: 'block', critical_skill_requirements: requirement,
+        qualification_waiver_enabled: true, qualification_notify_enabled: true });
+      const commitRefused = await admin.api.call('post', `/pmo/allocations/${warned.body.id}/commit`,
+        { version: 1, reason: REASON });
+      expect(commitRefused.status).toBe(422);
+      expect(JSON.stringify(commitRefused.body)).toContain('qualification_');
+      // an approved waiver (admin, not the holder, time-boxed) assigns with a warning
+      const waiver = await admin.api.call('post', '/pmo/allocations/qualification-waivers', {
+        person_id: requester.user.id, skill_code: 'civil', authority: 'steering_board',
+        valid_from: '2027-01-01', valid_until: '2027-03-31', reason: 'Renewal booked, sponsor approved' });
+      expect(waiver.status).toBe(201);
+      expect(waiver.body).toMatchObject({ skill_code: 'civil', authority: 'steering_board' });
+      const selfWaiver = await admin.api.call('post', '/pmo/allocations/qualification-waivers', {
+        person_id: personId, skill_code: 'civil', authority: 'steering_board',
+        valid_from: '2027-01-01', valid_until: '2027-03-31', reason: 'Self approval attempt' });
+      expect(selfWaiver.status).toBe(403);
+      const waived = await req(requester, base({ person_id: requester.user.id, hours: 10,
+        start_date: '2027-02-08', end_date: '2027-02-12' }));
+      expect(waived.status).toBe(201);
+      expect(waived.body.qualification).toMatchObject({ status: 'exempt', warning: true });
+      // live gap report from the register: qualified eligible, holder waived
+      const gaps = await reader.api.call('get', '/pmo/allocations/qualification-gaps?end_date=2027-02-12');
+      expect(gaps.status).toBe(200);
+      const byPerson = Object.fromEntries((gaps.body.rows as { person_id: string; status: string }[])
+        .map((r) => [r.person_id, r.status]));
+      expect(byPerson[personId]).toBe('eligible');
+      expect(byPerson[requester.user.id]).toBe('exempt');
+      expect(gaps.body.report.waived).toBeGreaterThanOrEqual(1);
+      // reassign to an ineligible person is refused by the same guard
+      const okAlloc = await req(requester, base({ person_id: personId, hours: 10,
+        start_date: '2027-03-01', end_date: '2027-03-05' }));
+      expect(okAlloc.status).toBe(201);
+      const reassign = await admin.api.call('post', `/pmo/allocations/${okAlloc.body.id}/resolve`, {
+        version: 1, action: 'reassign', person_id: reader.user.id, reason: REASON });
+      expect(reassign.status).toBe(422);
+      expect(JSON.stringify(reassign.body)).toContain('qualification_missing');
+      // revoking the waiver restores the block
+      const revoked = await admin.api.call('post',
+        `/pmo/allocations/qualification-waivers/${waiver.body.id}/revoke`,
+        { reason: 'Renewal evidence received' });
+      expect(revoked.status).toBe(200);
+      expect(revoked.body.id).toBe(waiver.body.id);
+      const refusedAgain = await req(requester, base({ person_id: requester.user.id, hours: 10,
+        start_date: '2027-02-15', end_date: '2027-02-19' }));
+      expect(refusedAgain.status).toBe(422);
+    } finally {
+      await put({ qualification_mode: 'off', critical_skill_codes: [], critical_skill_requirements: [],
+        qualification_waiver_enabled: true, qualification_notify_enabled: false });
+      await db.query(`DELETE FROM pmo_qualification_exemptions WHERE skill_code = 'civil'`);
+      await db.query(`DELETE FROM register_records WHERE id = ANY($1::uuid[])`, [[qualifiedRow, expiredRow]]);
+    }
+  });
+
 });

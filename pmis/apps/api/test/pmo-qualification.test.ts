@@ -91,3 +91,66 @@ describe("qualification eligibility (PLC-078/099)", () => {
     expect(alts.map((a) => a.person_id)).toEqual(["ok"]);
   });
 });
+
+describe("qualification modes, requirements and waivers (PMI-07)", () => {
+  const req = {
+    qualification_mode: "block" as const, qualification_warn_days: 30,
+    critical_skill_requirements: [{
+      skill_code: "rf_rigging", min_level: "Advanced" as const,
+      mandatory_certificate: true, certificate_code: "rig_cert",
+      require_evidence: true, require_expiry: true,
+    }],
+  };
+  const good = { competency: "rf_rigging", level: "Advanced", assessed_date: "2026-01-01",
+    expiry_date: "2028-01-01", certificate_code: "RIG_CERT", evidence_ref: "doc:1" };
+  it("warn mode assigns an ineligible holder with a named warning, never silent", () => {
+    const v = qualificationEligibility({ ...span, settings: { ...req, qualification_mode: "warn" },
+      competencies: [{ ...good, expiry_date: "2026-12-31" }] });
+    expect(v).toMatchObject({ eligible: true, blocked: false, warning: true, status: "expired" });
+    expect(v.warnings).toEqual(["qualification_expired:rf_rigging"]);
+    expect(v.errors).toEqual([]);
+  });
+  it("enforces minimum level, named certificate, evidence and required expiry", () => {
+    const at = (c: object) => qualificationEligibility({ ...span, settings: req, competencies: [{ ...good, ...c }] });
+    expect(at({}).eligible).toBe(true);
+    expect(at({ level: "Practitioner" }).status).toBe("below_min_level");
+    expect(at({ certificate_code: "other_cert" }).status).toBe("certificate_missing");
+    expect(at({ certificate_code: null }).status).toBe("certificate_missing");
+    expect(at({ evidence_ref: null }).status).toBe("evidence_missing");
+    expect(at({ expiry_date: null }).status).toBe("proof_no_expiry");
+    expect(at({ level: "Trainer", expiry_date: null }).blocked).toBe(true);
+  });
+  it("no expiry counts only when nothing demands one", () => {
+    const plain = qualificationEligibility({ ...span, settings: on, competencies: [
+      { competency: "rf_rigging", level: "Advanced", assessed_date: "2026-01-01", expiry_date: null }] });
+    expect(plain).toMatchObject({ eligible: true, status: "eligible", valid_until: null });
+  });
+  it("an approved waiver covering the span assigns with a warning; expired or disabled waivers do not", () => {
+    const waiver = { skill_code: "rf_rigging", valid_from: "2027-01-01", valid_until: "2027-03-31",
+      status: "active", authority: "steering_board", reason: "Renewal booked", approved_by: "sponsor" };
+    const expired = [{ ...good, expiry_date: "2026-12-31" }];
+    const waived = qualificationEligibility({ ...span, competencies: expired,
+      settings: { ...req, qualification_waiver_enabled: true }, waiver });
+    expect(waived).toMatchObject({ eligible: true, warning: true, status: "exempt" });
+    expect(qualificationEligibility({ ...span, competencies: expired,
+      settings: { ...req, qualification_waiver_enabled: false }, waiver }).blocked).toBe(true);
+    expect(qualificationEligibility({ ...span, competencies: expired,
+      settings: { ...req, qualification_waiver_enabled: true },
+      waiver: { ...waiver, valid_until: "2027-01-10" } }).blocked).toBe(true);
+    expect(qualificationEligibility({ ...span, competencies: expired,
+      settings: { ...req, qualification_waiver_enabled: true },
+      waiver: { ...waiver, status: "revoked" } }).blocked).toBe(true);
+  });
+  it("alternatives must meet the same level, certificate, evidence and expiry", () => {
+    const alts = eligibleAlternatives({ end_date: span.end_date, min_level: "Advanced",
+      proof_required: true, certificate_code: "rig_cert", require_evidence: true, require_expiry: true,
+      exclude_person_id: "me", candidates: [
+        { person_id: "me", person_name: "Me", level: "Trainer", valid_until: "2028-01-01", certificate_code: "rig_cert", evidence_ref: "doc:me" },
+        { person_id: "low", person_name: "Low", level: "Practitioner", valid_until: "2028-01-01", certificate_code: "rig_cert", evidence_ref: "doc:low" },
+        { person_id: "nocert", person_name: "No Cert", level: "Trainer", valid_until: "2028-01-01", certificate_code: null, evidence_ref: "doc:x" },
+        { person_id: "noexpiry", person_name: "No Expiry", level: "Trainer", valid_until: null, certificate_code: "rig_cert", evidence_ref: "doc:y" },
+        { person_id: "ok", person_name: "Qualified", level: "Advanced", valid_until: "2028-01-01", certificate_code: "rig_cert", evidence_ref: "doc:ok" },
+      ] });
+    expect(alts.map((a) => a.person_id)).toEqual(["ok"]);
+  });
+});

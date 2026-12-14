@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api, ApiError, downloadFile } from '@/api/client';
 import { useCapacitySettings, usePmoAllocConflicts, usePmoAllocations, usePmoAllocationSettings, usePmoAllocSimulations, usePmoWorkforce, usePmoReprioritization, useSetPmoAllocationSettings, useSetPmoWorkforceSettings, useSetPmoReprioritizationSettings } from '@/api/settings';
 import { useRegions } from '@/api/sites';
-import type { PmoAllocation, PmoAllocationReallocationPreview, PmoAllocationSimulationResult, PmoReprioritizationItemInput, PmoReprioritizationProposal } from '@/api/types';
+import type { PmoAllocation, PmoAllocationReallocationPreview, PmoAllocationSimulationResult, PmoAllocationSkills, PmoReprioritizationItemInput, PmoReprioritizationProposal } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission, QueryFallback } from '@/components/States';
@@ -30,9 +30,9 @@ export function PmoAllocation() {
   const settings = usePmoAllocationSettings();
   const capset = useCapacitySettings();
   const sims = usePmoAllocSimulations();
+  const setSettings = useSetPmoAllocationSettings();
   const qualGaps = useQuery({ queryKey: ['pmo-alloc-qualification-gaps'],
     queryFn: () => api.get<{ gaps: { person_id: string | null; person_name: string | null; skill_code: string; status: string; renewal_due: string | null; alternatives: { person_name: string | null }[] }[] }>('/pmo/allocations/qualification-gaps') });
-  const setSettings = useSetPmoAllocationSettings();
   const [reason, setReason] = useState('');
   const [resolveId, setResolveId] = useState<string | null>(null);
   const [resolveAction, setResolveAction] = useState<'move' | 'reduce' | 'reassign'>('move');
@@ -43,6 +43,13 @@ export function PmoAllocation() {
   const [rPerson, setRPerson] = useState('');
   const [fSite, setFSite] = useState('');
   const [fPerson, setFPerson] = useState('');
+  const [fPersonId, setFPersonId] = useState('');
+  const [qual, setQual] = useState<PmoAllocationSkills | null>(null);
+  const [gaps, setGaps] = useState<{ rows: { person_id: string; person_name: string | null; skill_code: string; status: string; valid_until: string | null }[]; report: { total: number; gaps: unknown[]; expiring_soon: unknown[]; waived: number } } | null>(null);
+  const [wFrom, setWFrom] = useState('');
+  const [wUntil, setWUntil] = useState('');
+  const [wReason, setWReason] = useState('');
+  const [wAuthority, setWAuthority] = useState('steering_board');
   const [fSkill, setFSkill] = useState('');
   const [fMode, setFMode] = useState<'hours' | 'percentages'>('hours');
   const [fHours, setFHours] = useState('40');
@@ -70,8 +77,10 @@ export function PmoAllocation() {
   const decide = async (a: PmoAllocation, action: 'commit' | 'release' | 'cancel') => {
     if (reason.trim().length < 3) { toast(t('pmo_allocation.reason_short')); return; }
     try {
-      await api.post(`/pmo/allocations/${a.id}/${action}`, { body: { version: a.version, reason: reason.trim() } });
-      toast(t('pmo_allocation.decided'));
+      const r = await api.post<{ qualification_warning?: boolean; qualification?: { status: string } }>(`/pmo/allocations/${a.id}/${action}`, { body: { version: a.version, reason: reason.trim() } });
+      toast(r.qualification_warning
+        ? t('pmo_allocation.qual_warning', { status: t(`pmo_allocation.qual_status_${r.qualification?.status ?? 'missing'}`) })
+        : t('pmo_allocation.decided'));
       refresh();
     } catch (e) { toast(errText(e, t)); }
   };
@@ -80,7 +89,7 @@ export function PmoAllocation() {
     const body: Record<string, unknown> = { version: a.version, action: resolveAction, reason: reason.trim() };
     if (resolveAction === 'move') { body.start_date = rStart || null; body.end_date = rEnd || null; }
     if (resolveAction === 'reduce') { body.hours = a.mode === 'hours' ? Number(rHours) : null; body.pct = a.mode === 'percentages' ? Number(rPct) : null; }
-    if (resolveAction === 'reassign') { body.person_name = rPerson.trim() || null; }
+    if (resolveAction === 'reassign') { body.person_id = /^[0-9a-fA-F-]{36}$/.test(rPerson.trim()) ? rPerson.trim() : null; body.person_name = body.person_id ? null : rPerson.trim() || null; }
     try {
       await api.post(`/pmo/allocations/${a.id}/resolve`, { body });
       toast(t('pmo_allocation.decided'));
@@ -90,12 +99,14 @@ export function PmoAllocation() {
   };
   const request = async () => {
     try {
-      const r = await api.post<{ would_conflict: unknown[] }>('/pmo/allocations', { body: {
-        site_id: fSite.trim(), person_id: null, person_name: fPerson.trim() || null, skill_code: fSkill,
+      const r = await api.post<{ would_conflict: unknown[]; qualification_warning?: boolean; qualification?: { status: string } }>('/pmo/allocations', { body: {
+        site_id: fSite.trim(), person_id: fPersonId.trim() || null, person_name: fPerson.trim() || null, skill_code: fSkill,
         mode: fMode, hours: fMode === 'hours' ? Number(fHours) : null, pct: fMode === 'percentages' ? Number(fPct) : null,
         start_date: fStart || null, end_date: fEnd || null,
       } });
-      toast(r.would_conflict.length ? t('pmo_allocation.requested_conflict') : t('pmo_allocation.requested'));
+      toast(r.qualification_warning
+        ? t('pmo_allocation.qual_warning', { status: t(`pmo_allocation.qual_status_${r.qualification?.status ?? 'missing'}`) })
+        : r.would_conflict.length ? t('pmo_allocation.requested_conflict') : t('pmo_allocation.requested'));
       refresh();
     } catch (e) { toast(errText(e, t)); }
   };
@@ -127,6 +138,29 @@ export function PmoAllocation() {
       toast(t('pmo_allocation.sim_saved'));
       setSimName('');
       refresh();
+    } catch (e) { toast(errText(e, t)); }
+  };
+  const checkQualification = async () => {
+    try {
+      const r = await api.get<PmoAllocationSkills>(`/pmo/allocations/skills/${fPersonId.trim()}/${fSkill}`, {
+        query: { start_date: fStart || undefined, end_date: fEnd || undefined },
+      });
+      setQual(r);
+    } catch (e) { toast(errText(e, t)); }
+  };
+  const loadGaps = async () => {
+    try {
+      setGaps(await api.get('/pmo/allocations/qualification-gaps', { query: { end_date: fEnd || undefined } }));
+    } catch (e) { toast(errText(e, t)); }
+  };
+  const approveWaiver = async () => {
+    try {
+      await api.post('/pmo/allocations/qualification-waivers', { body: {
+        person_id: fPersonId.trim(), skill_code: fSkill, authority: wAuthority,
+        valid_from: wFrom || null, valid_until: wUntil || null, reason: wReason.trim(),
+      } });
+      toast(t('pmo_allocation.qual_waiver_saved'));
+      void checkQualification();
     } catch (e) { toast(errText(e, t)); }
   };
   const saveSettings = (why: string) => setSettings.mutate({ version: cur.version, default_mode: cur.default_mode, default_weekly_hours: effDraft.default_weekly_hours, over_allocation_pct: effDraft.over_allocation_pct, request_ttl_days: effDraft.request_ttl_days, simulation_weeks: effDraft.simulation_weeks, notify_decisions: effDraft.notify_decisions, reallocation_enabled: effDraft.reallocation_enabled, reallocation_go_live_weight: effDraft.reallocation_go_live_weight, reallocation_capacity_weight: effDraft.reallocation_capacity_weight, reallocation_min_score: effDraft.reallocation_min_score, reallocation_horizon_weeks: effDraft.reallocation_horizon_weeks, reason: why }, { onSuccess: () => { toast(t('settings.audited')); setSetOpen(false); setDraft(null); } });
@@ -230,6 +264,7 @@ export function PmoAllocation() {
         <div className="grid gap-2 sm:grid-cols-3">
           <label className="text-xs font-semibold text-mute">{t('pmo_allocation.site_id')}<input className="input mt-1 w-full" dir="ltr" data-testid="pmoalloc-req-site" value={fSite} onChange={(e) => setFSite(e.target.value)} /></label>
           <label className="text-xs font-semibold text-mute">{t('pmo_allocation.person')}<input className="input mt-1 w-full" data-testid="pmoalloc-req-person" value={fPerson} onChange={(e) => setFPerson(e.target.value)} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.person_id')}<input className="input mt-1 w-full" dir="ltr" data-testid="pmoalloc-req-person-id" value={fPersonId} onChange={(e) => setFPersonId(e.target.value)} /></label>
           <label className="text-xs font-semibold text-mute">{t('pmo_allocation.skill')}
             <select className="input mt-1 w-full" data-testid="pmoalloc-req-skill" value={fSkill} onChange={(e) => setFSkill(e.target.value)}>
               <option value="">{t('pmo_allocation.choose_skill')}</option>
@@ -250,6 +285,8 @@ export function PmoAllocation() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn" data-testid="pmoalloc-req-submit" onClick={() => void request()}>{t('pmo_allocation.request')}</button>
+          <button type="button" className="btn" data-testid="pmoalloc-qual-check" disabled={!fPersonId.trim() || !fSkill} onClick={() => void checkQualification()}>{t('pmo_allocation.qual_check')}</button>
+          <button type="button" className="btn" data-testid="pmoalloc-qual-gaps" onClick={() => void loadGaps()}>{t('pmo_allocation.qual_gaps_load')}</button>
           <button type="button" className="btn" data-testid="pmoalloc-sim-run" onClick={() => void runSim()}>{t('pmo_allocation.simulate')}</button>
           <input className="input" placeholder={t('pmo_allocation.sim_name')} aria-label={t('pmo_allocation.sim_name')} data-testid="pmoalloc-sim-name" value={simName} onChange={(e) => setSimName(e.target.value)} />
           <button type="button" className="btn" data-testid="pmoalloc-sim-save" onClick={() => void saveSim()}>{t('pmo_allocation.sim_save')}</button>
@@ -260,6 +297,46 @@ export function PmoAllocation() {
           <p className="text-sm" data-testid="pmoalloc-sim-result">
             {t('pmo_allocation.sim_totals', { over: sim.totals.over, tight: sim.totals.tight, ok: sim.totals.ok })} · {sim.rows.filter((r) => r.status === 'over').map((r) => `${r.person_name} ${r.week} ${r.load_pct}%`).join(', ') || t('pmo_allocation.sim_none_over')}
           </p>
+        )}
+        {qual?.eligibility && (
+          <div className="space-y-1 text-sm" data-testid="pmoalloc-qual-result">
+            <p className="font-semibold">{t('pmo_allocation.qual_title')}</p>
+            <p data-testid="pmoalloc-qual-status">{t('pmo_allocation.qual_status', { status: t(`pmo_allocation.qual_status_${qual.eligibility.status}`) })}
+              {qual.eligibility.valid_until ? ` · ${t('pmo_allocation.qual_valid_until', { date: qual.eligibility.valid_until })}` : ''}
+              {qual.eligibility.min_level ? ` · ${t('pmo_allocation.qual_min_level', { level: qual.eligibility.min_level })}` : ''}</p>
+            {qual.expiry_warning && qual.eligibility.valid_until && (
+              <p className="text-lateInk" data-testid="pmoalloc-qual-expiring">{t('pmo_allocation.qual_expiring', { date: qual.eligibility.valid_until })}</p>)}
+            {['waived', 'exempt'].includes(qual.eligibility.status) && (qual.eligibility.waiver ?? qual.eligibility.exemption) && (
+              <p data-testid="pmoalloc-qual-waived">{t('pmo_allocation.qual_waived', { date: (qual.eligibility.waiver ?? qual.eligibility.exemption)?.valid_until })}</p>)}
+            <p className="font-semibold">{t('pmo_allocation.qual_alternatives')}</p>
+            {(qual.alternatives ?? []).length
+              ? (qual.alternatives ?? []).map((a) => (
+                <p key={a.person_id ?? a.person_name} data-testid={`pmoalloc-qual-alt-${a.person_id}`}>
+                  <button type="button" className="btn" onClick={() => { if (a.person_id) setFPersonId(a.person_id); if (a.person_name) setFPerson(a.person_name); }}>
+                    {a.person_name} · {a.level}{a.valid_until ? ` · ${t('pmo_allocation.qual_valid_until', { date: a.valid_until })}` : ''}
+                  </button>
+                </p>))
+              : <p data-testid="pmoalloc-qual-no-alt">{t('pmo_allocation.qual_no_alternatives')}</p>}
+            <div className="flex flex-wrap items-end gap-2" data-testid="pmoalloc-qual-waiver-form">
+              <span className="font-semibold">{t('pmo_allocation.qual_waiver_title')}</span>
+              <label className="text-xs font-semibold text-mute">{t('pmo_allocation.qual_waiver_from')}<input type="date" className="input mt-1" data-testid="pmoalloc-waiver-from" value={wFrom} onChange={(e) => setWFrom(e.target.value)} /></label>
+              <label className="text-xs font-semibold text-mute">{t('pmo_allocation.qual_waiver_until')}<input type="date" className="input mt-1" data-testid="pmoalloc-waiver-until" value={wUntil} onChange={(e) => setWUntil(e.target.value)} /></label>
+              <label className="text-xs font-semibold text-mute">{t('pmo_allocation.qual_waiver_authority')}<select className="input mt-1" data-testid="pmoalloc-waiver-authority" value={wAuthority} onChange={(e) => setWAuthority(e.target.value)}><option value="steering_board">{t('pmo_allocation.qual_authority_steering_board')}</option><option value="executive_sponsor">{t('pmo_allocation.qual_authority_executive_sponsor')}</option></select></label>
+              <label className="text-xs font-semibold text-mute">{t('pmo_allocation.qual_waiver_reason')}<input className="input mt-1" data-testid="pmoalloc-waiver-reason" value={wReason} onChange={(e) => setWReason(e.target.value)} /></label>
+              <button type="button" className="btn" data-testid="pmoalloc-waiver-approve" onClick={() => void approveWaiver()}>{t('pmo_allocation.qual_waiver_approve')}</button>
+            </div>
+          </div>
+        )}
+        {gaps && (
+          <div className="space-y-1 text-sm" data-testid="pmoalloc-qual-gaps-result">
+            <p className="font-semibold">{t('pmo_allocation.qual_gaps_title')}</p>
+            <p>{t('pmo_allocation.qual_gaps_summary', { total: gaps.report.total, gaps: gaps.report.gaps.length, expiring: gaps.report.expiring_soon.length, waived: gaps.report.waived })}</p>
+            {gaps.rows.map((r) => (
+              <p key={`${r.person_id}-${r.skill_code}`} data-testid={`pmoalloc-gap-${r.person_id}-${r.skill_code}`}>
+                {r.person_name ?? r.person_id} · {r.skill_code} · {t(`pmo_allocation.qual_status_${r.status}`)}
+                {r.valid_until ? ` · ${t('pmo_allocation.qual_valid_until', { date: r.valid_until })}` : ''}
+              </p>))}
+          </div>
         )}
         {preview && (
           <div className="space-y-1 text-sm" data-testid="pmoalloc-realloc-result">

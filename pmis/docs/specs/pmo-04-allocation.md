@@ -156,38 +156,67 @@ through the guarded settings dialog).
 `GET`/`POST /pmo/allocation-simulations`,
 `GET`/`PUT`/`DELETE /pmo/allocation-simulations/{id}`.
 
-## Qualification eligibility (PMI/PRINCE2 wave 2026-12-14, PLC-078/099)
+## Qualification eligibility (PMI-07, PLC-078/099)
 
 Skills matching showed competency expiry but no door enforced it: an
 expired qualification could be requested, committed and reassigned.
-Now the stored `pmo.allocation` setting carries
-`qualification_guard_enabled` (off by default), `critical_skill_codes`
-and `qualification_warn_days`. While the guard is on, a critical skill
-needs a direct Competencies row (8616, holder or employee number) valid
-through the allocation end; expired, missing, mid-span expiry and an
-unnamed person are refused (`qualification_expired` /
-`qualification_missing`) at request, commit and resolve/reassign — the
-PLC-099 rescheduling path included. `GET /pmo/allocations/skills/...`
-also returns the `eligibility` verdict (eligible / expiring_soon /
-expired / missing / not_critical / guard_off) from
-`qualification.rules.ts`, the one verdict reports, notifications
-(decision notices unchanged), Ask/AI and mobile read. No new table, no
-parallel register: competencies stay in 8616, capacity in #1550.
+The stored `pmo.allocation` setting now carries the complete guard,
+off by default: `qualification_mode` (`off` / `warn` / `block`; the
+older `qualification_guard_enabled` boolean is derived and reads as
+block), `critical_skill_requirements` (per critical skill: minimum
+level Awareness < Practitioner < Advanced < Trainer, a mandatory
+certificate with its exact `certificate_code` when named,
+`require_evidence`, `require_expiry`; `critical_skill_codes` is kept
+in step), `qualification_warn_days`, `qualification_waiver/exemption_enabled`
+with `qualification_waiver/exemption_max_days`, and
+`qualification_notify_enabled`. A mandatory certificate also demands
+evidence and an expiry; no expiry recorded counts as valid only when
+neither the requirement nor a mandatory certificate demands one.
 
-Completion (2026-12-14): the three guard keys are editable on the
-allocation settings screen (Settings > Screens > Allocation, EN/AR,
+One verdict, everywhere: `qualification.rules.ts` computes it for the
+API skills door, the initiation assessment and the gap report, and
+the database doors in migration 9669 enforce the same verdict at
+request, commit and resolve/reassign (the PLC-099 rescheduling path
+included). Statuses: eligible / expiring_soon / expired / missing /
+below_min_level / certificate_missing / evidence_missing /
+expiry_missing / waived / not_critical / guard_off, with `eligible`,
+`blocked` and `warning` named separately. Block refuses with the
+named code (`qualification_<status>`); warn assigns with the warning
+in the response, audited with the decision, and — when
+`qualification_notify_enabled` is on — one central notification per
+state to the holder and requester (deterministic title, so repeats
+collapse; kind `pmo_allocation`, no parallel engine). An expiring
+qualification inside the warn window after the allocation end warns
+for renewal before it lapses, in both modes.
+
+Approved waiver/exemptions (`pmo_qualification_waiver/exemptions`, RLS forced, definer
+doors only, data-reset covered): `POST
+/pmo/allocations/qualification-waiver/exemptions` is System Admin (the
+Sponsor/Board authority of the role matrix) with step-up and a
+reason, never for oneself, only for a stored critical skill, at most
+the stored maximum days, and only while waiver/exemptions are enabled; revoke
+keeps the row and the block returns. A waiver/exemption covering the span
+assigns with a `waived` warning; expired or revoked waiver/exemptions do not.
+
+`GET /pmo/allocations/skills/{person_id}/{skill}?start_date=&end_date=`
+returns the verdict, active waiver/exemptions, `expiry_warning` and
+`alternatives`: other holders meeting the same level, certificate,
+evidence and expiry requirement through the allocation end, best
+level first; an expired or under-level holder never appears. The
+assignment screen checks eligibility before requesting, shows expiry
+and alternatives (clicking one fills the person), approves a waiver/exemption,
+and loads `GET /pmo/allocations/qualification-gaps`: the live gap
+report computed from the Competencies register and open allocations
+for the critical skills (never caller-supplied rows), with by-skill
+counts and one deduped trigger per gap, expiring qualification or
+waiver/exemption. The initiation assessment likewise reads holder competencies
+and gaps from the live register when the caller supplies none.
+Settings are editable on the allocation settings screen (EN/AR,
 reason, If-Match, audited through the same door; mocks mirror the
-contract). The skills door accepts `?end_date=` (the allocation end the
-qualification must stay valid through, default today) and also returns
-`expiry_warning` (eligible, but expiry falls inside
-`qualification_warn_days` after the end — renewal is flagged before it
-lapses) and `alternatives`: other holders of the competency whose
-qualification is valid through that end, best level first; an expired
-holder never appears. Acceptance, covered in
-`apps/api/test/pmo-qualification.test.ts`: an expired mandatory holder
-is refused for critical work, a qualified alternative appears, and a
-near expiry warns before it lapses. The carrier was merged with current
-main (conflicts resolved by union; catalogue/nav counts combined).
+contract). Acceptance: `apps/api/test/pmo-qualification.test.ts`
+(rules), the PMI-07 case in `apps/api/test/pmo-allocation.test.ts`
+(DB doors, waiver/exemption, gaps, notification, commit/reassign) and
+`apps/web/src/pages/PmoAllocation.test.tsx` (screen).
 
 ## Project-initiation Resource/Team/Competence plan (2026-12-14)
 
@@ -228,30 +257,9 @@ revert patch with its audit event. AI drafts are off by default.
 - `POST /pmo/allocations/roles`: role matrix 318-320; Senior Supplier
   commits resources, PM inside stage tolerances, PMO Controlling above
   PM without overriding Sponsor/Board/Assurance/Acceptance, and a
-  critical-qualification waiver is Sponsor/Board only.
+  critical-qualification waiver/exemption is Sponsor/Board only.
 - Settings: `initiation_ai_draft_enabled` (admin, reason, step-up,
   If-Match, audited with the allocation settings; off by default).
 - `POST /pmo/allocations/initiation-ai-draft`: draft only under the
   caller's own permission/scope; AI never commits, assigns, approves,
   submits, sends or activates.
-
-## PMI-07 qualification completion (2026-12-14)
-
-- Stored settings (admin, reason, step-up, If-Match, audited):
-  `qualification_warn_only` (gaps warn before assignment and in the gap
-  report, never refuse), `qualification_min_levels` (minimum level per
-  skill), `qualification_proof_required_skills` (certificate/proof
-  reference distinct from level; no expiry date is never silently
-  permanent for these skills), plus `initiation_ai_draft_enabled` now
-  stored by the same door.
-- One verdict (`qualification.rules.ts`, mirrored by the database guard
-  at request, commit and reassign): missing, expired, below minimum
-  level, proof missing, proof with no expiry, expiring soon, exempt.
-- Exemptions (`pmo_qualification_exemptions`): Sponsor/Board authority
-  only, never for oneself, reason and duration (at most 366 days)
-  mandatory, grant/revoke audited, holder notified.
-- Gap report (`GET /pmo/allocations/qualification-gaps`) from the live
-  Competencies register with renewal due dates and eligible alternatives
-  per gap; the allocation screen shows it as the pre-assignment warning,
-  filtered by the selected skill. Skills door returns
-  `pre_assignment_warning` and `renewal_due`.

@@ -106,4 +106,31 @@ describe('PMO allocation', () => {
     await u.click(screen.getByTestId('pmoalloc-set-dialog-submit'));
     await waitFor(async () => expect((await api.get<{ default_weekly_hours: number }>('/settings/pmo-allocation')).default_weekly_hours).toBe(35));
   });
+  it('shows qualification eligibility, alternatives, gaps and approves a waiver before assignment (PMI-07)', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    await ensureCivil();
+    const u = userEvent.setup();
+    page();
+    await screen.findByTestId('pmoalloc-request');
+    const list = await api.get<{ items: PmoAllocationRow[] }>('/pmo/allocations');
+    const omar = list.items.find((a) => a.person_name === 'Omar Khalid')!;
+    const layla = list.items.find((a) => a.person_name === 'Layla Mansour')!;
+    await u.type(screen.getByTestId('pmoalloc-req-person-id'), omar.person_id!);
+    await u.selectOptions(screen.getByTestId('pmoalloc-req-skill'), 'civil');
+    await u.type(screen.getByTestId('pmoalloc-req-start'), '2027-02-01');
+    await u.type(screen.getByTestId('pmoalloc-req-end'), '2027-02-05');
+    await u.click(screen.getByTestId('pmoalloc-qual-check'));
+    expect(await screen.findByTestId('pmoalloc-qual-status')).toHaveTextContent('Expired');
+    expect(screen.getByTestId(`pmoalloc-qual-alt-${layla.person_id}`)).toHaveTextContent('Layla Mansour');
+    await u.click(screen.getByTestId('pmoalloc-qual-gaps'));
+    expect(await screen.findByTestId('pmoalloc-qual-gaps-result')).toHaveTextContent('2 holders, 1 gaps, 1 expiring soon, 0 waived');
+    await u.type(screen.getByTestId('pmoalloc-waiver-from'), '2027-01-01');
+    await u.type(screen.getByTestId('pmoalloc-waiver-until'), '2027-03-31');
+    await u.type(screen.getByTestId('pmoalloc-waiver-reason'), 'Renewal booked, sponsor approved');
+    await u.click(screen.getByTestId('pmoalloc-waiver-approve'));
+    await waitFor(async () => expect(screen.getByTestId('pmoalloc-qual-status')).toHaveTextContent('Exempt'));
+    expect(screen.getByTestId('pmoalloc-qual-waived')).toHaveTextContent('2027-03-31');
+  });
+
 });

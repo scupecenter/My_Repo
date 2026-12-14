@@ -25,7 +25,7 @@ const PMO_WEEK_CAP = 40;
 const pmoMonday = (d: string) => { const dt = new Date(`${d}T00:00:00Z`); dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7)); return dt.toISOString().slice(0, 10); };
 const pmoWeeks = (a: string, b: string) => { const out: string[] = []; const d = new Date(`${pmoMonday(a)}T00:00:00Z`); const end = new Date(`${pmoMonday(b)}T00:00:00Z`); while (d <= end) { out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 7); } return out; };
 const pmoWeekly = (x: { mode: string; hours?: number | null; pct?: number | null; start_date: string; end_date: string }) => x.mode === 'percentages' ? Math.round(((x.pct ?? 0) * PMO_WEEK_CAP) / 100 * 100) / 100 : Math.round(((x.hours ?? 0) / Math.max(1, pmoWeeks(x.start_date, x.end_date).length)) * 100) / 100;
-const pmoAllocSettingsView = () => ({ pmo_type: null, default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, reallocation_enabled: false, reallocation_go_live_weight: 60, reallocation_capacity_weight: 40, reallocation_min_score: 50, reallocation_horizon_weeks: 8, qualification_guard_enabled: false, qualification_warn_only: false, critical_skill_codes: [], qualification_warn_days: 30, qualification_min_levels: {}, qualification_proof_required_skills: [], initiation_ai_draft_enabled: false, updated_at: null, updated_by: null, version: 1, can_edit: isLead() });
+const pmoAllocSettingsView = () => ({ pmo_type: null, default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, reallocation_enabled: false, reallocation_go_live_weight: 60, reallocation_capacity_weight: 40, reallocation_min_score: 50, reallocation_horizon_weeks: 8, qualification_guard_enabled: true, qualification_warn_only: true, qualification_mode: 'warn', qualification_min_levels: { civil: 'Advanced' }, qualification_proof_required_skills: ['civil'], qualification_certificate_codes: { civil: 'civil_cert' }, critical_skill_codes: ['civil'], critical_skill_requirements: [{ skill_code: 'civil', min_level: 'Advanced', mandatory_certificate: true, certificate_code: 'civil_cert', require_evidence: true, require_expiry: true }], qualification_warn_days: 30, qualification_waiver_enabled: true, qualification_waiver_max_days: 366, qualification_notify_enabled: false, updated_at: null, updated_by: null, version: 1, can_edit: isLead() });
 const pmoWorkforce = { enabled: false, horizon_periods: 6, target_utilisation_pct: 85, overload_pct: 100, contractor_share_cap_pct: 40, version: 1, updated_at: null as string | null, updated_by: null };
 const pmoWorkforceRows: { id: string; skill: string; period: string; scenario: string; demand_fte: number; supply_fte: number; contractor_fte: number; succession_ready_fte: number; updated_at: string; updated_by: null }[] = [];
 const pmoWorkforceView = () => {
@@ -80,6 +80,14 @@ const pmoAllocations: PmoAllocRow[] = [
   { id: 'a0000000-0000-4000-8000-000000000002', site_id: siteIdOf(0), site_code: 'TR101', region_id: 1, person_id: uid('1004'), person_name: 'Layla Mansour', skill_code: 'civil', skill_name: 'Civil', mode: 'hours', hours: 100, pct: null, start_date: '2026-12-14', end_date: '2026-12-18', status: 'committed', note: null, decision_reason: 'December cover', version: 2, requested_by_id: uid('1002'), requested_by_name: 'Sara Ahmed', decided_by_name: 'Admin', decided_at: '2026-12-10T11:00:00.000Z', created_at: '2026-12-10T10:00:00.000Z', updated_at: '2026-12-10T11:00:00.000Z', expired: false },
 ];
 const pmoSimulations: { id: string; name: string; note: string | null; region_id: number | null; version: number; summary: { as_of: string; proposals: number; people: number; over: number; tight: number; ok: number }; created_at: string; updated_at: string; proposal_list: PmoProposal[] }[] = [];
+type PmoWaiverRow = { id: string; person_id: string; person_name: string | null; skill_code: string; authority?: string; valid_from: string; valid_until: string; reason: string; status: 'active' | 'revoked'; approved_by: string; approved_by_name: string; version: number; created_at: string; updated_at: string };
+const pmoWaivers: PmoWaiverRow[] = [];
+const pmoQualification = (personId: string, skill: string) => {
+  const waiver = pmoWaivers.find((w) => w.person_id === personId && w.skill_code === skill && w.status === 'active') ?? null;
+  if (waiver) return { skill_code: skill, critical: true, mode: 'warn', eligible: true, blocked: false, warning: true, status: 'exempt', valid_until: '2026-12-31', level: 'Practitioner', min_level: 'Advanced', certificate_code: 'civil_cert', evidence_ref: null, waiver, exemption: waiver, errors: [], warnings: [`qualification_expired:${skill}`, `qualification_exempt:${skill}:${waiver.valid_until}`] };
+  if (personId === uid('1004')) return { skill_code: skill, critical: true, mode: 'warn', eligible: true, blocked: false, warning: true, status: 'expiring_soon', valid_until: '2027-01-15', level: 'Advanced', min_level: 'Advanced', certificate_code: 'civil_cert', evidence_ref: 'doc:layla', waiver: null, errors: [], warnings: [`qualification_expiring_soon:${skill}:2027-01-15`] };
+  return { skill_code: skill, critical: true, mode: 'warn', eligible: true, blocked: false, warning: true, status: 'expired', valid_until: '2026-12-31', level: 'Practitioner', min_level: 'Advanced', certificate_code: 'civil_cert', evidence_ref: null, waiver: null, errors: [], warnings: [`qualification_expired:${skill}`] };
+};
 const pmoProposalErrors = (list: PmoProposal[]) => {
   const errs: { path: string; code: string }[] = [];
   if (list.length > 20) errs.push({ path: '/proposals', code: 'too_many' });
@@ -711,34 +719,85 @@ export const xHandlers = [
     pmoSimulations.splice(i, 1);
     return new HttpResponse(null, { status: 204 });
   }),
-  http.get(`${B}/pmo/allocations/qualification-gaps`, () => {
-    const g = guard(); if (g) return g;
-    return HttpResponse.json({ as_of: tripoliToday(), guard_enabled: false, warn_only: false, rows: [],
-      summary: { total: 0, eligible: 0, gaps: [], expiring_soon: [], by_skill: {}, triggers: [] }, gaps: [] });
-  }),
-  http.get(`${B}/pmo/allocations/qualification-exemptions`, () => {
-    const g = guard(); if (g) return g;
-    return HttpResponse.json({ items: [] });
-  }),
-  http.post(`${B}/pmo/allocations/qualification-exemptions`, async ({ request }) => {
-    const g = guard(); if (g) return g;
-    const b = (await request.json()) as { person_id?: string; skill_code?: string; authority?: string; reason?: string; valid_from?: string; valid_until?: string };
-    if (!b.person_id || !b.skill_code || !['executive_sponsor', 'steering_board'].includes(b.authority ?? '')
-      || (b.reason ?? '').trim().length < 3 || !b.valid_from || !b.valid_until || b.valid_until < b.valid_from) return invalid('/authority');
-    return HttpResponse.json({ id: crypto.randomUUID(), ...b, approved_by: me().id, revoked_at: null }, { status: 201 });
-  }),
-  http.post(`${B}/pmo/allocations/qualification-exemptions/:id/revoke`, async ({ params, request }) => {
-    const g = guard(); if (g) return g;
-    const b = (await request.json()) as { reason?: string };
-    if ((b.reason ?? '').trim().length < 3) return invalid('/reason');
-    return HttpResponse.json({ id: params.id, revoked_by: me().id, revoked_at: new Date().toISOString() });
-  }),
   http.get(`${B}/pmo/allocations/skills/:person_id/:skill`, ({ params }) => {
     const g = guard(); if (g) return g;
     const skill = String(params.skill);
+    const personId = String(params.person_id);
     const codes = capacityPlan().skills.map((x) => x.code);
     const name = capacityPlan().skills.find((x) => x.code === skill)?.name_en ?? null;
-    return HttpResponse.json({ person_id: params.person_id, person_name: null, employee_no: null, skill_code: skill, skill_name: name, in_plan: codes.includes(skill), competencies: [], direct_match: false, best_level: null, eligibility: { skill_code: skill, critical: false, eligible: true, status: 'guard_off', valid_until: null, errors: [], warnings: [], warn_only: false, min_level: null, proof_required: false, exemption: null }, expiry_warning: false, pre_assignment_warning: false, renewal_due: null, alternatives: [] });
+    const eligibility = pmoQualification(personId, skill);
+    return HttpResponse.json({ person_id: personId, person_name: null, employee_no: null, skill_code: skill, skill_name: name, in_plan: codes.includes(skill),
+      competencies: [{ competency: skill, level: eligibility.level, assessed_date: '2026-01-01', expiry_date: eligibility.valid_until, expired: eligibility.status === 'expired', certificate_code: eligibility.evidence_ref ? 'civil_cert' : null, evidence_ref: eligibility.evidence_ref }],
+      direct_match: true, best_level: eligibility.level, eligibility,
+      waivers: pmoWaivers.filter((w) => w.person_id === personId && w.skill_code === skill && w.status === 'active'),
+      expiry_warning: eligibility.status === 'expiring_soon',
+      alternatives: personId === uid('1004') ? [] : [{ person_id: uid('1004'), person_name: 'Layla Mansour', level: 'Advanced', valid_until: '2027-01-15', certificate_code: 'civil_cert', evidence_ref: 'doc:layla' }] });
+  }),
+  http.get(`${B}/pmo/allocations/qualification-gaps`, () => {
+    const g = guard(); if (g) return g;
+    const rows = [
+      { person_id: uid('1003'), person_name: 'Omar Khalid', skill_code: 'civil', ...pmoQualification(uid('1003'), 'civil') },
+      { person_id: uid('1004'), person_name: 'Layla Mansour', skill_code: 'civil', ...pmoQualification(uid('1004'), 'civil') },
+    ].map((r) => ({ person_id: r.person_id, person_name: r.person_name, skill_code: r.skill_code, status: r.status, valid_until: r.valid_until, critical: true, level: r.level, min_level: r.min_level, warning: r.warning, blocked: r.blocked, waiver_until: r.waiver?.valid_until ?? null, warnings: r.warnings, errors: r.errors }));
+    const gaps = rows.filter((r) => ['expired', 'missing', 'below_min_level', 'certificate_missing', 'evidence_missing', 'expiry_missing'].includes(r.status));
+    return HttpResponse.json({ as_of: tripoliToday(), end_date: tripoliToday(), mode: 'warn',
+      requirements: pmoAllocSettingsView().critical_skill_requirements, rows,
+      report: { total: rows.length, eligible: rows.length - gaps.length, waived: rows.filter((r) => ['waived','exempt'].includes(r.status)).length,
+        gaps, expiring_soon: rows.filter((r) => r.status === 'expiring_soon'),
+        by_skill: { civil: { total: rows.length, gaps: gaps.length, expiring_soon: rows.filter((r) => r.status === 'expiring_soon').length } }, triggers: [] },
+      summary: { total: rows.length, gaps, expiring_soon: rows.filter((r) => r.status === 'expiring_soon') },
+      gaps: gaps.map((r) => ({ ...r, renewal_due: r.valid_until,
+        alternatives: [{ person_id: uid('1004'), person_name: 'Layla Mansour', level: 'Advanced', valid_until: '2027-01-15' }] })) });
+  }),
+  http.get(`${B}/pmo/allocations/qualification-waivers`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: pmoWaivers, enabled: true, max_days: 366 });
+  }),
+  http.post(`${B}/pmo/allocations/qualification-waivers`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isLead()) return problem(403, 'action_forbidden', 'Only a System Admin approves a waiver.');
+    const b = (await request.json()) as { person_id?: string; skill_code?: string; authority?: string; valid_from?: string; valid_until?: string; reason?: string };
+    if (!b.person_id || !b.skill_code || !b.valid_from || !b.valid_until || b.valid_until < b.valid_from) return invalid('/valid_until');
+    if ((b.reason ?? '').trim().length < 3) return invalid('/reason');
+    if (b.person_id === me().id) return problem(403, 'action_forbidden', 'A waiver is never approved for oneself.');
+    const now = new Date().toISOString();
+    const w: PmoWaiverRow = { id: crypto.randomUUID(), person_id: b.person_id, person_name: null, skill_code: b.skill_code, authority: b.authority ?? 'steering_board', valid_from: b.valid_from, valid_until: b.valid_until, reason: b.reason!.trim(), status: 'active', approved_by: me().id, approved_by_name: me().display_name, version: 1, created_at: now, updated_at: now };
+    pmoWaivers.push(w); save();
+    return HttpResponse.json(w, { status: 201 });
+  }),
+  http.post(`${B}/pmo/allocations/qualification-waivers/:id/revoke`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const w = pmoWaivers.find((y) => y.id === params.id);
+    if (!w) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as { version?: number; reason?: string };
+    if (b.version !== w.version) return problem(412, 'precondition_failed', 'The waiver changed since it was read.');
+    if ((b.reason ?? '').trim().length < 3) return invalid('/reason');
+    w.status = 'revoked'; w.version += 1; w.updated_at = new Date().toISOString(); save();
+    return HttpResponse.json(w);
+  }),
+  http.get(`${B}/pmo/allocations/qualification-exemptions`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: pmoWaivers });
+  }),
+  http.post(`${B}/pmo/allocations/qualification-exemptions`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { person_id?: string; skill_code?: string; authority?: string; valid_from?: string; valid_until?: string; reason?: string };
+    if (!b.person_id || !b.skill_code || !b.valid_from || !b.valid_until || b.valid_until < b.valid_from) return invalid('/valid_until');
+    if (!['executive_sponsor', 'steering_board'].includes(b.authority ?? '')) return invalid('/authority');
+    if ((b.reason ?? '').trim().length < 3) return invalid('/reason');
+    const now = new Date().toISOString();
+    const w: PmoWaiverRow = { id: crypto.randomUUID(), person_id: b.person_id, person_name: null, skill_code: b.skill_code, authority: b.authority, valid_from: b.valid_from, valid_until: b.valid_until, reason: b.reason!.trim(), status: 'active', approved_by: me().id, approved_by_name: me().display_name, version: 1, created_at: now, updated_at: now };
+    pmoWaivers.push(w); save();
+    return HttpResponse.json(w, { status: 201 });
+  }),
+  http.post(`${B}/pmo/allocations/qualification-exemptions/:id/revoke`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const w = pmoWaivers.find((y) => y.id === params.id);
+    if (!w) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return invalid('/reason');
+    w.status = 'revoked'; w.version += 1; w.updated_at = new Date().toISOString(); save();
+    return HttpResponse.json(w);
   }),
   http.post(`${B}/pmo/allocations`, async ({ request }) => {
     const g = guard(); if (g) return g;
@@ -751,7 +810,8 @@ export const xHandlers = [
     const x: PmoAllocRow = { id: crypto.randomUUID(), site_id: b.site_id, site_code: 'TR101', region_id: 1, person_id: b.person_id ?? null, person_name: b.person_name ?? null, skill_code: b.skill_code, skill_name: capacityPlan().skills.find((y) => y.code === b.skill_code)?.name_en ?? b.skill_code, mode: b.mode, hours: b.mode === 'hours' ? b.hours ?? null : null, pct: b.mode === 'percentages' ? b.pct ?? null : null, start_date: b.start_date, end_date: b.end_date, status: 'requested', note: b.note ?? null, decision_reason: null, version: 1, requested_by_id: me().id, requested_by_name: me().display_name, decided_by_name: null, decided_at: null, created_at: now, updated_at: now, expired: false };
     pmoAllocations.push(x);
     const would = pmoConflicts(null, { person_id: x.person_id, person_name: x.person_name, mode: x.mode, hours: x.hours, pct: x.pct, start_date: x.start_date, end_date: x.end_date });
-    return HttpResponse.json({ id: x.id, version: 1, status: 'requested', would_conflict: would }, { status: 201 });
+    const qualification = x.person_id ? pmoQualification(x.person_id, x.skill_code) : null;
+    return HttpResponse.json({ id: x.id, version: 1, status: 'requested', would_conflict: would, qualification, qualification_warning: qualification?.warning ?? false }, { status: 201 });
   }),
   http.get(`${B}/pmo/allocations/:id`, ({ params }) => {
     const g = guard(); if (g) return g;

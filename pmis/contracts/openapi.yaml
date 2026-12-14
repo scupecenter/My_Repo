@@ -23693,82 +23693,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-  /pmo/allocations/qualification-gaps:
-    get:
-      tags: [pmo]
-      operationId: getPmoQualificationGaps
-      summary: Qualification gap report from the live Competencies register (PMI-07)
-      description: 'Every holder of a critical skill with the guard verdict (expired, below minimum level, proof missing, proof with no expiry, expiring soon, exempt, eligible), renewal due dates, the gap summary/triggers and eligible alternatives per gap. Reads need `sites` view.'
-      x-db-path: pmo_alloc_qualification_gaps
-      parameters:
-      - name: end_date
-        in: query
-        required: false
-        schema: { type: string, format: date }
-      responses:
-        '200': { description: The gap report., content: { application/json: { schema: { type: object } } } }
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /pmo/allocations/qualification-exemptions:
-    get:
-      tags: [pmo]
-      operationId: listPmoQualificationExemptions
-      summary: Qualification exemptions (PMI-07)
-      x-db-path: pmo_qual_exemptions_list
-      responses:
-        '200': { description: The exemptions., content: { application/json: { schema: { type: object } } } }
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    post:
-      tags: [pmo]
-      operationId: grantPmoQualificationExemption
-      summary: Grant a dated qualification exemption (PMI-07)
-      description: 'Sponsor/Board authority only (unlimited reassign administer or System Admin), never for oneself; authority, reason and a duration of at most 366 days are mandatory; audited and the holder is notified.'
-      x-db-path: pmo_qual_exemption_grant
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [person_id, skill_code, authority, reason, valid_from, valid_until]
-              properties:
-                person_id: { type: string, format: uuid }
-                skill_code: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
-                authority: { type: string, enum: [executive_sponsor, steering_board] }
-                reason: { type: string, minLength: 3, maxLength: 1000 }
-                valid_from: { type: string, format: date }
-                valid_until: { type: string, format: date }
-      responses:
-        '201': { description: The exemption., content: { application/json: { schema: { type: object } } } }
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /pmo/allocations/qualification-exemptions/{id}/revoke:
-    post:
-      tags: [pmo]
-      operationId: revokePmoQualificationExemption
-      summary: Revoke a qualification exemption (PMI-07)
-      x-db-path: pmo_qual_exemption_revoke
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason]
-              properties:
-                reason: { type: string, minLength: 3, maxLength: 1000 }
-      responses:
-        '200': { description: Revoked., content: { application/json: { schema: { type: object } } } }
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
   /pmo/allocations/skills/{person_id}/{skill}:
     get:
       tags: [pmo]
@@ -23790,6 +23714,11 @@ paths:
         required: false
         description: 'The allocation end the qualification must stay valid through; defaults to today.'
         schema: { type: string, format: date }
+      - name: start_date
+        in: query
+        required: false
+        description: 'The allocation start a waiver must cover from; defaults to today.'
+        schema: { type: string, format: date }
       responses:
         '200':
           description: The skill match.
@@ -23799,6 +23728,128 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/allocations/qualification-gaps:
+    get:
+      tags: [pmo]
+      operationId: getPmoQualificationGaps
+      summary: Live competence gap report for critical skills (PMI-07)
+      description: 'Verdicts computed from the live Competencies register and open allocations for the stored critical skills: eligible, expiring soon, waived and every gap status, with one deduped trigger per gap. Reads need `sites` view.'
+      x-db-path: pmo_alloc_qualification_gaps
+      parameters:
+      - name: end_date
+        in: query
+        required: false
+        description: 'The date qualifications must stay valid through; defaults to today.'
+        schema: { type: string, format: date }
+      responses:
+        '200': {description: The gap report., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/allocations/qualification-waivers:
+    get:
+      tags: [pmo]
+      operationId: listPmoQualificationWaivers
+      summary: Approved qualification waivers (PMI-07)
+      description: 'Every waiver with its approver, reason, span and status, plus whether waivers are enabled and the stored maximum days. Reads need `sites` view.'
+      x-db-path: pmo_qual_exemptions_list
+      responses:
+        '200': {description: The waivers., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [pmo]
+      operationId: createPmoQualificationWaiver
+      summary: Approve a time-boxed qualification waiver (PMI-07)
+      description: 'System Admin (the Sponsor/Board authority), step-up and a reason; never for oneself, only for a stored critical skill, at most the stored maximum days, and only while waivers are enabled in settings. Audited.'
+      x-db-path: pmo_qual_exemption_grant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoQualificationWaiverInput'}
+      responses:
+        '201': {description: Approved., content: {application/json: {schema: {$ref: '#/components/schemas/PmoQualificationWaiver'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/allocations/qualification-waivers/{id}/revoke:
+    post:
+      tags: [pmo]
+      operationId: revokePmoQualificationWaiver
+      summary: Revoke an approved qualification waiver (PMI-07)
+      description: 'System Admin, step-up, version and reason; the row stays as revoked and the guard blocks again. Audited.'
+      x-db-path: pmo_qual_exemption_revoke
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoAllocationDecision'}
+      responses:
+        '200': {description: Revoked., content: {application/json: {schema: {$ref: '#/components/schemas/PmoQualificationWaiver'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/allocations/qualification-exemptions:
+    get:
+      tags: [pmo]
+      operationId: listPmoQualificationExemptions
+      summary: Approved qualification exemptions (PMI-07)
+      description: 'Every exemption with its approver, reason, span and status, plus whether exemptions are enabled and the stored maximum days. Reads need `sites` view.'
+      x-db-path: pmo_qual_exemptions_list
+      responses:
+        '200': {description: The exemptions., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [pmo]
+      operationId: createPmoQualificationExemption
+      summary: Approve a time-boxed qualification exemption (PMI-07)
+      description: 'System Admin (the Sponsor/Board authority), step-up and a reason; never for oneself, only for a stored critical skill, at most the stored maximum days, and only while exemptions are enabled in settings. Audited.'
+      x-db-path: pmo_qual_exemption_grant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoQualificationExemptionInput'}
+      responses:
+        '201': {description: Approved., content: {application/json: {schema: {$ref: '#/components/schemas/PmoQualificationExemption'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/allocations/qualification-exemptions/{id}/revoke:
+    post:
+      tags: [pmo]
+      operationId: revokePmoQualificationExemption
+      summary: Revoke an approved qualification exemption (PMI-07)
+      description: 'System Admin, step-up, version and reason; the row stays as revoked and the guard blocks again. Audited.'
+      x-db-path: pmo_qual_exemption_revoke
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoAllocationDecision'}
+      responses:
+        '200': {description: Revoked., content: {application/json: {schema: {$ref: '#/components/schemas/PmoQualificationExemption'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/allocations/initiation-assessment:
     post:
@@ -53889,10 +53940,69 @@ components:
             strategy_weight: { type: number, minimum: 0, maximum: 100 }
             min_change_score: { type: number, minimum: 0, maximum: 100 }
             max_rank_move: { type: integer, minimum: 1, maximum: 50 }
+    PmoCriticalSkillRequirement:
+      type: object
+      required: [skill_code]
+      properties:
+        skill_code: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
+        min_level: { type: [string, 'null'], enum: [Awareness, Practitioner, Advanced, Trainer, null] }
+        mandatory_certificate: { type: boolean }
+        certificate_code: { type: [string, 'null'], maxLength: 80, description: 'The exact certificate the holder must carry, when one is named.' }
+        require_evidence: { type: boolean }
+        require_expiry: { type: boolean, description: 'No expiry recorded fails; a mandatory certificate also demands an expiry and evidence.' }
+    PmoQualificationEligibility:
+      type: object
+      required: [skill_code, critical, mode, eligible, blocked, warning, status, valid_until, errors, warnings]
+      properties:
+        skill_code: { type: string }
+        critical: { type: boolean }
+        mode: { type: string, enum: [off, warn, block] }
+        eligible: { type: boolean, description: 'The assignment may proceed (warn mode and waivers included).' }
+        blocked: { type: boolean, description: 'Block mode refuses the assignment.' }
+        warning: { type: boolean, description: 'The assignment proceeds with a named warning.' }
+        status: { type: string, enum: [eligible, expiring_soon, expired, missing, below_min_level, certificate_missing, evidence_missing, expiry_missing, proof_missing, proof_no_expiry, waived, exempt, not_critical, guard_off] }
+        valid_until: { type: [string, 'null'], format: date }
+        level: { type: [string, 'null'] }
+        min_level: { type: [string, 'null'] }
+        certificate_code: { type: [string, 'null'] }
+        evidence_ref: { type: [string, 'null'] }
+        waiver: { oneOf: [{ $ref: '#/components/schemas/PmoQualificationWaiver' }, { type: 'null' }] }
+        errors: { type: array, items: { type: string } }
+        warnings: { type: array, items: { type: string } }
+    PmoQualificationWaiver:
+      type: object
+      required: [id, person_id, skill_code, valid_from, valid_until, reason, status, approved_by, version]
+      properties:
+        id: { type: string, format: uuid }
+        person_id: { type: string, format: uuid }
+        person_name: { type: [string, 'null'] }
+        skill_code: { type: string }
+        valid_from: { type: string, format: date }
+        valid_until: { type: string, format: date }
+        reason: { type: string }
+        status: { type: string, enum: [active, revoked] }
+        approved_by: { type: string, format: uuid }
+        approved_by_name: { type: [string, 'null'] }
+        revoked_by: { type: [string, 'null'], format: uuid }
+        revoked_at: { type: [string, 'null'], format: date-time }
+        revoke_reason: { type: [string, 'null'] }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PmoQualificationWaiverInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [person_id, skill_code, valid_from, valid_until]
+          properties:
+            person_id: { type: string, format: uuid }
+            skill_code: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
+            valid_from: { type: string, format: date }
+            valid_until: { type: string, format: date }
     PmoAllocationSettings:
       type: object
       description: '0.15.9669. Setting `pmo.allocation` (migration 9669). The PMO type is a setting; it gates no feature.'
-      required: [default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, reallocation_enabled, reallocation_go_live_weight, reallocation_capacity_weight, reallocation_min_score, reallocation_horizon_weeks, qualification_guard_enabled, qualification_warn_only, critical_skill_codes, qualification_warn_days, qualification_min_levels, qualification_proof_required_skills, initiation_ai_draft_enabled, version, can_edit]
+      required: [default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, reallocation_enabled, reallocation_go_live_weight, reallocation_capacity_weight, reallocation_min_score, reallocation_horizon_weeks, qualification_guard_enabled, qualification_warn_only, qualification_mode, critical_skill_codes, critical_skill_requirements, qualification_warn_days, qualification_min_levels, qualification_proof_required_skills, qualification_certificate_codes, qualification_waiver_enabled, qualification_waiver_max_days, qualification_notify_enabled, version, can_edit]
       properties:
         pmo_type: { type: [string, 'null'], description: 'Read-only PMO type from #3865 (null until it merges); never written here.' }
         default_mode: { type: string, enum: [hours, percentages] }
@@ -53906,12 +54016,22 @@ components:
         reallocation_capacity_weight: { type: integer, minimum: 0, maximum: 100, description: 'At least one ranking weight is above zero.' }
         reallocation_min_score: { type: integer, minimum: 0, maximum: 100 }
         reallocation_horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
-        qualification_guard_enabled: { type: boolean, description: 'Qualification guard for critical skills (off by default). While on, a critical skill needs a competency valid through the allocation end at request, commit and reassign; expired or missing qualifications are refused.' }
-        critical_skill_codes: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z0-9_]{2,30}$' }, description: 'The skill codes the qualification guard protects.' }
+        qualification_guard_enabled: { type: boolean, description: 'Derived from qualification_mode (mode is not off); kept for older forms.' }
+        qualification_mode: { type: string, enum: [off, warn, block], description: 'Off by default. Warn assigns an ineligible holder with a named warning (audited, notified when enabled); block refuses at request, commit and reassign.' }
+        critical_skill_codes: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z0-9_]{2,30}$' }, description: 'The skill codes the qualification guard protects; kept in step with critical_skill_requirements.' }
+        critical_skill_requirements:
+          type: array
+          maxItems: 100
+          description: 'Per critical skill: minimum level, mandatory certificate (exact code when named), evidence and expiry requirements.'
+          items: { $ref: '#/components/schemas/PmoCriticalSkillRequirement' }
         qualification_warn_days: { type: integer, minimum: 0, maximum: 365, description: 'Pre-expiry warning window in days after the allocation end.' }
-        qualification_warn_only: { type: boolean, description: 'Warn-only mode: qualification gaps warn before assignment and in the gap report but never refuse request, commit or reassign.' }
-        qualification_min_levels: { type: object, additionalProperties: { type: string, enum: [Awareness, Practitioner, Advanced, Trainer] }, description: 'Minimum level per skill code; a holder below it is not eligible.' }
-        qualification_proof_required_skills: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z0-9_]{2,30}$' }, description: 'Skills requiring a certificate/proof reference with a recorded expiry; no expiry is never silently permanent for these.' }
+        qualification_warn_only: { type: boolean, description: 'Warn-only view of qualification_mode warn; kept in sync.' }
+        qualification_min_levels: { type: object, additionalProperties: { type: string, enum: [Awareness, Practitioner, Advanced, Trainer] }, description: 'Minimum level per skill code.' }
+        qualification_proof_required_skills: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z0-9_]{2,30}$' }, description: 'Skills requiring certificate/proof with recorded expiry.' }
+        qualification_certificate_codes: { type: object, additionalProperties: { type: string, pattern: '^[a-z0-9_]{2,60}$' }, description: 'Exact mandatory certificate code per skill.' }
+        qualification_waiver_enabled: { type: boolean, description: 'Approved time-boxed qualification waivers on or off (off by default).' }
+        qualification_waiver_max_days: { type: integer, minimum: 1, maximum: 730, description: 'Longest approved waiver, in days.' }
+        qualification_notify_enabled: { type: boolean, description: 'Notify the holder and requester of a qualification warning or expiring qualification, once per state (off by default).' }
         initiation_ai_draft_enabled: { type: boolean, description: 'Governed initiation AI drafts on or off (off by default).' }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
@@ -53934,12 +54054,21 @@ components:
             reallocation_capacity_weight: { type: integer, minimum: 0, maximum: 100 }
             reallocation_min_score: { type: integer, minimum: 0, maximum: 100 }
             reallocation_horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
-            qualification_guard_enabled: { type: boolean, description: 'Optional; absent keeps the stored guard.' }
+            qualification_guard_enabled: { type: boolean, description: 'Optional; absent keeps the stored guard. True reads as block, false as off, when no mode is sent.' }
+            qualification_mode: { type: string, enum: [off, warn, block] }
             critical_skill_codes: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z0-9_]{2,30}$' } }
+            critical_skill_requirements:
+              type: array
+              maxItems: 100
+              items: { $ref: '#/components/schemas/PmoCriticalSkillRequirement' }
             qualification_warn_days: { type: integer, minimum: 0, maximum: 365 }
             qualification_warn_only: { type: boolean }
             qualification_min_levels: { type: object, additionalProperties: { type: string, enum: [Awareness, Practitioner, Advanced, Trainer] } }
             qualification_proof_required_skills: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z0-9_]{2,30}$' } }
+            qualification_certificate_codes: { type: object, additionalProperties: { type: string, pattern: '^[a-z0-9_]{2,60}$' } }
+            qualification_waiver_enabled: { type: boolean }
+            qualification_waiver_max_days: { type: integer, minimum: 1, maximum: 730 }
+            qualification_notify_enabled: { type: boolean }
             initiation_ai_draft_enabled: { type: boolean }
     PmoAllocation:
       type: object
@@ -53969,6 +54098,8 @@ components:
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         expired: { type: boolean, description: 'True when a request passed its request TTL without a decision.' }
+        qualification: { $ref: '#/components/schemas/PmoQualificationEligibility', description: 'Present on commit and resolve answers: the guard verdict for the assigned person.' }
+        qualification_warning: { type: boolean }
     PmoAllocationList:
       type: object
       required: [items, can_write, settings]
@@ -54019,6 +54150,8 @@ components:
         version: { type: integer }
         status: { type: string, enum: [requested, committed, released, cancelled] }
         would_conflict: { type: array, items: { $ref: '#/components/schemas/PmoAllocationConflict' } }
+        qualification: { $ref: '#/components/schemas/PmoQualificationEligibility' }
+        qualification_warning: { type: boolean, description: 'Warn mode, a waiver, or an expiring qualification: assigned with the warning named.' }
     PmoAllocationConflict:
       type: object
       required: [week, capacity_hours, allocated_hours, load_pct, status, allocation_ids]
@@ -54058,16 +54191,11 @@ components:
               level: { type: string, enum: [Awareness, Practitioner, Advanced, Trainer] }
         direct_match: { type: boolean }
         best_level: { type: [string, 'null'], enum: [Awareness, Practitioner, Advanced, Trainer, null] }
-        eligibility:
-          type: object
-          required: [skill_code, critical, eligible, status, valid_until, errors]
-          properties:
-            skill_code: { type: string }
-            critical: { type: boolean }
-            eligible: { type: boolean }
-            status: { type: string, enum: [eligible, expiring_soon, expired, missing, not_critical, guard_off] }
-            valid_until: { type: [string, 'null'], format: date }
-            errors: { type: array, items: { type: string } }
+        eligibility: { $ref: '#/components/schemas/PmoQualificationEligibility' }
+        waivers:
+          type: array
+          description: 'Active approved waivers for this person and skill.'
+          items: { $ref: '#/components/schemas/PmoQualificationWaiver' }
         expiry_warning: { type: boolean, description: 'Eligible, but the qualification ends inside the warning window after the allocation end.' }
         alternatives:
           type: array
@@ -54080,6 +54208,8 @@ components:
               person_name: { type: [string, 'null'] }
               level: { type: [string, 'null'] }
               valid_until: { type: [string, 'null'], format: date }
+              certificate_code: { type: [string, 'null'] }
+              evidence_ref: { type: [string, 'null'] }
     PmoAllocationSimulationRow:
       type: object
       required: [week, capacity_hours, allocated_hours, load_pct, status, allocation_ids]

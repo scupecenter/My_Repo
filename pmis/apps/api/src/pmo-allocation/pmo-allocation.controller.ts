@@ -97,9 +97,25 @@ export class PmoAllocationController {
     return this.svc.revokeExemption(auth, id, body);
   }
 
+  @Get('qualification-waivers')
+  listWaivers() { return this.svc.listWaivers(); }
+
+  @Post('qualification-waivers')
+  @HttpCode(201)
+  grantWaiver(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.grantWaiver(auth, body);
+  }
+
+  @Post('qualification-waivers/:id/revoke')
+  @HttpCode(200)
+  revokeWaiver(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.revokeWaiver(auth, id, body);
+  }
+
   @Get('skills/:person_id/:skill')
-  skills(@Param('person_id') personId: string, @Param('skill') skill: string, @Query('end_date') endDate?: string) {
-    return this.svc.skills(personId, skill, endDate);
+  skills(@Param('person_id') personId: string, @Param('skill') skill: string,
+    @Query('end_date') endDate?: string, @Query('start_date') startDate?: string) {
+    return this.svc.skills(personId, skill, endDate, startDate);
   }
 
   @Post()
