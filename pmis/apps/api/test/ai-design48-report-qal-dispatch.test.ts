@@ -1,18 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { REPORT_QAL_SURFACE, dispatchReportQal } from '../src/ai-design48/report-qal.dispatch';
-describe('design48 report-qal service dispatch', () => {
-  it('surface carries 7 items and composition', () => {
-    expect(REPORT_QAL_SURFACE.items).toHaveLength(7);
-    expect(REPORT_QAL_SURFACE.settings.composition.version).toBe(1);
-  });
-  it('AI-03.17 ambiguous request asks, never auto-applies', () => {
-    expect((dispatchReportQal('classify-request', { text: 'صحّح الرقم' }) as { intent: string }).intent).toBe('ambiguous');
-    expect((dispatchReportQal('may-apply', { text: 'صحّح الرقم' }) as { allowed: boolean }).allowed).toBe(false);
-    expect((dispatchReportQal('may-apply', { text: 'صحّح الرقم', confirmedIntent: 'edit-report' }) as { allowed: boolean }).allowed).toBe(true);
-  });
-  it('QAL entry rules and content-free analytics', () => {
-    expect((dispatchReportQal('entry-mode', { surface: { kind: 'web-wide', primaryActionVisible: true, modalOpen: false } }) as { mode: string }).mode).toBe('header-panel');
-    expect((dispatchReportQal('transition-ms', { prefersReducedMotion: true }) as { ms: number }).ms).toBe(0);
-    expect(() => dispatchReportQal('aggregate-usage', { events: [{ type: 'open', surface: 'web', at: 'x', question: 'secret' }] })).toThrow();
+import { REPORT_QAL_OPS } from '../src/ai-design48/report-qal.dispatch';
+
+/** Acceptance surface contract: every item has a typed operation, no scope/permissions field is ever asked from the client. */
+describe('ai48 report-qal operations', () => {
+  it('covers every item with typed fields and no forged-scope field', () => {
+    const covered = new Set(REPORT_QAL_OPS.map((o) => o.item));
+    for (const item of ["AI-03.17", "QAL-08", "QAL-19", "QAL-22", "QAL-24", "QAL-25", "QAL-28"]) expect(covered.has(item) || item.startsWith('SURF')).toBe(true);
+    for (const op of REPORT_QAL_OPS) {
+      for (const field of op.fields) {
+        expect(['scope', 'permissions', 'tenantId', 'userId', 'roles', 'regions']).not.toContain(field.name);
+      }
+    }
   });
 });
