@@ -2136,7 +2136,7 @@ export const settingsHandlers = [
       http.put(`${B}/settings/ai/write`, async ({ request }) => {
         const g = needAdmin(); if (g) return g;
         const p = ver(request, aiConfig().version); if (p) return p;
-        const b = await body<{ enabled?: unknown; scopes?: Record<string, { enabled?: unknown; approval_required?: unknown }>; per_user_daily_writes?: unknown; global_daily_writes?: unknown; reason?: string }>(request);
+        const b = await body<{ enabled?: unknown; scopes?: Record<string, { enabled?: unknown; approval_required?: unknown }>; per_user_daily_writes?: unknown; global_daily_writes?: unknown; second_approver?: unknown; emergency_stop?: unknown; reason?: string }>(request);
         const bad = typeof b.enabled !== 'boolean' || !b.scopes || SC.some((k) => typeof b.scopes![k]?.enabled !== 'boolean' || typeof b.scopes![k]?.approval_required !== 'boolean')
           || typeof b.per_user_daily_writes !== 'number' || b.per_user_daily_writes < 1 || b.per_user_daily_writes > 500 || typeof b.global_daily_writes !== 'number' || b.global_daily_writes < 1 || b.global_daily_writes > 50000;
         if (bad) return fields({ path: '/write', code: 'invalid' });
