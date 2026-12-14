@@ -28,7 +28,7 @@ changes under `pmis/apps/api/src/` or `pmis/apps/web/src/`, publishes
 `dependency-graph` artifact.
 
 Existing findings are a shrink-only baseline measured 2026-12-14 on main
-(10 circular chains, 10 real orphans excluding tests and entry points,
+(10 circular chains, 13 real orphans excluding tests and entry points,
 0 broken internal imports): the run fails only when a new circular chain,
 a new real orphan, or a broken internal import appears above the baseline.
 Unresolvable imports are classified in the summary as external packages,
@@ -39,9 +39,9 @@ baseline in `generate.mjs` as findings are fixed; never raise it.
 
 ## Measured shape on main, 2026-12-14
 
-- API: 710 modules, 4,849 relations, 103 top-level feature folders,
-  3 circular chains, 9 real orphans, 27 two-way folder pairs.
-- Web: 1,787 modules, 11,455 relations, 7 circular chains, 1 real orphan
+- API: 716 modules, 4,873 relations, 103 top-level feature folders,
+  3 circular chains, 12 real orphans, 27 two-way folder pairs.
+- Web: 1,792 modules, 11,488 relations, 7 circular chains, 1 real orphan
   (`components/DashViewMenu.tsx`), 13 two-way folder pairs.
 - Routes: 114 web route literals (112 unique; `change-password` and `*`
   each appear in two route trees), 1,378 OpenAPI paths (all unique,
