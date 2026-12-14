@@ -229,7 +229,7 @@ export class ReportAiService {
     if (!b.message) return { ...created, ask_presence: await this.custom.askPresence(auth, 'report_center') };
     return this.conversationTurn(auth, String(created.id), { message: b.message, lang: b.lang });
   }
-  async listConversations(auth: AuthContext): Promise<Json> {
+  async listConversations(_auth: AuthContext): Promise<Json> {
     await this.access.requireRegions('reports', 'view');
     return this.door(Prisma.sql`SELECT report_conversation_list() AS r`);
   }
@@ -352,7 +352,7 @@ export class ReportAiService {
    * scan (a draft, never sent). The open high-severity rows are the alert engine's feed (R1-3 consumes
    * report_ai_anomalies). While the dictionary is absent the scan answers deferred.
    */
-  async anomalyScan(auth: AuthContext): Promise<Json> {
+  async anomalyScan(_auth: AuthContext): Promise<Json> {
     const c = await this.assertNotKilled();
     await this.access.requireAdmin('admin.settings', 'edit');
     const bands = (c.anomaly_bands ?? {}) as Record<string, { low: number; high: number; severity: string }>;
