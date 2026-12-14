@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.11986
+  version: 0.15.12222
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9942 (2026-12-14): the Data quality trends settings key registered in the central registry (migration 9942, mirror `db/sql/9942_data_quality_trends_registry.sql`). Additive, no new path. `data_quality.trends` (seeded by migration 10521, which replays before 9639 creates `settings_registry`, so the declaration lives here after 9640) is declared once with its exact seed default (freshness off, 30 days, thresholds empty, warn at 80%, weekly summary, notify off, 365-day snapshot retention), global scope, owner door `admin_set_data_quality_trends`, its Data quality screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty. No default changes; admin-set values are untouched. No permission, role or grant change.
@@ -23882,6 +23882,67 @@ paths:
         '200': {description: Preview verdict or draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/allocations/initiation-ai-drafts:
+    post:
+      tags: [pmo]
+      operationId: createInitiationResourceDraft
+      summary: Save a governed initiation resource AI draft (INIT-AI, 12222)
+      description: 'Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The saved draft with its lifecycle status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [pmo]
+      operationId: listInitiationResourceDrafts
+      summary: List saved initiation resource AI drafts (12222)
+      parameters:
+      - {name: initiation_card_ref, in: query, required: false, schema: {type: string}}
+      - {name: status, in: query, required: false, schema: {type: string, enum: [draft, in_review, approved, rejected, undone]}}
+      responses:
+        '200': {description: Drafts visible to the caller (own, or review/approve scope)., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/allocations/initiation-ai-drafts/{id}:
+    get:
+      tags: [pmo]
+      operationId: getInitiationResourceDraft
+      summary: One saved initiation resource AI draft (12222)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The draft., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo/allocations/initiation-ai-drafts/{id}/transition:
+    post:
+      tags: [pmo]
+      operationId: transitionInitiationResourceDraft
+      summary: Review, approve, reject or undo an initiation resource AI draft (12222)
+      description: 'Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [submit_review, approve, reject, undo]}
+                current_version: {type: integer, minimum: 0}
+                reason: {type: string, maxLength: 1000}
+      responses:
+        '200': {description: The draft after the transition, with triggers., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/allocations/roles:
     post:
@@ -54033,6 +54094,7 @@ components:
         qualification_waiver_max_days: { type: integer, minimum: 1, maximum: 730, description: 'Longest approved waiver, in days.' }
         qualification_notify_enabled: { type: boolean, description: 'Notify the holder and requester of a qualification warning or expiring qualification, once per state (off by default).' }
         initiation_ai_draft_enabled: { type: boolean, description: 'Governed initiation AI drafts on or off (off by default).' }
+        initiation: { type: object, additionalProperties: true, description: 'Stored initiation Resource settings (12222): enabled, plan_required, require_critical_role_holder, require_competence_evidence, competence_review_cadence_days, ai_draft_enabled, notify_on_blocked.' }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
@@ -54070,6 +54132,7 @@ components:
             qualification_waiver_max_days: { type: integer, minimum: 1, maximum: 730 }
             qualification_notify_enabled: { type: boolean }
             initiation_ai_draft_enabled: { type: boolean }
+            initiation: { type: object, additionalProperties: true, description: 'Full initiation Resource settings (12222); absent keeps the stored object.' }
     PmoAllocation:
       type: object
       description: '0.15.9669. A dated allocation (migration 9669).'

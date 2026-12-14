@@ -22,7 +22,7 @@ import { effectiveQualificationSettings, eligibleAlternatives, expiryWarning, pr
 import {
   INITIATION_RESOURCE_PERMISSIONS, INITIATION_RESOURCE_ROLE_MATRIX, assessInitiationResourcePlan,
   assessInitiationResourceRoleHolders, buildInitiationResourceAiDraft, competenceGapReport,
-  effectiveInitiationResourceSettings, initiationResourceAuthority,
+  effectiveInitiationResourceSettings, initiationResourceAuthority, validateInitiationResourceSettings,
   type InitiationResourcePlan,
 } from './initiation-resource.rules';
 
@@ -211,6 +211,12 @@ const settingsBody = z.object({
   qualification_waiver_max_days: z.number().int().min(1).max(730).optional(),
   qualification_notify_enabled: z.boolean().optional(),
   initiation_ai_draft_enabled: z.boolean().optional(),
+  initiation: z.object({
+    enabled: z.boolean(), plan_required: z.boolean(),
+    require_critical_role_holder: z.boolean(), require_competence_evidence: z.boolean(),
+    competence_review_cadence_days: z.number().int().min(1).max(730),
+    ai_draft_enabled: z.boolean(), notify_on_blocked: z.boolean(),
+  }).strict().optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict().refine((b) => b.reallocation_go_live_weight + b.reallocation_capacity_weight > 0, {
   message: 'At least one ranking weight is above zero.',
@@ -244,6 +250,7 @@ export interface PmoAllocationSettingsDto {
   qualification_waiver_max_days: number;
   qualification_notify_enabled: boolean;
   initiation_ai_draft_enabled?: boolean;
+  initiation?: Record<string, unknown>;
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
   version: number;
@@ -296,8 +303,11 @@ export class PmoAllocationService {
       qualification_waiver_max_days: parsed.qualification_waiver_max_days ?? cur.qualification_waiver_max_days ?? 366,
       qualification_notify_enabled: parsed.qualification_notify_enabled ?? cur.qualification_notify_enabled ?? false,
     });
-    const body = { ...parsed, ...qual,
-      initiation_ai_draft_enabled: parsed.initiation_ai_draft_enabled ?? cur.initiation_ai_draft_enabled ?? false };
+    const initiation = effectiveInitiationResourceSettings(
+      parsed.initiation ?? cur.initiation ?? {});
+    const body = { ...parsed, ...qual, initiation,
+      initiation_ai_draft_enabled: parsed.initiation_ai_draft_enabled
+        ?? initiation.ai_draft_enabled ?? cur.initiation_ai_draft_enabled ?? false };
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     return this.call(Prisma.sql`SELECT admin_set_pmo_allocation(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS j`) as Promise<PmoAllocationSettingsDto>;
@@ -730,8 +740,10 @@ export class PmoAllocationService {
           role.holder_competencies = door.competencies ?? [];
         }
       }
+      const storedInitiation = effectiveInitiationResourceSettings(cfg.initiation ?? {});
       const verdict = assessInitiationResourcePlan(plan,
-        body.settings as never, effectiveQualificationSettings(cfg));
+        { ...storedInitiation, ...(body.settings as object ?? {}) } as never,
+        effectiveQualificationSettings(cfg));
       const roles = assessInitiationResourceRoleHolders((body.role_holders as never) ?? {});
       const live = body.competence_rows
         ? competenceGapReport(body.competence_rows as never)
@@ -745,7 +757,7 @@ export class PmoAllocationService {
         triggers: [...verdict.triggers, ...gaps.triggers], competence_gaps: gaps,
         competence_gap_source: competenceGapSource,
         permissions: INITIATION_RESOURCE_PERMISSIONS,
-        settings: effectiveInitiationResourceSettings(body.settings ?? {}),
+        settings: effectiveInitiationResourceSettings({ ...storedInitiation, ...(body.settings as object ?? {}) }),
         caller_scope: { regions: regions ?? 'all' } };
     } catch (e) {
       throw problems.validation([{ path: '/plan', code: 'invalid', message: e instanceof Error ? e.message : 'Initiation assessment refused.' }]);
@@ -761,7 +773,8 @@ export class PmoAllocationService {
     const cfg = await this.getSettings();
     try {
       const draft = buildInitiationResourceAiDraft({ ...body, proposed_by: auth.user.id,
-        settings: { ai_draft_enabled: cfg.initiation_ai_draft_enabled === true } } as never);
+        settings: { ai_draft_enabled: cfg.initiation_ai_draft_enabled === true
+          || effectiveInitiationResourceSettings(cfg.initiation ?? {}).ai_draft_enabled } } as never);
       return { preview_only: true, writes: false, draft,
         review_roles: ['pmo_controlling', 'senior_supplier', 'quality'],
         approve_roles: ['executive_sponsor', 'steering_board', 'senior_supplier'],
@@ -770,6 +783,31 @@ export class PmoAllocationService {
     } catch (e) {
       throw problems.validation([{ path: '/draft', code: 'invalid', message: e instanceof Error ? e.message : 'AI draft refused.' }]);
     }
+  }
+
+  /** INIT-AI persisted (12222): save in the one initiation draft store. */
+  async initiationDraftCreate(auth: AuthContext, body: Record<string, unknown>): Promise<unknown> {
+    const preview = await this.initiationAiDraft(auth, body) as { draft: Record<string, unknown> };
+    const payload = { ...preview.draft, surface_link: '/pmo/allocations' };
+    return { preview_only: false, writes: true,
+      draft: await this.call(Prisma.sql`SELECT initiation_draft_save('resource', ${JSON.stringify(payload)}::jsonb) AS j`),
+      permissions: INITIATION_RESOURCE_PERMISSIONS, caller_scope: { user_id: auth.user.id } };
+  }
+  async initiationDraftList(q: Record<string, unknown>): Promise<unknown> {
+    const regions = await this.access.regions('sites', 'view');
+    if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on sites for initiation drafts.');
+    return this.call(Prisma.sql`SELECT initiation_draft_list('resource',
+      ${typeof q.initiation_card_ref === 'string' ? q.initiation_card_ref : null}::text,
+      ${typeof q.status === 'string' ? q.status : null}::text) AS j`);
+  }
+  async initiationDraftGet(id: string): Promise<unknown> {
+    return this.call(Prisma.sql`SELECT initiation_draft_get(${this.id(id)}::uuid) AS j`);
+  }
+  async initiationDraftTransition(id: string, body: Record<string, unknown>): Promise<unknown> {
+    return this.call(Prisma.sql`SELECT initiation_draft_transition(${this.id(id)}::uuid,
+      ${String(body.action ?? '')}::text,
+      ${typeof body.current_version === 'number' ? body.current_version : null}::int,
+      ${typeof body.reason === 'string' ? body.reason : null}::text) AS j`);
   }
 
   async initiationRoles(body: Record<string, unknown>): Promise<unknown> {

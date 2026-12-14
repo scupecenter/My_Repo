@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   INITIATION_RESOURCE_PERMISSIONS, assessInitiationResourcePlan, assertInitiationResourceDraftApproved,
-  buildInitiationResourceAiDraft, transitionInitiationResourceAiDraft, validateInitiationResourceSettings,
+  buildInitiationResourceAiDraft, effectiveInitiationResourceSettings, transitionInitiationResourceAiDraft, validateInitiationResourceSettings,
   type InitiationResourcePlan,
 } from "../src/pmo-allocation/initiation-resource.rules";
 
@@ -108,5 +108,13 @@ describe("competence gap report live statuses (PMI-07)", () => {
     expect(r.by_skill.rf_rigging).toEqual({ total: 4, gaps: 3, expiring_soon: 0 });
     expect(new Set(r.triggers.map((t) => t.dedupe_key)).size).toBe(r.triggers.length);
     expect(r.triggers.map((t) => t.kind)).toContain("competence_waiver_expiring");
+  });
+});
+
+describe("persisted initiation resource draft store contract (12222)", () => {
+  it("stored initiation settings default with AI drafts off", () => {
+    expect(effectiveInitiationResourceSettings(undefined).ai_draft_enabled).toBe(false);
+    expect(effectiveInitiationResourceSettings({ ai_draft_enabled: true }).ai_draft_enabled).toBe(true);
+    expect(validateInitiationResourceSettings({ nope: 1 })).toEqual(["nope"]);
   });
 });

@@ -69,6 +69,28 @@ export class PmoAllocationController {
     return this.svc.initiationAiDraft(auth, (body ?? {}) as Record<string, unknown>);
   }
 
+  @Post('initiation-ai-drafts')
+  @HttpCode(200)
+  initiationDraftCreate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.initiationDraftCreate(auth, (body ?? {}) as Record<string, unknown>);
+  }
+
+  @Get('initiation-ai-drafts')
+  initiationDraftList(@Query() q: Record<string, unknown>) {
+    return this.svc.initiationDraftList(q);
+  }
+
+  @Get('initiation-ai-drafts/:id')
+  initiationDraftGet(@Param('id') id: string) {
+    return this.svc.initiationDraftGet(id);
+  }
+
+  @Post('initiation-ai-drafts/:id/transition')
+  @HttpCode(200)
+  initiationDraftTransition(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.initiationDraftTransition(id, (body ?? {}) as Record<string, unknown>);
+  }
+
   @Post('roles')
   @HttpCode(200)
   initiationRoles(@Body() body: unknown) {

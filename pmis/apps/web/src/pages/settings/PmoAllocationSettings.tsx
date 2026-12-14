@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { usePmoSettings, useSavePmoSettings } from '@/api/pmoFoundation';
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { InitiationDraftsPanel } from '@/components/InitiationDraftsPanel';
 
 interface Values {
   default_mode: string;
@@ -297,6 +298,8 @@ export function PmoAllocationSettings() {
     <>
       <PmoAllocationFoundationSettings />
       <PmoAllocationCarrierSettings />
+      <InitiationDraftsPanel endpoint="/pmo/allocations/initiation-ai-drafts" testid="initiation-resource-drafts"
+        titleAr="مسودات تأسيس الموارد المحفوظة" titleEn="Saved initiation resource AI drafts" />
     </>
   );
 }
