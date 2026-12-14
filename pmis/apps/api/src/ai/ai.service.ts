@@ -12,6 +12,8 @@ import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { normalizePlatform, platformGate, type AiPlatformSettings } from "./ai-platform";
+import { aiCostMeter, aiPlatformCallerContext, estimateCallCost } from "./ai-platform-context";
 
 const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
 export type AiFeature = (typeof FEATURES)[number];
@@ -97,6 +99,16 @@ export class AiService {
     return { items: await this.one<unknown[]>(Prisma.sql`SELECT ai_calls_of_day(${day ?? null}::date) AS r`) };
   }
 
+  /** The AI platform settings in force (ai.reader.platform, 9587); off by default, safe-degraded if absent. */
+  async platformSettings(): Promise<AiPlatformSettings> {
+    try {
+      const cfg = await this.one<{ platform?: unknown } | null>(Prisma.sql`SELECT ai_reader_cfg() AS r`);
+      return normalizePlatform(cfg?.platform);
+    } catch {
+      return normalizePlatform(undefined);
+    }
+  }
+
   private encKey() {
     const k = parseEncKey(this.config.totpEncKey);
     if (!k) throw problems.badRequest("The encryption key is not configured.");
@@ -123,6 +135,15 @@ export class AiService {
    */
   async runFeature(feature: AiFeature, prompt: string, images: { mime: string; data_base64: string }[] = []): Promise<{ id: string; text: string }> {
     const { cfg, keys } = await this.connection();
+    // AI platform pre-flight with the real caller context (tenant/project/role/user)
+    // and the live cost soft stop; inert while the platform is off.
+    const platform = await this.platformSettings();
+    const caller = platform.enabled ? await aiPlatformCallerContext(this.db) : {};
+    const gate = platformGate(platform, {
+      ...caller, spent_today: aiCostMeter.spentToday(),
+      capability: feature, tool: "ai.feature.run", text: prompt, provider_kind: cfg.provider,
+    });
+    if (!gate.allowed) throw new ProblemException(403, "action_forbidden", { detail: gate.reason ?? "AI platform gate refused the call." });
     const clean = redactText(prompt, cfg.redact ?? []);
     const primary = cfg.provider;
     const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
@@ -137,6 +158,7 @@ export class AiService {
       try {
         const reply = await callModel(kind, p, model, keys[kind], clean, images.length ? { images } : {});
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${reply.text}::text)`);
+        aiCostMeter.record(estimateCallCost(Buffer.byteLength(clean) + imageBytes, reply.responseBytes, platform.limits.estimated_cost_per_1k_tokens));
         return { id: callId, text: reply.text };
       } catch (e) {
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
