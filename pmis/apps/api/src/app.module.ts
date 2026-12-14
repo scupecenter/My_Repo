@@ -1,3 +1,5 @@
+import { Design48ReportQalController } from './ai-design48/report-qal.controller';
+import { Design48ReportQalService } from './ai-design48/report-qal.service';
 import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
@@ -395,6 +397,7 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      Design48ReportQalController, // ai-design48 report-qal wiring
       ...BI_CONTROLLERS,
       MaskedFieldsController, // 1843 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
@@ -485,6 +488,7 @@ GuestAccessController,
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
+      Design48ReportQalService, // ai-design48 report-qal wiring
       ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
