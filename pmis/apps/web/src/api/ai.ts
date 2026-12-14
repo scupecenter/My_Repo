@@ -104,4 +104,12 @@ export const useAiGovernanceReview = () => useMutation<unknown, ApiError, { chec
 export interface AiOpsPlan { status: string; executed: boolean; plan: { step: number; kind: string; detail: string }[]; simulation: { records_affected: number; note: string }; loops: string[]; impact: { risk: string; approval_required: boolean }; activation: string }
 export const useAiOpsPlan = () => useMutation<AiOpsPlan, ApiError, { instruction: string }>({
   mutationFn: (body) => api.post('/ai/write/ops-plan', { body }),
+/** Contract 0.15.9586: GET /ai/records/{kind}/{id} - the AI record reader: one record of any of the five kinds, read as the caller behind the ai right and the kind's ai_read scope (9592); masked field codes omitted; a hidden record is a 404. */
+export type AiRecordKind = 'register-record' | 'task' | 'document' | 'company' | 'warehouse-item';
+export interface AiRecordField { code: string; value: string | number | boolean | null }
+export interface AiRecordView { kind: AiRecordKind; id: string; display: string; fields: AiRecordField[] }
+export const useAiRecord = (kind: AiRecordKind | null, id: string | null) => useQuery({
+  queryKey: ['ai-record', kind, id],
+  enabled: !!kind && !!id,
+  queryFn: () => api.get<AiRecordView>(`/ai/records/${kind}/${id}`),
 });
