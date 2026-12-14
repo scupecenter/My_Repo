@@ -1,8 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-export interface Ai48Field { name: string; label_en: string; label_ar: string; type: string; options?: string[] }
-export interface Ai48Op { op: string; item: string; write: boolean; fields: Ai48Field[] }
 interface Ai48Field { name: string; label_en: string; label_ar: string; type: string; options?: string[] }
 interface Ai48Op { op: string; item: string; write: boolean; fields: Ai48Field[] }
 export interface Ai48Record {
