@@ -40050,73 +40050,6 @@ components:
       description: Notification.
       schema: {type: string, format: uuid}
 
-    # 0.15.9932 (migration 9788): typed health responses. The doors are 9575's integration_link_health_json /
-    # integration_health_json; nullability mirrors the door's jsonb_build_object exactly. outbound_lag_seconds is
-    # additive and optional: present on live authorized reads (null = never delivered), omitted by the signed
-    # integration_health job's refresh and by instances without 9788.
-    IntegrationLinkHealthRun:
-      type: object
-      required: [id, kind, status, started_at, finished_at, counts, error]
-      properties:
-        id: {type: string, format: uuid}
-        kind: {type: string, enum: [pull, push, reconciliation, health, rollback]}
-        status: {type: string, enum: [queued, running, ok, failed, rolled_back]}
-        started_at: {type: [string, 'null'], format: date-time}
-        finished_at: {type: [string, 'null'], format: date-time}
-        counts: {description: 'Existing run counts JSON, passed through unchanged.'}
-        error: {type: [string, 'null']}
-    IntegrationLinkHealth:
-      type: object
-      required: [link_id, code, enabled, mode, last_run, last_success_at, queue_depth, dead_count, deliveries_24h, errors_24h, error_rate_24h, health]
-      properties:
-        link_id: {type: string, format: uuid}
-        code: {type: string}
-        enabled: {type: boolean}
-        mode: {type: string, enum: [test, live]}
-        last_run:
-          oneOf: [{$ref: '#/components/schemas/IntegrationLinkHealthRun'}, {type: 'null'}]
-        last_success_at: {type: [string, 'null'], format: date-time}
-        queue_depth: {type: integer, format: int64}
-        dead_count: {type: integer, format: int64}
-        deliveries_24h: {type: integer, format: int64}
-        errors_24h: {type: integer, format: int64}
-        error_rate_24h: {type: number}
-        health: {description: 'Existing stored health JSON, passed through unchanged.'}
-        outbound_lag_seconds: {type: [integer, 'null'], format: int64, minimum: 0}
-    IntegrationExpiringIdentity:
-      type: object
-      required: [id, link_id, label, expires_at]
-      properties:
-        id: {type: string, format: uuid}
-        link_id: {type: string, format: uuid}
-        label: {type: string}
-        expires_at: {type: string, format: date-time}
-    IntegrationExpiringInboundKey:
-      type: object
-      required: [key_id, source_id, expires_at]
-      properties:
-        key_id: {type: string}
-        source_id: {type: string, format: uuid}
-        expires_at: {type: string, format: date-time}
-    IntegrationCredentialsExpiring:
-      type: object
-      required: [warn_days, identities, inbound_keys]
-      properties:
-        warn_days: {type: integer}
-        identities:
-          type: array
-          items: {$ref: '#/components/schemas/IntegrationExpiringIdentity'}
-        inbound_keys:
-          type: array
-          items: {$ref: '#/components/schemas/IntegrationExpiringInboundKey'}
-    IntegrationHealthOverview:
-      type: object
-      required: [links, expiring]
-      properties:
-        links:
-          type: array
-          items: {$ref: '#/components/schemas/IntegrationLinkHealth'}
-        expiring: {$ref: '#/components/schemas/IntegrationCredentialsExpiring'}
   responses:
     BadRequest:
       description: Malformed request.
@@ -61413,3 +61346,71 @@ components:
       properties:
         id: {type: string, format: uuid}
         version: {type: integer}
+
+    # 0.15.9932 (migration 9788): typed health responses. The doors are 9575's integration_link_health_json /
+    # integration_health_json; nullability mirrors the door's jsonb_build_object exactly. outbound_lag_seconds is
+    # additive and optional: present on live authorized reads (null = never delivered), omitted by the signed
+    # integration_health job's refresh and by instances without 9788.
+    IntegrationLinkHealthRun:
+      type: object
+      required: [id, kind, status, started_at, finished_at, counts, error]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [pull, push, reconciliation, health, rollback]}
+        status: {type: string, enum: [queued, running, ok, failed, rolled_back]}
+        started_at: {type: [string, 'null'], format: date-time}
+        finished_at: {type: [string, 'null'], format: date-time}
+        counts: {description: 'Existing run counts JSON, passed through unchanged.'}
+        error: {type: [string, 'null']}
+    IntegrationLinkHealth:
+      type: object
+      required: [link_id, code, enabled, mode, last_run, last_success_at, queue_depth, dead_count, deliveries_24h, errors_24h, error_rate_24h, health]
+      properties:
+        link_id: {type: string, format: uuid}
+        code: {type: string}
+        enabled: {type: boolean}
+        mode: {type: string, enum: [test, live]}
+        last_run:
+          oneOf: [{$ref: '#/components/schemas/IntegrationLinkHealthRun'}, {type: 'null'}]
+        last_success_at: {type: [string, 'null'], format: date-time}
+        queue_depth: {type: integer, format: int64}
+        dead_count: {type: integer, format: int64}
+        deliveries_24h: {type: integer, format: int64}
+        errors_24h: {type: integer, format: int64}
+        error_rate_24h: {type: number}
+        health: {description: 'Existing stored health JSON, passed through unchanged.'}
+        outbound_lag_seconds: {type: [integer, 'null'], format: int64, minimum: 0}
+    IntegrationExpiringIdentity:
+      type: object
+      required: [id, link_id, label, expires_at]
+      properties:
+        id: {type: string, format: uuid}
+        link_id: {type: string, format: uuid}
+        label: {type: string}
+        expires_at: {type: string, format: date-time}
+    IntegrationExpiringInboundKey:
+      type: object
+      required: [key_id, source_id, expires_at]
+      properties:
+        key_id: {type: string}
+        source_id: {type: string, format: uuid}
+        expires_at: {type: string, format: date-time}
+    IntegrationCredentialsExpiring:
+      type: object
+      required: [warn_days, identities, inbound_keys]
+      properties:
+        warn_days: {type: integer}
+        identities:
+          type: array
+          items: {$ref: '#/components/schemas/IntegrationExpiringIdentity'}
+        inbound_keys:
+          type: array
+          items: {$ref: '#/components/schemas/IntegrationExpiringInboundKey'}
+    IntegrationHealthOverview:
+      type: object
+      required: [links, expiring]
+      properties:
+        links:
+          type: array
+          items: {$ref: '#/components/schemas/IntegrationLinkHealth'}
+        expiring: {$ref: '#/components/schemas/IntegrationCredentialsExpiring'}
