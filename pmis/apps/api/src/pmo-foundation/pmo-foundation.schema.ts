@@ -60,7 +60,7 @@ export const portfolioMemberSchema = z
   .object({
     reason,
     user_id: uuidSchema,
-    level: z.enum(["executive", "pmo", "delivery", "operator"]),
+    level: z.enum(["executive", "pmo", "delivery", "operator", "viewer"]),
   })
   .strict();
 
