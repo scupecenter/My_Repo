@@ -27,7 +27,7 @@ afterAll(async () => {
 });
 
 const failed = async (code: string, type = 'qc', result = 'Fail') => {
-  const r = await createRec(t, { record_code: code, description: 'Rebar cover too thin', severity: 'Major', stage: 'CW QC', result }, { record_type: type });
+  const r = await createRec(t, { record_code: code, description: 'Rebar cover too thin', severity: 'MAJOR', stage: 'CW QC', result }, { record_type: type });
   return approveAll(t, r.id as string, r.version as number);
 };
 const reinspect = (a: { api: Team['entry']['api'] }, id: string) => a.api.call('post', recPath('quality', id, '/reinspect'));
@@ -41,7 +41,7 @@ describe('re-inspection of a failed Quality inspection', () => {
     const res = await reinspect(t.entry, f.id as string);
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ state: 'entry', record_type: 'qc', site_id: t.site.id });
-    expect(res.body.data).toMatchObject({ record_code: `QC-${U}-1-R1`, linked_record: `QC-${U}-1`, result: 'Pending', description: 'Rebar cover too thin', severity: 'Major', stage: 'CW QC' });
+    expect(res.body.data).toMatchObject({ record_code: `QC-${U}-1-R1`, linked_record: `QC-${U}-1`, result: 'Pending', description: 'Rebar cover too thin', severity: 'MAJOR', stage: 'CW QC' });
     const old = await t.entry.api.call('get', recPath('quality', f.id as string));
     expect(old.body).toMatchObject({ state: 'approved', version: f.version });
     expect((await reinspect(t.entry, f.id as string)).status).toBe(409);
