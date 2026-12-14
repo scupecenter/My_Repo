@@ -412,6 +412,8 @@ import { ReportsService } from './reports/reports.service';
 import { ReportCustomService } from './reports/report-custom.service';
 import { AdvancedOpsController } from './advanced-ops/advanced-ops.controller';
 import { AdvancedOpsService } from './advanced-ops/advanced-ops.service';
+import { PmoStageGatesController } from './pmo/pmo-stage-gates.controller';
+import { PmoStageGatesService } from './pmo/pmo-stage-gates.service';
 import { ContractorsService } from './contractors/contractors.service';
 import { CompanyOnboardingController } from './contractors/company-onboarding.controller';
 import { CompanyOnboardingService } from './contractors/company-onboarding.service';
@@ -429,7 +431,9 @@ import { DailyPlanController, DailyPlanSettingsController } from './daily-plan/d
 import { DailyPlanService } from './daily-plan/daily-plan.service';
 import { DataHubController } from './data-hub/data-hub.controller';
 import { FinanceBudgetController } from './finance-hub/finance-budget.controller';
+import { PmoFinanceController } from './finance-hub/pmo-finance.controller';
 import { FinanceBudgetService } from './finance-hub/finance-budget.service';
+import { PmoFinanceService } from './finance-hub/pmo-finance.service';
 import { FinanceHubController } from './finance-hub/finance-hub.controller';
 import { DataHubService } from './data-hub/data-hub.service';
 import { FinanceHubService } from './finance-hub/finance-hub.service';
@@ -534,6 +538,7 @@ GuestAccessController,
       CompanyScoreController,
       ReportsController, // 0.15.10810 (own line)
       AdvancedOpsController, // 9120 GAP2-06..09
+      PmoStageGatesController, // 0.15.9795 (PMO-03 stage gates)
       CompanyRecordsController, CompanyOnboardingController,
       PresenceController,
       SavedViewsController,
@@ -557,6 +562,7 @@ GuestAccessController,
       EntityKindsController,
       LinkTypesController,
       FileSourcesController,
+      PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
     providers: [
       AiService, AiFeaturesService, MaskedFieldsService, // 1661/1843 (own line)
@@ -638,6 +644,7 @@ GuestAccessService,
       CompanyScoreService,
       ReportsService, ReportDesignsService, ReportAdvancedService, ReportCustomService, // 0.15.10810, 0.15.11710 (own line)
       AdvancedOpsService, // 9120 GAP2-06..09
+      PmoStageGatesService, // 0.15.9795 (PMO-03 stage gates)
       SavedViewsService, FilterCatalogService,
       ReportLibraryService, // C1-1 (migration 10260)
       ReportTemplatesService, // C1-2 (migration 10261)
@@ -656,6 +663,7 @@ GuestAccessService,
       FinanceHubService, // 0.15.361 (0406)
       FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceBudgetService, // 0.15.673 (0673)
+      PmoFinanceService, // 0.15.9613 (9613)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       { provide: APP_GUARD, useClass: SessionGuard },
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed

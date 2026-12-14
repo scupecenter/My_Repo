@@ -9,6 +9,8 @@ info:
     - 0.15.11010 (2026-12-12): admin report catalogue (migration 11010, mirror `db/sql/11010_report_catalogue_admin.sql`). Additive, off by default. `GET/PUT /reports/catalogue` and `DELETE /reports/catalogue/{key}` manage admin-added ready reports over the same report_key (register, group, bilingual titles, grouping, default view, sort order); an entry appears only once an admin enables it, and a key may not shadow a built-in report. The bilingual settings screen (Settings > Data > Report catalogue) also carries saved-design sharing.
     - 0.15.10980 (2026-12-12): report/template from a saved view in one click (migration 10980). Additive, off by default. `POST /reports/designs/from-view` creates a design from a saved view and answers the run payload.
     - 0.15.10810 (2026-12-12): Report Center (DD-G1): the ready report library, run API, page, join, saved designs and ranking (migration 10810, mirror `db/sql/10810_report_designs.sql`). Additive. `GET /reports/ready` (`getReadyReports`): the ready reports the caller may run, grouped (a report whose register the caller cannot view in any region is left out); `GET /reports/library` stays the folder-and-tag organisation of the library. `POST /reports/ready/{key}/run` (`runReport`): body `{region_id?, from?, to?, company_id?, group_by?, join?}`; the answer holds `as_of`, `freshness` (`live`), the columns, the rows (voided records left out, at most 5000, `truncated` says when more exist), the groups with counts and sums of number columns, the totals and a bar series. It reads through the register list service, so the view grant, regions and row rules are the register screen's own; nothing is written and no permission changes. `join` `{source, left, right, type}` joins a second ready report that reads a register (not the ranking, not the same report): each side is read under the caller's own access and rows are matched in memory (equal text, ignoring case and spaces); right columns are added as `r_<code>`. The page `/reports/center` (table, cards, grouped with totals, chart; CSV download with the as-of line first; A4 print) honours the export lock. Saved designs: `GET/PUT /reports/designs`, `DELETE /reports/designs/{id}` (hides): options of one report (display, period, grouping, join), private or shared read only, 30 per owner, no figures stored. The site portfolio (`site_portfolio`, group Projects) reads the sites layer itself (dashboard view right and regions; phase, type, batch, status per site). The PMO metrics report (`pmo_metrics`, group Projects) consumes the one PMO metrics engine (the metrics dictionary): every figure is its value function with formula, inputs and coverage, and the report is offered only once that engine has landed. The contractor and company ranking (`contractor_ranking`, group Projects) reads the K5 score engine: rank, company, score, band, each factor with its weight and the bounded manual adjustment, grouped by band. No new permission, role or grant.
+    - 0.15.11620 (2026-12-13, migration 11620, mirror `db/sql/11620_pmo_gate_assurance.sql`): gate assurance register (independent assurer, separation of duties, expiry), unified decision register for gate/waiver/reprioritization/investment decisions with rationale and evidence links, gate analytics and evidence-pack completeness; off-by-default `pmo.gate_assurance` settings. No new path.
+    - 0.15.9795 (2026-12-11): PMO-03, stage gates + decision rights + maturity ladder (migration 9795, mirror `db/sql/9795_pmo_stage_gates.sql`; spec `docs/spec/pmo-stage-gates.md`). Additive. Five seeded gates (idea, business case, plan, execution, closure) with entry and exit evidence; one documented decision (`go`, `kill`, `hold`, `recycle`) per gate moves a project or a site, and the latest decision per gate is the state. Decision rights read the live PMO type setting `pmo.type` (starts controlling; the editor is PMO-13): System Admins always decide; a gate with an attached quorum policy is decided by its voters through the existing quorum engine (area `pmo_stage_gate`); under Strategic the portfolio gates stay with System Admins; under Supportive the linked goal owner decides, or a settings admin, and exit evidence is guidance; under Controlling a settings admin approves, compliance evidence is mandatory and a passed gate is locked; under Directive a settings admin decides and manages directly and may hold or recycle a passed gate to reopen it. Quorum votes are scoped to the gate (`quorum_subject_id`), and a recorded decision is delivered through the unified notification engine to the System Admins, the linked goal owner and the attached quorum voters, except the decider. Decisions may link an existing goal (OKRs, 4245) and the state carries its health. Maturity ladder 1-5 with an editable target (default 3). `GET /pmo/stage-gates/settings` and `PUT /pmo/stage-gates/settings/maturity` (settings edit, reason, step-up, If-Match, audited `pmo_maturity_update`), `POST /pmo/stage-gates/definitions`, `GET /pmo/stage-gates/state`, `POST/GET /pmo/stage-gates/decisions`, `GET /pmo/stage-gates/decision-rights`, `GET /pmo/stage-gates/maturity`, `POST /pmo/stage-gates/maturity/assessments`. No new permission key, role or grant.
     - 0.15.9612 (2026-12-12): PMO-02, demand intake, weighted scoring, funding decisions and funding scenarios (migration 9612, mirror `db/sql/9612_pmo_demand_intake_scoring.sql`). Additive. Tables `pmo_demands`, `pmo_demand_scores`, `pmo_funding_scenarios` (RLS, no policy; SECURITY DEFINER doors, owner pmis_definer). Any signed-in user submits a project demand for a site (`POST /pmo-demands`, code `PMO-D-0001` and up) and withdraws an own demand while submitted or scored; the full list needs `admin.settings` view, `mine=1` lists the caller's own. Scoring and deciding are System Admin doors (step-up, reason, If-Match, audited): one score of 0 to 5 per criterion in force, weights from settings adding to 100, the weighted total stored with the weight in force; accept needs a score and funding within the requested amount and the cumulative funding ceiling when one is set, the requester never decides an own demand, and the requester is notified. Funding scenarios are named what-if levels whose allocation is computed on read (accepted = committed, then scored demands in total-score order until the level runs out; a scenario never moves money). Settings `GET`/`PUT /settings/pmo-demand` (key `pmo.demand`: scoring criteria and weights, funding ceiling). CG-07: the PMO type is read live from the `pmo.type` setting (PMO-13) whenever that row exists and a save carrying a different type is refused; the type gates nothing, every feature and setting stays available under every type. Accepting a demand creates no project here: the demand links an existing site, and the project object with the demand-to-project conversion belongs to the foundation and pipeline bundles.
     - 0.15.9938 (2026-12-13): the engine settings keys registered in the central registry (migration 9938, mirror `db/sql/9938_engine_settings_registry.sql`). Additive, no new path. The fourteen `system_values_catalogue()` keys of engine package H (`search_engine.enabled`, `search_engine.fuzzy_enabled`, `search_engine.max_results`, `search_engine.min_query_length`, `scoring_engine.enabled`, `scoring_engine.min_coverage_pct`, `scoring_engine.history_retention_days`, `contract_engine.enabled`, `contract_engine.strict_unknown_fields`, `label_engine.enabled`, `label_engine.require_arabic`, `attachment_engine.enabled`, `attachment_engine.quarantine_until_scan`, `attachment_engine.default_retention_days`) are declared once in `settings_registry` with their exact catalogue defaults and limits, global scope, owner door `admin_save_system_values`, their System Values screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty; every engine master switch is off by default and the two catalogue-on sub-switches keep their catalogue default. The two object keys seeded by migration 10970 (`label_engine.drafts`, `scoring_engine.schema_generation`, both off) and the two complete-settings constants (`search.unified_completion`, `platform.integration_test_matrix`, both off with their code defaults) are declared the same way through `admin_save_setting` in the Settings Registry screen; the last two stay inert because no stored value is read yet. No default changes; admin-set values are untouched. No permission, role or grant change.
     - 0.15.9687 (2026-12-13, migration 9687, mirror `db/sql/9687_pmo_settings_registry_keys.sql`): the two PMO settings keys (`pmo.settings`, `pmo.telecom_metrics`) declared in the central settings registry with their complete seed defaults, owner doors, PMO screens and consumers, so the completeness check stays empty; and the programme-consistency check in `pmo_project_save` runs as dynamic SQL only when the programme tables exist, so creating a project no longer fails before they land. Additive, no new path. No default changes; admin-set values are untouched.
@@ -63,6 +65,7 @@ info:
     - 0.15.9933 (2026-12-12, engine package H labels): one label catalogue (migration 9933). Additive. `GET`/`POST /engines/labels`, `GET /engines/labels/resolve`, `POST /engines/labels/resolve-batch`: UI, entity and message labels keyed once for web, mobile, Connect, API and DB, one fallback rule, missing-Arabic reporting. Settings group `label_engine`, off by default.
     - 0.15.9934 (2026-12-12, engine package H attachments): one attachment record over the existing storage door (migration 9934). Additive. `GET`/`POST /engines/attachments/profiles`, `POST`/`GET /engines/attachments`, `POST /engines/attachments/{id}/download-audit` and `/status`: profiles decide mime/extension/size, virus-scan quarantine, EXIF policy, retention and download audit; status machine quarantined/ready/rejected/expired/legal_hold. Settings group `attachment_engine`, off by default.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
+    - 0.15.9613 (2026-12-11): PMO finance — external funding, multi-currency, CapEx/OpEx, ledger reconciliation (migration 9613, mirror `db/sql/9613_pmo07_finance.sql`; spec `docs/spec/pmo-07-finance.md`). Additive. A funding source (funder from `external_parties`, site, contract register entity id as `contract_ref`, currency, committed amount; sources close, never removed) with disbursements, converted totals in the base currency and a missing-rate signal; daily FX rates with conversion by the latest rate on or before a date, else the reciprocal, else NULL; CapEx or OpEx per budget line, carried on `GET /finance-hub/budget` as `cost_class` per line plus `cost_class_totals`; ledger entries matched to current, uncancelled invoices of the Invoices register within the tolerance, with a per-currency reconciliation. New setting `pmo.finance` (base currency, match tolerance, whether a match is required; the PMO type is the PMO-13 setting `pmo.type`, only reported here) with `GET`/`PUT /settings/pmo-finance` (System Admin, reason, If-Match, audited `pmo_finance_update`). New paths `GET`/`POST /pmo-finance/funding`, `PUT /pmo-finance/funding/{id}`, `POST /pmo-finance/funding/{id}/disbursements`, `GET`/`POST /pmo-finance/fx-rates`, `GET`/`POST /pmo-finance/cost-classes`, `GET /pmo-finance/ledger`, `POST /pmo-finance/ledger/entries`, `POST /pmo-finance/ledger/entries/{entryId}/matches`, `POST /pmo-finance/ledger/matches/{matchId}/unmatch` and `GET /pmo-finance/ledger/reconciliation`. The ledger and the reconciliation follow the caller's Invoices regions (`available` is false when the caller reads none). No grant, role or permission change beyond the new tables.
     - 0.15.9610 (2026-12-09): FORCE ROW LEVEL SECURITY on the AI-stack audit and write tables (migration 9610, mirror `db/sql/9610_ai_stack_force_rls.sql`): `audit_log_archive` (1844), `ai_write_keys` and `ai_write_requests` (2020) had ENABLE only. No route, schema or permission change.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9886 (2026-12-12): R3, the due-date escalation settings screen contract sync (migration 9886, mirror `db/sql/9886_due_date_escalation.sql`). Additive; documents what the server already answers: `GET`/`PUT /settings/due-date-escalation` (System Admin or a delegate of admin.settings; reason and If-Match on the write; ETag carries the version) edit the setting `due_dates.escalation` {enabled (default false), overdue_days, escalate_after_days, quiet_start, quiet_end, channels {in_app, email, push}}; external channels stay off, in-app only is written and the notification preferences decide further delivery. No table, grant or permission change.
@@ -759,6 +762,8 @@ tags:
     description: Responsibility Matrix.
   - name: workflow
     description: Versioned workflow definition and site migration (ADR 0010).
+  - name: pmo
+    description: PMO stage gates, decision rights and the maturity ladder (PMO-03, migration 9795).
   - name: audit
     description: Read-only Audit Log (ADR 0006). Append-only hash chain; `GET /audit-log/integrity` verifies it.
   - name: mailbox
@@ -5420,6 +5425,187 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  # ------------------------------------------------------------------ PMO stage gates (PMO-03, 9795)
+  /pmo/stage-gates/settings:
+    get:
+      tags: [pmo]
+      operationId: getStageGateSettings
+      summary: Stage gates settings — PMO type, maturity target, gates, ladder (0.15.9795)
+      description: Every signed-in user with the dashboard view may read it. `type` is the live PMO type setting (read-only here; the editor is PMO-13). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/settings/maturity:
+    put:
+      tags: [pmo]
+      operationId: setStageGateMaturity
+      summary: Set the maturity target level (reason, step-up, If-Match, audited) (0.15.9795)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Audited `pmo_maturity_update`.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StageGateSettingsMaturityInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo/stage-gates/definitions:
+    post:
+      tags: [pmo]
+      operationId: saveStageGateDefinition
+      summary: Save a stage gate definition (0.15.9795)
+      description: A System Admin, or a delegate of `settings` edit. The gate key is stable; a gate with a quorum policy must name a policy of area `pmo_stage_gate`. Spec `docs/spec/pmo-stage-gates.md`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StageGateDefinitionInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateDefinition'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/state:
+    get:
+      tags: [pmo]
+      operationId: getStageGateState
+      summary: The gate state of a project or a site (0.15.9795)
+      description: Dashboard view. Status is `in_flight`, `held`, `killed` or `complete`; the current gate is the first gate without a `go`. Linked goals carry their health.
+      parameters:
+      - {name: subject_kind, in: query, required: true, schema: {type: string, enum: [project, site]}}
+      - {name: subject_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/decisions:
+    get:
+      tags: [pmo]
+      operationId: listStageGateDecisions
+      summary: List the gate decisions of a project or a site (0.15.9795)
+      description: Dashboard view. Append-only log, oldest first.
+      parameters:
+      - {name: subject_kind, in: query, required: true, schema: {type: string, enum: [project, site]}}
+      - {name: subject_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The decisions.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/StageGateDecision'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [pmo]
+      operationId: saveStageGateDecision
+      summary: Record a documented gate decision (0.15.9795)
+      description: Any signed-in user may attempt it; the SQL door refuses callers without the decision right for the live PMO type (403 `action_forbidden`). A `go` needs the previous gate passed and the exit evidence; a gate with an attached quorum policy needs the quorum `approved` for a `go` and `rejected` for a `kill`. Decisions are append-only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StageGateDecisionInput'}
+      responses:
+        '200':
+          description: Recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateDecisionResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/decision-rights:
+    get:
+      tags: [pmo]
+      operationId: getStageGateDecisionRights
+      summary: Who may decide a gate under the live PMO type (0.15.9795)
+      description: Dashboard view. The rule in words, the quorum policy and its eligible voters when one is attached, and whether the caller may decide.
+      parameters:
+      - {name: gate_key, in: query, required: true, schema: {type: string}}
+      - {name: subject_kind, in: query, required: true, schema: {type: string, enum: [project, site]}}
+      - {name: subject_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: goal_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: amount, in: query, required: false, schema: {type: number, minimum: 0}, description: 'Amount judged against the financial delegation band by can_approve.'}
+      - {name: currency, in: query, required: false, schema: {type: string, pattern: '^[A-Z]{3}$'}}
+      responses:
+        '200':
+          description: The decision rights.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateDecisionRights'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/maturity:
+    get:
+      tags: [pmo]
+      operationId: getStageGateMaturity
+      summary: The maturity of a project or a site against the target (0.15.9795)
+      description: Dashboard view. The current level is the latest assessment; the target is the `pmo.maturity` setting.
+      parameters:
+      - {name: subject_kind, in: query, required: true, schema: {type: string, enum: [project, site]}}
+      - {name: subject_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The maturity.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateMaturity'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/maturity/assessments:
+    post:
+      tags: [pmo]
+      operationId: assessStageGateMaturity
+      summary: Assess the maturity of a project or a site (0.15.9795)
+      description: A System Admin, or a delegate of `settings` edit. Level 1 to 5 with a note (3+ characters). Audited `pmo_maturity_assess`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StageGateMaturityAssessmentInput'}
+      responses:
+        '200':
+          description: Assessed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StageGateMaturity'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/connect-presence:
     get:
       tags: [settings]
@@ -13232,7 +13418,7 @@ paths:
       operationId: getFinanceBudget
       summary: Planned versus actual cost per site and per contractor (0.15.673)
       description: |
-        0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only.
+        0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only. 0.15.9613 adds `cost_class` per line (CapEx or OpEx, null when unclassified) and `cost_class_totals` (planned CapEx, OpEx and unclassified).
       responses:
         '200':
           description: The report.
@@ -16733,6 +16919,256 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/cost-classes:
+    get:
+      tags: [templates]
+      operationId: listPmoCostClasses
+      summary: The CapEx/OpEx class of every budget line (0.15.9613)
+      description: 0.15.9613 (migration 9613). Every signed-in user may read it. A line with no row is unclassified.
+      responses:
+        '200':
+          description: The classes.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoCostClassList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [templates]
+      operationId: setPmoCostClass
+      summary: Set the CapEx/OpEx class of one budget line (reason, audited)
+      description: |
+        0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. `scope` is `site` or `party`, `ref` the site or contractor id, `cost_class` `capex` or `opex`. Audited as `pmo_budget_cost_class_set`. Changing the class never touches the budget itself.
+      x-db-path: pmo07_cost_class_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoCostClassInput'}
+      responses:
+        '200':
+          description: The saved class.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoCostClass'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/funding:
+    get:
+      tags: [templates]
+      operationId: listPmoFunding
+      summary: The external funding sources with their totals (0.15.9613)
+      description: 0.15.9613 (migration 9613). Every signed-in user may read it. Converted totals are null when a rate they need is missing (`rates_missing` says so).
+      responses:
+        '200':
+          description: The funding sources.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFundingList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [templates]
+      operationId: createPmoFunding
+      summary: Record an external funding source (reason, audited)
+      description: |
+        0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. A funder from `external_parties`, a site, a contract register entity id as `contract_ref`, a currency and a committed amount. Audited as `pmo_funding_source_created`.
+      x-db-path: pmo07_funding_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoFundingInput'}
+      responses:
+        '200':
+          description: The created source.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFundingSource'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/funding/{id}:
+    put:
+      tags: [templates]
+      operationId: updatePmoFunding
+      summary: Close or reopen a funding source, or change its notes (reason, audited)
+      description: 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. A source is never removed — closing is the way it stops receiving money. Audited as `pmo_funding_source_updated`.
+      x-db-path: pmo07_funding_update
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoFundingUpdateInput'}
+      responses:
+        '200':
+          description: The source after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFundingSource'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/funding/{id}/disbursements:
+    post:
+      tags: [templates]
+      operationId: addPmoDisbursement
+      summary: Record money received against a funding source (reason, audited)
+      description: 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. Only an active source takes money, and never dated in the future. Audited as `pmo_funding_disbursement_added`. Returns the source with its new totals.
+      x-db-path: pmo07_disbursement_add
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoDisbursementInput'}
+      responses:
+        '200':
+          description: The source with its new totals.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFundingSource'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/fx-rates:
+    get:
+      tags: [templates]
+      operationId: listPmoFxRates
+      summary: The FX rates, newest first (0.15.9613)
+      description: 0.15.9613 (migration 9613). Every signed-in user may read them. A superseded rate stays as history.
+      responses:
+        '200':
+          description: The rates.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFxRateList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [templates]
+      operationId: upsertPmoFxRate
+      summary: Add or replace the rate of one pair on one day (reason, audited)
+      description: 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. Replacing a rate touches only that day's row. Audited as `pmo_fx_rate_upserted`.
+      x-db-path: pmo07_fx_rate_upsert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoFxRateInput'}
+      responses:
+        '200':
+          description: The saved rate.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFxRate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/ledger:
+    get:
+      tags: [templates]
+      operationId: listPmoLedger
+      summary: The ledger entries with their derived match status (0.15.9613)
+      description: 0.15.9613 (migration 9613). Rows follow the caller's regions of the Invoices register; `available` is false (no entries) when the caller reads none. `status` filters to `matched`, `partial` or `unmatched`. A zero entry counts as matched.
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string, enum: [matched, partial, unmatched]}}
+      responses:
+        '200':
+          description: The ledger.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoLedgerList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/ledger/entries:
+    post:
+      tags: [templates]
+      operationId: addPmoLedgerEntry
+      summary: Add a ledger entry (reason, audited)
+      description: 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. One entry per source and reference; the amount is signed and never zero. Audited as `pmo_ledger_entry_added`.
+      x-db-path: pmo07_ledger_entry_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoLedgerEntryInput'}
+      responses:
+        '200':
+          description: The created entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoLedgerEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/ledger/entries/{entryId}/matches:
+    post:
+      tags: [templates]
+      operationId: matchPmoLedgerEntry
+      summary: Match a ledger entry to an invoice (reason, audited)
+      description: |
+        0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. The matched amount is in the entry currency. The invoice must be current and not Cancelled; the matched amount follows the sign of the entry and the matched total never passes the entry amount; when matching is required the matched amount must equal the invoice amount converted to the entry currency within the tolerance, and a missing rate refuses the match (`missing_rate`). Audited as `pmo_ledger_match_created`. Returns the entry with its new status.
+      x-db-path: pmo07_ledger_match
+      parameters:
+      - {name: entryId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoLedgerMatchInput'}
+      responses:
+        '200':
+          description: The entry with its new status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoLedgerEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/ledger/matches/{matchId}/unmatch:
+    post:
+      tags: [templates]
+      operationId: unmatchPmoLedgerMatch
+      summary: Remove a ledger match (reason, audited)
+      description: 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. Only the match row goes — the entry and the invoice stay exactly as they were. Audited as `pmo_ledger_match_removed`.
+      x-db-path: pmo07_ledger_unmatch
+      parameters:
+      - {name: matchId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoLedgerUnmatchInput'}
+      responses:
+        '200':
+          description: The removed match.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoLedgerUnmatchResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-finance/ledger/reconciliation:
+    get:
+      tags: [templates]
+      operationId: getPmoLedgerReconciliation
+      summary: The ledger reconciliation as of a date (0.15.9613)
+      description: 0.15.9613 (migration 9613). Counts and amounts per currency, the totals, and the unmatched entries (at most 50). The caller needs a region of the Invoices register; `available` is false when the caller reads none. Read only.
+      parameters:
+      - {name: as_of, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The reconciliation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReconciliation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/finance-budgets:
     get:
       tags: [settings]
@@ -16777,6 +17213,48 @@ paths:
               schema: {$ref: '#/components/schemas/FinanceBudgetsSetting'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/pmo-finance:
+    get:
+      tags: [settings]
+      operationId: getPmoFinanceSettings
+      summary: The PMO finance settings (0.15.9613)
+      description: 0.15.9613 (migration 9613). Every signed-in user may read it. `pmo_type` is the PMO-13 setting `pmo.type`, reported here for display only and never written here. `can_edit` is true for a System Admin or an all-regions settings delegate.
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFinanceSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setPmoFinanceSettings
+      summary: Save the PMO finance settings (reason, If-Match, audited)
+      description: |
+        0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `out_of_range`. Saving the values in force is 409 `invalid_transition`. Audited as `pmo_finance_update` with before and after.
+      x-db-path: admin_set_pmo_finance
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoFinanceSettingInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFinanceSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/company-score/custom-factors:
     get:
       tags: [settings]
@@ -26613,7 +27091,7 @@ paths:
           description: The check.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/PmoReconciliation'}
+              schema: {$ref: '#/components/schemas/PmoFinanceReconciliation'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -38360,6 +38838,211 @@ components:
         citations: {type: array, items: {$ref: '#/components/schemas/ReportCitation'}}
         plan: {type: object, additionalProperties: true}
         qc: {type: object, additionalProperties: true}
+    StageGateEvidenceItem:
+      type: object
+      required: [key, label_en]
+      properties:
+        key: {type: string}
+        label_en: {type: string}
+        label_ar: {type: [string, 'null']}
+    StageGateDefinition:
+      type: object
+      description: 0.15.9795. One stage gate (migration 9795).
+      required: [gate_key, sequence, name_en, name_ar, portfolio_gate, entry_evidence, exit_evidence, is_active]
+      properties:
+        gate_key: {type: string}
+        sequence: {type: integer}
+        name_en: {type: string}
+        name_ar: {type: string}
+        portfolio_gate: {type: boolean}
+        entry_evidence: {type: array, items: {$ref: '#/components/schemas/StageGateEvidenceItem'}}
+        exit_evidence: {type: array, items: {$ref: '#/components/schemas/StageGateEvidenceItem'}}
+        quorum_policy_id: {type: [string, 'null'], format: uuid}
+        is_active: {type: boolean}
+        updated_at: {type: [string, 'null'], format: date-time}
+    StageGateDefinitionInput:
+      type: object
+      required: [gate_key, sequence, name_en, name_ar, entry_evidence, exit_evidence]
+      properties:
+        gate_key: {type: string}
+        sequence: {type: integer, minimum: 1, maximum: 100}
+        name_en: {type: string}
+        name_ar: {type: string}
+        portfolio_gate: {type: boolean}
+        entry_evidence: {type: array, items: {$ref: '#/components/schemas/StageGateEvidenceItem'}}
+        exit_evidence: {type: array, items: {$ref: '#/components/schemas/StageGateEvidenceItem'}}
+        quorum_policy_id: {type: [string, 'null'], format: uuid}
+        is_active: {type: boolean}
+        reason: {type: string}
+    StageGateSettings:
+      type: object
+      description: 0.15.9795. Stage gates settings (migration 9795).
+      required: [type, maturity_target_level, version, can_edit, definitions, levels]
+      properties:
+        type: {type: [string, 'null'], description: 'Read-only PMO type from #3865; null until it merges.'}
+        maturity_target_level: {type: integer, minimum: 1, maximum: 5}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+        version: {type: integer}
+        can_edit: {type: boolean}
+        definitions: {type: array, items: {$ref: '#/components/schemas/StageGateDefinition'}}
+        levels: {type: array, items: {$ref: '#/components/schemas/StageGateMaturityLevel'}}
+    StageGateSettingsMaturityInput:
+      type: object
+      required: [target_level, reason]
+      properties:
+        target_level: {type: integer, minimum: 1, maximum: 5}
+        reason: {type: string}
+    StageGateDecision:
+      type: object
+      description: 0.15.9795. One documented gate decision (migration 9795).
+      required: [id, gate_key, subject_kind, subject_id, round, decision, decided_at, note, evidence]
+      properties:
+        id: {type: string, format: uuid}
+        gate_key: {type: string}
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        round: {type: integer}
+        decision: {type: string, enum: [go, kill, hold, recycle]}
+        goal_id: {type: [string, 'null'], format: uuid}
+        decided_by: {type: [string, 'null'], format: uuid}
+        decided_by_name: {type: [string, 'null']}
+        decided_at: {type: string, format: date-time}
+        note: {type: string}
+        evidence: {type: object, additionalProperties: true}
+        quorum_evaluation: {type: [object, 'null'], additionalProperties: true}
+        created_at: {type: [string, 'null'], format: date-time}
+    StageGateDecisionInput:
+      type: object
+      required: [gate_key, subject_kind, subject_id, decision, note]
+      properties:
+        gate_key: {type: string}
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        decision: {type: string, enum: [go, kill, hold, recycle]}
+        goal_id: {type: [string, 'null'], format: uuid}
+        note: {type: string}
+        evidence: {type: object, additionalProperties: true}
+        amount: {type: [number, 'null'], minimum: 0, description: 'Judged against the delegation band; a claimed delegation_role above the caller derived role is refused.'}
+        currency: {type: [string, 'null'], pattern: '^[A-Z]{3}$'}
+        delegation_role: {type: [string, 'null'], enum: [project_manager, programme_manager, pmo, portfolio_board, null]}
+    StageGateCanApprove:
+      type: object
+      description: can_approve through the PMO type door (routing by live type + delegation band); basis unavailable_until_3865 and can_approve null while that carrier is unmerged.
+      properties:
+        basis: {type: string, enum: [live, unavailable_until_3865]}
+        mode: {type: string, enum: [quorum, role]}
+        type: {type: [string, 'null']}
+        actor_role: {type: string}
+        claimed_role: {type: [string, 'null']}
+        band_role: {type: string}
+        can_approve: {type: [boolean, 'null']}
+        required_role: {type: [string, 'null']}
+        compliance_mandatory: {type: boolean}
+        direct_management: {type: boolean}
+        fallback_used: {type: boolean}
+        second_approver_required: {type: boolean}
+        reason_code: {type: string}
+        delegation: {type: object, additionalProperties: true}
+    StageGateDecisionResult:
+      type: object
+      required: [decision, state]
+      properties:
+        decision: {$ref: '#/components/schemas/StageGateDecision'}
+        state: {$ref: '#/components/schemas/StageGateState'}
+        quorum_evaluation: {type: [object, 'null'], additionalProperties: true}
+        can_approve: {$ref: '#/components/schemas/StageGateCanApprove'}
+    StageGateDecisionRights:
+      type: object
+      description: 0.15.9795. Who may decide a gate under the live PMO type (migration 9795).
+      required: [gate_key, subject_kind, subject_id, type, mode, rule_en, rule_ar, can_decide]
+      properties:
+        gate_key: {type: string}
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        goal_id: {type: [string, 'null'], format: uuid}
+        type: {type: [string, 'null'], description: 'Read-only PMO type from #3865; null until it merges.'}
+        mode: {type: string, enum: [quorum, role]}
+        quorum_policy_id: {type: [string, 'null'], format: uuid}
+        quorum_subject_id: {type: string, format: uuid, description: 'The gate-scoped subject votes are cast against (subject_type and area pmo_stage_gate), so an approval earned at one gate never carries to another gate.'}
+        eligible_user_ids: {type: array, items: {type: string, format: uuid}}
+        rule_en: {type: string}
+        rule_ar: {type: string}
+        can_decide: {type: boolean}
+        can_approve: {$ref: '#/components/schemas/StageGateCanApprove'}
+    StageGateState:
+      type: object
+      description: 0.15.9795. The gate state of a project or a site (migration 9795).
+      required: [subject_kind, subject_id, type, status, gates, decisions, goals, maturity]
+      properties:
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        type: {type: [string, 'null'], description: 'Read-only PMO type from #3865; null until it merges.'}
+        status: {type: string, enum: [in_flight, held, killed, complete]}
+        current_gate_key: {type: [string, 'null']}
+        gates: {type: array, items: {$ref: '#/components/schemas/StageGateStateGate'}}
+        decisions: {type: array, items: {$ref: '#/components/schemas/StageGateDecision'}}
+        goals: {type: array, items: {type: object, additionalProperties: true}}
+        maturity: {$ref: '#/components/schemas/StageGateMaturity'}
+    StageGateStateGate:
+      type: object
+      description: 0.15.9795. One gate inside a gate state (migration 9795).
+      required: [gate_key, sequence, name_en, name_ar, portfolio_gate, entry_evidence, exit_evidence, is_active, next_round]
+      properties:
+        gate_key: {type: string}
+        sequence: {type: integer}
+        name_en: {type: string}
+        name_ar: {type: string}
+        portfolio_gate: {type: boolean}
+        entry_evidence: {type: array, items: {$ref: '#/components/schemas/StageGateEvidenceItem'}}
+        exit_evidence: {type: array, items: {$ref: '#/components/schemas/StageGateEvidenceItem'}}
+        quorum_policy_id: {type: [string, 'null'], format: uuid}
+        is_active: {type: boolean}
+        latest_decision: {oneOf: [{$ref: '#/components/schemas/StageGateDecision'}, {type: 'null'}]}
+        quorum_subject_id: {type: string, format: uuid, description: 'The gate-scoped quorum subject for this gate of this subject.'}
+        next_round: {type: integer}
+    StageGateMaturityLevel:
+      type: object
+      description: 0.15.9795. One rung of the maturity ladder (migration 9795).
+      required: [level, name_en, name_ar, criteria]
+      properties:
+        level: {type: integer, minimum: 1, maximum: 5}
+        name_en: {type: string}
+        name_ar: {type: string}
+        criteria: {type: object, additionalProperties: true}
+    StageGateMaturity:
+      type: object
+      description: 0.15.9795. The maturity of a project or a site against the target (migration 9795).
+      required: [subject_kind, subject_id, target_level, levels, assessments]
+      properties:
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        current_level: {type: [integer, 'null']}
+        target_level: {type: integer, minimum: 1, maximum: 5}
+        levels: {type: array, items: {$ref: '#/components/schemas/StageGateMaturityLevel'}}
+        assessments: {type: array, items: {$ref: '#/components/schemas/StageGateMaturityAssessment'}}
+    StageGateMaturityAssessment:
+      type: object
+      description: 0.15.9795. One maturity assessment (migration 9795).
+      required: [id, level, assessed_at, note, evidence]
+      properties:
+        id: {type: string, format: uuid}
+        level: {type: integer, minimum: 1, maximum: 5}
+        assessed_by: {type: [string, 'null'], format: uuid}
+        assessed_by_name: {type: [string, 'null']}
+        assessed_at: {type: string, format: date-time}
+        note: {type: string}
+        evidence: {type: object, additionalProperties: true}
+        created_at: {type: [string, 'null'], format: date-time}
+    StageGateMaturityAssessmentInput:
+      type: object
+      required: [subject_kind, subject_id, level, note]
+      properties:
+        subject_kind: {type: string, enum: [project, site]}
+        subject_id: {type: string, format: uuid}
+        level: {type: integer, minimum: 1, maximum: 5}
+        note: {type: string}
+        evidence: {type: object, additionalProperties: true}
     EntityKind:
       type: object
       required: [kind, name_en, name_ar, module_key, has_related, is_active, sort_order, version, href_template]
@@ -45888,13 +46571,14 @@ components:
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     FinanceBudgetReportLine:
       type: object
-      required: [scope, ref, label, planned, actual, paid, open, variance, used_pct, invoices, over, progress_pct, ev, cpi, eac, vac]
+      required: [scope, ref, label, planned, actual, paid, open, variance, used_pct, invoices, over, progress_pct, ev, cpi, eac, vac, cost_class]
       properties:
         progress_pct: { type: [number, 'null'], description: '0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks.' }
         ev: { type: [number, 'null'], description: '0.15.594. Earned value = planned x progress. null when progress is null.' }
         cpi: { type: [number, 'null'], description: '0.15.594. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown.' }
         eac: { type: [number, 'null'], description: '0.15.594. Estimate at completion = planned / CPI; null when CPI is null or zero.' }
         vac: { type: [number, 'null'], description: '0.15.594. Variance at completion = planned minus EAC.' }
+        cost_class: { anyOf: [{ type: string, enum: [capex, opex] }, { type: 'null' }], description: '0.15.9613. CapEx or OpEx from pmo_budget_cost_class; null when the line has no class.' }
         scope: { type: string, enum: [site, party] }
         ref: { type: string, format: uuid }
         label: { type: string }
@@ -45916,7 +46600,7 @@ components:
         paid: { type: number }
     FinanceBudgetReport:
       type: object
-      required: [available, currency, lines, totals]
+      required: [available, currency, lines, totals, cost_class_totals]
       properties:
         available: { type: boolean }
         currency: { type: string }
@@ -45929,6 +46613,257 @@ components:
               site: {$ref: '#/components/schemas/FinanceBudgetTotals'}
               party: {$ref: '#/components/schemas/FinanceBudgetTotals'}
           - type: 'null'
+        cost_class_totals:
+          anyOf:
+          - {$ref: '#/components/schemas/PmoCostClassTotals'}
+          - type: 'null'
+    PmoFinanceSetting:
+      type: object
+      required: [base_currency, match_tolerance_pct, require_invoice_match, pmo_type, version, can_edit]
+      properties:
+        base_currency: { type: string, description: '0.15.9613. The base currency for converted totals.' }
+        match_tolerance_pct: { type: number, description: '0.15.9613. The ledger match tolerance in percent, 0 to 100.' }
+        require_invoice_match: { type: boolean, description: '0.15.9613. Whether a ledger entry needs an invoice match.' }
+        pmo_type: { type: string, enum: [supportive, controlling, directive, strategic], description: '0.15.9613. The PMO type, read from the PMO-13 setting `pmo.type` for display only; the finance setting never writes it.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, minimum: 1 }
+        can_edit: { type: boolean }
+    PmoFinanceSettingInput:
+      type: object
+      required: [reason, base_currency, match_tolerance_pct, require_invoice_match]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        base_currency: { type: string, pattern: '^[A-Z]{3}$' }
+        match_tolerance_pct: { type: number, minimum: 0, maximum: 100 }
+        require_invoice_match: { type: boolean }
+    PmoFundingSource:
+      type: object
+      required: [id, name, currency, committed_amount, committed_base, disbursed, disbursed_base, remaining, remaining_base, rates_missing, disbursements, status]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        funder_party_id: { type: [string, 'null'], format: uuid }
+        funder_name: { type: [string, 'null'] }
+        site_id: { type: [string, 'null'], format: uuid }
+        site_code: { type: [string, 'null'] }
+        site_name: { type: [string, 'null'] }
+        contract_ref: { type: [string, 'null'], format: uuid, description: '0.15.9613. The PMO contract id (PMO-12), a solid uuid reference, never free text.' }
+        contract_ref_basis: { type: [string, 'null'], enum: [pmo_contract, contracts_register, unresolved_until_3867, null], description: 'How contract_ref resolved when it was recorded.' }
+        currency: { type: string }
+        committed_amount: { type: number }
+        committed_base: { type: [number, 'null'], description: '0.15.9613. Null when the rate it needs is missing.' }
+        disbursed: { type: [number, 'null'], description: '0.15.9613. In the source currency; null when a rate it needs is missing.' }
+        disbursed_base: { type: [number, 'null'] }
+        remaining: { type: [number, 'null'] }
+        remaining_base: { type: [number, 'null'] }
+        rates_missing: { type: boolean }
+        disbursements: { type: integer }
+        status: { type: string, enum: [active, closed] }
+        notes: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PmoFundingList:
+      type: object
+      required: [base_currency, can_edit, sources]
+      properties:
+        base_currency: { type: string }
+        can_edit: { type: boolean }
+        sources: { type: array, items: {$ref: '#/components/schemas/PmoFundingSource'} }
+    PmoFundingInput:
+      type: object
+      required: [reason, name, currency, committed_amount]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        funder_party_id: { type: string, format: uuid }
+        site_id: { type: string, format: uuid }
+        contract_ref: { type: string, format: uuid, description: 'A PMO contract id; refused when it does not resolve once the contract carrier is merged.' }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        committed_amount: { type: number, minimum: 0, maximum: 1000000000000 }
+        notes: { type: string, maxLength: 2000 }
+    PmoFundingUpdateInput:
+      type: object
+      required: [reason, status]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        status: { type: string, enum: [active, closed] }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+    PmoDisbursementInput:
+      type: object
+      required: [reason, amount, currency, received_date]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        amount: { type: number, exclusiveMinimum: 0, maximum: 1000000000000 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        received_date: { type: string, format: date }
+        note: { type: string, maxLength: 1000 }
+    PmoFxRate:
+      type: object
+      required: [id, from_currency, to_currency, rate, effective_date]
+      properties:
+        id: { type: string, format: uuid }
+        from_currency: { type: string, pattern: '^[A-Z]{3}$' }
+        to_currency: { type: string, pattern: '^[A-Z]{3}$' }
+        rate: { type: number }
+        effective_date: { type: string, format: date }
+        source: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+    PmoFxRateList:
+      type: object
+      required: [rates, can_edit]
+      properties:
+        rates: { type: array, items: {$ref: '#/components/schemas/PmoFxRate'} }
+        can_edit: { type: boolean }
+    PmoFxRateInput:
+      type: object
+      required: [reason, from_currency, to_currency, rate, effective_date]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        from_currency: { type: string, pattern: '^[A-Z]{3}$' }
+        to_currency: { type: string, pattern: '^[A-Z]{3}$' }
+        rate: { type: number, exclusiveMinimum: 0, maximum: 1000000 }
+        effective_date: { type: string, format: date }
+        source: { type: string, maxLength: 200 }
+    PmoCostClass:
+      type: object
+      required: [scope, ref, cost_class]
+      properties:
+        scope: { type: string, enum: [site, party] }
+        ref: { type: string, format: uuid }
+        cost_class: { type: string, enum: [capex, opex] }
+        updated_at: { type: string, format: date-time }
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    PmoCostClassList:
+      type: object
+      required: [classes, can_edit]
+      properties:
+        classes: { type: array, items: {$ref: '#/components/schemas/PmoCostClass'} }
+        can_edit: { type: boolean }
+    PmoCostClassInput:
+      type: object
+      required: [reason, scope, ref, cost_class]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        scope: { type: string, enum: [site, party] }
+        ref: { type: string, format: uuid }
+        cost_class: { type: string, enum: [capex, opex] }
+    PmoCostClassTotals:
+      type: object
+      required: [capex, opex, unclassified]
+      properties:
+        capex: { type: number, description: '0.15.9613. Planned CapEx.' }
+        opex: { type: number, description: '0.15.9613. Planned OpEx.' }
+        unclassified: { type: number, description: '0.15.9613. Planned, with no class.' }
+    PmoLedgerMatch:
+      type: object
+      required: [id, invoice_entity_id, matched_amount, currency]
+      properties:
+        id: { type: string, format: uuid }
+        invoice_entity_id: { type: string, format: uuid }
+        matched_amount: { type: number, description: '0.15.9613. In the entry currency.' }
+        currency: { type: string }
+        note: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+    PmoLedgerEntry:
+      type: object
+      required: [id, source, entry_ref, entry_date, amount, currency, matched_total, matched_count, status, matches]
+      properties:
+        id: { type: string, format: uuid }
+        source: { type: string, enum: [invoice, advance, manual] }
+        entry_ref: { type: string }
+        entry_date: { type: string, format: date }
+        amount: { type: number, description: '0.15.9613. Signed; never zero.' }
+        currency: { type: string }
+        description: { type: [string, 'null'] }
+        matched_total: { type: number }
+        matched_count: { type: integer }
+        status: { type: string, enum: [matched, partial, unmatched] }
+        matches: { type: array, items: {$ref: '#/components/schemas/PmoLedgerMatch'} }
+        created_at: { type: string, format: date-time }
+    PmoLedgerList:
+      type: object
+      required: [available, base_currency, match_tolerance_pct, require_invoice_match, can_edit, count, entries]
+      properties:
+        available: { type: boolean, description: '0.15.9613. False when the caller reads no region of the Invoices register.' }
+        base_currency: { type: string }
+        match_tolerance_pct: { type: number }
+        require_invoice_match: { type: boolean }
+        can_edit: { type: boolean }
+        count: { type: integer }
+        entries: { type: array, items: {$ref: '#/components/schemas/PmoLedgerEntry'} }
+    PmoLedgerEntryInput:
+      type: object
+      required: [reason, source, entry_ref, entry_date, amount, currency]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        source: { type: string, enum: [invoice, advance, manual] }
+        entry_ref: { type: string, minLength: 1, maxLength: 200 }
+        entry_date: { type: string, format: date }
+        amount: { type: number, description: '0.15.9613. Signed; never zero.' }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        description: { type: string, maxLength: 1000 }
+    PmoLedgerMatchInput:
+      type: object
+      required: [reason, invoice_entity_id, amount]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        invoice_entity_id: { type: string, format: uuid }
+        amount: { type: number, description: '0.15.9613. In the entry currency; follows the sign of the entry.' }
+        note: { type: string, maxLength: 1000 }
+    PmoLedgerUnmatchInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    PmoLedgerUnmatchResult:
+      type: object
+      required: [id, entry_id, removed]
+      properties:
+        id: { type: string, format: uuid }
+        entry_id: { type: string, format: uuid }
+        removed: { type: boolean }
+    PmoReconciliationCurrency:
+      type: object
+      required: [currency, entries, matched, partial, unmatched, total_amount, matched_amount, unmatched_amount]
+      properties:
+        currency: { type: string }
+        entries: { type: integer }
+        matched: { type: integer }
+        partial: { type: integer }
+        unmatched: { type: integer }
+        total_amount: { type: number }
+        matched_amount: { type: number }
+        unmatched_amount: { type: number }
+    PmoFinanceReconciliation:
+      type: object
+      required: [available, as_of, base_currency, match_tolerance_pct, require_invoice_match, by_currency, totals, unmatched_entries]
+      properties:
+        available: { type: boolean, description: '0.15.9613. False when the caller reads no region of the Invoices register.' }
+        as_of: { type: [string, 'null'], format: date }
+        base_currency: { type: string }
+        match_tolerance_pct: { type: number }
+        require_invoice_match: { type: boolean }
+        by_currency: { type: array, items: {$ref: '#/components/schemas/PmoReconciliationCurrency'} }
+        totals:
+          type: object
+          required: [entries, matched, partial, unmatched]
+          properties:
+            entries: { type: integer }
+            matched: { type: integer }
+            partial: { type: integer }
+            unmatched: { type: integer }
+        unmatched_entries:
+          type: array
+          items:
+            type: object
+            required: [id, entry_ref, entry_date, amount, currency]
+            properties:
+              id: { type: string, format: uuid }
+              entry_ref: { type: string }
+              entry_date: { type: string, format: date }
+              amount: { type: number }
+              currency: { type: string }
     ContractorPerformanceThresholds:
       type: object
       required: [thresholds, version, can_edit]
