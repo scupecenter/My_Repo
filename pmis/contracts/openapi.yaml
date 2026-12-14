@@ -43308,6 +43308,7 @@ components:
         - thumbnail_unsupported
         - thumbnails_unavailable
         - ask_model_unavailable
+        - service_unavailable
         - mail_off
     PageEnvelope:
       type: object
