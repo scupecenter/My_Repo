@@ -218,6 +218,7 @@ REVOKE ALL ON ai_ask_sessions, ai_ask_turns FROM sham_app, pmis_app;  -- 9734: a
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON external_channel_invites FROM sham_app, pmis_app;  -- 8078: only through the msg_external_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ask_threads, ask_messages FROM sham_app, pmis_app;  -- 8080: only through the ask_* doors
+REVOKE ALL ON ask_saved_chats, ask_chat_shares FROM sham_app, pmis_app;  -- 3240/11986: only through the ask_* saved-chat doors (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_reports, connect_ediscovery_exports, connect_dlp_events, connect_meeting_artifacts, connect_meeting_action_items, connect_thread_contexts, connect_e2e_keys FROM sham_app, pmis_app;  -- 8082: only through the connect-advanced doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_moderation_actions FROM sham_app, pmis_app;  -- 8083: only through the connect-advanced doors
 -- branch narrowing (kept from the branch on top of main, P-M1 dual form)

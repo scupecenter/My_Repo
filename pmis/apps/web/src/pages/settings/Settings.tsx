@@ -26,6 +26,7 @@ import { ConnectChannelThreadsSettings } from './ConnectChannelThreadsSettings';
 import { ConnectPresenceSettings } from './ConnectPresenceSettings';
 import { ConnectDraftsSettings } from './ConnectDraftsSettings';
 import { ConnectAskSettings } from './ConnectAskSettings';
+import { AskSettings } from './AskSettings';
 import { ConnectExternalSettings } from './ConnectExternalSettings';
 import { ConnectLinkPreviewsSettings } from './ConnectLinkPreviewsSettings';
 import { MeetingsSettings } from './MeetingsSettings';
@@ -462,7 +463,7 @@ export function SettingsRoutes() {
           <Route path="presence" element={<ConnectPresenceSettings />} />
           <Route path="link-previews" element={<ConnectLinkPreviewsSettings />} />
           <Route path="drafts" element={<ConnectDraftsSettings />} />
-          <Route path="ask" element={<ConnectAskSettings />} />
+          <Route path="ask" element={<><AskSettings /><ConnectAskSettings /></>} />
           <Route path="external" element={<ConnectExternalSettings />} />
           <Route path="advanced" element={<ConnectAdvancedSettings />} />
           <Route path="meetings" element={<MeetingsSettings />} />
