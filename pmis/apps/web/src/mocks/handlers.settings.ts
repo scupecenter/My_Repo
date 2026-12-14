@@ -965,6 +965,22 @@ const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
 
+// Report2 F5/F6/F7 coverage mock: badges, SQL-only keys and backend doors without UI.
+const coverageDoors = [
+  { door: 'delivery_retry', kind: 'sql', ui_route: null, label_en: 'Delivery retry', label_ar: 'إعادة محاولة التسليم' },
+  { door: 'automation_health_json', kind: 'sql', ui_route: '/settings/data/health', label_en: 'Automation health', label_ar: 'صحة الأتمتة' },
+];
+const coverageView = () => ({
+  switches: { items: [
+    { key: 'observability.client_errors', description: 'Client error receiver', on: true, badge_en: 'On', badge_ar: 'مفعّل', default: 'off' },
+    { key: 'mail.enabled', description: 'Mail sending', on: false, badge_en: 'Off', badge_ar: 'معطّل', default: 'off' },
+  ] },
+  settings: { total: 2, sql_only: 1, items: [
+    { key: 'legacy.sql_only_key', description: 'SQL-only example', page_route: null, sql_only: true },
+    { key: 'mail.enabled', description: 'Mail sending', page_route: '/settings/alerts/mail', sql_only: false },
+  ] },
+  backend: { total: coverageDoors.length, without_ui: coverageDoors.filter((d) => !d.ui_route).length, items: coverageDoors },
+});
 /** 0.15.5073 (FT-32 PART 2): the App Marketplace approval workflow and the release records. State persists across tests of one file; the seeded rows belong to other people. */
 type MpaReq = { id: string; card_key: string; action: string; release_id: string | null; requested_by: string; requester_name: string; note: string | null; status: string; created_at: string; expires_at: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number };
 type MpaRel = { id: string; card_key: string; version: string; fingerprint: string | null; compat_min: string | null; compat_max: string | null; changelog_en: string | null; changelog_ar: string | null; scan_status: string; scan_result: string | null; scanned_at: string | null; depends_on: string[]; conflicts: string[]; enabled: boolean; released_by_name: string | null; released_at: string; row_version: number };
@@ -1068,6 +1084,32 @@ const ppAreas = () => {
   return { areas: rows, pmo_areas: rows.filter((r) => r.key.startsWith("pmo_")) };
 };
 
+
+// API performance measurement (9612): settings, per-route percentiles and one open N+1 alert.
+const apiPerfState = {
+  settings: {
+    enabled: true, sample_rate_percent: 10, retention_days: 30, flush_interval_seconds: 15,
+    max_buffer_samples: 5000, config_refresh_seconds: 30, budget_mode: 'warn', budget_max_queries: 50,
+    budget_max_db_ms: 1000, budget_max_total_ms: 3000, nplus1_enabled: true, nplus1_threshold: 8,
+    alerts_enabled: true, alert_window_minutes: 15, alert_min_occurrences: 3, alert_channels: ['in_app'],
+    regression_enabled: true, regression_recent_minutes: 60, regression_baseline_hours: 24,
+    regression_min_samples: 30, regression_ratio_percent: 150, regression_min_delta_ms: 100,
+    regression_cooldown_minutes: 240, excluded_routes: ['/health', '/settings/api-perf'],
+    can_edit: true, badge_en: 'On', badge_ar: 'مفعّل',
+  } as Record<string, unknown>,
+  alerts: [{
+    id: '00000000-0000-4000-8000-000000000961', created_at: '2026-12-13T20:00:00.000Z', kind: 'nplus1',
+    method: 'GET', route: '/sites', fingerprint: 'site.findMany', occurrences: 5, window_minutes: 15,
+    notified: true, status: 'open',
+  }],
+};
+const apiPerfView = () => ({
+  settings: apiPerfState.settings, window_hours: 24,
+  routes: [{ method: 'GET', route: '/sites', samples: 120, p50_ms: 80, p95_ms: 240, p99_ms: 400,
+    db_p95_ms: 150, app_p95_ms: 90, avg_queries: 6.5, max_queries: 21, nplus1_requests: 3, budget_breaches: 1 }],
+  alerts: apiPerfState.alerts,
+});
+
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
@@ -1076,6 +1118,31 @@ export const settingsHandlers = [
   http.get(`${B}/engines/contracts/schemas`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),
   http.get(`${B}/engines/labels`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [], missing_arabic: 0 }); }),
   http.get(`${B}/engines/attachments/profiles`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),
+  http.get(`${B}/settings/api-perf`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(apiPerfView()); }),
+  http.put(`${B}/settings/api-perf`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    const settings = { ...b }; delete settings.reason;
+    Object.assign(apiPerfState.settings, settings);
+    return HttpResponse.json(apiPerfState.settings);
+  }),
+  http.post(`${B}/settings/api-perf/alerts/:id/ack`, async ({ params, request }) => {
+    const b = await body<{ reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const a = apiPerfState.alerts.find((x) => x.id === params.id);
+    if (a) a.status = 'acknowledged';
+    return HttpResponse.json(apiPerfView());
+  }),
+  http.get(`${B}/settings/coverage`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(coverageView()); }),
+  http.post(`${B}/settings/coverage/backend-doors`, async ({ request }) => {
+    const b = await body<{ door?: string; kind?: string; ui_route?: string; label_en?: string; label_ar?: string; reason?: string }>(request);
+    if (!b.door?.trim() || !b.label_en?.trim() || !b.label_ar?.trim() || !['api', 'sql', 'job'].includes(b.kind ?? '')) return fields({ path: '/door', code: 'required' });
+    const row = { door: b.door.trim(), kind: b.kind!, ui_route: b.ui_route?.trim() || null, label_en: b.label_en.trim(), label_ar: b.label_ar.trim() };
+    const i = coverageDoors.findIndex((d) => d.door === row.door);
+    if (i >= 0) coverageDoors[i] = row; else coverageDoors.push(row);
+    return HttpResponse.json({ backend: coverageView().backend });
+  }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');

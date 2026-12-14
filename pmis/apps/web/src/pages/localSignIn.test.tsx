@@ -460,6 +460,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/email-in-settings', 'GET /settings/email-in-drafts', 'POST /settings/email-in-drafts/:id/review', 'GET /settings/download-locks',
       'PUT /settings/download-locks', 'GET /settings/api-tokens', 'PUT /settings/api-tokens', 'GET /me/api-tokens', 'POST /me/api-tokens', 'POST /me/api-tokens/:id/revoke',
       'GET /settings/support-access', 'PUT /settings/support-access', 'GET /support-access', 'POST /support-access', 'POST /support-access/revoke-all',
+      'GET /ai/design48/foundation/records', 'GET /ai/design48/foundation/settings', 'GET /ai/design48/foundation/settings/export', 'GET /ai/design48/foundation/surface', 'POST /ai/design48/foundation/records', 'POST /ai/design48/foundation/records/:id/transition', 'POST /ai/design48/foundation/run', 'POST /ai/design48/foundation/settings/rollback', 'POST /ai/design48/foundation/tick', 'PUT /ai/design48/foundation/settings',
       'POST /support-access/:id/revoke', 'GET /settings/guest-access', 'PUT /settings/guest-access', 'GET /guests', 'POST /guests', 'POST /guests/:user_id/expiry',
       'POST /guests/:user_id/end', 'GET /settings/new-device-code', 'PUT /settings/new-device-code', 'POST /settings/new-device-code/bypass', 'GET /settings/passkeys',
       'PUT /settings/passkeys', 'GET /me/passkeys', 'POST /me/passkeys/register/options', 'POST /me/passkeys/register/verify', 'DELETE /me/passkeys/:id',
@@ -742,6 +743,7 @@ describe('hybrid mode list', () => {
       'DELETE /pmo-reports/schedules/:x', 'POST /pmo-reports/schedules/:x/run', 'GET /pmo-reports/runs',
       'GET /pmo-reports/runs/:x', 'GET /bi/odata/$metadata', 'POST /project-portfolios',
       'POST /project-portfolios/assign',
+      'POST /client-errors', 'GET /settings/coverage', 'GET /settings/client-errors', 'PUT /settings/client-errors', 'GET /settings/health-checks', 'PUT /settings/health-checks', 'GET /settings/client-errors/alerts', 'POST /settings/client-errors/alerts/:x/ack', 'GET /settings/api-perf', 'PUT /settings/api-perf', 'POST /settings/api-perf/alerts/:x/ack', 'POST /settings/coverage/backend-doors', 'GET /client-errors/settings/client-errors', 'GET /client-errors/settings/client-errors/alerts', 'GET /client-errors/settings/health-checks', 'POST /client-errors/settings/client-errors/alerts/:id/ack', 'PUT /client-errors/settings/client-errors', 'PUT /client-errors/settings/health-checks', 'GET /pmo/settings/perf57/records', 'GET /pmo/settings/perf57/settings', 'GET /pmo/settings/perf57/settings/export', 'GET /pmo/settings/perf57/surface', 'POST /pmo/settings/perf57/records', 'POST /pmo/settings/perf57/records/:id/transition', 'POST /pmo/settings/perf57/run', 'POST /pmo/settings/perf57/settings/rollback', 'POST /pmo/settings/perf57/tick', 'PUT /pmo/settings/perf57/settings',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
