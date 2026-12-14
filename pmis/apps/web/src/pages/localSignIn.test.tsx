@@ -565,11 +565,11 @@ describe('hybrid mode list', () => {
       'GET /pmo/stage-gates/decision-rights', 'GET /pmo/stage-gates/decisions', 'GET /pmo/stage-gates/maturity', 'GET /pmo/stage-gates/settings',
       'GET /pmo/stage-gates/state', 'POST /pmo/stage-gates/decisions', 'POST /pmo/stage-gates/definitions', 'POST /pmo/stage-gates/maturity/assessments',
       'PUT /pmo/stage-gates/settings/maturity',
-      'POST /project-portfolios', 'POST /project-portfolios/assign',
       'GET /pmo-reports/metrics', 'GET /pmo-reports/metrics/:x', 'PUT /pmo-reports/metrics/:x', 'DELETE /pmo-reports/metrics/:x',
       'GET /pmo-reports/metrics/:x/value', 'GET /pmo-reports/metrics/:x/drill', 'GET /pmo-reports/portfolio', 'GET /pmo-reports/settings',
       'PUT /pmo-reports/settings', 'GET /pmo-reports/schedules', 'PUT /pmo-reports/schedules', 'DELETE /pmo-reports/schedules/:x',
       'POST /pmo-reports/schedules/:x/run', 'GET /pmo-reports/runs', 'GET /pmo-reports/runs/:x', 'GET /bi/odata/$metadata',
+      'POST /project-portfolios', 'POST /project-portfolios/assign',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
