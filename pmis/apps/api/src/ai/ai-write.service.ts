@@ -232,11 +232,9 @@ export class AiWriteService {
       ? evaluateQc([{ id: "proposal", fields: (proposal.body ?? proposal) as Record<string, unknown>, evidence: [b.scope] }], cfg)
       : { enabled: false, decision: "pass", counts: { blocker: 0, warning: 0, note: 0 }, quarantined: [], auto_final_approval: false };
     const dry = { ...dry0, qc, rollback_plan: { compensating_action: dry0.rollback, requires_approval: true, executed: false } };
-    const cfg = this.qcConfig(state);
-    const qc = evaluateQc([{ id: "proposal", fields: (proposal.body ?? proposal) as Record<string, unknown>, evidence: [b.scope] }], cfg);
     return { executed: false, stored: false, scope: b.scope, proposal, dry_run: dry, qc,
       approval_required: true, auto_final_approval: false,
-      rollback_plan: { compensating_action: dry.rollback, requires_approval: true, executed: false } };
+      rollback_plan: { compensating_action: dry0.rollback, requires_approval: true, executed: false } };
   }
 
   /** Rollback preview for one of the asker's settled requests: the compensating action, never executed here. */
