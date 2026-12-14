@@ -170,15 +170,16 @@ END $$;
 
 -- The plan row alone is not enough: data_reset_core also refuses a delete table
 -- with no place in its delete order (ord). Board packs have no cascade parent,
--- so they take an explicit place right after baseline_entries (their plan row
--- neighbour), before baseline_versions. Patched in place, idempotent.
+-- so they take an explicit place right before baseline_entries (their plan row
+-- neighbour), keeping the baseline_entries/baseline_versions marker that 1181
+-- anchors on intact. Patched in place, idempotent, first match only.
 DO $$
-DECLARE def text; anchor text := '''baseline_entries'', ''baseline_versions'', ''progress_snapshots'',';
+DECLARE def text; anchor text := '''baseline_entries'', ''baseline_versions'',';
 BEGIN
   def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
   IF position('''pmo_board_packs''' IN def) = 0 THEN
     IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the baseline_entries delete-order anchor was not found'; END IF;
-    def := replace(def, anchor, '''baseline_entries'', ''pmo_board_packs'', ''baseline_versions'', ''progress_snapshots'',');
+    def := regexp_replace(def, anchor, '''pmo_board_packs'', ''baseline_entries'', ''baseline_versions'',');
     EXECUTE def;
   END IF;
 END $$;
