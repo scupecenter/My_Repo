@@ -1030,7 +1030,7 @@ const PF = () => (C() as ReturnType<typeof C> & { pmoFeatures?: {
     { key: "j1_benefit_reviews", carrier: "J-1 benefit reviews", present: false, note: "Benefit reviews live in bundle J-1; the benefits rollup aggregates them." },
     { key: "j1_benefit_goal_links", carrier: "J-1 benefit-goal links", present: false, note: "Benefit-to-goal links live in bundle J-1." },
     { key: "dep_links_3722", carrier: "PR #3722 task links", present: false, note: "Typed task links; the dependency vocabulary (FS/SS/FF/SF) reuses it." },
-    { key: "schedule_risk_3393", carrier: "PR #3393 per-site Monte Carlo", present: false, note: "The per-site Monte Carlo feed for portfolio-level runs." },
+    { key: "schedule_risk_feed", carrier: "PR #3393 per-site Monte Carlo", present: false, note: "The per-site Monte Carlo feed for portfolio-level runs." },
     { key: "capacity_plan_1550", carrier: "PR #1550 person capacity", present: false, note: "The capacity plan that feeds heatmaps and forecasts." },
     { key: "ai_ask_3799", carrier: "PR #3799 AI ask", present: false, note: "The AI ask endpoint the PMO assistant links to." },
     { key: "retention_2928", carrier: "PR #2928 retention", present: false, note: "The audit-log archive that retention packages cite." },

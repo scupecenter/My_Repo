@@ -41061,7 +41061,7 @@ components:
         cost_high: {type: number, minimum: 0}
         correlation_group: {type: string, maxLength: 100}
         actuals_jsonb: {type: object}
-        source: {type: string, enum: [manual, schedule_risk_3393]}
+        source: {type: string, enum: [manual, schedule_risk_feed]}
     PmoMonteCarloRunInput:
       type: object
       required: [reason, portfolio_id, inputs]
@@ -41105,7 +41105,7 @@ components:
               cost_high: {type: number}
               correlation_group: {type: string}
               actuals_jsonb: {type: object}
-              source: {type: string, enum: [manual, schedule_risk_3393]}
+              source: {type: string, enum: [manual, schedule_risk_feed]}
         results:
           type: [object, 'null']
           required: [p50_finish_days, p80_finish_days, p95_finish_days, p50_cost, p80_cost, p95_cost, finish_date_p80, basis, stored_at]

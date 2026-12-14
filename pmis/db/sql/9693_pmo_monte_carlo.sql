@@ -8,7 +8,7 @@
 --      run reproducible: the same seed and inputs always store the same distribution.
 --   2. pmo_monte_carlo_inputs: one input row per project (optimistic, likely and pessimistic days; low,
 --      likely and high cost; the correlation group the project shares its draw with; the source of the
---      row — manual, or schedule_risk_3393 when the per-site outputs of #3393 feed it). A run holds any
+--      row — manual, or schedule_risk_feed when the per-site outputs of #3393 feed it). A run holds any
 --      number of inputs (N-project rule: no fixed limit anywhere).
 --   3. pmo_monte_carlo_results: the stored distribution (P50/P80/P95 finish days and cost, the P80
 --      finish date, the basis). The simulation itself runs in the API service (seeded, deterministic for
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS public.pmo_monte_carlo_inputs (
   cost_high         numeric NOT NULL CHECK (cost_high >= 0),
   correlation_group text NOT NULL DEFAULT 'default' CHECK (char_length(btrim(correlation_group)) BETWEEN 1 AND 100),
   actuals_jsonb     jsonb NOT NULL DEFAULT '{}'::jsonb,
-  source            text NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'schedule_risk_3393')),
+  source            text NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'schedule_risk_feed')),
   CHECK (optimistic_days <= likely_days AND likely_days <= pessimistic_days),
   CHECK (cost_low <= cost_likely AND cost_likely <= cost_high)
 );
@@ -150,7 +150,7 @@ BEGIN
   INSERT INTO public.pmo_monte_carlo_runs (portfolio_id, iterations, confidence_pct, seed, correlation,
       feed_basis, created_by)
   VALUES (p_portfolio_id, p_iterations, p_confidence_pct, coalesce(p_seed, 1), coalesce(p_correlation, '{}'::jsonb),
-    CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_inputs) x WHERE (x.value ->> 'source') = 'schedule_risk_3393') THEN 'site_feed_3393' ELSE 'manual' END,
+    CASE WHEN EXISTS (SELECT 1 FROM jsonb_array_elements(p_inputs) x WHERE (x.value ->> 'source') = 'schedule_risk_feed') THEN 'site_feed_3393' ELSE 'manual' END,
     public.app_actor()) RETURNING id INTO nid;
   IF to_regclass('public.pmo_scenario_refs') IS NOT NULL AND to_regclass('public.pmo_scenarios') IS NOT NULL THEN
     BEGIN EXECUTE 'INSERT INTO public.pmo_scenarios(code,kind,label,status,created_by) VALUES ($1,''monte_carlo'',$2,''active'',$3) ON CONFLICT (code) DO UPDATE SET label=EXCLUDED.label RETURNING id' INTO sid USING 'mc-'||nid::text, 'Monte Carlo run', public.app_actor();
@@ -165,7 +165,7 @@ BEGIN
     (x.value ->> 'cost_low')::numeric, (x.value ->> 'cost_likely')::numeric, (x.value ->> 'cost_high')::numeric,
     coalesce(NULLIF(btrim(x.value ->> 'correlation_group'), ''), 'default'),
     coalesce(x.value -> 'actuals_jsonb', '{}'::jsonb),
-    CASE WHEN (x.value ->> 'source') = 'schedule_risk_3393' THEN 'schedule_risk_3393' ELSE 'manual' END
+    CASE WHEN (x.value ->> 'source') = 'schedule_risk_feed' THEN 'schedule_risk_feed' ELSE 'manual' END
   FROM jsonb_array_elements(p_inputs) x;
   GET DIAGNOSTICS n = ROW_COUNT;
   PERFORM public.log_audit_write('pmo_monte_carlo_run_create', 'monte_carlo_run', nid::text, NULL,

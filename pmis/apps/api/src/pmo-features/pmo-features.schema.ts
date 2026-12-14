@@ -151,7 +151,7 @@ const monteCarloInputSchema = z
     cost_high: z.number().min(0),
     correlation_group: z.string().trim().min(1).max(100).optional(),
     actuals_jsonb: z.record(z.string(), z.unknown()).optional(),
-    source: z.enum(["manual", "schedule_risk_3393"]).optional(),
+    source: z.enum(["manual", "schedule_risk_feed"]).optional(),
   })
   .strict();
 

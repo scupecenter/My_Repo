@@ -28470,7 +28470,7 @@ export interface components {
             correlation_group?: string;
             actuals_jsonb?: Record<string, never>;
             /** @enum {string} */
-            source?: "manual" | "schedule_risk_3393";
+            source?: "manual" | "schedule_risk_feed";
         PmoMonteCarloRunInput: {
             reason: string;
             /** Format: uuid */
@@ -28505,7 +28505,7 @@ export interface components {
                 correlation_group: string;
                 actuals_jsonb: Record<string, never>;
                 /** @enum {string} */
-                source: "manual" | "schedule_risk_3393";
+                source: "manual" | "schedule_risk_feed";
             }[];
             results: {
                 p50_finish_days: number;
