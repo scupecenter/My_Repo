@@ -244,3 +244,4 @@ REVOKE ALL ON ai_governance_reviews FROM PUBLIC;  -- 9650: the review table belo
 GRANT SELECT, INSERT, UPDATE ON ai_governance_reviews TO pmis_definer;
 GRANT SELECT, UPDATE ON ai_governance_reviews TO pmis_reset_owner;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_governance_reviews FROM sham_app, pmis_app;  -- 9650: one row per monthly governance review, written only through governance_review_mark (owner pmis_definer); the app roles read the reviews through the ai_write_* doors
+REVOKE ALL ON pmo_stage_gate_definitions, pmo_stage_gate_decisions, pmo_maturity_levels, pmo_maturity_assessments, pmo_gate_assurance, pmo_decision_register FROM sham_app, pmis_app;  -- 9795: PMO stage gates only through the stage-gate definer doors (owner pmis_definer)
