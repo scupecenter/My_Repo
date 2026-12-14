@@ -61,11 +61,12 @@ CREATE TRIGGER b_settings_pmo_allocation_delete BEFORE DELETE ON settings FOR EA
 -- The setting as stored (only the door writes it); a damaged value reads as the default.
 CREATE OR REPLACE FUNCTION public.pmo_allocation_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false, "reallocation_enabled": false, "reallocation_go_live_weight": 60, "reallocation_capacity_weight": 40, "reallocation_min_score": 50, "reallocation_horizon_weeks": 8, "qualification_guard_enabled": false, "qualification_warn_only": false, "critical_skill_codes": [], "qualification_warn_days": 30, "qualification_min_levels": {}, "qualification_proof_required_skills": [], "qualification_mode": "off", "critical_skill_requirements": [], "qualification_certificate_codes": {}, "qualification_waiver_enabled": true, "qualification_waiver_max_days": 366, "qualification_notify_enabled": false, "initiation_ai_draft_enabled": false}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false, "reallocation_enabled": false, "reallocation_go_live_weight": 60, "reallocation_capacity_weight": 40, "reallocation_min_score": 50, "reallocation_horizon_weeks": 8, "qualification_guard_enabled": false, "qualification_warn_only": false, "critical_skill_codes": [], "qualification_warn_days": 30, "qualification_min_levels": {}, "qualification_proof_required_skills": [], "qualification_mode": "off", "critical_skill_requirements": [], "qualification_certificate_codes": {}, "qualification_waiver_enabled": true, "qualification_waiver_max_days": 366, "qualification_notify_enabled": false, "initiation_ai_draft_enabled": false, "initiation": {"enabled": true, "plan_required": true, "require_critical_role_holder": true, "require_competence_evidence": true, "competence_review_cadence_days": 90, "ai_draft_enabled": false, "notify_on_blocked": true}}'::jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'pmo.allocation';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
-  RETURN d || (v - 'pmo_type'); -- strip any legacy stored type copy; #3865 owns it
+  RETURN d || (v - 'pmo_type') || jsonb_build_object('initiation',
+    (d -> 'initiation') || coalesce(v -> 'initiation', '{}'::jsonb)); -- strip legacy pmo_type; #3865 owns it
 END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_allocation_state() RETURNS jsonb
@@ -93,7 +94,7 @@ BEGIN
     PERFORM public.wfe_err1('/', 'invalid', 'The allocation settings must be an object.');
   END IF;
   SELECT string_agg(key, ', ' ORDER BY key COLLATE "C") INTO bad FROM jsonb_object_keys(p_body) key
-   WHERE key NOT IN ('default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions', 'reallocation_enabled', 'reallocation_go_live_weight', 'reallocation_capacity_weight', 'reallocation_min_score', 'reallocation_horizon_weeks', 'qualification_guard_enabled', 'qualification_warn_only', 'critical_skill_codes', 'qualification_warn_days', 'qualification_min_levels', 'qualification_proof_required_skills', 'qualification_mode', 'critical_skill_requirements', 'qualification_certificate_codes', 'qualification_waiver_enabled', 'qualification_waiver_max_days', 'qualification_notify_enabled', 'initiation_ai_draft_enabled');
+   WHERE key NOT IN ('default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions', 'reallocation_enabled', 'reallocation_go_live_weight', 'reallocation_capacity_weight', 'reallocation_min_score', 'reallocation_horizon_weeks', 'qualification_guard_enabled', 'qualification_warn_only', 'critical_skill_codes', 'qualification_warn_days', 'qualification_min_levels', 'qualification_proof_required_skills', 'qualification_mode', 'critical_skill_requirements', 'qualification_certificate_codes', 'qualification_waiver_enabled', 'qualification_waiver_max_days', 'qualification_notify_enabled', 'initiation_ai_draft_enabled', 'initiation');
   IF bad IS NOT NULL THEN PERFORM public.wfe_err1('/', 'unknown_field', format('Unknown keys: %s', bad)); END IF;
   IF NOT (p_body ->> 'default_mode') IN ('hours', 'percentages') THEN
     PERFORM public.wfe_err1('/default_mode', 'invalid', 'The default allocation mode is hours or percentages.');
@@ -157,6 +158,11 @@ BEGIN
   IF p_body ? 'initiation_ai_draft_enabled' AND jsonb_typeof(p_body -> 'initiation_ai_draft_enabled') <> 'boolean' THEN
     PERFORM public.wfe_err1('/initiation_ai_draft_enabled', 'invalid', 'Initiation AI drafts are on or off.');
   END IF;
+  IF p_body ? 'initiation' AND (jsonb_typeof(p_body -> 'initiation') <> 'object'
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'initiation') x
+                 WHERE x NOT IN ('enabled','plan_required','require_critical_role_holder','require_competence_evidence','competence_review_cadence_days','ai_draft_enabled','notify_on_blocked'))) THEN
+    PERFORM public.wfe_err1('/initiation', 'invalid', 'Initiation settings carry only the known keys.');
+  END IF;
   IF p_body ? 'qualification_min_levels' AND (jsonb_typeof(p_body -> 'qualification_min_levels') <> 'object'
      OR EXISTS (SELECT 1 FROM jsonb_each_text(p_body -> 'qualification_min_levels') e
                  WHERE e.key !~ '^[a-z0-9_]{2,30}$' OR e.value NOT IN ('Awareness', 'Practitioner', 'Advanced', 'Trainer'))) THEN
@@ -212,7 +218,8 @@ BEGIN
                             'qualification_waiver_enabled', coalesce((p_body -> 'qualification_waiver_enabled')::boolean, true),
                             'qualification_waiver_max_days', coalesce((p_body ->> 'qualification_waiver_max_days')::int, 366),
                             'qualification_notify_enabled', coalesce((p_body -> 'qualification_notify_enabled')::boolean, false),
-                            'initiation_ai_draft_enabled', coalesce((p_body -> 'initiation_ai_draft_enabled')::boolean, false));
+                            'initiation_ai_draft_enabled', coalesce((p_body -> 'initiation_ai_draft_enabled')::boolean, false),
+                            'initiation', jsonb_build_object('enabled', true, 'plan_required', true, 'require_critical_role_holder', true, 'require_competence_evidence', true, 'competence_review_cadence_days', 90, 'ai_draft_enabled', false, 'notify_on_blocked', true) || coalesce(p_body -> 'initiation', '{}'::jsonb));
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('pmo.allocation',
           '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false, "reallocation_enabled": false, "reallocation_go_live_weight": 60, "reallocation_capacity_weight": 40, "reallocation_min_score": 50, "reallocation_horizon_weeks": 8}'::jsonb,

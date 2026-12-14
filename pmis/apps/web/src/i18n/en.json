@@ -6130,7 +6130,8 @@
     "p_marketplace": "Marketplace: {{x}}",
     "p_sla_escalation": "SLA escalation: {{x}}",
     "p_reminder": "Reminder: {{x}}",
-    "p_photos_below_min": "Photos below the minimum at {{x}}"
+    "p_photos_below_min": "Photos below the minimum at {{x}}",
+    "p_initiation_ai_draft": "Initiation AI draft {{x}}"
   },
   "tis": {
     "tab": "Time",
@@ -14128,6 +14129,7 @@
     "qual_status_evidence_missing": "Evidence missing",
     "qual_status_expiry_missing": "Expiry date missing",
     "qual_status_waived": "Waived (approved)",
+    "qual_status_exempt": "Exempt",
     "qual_status_not_critical": "Not a critical skill",
     "qual_status_guard_off": "Guard off",
     "qual_waiver_authority": "Authority",

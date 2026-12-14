@@ -97,6 +97,7 @@ const EXACT: Record<string, string> = {
 };
 
 const PATTERNS: [RegExp, string][] = [
+  [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
   [/^Marketplace: (.+)$/, 'p_marketplace'],
   [/^Escalated: (.+)$/, 'p_escalation_notice'],

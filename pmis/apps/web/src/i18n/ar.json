@@ -6166,7 +6166,8 @@
     "p_marketplace": "المتجر: {{x}}",
     "p_sla_escalation": "تصعيد اتفاقية مستوى الخدمة: {{x}}",
     "p_reminder": "تذكير: {{x}}",
-    "p_photos_below_min": "صور أقل من الحد الأدنى في {{x}}"
+    "p_photos_below_min": "صور أقل من الحد الأدنى في {{x}}",
+    "p_initiation_ai_draft": "مسودة التأسيس بالذكاء الاصطناعي {{x}}"
   },
   "tis": {
     "tab": "الزمن",
@@ -14252,6 +14253,7 @@
     "qual_status_evidence_missing": "الإثبات مفقود",
     "qual_status_expiry_missing": "تاريخ الانتهاء مفقود",
     "qual_status_waived": "معفى (معتمد)",
+    "qual_status_exempt": "مُعفى",
     "qual_status_not_critical": "ليست مهارة حرجة",
     "qual_status_guard_off": "الحارس متوقف",
     "qual_waiver_authority": "السلطة",

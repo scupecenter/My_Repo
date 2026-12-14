@@ -87,7 +87,7 @@ describe("role authority 318-320 + competence gaps (PMI-07/INIT-05)", () => {
       { person_id: "p3", person_name: "C", skill_code: "planning", status: "eligible", valid_until: null, critical: false },
     ]);
     expect(r).toMatchObject({ total: 3, eligible: 2 });
-    expect(r.by_skill.rf_rigging).toEqual({ total: 2, gaps: 1 });
+    expect(r.by_skill.rf_rigging).toEqual({ total: 2, gaps: 1, expiring_soon: 1 });
     expect(r.triggers.map((t) => t.kind)).toEqual(["critical_competence_gap", "competence_expiring_soon"]);
   });
   it("missing accountable holders block initiation", () => {
