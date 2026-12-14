@@ -258,7 +258,7 @@ BEGIN
      OR jsonb_typeof(p_body -> 'embedding_dim') <> 'number' OR (CASE WHEN jsonb_typeof(p_body -> 'embedding_dim') = 'number' THEN (p_body ->> 'embedding_dim')::int END) NOT BETWEEN 384 AND 3072
      OR jsonb_typeof(p_body -> 'chunk_chars') <> 'number' OR (CASE WHEN jsonb_typeof(p_body -> 'chunk_chars') = 'number' THEN (p_body ->> 'chunk_chars')::int END) NOT BETWEEN 500 AND 4000
      OR jsonb_typeof(p_body -> 'chunk_overlap') <> 'number' OR (CASE WHEN jsonb_typeof(p_body -> 'chunk_overlap') = 'number' THEN (p_body ->> 'chunk_overlap')::int END) NOT BETWEEN 0 AND 400
-     OR jsonb_typeof(p_body -> 'chunk_overlap')::int >= (CASE WHEN jsonb_typeof(p_body -> 'chunk_chars') = 'number' THEN (p_body ->> 'chunk_chars')::int END)
+     OR (CASE WHEN jsonb_typeof(p_body -> 'chunk_overlap') = 'number' THEN (p_body ->> 'chunk_overlap')::int END) >= (CASE WHEN jsonb_typeof(p_body -> 'chunk_chars') = 'number' THEN (p_body ->> 'chunk_chars')::int END)
      OR jsonb_typeof(p_body -> 'max_candidates') <> 'number' OR (CASE WHEN jsonb_typeof(p_body -> 'max_candidates') = 'number' THEN (p_body ->> 'max_candidates')::int END) NOT BETWEEN 1 AND 100
      OR coalesce(CASE WHEN jsonb_typeof(p_body -> 'min_score') = 'number' THEN (p_body ->> 'min_score')::numeric END, 0) NOT BETWEEN 0 AND 1
      OR coalesce(jsonb_typeof(p_body -> 'emergency_stop'), 'boolean') <> 'boolean' THEN
