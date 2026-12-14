@@ -99,11 +99,11 @@ export function ReportAiPanel({ reportKey, reportViewId }: { reportKey?: string;
             <p data-testid="report-ai-narrative">{preview.narrative}</p>
             <details><summary>{ar ? 'خطة الاستعلام المنفذة' : 'Executed query plan'}</summary>
               <p className="text-xs">{preview.plan?.intent} · {preview.plan?.query_id} · {preview.plan?.plan_hash}</p></details>
-            <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="report-ai-mini-table">
-              <thead><tr>{preview.mobile?.columns?.map((c) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
-              <tbody>{preview.mobile?.rows?.map((r, i) => <tr key={i} className="border-t border-line">
-                {preview.mobile?.columns.map((c) => <td key={c.code} className="p-2">{String(r[c.code] ?? '')}</td>)}</tr>)}</tbody>
-            </table></div>
+            <div className="overflow-x-auto" role="table" data-testid="report-ai-mini-table">
+              <div role="row" className="flex">{preview.mobile?.columns?.map((c) => <span role="columnheader" key={c.code} className="min-w-24 flex-1 p-2 text-start font-semibold">{ar ? c.label_ar : c.label_en}</span>)}</div>
+              {preview.mobile?.rows?.map((r, i) => <div role="row" key={i} className="flex border-t border-line">
+                {preview.mobile?.columns.map((c) => <span role="cell" key={c.code} className="min-w-24 flex-1 p-2">{String(r[c.code] ?? '')}</span>)}</div>)}
+            </div>
             <ul className="text-xs" data-testid="report-ai-citations">{preview.citations?.slice(0, 20).map((c) => (
               <li key={c.id}>[{c.id}] {ar ? c.label_ar : c.label_en}: {c.value} · {c.source} · {c.as_of} · {c.formula ?? ''}</li>))}</ul>
           </div>}
