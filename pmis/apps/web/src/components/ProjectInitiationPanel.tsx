@@ -5,10 +5,12 @@ import {
   useInitiationActivate, useInitiationAiDraftApply, useInitiationAiDraftSave,
   useInitiationDashboard, useInitiationDecide, useInitiationSave,
   useInitiationSteeringDecide, useInitiationSubmit, useInitiationUsers,
+  useSteeringMeetingSave, useSteeringVote,
   type InitiationPackage,
 } from '@/api/plc22';
 
 const ROLE_CODES = ['admin', 'executive_sponsor', 'sponsor', 'steering_chair', 'steering_member',
+  'steering_secretary', 'observer',
   'senior_user', 'senior_supplier', 'pmo', 'project_manager', 'engineer', 'team_member',
   'quality', 'finance', 'acceptance', 'operations', 'contractor', 'assurance'];
 const INTERESTS = ['executive', 'senior_user', 'senior_supplier', 'finance', 'risk',
@@ -34,11 +36,21 @@ export function ProjectInitiationPanel() {
   const decide = useInitiationDecide();
   const activate = useInitiationActivate();
   const steeringDecide = useInitiationSteeringDecide();
+  const steeringVote = useSteeringVote();
+  const meetingSave = useSteeringMeetingSave();
   const aiSave = useInitiationAiDraftSave();
   const aiApply = useInitiationAiDraftApply();
   const [selectedId, setSelectedId] = useState('');
   const [reason, setReason] = useState('');
-  const [votes, setVotes] = useState<Record<string, string>>({});
+  const [chairId, setChairId] = useState('');
+  const [secretaryId, setSecretaryId] = useState('');
+  const [voteSeat, setVoteSeat] = useState('');
+  const [myVote, setMyVote] = useState('approve');
+  const [subjectRef, setSubjectRef] = useState('steering-1');
+  const [meetingTitle, setMeetingTitle] = useState('');
+  const [meetingAt, setMeetingAt] = useState('');
+  const [agenda, setAgenda] = useState('');
+  const [minutes, setMinutes] = useState('');
   const [steeringOutcome, setSteeringOutcome] = useState('approved');
   const [aiPath, setAiPath] = useState('charter.purpose');
   const [aiAfter, setAiAfter] = useState('');
@@ -82,17 +94,25 @@ export function ProjectInitiationPanel() {
       scopeOut: form.scopeOut.split(',').filter(Boolean),
       deliverables: form.deliverables.split(',').filter(Boolean),
       signedBySponsorId: primarySponsor, delegatedPmId: pm },
-    governance: { pmoMode: form.pmoMode, steeringRequired: true },
+    governance: { pmoMode: form.pmoMode, steeringRequired:
+      form.size === 'large' || form.risk === 'high' || form.risk === 'critical'
+      || form.type === 'strategic' || form.type === 'program' },
     assignments: assignments.filter((a) => a.userId),
-    steering: { required: true, chairUserId: primarySponsor, quorumPercent: 50,
-      meetingCadence: 'monthly_and_exception', members: members.filter((m) => m.userId) },
+    steering: { required: form.size === 'large' || form.risk === 'high' || form.risk === 'critical'
+        || form.type === 'strategic' || form.type === 'program',
+      chairUserId: chairId || primarySponsor, secretaryUserId: secretaryId,
+      quorumPercent: 50, meetingCadence: 'monthly_and_exception',
+      members: members.filter((m) => m.userId).map((m) => m.deputyUserId
+        ? { ...m, delegation: { kinds: ['initiation_package', 'business_case', 'charter',
+            'stage_gate', 'exception', 'closure', 'benefits', 'steering'],
+            validTo: new Date(Date.now() + 365 * 86400000).toISOString() } } : m) },
     tolerances: { project: { costPct: 10, scheduleDays: 30, benefitShortfallPct: 10 },
       stage: { costPct: 5, scheduleDays: 14, benefitShortfallPct: 5 },
       workPackage: { costPct: 2, scheduleDays: 5, benefitShortfallPct: 0 } },
     evidence: form.evidenceRef ? [{ kind: 'document', ref: form.evidenceRef, ownerId: primarySponsor, version: '1' }] : [],
     trace: ['requirement', 'acceptance', 'gate', 'closure', 'benefit'].map((kind) => ({
       kind, ref: form.traceRefs ? `${kind}:${form.traceRefs}` : '', ownerId: pm })),
-  }), [form, assignments, members, primarySponsor, pm]);
+  }), [form, assignments, members, primarySponsor, pm, chairId, secretaryId]);
 
   const field = (name: string, label: string, area = false) => (
     <label key={name} className="block text-sm">{label}
@@ -110,23 +130,7 @@ export function ProjectInitiationPanel() {
         {u.display_name}{u.employee_id ? ` · ${u.employee_id}` : ''} · {(u.system_roles ?? []).join(', ')}</option>)}
     </select>
   );
-  const voteList = () => Object.entries(votes).filter(([, v]) => v)
-    .map(([memberId, encoded]) => {
-      const [actorId, vote] = encoded.split(':');
-      return actorId === memberId ? { userId: actorId, vote }
-        : { userId: actorId, onBehalfOfUserId: memberId, vote };
-    });
-  const payloadWithDraft = (draft: any) => {
-    const next = JSON.parse(JSON.stringify(selected?.payload ?? {}));
-    for (const change of draft.changes ?? []) {
-      const parts = String(change.path).split('.');
-      let node = next;
-      for (const part of parts.slice(0, -1)) node = node[part] ??= {};
-      node[parts[parts.length - 1]] = change.after;
-    }
-    return next;
-  };
-  const error = [save, submit, decide, activate, steeringDecide, aiSave, aiApply]
+  const error = [save, submit, decide, activate, steeringDecide, steeringVote, meetingSave, aiSave, aiApply]
     .find((m) => m.isError)?.error;
 
   return (
@@ -233,6 +237,12 @@ export function ProjectInitiationPanel() {
         <h2>{L('Steering Committee formation', 'تشكيل اللجنة العليا')}</h2>
         <p>{L('Executive, Senior User and Senior Supplier interests; quorum, deputy, conflict recusal and veto by settings. Silence is not approval.',
           'مصالح Executive وSenior User وSenior Supplier؛ نصاب وبديل وتنحي تضارب ونقض بالإعدادات. الصمت ليس موافقة.')}</p>
+        <div className="flex flex-wrap gap-2">
+          <label className="text-sm">{L('Chair (actual user)', 'الرئيس (مستخدم فعلي)')}
+            {userSelect(chairId, setChairId, 'init-chair')}</label>
+          <label className="text-sm">{L('Secretary (actual user)', 'السكرتير (مستخدم فعلي)')}
+            {userSelect(secretaryId, setSecretaryId, 'init-secretary')}</label>
+        </div>
         {members.map((m, i) => (
           <div key={i} className="flex flex-wrap gap-2">
             {userSelect(m.userId, (v) => setMembers(members.map((x, j) => j === i ? { ...x, userId: v } : x)), `init-member-user-${i}`)}
@@ -275,36 +285,59 @@ export function ProjectInitiationPanel() {
       {selected ? (
         <section aria-label={L('Decision and activation', 'القرار والتفعيل')} data-testid="init-decision">
           <h2>{selected.code} · {selected.status}</h2>
-          {(selected.steering_committee?.members ?? []).map((m: any) => (
-            <label key={m.user_id} className="block text-sm">{m.interest} · {m.user_id}
-              <select className="input ms-2" value={votes[m.user_id] ?? ''}
-                onChange={(e) => setVotes({ ...votes, [m.user_id]: e.target.value })}>
-                <option value="">{L('No vote recorded', 'لا صوت مسجل')}</option>
-                {['approve', 'reject', 'abstain', 'veto'].map((x) => (
-                  <option key={x} value={`${m.user_id}:${x}`}>{x}</option>))}
-                {m.deputy_user_id ? ['approve', 'reject', 'abstain', 'veto'].map((x) => (
-                  <option key={`deputy-${x}`} value={`${m.deputy_user_id}:${x}`}>
-                    {L('Deputy', 'البديل')}: {x}</option>)) : null}
+          <p>{L('Each voter casts their own live vote (or the named deputy inside a limited delegation). Nobody records votes for others; minutes are a record, not a decision.',
+            'كل مصوت يدلي بصوته الحي بنفسه (أو البديل المسمى ضمن تفويض محدود). لا أحد يسجل أصوات غيره؛ المحضر سجل لا قرار.')}</p>
+          <div className="flex flex-wrap gap-2">
+            <label className="text-sm">{L('Seat', 'المقعد')}
+              <select className="input" data-testid="init-vote-seat" value={voteSeat}
+                onChange={(e) => setVoteSeat(e.target.value)}>
+                <option value="">{L('My own seat', 'مقعدي')}</option>
+                {(selected.steering_committee?.members ?? []).map((m: any) => (
+                  <option key={m.user_id} value={m.user_id}>{m.interest} · {m.user_id}</option>))}
               </select></label>
-          ))}
+            <label className="text-sm">{L('My vote', 'صوتي')}
+              <select className="input" data-testid="init-my-vote" value={myVote}
+                onChange={(e) => setMyVote(e.target.value)}>
+                {['approve', 'reject', 'abstain', 'veto', 'recused'].map((x) => <option key={x}>{x}</option>)}
+              </select></label>
+            <label className="text-sm">{L('Subject reference', 'مرجع الموضوع')}
+              <input className="input" data-testid="init-subject-ref" value={subjectRef}
+                onChange={(e) => setSubjectRef(e.target.value)} /></label>
+            <button type="button" className="btn" data-testid="init-cast-vote"
+              onClick={() => steeringVote.mutate({ id: selected.id, kind: 'steering',
+                subjectRef, onBehalfOfUserId: voteSeat || undefined, vote: myVote, reason })}>
+              {L('Cast my live vote', 'إدلاء بصوتي الحي')}</button>
+            <button type="button" className="btn" data-testid="init-cast-package-vote"
+              onClick={() => steeringVote.mutate({ id: selected.id, kind: 'initiation_package',
+                subjectRef: selected.fingerprint ?? selected.id,
+                onBehalfOfUserId: voteSeat || undefined, vote: myVote, reason })}>
+              {L('Vote on initiation package', 'تصويت على حزمة التأسيس')}</button>
+          </div>
+          <ul>{(selected.votes ?? []).map((v: any) => (
+            <li key={v.id}>{v.kind} · {v.subject_ref} · {v.vote} · {v.voter_id}</li>))}</ul>
           <label className="block text-sm">{L('Decision reason', 'سبب القرار')}
             <input className="input mt-1 block w-full" data-testid="init-reason" value={reason}
               onChange={(e) => setReason(e.target.value)} /></label>
           <div className="flex flex-wrap gap-2">
             {(['approved', 'returned', 'rejected'] as const).map((decision) => (
               <button key={decision} type="button" className="btn" data-testid={`init-decide-${decision}`}
-                onClick={() => decide.mutate({ id: selected.id, decision, reason, votes: voteList(),
+                onClick={() => decide.mutate({ id: selected.id, decision, reason,
                   links: [], followUps: [], idempotencyKey: `decide-${selected.id}-${selected.version}-${decision}` })}>
                 {decision}</button>
             ))}
             <select className="input" data-testid="init-steering-outcome" value={steeringOutcome}
               onChange={(e) => setSteeringOutcome(e.target.value)}>
-              {['approved', 'rejected', 'returned', 'escalated'].map((x) => <option key={x}>{x}</option>)}
+              {['approved', 'rejected', 'vetoed'].map((x) => <option key={x}>{x}</option>)}
             </select>
             <button type="button" className="btn" data-testid="init-steering-decide"
-              onClick={() => steeringDecide.mutate({ id: selected.id, kind: 'stage_gate', decision: steeringOutcome,
-                reason, votes: voteList(), links: [], followUps: [],
-                idempotencyKey: `steering-${selected.id}-${Date.now()}` })}>
+              onClick={() => steeringDecide.mutate({ id: selected.id, kind: 'steering', subjectRef,
+                decision: steeringOutcome, reason,
+                links: [{ kind: 'evidence', ref: form.evidenceRef || `evidence:${selected.code}` },
+                  { kind: 'business_case', ref: `business-case:${selected.code}` },
+                  { kind: 'charter', ref: `charter:${selected.code}` }],
+                followUps: [],
+                pack: { version: selected.version, fingerprint: selected.fingerprint },
+                idempotencyKey: `steering-${selected.id}-${subjectRef}-${steeringOutcome}` })}>
               {L('Record Steering gate decision', 'تسجيل قرار بوابة اللجنة')}</button>
             <button type="button" className="btn btn-accent" data-testid="init-activate"
               onClick={() => activate.mutate({ id: selected.id, reason })}>
@@ -315,6 +348,44 @@ export function ProjectInitiationPanel() {
         </section>
       ) : null}
 
+      {selected ? (
+        <section aria-label={L('Steering meetings', 'اجتماعات اللجنة')} data-testid="init-meetings">
+          <h2>{L('Meetings, agenda, attendance, minutes', 'الاجتماعات والأجندة والحضور والمحضر')}</h2>
+          <p>{L('Minutes are a record, never a decision. Meeting due and minutes-overdue alerts ride the notification outbox.',
+            'المحضر سجل لا قرار أبدًا. تنبيهات الاجتماع والمحضر المتأخر عبر صندوق الإشعارات.')}</p>
+          <div className="flex flex-wrap gap-2">
+            <input className="input" data-testid="init-meeting-title" placeholder={L('Meeting title', 'عنوان الاجتماع')}
+              value={meetingTitle} onChange={(e) => setMeetingTitle(e.target.value)} />
+            <input className="input" type="datetime-local" data-testid="init-meeting-at"
+              value={meetingAt} onChange={(e) => setMeetingAt(e.target.value)} />
+            <input className="input" data-testid="init-meeting-agenda" placeholder={L('Agenda (comma separated)', 'الأجندة (بفواصل)')}
+              value={agenda} onChange={(e) => setAgenda(e.target.value)} />
+            <button type="button" className="btn" data-testid="init-meeting-save"
+              onClick={() => meetingSave.mutate({ id: selected.id, title: meetingTitle,
+                scheduledAt: new Date(meetingAt).toISOString(),
+                agenda: agenda.split(',').map((x) => x.trim()).filter(Boolean),
+                status: 'scheduled', attendance: [],
+                idempotencyKey: `meeting-${selected.id}-${meetingTitle}-${meetingAt}` })}>
+              {L('Schedule meeting', 'جدولة اجتماع')}</button>
+          </div>
+          <ul>{(selected.meetings ?? []).map((mt: any) => (
+            <li key={mt.id}>{mt.title} · {mt.status} · {mt.scheduled_at}
+              {' '}· {L('attendance', 'حضور')}: {(mt.attendance ?? []).filter((a: any) => a.present).length}
+              {mt.minutes ? <> · {L('minutes recorded (not a decision)', 'محضر مسجل (ليس قرارًا)')}</> : null}
+              <button type="button" className="btn" data-testid={`init-meeting-held-${mt.id}`}
+                onClick={() => meetingSave.mutate({ id: selected.id, meetingId: mt.id,
+                  title: mt.title, scheduledAt: mt.scheduled_at, agenda: mt.agenda ?? [],
+                  status: 'held', minutes: minutes || undefined,
+                  attendance: (selected.steering_committee?.members ?? []).map((m: any) => ({
+                    seatUserId: m.user_id, userId: m.user_id, present: true,
+                    conflictDeclared: Boolean(m.conflict_declared) })) })}>
+                {L('Mark held with attendance', 'تسجيل انعقاد مع الحضور')}</button>
+            </li>))}</ul>
+          <label className="block text-sm">{L('Minutes (record only)', 'المحضر (سجل فقط)')}
+            <textarea className="input mt-1 block w-full" data-testid="init-minutes"
+              value={minutes} onChange={(e) => setMinutes(e.target.value)} /></label>
+        </section>
+      ) : null}
       {selected ? (
         <section aria-label="AI/Ask Draft" data-testid="init-ai-draft">
           <h2>AI/Ask — {L('Draft only', 'مسودة فقط')}</h2>
@@ -340,7 +411,7 @@ export function ProjectInitiationPanel() {
             {(selected.ai_drafts ?? []).map((d: any) => (
               <li key={d.id}>{d.status} · <pre>{JSON.stringify(d.diff, null, 2)}</pre>
                 <button type="button" className="btn" data-testid={`init-ai-apply-${d.id}`}
-                  onClick={() => aiApply.mutate({ draftId: d.id, action: 'apply', payload: payloadWithDraft(d) })}>
+                  onClick={() => aiApply.mutate({ draftId: d.id, action: 'apply' })}>
                   {L('Review/approve draft application', 'مراجعة/اعتماد تطبيق المسودة')}</button>
                 <button type="button" className="btn" onClick={() => aiApply.mutate({ draftId: d.id, action: 'reject' })}>
                   {L('Reject draft', 'رفض المسودة')}</button>
