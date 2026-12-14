@@ -174,16 +174,14 @@ export function ReportAdvancedPanel(props: {
             <div data-testid="rc-compare-result">
               <p>{t('reportAdvanced.compare_result', { added: cmp.added.length, removed: cmp.removed.length, changed: cmp.changed.length, unchanged: cmp.unchanged, delta: cmp.totals_delta.count })}</p>
               {cmp.changed.length > 0 && (
-                <table className="w-full text-sm" data-testid="rc-compare-cells">
-                  <thead><tr className="text-mute"><th className="text-start">{t('reportAdvanced.compare_changed_cells')}</th></tr></thead>
-                  <tbody>
-                    {cmp.changed.flatMap((c) => c.changes.map((ch) => (
-                      <tr key={`${c.key}-${ch.column}`} className="border-t border-line bg-warnSoft">
-                        <td>{c.key} · {ch.column}: {String(ch.before ?? '—')} → {String(ch.after ?? '—')}</td>
-                      </tr>
-                    )))}
-                  </tbody>
-                </table>
+                <div role="table" className="w-full text-sm" data-testid="rc-compare-cells">
+                  <div role="row" className="text-mute"><span role="columnheader" className="text-start font-semibold">{t('reportAdvanced.compare_changed_cells')}</span></div>
+                  {cmp.changed.flatMap((c) => c.changes.map((ch) => (
+                    <div role="row" key={`${c.key}-${ch.column}`} className="border-t border-line bg-warnSoft">
+                      <span role="cell">{c.key} · {ch.column}: {String(ch.before ?? '—')} → {String(ch.after ?? '—')}</span>
+                    </div>
+                  )))}
+                </div>
               )}
               <button type="button" className="btn" data-testid="rc-compare-export"
                 onClick={() => compare.mutate(
@@ -241,16 +239,16 @@ export function ReportAdvancedPanel(props: {
           <section data-testid="rc-performance">
             <h3 className="font-semibold">{t('reportAdvanced.performance_title')}</h3>
             {performance.data.items.length === 0 ? <p className="text-mute">{t('reportAdvanced.performance_none')}</p> : (
-              <table className="w-full text-sm"><thead><tr className="text-mute">
-                <th className="text-start">{t('reportAdvanced.perf_report')}</th><th className="text-start">{t('reportAdvanced.perf_runs')}</th>
-                <th className="text-start">{t('reportAdvanced.perf_p95')}</th><th className="text-start">{t('reportAdvanced.perf_failures')}</th><th className="text-start">{t('reportAdvanced.perf_flags')}</th>
-              </tr></thead><tbody>
+              <div role="table" className="w-full text-sm"><div role="row" className="flex text-mute">
+                <span role="columnheader" className="flex-1 text-start font-semibold">{t('reportAdvanced.perf_report')}</span><span role="columnheader" className="flex-1 text-start font-semibold">{t('reportAdvanced.perf_runs')}</span>
+                <span role="columnheader" className="flex-1 text-start font-semibold">{t('reportAdvanced.perf_p95')}</span><span role="columnheader" className="flex-1 text-start font-semibold">{t('reportAdvanced.perf_failures')}</span><span role="columnheader" className="flex-1 text-start font-semibold">{t('reportAdvanced.perf_flags')}</span>
+              </div>
                 {performance.data.items.map((i) => (
-                  <tr key={i.report_key} className="border-t border-line" data-testid={`rc-perf-${i.report_key}`}>
-                    <td>{i.report_key}</td><td>{i.runs}</td><td>{i.p95_ms} ms</td><td>{i.failures}</td><td>{i.flags.join(', ')}</td>
-                  </tr>
+                  <div role="row" key={i.report_key} className="flex border-t border-line" data-testid={`rc-perf-${i.report_key}`}>
+                    <span role="cell" className="flex-1">{i.report_key}</span><span role="cell" className="flex-1">{i.runs}</span><span role="cell" className="flex-1">{i.p95_ms} ms</span><span role="cell" className="flex-1">{i.failures}</span><span role="cell" className="flex-1">{i.flags.join(', ')}</span>
+                  </div>
                 ))}
-              </tbody></table>
+              </div>
             )}
           </section>
         )}

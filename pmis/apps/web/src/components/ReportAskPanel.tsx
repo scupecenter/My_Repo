@@ -48,11 +48,11 @@ export function ReportAskPanel({ reportKey, groupBy }: { reportKey: string; grou
               <p className="text-xs">{data.plan.intent} · {data.plan.query_id} · {data.plan.plan_hash}</p></details>
             {!!data.qc.issues.length && (<ul data-testid="rc-ask-qc">
               {data.qc.issues.map((i) => <li key={i.code + i.detail}>{i.severity}: {i.detail}</li>)}</ul>)}
-            <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rc-ask-mini-table">
-              <thead><tr>{data.mobile.columns.map((c) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
-              <tbody>{data.mobile.rows.map((r, i) => (<tr key={i} className="border-t border-line">
-                {data.mobile.columns.map((c) => <td key={c.code} className="p-2">{String(r[c.code] ?? '')}</td>)}</tr>))}</tbody>
-            </table></div>
+            <div className="overflow-x-auto" role="table" data-testid="rc-ask-mini-table">
+              <div role="row" className="flex">{data.mobile.columns.map((c) => <span role="columnheader" key={c.code} className="min-w-24 flex-1 p-2 text-start font-semibold">{ar ? c.label_ar : c.label_en}</span>)}</div>
+              {data.mobile.rows.map((r, i) => (<div role="row" key={i} className="flex border-t border-line">
+                {data.mobile.columns.map((c) => <span role="cell" key={c.code} className="min-w-24 flex-1 p-2">{String(r[c.code] ?? '')}</span>)}</div>))}
+            </div>
             <ul className="text-xs" data-testid="rc-ask-citations">
               {data.citations.slice(0, 20).map((c) => (
                 <li key={c.id}>[{c.id}] {ar ? c.label_ar : c.label_en}: {c.value} · {c.source} · {c.as_of} · {c.formula ?? ''}</li>))}

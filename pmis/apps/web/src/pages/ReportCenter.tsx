@@ -23,15 +23,15 @@ export function reportCsv(run: ReportRun, lang: string, view: View = 'table'): s
   if (view === 'grouped') {
     const numeric = run.columns.filter((c) => c.kind === 'number');
     const head = ['group', 'count', ...numeric.map((c) => (lang === 'ar' ? c.label_ar : c.label_en))].map(csvCell).join(',');
-    const lines = run.groups.map((g) => [g.label, g.count, ...numeric.map((c) => g.sums[c.code] ?? 0)].map(csvCell).join(','));
-    if (run.layout?.show_totals ?? true) lines.push(['total', run.totals.count, ...numeric.map((c) => run.totals.sums[c.code] ?? 0)].map(csvCell).join(','));
+    const lines = (run.groups ?? []).map((g) => [g.label, g.count, ...numeric.map((c) => g.sums[c.code] ?? 0)].map(csvCell).join(','));
+    if (run.layout?.show_totals ?? true) lines.push(['total', (run.totals?.count ?? run.rows.length), ...numeric.map((c) => run.totals?.sums?.[c.code] ?? 0)].map(csvCell).join(','));
     return `\uFEFF${stamp}${[head, ...lines].join('\n')}\n`;
   }
   const head = run.columns.map((c) => csvCell(lang === 'ar' ? c.label_ar : c.label_en)).join(',');
   const lines = run.rows.map((r) => run.columns.map((c) => csvCell(r[c.code])).join(','));
   // 8427: the CSV carries the same totals line as screen and print.
   if (run.layout?.show_totals ?? true) {
-    lines.push(run.columns.map((c, i) => csvCell(i === 0 ? `total ${run.totals.count}` : (run.totals.sums[c.code] ?? ''))).join(','));
+    lines.push(run.columns.map((c, i) => csvCell(i === 0 ? `total ${(run.totals?.count ?? run.rows.length)}` : (run.totals?.sums?.[c.code] ?? ''))).join(','));
   }
   return `\uFEFF${stamp}${[head, ...lines].join('\n')}\n`;
 }
@@ -74,7 +74,7 @@ export function ReportCenter() {
     a.click();
     URL.revokeObjectURL(a.href);
   };
-  const max = Math.max(1, ...(result?.chart.series.map((s) => s.value) ?? [1]));
+  const max = Math.max(1, ...(result?.chart?.series?.map((s) => s.value) ?? [1]));
   const numeric = result?.columns.filter((c) => c.kind === 'number') ?? [];
 
   return (
