@@ -69,7 +69,6 @@ function GovJson({ label, testid, value, onChange }: { label: string; testid: st
  */
 export function AiSettings() {
   const { t, i18n } = useTranslation();
-  const ar = i18n.language === 'ar';
   const toast = useToast();
   const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), testConn = useTestAiConnection();
   const calls = useAiCalls(!!q.data?.can_edit);
