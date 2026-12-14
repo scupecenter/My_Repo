@@ -44330,7 +44330,7 @@ components:
         question: { type: string }
         answer: { type: string }
         sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
-        ai_call_id: { type: string, format: uuid, nullable: true }
+        ai_call_id: { type: [string, 'null'], format: uuid }
         created_at: { type: string, format: date-time }
     AiSavedAnswerInput:
       type: object
@@ -44341,7 +44341,7 @@ components:
         question: { type: string, minLength: 1, maxLength: 2000 }
         answer: { type: string, minLength: 1, maxLength: 50000 }
         sources: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/AiSource' } }
-        ai_call_id: { type: string, format: uuid, nullable: true }
+        ai_call_id: { type: [string, 'null'], format: uuid }
     AiSource:
       type: object
       required: [entity, id, display]
