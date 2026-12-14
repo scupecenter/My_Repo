@@ -136,6 +136,7 @@ export function routeTemplate(template: string | undefined | null, rawPath: stri
   const base = fromTemplate || (rawPath.split(/[?#]/)[0] ?? '/');
   const noPrefix = base.replace(/^\/api\/v1(?=\/|$)/, '') || '/';
   const segments = noPrefix.split('/').map((s) => {
+    if (s === '') return '';
     if (s.startsWith(':') || s.startsWith('{')) return ':id';
     if (ID_SEGMENT.test(s)) return ':id';
     return /^[A-Za-z0-9_.-]{1,80}$/.test(s) ? s : ':id';
@@ -285,7 +286,7 @@ export class RequestPerf {
       route: this.route,
       status_class: Math.min(5, Math.max(1, Math.floor(status / 100) || 5)),
       total_ms: round2(total),
-      db_ms: round2(Math.min(this.dbMs, total)),
+      db_ms: round2(this.dbMs),
       app_ms: round2(Math.max(0, total - this.dbMs)),
       query_count: this.queryCount,
       max_query_ms: round2(this.maxQueryMs),
@@ -355,13 +356,15 @@ const isThenable = (v: unknown): v is Thenable =>
  * when the caller actually awaits, so lazy queries, Promise.all batches and
  * the array form of $transaction keep their original behaviour.
  */
-function wrapThenable(result: unknown, fingerprint: string): unknown {
-  if (!isThenable(result)) return result;
+function wrapThenable(invoke: () => unknown, fingerprint: string): unknown {
   let started: Promise<unknown> | null = null;
   const start = (): Promise<unknown> => {
     if (!started) {
       const perf = currentPerf();
       const t0 = performance.now();
+      let result: unknown;
+      try { result = invoke(); } catch (err) { result = Promise.reject(err); }
+      if (!isThenable(result)) result = Promise.resolve(result);
       started = Promise.resolve(result).then(
         (value) => {
           const breach = perf?.recordQuery(fingerprint, performance.now() - t0);
@@ -401,7 +404,7 @@ export function instrumentTx<T extends object>(tx: T): T {
       if (typeof prop !== 'string') return value;
       if (RAW_METHODS.has(prop) && typeof value === 'function') {
         return (...args: unknown[]) => wrapThenable(
-          (value as (...a: unknown[]) => unknown).apply(target, args),
+          () => (value as (...a: unknown[]) => unknown).apply(target, args),
           rawQueryFingerprint(args),
         );
       }
@@ -412,7 +415,7 @@ export function instrumentTx<T extends object>(tx: T): T {
             const dValue: unknown = Reflect.get(dTarget, dProp, dTarget);
             if (typeof dProp === 'string' && MODEL_METHODS.has(dProp) && typeof dValue === 'function') {
               return (...args: unknown[]) => wrapThenable(
-                (dValue as (...a: unknown[]) => unknown).apply(dTarget, args),
+                () => (dValue as (...a: unknown[]) => unknown).apply(dTarget, args),
                 `${prop}.${dProp}`,
               );
             }

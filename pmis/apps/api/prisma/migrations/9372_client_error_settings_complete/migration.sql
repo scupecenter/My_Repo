@@ -108,7 +108,8 @@ BEGIN
         'Client error alert',
         jsonb_build_object('code', 'client_error_alert', 'route', rte,
           'report_count', n, 'window_minutes', (cfg ->> 'alert_window_minutes')::int,
-          'fingerprint', fp, 'client_message', msg),
+          'fingerprint', fp, 'client_message', left(btrim(regexp_replace(msg, '[[:cntrl:]]', ' ', 'g')), 120),
+          'untrusted_client_text', true),
         public.app_actor(), NULL);
       IF coalesce((cfg ->> 'notify_admins_on_alert')::boolean, false)
          AND to_regprocedure('public.notify_admins(text,text,uuid,text,text,text)') IS NOT NULL THEN

@@ -252,7 +252,7 @@ BEGIN
            last_escalated_at = now(),
            next_escalation_at = now() + make_interval(mins => coalesce((cfg ->> 'escalation_repeat_minutes')::int, 240))
      WHERE id = a.id;
-    PERFORM public.log_system_write('warning', 'client_error_alert',
+    PERFORM public.log_system_write('warn', 'client_error_alert',
       'Client error alert escalated',
       jsonb_build_object('code', 'client_error_alert_escalated', 'route', a.route,
         'escalation_count', a.escalation_count + 1, 'fingerprint', a.fingerprint),
