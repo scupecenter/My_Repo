@@ -21,7 +21,8 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
   FROM unnest(ARRAY['companies', 'dashboards', 'documents', 'registers', 'reports', 'sites', 'tasks', 'warehouse']) AS s(scope)
   WHERE (public.ai_cfg() ->> 'access') <> 'off'
     AND public.app_has_permission(public.app_actor(), 'ai', 'view')
-    AND public.app_has_permission(public.app_actor(), 'ai_read.' || s.scope, 'view');
+    AND (public.app_has_permission(public.app_actor(), 'ai_read.' || s.scope, 'view')
+         OR public.app_has_permission(public.app_actor(), 'ai_read', 'view'));
 $$;
 
 CREATE OR REPLACE FUNCTION ai_can_read(p_scope text) RETURNS boolean

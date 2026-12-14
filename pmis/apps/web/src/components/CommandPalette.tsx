@@ -65,7 +65,7 @@ interface Option {
 /** DS-7: one icon per kind of search result (the same concepts the menu and the pages use). */
 const TYPE_ICON: Record<SearchType, Concept> = {
   sites: 'site', registers: 'register', documents: 'document', meetings: 'meeting', people: 'people', contractors: 'contractor', tasks: 'dailyPlan',
-  warehouse_items: 'warehouse', snags: 'quality', risks: 'late', issues: 'issue', invoices: 'procurement', linked: 'link',
+  warehouse_items: 'warehouse', snags: 'quality', risks: 'late', issues: 'issue', invoices: 'procurement', linked: 'link', knowledge: 'handbook',
 };
 const CREATE_ICON: Record<string, Concept> = { site: 'site', status: 'weekly', message: 'message', absence: 'absence' };
 interface Section {

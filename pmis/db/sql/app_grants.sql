@@ -45,6 +45,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON template_definitions, template_versio
 REVOKE ALL ON user_totp, user_recovery_codes, auth_pending FROM sham_app, pmis_app;  -- 0033: encrypted TOTP secrets, recovery-code hashes and pending sign-ins only through auth_totp_*, auth_pending_* and idm_*_two_factor
 REVOKE ALL ON auth_known_device, auth_device_challenge, auth_device_pass, auth_device_bypass FROM sham_app, pmis_app;  -- 0292: new-device email code, only through auth_device_* and admin_new_device_* functions
 REVOKE ALL ON idempotency_keys FROM sham_app, pmis_app;  -- 1406: Idempotency-Key entries only through idem_begin, idem_get, idem_finish, idem_release and idem_sweep
+REVOKE ALL ON kb_articles, kb_article_revisions, kb_article_files FROM sham_app, pmis_app;  -- 2730 (N-135): Knowledge Base pages only through kb_list, kb_get, kb_revisions, kb_save, kb_set_status, kb_file_attach, kb_file_detach and the kb_governance_* doors (2731)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON weight_sets, weight_activities, weight_items, progress_snapshots, site_snapshots FROM sham_app, pmis_app;  -- 0039: weights only through admin_save_weight_set / admin_publish_weight_set, snapshots only through dash_snapshot_take (never rewritten)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_types, document_type_placements, document_slots, document_files, document_type_versions, document_type_drafts, document_blank_forms, document_export_jobs, document_task_snapshots FROM sham_app, pmis_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_grid_views, document_site_overrides FROM sham_app, pmis_app;  -- 0097: the grid view and site overrides only through docs_grid_view_save and docs_site_override_set/revert  -- 0038: the Document Library, slots, files and zip jobs only through admin_save_document_type, admin_publish_document_type, doc_attach_file, doc_withdraw_file, doc_add_slot, doc_blank_form_attach, doc_job_* (audited)
@@ -215,9 +216,9 @@ REVOKE ALL ON ai_saved_answers FROM sham_app, pmis_app;  -- 9589: saved AI answe
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_annotations, annotation_rounds FROM sham_app, pmis_app;  -- 4266: pins and approval rounds are written only through media_annotation_add / _decide / _resolve / _link_task (owner pmis_definer); reads stay row-scoped
 REVOKE ALL ON legal_holds FROM sham_app, pmis_app;  -- 1370: legal holds only through legal_hold_place, legal_hold_release and legal_holds_list (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON audit_log_archive FROM sham_app, pmis_app;  -- 1844: append-only archive, written only by log_purge_audit_log (signed log_purge job); reads through audit_archive_read (System Admin, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_write_keys, ai_write_requests FROM sham_app, pmis_app;  -- 2020: only through the ai_write_* doors (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON client_error_reports, client_error_alerts FROM sham_app, pmis_app;  -- 9113: client error reports and alerts only through client_error_report and the settings and reset doors (owner pmis_definer)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON api_perf_samples, api_perf_alerts FROM sham_app, pmis_app;  -- 9612: API perf samples and aggregated alerts only through the perf doors (owner pmis_definer)
-REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON api_perf_samples, api_perf_alerts FROM sham_app, pmis_app;  -- 9612: API perf samples and aggregated alerts only through the perf doors (owner pmis_definer)REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON external_channel_invites FROM sham_app, pmis_app;  -- 8078: only through the msg_external_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ask_threads, ask_messages FROM sham_app, pmis_app;  -- 8080: only through the ask_* doors
 REVOKE ALL ON ask_saved_chats, ask_chat_shares FROM sham_app, pmis_app;  -- 3240/11986: only through the ask_* saved-chat doors (owner pmis_definer)
@@ -244,13 +245,19 @@ DO $$ BEGIN
   -- 9343/9643: project_portfolios / project_portfolio_projects are adapter views over pmo_portfolios; written only through the definer doors.
   EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.project_portfolios, public.project_portfolio_projects FROM sham_app, pmis_app';
 END $$;
+REVOKE ALL ON pmo_allocations, pmo_allocation_simulations, pmo_allocation_simulation_items, pmo_workforce_plan FROM sham_app, pmis_app;  -- 9669: PMO allocation only through the pmo_alloc_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_funding_sources, pmo_funding_disbursements, pmo_fx_rates, pmo_budget_cost_class, pmo_ledger_entries, pmo_ledger_matches FROM sham_app, pmis_app;  -- 9613: PMO finance only through the pmo_finance_* definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_demands, pmo_demand_scores, pmo_funding_scenarios FROM sham_app, pmis_app;  -- 9612: PMO demand intake, scoring and funding scenarios only through the pmo_demand_* / pmo_funding_* definer doors (owner pmis_definer)
+REVOKE ALL ON ai_governance_reviews FROM PUBLIC;  -- 9661: the review table belongs to the definer; the explicit grants below restore exactly what the migration grants
+GRANT SELECT, INSERT, UPDATE ON ai_governance_reviews TO pmis_definer;
+GRANT SELECT, UPDATE ON ai_governance_reviews TO pmis_reset_owner;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ai_governance_reviews FROM sham_app, pmis_app;  -- 9661: one row per monthly governance review, written only through governance_review_mark (owner pmis_definer); the app roles read the reviews through the ai_write_* doors
 REVOKE ALL ON pmo_stage_gate_definitions, pmo_stage_gate_decisions, pmo_maturity_levels, pmo_maturity_assessments, pmo_gate_assurance, pmo_decision_register FROM sham_app, pmis_app;  -- 9795: PMO stage gates only through the stage-gate definer doors (owner pmis_definer)
 REVOKE ALL ON pmo_contracts, pmo_contract_amendments, pmo_contract_events FROM sham_app, pmis_app;  -- 9636: reset the blanket grant; the contract service then gets back exactly its direct access under RLS
 GRANT SELECT, INSERT, UPDATE, DELETE ON pmo_contracts, pmo_contract_amendments TO sham_app;  -- 9636: contract service direct access (RLS policies pmo_contracts_app / pmo_contract_amendments_app)
 GRANT SELECT, INSERT ON pmo_contract_events TO sham_app;  -- 9636: contract lifecycle history is append-only for the app role
 REVOKE ALL ON construction_delay_recovery, construction_claims, construction_eot_notices, construction_hse_events, construction_final_accounts FROM sham_app, pmis_app;  -- 9927: construction pack only through the construction definer doors (owner pmis_definer)
 REVOKE ALL ON site_esg_assessments, asset_lifecycle FROM sham_app, pmis_app;  -- 10948: site ESG / asset lifecycle only through the site-esg-asset definer doors (owner pmis_definer)
+REVOKE ALL ON initiation_ai_drafts FROM sham_app, pmis_app;  -- 12222: initiation AI drafts only through the initiation_draft_* definer doors (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON report_source_stats, report_certifications, report_certification_log, report_lineage_snapshots FROM sham_app, pmis_app;  -- 10321: source index governance only through the report_* definer doors; SELECT stays (RLS)
 REVOKE ALL ON report_definition_versions, report_definition_version_log, report_source_quality_history FROM sham_app, pmis_app;  -- 11711: report governance door tables only through the report_version_* / report_quality_* definer doors

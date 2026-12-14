@@ -60,6 +60,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   // decision 6 (2026-11-29): the Library menu also lists Document templates (shown while the Templates tab is, see useLibraryTemplatesAllowed) and the Photo gallery
   { key: 'library.templates', to: '/library/templates', icon: 'template', group: 'library' },
   { key: 'library.media', to: '/library/media', icon: 'camera', group: 'library' },
+  // 2732 (N-135): the Knowledge Base, SOP wiki; shown only while the module is on (Settings > Screens > Knowledge Base)
+  { key: 'knowledge_base', to: '/knowledge-base', icon: 'handbook', group: 'library' },
   { key: 'library.wiki', to: '/wiki', icon: 'document', group: 'library' },
   { key: 'library.docs', to: '/docs', icon: 'document', group: 'library' },
   { key: 'admin.users', to: '/admin/users', icon: 'people', group: 'admin' },
@@ -68,6 +70,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'admin.delegation', to: '/admin/delegation', icon: 'delegation', group: 'admin' },
   // 0666: resource capacity planning (crews and skills against the planned tasks)
   { key: 'capacity', to: '/capacity', icon: 'capacity', group: 'work' },
+  // 9669 (PMO-04): dated resource allocation by hours or percentages, request-and-commit, conflicts and simulation
+  { key: 'pmo_allocation', to: '/pmo/allocation', icon: 'capacity', group: 'work' },
   { key: 'absence', to: '/absence', icon: 'absence', group: 'work' },
   // 0411: Work > Field mode (the narrow offline screen of the site teams; the entry shows only while the setting is on)
   { key: 'timesheet', to: '/my-work/timesheet', icon: 'dailyPlan', group: 'work' },

@@ -117,6 +117,40 @@ describe('GET and PUT /settings/ai', () => {
   });
 });
 
+describe('the union save (governance/eval/memory/semantic/report in one AiService)', () => {
+  it('an older client that omits memory, embeddings_model and the newer switches wipes none of them', async () => {
+    const memory = {
+      session_ttl_hours: 24, max_turns: 7, max_sessions: 20, context_turns: 10, context_chars: 6000,
+      emergency_stop: false, context_max_selection: 100, clarification_enabled: true, proposals_enabled: true,
+    };
+    const full = {
+      ...CFG,
+      providers: { local: { ...PROV, embeddings_model: 'embed-model' }, external: CFG.providers.external },
+      features: { ...CFG.features, ask: true, ask_memory: true, semantic_index: true, report_summary: true },
+      memory, reason: REASON,
+    };
+    const saved = await put(admin, full, etag(await read(admin)));
+    expect(saved.status).toBe(200);
+    expect(saved.body.memory).toMatchObject({ max_turns: 7 });
+    expect(saved.body.providers.local.embeddings_model).toBe('embed-model');
+    expect(saved.body.features).toMatchObject({ ask: true, ask_memory: true, semantic_index: true, report_summary: true });
+    // The older client: only the six switches it knows, no memory section, no embeddings_model.
+    const older = await put(admin, { ...CFG, per_user_daily: 31, features: { ...CFG.features, ask: true }, reason: REASON }, etag(saved));
+    expect(older.status).toBe(200);
+    expect(older.body.memory).toMatchObject({ max_turns: 7 });
+    expect(older.body.providers.local.embeddings_model).toBe('embed-model');
+    expect(older.body.features).toMatchObject({ ask_memory: true, semantic_index: true, report_summary: true });
+    // Restore the plain CFG shape for the suites below: every union switch off, memory and model explicit.
+    const restored = await put(admin, {
+      ...CFG,
+      providers: { local: { ...PROV, embeddings_model: '' }, external: CFG.providers.external },
+      features: { ...CFG.features, ask: false, ask_memory: false, semantic_index: false, report_summary: false },
+      memory: { ...memory, max_turns: 50 }, reason: REASON,
+    }, etag(older));
+    expect(restored.status).toBe(200);
+  });
+});
+
 describe('the call doors', () => {
   it('a call needs the mode, the feature switch, the ai view right and the provider lock; the daily cap holds; text stays out while keep_text is off', async () => {
     // One direct call as a user runs in its own transaction: beginAs signs the context for that transaction only,
