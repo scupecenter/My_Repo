@@ -92,8 +92,8 @@ describe('report custom rules (11720)', () => {
     expect(dataChangeNeedsMakerChecker(input, cfg, 'u1', 'u2')).toBe(false);
   });
   it('migration and mirror are byte-identical and carry the six actions', () => {
-    const a = readFileSync('prisma/migrations/11720_report_custom/migration.sql', 'utf8');
-    const b = readFileSync('../../db/sql/11720_report_custom.sql', 'utf8');
+    const a = readFileSync('prisma/migrations/11723_report_custom/migration.sql', 'utf8');
+    const b = readFileSync('../../db/sql/11723_report_custom.sql', 'utf8');
     expect(a).toBe(b);
     for (const v of ['draft', 'edit_definition', 'publish', 'propose_data', 'approve_data']) expect(a).toContain(`'${v}'`);
     expect(a).toContain('FORCE ROW LEVEL SECURITY');

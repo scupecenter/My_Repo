@@ -74,8 +74,8 @@ describe('report conversation rules (11721)', () => {
     expect(max.definition.format.view).toBe('grouped');
   });
   it('migration and mirror are byte-identical with RLS door tables', () => {
-    const a = readFileSync('prisma/migrations/11721_report_conversation/migration.sql', 'utf8');
-    const b = readFileSync('../../db/sql/11721_report_conversation.sql', 'utf8');
+    const a = readFileSync('prisma/migrations/11724_report_conversation/migration.sql', 'utf8');
+    const b = readFileSync('../../db/sql/11724_report_conversation.sql', 'utf8');
     expect(a).toBe(b);
     expect(a).toContain('FORCE ROW LEVEL SECURITY');
     expect(a).toContain('report_conversation_turn');
