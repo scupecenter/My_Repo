@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
-import { AiQal22Service } from './governance52.service';
+import { AiQal22Service } from './qal22.service';
 
 /** Persisted AI governance-52 surface: settings, records, operations and trigger tick. */
 @Controller()
