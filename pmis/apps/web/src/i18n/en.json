@@ -16136,7 +16136,7 @@
     "ask_confirm_first": "Ask this…",
     "ask_confirm": "Confirm: ask",
     "raw_zero_note": "Dictation audio is not stored (raw retention 0 by default). Nothing runs without your confirmation.",
-    "provider_unavailable": "Dictation is unavailable: the configured provider has no engine in this installation, so nothing is recognised, stored or sent anywhere. Choose the browser provider to dictate in the browser.",
+    "provider_unavailable": "Dictation is unavailable: the configured provider has no engine in this installation, so nothing is recognised, stored or sent anywhere. Choosing the browser provider instead means the browser's speech recogniser may send audio to the browser vendor's service for recognition.",
     "raw_kept_note": "Raw dictation audio is never stored by this panel. The {{n}}-day raw retention applies only to a configured local/external engine; none is configured, so nothing is kept or sent. Nothing runs without your confirmation."
   },
   "vns": {
@@ -16170,6 +16170,6 @@
     "provider_external": "External",
     "raw_days": "Raw dictation audio retention (days)",
     "raw_note": "0 (default): dictation audio is never kept. The panel never stores raw dictation audio at any value; a value above 0 applies only to a configured local/external engine (none is configured). Voice notes you save on purpose follow the retention above.",
-    "provider_note": "Browser recognises in the browser. Local/external need a configured engine: none is configured in this installation, so dictation stays unavailable and audio is never sent out or rerouted to the browser."
+    "provider_note": "Dictation is off by default. If an administrator enables it and chooses the browser provider, the browser's speech recogniser may send audio to the browser vendor's service for recognition. Local/external need a configured engine: none is configured in this installation, so with those providers dictation stays unavailable and audio is not rerouted to the browser recogniser."
   }
 }

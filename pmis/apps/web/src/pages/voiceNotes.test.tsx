@@ -17,6 +17,11 @@ const setAskOn = async () => {
   const cur = await api.get<{ version: number }>('/settings/ask-features');
   await api.put('/settings/ask-features', { version: cur.version, body: { reason: 'Voice assistant test', enabled: true } });
 };
+const setConnectAskOn = async () => {
+  await api.post('/__mock/step-up');
+  const cur = await api.get<{ version: number }>('/settings/connect-ask');
+  await api.put('/settings/connect-ask', { version: cur.version, body: { reason: 'Voice assistant test', value: { enabled: true } } });
+};
 
 describe('voice notes', () => {
   it('shows nothing while the switch is off', async () => {
@@ -81,6 +86,26 @@ describe('voice notes', () => {
     await user.click(await screen.findByTestId('voice-ask-confirm'));
     expect(await screen.findByTestId('ask-panel')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('ask-panel')).toHaveTextContent('How many sites are late?'));
+  }, 30_000);
+
+  it('switching to conversations and back does not re-send the seeded question', async () => {
+    await signIn('pm');
+    await setAskOn();
+    await setConnectAskOn();
+    await setVoice({ enabled: true, commands_enabled: true, dictation_enabled: false });
+    renderApp(<><AskButton /><VoiceNotes targetType="site" targetId={SITE} /></>, { route: '/' });
+    const user = userEvent.setup();
+    await user.type(await screen.findByTestId('voice-dictation-text'), 'How many sites are late?');
+    await user.click(screen.getByTestId('voice-ask'));
+    await user.click(await screen.findByTestId('voice-ask-confirm'));
+    expect(await screen.findByTestId('ask-turn-q-0')).toHaveTextContent('How many sites are late?');
+    await user.click(await screen.findByTestId('ask-tab-conversations'));
+    expect(await screen.findByTestId('ask-connect-conversations')).toBeInTheDocument();
+    await user.click(screen.getByTestId('ask-tab-experience'));
+    expect(await screen.findByTestId('ask-input')).toHaveValue('');
+    await new Promise((r) => setTimeout(r, 300)); // a re-mounted seed would re-send and re-render the turn here
+    expect(screen.queryByTestId('ask-turn-q-0')).toBeNull();
+    expect(screen.getByTestId('ask-panel')).not.toHaveTextContent('How many sites are late?');
   }, 30_000);
 
   it('provider local/external fails closed: no browser recogniser, nothing sent, raw note honoured', async () => {

@@ -165,9 +165,10 @@ function Note({ n, canEdit, transcriptOn }: { n: VoiceNote; canEdit: boolean; tr
 /** AI-14 voice assistant over the same Ask door: push-to-talk dictation (Arabic/English, editable before anything
  *  happens, raw audio never stored by this panel), a confirmed Ask command, and read-aloud with stop. No action
  *  runs without the explicit confirm button; while the emergency stop is on the server reports all three off.
- *  The provider setting is honoured fail-closed: only 'browser' recognises (in the browser, by the admin's
- *  explicit choice); 'local'/'external' have no engine configured in this installation, so dictation is
- *  unavailable and nothing is ever sent out or silently rerouted to the browser recogniser. Raw dictation
+ *  The provider setting is honoured fail-closed: dictation is off by default, and only 'browser'
+ *  recognises, by the admin's explicit choice; the browser's speech recogniser may send audio to the
+ *  browser vendor's service for recognition. 'local'/'external' have no engine configured in this
+ *  installation, so dictation is unavailable and audio is never silently rerouted to the browser recogniser. Raw dictation
  *  audio is never stored by this panel whatever raw_retention_days says: that retention can only apply to
  *  a configured local/external engine, and none is configured. */
 function VoiceAssistant({ d, targetType, targetId }: { d: VoiceNotesData; targetType: VoiceTarget; targetId: string }) {
