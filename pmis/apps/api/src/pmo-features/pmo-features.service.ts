@@ -16,6 +16,11 @@ import {
   assessPlcChangeFeasibility,
   plcChangeSettingsFromStored,
 } from "./plc-change-feasibility-rules";
+import {
+  assessInit07ChangeLinks,
+  init07LinkSettingsFromStored,
+  type Init07Role,
+} from "./init07-governance-links.rules";
 import { assessInitiationContext } from "./initiation-stakeholder-configuration-rules";
 import {
   aiAssistLinkSchema,
@@ -194,7 +199,7 @@ export class PmoFeaturesService {
     const doc = await this.settings(auth);
     const stored = (doc.change_control ?? {}) as Record<string, unknown>;
     try {
-      return assessPlcChangeFeasibility(plcChangeSettingsFromStored(stored), {
+      const assessed = assessPlcChangeFeasibility(plcChangeSettingsFromStored(stored), {
         change: {
           id: b.change.id, projectId: b.change.project_id, title: b.change.title,
           reason: b.change.reason, requestedBy: b.change.requested_by,
@@ -214,6 +219,43 @@ export class PmoFeaturesService {
             }
           : null,
       });
+      // INIT-07: optional stakeholder/governance links for the same
+      // change, gated by the same stored settings (enabled/kill
+      // switch) plus stored init07 tolerances. Compute only; AI may
+      // have drafted the proposal, it never decides.
+      const plcSettings = plcChangeSettingsFromStored(stored);
+      const init07Links = b.init07_links
+        ? assessInit07ChangeLinks(
+            init07LinkSettingsFromStored({
+              ...stored,
+              enabled: plcSettings.plc_change_enabled,
+              kill_switch: plcSettings.plc_kill_switch,
+            }),
+            {
+              projectId: b.change.project_id,
+              changeRequestId: b.change.id,
+              requestedBy: b.change.requested_by,
+              proposedByAi: b.init07_links.proposed_by_ai,
+              affected: b.init07_links.affected.map((a) => ({
+                kind: a.kind, id: a.id, ownerId: a.owner_id,
+              })),
+              stakeholderUserIds: b.init07_links.stakeholder_user_ids,
+              assignments: b.init07_links.assignments.map((a) => ({
+                userId: a.user_id, role: a.role as Init07Role,
+                projectId: a.project_id, stageCode: a.stage_code ?? null,
+                workPackageId: a.work_package_id ?? null,
+                isPrimary: a.is_primary, deputyUserId: a.deputy_user_id ?? null,
+              })),
+              scheduleShiftDays: b.init07_links.schedule_shift_days,
+              costShiftPct: b.init07_links.cost_shift_pct,
+              touchesFrozenBaseline: b.init07_links.touches_frozen_baseline,
+              affectsAcceptance: b.init07_links.affects_acceptance,
+              affectsQuality: b.init07_links.affects_quality,
+              affectsBenefits: b.init07_links.affects_benefits,
+            },
+          )
+        : null;
+      return { ...assessed, init07_links: init07Links };
     } catch (e) {
       throw problems.validation([
         { path: "/plc-change", code: "invalid", message: e instanceof Error ? e.message : String(e) },
@@ -1292,3 +1334,4 @@ export class PmoFeaturesService {
   }
 
 }
+

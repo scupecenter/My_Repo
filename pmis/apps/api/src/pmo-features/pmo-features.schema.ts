@@ -585,6 +585,35 @@ export const plcChangeAssessSchema = z
       })
       .strict()
       .nullable(),
+    // INIT-07 links for an INIT-03 plan change (compute-only, see
+    // init07-governance-links.rules.ts). Optional and additive.
+    init07_links: z
+      .object({
+        proposed_by_ai: z.boolean().optional(),
+        affected: z.array(z.object({
+          kind: z.enum(["scope", "wbs", "task", "milestone", "sequence", "workflow", "baseline"]),
+          id: z.string().trim().min(1).max(200),
+          owner_id: z.string().trim().min(1).max(100),
+        }).strict()).min(1).max(500),
+        stakeholder_user_ids: z.array(z.string().trim().min(1).max(100)).max(500),
+        assignments: z.array(z.object({
+          user_id: z.string().trim().min(1).max(100),
+          role: z.string().trim().min(1).max(40),
+          project_id: z.string().trim().min(1).max(100),
+          stage_code: z.string().trim().min(1).max(80).nullable().optional(),
+          work_package_id: z.string().trim().min(1).max(100).nullable().optional(),
+          is_primary: z.boolean().optional(),
+          deputy_user_id: z.string().trim().min(1).max(100).nullable().optional(),
+        }).strict()).max(200),
+        schedule_shift_days: z.number().min(-3650).max(3650),
+        cost_shift_pct: z.number().min(-1000).max(1000),
+        touches_frozen_baseline: z.boolean(),
+        affects_acceptance: z.boolean(),
+        affects_quality: z.boolean(),
+        affects_benefits: z.boolean(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -632,3 +661,4 @@ export const initiationContextAssessSchema = z
     }).strict().nullable(),
   })
   .strict();
+
