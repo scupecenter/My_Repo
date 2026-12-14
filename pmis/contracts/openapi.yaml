@@ -61636,38 +61636,6 @@ components:
         answer: { type: string }
         sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
         created_at: { type: string, format: date-time }
-    AiRecordAggregate:
-      type: object
-      required: [kind, total, max_records]
-      description: 'The caller-visible count of one record kind (0.15.9587) and the record cap in force.'
-      properties:
-        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
-        total: { type: integer }
-        max_records: { type: integer }
-    AiRecordList:
-      type: object
-      required: [kind, items, total, next_cursor, max_records]
-      description: 'One page of the AI record list (0.15.9587): ids and display labels, the caller-visible total, the next offset cursor (null at the end) and the record cap in force.'
-      properties:
-        kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }
-        items: { type: array, items: { $ref: '#/components/schemas/AiRecordListItem' } }
-        total: { type: integer }
-        next_cursor: { type: [integer, 'null'] }
-        max_records: { type: integer }
-    AiRecordListItem:
-      type: object
-      required: [id, display]
-      properties:
-        id: { type: string, format: uuid }
-        display: { type: string }
-    AiRecordOpenResult:
-      type: object
-      required: [records, max_records]
-      description: 'The records one open call could read (0.15.9587): hidden or missing ids are omitted, never revealed; the cap in force comes along.'
-      properties:
-        records: { type: array, items: { $ref: '#/components/schemas/AiRecordView' } }
-        max_records: { type: integer }
-
     AiSemanticSources:
       type: object
       required: [documents, messages, mail, calendar, dashboards]

@@ -49133,29 +49133,6 @@ export interface components {
             remaining: number;
             lines: components["schemas"]["PmoScenarioLine"][];
         };
-        AiRecordListItem: {
-            /** Format: uuid */
-            id: string;
-            display: string;
-        };
-        AiRecordList: {
-            /** @enum {string} */
-            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-            items: components["schemas"]["AiRecordListItem"][];
-            total: number;
-            next_cursor: number | null;
-            max_records: number;
-        };
-        AiRecordOpenResult: {
-            records: components["schemas"]["AiRecordView"][];
-            max_records: number;
-        };
-        AiRecordAggregate: {
-            /** @enum {string} */
-            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-            total: number;
-            max_records: number;
-        };
         AiAskTurn: {
             seq: number;
             question: string;

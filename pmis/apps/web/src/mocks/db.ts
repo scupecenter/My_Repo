@@ -125,6 +125,8 @@ const fresh = () => ({
   /** 0.15.1661: the AI connection and its per-use audit (filled lazily by aiConfig()/aiCalls(); older saved mock states have none). */
   aiConfig: null as ReturnType<typeof initAi> | null,
   aiCalls: null as AiCallRec[] | null,
+  aiSemantic: null as AiSemanticRec | null,
+  aiSemanticState: null as Record<string, AiSemanticSourceStateRec> | null,
   aiAskSessions: null as AiAskSessionRec[] | null,
   /** 0.12.6 (D156): phone change requests (the phone is a sign-in identifier, changed only on an admin's approval). */
   phoneChanges: [] as { id: string; account: string; old_phone: string | null; new_phone: string | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; requested_at: string; decided_at: string | null; decision_reason: string | null; decided_by: string | null }[],

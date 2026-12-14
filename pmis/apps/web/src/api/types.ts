@@ -468,6 +468,7 @@ export interface AiState extends AiConfig {
   can_edit: boolean;
   has_key: { local: boolean; external: boolean };
   usage: { today: number; mine_today: number };
+  semantic?: AiSemanticState | null;
 }
 export interface AiCallRow {
   id: string; feature: string; provider: AiProviderKind; model: string; status: string; error_code: string | null;

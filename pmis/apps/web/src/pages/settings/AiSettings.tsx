@@ -297,7 +297,7 @@ const SEM_SOURCES = ['documents', 'messages', 'mail', 'calendar', 'dashboards'] 
  * reindex_required and the block says the next ticks rebuild the index.
  */
 function AiSemanticSection({ state, enabled }: { state: AiSemanticState | null; enabled: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const setSem = useSetAiSemantic();
   const [draft, setDraft] = useState<AiSemanticSettings | null>(null);
@@ -308,7 +308,7 @@ function AiSemanticSection({ state, enabled }: { state: AiSemanticState | null; 
   const dirty = draft !== null && JSON.stringify(sem) !== JSON.stringify(cur);
   const ok = sem.embedding_dim >= 384 && sem.embedding_dim <= 3072 && sem.chunk_chars >= 500 && sem.chunk_chars <= 4000 && sem.chunk_overlap >= 0 && sem.chunk_overlap <= 400 && sem.chunk_overlap < sem.chunk_chars && sem.max_candidates >= 1 && sem.max_candidates <= 100 && (sem.min_score ?? 0) >= 0 && (sem.min_score ?? 0) <= 1;
   const save = (reason: string) => setSem.mutate({ version: state.version, settings: sem, reason }, {
-    onSuccess: (r) => { toast(t('settings.audited')); setOpen(false); setDraft(null); if (r.reindex_required) toast(t('aiset.sem_reindex'), 'info'); },
+    onSuccess: (r) => { toast(t('settings.audited')); setOpen(false); setDraft(null); if (r.reindex_required) toast(t('aiset.sem_reindex')); },
   });
   return (
     <fieldset className="space-y-2 rounded border border-line p-3" data-testid="aiset-semantic">
@@ -345,7 +345,7 @@ function AiSemanticSection({ state, enabled }: { state: AiSemanticState | null; 
         <tbody>
           {SEM_SOURCES.map((s) => {
             const st = state.sources[{ documents: 'document', messages: 'message', mail: 'mail', calendar: 'calendar', dashboards: 'dashboard' }[s]];
-            return <tr key={s} data-testid={`aiset-sem-st-${s}`}><td>{t(`aiset.sem_src_${s}`)}</td><td dir="ltr">{st?.indexed_count ?? 0}</td><td>{st?.last_run_at ? fmtDateTime(st.last_run_at) : '-'}</td><td>{st?.last_status ?? 'never'}</td></tr>;
+            return <tr key={s} data-testid={`aiset-sem-st-${s}`}><td>{t(`aiset.sem_src_${s}`)}</td><td dir="ltr">{st?.indexed_count ?? 0}</td><td>{st?.last_run_at ? fmtDateTime(st.last_run_at, i18n.language) : '-'}</td><td>{st?.last_status ?? 'never'}</td></tr>;
           })}
         </tbody>
       </table>

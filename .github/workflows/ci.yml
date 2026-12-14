@@ -79,7 +79,7 @@ jobs:
     timeout-minutes: 60
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16 # PostgreSQL 16 + pgvector (migration 9735 semantic index)
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
