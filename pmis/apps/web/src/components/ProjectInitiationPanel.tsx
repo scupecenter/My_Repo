@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- initiation payloads are server-shaped JSON documents edited field by field */
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
