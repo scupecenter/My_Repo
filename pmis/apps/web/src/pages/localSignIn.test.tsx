@@ -234,6 +234,10 @@ describe('reset password', () => {
 describe('hybrid mode list', () => {
   it('passes exactly the agreed method + path patterns through, and nothing without the switch', () => {
     expect(REAL_API_AUTH_USERS.map(([m, p]) => `${m.toUpperCase()} ${p}`)).toEqual([
+      'GET /settings/engines-hub/surface', 'GET /settings/engines-hub/settings', 'PUT /settings/engines-hub/settings',
+      'POST /settings/engines-hub/settings/rollback', 'GET /settings/engines-hub/settings/export', 'GET /settings/engines-hub/records',
+      'POST /settings/engines-hub/records', 'POST /settings/engines-hub/records/:id/transition', 'POST /settings/engines-hub/tick',
+      'POST /settings/engines-hub/run',
       'GET /engines/catalogue', 'POST /engines/graph/validate', 'GET /settings/advanced-ops', 'PUT /settings/advanced-ops', 'POST /approval-quorum/policies',
       'POST /approval-quorum/evaluate', 'POST /approval-quorum/votes', 'POST /vendor-sla/rules', 'POST /vendor-sla/assess', 'POST /vendor-sla/scorecards/generate',
       'GET /vendor-sla/scorecards', 'POST /document-review/compare', 'POST /document-review/stamps', 'GET /document-review/files/:file_id/stamps',
@@ -407,7 +411,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot', 'GET /settings/signin-block', 'PUT /settings/signin-block',
       'GET /settings/signin-block/public', 'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan', 'GET /photo-slots/daily-plan',
       'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid', 'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files',
-      'DELETE /photo-slots/status-update/:id/files/:fid', 'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality', 'GET /settings/data-quality/trends', 'PUT /settings/data-quality/trends', 'GET /reports/data-quality/trend', 'GET /reports/data-quality/trend.csv', 'GET /reports/data-quality/alerts', 'POST /reports/data-quality/snapshots/prune', 'GET /media/settings',
+      'DELETE /photo-slots/status-update/:id/files/:fid', 'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality', 'GET /settings/data-quality/trends', 'PUT /settings/data-quality/trends', 'GET /settings/data-quality/anomaly', 'PUT /settings/data-quality/anomaly', 'GET /reports/data-quality/trend', 'GET /reports/data-quality/trend.csv', 'GET /reports/data-quality/alerts', 'POST /reports/data-quality/snapshots/prune', 'GET /reports/data-quality/anomalies', 'POST /reports/data-quality/anomalies/:id/acknowledge', 'GET /media/settings',
       'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail', 'GET /media/geo/settings', 'PUT /media/geo/settings',
       'GET /media/geo/status', 'POST /media/geo/scan', 'POST /media/exports', 'GET /media/exports/:id', 'GET /media/exports/:id/download', 'GET /media/annotations',
       'GET /media/annotations/:id', 'POST /media/annotations', 'POST /media/annotations/:id/decide', 'POST /media/annotations/:id/resolve',

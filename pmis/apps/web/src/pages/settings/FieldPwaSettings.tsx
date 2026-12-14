@@ -65,6 +65,30 @@ export function FieldPwaSettings() {
           </label>
         ))}
       </section>
+      <section className="card space-y-3 p-4" data-testid="fps-conflict">
+        <div><h2 className="font-bold">{t('fps.conflict_title')}</h2><p className="text-sm text-mute">{t('fps.conflict_note')}</p></div>
+        <SwitchRow label={t('fps.conflict_enabled')} checked={v.conflict_enabled === true} disabled={!can} testid="fps-conflict-enabled" def={FIELD_PWA_SEED.conflict_enabled} onChange={(on) => setF({ ...v, conflict_enabled: on })} />
+        <SwitchRow label={t('fps.conflict_auto_merge')} checked={v.conflict_auto_merge === true} disabled={!can} testid="fps-conflict-auto-merge" def={FIELD_PWA_SEED.conflict_auto_merge} onChange={(on) => setF({ ...v, conflict_auto_merge: on })} />
+        <SwitchRow label={t('fps.conflict_keep_both')} checked={v.conflict_keep_both !== false} disabled={!can} testid="fps-conflict-keep-both" def={FIELD_PWA_SEED.conflict_keep_both} onChange={(on) => setF({ ...v, conflict_keep_both: on })} />
+        <SwitchRow label={t('fps.conflict_notify_owner')} checked={v.conflict_notify_owner !== false} disabled={!can} testid="fps-conflict-notify-owner" def={FIELD_PWA_SEED.conflict_notify_owner} onChange={(on) => setF({ ...v, conflict_notify_owner: on })} />
+        {([['conflict_manual_fields', 'fps-conflict-manual-fields'], ['conflict_attachment_fields', 'fps-conflict-attachment-fields']] as const).map(([key, testid]) => (
+          <label key={key} className="block text-sm">
+            <span className="font-semibold">{t(`fps.${key}`)}</span>
+            <input type="text" className="input mt-1 w-full" disabled={!can} data-testid={testid} value={(v[key] ?? []).join(', ')}
+              onChange={(e) => setF({ ...v, [key]: e.target.value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 200) })} />
+            <FieldErr errs={errs} path={`/sections/field_pwa/${key}`} />
+          </label>
+        ))}
+        {([['conflict_max_retries', 0, 50], ['conflict_backoff_base_seconds', 1, 86400], ['conflict_backoff_cap_seconds', 1, 604800]] as const).map(([key, min, max]) => (
+          <label key={key} className="block text-sm">
+            <span className="font-semibold">{t(`fps.${key}`)}</span>
+            <input type="number" className="input mt-1 w-32" disabled={!can} min={min} max={max} data-testid={`fps-${key}`} value={v[key] ?? FIELD_PWA_SEED[key]}
+              onChange={(e) => setF({ ...v, [key]: Number(e.target.value) })} />
+            <span className="ms-2 text-xs text-mute">{min} – {max}</span>
+            <FieldErr errs={errs} path={`/sections/field_pwa/${key}`} />
+          </label>
+        ))}
+      </section>
       <section className="card space-y-2 p-4" data-testid="fps-registers">
         <div><h2 className="font-bold">{t('fps.registers')}</h2><p className="text-sm text-mute">{t('fps.registers_note')}</p></div>
         {defs.data && defs.data.length === 0 && <p className="text-sm text-mute">{t('fps.registers_none')}</p>}
