@@ -120,7 +120,6 @@ describe('AI write', () => {
     const p = await propose(writer, 'client-rej-0001');
     const r = await writer.api.call('post', `/ai/write/requests/${p.body.id}/reject`, {});
     expect(r.body.status).toBe('rejected');
-    const cur = await admin.api.call('get', '/ai/write');
     await admin.api.call('put', '/settings/ai/write', { ...WRITE, per_user_daily_writes: 1, reason: REASON }, { 'If-Match': '*' });
     expect((await propose(writer, 'client-cap-0001')).status).toBe(409);
   });
