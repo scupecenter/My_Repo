@@ -376,3 +376,77 @@ export const pmoBaselineStatusSchema = z
     can_write: z.boolean(),
   })
   .strict();
+
+/** PLC tolerance settings (PLC-069/070/071, carrier #3914): stored caps only,
+ *  off by default; the assess door never accepts caps from the caller. */
+export const plcToleranceCapSchema = z
+  .object({
+    level: z.enum(["system", "organisation", "portfolio", "project_type", "project", "stage", "wbs_package"]),
+    dimension: z.enum(["time", "cost", "scope", "quality", "benefit", "risk"]),
+    source: z.string().trim().min(1).max(200),
+    absolute: z.number().min(0).nullable().optional(),
+    relative_pct: z.number().min(0).max(1000).nullable().optional(),
+    unit: z.string().trim().min(1).max(40),
+    locked: z.boolean().optional(),
+  })
+  .strict()
+  .refine((c) => c.absolute != null || c.relative_pct != null, {
+    message: "a tolerance cap defines an absolute cap, a relative cap, or both",
+  });
+
+export const plcToleranceSettingsSchema = z
+  .object({
+    enabled: z.boolean(),
+    escalate_to: z.string().trim().min(1).max(200),
+    splitting_window_days: z.number().int().min(1).max(365),
+    caps: z.array(plcToleranceCapSchema).max(100),
+  })
+  .strict();
+
+export const plcToleranceSettingsSaveSchema = z
+  .object({
+    settings: plcToleranceSettingsSchema,
+    reason: z.string().trim().min(3).max(1000),
+    version: z.number().int().optional(),
+  })
+  .strict();
+
+export const plcToleranceAssessSchema = z
+  .object({
+    dimension: z.enum(["time", "cost", "scope", "quality", "benefit", "risk"]),
+    baseline_value: z.number().nullable().optional(),
+    forecast_deviation: z.number(),
+    actual_deviation: z.number(),
+    requests: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().min(1).max(200),
+            project_id: z.string().trim().min(1).max(200),
+            stage_code: z.string().trim().min(1).max(200),
+            wbs_package_id: z.string().trim().min(1).max(200),
+            dimension: z.enum(["time", "cost", "scope", "quality", "benefit", "risk"]),
+            amount: z.number(),
+            requester_id: z.string().trim().min(1).max(200),
+            purpose: z.string().trim().min(1).max(500),
+            requested_at: z.string().trim().min(1).max(60),
+          })
+          .strict(),
+      )
+      .max(200)
+      .optional(),
+    variance: z
+      .object({
+        baseline_version: z.number().int().min(1),
+        planned: z.number(),
+        forecast: z.number(),
+        actual: z.number(),
+        cause: z.string().trim().min(1).max(1000),
+        impact: z.string().trim().min(1).max(1000),
+        correction: z.string().trim().min(1).max(1000),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+  })
+  .strict();

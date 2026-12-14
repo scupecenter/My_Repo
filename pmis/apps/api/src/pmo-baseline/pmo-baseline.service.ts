@@ -37,7 +37,13 @@ import {
   scenarioSchema,
   scenarioStatusSchema,
   taskProgressSchema,
+  plcToleranceAssessSchema,
+  plcToleranceSettingsSaveSchema,
 } from "./pmo-baseline.schema";
+import {
+  assessPlcToleranceFromSettings,
+  type PlcToleranceSettings,
+} from "./plc-finance";
 
 const uuidSchema = z.string().uuid();
 
@@ -357,6 +363,70 @@ export class PmoBaselineService {
     await this.adminRead();
     return this.call(Prisma.sql`SELECT pmo_evm_json() AS j`);
   }
+  // --- PLC tolerance (PLC-069/070/071): stored settings + assess ---
+  async plcToleranceSettings() {
+    await this.adminRead();
+    return this.call(Prisma.sql`SELECT pmo_plc_tolerance_settings_state() AS j`);
+  }
+  async savePlcToleranceSettings(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(plcToleranceSettingsSaveSchema, raw);
+    return this.call(
+      Prisma.sql`SELECT admin_set_pmo_plc_tolerance_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`,
+    );
+  }
+  /** Compute only, from the stored caps: the body carries no caps, no
+   *  escalation target and no window, so none of them can be forged. */
+  async plcToleranceAssess(raw: unknown) {
+    await this.adminRead();
+    const b = parse(plcToleranceAssessSchema, raw);
+    const state = (await this.call(
+      Prisma.sql`SELECT pmo_plc_tolerance_settings_state() AS j`,
+    )) as { settings: PlcToleranceSettings; version: number };
+    if (!state.settings.enabled) {
+      throw problems.notFound("PLC tolerance settings are disabled.");
+    }
+    try {
+      return {
+        ...assessPlcToleranceFromSettings({
+          settings: state.settings,
+          dimension: b.dimension,
+          baselineValue: b.baseline_value ?? null,
+          forecastDeviation: b.forecast_deviation,
+          actualDeviation: b.actual_deviation,
+          requests: (b.requests ?? []).map((r) => ({
+            id: r.id,
+            projectId: r.project_id,
+            stageCode: r.stage_code,
+            wbsPackageId: r.wbs_package_id,
+            dimension: r.dimension,
+            amount: r.amount,
+            requesterId: r.requester_id,
+            purpose: r.purpose,
+            requestedAt: r.requested_at,
+          })),
+          now: new Date().toISOString(),
+          variance: b.variance
+            ? {
+                baselineVersion: b.variance.baseline_version,
+                planned: b.variance.planned,
+                forecast: b.variance.forecast,
+                actual: b.variance.actual,
+                cause: b.variance.cause,
+                impact: b.variance.impact,
+                correction: b.variance.correction,
+              }
+            : null,
+        }),
+        settings_version: state.version,
+      };
+    } catch (e) {
+      throw problems.validation([
+        { path: "/dimension", code: "plc_tolerance", message: (e as Error).message },
+      ]);
+    }
+  }
+
   async saveEvm(kind: string, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(z.object({ record: z.record(z.string(), z.unknown()),

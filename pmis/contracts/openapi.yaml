@@ -812,6 +812,63 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-tolerance/settings:
+    get:
+      tags: [settings]
+      operationId: pmoPlcToleranceSettings
+      summary: PLC tolerance settings (PLC-069/070/071, stored caps, off by default)
+      x-db-path: pmo_plc_tolerance_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: pmoPlcToleranceSettingsSave
+      summary: Save PLC tolerance settings (admin, reason, version, audited; a locked cap is never removed or loosened)
+      x-db-path: admin_set_pmo_plc_tolerance_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/plc-tolerance/assess:
+    post:
+      tags: [settings]
+      operationId: pmoPlcToleranceAssess
+      summary: Assess a commitment against the stored PLC tolerance caps (compute only, writes nothing)
+      description: Narrowest cap wins (PLC-069); a forecast breach escalates before commitment and an actual breach stops increasing it (PLC-070); cumulative anti-splitting inside the stored window and a variance record that opens a decision without rewriting the baseline (PLC-071). Caps, escalation target and window come from the stored settings only, never from the request body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-baseline/evm:
     get:
       tags: [settings]

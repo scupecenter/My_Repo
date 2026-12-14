@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assessPlcCommitment,
+  assessPlcToleranceFromSettings,
   assessPlcEvmAgainstTolerance,
   assertPlcEscalationDecision,
   assertPlcFinanceWriteAllowed,
@@ -252,5 +253,63 @@ describe('plc finance: AI and external guard', () => {
     expect(() => assertPlcFinanceWriteAllowed({ actorKind: 'external_system', action: 'post_entry' })).toThrow(/diff\/draft only/);
     expect(() => assertPlcFinanceWriteAllowed({ actorKind: 'human', action: 'write_external' })).toThrow(/first release/);
     expect(() => assertPlcFinanceWriteAllowed({ actorKind: 'human', action: 'post_entry' })).not.toThrow();
+  });
+});
+
+describe('plc finance: stored-settings assessment wiring (PLC-069/070/071)', () => {
+  const settings = {
+    enabled: true,
+    escalate_to: 'portfolio_owner',
+    splitting_window_days: 30,
+    caps: [
+      { level: 'organisation' as const, dimension: 'cost' as const, source: 'org policy', relative_pct: 10, unit: 'LYD', locked: true },
+      { level: 'stage' as const, dimension: 'cost' as const, source: 'stage plan', absolute: 20000, unit: 'LYD' },
+    ],
+  };
+  it('judges from the stored caps only and writes nothing', () => {
+    const ok = assessPlcToleranceFromSettings({
+      settings, dimension: 'cost', baselineValue: 1000000,
+      forecastDeviation: 15000, actualDeviation: 0, now: '2026-12-14T10:00:00Z',
+    });
+    expect(ok.tolerance.cap).toBe(20000);
+    expect(ok.mayCommit).toBe(true);
+    expect(ok.writes).toBe(false);
+    const forecast = assessPlcToleranceFromSettings({
+      settings, dimension: 'cost', baselineValue: 1000000,
+      forecastDeviation: 25000, actualDeviation: 0, now: '2026-12-14T10:00:00Z',
+    });
+    expect(forecast.assessment.verdict).toBe('forecast_breach_escalate_before_commitment');
+    expect(forecast.mayCommit).toBe(false);
+    const actual = assessPlcToleranceFromSettings({
+      settings, dimension: 'cost', baselineValue: 1000000,
+      forecastDeviation: 0, actualDeviation: 21000, now: '2026-12-14T10:00:00Z',
+      variance: { baselineVersion: 3, planned: 100000, forecast: 121000, actual: 121000, cause: 'price rise', impact: 'stage cost', correction: 'decision' },
+    });
+    expect(actual.assessment.verdict).toBe('actual_breach_stop_increasing_until_decision');
+    expect(actual.variance?.opensDecision).toBe(true);
+    expect(actual.variance?.rewritesBaseline).toBe(false);
+  });
+  it('disabled settings and a dimension with no stored cap refuse, never unlimited', () => {
+    expect(() => assessPlcToleranceFromSettings({
+      settings: { ...settings, enabled: false }, dimension: 'cost', baselineValue: 1000000,
+      forecastDeviation: 0, actualDeviation: 0, now: '2026-12-14T10:00:00Z',
+    })).toThrow(/disabled/);
+    expect(() => assessPlcToleranceFromSettings({
+      settings, dimension: 'time', baselineValue: 100,
+      forecastDeviation: 0, actualDeviation: 0, now: '2026-12-14T10:00:00Z',
+    })).toThrow(/safe default is closed/);
+  });
+  it('cumulative splitting inside the stored window blocks a silent commitment', () => {
+    const req = (id: string, amount: number): PlcToleranceRequest => ({
+      id, projectId: 'p1', stageCode: 'execution', wbsPackageId: 'w1', dimension: 'cost',
+      amount, requesterId: 'u1', purpose: 'works', requestedAt: '2026-12-10T10:00:00Z',
+    });
+    const r = assessPlcToleranceFromSettings({
+      settings, dimension: 'cost', baselineValue: 1000000,
+      forecastDeviation: 12000, actualDeviation: 0,
+      requests: [req('r1', 12000), req('r2', 12000)], now: '2026-12-14T10:00:00Z',
+    });
+    expect(r.splitting.splittingDetected).toBe(true);
+    expect(r.mayCommit).toBe(false);
   });
 });

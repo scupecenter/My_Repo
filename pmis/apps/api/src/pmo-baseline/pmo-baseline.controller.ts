@@ -156,6 +156,17 @@ export class PmoBaselineController {
   @Get("evm")
   evm() { return this.svc.evm(); }
 
+  @Get("plc-tolerance/settings")
+  plcToleranceSettings() { return this.svc.plcToleranceSettings(); }
+
+  @Post("plc-tolerance/settings")
+  @HttpCode(200)
+  savePlcToleranceSettings(@Body() body: unknown) { return this.svc.savePlcToleranceSettings(body); }
+
+  @Post("plc-tolerance/assess")
+  @HttpCode(200)
+  plcToleranceAssess(@Body() body: unknown) { return this.svc.plcToleranceAssess(body); }
+
   @Post("evm/:kind")
   @HttpCode(200)
   saveEvm(@Param("kind") kind: string, @Body() body: unknown) { return this.svc.saveEvm(kind, body); }

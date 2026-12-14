@@ -181,3 +181,31 @@ export const useSavePmoEvmSettings = () =>
   usePmoBaselineMutation<PmoEvmSettingsState, { settings: PmoEvmSettings; reason: string; version?: number }>((body) =>
     api.post("/pmo-baseline/evm/settings", { body }),
   );
+
+/** PLC tolerance settings (PLC-069/070/071): stored caps, off by default.
+ *  The assess door reads the stored caps only; it writes nothing. */
+export interface PlcToleranceCap {
+  level: string; dimension: string; source: string;
+  absolute?: number | null; relative_pct?: number | null; unit: string; locked?: boolean;
+}
+export interface PlcToleranceSettings {
+  enabled: boolean; escalate_to: string; splitting_window_days: number; caps: PlcToleranceCap[];
+}
+export interface PlcToleranceSettingsState { settings: PlcToleranceSettings; version: number; updated_at: string | null }
+export interface PlcToleranceAssessment {
+  dimension: string; mayCommit: boolean; writes: false; settings_version: number;
+  tolerance: { cap: number; unit: string; bindingLevel: string; bindingSource: string; bindingForm: string };
+  assessment: { verdict: string; mayCommit: boolean; escalateTo: string | null };
+  splitting: { splittingDetected: boolean; cumulativeAmount: number; countedRequestIds: string[] };
+  variance: { opensDecision: true; rewritesBaseline: false } | null;
+}
+export const usePlcToleranceSettings = () =>
+  useQuery({ queryKey: [KEY, "plc-tolerance-settings"], queryFn: () => api.get<PlcToleranceSettingsState>("/pmo-baseline/plc-tolerance/settings") });
+export const useSavePlcToleranceSettings = () =>
+  usePmoBaselineMutation<PlcToleranceSettingsState, { settings: PlcToleranceSettings; reason: string; version?: number }>((body) =>
+    api.post("/pmo-baseline/plc-tolerance/settings", { body }),
+  );
+export const useAssessPlcTolerance = () =>
+  usePmoBaselineMutation<PlcToleranceAssessment, { dimension: string; baseline_value: number | null; forecast_deviation: number; actual_deviation: number }>((body) =>
+    api.post("/pmo-baseline/plc-tolerance/assess", { body }),
+  );

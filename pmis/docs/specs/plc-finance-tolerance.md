@@ -1,7 +1,15 @@
 # PLC finance tolerance contract (carrier #3914)
 
-Status: rule slice landed in this carrier; SQL-door enforcement, API
-surface and web/mobile surfaces follow in the same carrier in waves.
+Status: rule slice plus stored-settings wiring landed in this carrier
+(2026-12-14): settings `pmo.plc.tolerance` (off by default, admin save
+with reason, version and audit; a locked cap is never removed or
+loosened, refusal naming its source), `GET/POST
+/pmo-baseline/plc-tolerance/settings`, compute-only `POST
+/pmo-baseline/plc-tolerance/assess` reading the stored caps only (the
+body carries no caps, escalation target or window), and the Settings >
+Baseline card in Arabic and English. Migration 9923 is extended in
+place, mirror byte-identical, no new migration number. Mobile surface
+and the decision record door follow in the same carrier in waves.
 No new PR, no closure, no force, no migration in this slice — the
 11720 numbering collision between #3916 and #4015 is untouched here
 and stays with those carriers' owners. No completion claim: the 140

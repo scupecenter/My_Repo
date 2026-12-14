@@ -563,3 +563,117 @@ export function assertPlcFinanceWriteAllowed(input: {
     fail('AI/Ask and external systems propose a diff/draft only; a human commits, approves and posts');
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Stored settings wiring (PLC-069/070/071 surface in this carrier)    */
+/* ------------------------------------------------------------------ */
+
+/** One cap as stored in the pmo.plc.tolerance settings (snake_case). */
+export interface PlcStoredToleranceCap {
+  level: PlcToleranceLevel;
+  dimension: PlcToleranceDimension;
+  source: string;
+  absolute?: number | null;
+  relative_pct?: number | null;
+  unit: string;
+  locked?: boolean;
+}
+
+export interface PlcToleranceSettings {
+  enabled: boolean;
+  escalate_to: string;
+  splitting_window_days: number;
+  caps: PlcStoredToleranceCap[];
+}
+
+export const PLC_TOLERANCE_SETTINGS_DEFAULT: PlcToleranceSettings = {
+  enabled: false,
+  escalate_to: 'portfolio_owner',
+  splitting_window_days: 30,
+  caps: [],
+};
+
+/** Stored caps only: a caller never supplies caps in the request body. */
+export function plcStoredCaps(settings: PlcToleranceSettings): PlcToleranceCap[] {
+  return (settings.caps ?? []).map((c) => ({
+    level: c.level,
+    dimension: c.dimension,
+    source: c.source,
+    absolute: c.absolute ?? null,
+    relativePct: c.relative_pct ?? null,
+    unit: c.unit,
+    locked: c.locked === true,
+  }));
+}
+
+export interface PlcToleranceAssessmentResult {
+  dimension: PlcToleranceDimension;
+  tolerance: PlcResolvedTolerance;
+  assessment: PlcCommitmentAssessment;
+  splitting: PlcSplittingFinding;
+  variance: PlcBaselineVariance | null;
+  /** Splitting or a breach both block a silent commitment. */
+  mayCommit: boolean;
+  /** Compute only: the decision itself is recorded by its own door. */
+  writes: false;
+}
+
+/**
+ * Judge one commitment from the stored settings: narrowest cap
+ * (PLC-069), forecast escalates / actual stops (PLC-070), cumulative
+ * anti-splitting inside the stored window and a variance record that
+ * opens a decision without rewriting the baseline (PLC-071). Disabled
+ * settings or a dimension with no stored cap refuse: the safe default
+ * is closed, never unlimited.
+ */
+export function assessPlcToleranceFromSettings(input: {
+  settings: PlcToleranceSettings;
+  dimension: PlcToleranceDimension;
+  baselineValue: number | null;
+  forecastDeviation: number;
+  actualDeviation: number;
+  requests?: PlcToleranceRequest[];
+  now: string;
+  variance?: {
+    baselineVersion: number;
+    planned: number;
+    forecast: number;
+    actual: number;
+    cause: string;
+    impact: string;
+    correction: string;
+  } | null;
+}): PlcToleranceAssessmentResult {
+  if (!input.settings.enabled) {
+    fail('plc tolerance settings are disabled; enable them in Settings before assessing a commitment');
+  }
+  const tolerance = resolvePlcTolerance(
+    input.dimension,
+    plcStoredCaps(input.settings),
+    input.baselineValue,
+  );
+  const assessment = assessPlcCommitment({
+    tolerance,
+    forecastDeviation: input.forecastDeviation,
+    actualDeviation: input.actualDeviation,
+    escalateTo: input.settings.escalate_to,
+  });
+  const splitting = detectPlcRequestSplitting({
+    tolerance,
+    requests: input.requests ?? [],
+    windowDays: input.settings.splitting_window_days,
+    now: input.now,
+  });
+  const variance = input.variance
+    ? recordPlcBaselineVariance({ ...input.variance, dimension: input.dimension })
+    : null;
+  return {
+    dimension: input.dimension,
+    tolerance,
+    assessment,
+    splitting,
+    variance,
+    mayCommit: assessment.mayCommit && !splitting.splittingDetected,
+    writes: false,
+  };
+}

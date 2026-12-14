@@ -18,6 +18,9 @@ import {
   usePmoEvmAvailability,
   usePmoEvmSettings,
   useSavePmoEvmSettings,
+  usePlcToleranceSettings,
+  useSavePlcToleranceSettings,
+  useAssessPlcTolerance,
   usePmoEvmStatus,
   usePmoFinancialPeriods,
   usePmoScenarios,
@@ -123,6 +126,102 @@ function EvmSettingsCard() {
       </label>
       <button type="submit" className="btn" data-testid="pmo-evm-save">{t("pmoBaseline.evm_save")}</button>
     </form>
+  );
+}
+
+
+function PlcToleranceCard() {
+  const { t } = useTranslation();
+  const q = usePlcToleranceSettings();
+  const save = useSavePlcToleranceSettings();
+  const assess = useAssessPlcTolerance();
+  const [capsError, setCapsError] = useState("");
+  if (!q.data) return null;
+  const st = q.data.settings;
+  const dimensions = ["time", "cost", "scope", "quality", "benefit", "risk"] as const;
+  return (
+    <div className="space-y-3 rounded-md border border-line p-3" data-testid="plc-tolerance">
+      <h3 className="font-semibold">{t("pmoBaseline.plc_tolerance_title")}</h3>
+      <p className="text-sm text-mute">{t("pmoBaseline.plc_tolerance_note")}</p>
+      <form
+        className="space-y-3"
+        data-testid="plc-tolerance-settings"
+        onSubmit={(e) => {
+          const { values, form } = formValues(e);
+          let caps: unknown;
+          try { caps = JSON.parse(values.caps || "[]"); } catch { setCapsError(t("pmoBaseline.plc_tolerance_caps_invalid")); return; }
+          if (!Array.isArray(caps)) { setCapsError(t("pmoBaseline.plc_tolerance_caps_invalid")); return; }
+          setCapsError("");
+          save.mutate({
+            settings: {
+              enabled: "enabled" in values,
+              escalate_to: values.escalate_to || "portfolio_owner",
+              splitting_window_days: Number(values.splitting_window_days || 30),
+              caps,
+            },
+            reason: values.reason,
+            version: q.data.version,
+          }, { onSuccess: () => form.reset() });
+        }}
+      >
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="enabled" defaultChecked={st.enabled} data-testid="plc-tolerance-enabled" />
+          {t("pmoBaseline.plc_tolerance_enabled")}
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className={labelCls}>{t("pmoBaseline.plc_tolerance_escalate_to")}
+            <input name="escalate_to" defaultValue={st.escalate_to} maxLength={200} className={inputCls} data-testid="plc-tolerance-escalate-to" />
+          </label>
+          <label className={labelCls}>{t("pmoBaseline.plc_tolerance_window")}
+            <input type="number" name="splitting_window_days" defaultValue={st.splitting_window_days} min={1} max={365} className={inputCls} data-testid="plc-tolerance-window" />
+          </label>
+        </div>
+        <label className={labelCls}>{t("pmoBaseline.plc_tolerance_caps")}
+          <textarea name="caps" defaultValue={JSON.stringify(st.caps, null, 1)} rows={6} className={inputCls} dir="ltr" data-testid="plc-tolerance-caps" />
+        </label>
+        {capsError && <p className="text-sm text-warnText" data-testid="plc-tolerance-caps-error">{capsError}</p>}
+        <label className={labelCls}>{t("pmoBaseline.reason")}
+          <input name="reason" required minLength={3} maxLength={500} className={inputCls} placeholder={t("pmoBaseline.reason_ph")} />
+        </label>
+        <button type="submit" className="btn" data-testid="plc-tolerance-save">{t("pmoBaseline.evm_save")}</button>
+      </form>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        data-testid="plc-tolerance-assess"
+        onSubmit={(e) => {
+          const { values } = formValues(e);
+          assess.mutate({
+            dimension: values.dimension || "cost",
+            baseline_value: values.baseline_value === "" ? null : Number(values.baseline_value),
+            forecast_deviation: Number(values.forecast_deviation || 0),
+            actual_deviation: Number(values.actual_deviation || 0),
+          });
+        }}
+      >
+        <label className={labelCls}>{t("pmoBaseline.plc_tolerance_dimension")}
+          <select name="dimension" className={inputCls} data-testid="plc-tolerance-dimension">
+            {dimensions.map((d) => <option key={d} value={d}>{t(`pmoBaseline.plc_dimension_${d}`)}</option>)}
+          </select>
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_tolerance_baseline")}
+          <input type="number" name="baseline_value" step="any" className={inputCls} data-testid="plc-tolerance-baseline" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_tolerance_forecast")}
+          <input type="number" name="forecast_deviation" step="any" required className={inputCls} data-testid="plc-tolerance-forecast" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_tolerance_actual")}
+          <input type="number" name="actual_deviation" step="any" required className={inputCls} data-testid="plc-tolerance-actual" />
+        </label>
+        <button type="submit" className="btn self-end" data-testid="plc-tolerance-assess-btn">{t("pmoBaseline.plc_tolerance_assess")}</button>
+      </form>
+      {assess.data && (
+        <p className="text-sm" data-testid="plc-tolerance-result">
+          {t("pmoBaseline.plc_tolerance_verdict")}: {assess.data.assessment.verdict} ·{" "}
+          {t("pmoBaseline.plc_tolerance_cap")}: {assess.data.tolerance.cap} {assess.data.tolerance.unit} ({assess.data.tolerance.bindingSource}) ·{" "}
+          {t("pmoBaseline.plc_tolerance_may_commit")}: {String(assess.data.mayCommit)}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -575,6 +674,7 @@ export function PmoBaselineSettings() {
       </div>
 
       <EvmSettingsCard />
+      <PlcToleranceCard />
 
       <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-rollup">
         <h3 className="font-semibold">{t("pmoBaseline.rollup_title")}</h3>

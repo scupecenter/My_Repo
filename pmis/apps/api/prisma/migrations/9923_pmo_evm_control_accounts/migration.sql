@@ -280,3 +280,90 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_evm_control_accounts_applied', 'workflow', NULL, jsonb_build_object('migration', 9923, 'note', 'EVM control accounts and variance analysis with EAC/ETC/VAC/TCPI, off by default.'),
         'Global-comparison gaps (migration 9923): EVM control accounts and variance analysis with EAC/ETC/VAC/TCPI, off by default.');
 
+-- PLC tolerance settings (PLC-069/070/071, 2026-12-14): stored caps in the
+-- settings table, off by default, changed only through
+-- admin_set_pmo_plc_tolerance_settings (admin, reason, version, audited).
+-- A locked cap already stored can never be removed or loosened by a later
+-- save; the refusal names its source. No new table, no new migration
+-- number: 9923 is extended in place and its mirror stays byte-identical.
+INSERT INTO public.settings (key, value, description, updated_at)
+VALUES ('pmo.plc.tolerance', '{"enabled": false, "escalate_to": "portfolio_owner", "splitting_window_days": 30, "caps": []}'::jsonb, 'PLC tolerance limits per dimension and level (PLC-069/070/071). Off by default; changed only through admin_set_pmo_plc_tolerance_settings.', now())
+ON CONFLICT (key) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION public.pmo_plc_tolerance_settings() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb; d jsonb := '{"enabled": false, "escalate_to": "portfolio_owner", "splitting_window_days": 30, "caps": []}'::jsonb;
+BEGIN
+  SELECT s.value INTO v FROM public.settings s WHERE s.key = 'pmo.plc.tolerance';
+  IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
+  RETURN d || v;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_plc_tolerance_settings_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN jsonb_build_object('settings', public.pmo_plc_tolerance_settings(),
+    'version', public.settings_etag('pmo.plc.tolerance'),
+    'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'pmo.plc.tolerance'));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.admin_set_pmo_plc_tolerance_settings(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; nxt jsonb; cap jsonb; locked_cap jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled','escalate_to','splitting_window_days','caps'))
+     OR jsonb_typeof(p_body -> 'enabled') <> 'boolean'
+     OR coalesce(btrim(p_body ->> 'escalate_to'), '') = ''
+     OR jsonb_typeof(p_body -> 'splitting_window_days') <> 'number'
+     OR (p_body ->> 'splitting_window_days')::numeric NOT BETWEEN 1 AND 365
+     OR jsonb_typeof(p_body -> 'caps') <> 'array'
+     OR jsonb_array_length(p_body -> 'caps') > 100 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/settings', 'invalid', 'PLC tolerance settings carry enabled, escalate_to, splitting_window_days (1-365) and at most 100 caps.')));
+  END IF;
+  FOR cap IN SELECT value FROM jsonb_array_elements(p_body -> 'caps') LOOP
+    IF jsonb_typeof(cap) <> 'object'
+       OR EXISTS (SELECT 1 FROM jsonb_object_keys(cap) x WHERE x NOT IN ('level','dimension','source','absolute','relative_pct','unit','locked'))
+       OR cap ->> 'level' NOT IN ('system','organisation','portfolio','project_type','project','stage','wbs_package')
+       OR cap ->> 'dimension' NOT IN ('time','cost','scope','quality','benefit','risk')
+       OR coalesce(btrim(cap ->> 'source'), '') = ''
+       OR coalesce(btrim(cap ->> 'unit'), '') = ''
+       OR (cap -> 'absolute' IS NULL AND cap -> 'relative_pct' IS NULL)
+       OR (cap -> 'absolute' IS NOT NULL AND cap -> 'absolute' <> 'null'::jsonb AND (jsonb_typeof(cap -> 'absolute') <> 'number' OR (cap ->> 'absolute')::numeric < 0))
+       OR (cap -> 'relative_pct' IS NOT NULL AND cap -> 'relative_pct' <> 'null'::jsonb AND (jsonb_typeof(cap -> 'relative_pct') <> 'number' OR (cap ->> 'relative_pct')::numeric NOT BETWEEN 0 AND 1000))
+       OR (cap -> 'locked' IS NOT NULL AND jsonb_typeof(cap -> 'locked') <> 'boolean') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/settings/caps', 'invalid', 'Each cap carries a known level and dimension, a source, a unit and an absolute and/or relative cap.')));
+    END IF;
+  END LOOP;
+  nxt := ('{"enabled": false, "escalate_to": "portfolio_owner", "splitting_window_days": 30, "caps": []}'::jsonb) || p_body;
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('pmo.plc.tolerance', '{"enabled": false, "escalate_to": "portfolio_owner", "splitting_window_days": 30, "caps": []}'::jsonb, 'PLC tolerance limits per dimension and level (PLC-069/070/071). Off by default; changed only through admin_set_pmo_plc_tolerance_settings.', now()) ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'pmo.plc.tolerance' FOR UPDATE;
+  cur := public.pmo_plc_tolerance_settings();
+  IF p_version IS NOT NULL AND p_version <> public.settings_etag('pmo.plc.tolerance') THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  -- A locked cap already stored is never removed or loosened (PLC-069).
+  FOR locked_cap IN SELECT value FROM jsonb_array_elements(coalesce(cur -> 'caps', '[]'::jsonb)) WHERE coalesce((value ->> 'locked')::boolean, false) LOOP
+    IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(nxt -> 'caps') c WHERE c = locked_cap) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/settings/caps', 'invalid',
+          'Locked tolerance cap from ' || (locked_cap ->> 'source') || ' (' || (locked_cap ->> 'level') || '/' || (locked_cap ->> 'dimension') || ') cannot be removed or loosened.')));
+    END IF;
+  END LOOP;
+  IF cur = nxt THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the settings.')); END IF;
+  UPDATE public.settings SET value = nxt, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.plc.tolerance';
+  PERFORM public.log_audit_write('pmo_plc_tolerance_settings_update', 'setting', 'pmo.plc.tolerance', cur, nxt, btrim(p_reason));
+  RETURN public.pmo_plc_tolerance_settings_state();
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.pmo_plc_tolerance_settings_state(), public.admin_set_pmo_plc_tolerance_settings(jsonb,text,integer) TO pmis_app;
+  END IF;
+END $$;
