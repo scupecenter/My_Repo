@@ -47,6 +47,7 @@ function ConfigCard({ c }: { c: VoiceConfig }) {
         <label className="text-sm">{t('vns.provider')}<select className="input mt-1 block w-36" data-testid="vns-provider" value={v.provider} onChange={(e) => setV({ ...v, provider: e.target.value as typeof v.provider })}><option value="browser">{t('vns.provider_browser')}</option><option value="local">{t('vns.provider_local')}</option><option value="external">{t('vns.provider_external')}</option></select></label>
         <label className="text-sm">{t('vns.raw_days')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="vns-raw-days" value={v.rawDays} onChange={(e) => setV({ ...v, rawDays: e.target.value })} /></label>
       </div>
+      <p className="text-xs text-mute">{t('vns.provider_note')}</p>
       <p className="text-xs text-mute">{t('vns.raw_note')}</p>
       <p className="text-xs text-mute">{t('vns.days_note')}</p>
       <button type="button" className="btn btn-accent" data-testid="vns-save" disabled={bad} onClick={() => setOpen(true)}>{t('common.save')}</button>

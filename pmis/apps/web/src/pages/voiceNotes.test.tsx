@@ -1,12 +1,22 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp, signIn } from '@/test/utils';
 import { App } from '@/App';
 import { api } from '@/api/client';
 import { VoiceNotes } from '@/components/VoiceNotes';
+import { AskButton } from '@/components/AskPanel';
 
 const SITE = '00000000-0000-4000-8000-0000000000a9';
+
+const setVoice = async (body: Record<string, unknown>) => {
+  const cur = await api.get<{ version: number }>('/voice-notes/config');
+  await api.put('/voice-notes/config', { version: cur.version, body: { reason: 'Voice assistant test', ...body } });
+};
+const setAskOn = async () => {
+  const cur = await api.get<{ version: number }>('/settings/ask-features');
+  await api.put('/settings/ask-features', { version: cur.version, body: { reason: 'Voice assistant test', enabled: true } });
+};
 
 describe('voice notes', () => {
   it('shows nothing while the switch is off', async () => {
@@ -59,4 +69,42 @@ describe('voice notes', () => {
     await user.click(screen.getByTestId(`voice-withdraw-dialog-${note.id}-submit`).closest('button') ?? screen.getByTestId(`voice-withdraw-dialog-${note.id}-submit`));
     await waitFor(() => expect(screen.queryByTestId(`voice-note-${note.id}`)).toBeNull());
   });
+
+  it('a confirmed voice command opens Ask seeded with the question (ask:open)', async () => {
+    await signIn('pm');
+    await setAskOn();
+    await setVoice({ enabled: true, commands_enabled: true, dictation_enabled: false });
+    renderApp(<><AskButton /><VoiceNotes targetType="site" targetId={SITE} /></>, { route: '/' });
+    const user = userEvent.setup();
+    await user.type(await screen.findByTestId('voice-dictation-text'), 'How many sites are late?');
+    await user.click(screen.getByTestId('voice-ask'));
+    await user.click(await screen.findByTestId('voice-ask-confirm'));
+    expect(await screen.findByTestId('ask-panel')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('ask-panel')).toHaveTextContent('How many sites are late?'));
+  }, 30_000);
+
+  it('provider local/external fails closed: no browser recogniser, nothing sent, raw note honoured', async () => {
+    await signIn('pm');
+    const ctor = vi.fn();
+    (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition = ctor;
+    try {
+      await setVoice({ enabled: true, dictation_enabled: true, provider: 'external', raw_retention_days: 30 });
+      renderApp(<VoiceNotes targetType="site" targetId={SITE} />, { route: '/' });
+      expect(await screen.findByTestId('voice-provider-unavailable')).toBeInTheDocument();
+      expect(screen.queryByTestId('voice-dictate')).toBeNull();
+      expect(screen.getByTestId('voice-raw-note')).toHaveTextContent(/30/);
+      expect(ctor).not.toHaveBeenCalled();
+    } finally {
+      delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+    }
+  }, 30_000);
+
+  it('provider browser offers dictation and raw retention 0 keeps nothing', async () => {
+    await signIn('pm');
+    await setVoice({ enabled: true, dictation_enabled: true, provider: 'browser', raw_retention_days: 0 });
+    renderApp(<VoiceNotes targetType="site" targetId={SITE} />, { route: '/' });
+    expect(await screen.findByTestId('voice-dictate')).toBeInTheDocument();
+    expect(screen.queryByTestId('voice-provider-unavailable')).toBeNull();
+    expect(screen.getByTestId('voice-raw-note')).toHaveTextContent(/not stored|لا يُحفظ/);
+  }, 30_000);
 });

@@ -38,13 +38,21 @@ export function AskButton() {
   const connect = useConnectAskFeatures();
   const [open, setOpen] = useState(false);
   const [context, setContext] = useState<AskContext | null>(null);
+  const [seed, setSeed] = useState<{ question: string; nonce: number } | null>(null);
+  const seedNonce = useRef(0);
   const [tab, setTab] = useState<'ask' | 'conversations'>('ask');
   const experience = normalizeAskExperience(
     (features.data as { experience?: Parameters<typeof normalizeAskExperience>[0] } | undefined)?.experience,
   );
   useEffect(() => {
     const h = (e: Event) => {
-      setContext((e as CustomEvent<AskContext>).detail ?? null);
+      const detail = (e as CustomEvent<AskContext>).detail ?? {};
+      const { question, ...ctx } = detail;
+      setContext(ctx);
+      // A seeded question (confirmed voice command) remounts the experience so it is asked once;
+      // an open without one clears any old seed so it is never re-asked.
+      setSeed(question?.trim() ? { question: question.trim(), nonce: ++seedNonce.current } : null);
+      if (question?.trim()) setTab('ask');
       setOpen(true);
     };
     window.addEventListener('ask:open', h);
@@ -68,7 +76,7 @@ export function AskButton() {
           aria-label={t('ask.title')}
           aria-expanded={open}
           title={`${t('ask.title')} (Ctrl+Shift+K)`}
-          onClick={() => { setContext(null); setOpen((v) => !v); }}
+          onClick={() => { setContext(null); setSeed(null); setOpen((v) => !v); }}
         >
           <Sparkles size={16} aria-hidden />{t('ask.title')}
           <kbd className="mono px-1 text-xs">Ctrl⇧K</kbd>
@@ -82,7 +90,7 @@ export function AskButton() {
           data-testid="ask-fab"
           aria-label={t('ask.title')}
           aria-expanded={open}
-          onClick={() => { setContext(null); setOpen(true); }}
+          onClick={() => { setContext(null); setSeed(null); setOpen(true); }}
         >
           <Sparkles size={16} aria-hidden />{t('ask.title')}
         </button>
@@ -119,7 +127,7 @@ export function AskButton() {
               <AskPanel />
             </div>
           ) : (
-            <AskExperience context={context} compact />
+            <AskExperience key={seed ? `seed-${seed.nonce}` : 'panel'} context={context} initialQuestion={seed?.question} compact />
           )}
         </div>
       )}

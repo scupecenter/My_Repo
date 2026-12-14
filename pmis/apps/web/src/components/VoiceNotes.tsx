@@ -21,7 +21,7 @@ export function VoiceNotes({ targetType, targetId }: { targetType: VoiceTarget; 
     <section className="mt-3 rounded-md border border-line p-3" data-testid={`voice-${targetType}-${targetId}`}>
       <h3 className="text-sm font-bold">{t('voice.title')}</h3>
       {d.enabled && d.can_add && <Recorder type={targetType} id={targetId} maxSeconds={d.max_seconds} />}
-      {d.enabled && (d.dictation_enabled || d.commands_enabled || d.tts_enabled) && <VoiceAssistant d={d} />}
+      {d.enabled && (d.dictation_enabled || d.commands_enabled || d.tts_enabled) && <VoiceAssistant d={d} targetType={targetType} targetId={targetId} />}
       <ul className="mt-2 space-y-2" data-testid="voice-list">
         {d.items.map((n) => <Note key={n.id} n={n} canEdit={d.can_add} transcriptOn={d.transcript} />)}
         {d.items.length === 0 && <li className="text-sm text-mute" data-testid="voice-empty">{t('voice.none')}</li>}
@@ -164,8 +164,13 @@ function Note({ n, canEdit, transcriptOn }: { n: VoiceNote; canEdit: boolean; tr
 
 /** AI-14 voice assistant over the same Ask door: push-to-talk dictation (Arabic/English, editable before anything
  *  happens, raw audio never stored by this panel), a confirmed Ask command, and read-aloud with stop. No action
- *  runs without the explicit confirm button; while the emergency stop is on the server reports all three off. */
-function VoiceAssistant({ d }: { d: VoiceNotesData }) {
+ *  runs without the explicit confirm button; while the emergency stop is on the server reports all three off.
+ *  The provider setting is honoured fail-closed: only 'browser' recognises (in the browser, by the admin's
+ *  explicit choice); 'local'/'external' have no engine configured in this installation, so dictation is
+ *  unavailable and nothing is ever sent out or silently rerouted to the browser recogniser. Raw dictation
+ *  audio is never stored by this panel whatever raw_retention_days says: that retention can only apply to
+ *  a configured local/external engine, and none is configured. */
+function VoiceAssistant({ d, targetType, targetId }: { d: VoiceNotesData; targetType: VoiceTarget; targetId: string }) {
   const { t, i18n } = useTranslation();
   const [text, setText] = useState('');
   const [listening, setListening] = useState(false);
@@ -173,8 +178,11 @@ function VoiceAssistant({ d }: { d: VoiceNotesData }) {
   const [err, setErr] = useState<string | null>(null);
   const recRef = useRef<{ stop: () => void } | null>(null);
   const lang = d.language === 'ar' ? (d.dialect || 'ar-LY') : d.language === 'en' ? 'en-GB' : i18n.language === 'ar' ? (d.dialect || 'ar-LY') : 'en-GB';
+  const provider = d.provider ?? 'browser';
+  const rawDays = d.raw_retention_days ?? 0;
   const dictate = () => {
     setErr(null);
+    if (provider !== 'browser') { setErr(t('voice.provider_unavailable')); return; }
     const w = window as unknown as { SpeechRecognition?: new () => Record<string, unknown>; webkitSpeechRecognition?: new () => Record<string, unknown> };
     const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
     if (!Ctor) { setErr(t('voice.dictation_unsupported')); return; }
@@ -194,17 +202,18 @@ function VoiceAssistant({ d }: { d: VoiceNotesData }) {
   };
   return (
     <div className="mt-2 space-y-2 rounded-md border border-line p-2" data-testid="voice-assistant">
-      <p className="text-xs text-mute">{t('voice.raw_zero_note')}</p>
+      <p className="text-xs text-mute" data-testid="voice-raw-note">{rawDays === 0 ? t('voice.raw_zero_note') : t('voice.raw_kept_note', { n: rawDays })}</p>
       <textarea className="input w-full" data-testid="voice-dictation-text" rows={2} maxLength={2000} value={text}
         placeholder={t('voice.dictation_placeholder')} onChange={(e) => { setText(e.target.value); setConfirming(false); }} />
       <div className="flex flex-wrap gap-2">
-        {d.dictation_enabled && (listening
+        {d.dictation_enabled && provider !== 'browser' && <p role="status" className="text-xs text-mute" data-testid="voice-provider-unavailable">{t('voice.provider_unavailable')}</p>}
+        {d.dictation_enabled && provider === 'browser' && (listening
           ? <button type="button" className="btn btn-sm" data-testid="voice-dictate-stop" onClick={() => recRef.current?.stop()}>{t('voice.stop')}</button>
           : <button type="button" className="btn btn-sm" data-testid="voice-dictate" onClick={dictate}>{t('voice.dictate')}</button>)}
         {d.tts_enabled && <button type="button" className="btn btn-sm" data-testid="voice-read" disabled={!text.trim()} onClick={readAloud}>{t('voice.read_aloud')}</button>}
         {d.tts_enabled && <button type="button" className="btn btn-sm" data-testid="voice-read-stop" onClick={() => typeof speechSynthesis !== 'undefined' && speechSynthesis.cancel()}>{t('voice.read_stop')}</button>}
         {d.commands_enabled && !confirming && <button type="button" className="btn btn-sm btn-accent" data-testid="voice-ask" disabled={!text.trim()} onClick={() => setConfirming(true)}>{t('voice.ask_confirm_first')}</button>}
-        {d.commands_enabled && confirming && <button type="button" className="btn btn-sm btn-accent" data-testid="voice-ask-confirm" onClick={() => { window.dispatchEvent(new CustomEvent('sham:ask-open', { detail: { question: text.trim() } })); setConfirming(false); }}>{t('voice.ask_confirm')}</button>}
+        {d.commands_enabled && confirming && <button type="button" className="btn btn-sm btn-accent" data-testid="voice-ask-confirm" onClick={() => { window.dispatchEvent(new CustomEvent('ask:open', { detail: { question: text.trim(), surface: 'records', entity: { kind: targetType, id: targetId } } })); setConfirming(false); }}>{t('voice.ask_confirm')}</button>}
         {d.commands_enabled && confirming && <button type="button" className="btn btn-sm" data-testid="voice-ask-cancel" onClick={() => setConfirming(false)}>{t('common.cancel')}</button>}
       </div>
       {listening && <p role="status" className="text-xs text-mute" data-testid="voice-listening">{t('voice.recording')}</p>}
