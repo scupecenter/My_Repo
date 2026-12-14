@@ -55,7 +55,7 @@ export function PmiUncertaintyCard() {
       </label>
       <button type="button" className="btn btn-primary" data-testid="pmi-unc-run" disabled={!baselineRef || simulate.isPending}
         onClick={() => {
-          let parsed: unknown = [];
+          let parsed: unknown;
           try { parsed = JSON.parse(drivers); } catch { parsed = []; }
           simulate.mutate({ baseline_ref: baselineRef, unit: 'days', drivers: parsed,
             ...(target ? { target: Number(target) } : {}) });

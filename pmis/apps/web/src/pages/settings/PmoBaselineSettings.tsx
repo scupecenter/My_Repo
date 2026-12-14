@@ -276,7 +276,8 @@ function PlcGovernanceCard() {
   const [jsonError, setJsonError] = useState("");
   if (!q.data) return null;
   const st = q.data.settings;
-  const { enabled: _enabled, ...policy } = st;
+  const policy: Record<string, unknown> = { ...st };
+  delete policy.enabled;
   return (
     <div className="space-y-3 rounded-md border border-line p-3" data-testid="plc-governance">
       <h3 className="font-semibold">{t("pmoBaseline.plc_governance_title")}</h3>
