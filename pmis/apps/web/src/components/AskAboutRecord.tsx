@@ -169,13 +169,11 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
               {bundle.table.rows.length > 0 && (
                 <div className="overflow-x-auto" data-testid={`${tid}-table`}>
                   <p className="text-xs font-medium">{t('ai.ask.table')}</p>
-                  <table className="w-full text-xs">
-                    <tbody>
-                      {bundle.table.rows.slice(0, 20).map((r, i) => (
-                        <tr key={`${r.citation_id}-${r.field}-${i}`}><td>{r.display}</td><td>{r.field}</td><td>{String(r.value ?? '')}</td></tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <div className="w-full text-xs">
+                    {bundle.table.rows.slice(0, 20).map((r, i) => (
+                      <div key={`${r.citation_id}-${r.field}-${i}`} className="flex gap-3"><span>{r.display}</span><span>{r.field}</span><span>{String(r.value ?? '')}</span></div>
+                    ))}
+                  </div>
                 </div>
               )}
               <details data-testid={`${tid}-plan`}>
