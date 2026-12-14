@@ -7,6 +7,7 @@ import { useMeetingsFeatures, usePresenceOf, useSetMyPresence } from '@/api/mt';
 import { usePresenceFeatures } from '@/api/msg';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { Messages } from './Messages';
+import { ConnectAdvancedPanel } from '@/components/ConnectAdvancedPanel';
 import { Meetings } from './Meetings';
 
 const PRESENCE_DOT: Record<string, string> = { available: 'bg-ok', busy: 'bg-warn', away: 'bg-mute', dnd: 'bg-late' };
@@ -97,7 +98,7 @@ export function Connect() {
         </nav>
         <span className="pb-1 pe-1"><PresencePicker /></span>
       </div>
-      {onMeetings ? <Meetings /> : <Messages />}
+      {onMeetings ? <Meetings /> : <><Messages /><ConnectAdvancedPanel /></>}
     </div>
   );
 }

@@ -28,6 +28,14 @@ import {
   type AskContext, type AskState, type AskTurn,
 } from './ask-bundle';
 import { normalizeExperience } from './ask-extensions';
+import {
+  ASK_SUPPORT_SURFACES, buildFullySupportingDraft, buildPmiReportAskContext,
+  resolveAskPlacement,
+} from './plc-ask-draft-contract';
+import {
+  INITIATION_TOPICS, INITIATION_TOPIC_DEFS, initiationAskSettings,
+  initiationReviewDecision, type InitiationProposal,
+} from './plc-draft-ask.rules';
 
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;
@@ -87,6 +95,28 @@ const saveSchema = z
       header: z.boolean(), command_palette: z.boolean(), contextual: z.boolean(), connect: z.boolean(),
       reports: z.boolean(), records: z.boolean(), tables: z.boolean(), centres: z.boolean(),
       mobile_entry: z.boolean(), quick_actions: z.boolean(), feedback: z.boolean(),
+      // 9940: the one entry/panel/shortcut visibility, inside ask.features only.
+      // Optional so an older client saving the surface switches keeps the
+      // stored visibility (the door merges it); never a second settings set.
+      visibility: z.object({
+        show: z.boolean(),
+        position: z.enum(['header_start', 'header_end']),
+        size: z.enum(['sm', 'md', 'lg']),
+        shortcut: z.enum(['ctrl+shift+k', 'ctrl+.', 'ctrl+/', 'alt+a', 'none']),
+        excluded_surfaces: z.array(z.enum([
+          'tables', 'forms', 'maps', 'connect', 'field', 'reports', 'settings', 'records', 'centres',
+        ])).max(9),
+      }).strict().optional(),
+    }).strict().optional(),
+    initiation: z.object({
+      enabled: z.boolean(),
+      topics_enabled: z.array(z.enum(INITIATION_TOPICS)).max(16),
+      require_evidence: z.boolean(), require_diff_preview: z.boolean(),
+      separate_copied_inferred: z.boolean(), review_required: z.boolean(),
+      approver_roles: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
+      reviewer_roles: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
+      idempotency_required: z.boolean(), undo_before_approval: z.boolean(),
+      audit_enabled: z.boolean(), max_proposals: z.number().int().min(1).max(500),
     }).strict().optional(),
     reason: z.string().min(3).max(500),
   })
@@ -142,6 +172,8 @@ export class AskService {
       answer_language: String(f.answer_language ?? 'auto'),
       extensions: normalizeExtensions(f.extensions),
       experience: normalizeExperience(f.experience),
+      initiation: initiationAskSettings(f.initiation),
+      initiation_topics: INITIATION_TOPIC_DEFS,
     };
   }
 
@@ -241,6 +273,235 @@ export class AskService {
       context: (context ?? null) as unknown as Json,
       state: stateOf(engine, context, typeof out.term === 'string' ? out.term : null) as unknown as Json,
     };
+  }
+
+  /**
+   * PMI/PRINCE2 report context (topic 9, Ask side): a sourced,
+   * proposal-only context over an exception/checkpoint/highlight report
+   * assembled in the Report Center. Gated by the one Ask switch and the
+   * caller's own dashboard view scope; Ask never issues or approves it.
+   */
+  async pmiReportContext(auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.open();
+    const b = parse(z.object({
+      template_key: z.string().trim().min(1).max(60),
+      project_ref: z.string().trim().min(1).max(120),
+      period: z.string().trim().min(1).max(60),
+      dedupe_key: z.string().trim().min(1).max(300),
+      decision_ref: z.string().trim().max(200).nullable().optional(),
+      claimed_decision_ref: z.string().trim().max(200).nullable().optional(),
+      tolerance_ref: z.string().trim().max(200).nullable().optional(),
+      stage_ref: z.string().trim().max(200).nullable().optional(),
+      claims: z.array(z.object({
+        text: z.string().trim().min(1).max(2000),
+        source_ref: z.string().trim().min(1).max(300),
+      }).strict()).max(100),
+      lineage: z.array(z.object({
+        report_key: z.string().trim().min(1).max(60),
+        as_of: z.string().trim().min(1).max(60),
+        definition_version: z.number().int().min(1),
+      }).strict()).max(50),
+      surface: z.enum(['wide', 'mobile', 'connect', 'field']).optional(),
+    }).strict(), raw);
+    const regions = await this.access.regions('dashboard', 'view');
+    try {
+      return buildPmiReportAskContext({
+        requesterAuthorized: regions === null || regions.length > 0,
+        templateKey: b.template_key, projectRef: b.project_ref, period: b.period,
+        dedupeKey: b.dedupe_key, decisionRef: b.decision_ref ?? null,
+        claimedDecisionRef: b.claimed_decision_ref ?? null,
+        toleranceRef: b.tolerance_ref ?? null, stageRef: b.stage_ref ?? null,
+        claims: b.claims.map((c) => ({ text: c.text, sourceRef: c.source_ref })),
+        lineage: b.lineage, surface: b.surface,
+      }) as unknown as Json;
+    } catch (e) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: e instanceof Error ? e.message : 'The report context is not valid.',
+      });
+    }
+  }
+
+  /**
+   * Project-initiation assistant (inside the one Ask): propose/review/edit/
+   * approve/reject/undo a Draft proposal for an initiation topic. Reads
+   * authorised context only (Ask switch + dashboard scope + server-derived
+   * roles/grants; request-body roles/permissions are rejected by the strict
+   * schema). Approval alone yields an official-entry instruction for the
+   * record owner — Ask never commits, sends, activates or changes evidence.
+   * Every decision is audited (syslog) with its idempotency key.
+   */
+  async initiationProposal(auth: AuthContext, raw: unknown): Promise<Json> {
+    const f = await this.open();
+    const cfg = initiationAskSettings(f.initiation);
+    const b = parse(z.object({
+      action: z.enum(['propose', 'review', 'edit', 'approve', 'reject', 'undo']),
+      seen_idempotency_keys: z.array(z.string().trim().min(1).max(200)).max(500).optional(),
+      proposal: z.object({
+        id: z.string().trim().min(1).max(120),
+        topic: z.enum(INITIATION_TOPICS),
+        place: z.object({
+          owner_module: z.string().trim().min(1).max(120),
+          record_ref: z.string().trim().max(200).nullable().optional(),
+          parent_ref: z.string().trim().max(200).nullable().optional(),
+        }).strict(),
+        attributes: z.record(z.string().max(80), z.unknown()),
+        relations: z.array(z.object({
+          kind: z.string().trim().min(1).max(60), ref: z.string().trim().min(1).max(200),
+        }).strict()).max(200),
+        owner_ref: z.string().trim().max(200).nullable().optional(),
+        dates: z.object({
+          start: z.string().trim().max(60).nullable().optional(),
+          due: z.string().trim().max(60).nullable().optional(),
+        }).strict().optional(),
+        dependencies: z.array(z.string().trim().min(1).max(200)).max(200),
+        evidence: z.array(z.object({
+          ref: z.string().trim().min(1).max(300), kind: z.string().trim().min(1).max(60),
+        }).strict()).max(200),
+        claims: z.array(z.object({
+          text: z.string().trim().min(1).max(2000),
+          origin: z.enum(['copied', 'inferred']),
+          source_ref: z.string().trim().max(300).nullable().optional(),
+        }).strict()).max(200),
+        diff: z.array(z.object({
+          field: z.string().trim().min(1).max(120), from: z.unknown(), to: z.unknown(),
+          source: z.string().trim().min(1).max(300), confidence: z.number().min(0).max(1),
+        }).strict()).max(500),
+        sources: z.array(z.object({
+          kind: z.enum(['internal', 'external', 'inference']),
+          ref: z.string().trim().max(300).nullable(),
+          retrieved_at: z.string().trim().max(60).nullable().optional(),
+          fresh_until: z.string().trim().max(60).nullable().optional(),
+        }).strict()).max(200),
+        confidence: z.number().min(0).max(1),
+        base_hash: z.string().trim().min(1).max(200),
+        expires_at: z.string().trim().min(1).max(60),
+        idempotency_key: z.string().trim().min(1).max(200),
+        status: z.enum(['draft', 'in_review', 'approved', 'rejected', 'undone']),
+        created_by: z.string().trim().max(120).nullable().optional(),
+      }).strict(),
+    }).strict(), raw);
+    const regions = await this.access.regions('dashboard', 'view');
+    if (regions !== null && regions.length === 0) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The initiation assistant needs dashboard view scope.' });
+    }
+    const grants: Array<[string, 'create' | 'edit' | 'approve']> = [
+      ['dashboard.create', 'create'], ['dashboard.edit', 'edit'], ['dashboard.approve', 'approve'],
+    ];
+    const actor_permissions: string[] = [];
+    for (const [name, action] of grants) {
+      if (await this.access.hasGrant(auth, 'dashboard', action)) actor_permissions.push(name);
+    }
+    const actor_roles = await this.access.dashboardTabs();
+    const proposal = b.proposal as unknown as InitiationProposal;
+    // Creator is bound to the authenticated actor: a proposer cannot
+    // spoof another creator, and review/approve/reject need a named
+    // creator who is not the decider (enforced again in the rules).
+    if ((b.action === 'propose' || b.action === 'edit' || b.action === 'undo')
+        && proposal.created_by && proposal.created_by !== auth.user.id) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The draft creator must be the authenticated proposer.' });
+    }
+    if (!proposal.created_by) proposal.created_by = auth.user.id;
+    const decision = initiationReviewDecision({
+      cfg, proposal, action: b.action, actor_roles, actor_permissions,
+      seen_idempotency_keys: b.seen_idempotency_keys, actor_id: auth.user.id, now: new Date(),
+    });
+    if (decision.audit_event) {
+      await this.syslog.write('info', 'ask_initiation_proposal', {
+        ...decision.audit_event, ok: decision.ok, duplicate: decision.duplicate,
+        problems: decision.problems, idempotency_key: proposal.idempotency_key,
+        official_entry: decision.official_entry,
+      }, auth.user.id);
+    }
+    if (!decision.ok) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: `Initiation proposal ${b.action} refused: ${decision.problems.join(', ')}`,
+      });
+    }
+    return {
+      ...decision,
+      mode: 'draft_only', official: decision.next_status === 'approved',
+      preview: {
+        diff: proposal.diff,
+        copied_claims: proposal.claims.filter((c) => c.origin === 'copied'),
+        inferred_claims: proposal.claims.filter((c) => c.origin === 'inferred'),
+        sources: proposal.sources, evidence: proposal.evidence,
+        relations: proposal.relations, dependencies: proposal.dependencies,
+        owner_ref: proposal.owner_ref ?? null, dates: proposal.dates ?? null,
+        place: proposal.place,
+      },
+    } as unknown as Json;
+  }
+
+  /**
+   * INIT-07 Fully Supporting Ask draft preview for any suitable surface
+   * (initiation/projects/tasks/milestones/workflow/WBS/sequence/risks/
+   * resources/quality/finance/contracts/documents/reports/tables/
+   * Dashboard/PMO/Connect/mobile; Settings explanation-only). Scope is
+   * server-derived: context/place/relation/dependency refs must be
+   * `region:<id>` inside the caller's dashboard view regions (or any
+   * region for an all-regions caller). Draft only — AI never approves,
+   * sends, activates or changes evidence; approval belongs to an
+   * authorised human other than the creator, through the owning door.
+   */
+  async supportingDraft(auth: AuthContext, raw: unknown): Promise<Json> {
+    const f = await this.open();
+    void f;
+    const b = parse(z.object({
+      surface: z.enum(ASK_SUPPORT_SURFACES),
+      context_ref: z.string().trim().min(1).max(200),
+      draft: z.object({
+        kind: z.string().trim().min(1).max(120),
+        place_ref: z.string().trim().min(1).max(200),
+        values: z.record(z.string().max(80), z.unknown()),
+        attributes: z.record(z.string().max(80), z.unknown()).optional(),
+        relations: z.array(z.object({
+          type: z.string().trim().min(1).max(60), target_ref: z.string().trim().min(1).max(200),
+        }).strict()).max(200).optional(),
+        owner_id: z.string().trim().max(200).nullable().optional(),
+        starts_at: z.string().trim().max(60).nullable().optional(),
+        due_at: z.string().trim().max(60).nullable().optional(),
+        dependencies: z.array(z.string().trim().min(1).max(200)).max(200).optional(),
+        sources: z.record(z.string().max(80), z.string().trim().min(1).max(300)),
+        diff: z.array(z.object({
+          field: z.string().trim().min(1).max(120), from: z.unknown(), to: z.unknown(),
+          source: z.string().trim().min(1).max(300),
+        }).strict()).min(1).max(500),
+      }).strict(),
+      ai_action: z.object({
+        approve: z.boolean().optional(), send: z.boolean().optional(),
+        activate: z.boolean().optional(), change_evidence: z.boolean().optional(),
+      }).strict().optional(),
+    }).strict(), raw);
+    const regions = await this.access.regions('dashboard', 'view');
+    if (regions !== null && regions.length === 0) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Ask drafts need dashboard view scope.' });
+    }
+    const refs = [b.context_ref, b.draft.place_ref,
+      ...(b.draft.relations ?? []).map((r) => r.target_ref), ...(b.draft.dependencies ?? [])];
+    const scope_refs = regions === null ? refs
+      : refs.filter((r) => r.startsWith('region:') && regions.includes(Number(r.slice(7))));
+    const permissions = ['ask.read'];
+    if (await this.access.hasGrant(auth, 'dashboard', 'create')
+        || await this.access.hasGrant(auth, 'dashboard', 'edit')) permissions.push('ask.propose_draft');
+    try {
+      const draft = buildFullySupportingDraft({
+        surface: b.surface,
+        requester: { id: auth.user.id, member: true, permissions, scope_refs },
+        context_ref: b.context_ref, draft: b.draft, ai_action: b.ai_action,
+      });
+      const placement = resolveAskPlacement(
+        { show: true, position: 'header', size: 'standard', shortcut: null, excluded_surfaces: [] },
+        b.surface);
+      await this.syslog.write('info', 'ask_supporting_draft', {
+        surface: b.surface, kind: draft.kind, context_ref: draft.context_ref,
+        place_ref: draft.place_ref, official: false,
+      }, auth.user.id);
+      return { ...draft, placement } as unknown as Json;
+    } catch (e) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: e instanceof Error ? e.message : 'The Ask draft is not valid.',
+      });
+    }
   }
 
   async ask(auth: AuthContext, raw: unknown): Promise<Json> {
@@ -437,7 +698,7 @@ export class AskService {
   }
 
   /**
-   * The one Ask answer path for surfaces (Connect Ask panel, `/ai/ask`, "Ask about this record"):
+   * The one Ask answer path for surfaces (the one Ask panel, Connect Ask threads, "Ask about this record"):
    * deterministic intents answer from the existing engines as the caller; free-form and anchored
    * questions consume the AI system through the one AiInterface (guarded: while AI is absent or
    * off, the answer is a plain no-records/no-model sentence, never a hang). Citations name only
@@ -520,7 +781,10 @@ export class AskService {
       lines.push(`${turn.role === 'question' ? 'Earlier question' : 'Earlier answer'}: ${redactSensitive(turn.text.slice(0, 2000))}`);
     }
     lines.push(`Question: ${redactSensitive(question)}`);
-    const reply = await ai.runFeature('ask', lines.join('\n'));
+    const citedValues = [read.records.length, ...read.records.flatMap((r) => r.fields
+      .map((fld) => (typeof fld.value === 'number' ? fld.value : Number(fld.value)))
+      .filter((n) => Number.isFinite(n)))];
+    const reply = await ai.runFeature('ask', lines.join('\n'), citedValues);
     // Server citation verification is unconditional (8308): a citation naming a record that was
     // not read is stripped whatever require_citations says, and only cited records are returned
     // as sources/citations. require_citations only decides whether the prompt demands citations.
