@@ -38289,7 +38289,9 @@ paths:
       operationId: decidePmoAiDraft
       summary: Review, approve (never the creator), reject, apply after approval, or undo an AI draft
       x-db-path: pmo_ai_draft_decide
-      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IfMatch'}]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IfMatch'
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -40061,42 +40063,115 @@ paths:
 
   /pmo/pmo14/surface:
     get:
-      summary: PMO14 surface (APPROVED38-01/02/09/13/14/17/19/20/22/36, AI-10.01/03/04/05)
-      responses: { '200': { description: Surface with stored settings, scope, grants and typed operations } }
+      tags: [pmo]
+      operationId: getPmo14Surface
+      summary: PMO14 surface with stored settings, scope, grants and typed operations
+      parameters:
+        - { name: project, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/pmo14/settings:
     get:
+      tags: [pmo]
+      operationId: getPmo14Settings
       summary: Resolve stored hierarchical pmo14 settings
-      responses: { '200': { description: Resolved layers and effective settings } }
+      parameters:
+        - { name: project, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     put:
+      tags: [pmo]
+      operationId: savePmo14Settings
       summary: Save a pmo14 settings layer with reason
-      responses: { '200': { description: Saved layer } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/pmo14/settings/rollback:
     post:
+      tags: [pmo]
+      operationId: rollbackPmo14Settings
       summary: Roll back a pmo14 settings layer
-      responses: { '200': { description: Rolled-back layer } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/pmo14/settings/export:
     get:
+      tags: [pmo]
+      operationId: exportPmo14Settings
       summary: Export pmo14 settings
-      responses: { '200': { description: Exported settings } }
+      parameters:
+        - { name: project, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/pmo14/records:
     get:
+      tags: [pmo]
+      operationId: listPmo14Records
       summary: List scoped pmo14 records for an item
-      responses: { '200': { description: Records } }
+      parameters:
+        - { name: item, in: query, required: false, schema: { type: string } }
+        - { name: kind, in: query, required: false, schema: { type: string } }
+        - { name: status, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     post:
+      tags: [pmo]
+      operationId: createPmo14Record
       summary: Create a scoped pmo14 record with links
-      responses: { '200': { description: Record } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/pmo14/records/{id}/transition:
     post:
+      tags: [pmo]
+      operationId: transitionPmo14Record
       summary: Transition a pmo14 record with reason
-      responses: { '200': { description: Record } }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/pmo14/tick:
     post:
+      tags: [pmo]
+      operationId: tickPmo14
       summary: Run the pmo14 background trigger tick
-      responses: { '200': { description: Tick result } }
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/pmo14/run:
     post:
+      tags: [pmo]
+      operationId: runPmo14Operation
       summary: Run one typed pmo14 operation
-      responses: { '200': { description: Operation result with persisted record id } }
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
