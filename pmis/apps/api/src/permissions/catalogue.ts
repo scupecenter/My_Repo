@@ -61,6 +61,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', actions: OPERATIONAL },
   { key: 'tenders', name_en: 'Bids & Tenders', actions: OPERATIONAL },
   { key: 'absence', name_en: 'Absence', actions: ['view', 'create', 'edit', 'delete'] },
+  { key: 'ai', name_en: 'AI assistant', screens: [{ key: 'ai.ask', name_en: 'Ask' }, { key: 'ai.writing', name_en: 'AI writing' }, { key: 'ai.automation', name_en: 'AI automation' }, { key: 'ai.ops', name_en: 'AI operations manager' }, { key: 'ai.mobile', name_en: 'Connect Mobile AI' }, { key: 'ai.reports', name_en: 'AI reports' }], actions: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer'] },
   { key: 'messages', name_en: 'Messages', actions: ['view', 'create'] },
   { key: 'channels', name_en: 'Channels', actions: ['administer'] },
   { key: 'announcements', name_en: 'Announcements', actions: ['view', 'create'] },

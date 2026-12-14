@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAskExtension } from '@/api/ask';
@@ -97,6 +98,7 @@ export function AskModesPanel() {
 
   return (
     <section className="space-y-2 p-1" data-testid="ask-modes">
+      <p><Link className="underline" to="/ai/design48/ask29">Ask writing, dialogue and integration</Link></p>
       <h3 className="text-sm font-bold">{t.title}</h3>
       <div className="flex flex-wrap gap-1" role="tablist" aria-label={t.title}>
         {(['multi_step', 'compare', 'saved', 'research'] as Mode[]).map((m) => (

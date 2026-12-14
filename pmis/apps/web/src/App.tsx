@@ -61,6 +61,7 @@ import { Absence } from '@/pages/Absence';
 import { AnnouncementResults } from '@/pages/AnnouncementResults';
 import { Announcements } from '@/pages/Announcements';
 import { Connect } from '@/pages/Connect';
+import { AiDesign48Ask29 } from '@/pages/AiDesign48Ask29';
 import { Delegation } from '@/pages/Delegation';
 import { Groups } from '@/pages/Groups';
 import { MyLabels } from '@/pages/MyLabels';
@@ -202,6 +203,7 @@ function staffRoutes() {
         <Route path="absence" element={<Absence />} />
         <Route path="connect" element={<Navigate to="/connect/chat" replace />} />
         <Route path="connect/chat" element={<Connect />} />
+        <Route path="ai/design48/ask29" element={<AiDesign48Ask29 />} />
         <Route path="connect/chat/:threadId" element={<Connect />} />
         <Route path="connect/meetings" element={<Connect />} />
         <Route path="connect/meetings/:meetingId" element={<Connect />} />
