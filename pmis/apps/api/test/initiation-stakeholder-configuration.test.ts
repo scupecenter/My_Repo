@@ -6,6 +6,7 @@ import {
   assertInitiationChangeRequest,
   decideInitiationChange,
   engagementStrategy,
+  planInitiationApply,
   releaseInitiationCommunication,
   supersedeConfigurationItem,
   type ConfigurationItem,

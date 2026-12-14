@@ -178,6 +178,25 @@ export class PmoFeaturesController {
     return this.svc.assessInitiationContext(auth, body);
   }
 
+  @Post("initiation/context-apply")
+  async applyInitiationContext(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.applyInitiationContext(auth, body);
+  }
+
+  @Post("initiation/communications/release")
+  async releaseInitiationCommunication(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.releaseInitiationCommunication(auth, body);
+  }
+
+  @Post("initiation/context/:id/undo")
+  async undoInitiationContext(
+    @Auth() auth: AuthContext,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return this.svc.undoInitiationContext(auth, id, body);
+  }
+
   @Get("change-log")
   async changeLog(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
     return this.svc.changeLog(auth, portfolio);

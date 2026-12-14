@@ -509,3 +509,90 @@ export function assessInitiationContext(input: {
     sends: false,
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* 4. Live apply plan: existing doors only, AI draft only              */
+/* ------------------------------------------------------------------ */
+
+export interface InitiationApplyPlan {
+  /** Draft-only writes: an AI proposal never decides or releases. */
+  draftOnly: boolean;
+  writes: Array<
+    | 'stakeholders' | 'communication-plan' | 'communication-items'
+    | 'configuration-items' | 'change-request' | 'change-decision'
+    | 'baseline-refreeze' | 'supersede-configuration-items'
+    | 'notify-stakeholders' | 'release-communications'
+  >;
+  triggersFired: ChangeTrigger[];
+  /** Undo is available only before a change decision is applied. */
+  undoable: boolean;
+}
+
+/**
+ * Plan the live writes for an assessed initiation context. The plan
+ * names only existing doors; it writes nothing itself. An AI
+ * proposal applies as drafts only (no decision, no release, no
+ * notice), a decision needs a real approve grant and never comes
+ * from the requester, and automation triggers fire only from an
+ * approved change under the stored settings.
+ */
+export function planInitiationApply(input: {
+  proposedByAi: boolean;
+  actorId: string;
+  grants: string[];
+  change: InitiationChangeRequest | null;
+  decision: 'approved' | 'rejected' | null;
+  releaseCommunicationIds: string[];
+  hasBaselineVersion: boolean;
+  settings: ChangeAutomationSettings;
+}): InitiationApplyPlan {
+  const writes: InitiationApplyPlan['writes'] = [
+    'stakeholders', 'communication-plan', 'communication-items',
+    'configuration-items',
+  ];
+  if (input.proposedByAi && (input.decision || input.releaseCommunicationIds.length)) {
+    fail('an AI initiation proposal applies as a draft only: no decision and no release');
+  }
+  if (input.releaseCommunicationIds.length) {
+    if (!input.grants.includes('approvals.approve')
+      && !input.grants.includes('change_control.approve')) {
+      fail('releasing an initiation communication needs approvals.approve');
+    }
+    writes.push('release-communications', 'notify-stakeholders');
+  }
+  let triggersFired: ChangeTrigger[] = [];
+  if (input.change) {
+    writes.push('change-request');
+    if (input.decision) {
+      if (!input.grants.includes('approvals.approve')
+        && !input.grants.includes('change_control.approve')) {
+        fail('deciding an initiation change needs approvals.approve');
+      }
+      if (input.actorId === input.change.requestedBy) {
+        fail('the change requester never decides their own change (PLC-072)');
+      }
+      writes.push('change-decision');
+      const decided = decideInitiationChange(
+        input.change, input.decision, input.actorId, 'decision', input.settings);
+      triggersFired = decided.triggersFired;
+      if (input.decision === 'approved') {
+        writes.push('supersede-configuration-items');
+        if (input.settings.refreezeBaselineOnApproval && input.hasBaselineVersion) {
+          writes.push('baseline-refreeze');
+        }
+      }
+      if (triggersFired.includes('notify-stakeholders')
+        && !writes.includes('notify-stakeholders')) {
+        writes.push('notify-stakeholders');
+      }
+    }
+  } else if (input.decision) {
+    fail('a change decision needs the change request it decides');
+  }
+  return {
+    draftOnly: input.proposedByAi,
+    writes,
+    triggersFired,
+    undoable: !input.decision,
+  };
+}

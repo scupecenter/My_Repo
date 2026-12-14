@@ -632,6 +632,11 @@ export const initiationContextAssessSchema = z
       owner_id: initiationText,
       channel: z.enum(["in-app", "email", "sms", "whatsapp"]),
       cadence: initiationText, decision_rights: initiationList,
+      // Live-write links (context-apply): existing register row and
+      // the user notified on release/decision, when known.
+      existing_id: uuidSchema.optional(),
+      row_version: z.number().int().min(1).optional(),
+      user_id: uuidSchema.optional(),
     }).strict()).max(200),
     communications: z.array(z.object({
       id: initiationText, project_code: initiationText,
@@ -646,6 +651,7 @@ export const initiationContextAssessSchema = z
       state: z.enum(["draft", "approved", "superseded"]),
       owner_id: initiationText, baseline_version: z.number().int().min(1),
       relations: initiationList, approved_by: initiationText.optional(),
+      record_id: uuidSchema.optional(),
     }).strict()).max(500),
     change: z.object({
       id: initiationText, project_code: initiationText, title: initiationText,
@@ -665,7 +671,43 @@ export const initiationContextAssessSchema = z
       // user (server-derived), never a body-supplied identity.
       decision: z.enum(["approved", "rejected"]).optional(),
       decision_reason: z.string().trim().min(1).max(2000).optional(),
+      existing_id: uuidSchema.optional(),
+      row_version: z.number().int().min(1).optional(),
     }).strict().nullable(),
   })
   .strict();
 
+
+// --- Initiation context live apply / release / undo ---
+// Writes go through the existing doors only: stakeholders and
+// communication plans/items (9697), change requests/decisions and
+// baseline re-freeze (9692), configuration items and the context
+// receipt as ai48 records (PLC-072), notices through the ai48
+// outbox into the unified notification centre. AI proposals apply
+// as drafts only: no decision, no release, no notice.
+export const initiationContextApplySchema = initiationContextAssessSchema
+  .extend({
+    portfolio_id: uuidSchema,
+    project_id: optUuid,
+    board_id: optUuid,
+    programme_id: optUuid,
+    baseline_version_id: optUuid,
+    change_kind: z.enum(["scope", "schedule", "cost", "quality", "other"]).optional(),
+    release_communication_ids: initiationList.optional(),
+    reason,
+    idempotency_key: z.string().trim().min(1).max(128),
+  })
+  .strict();
+
+export const initiationCommunicationReleaseSchema = z
+  .object({
+    context_record_id: uuidSchema,
+    communication_id: initiationText,
+    reason,
+    idempotency_key: z.string().trim().min(1).max(128),
+  })
+  .strict();
+
+export const initiationContextUndoSchema = z
+  .object({ reason })
+  .strict();

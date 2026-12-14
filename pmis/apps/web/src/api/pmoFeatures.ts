@@ -548,3 +548,52 @@ export function useAssessPmoInitiationContext() {
     (body) => api.post("/pmo-features/initiation/context-assess", { body }),
   );
 }
+
+/** Live initiation apply/release/undo: writes through the existing
+ * stakeholder, communication, change and ai48 doors only. An AI
+ * proposal applies as drafts only; release and decision need a real
+ * approve grant and the requester never decides. */
+interface PmoInitiationApplyInput extends PmoInitiationContextInput {
+  portfolio_id: string;
+  project_id?: string | null;
+  board_id?: string | null;
+  programme_id?: string | null;
+  baseline_version_id?: string | null;
+  change_kind?: "scope" | "schedule" | "cost" | "quality" | "other";
+  release_communication_ids?: string[];
+  reason: string;
+  idempotency_key: string;
+}
+export interface PmoInitiationApplyResult {
+  context_record_id: string;
+  version: number;
+  replayed: boolean;
+  stakeholder_ids: Record<string, string>;
+  communication_plan_id: string;
+  communication_item_ids: Record<string, string>;
+  configuration_record_ids: Record<string, string>;
+  superseded_record_ids: string[];
+  change_id: string | null;
+  released_communication_ids: string[];
+  undoable: boolean;
+  writes: true;
+  sends: boolean;
+  assessed: PmoInitiationContextResult;
+}
+export function useApplyPmoInitiationContext() {
+  return usePmoMutation<PmoInitiationApplyResult, PmoInitiationApplyInput>(
+    (body) => api.post("/pmo-features/initiation/context-apply", { body }),
+  );
+}
+export function useReleasePmoInitiationCommunication() {
+  return usePmoMutation<
+    { context_record_id: string; version: number; released_communication_ids: string[]; replayed: boolean },
+    { context_record_id: string; communication_id: string; reason: string; idempotency_key: string }
+  >((body) => api.post("/pmo-features/initiation/communications/release", { body }));
+}
+export function useUndoPmoInitiationContext() {
+  return usePmoMutation<
+    { context_record_id: string; version: number; undone: boolean },
+    { id: string; reason: string }
+  >(({ id, reason }) => api.post(`/pmo-features/initiation/context/${id}/undo`, { body: { reason } }));
+}

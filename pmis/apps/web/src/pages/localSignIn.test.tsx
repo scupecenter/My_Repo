@@ -416,7 +416,7 @@ describe('hybrid mode list', () => {
       'GET /pmo-features/dependencies/board', 'GET /pmo-features/dependencies/:id', 'PUT /pmo-features/dependencies/:id', 'POST /pmo-features/dependencies/:id/propagate',
       'GET /pmo-features/dependencies/:id/closure', 'GET /pmo-features/change-boards', 'POST /pmo-features/change-boards', 'POST /pmo-features/change-boards/:id/members',
       'GET /pmo-features/changes', 'POST /pmo-features/changes', 'GET /pmo-features/changes/:id', 'PUT /pmo-features/changes/:id',
-      'POST /pmo-features/changes/:id/decide', 'POST /pmo-features/changes/enforce', 'POST /pmo-features/changes/refreeze', 'GET /pmo-features/change-log',
+      'POST /pmo-features/changes/:id/decide', 'POST /pmo-features/changes/enforce', 'POST /pmo-features/changes/refreeze', 'POST /pmo-features/plc-change/assess', 'POST /pmo-features/initiation/context-assess', 'POST /pmo-features/initiation/context-apply', 'POST /pmo-features/initiation/communications/release', 'POST /pmo-features/initiation/context/:id/undo', 'GET /pmo-features/change-log',
       'POST /pmo-features/monte-carlo/runs', 'GET /pmo-features/monte-carlo/runs', 'GET /pmo-features/monte-carlo/runs/:id', 'GET /pmo-features/scenarios',
       'POST /pmo-features/scenarios', 'GET /pmo-features/scenarios/:id', 'PUT /pmo-features/scenarios/:id', 'POST /pmo-features/scenarios/:id/projects',
       'POST /pmo-features/scenarios/:id/optimize', 'GET /pmo-features/optimization-runs/:id', 'POST /pmo-features/capacity/allocations', 'GET /pmo-features/capacity/heatmap',

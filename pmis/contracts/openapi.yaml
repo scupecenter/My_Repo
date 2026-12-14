@@ -62186,6 +62186,112 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/initiation/context-apply:
+    post:
+      operationId: pmoFeaturesInitiationContextApply
+      summary: Apply the initiation context live through the existing doors
+      description: |
+        Live writing on carrier #3915 through existing doors only: stakeholders and
+        communication plans/items (9697), change requests/decisions and baseline
+        re-freeze (9692), configuration items and the context receipt as ai48 records
+        (PLC-072), notices through the ai48 outbox into the unified notification centre.
+        The context is assessed first under the stored settings; an AI proposal applies
+        as drafts only (no decision, no release, no notice); a change decision needs a
+        real approvals.approve or change_control.approve grant and never comes from the
+        requester; approved changes supersede configuration items, re-freeze the
+        baseline and update the communication plan only under the stored automation
+        settings. The idempotency key replays the stored receipt; a different payload
+        under the same key conflicts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [stakeholders, communications, configuration_items, change, portfolio_id, reason, idempotency_key]
+              properties:
+                proposed_by_ai: {type: boolean}
+                stakeholders: {type: array, maxItems: 200, items: {type: object, additionalProperties: true}}
+                communications: {type: array, maxItems: 200, items: {type: object, additionalProperties: true}}
+                configuration_items: {type: array, maxItems: 500, items: {type: object, additionalProperties: true}}
+                change:
+                  type: [object, 'null']
+                  additionalProperties: true
+                  properties:
+                    decision: {type: string, enum: [approved, rejected]}
+                    decision_reason: {type: string}
+                    existing_id: {type: string, format: uuid}
+                    row_version: {type: integer, minimum: 1}
+                portfolio_id: {type: string, format: uuid}
+                project_id: {type: [string, 'null'], format: uuid}
+                board_id: {type: [string, 'null'], format: uuid}
+                programme_id: {type: [string, 'null'], format: uuid}
+                baseline_version_id: {type: [string, 'null'], format: uuid}
+                change_kind: {type: string, enum: [scope, schedule, cost, quality, other]}
+                release_communication_ids: {type: array, items: {type: string}}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                idempotency_key: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        '200': {description: Applied receipt with context record, written door ids, decision/refreeze and replay flag}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/initiation/communications/release:
+    post:
+      operationId: pmoFeaturesInitiationCommunicationRelease
+      summary: Release a planned initiation communication to its stakeholders
+      description: |
+        Approver grant only (approvals.approve or change_control.approve). The
+        communication plan goes active and stakeholder users are notified through the
+        ai48 outbox into the unified notification centre. Idempotent per communication:
+        releasing an already released communication replays without a second notice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [context_record_id, communication_id, reason, idempotency_key]
+              properties:
+                context_record_id: {type: string, format: uuid}
+                communication_id: {type: string}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                idempotency_key: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        '200': {description: Released communication ids with context version and replay flag}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/initiation/context/{id}/undo:
+    post:
+      operationId: pmoFeaturesInitiationContextUndo
+      summary: Undo a live initiation apply before any change decision
+      description: |
+        Configuration drafts close, the communication plan returns to draft and the
+        context record stops. A decided change is never undone here; reversing it is a
+        new change request.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: Undone context record with its new version}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-features/change-log:
     get:
       tags:
