@@ -141,7 +141,7 @@ describe('POST /ai/records/aggregate', () => {
     const agg = await aggregate(aiUser, { kind: 'register-record' });
     expect(agg.status).toBe(200);
     const mine = await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM register_records WHERE region_id = 5`);
-    expect((agg.body as AggBody).total).toBe(Number(mine[0].n));
+    expect((agg.body as AggBody).total).toBe(Number(mine[0]!.n));
   });
 });
 
