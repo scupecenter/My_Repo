@@ -9128,6 +9128,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exports/schedules/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scheduling calendar (0.15.11712)
+         * @description 0.15.11712. The caller's schedules and subscriptions expanded over a window of at most 62 days (the month/week calendar surface navigates this window), grouped by day with load, weekend and holiday flags, same-hour and recipient conflicts, and missed runs. Pause/resume and reschedule (send hour) act from the calendar through the existing schedule/subscription save doors; missed-run alerts notify the owner once per due instant from the hourly pass.
+         */
+        get: operations["getScheduleCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/calendar/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendar and subscription settings (0.15.11712)
+         * @description 0.15.11712. Full calendar settings: switches, conflict threshold, weekend days, holidays and holiday policy, missed-run alert hours, subscription cap, default send hour, digest, format/channel choices and definition-version mode, with the version for If-Match.
+         */
+        get: operations["getCalendarSettings"];
+        /**
+         * Save calendar and subscription settings (0.15.11712)
+         * @description 0.15.11712. System Admin only, with a reason and If-Match; before/after audit.
+         */
+        put: operations["saveCalendarSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delivery subscriptions of the caller (0.15.11712)
+         * @description 0.15.11712. Each subscription with its next due day.
+         */
+        get: operations["listDeliverySubscriptions"];
+        /**
+         * Save a delivery subscription (0.15.11712)
+         * @description 0.15.11712. Own cadence, format, channel, digest and saved layout for a report, design or pack. Off by default in Settings.
+         */
+        put: operations["saveDeliverySubscription"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/subscriptions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a delivery subscription (0.15.11712)
+         * @description 0.15.11712. Only the subscriber removes their own subscription; the row stays hidden.
+         */
+        delete: operations["removeDeliverySubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/schedules": {
         parameters: {
             query?: never;
@@ -13397,6 +13485,98 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    "/ai/records/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List records of one kind for the AI features (0.15.9587, citations spec)
+         * @description The multi-record read path over the same reader as GET /ai/records/{kind}/{id}: rows are listed as the caller (row security is the gate, no definer bypass), so the total and the items only ever cover records the caller may see. The page is at most the record cap kept in Settings (ai.reader.max_records); the answer carries the cap in force. Paginate with the returned next_cursor (an offset) until it is null. Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open several records at once for the AI features (0.15.9587, citations spec)
+         * @description Reads up to the record cap (ai.reader.max_records) of records in one call through the same reader as GET /ai/records/{kind}/{id}: every read runs as the caller with masked fields omitted. A hidden or missing id is silently omitted from the answer, so the caller can never tell it apart from one that does not exist. More ids than the cap is 422 naming the cap. Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsOpen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/aggregate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count records of one kind for the AI features (0.15.9587, citations spec)
+         * @description The aggregate over the same reader: counts the records of one kind the caller may see, optionally narrowed by a text filter. The count runs as the caller (row security is the gate, no definer bypass). Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsAggregate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    };
+    "/settings/ai/platform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAiPlatform"];
+        put: operations["setAiPlatform"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/platform/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["simulateAiPlatform"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/settings/identity": {
         parameters: {
@@ -13623,6 +13803,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/data-quality/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Data quality trends settings (C5-8)
+         * @description Every signed-in user may read them (the report screen uses them). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getDataQualityTrendsSettings"];
+        /**
+         * Set the Data quality trends settings (reason, step-up, If-Match, audited) (C5-8)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_trends_update` with before and after.
+         */
+        put: operations["setDataQualityTrendsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/data-quality/anomaly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Data quality anomaly settings (C5-9)
+         * @description Every signed-in user may read them (the report screen uses them). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getDataQualityAnomalySettings"];
+        /**
+         * Set the Data quality anomaly settings (reason, step-up, If-Match, audited) (C5-9)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_anomaly_update` with before and after.
+         */
+        put: operations["setDataQualityAnomalySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/data-quality": {
         parameters: {
             query?: never;
@@ -13637,6 +13865,122 @@ export interface paths {
         get: operations["getDataQualityReport"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The daily trend series of one data quality check (C5-8)
+         * @description Needs the `sites` view. Returns the daily snapshots of one check (oldest first) with the day-over-day delta of the last two days. At most 400 days.
+         */
+        get: operations["getDataQualityTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/trend.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The daily trend series of one data quality check as CSV (C5-8)
+         * @description Needs the `sites` view. The same series as `GET /reports/data-quality/trend`, as `check,date,count` rows.
+         */
+        get: operations["getDataQualityTrendCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The threshold alerts of the Data quality board (C5-8)
+         * @description A settings viewer only. The newest alerts first, with a count per severity.
+         */
+        get: operations["getDataQualityAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/snapshots/prune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        post: operations["pruneDataQualitySnapshots"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The anomaly list of the Data quality board (C5-9)
+         * @description A settings viewer only. The newest anomalies first, with a count per status.
+         */
+        get: operations["getDataQualityAnomalies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/anomalies/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge one open anomaly (C5-9)
+         * @description A System Admin, or a delegate of `settings` edit for all regions, with a step-up. Idempotent and audited (`data_quality_anomaly_acknowledged`).
+         */
+        post: operations["acknowledgeDataQualityAnomaly"];
         delete?: never;
         options?: never;
         head?: never;
@@ -29340,6 +29684,18 @@ export interface components {
             mail?: boolean;
             /** @description 0.15.584. Start it when due without the owner signed in (only while the system switch is ON). */
             unattended?: boolean;
+            /** @description 0.15.9907. The send hour, Libya time (default 08:00). Without it the schedule is due at midnight, as before. */
+            send_time?: number;
+            /** @description 0.15.9907. At most 20 active users holding read grants on the report; empty means the owner only. */
+            recipients?: string[];
+            /**
+             * @description 0.15.9907. A register view or Master export, or one of the scheduled PMO packs.
+             * @enum {string}
+             */
+            kind?: "report" | "pmo_portfolio_pack" | "pmo_gate_pack" | "pmo_benefits_pack";
+            /** @description 0.15.9907. Soft delete: listed with deleted true for restore, never runs. */
+            deleted?: boolean;
+            alert?: components["schemas"]["ExportScheduleAlert"];
         };
         ExportSchedule: {
             /** Format: uuid */
@@ -29363,6 +29719,20 @@ export interface components {
             mail?: boolean;
             /** @description 0.15.584. */
             unattended?: boolean;
+            /** @description 0.15.9907. The send hour, Libya time. */
+            send_time?: number;
+            /** @description 0.15.9907. */
+            recipients?: string[];
+            /**
+             * @description 0.15.9907.
+             * @enum {string}
+             */
+            kind?: "report" | "pmo_portfolio_pack" | "pmo_gate_pack" | "pmo_benefits_pack";
+            /** @description 0.15.9907. Soft-deleted; listed for restore, never runs. */
+            deleted?: boolean;
+            /** @description 0.15.9907. 1 while a failed schedule waits for its one retry. */
+            retries?: number;
+            alert?: components["schemas"]["ExportScheduleAlert"];
             created_at: string;
             last_started_at?: string | null;
             /** Format: uuid */
@@ -29372,6 +29742,24 @@ export interface components {
             next_due_at: string;
             due: boolean;
         };
+        /** @description 0.15.9907. The alert slot of a schedule (0896); the general-engine alternative is the report_threshold alert rule (0900). */
+        ExportScheduleAlert: {
+            /** @description count, or a numeric column code (only count is evaluated by the run path). */
+            metric: string;
+            /** @enum {string} */
+            op: "gt" | "gte" | "lt" | "lte";
+            value: number;
+            /** @description Fire only when the condition has held this long (default 0). */
+            pending_minutes?: number;
+            /** @description Do not fire again within this long after a hit (default 24). */
+            cooldown_hours?: number;
+            /**
+             * @description Default in_app.
+             * @enum {string}
+             */
+            channels?: "in_app" | "mail" | "both";
+        };
+        /** @description 0.15.584. The system switch `export.unattended`. */
         ExportUnattended: {
             enabled: boolean;
             /** Format: date-time */
@@ -31002,6 +31390,81 @@ export interface components {
             id: string;
             display: string;
             fields: components["schemas"]["AiRecordField"][];
+        };
+        AiNumberCitation: {
+            value: number;
+            unit: string;
+            metric: string;
+            metric_version: string;
+            definition: string;
+            source: string;
+            filters: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            as_of: string;
+            record_count: number;
+            formula: string;
+            query_id: string;
+            drilldown: string;
+        };
+        AiQueryPlan: {
+            intent: string;
+            metric: string;
+            metric_version: string;
+            entities: string[];
+            joins: string[];
+            grain: string;
+            filters: {
+                [key: string]: unknown;
+            };
+            aggregations: string[];
+            order: string;
+            limit: number;
+            estimated_rows: number;
+            estimated_cost: number;
+            requires_confirmation: boolean;
+            explanation: string;
+        };
+        AiPlatformState: {
+            max_records: number;
+            platform: {
+                [key: string]: unknown;
+            };
+            version: number;
+            can_edit: boolean;
+            status?: {
+                [key: string]: unknown;
+            };
+        };
+        AiRecordListItem: {
+            /** Format: uuid */
+            id: string;
+            display: string;
+        };
+        AiRecordList: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            items: components["schemas"]["AiRecordListItem"][];
+            total: number;
+            next_cursor: number | null;
+            max_records: number;
+            citation: components["schemas"]["AiNumberCitation"];
+            query_plan: components["schemas"]["AiQueryPlan"];
+        };
+        AiRecordOpenResult: {
+            records: components["schemas"]["AiRecordView"][];
+            max_records: number;
+            citation: components["schemas"]["AiNumberCitation"];
+            query_plan: components["schemas"]["AiQueryPlan"];
+        };
+        AiRecordAggregate: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            total: number;
+            max_records: number;
+            citation: components["schemas"]["AiNumberCitation"];
+            query_plan: components["schemas"]["AiQueryPlan"];
         };
         AiCallRow: {
             /** Format: uuid */
@@ -36449,6 +36912,24 @@ export interface components {
              * @enum {string}
              */
             distance_unit?: "km" | "mi";
+            /** @description 0.15.9949. Optional (default false). The offline conflict inbox in the Field queue. */
+            conflict_enabled?: boolean;
+            /** @description 0.15.9949. Optional (default false). Auto-merge fields only one side changed. */
+            conflict_auto_merge?: boolean;
+            /** @description 0.15.9949. Optional (default []). Fields that always need a manual choice. */
+            conflict_manual_fields?: string[];
+            /** @description 0.15.9949. Optional (default []). Attachment fields; both versions kept. */
+            conflict_attachment_fields?: string[];
+            /** @description 0.15.9949. Optional (default true). Keep both versions in the resolution record. */
+            conflict_keep_both?: boolean;
+            /** @description 0.15.9949. Optional (default true). Notify the record owner on resolution. */
+            conflict_notify_owner?: boolean;
+            /** @description 0.15.9949. Optional (default 5). */
+            conflict_max_retries?: number;
+            /** @description 0.15.9949. Optional (default 30). */
+            conflict_backoff_base_seconds?: number;
+            /** @description 0.15.9949. Optional (default 1800). */
+            conflict_backoff_cap_seconds?: number;
         };
         UiMap: {
             enabled: boolean;
@@ -36609,6 +37090,12 @@ export interface components {
         };
         AlertRulesResponse: {
             rules: components["schemas"]["AlertRule"][];
+            /** @description Per report/PMO kind, whether its source has landed: ready, or awaiting_source while the PMO dictionary/gates/benefit reviews are absent (the rule is shown waiting and each skipped run is logged, never silent). */
+            source_states: {
+                kind: string;
+                /** @enum {string} */
+                state: "ready" | "awaiting_source";
+            }[];
             catalogue: {
                 kinds: {
                     kind: string;
@@ -39253,7 +39740,7 @@ export interface components {
         };
         DataQualitySettings: {
             enabled: boolean;
-            checks: ("site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos")[];
+            checks: ("site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness")[];
             required_site_fields: ("name_ar" | "latitude" | "longitude" | "address" | "site_type" | "site_scenario" | "sub_region" | "cluster_id" | "rf_survey_date" | "acquisition_date" | "project_phase")[];
             max_rows: number;
             /** Format: date-time */
@@ -39266,15 +39753,156 @@ export interface components {
         DataQualityReport: {
             enabled: boolean;
             max_rows: number;
+            /** @description The anomalies of this board run (C5-8 snapshots scanned by C5-9); empty when the setting is off or there is nothing to flag. */
+            anomalies?: components["schemas"]["DataQualityAnomaly"][];
             checks: {
                 /** @enum {string} */
-                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
                 count: number;
                 truncated: boolean;
                 rows: {
                     [key: string]: unknown;
                 }[];
             }[];
+        };
+        DataQualityTrendsSettings: {
+            freshness_enabled: boolean;
+            freshness_default_days: number;
+            freshness_days: {
+                [key: string]: number;
+            };
+            thresholds: {
+                [key: string]: number;
+            };
+            threshold_warn_pct: number;
+            summary_frequency: "daily" | "weekly";
+            threshold_notify: boolean;
+            snapshot_retention_days: number;
+            pmo_register_keys: string[];
+            /** Format: date-time */
+            maintenance_mute_until?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        DataQualityTrendsSettingsInput: components["schemas"]["WithReason"] & {
+            reason?: string;
+            freshness_enabled: boolean;
+            freshness_default_days: number;
+            freshness_days: {
+                [key: string]: number;
+            };
+            thresholds: {
+                [key: string]: number;
+            };
+            threshold_warn_pct: number;
+            summary_frequency: "daily" | "weekly";
+            threshold_notify: boolean;
+            snapshot_retention_days: number;
+            pmo_register_keys: string[];
+            maintenance_mute_until?: string | null;
+        };
+        DataQualityTrendPoint: {
+            /** Format: date */
+            date: string;
+            count: number;
+        };
+        DataQualityTrendSeries: {
+            /** @enum {string} */
+            check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
+            scope: "general" | "pmo";
+            register_key: string;
+            points: components["schemas"]["DataQualityTrendPoint"][];
+            /** @description The last day minus the day before, or null with fewer than two days. */
+            delta?: number | null;
+        };
+        DataQualityAlertItem: {
+            /** Format: uuid */
+            id: string;
+            check_key: string;
+            /** Format: date-time */
+            counted_at: string;
+            count: number;
+            threshold: number;
+            severity: "warning" | "critical";
+            notified: boolean;
+            muted: boolean;
+            scope: "general" | "pmo";
+            register_key: string;
+        };
+        DataQualityAlerts: {
+            items: components["schemas"]["DataQualityAlertItem"][];
+            counts: {
+                [key: string]: number;
+            };
+        };
+        DataQualityPruneResult: {
+            deleted: number;
+            rolled_up: number;
+        };
+        DataQualityAnomalies: {
+            items: components["schemas"]["DataQualityAnomaly"][];
+            counts: {
+                [key: string]: number;
+            };
+        };
+        DataQualityAnomaly: {
+            /** Format: uuid */
+            id: string;
+            check_key: string;
+            /** Format: date-time */
+            detected_at: string;
+            count: number;
+            expected_low: number | null;
+            expected_high: number | null;
+            mean: number | null;
+            stddev: number | null;
+            /** @description How many standard deviations the count is from the rolling mean; null for a stalled check. */
+            z: number | null;
+            /** @enum {string} */
+            kind: "spike" | "collapse" | "stalled";
+            /** @enum {string} */
+            severity: "warning" | "critical";
+            /** @enum {string} */
+            status: "open" | "acknowledged" | "muted";
+            /** @enum {string} */
+            scope: "general" | "pmo";
+            register_key: string;
+            notified: boolean;
+        };
+        DataQualityAnomalySettingsInput: components["schemas"]["WithReason"] & {
+            reason?: string;
+            enabled: boolean;
+            sensitivity: {
+                [key: string]: number;
+            };
+            default_sensitivity: number;
+            notify: boolean;
+            maintenance_until: string | null;
+            min_history_days: number;
+            baseline_days: number;
+        };
+        /** @description C5-9. Setting `data_quality.anomaly` (migration 10522). */
+        DataQualityAnomalySettings: {
+            enabled: boolean;
+            sensitivity: {
+                [key: string]: number;
+            };
+            default_sensitivity: number;
+            notify: boolean;
+            /** Format: date-time */
+            maintenance_until: string | null;
+            min_history_days: number;
+            baseline_days: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
         };
         MediaSettings: {
             enabled: boolean;
@@ -64649,6 +65277,163 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getScheduleCalendar: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: never;
+        responses: {
+            /** @description The calendar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCalendarSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveCalendarSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listDeliverySubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: never;
+        responses: {
+            /** @description The subscriptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveDeliverySubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeDeliverySubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listExportSchedules: {
         parameters: {
             query?: never;
@@ -72584,6 +73369,190 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    aiRecordsList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                    /** @default 0 */
+                    cursor?: number;
+                    /** @description Requested page size; the answer is capped at the record cap in force. */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description One page of record ids and display labels, the caller-visible total and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** @enum {string} */
+                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                        id: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The records the caller may see, in request order, and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordOpenResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsAggregate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The caller-visible count and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordAggregate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    };
+    getAiPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiPlatformState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setAiPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    platform: {
+                        [key: string]: unknown;
+                    };
+                    reason: string;
+                    version?: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiPlatformState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    simulateAiPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
     };
     getUiIdentity: {
         parameters: {
@@ -73047,7 +74016,7 @@ export interface operations {
     getDataQualityReport: {
         parameters: {
             query?: {
-                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
+                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness";
                 region_id?: number;
             };
             header?: never;
@@ -73068,6 +74037,275 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityTrendsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityTrendsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setDataQualityTrendsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataQualityTrendsSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityTrendsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityTrend: {
+        parameters: {
+            query: {
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
+                scope?: "general" | "pmo";
+                register_key?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityTrendSeries"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityTrendCsv: {
+        parameters: {
+            query: {
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
+                scope?: "general" | "pmo";
+                register_key?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityAlerts: {
+        parameters: {
+            query?: {
+                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAlerts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pruneDataQualitySnapshots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the prune removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityPruneResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    acknowledgeDataQualityAnomaly: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The anomaly. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomaly"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityAnomalies: {
+        parameters: {
+            query?: {
+                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+                status?: "open" | "acknowledged" | "muted";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The anomalies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomalies"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setDataQualityAnomalySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataQualityAnomalySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomalySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityAnomalySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomalySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     listMediaItems: {
