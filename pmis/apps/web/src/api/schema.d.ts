@@ -27323,7 +27323,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-}
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
@@ -35794,6 +35793,7 @@ export interface components {
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
+            contract_lifecycle: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -35826,6 +35826,7 @@ export interface components {
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -46290,6 +46291,23 @@ export interface components {
         /** @description 0.15.945 (UX-2): the Inbox triage (Settings > Screens > Interface). */
         /** @description 0.15.8904 (GAP2-04): fold repeated notices in the bell (Settings > Screens > Interface). */
         /** @description GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface). */
+        /** @description 0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice. */
+        UiContractLifecycle: {
+            /** @description The contract lifecycle module switch (default true). */
+            enabled?: boolean;
+            /** @description A live contract ending within this many days warns about expiry (default 30). */
+            expiry_warn_days?: number;
+            /** @description A live contract whose renewal date is within this many days warns about renewal (default 45). */
+            renewal_warn_days?: number;
+            /** @description An expiry within this many days is critical (default 14). */
+            critical_days?: number;
+            /** @description The currency a new contract takes when none is given (default LYD). */
+            default_currency?: string;
+            /** @description With 1 level a draft amendment can be applied directly; with 2 or 3 it must be approved first, and completing a renewal then also needs the approve grant (default 1). */
+            amendment_approval_levels?: number;
+            /** @description A lifecycle move, a renewal start and a renewal completion need a reason (default true). */
+            require_reason?: boolean;
+        };
         /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
@@ -48198,11 +48216,9 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** @description INT-02 unified result bundle: version, request_id, execution_status, answer, deterministic table/chart, openable citations, query plan, QC warnings, clarification, proposed actions, visible state. */
         AiAskBundle: {
             [key: string]: unknown;
         };
-        /** @description The free-form ask answer with its unified bundle; id is null on a clarification. */
         AiAskAnswer: {
             /** Format: uuid */
             id: string | null;
@@ -48211,8 +48227,116 @@ export interface components {
             bundle: components["schemas"]["AiAskBundle"];
         };
         AiAskSession: components["schemas"]["AiAskSessionSummary"] & {
-            turns: components["schemas"]["AiAskTurn"][];
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
         };
+        Unauthorized: {
+            headers: {
+                /** @description The challenge; always `Bearer`. */
+                "WWW-Authenticate"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        Gone: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        PreconditionFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        PreconditionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        PayloadTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        Unprocessable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        ServiceUnavailable: {
+            headers: {
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        TooManyRequests: {
+            headers: {
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        TaskTransition: {
+            headers: {
+                ETag: components["headers"]["ETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["TransitionResult"];
+            };
+        };
+    };
     responses: {
         /** @description Malformed request. */
         BadRequest: {
@@ -95952,107 +96076,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiRecordsAggregate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                    /** @description Optional text filter on the display columns. */
-                    q?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The caller-visible count and the cap in force. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiRecordAggregate"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiRecordsList: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                    /** @description Optional text filter on the display columns. */
-                    q?: string;
-                    /** @default 0 */
-                    cursor?: number;
-                    /** @description Requested page size; the answer is capped at the record cap in force. */
-                    limit?: number;
-                };
-            };
-        };
-        responses: {
-            /** @description One page of record ids and display labels, the caller-visible total and the cap in force. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiRecordList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiRecordsOpen: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    items: {
-                        /** @enum {string} */
-                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                        id: string;
-                    }[];
-                };
-            };
-        };
-        responses: {
-            /** @description The records the caller may see, in request order, and the cap in force. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiRecordOpenResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
