@@ -22,6 +22,7 @@ import { LinkProposals } from '@/pages/LinkProposals';
 import { StatusUpdates } from '@/pages/StatusUpdates';
 import { Workload } from '@/pages/Workload';
 import { Capacity } from '@/pages/Capacity';
+import { PmoAllocation } from '@/pages/PmoAllocation';
 import { PmoDemands } from '@/pages/PmoDemands';
 import { Portfolios } from '@/pages/Portfolios';
 import { PortfolioDetail } from '@/pages/PortfolioDetail';
@@ -193,6 +194,7 @@ function staffRoutes() {
         <Route path="attendance" element={<Attendance />} />
         <Route path="workload" element={<Workload />} />
         <Route path="capacity" element={<Capacity />} />
+        <Route path="pmo/allocation" element={<PmoAllocation />} />
         <Route path="pmo-demands" element={<PmoDemands />} />
         <Route path="portfolios" element={<Portfolios />} />
         <Route path="portfolios/:id" element={<PortfolioDetail />} />
