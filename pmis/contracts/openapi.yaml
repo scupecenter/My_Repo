@@ -52824,7 +52824,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, notify_bundle, cpm, contractor_watch]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, notify_bundle, cpm, contractor_watch, contract_lifecycle]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -52856,6 +52856,7 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -52890,6 +52891,7 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
