@@ -23609,6 +23609,82 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /pmo/allocations/qualification-gaps:
+    get:
+      tags: [pmo]
+      operationId: getPmoQualificationGaps
+      summary: Qualification gap report from the live Competencies register (PMI-07)
+      description: 'Every holder of a critical skill with the guard verdict (expired, below minimum level, proof missing, proof with no expiry, expiring soon, exempt, eligible), renewal due dates, the gap summary/triggers and eligible alternatives per gap. Reads need `sites` view.'
+      x-db-path: pmo_alloc_qualification_gaps
+      parameters:
+      - name: end_date
+        in: query
+        required: false
+        schema: { type: string, format: date }
+      responses:
+        '200': { description: The gap report., content: { application/json: { schema: { type: object } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/allocations/qualification-exemptions:
+    get:
+      tags: [pmo]
+      operationId: listPmoQualificationExemptions
+      summary: Qualification exemptions (PMI-07)
+      x-db-path: pmo_qual_exemptions_list
+      responses:
+        '200': { description: The exemptions., content: { application/json: { schema: { type: object } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [pmo]
+      operationId: grantPmoQualificationExemption
+      summary: Grant a dated qualification exemption (PMI-07)
+      description: 'Sponsor/Board authority only (unlimited reassign administer or System Admin), never for oneself; authority, reason and a duration of at most 366 days are mandatory; audited and the holder is notified.'
+      x-db-path: pmo_qual_exemption_grant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [person_id, skill_code, authority, reason, valid_from, valid_until]
+              properties:
+                person_id: { type: string, format: uuid }
+                skill_code: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
+                authority: { type: string, enum: [executive_sponsor, steering_board] }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                valid_from: { type: string, format: date }
+                valid_until: { type: string, format: date }
+      responses:
+        '201': { description: The exemption., content: { application/json: { schema: { type: object } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/allocations/qualification-exemptions/{id}/revoke:
+    post:
+      tags: [pmo]
+      operationId: revokePmoQualificationExemption
+      summary: Revoke a qualification exemption (PMI-07)
+      x-db-path: pmo_qual_exemption_revoke
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200': { description: Revoked., content: { application/json: { schema: { type: object } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /pmo/allocations/skills/{person_id}/{skill}:
     get:
       tags: [pmo]
@@ -53675,7 +53751,7 @@ components:
     PmoAllocationSettings:
       type: object
       description: '0.15.9669. Setting `pmo.allocation` (migration 9669). The PMO type is a setting; it gates no feature.'
-      required: [default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, reallocation_enabled, reallocation_go_live_weight, reallocation_capacity_weight, reallocation_min_score, reallocation_horizon_weeks, qualification_guard_enabled, critical_skill_codes, qualification_warn_days, version, can_edit]
+      required: [default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, reallocation_enabled, reallocation_go_live_weight, reallocation_capacity_weight, reallocation_min_score, reallocation_horizon_weeks, qualification_guard_enabled, qualification_warn_only, critical_skill_codes, qualification_warn_days, qualification_min_levels, qualification_proof_required_skills, initiation_ai_draft_enabled, version, can_edit]
       properties:
         pmo_type: { type: [string, 'null'], description: 'Read-only PMO type from #3865 (null until it merges); never written here.' }
         default_mode: { type: string, enum: [hours, percentages] }
@@ -53692,6 +53768,10 @@ components:
         qualification_guard_enabled: { type: boolean, description: 'Qualification guard for critical skills (off by default). While on, a critical skill needs a competency valid through the allocation end at request, commit and reassign; expired or missing qualifications are refused.' }
         critical_skill_codes: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z0-9_]{2,30}$' }, description: 'The skill codes the qualification guard protects.' }
         qualification_warn_days: { type: integer, minimum: 0, maximum: 365, description: 'Pre-expiry warning window in days after the allocation end.' }
+        qualification_warn_only: { type: boolean, description: 'Warn-only mode: qualification gaps warn before assignment and in the gap report but never refuse request, commit or reassign.' }
+        qualification_min_levels: { type: object, additionalProperties: { type: string, enum: [Awareness, Practitioner, Advanced, Trainer] }, description: 'Minimum level per skill code; a holder below it is not eligible.' }
+        qualification_proof_required_skills: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z0-9_]{2,30}$' }, description: 'Skills requiring a certificate/proof reference with a recorded expiry; no expiry is never silently permanent for these.' }
+        initiation_ai_draft_enabled: { type: boolean, description: 'Governed initiation AI drafts on or off (off by default).' }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
@@ -53716,6 +53796,10 @@ components:
             qualification_guard_enabled: { type: boolean, description: 'Optional; absent keeps the stored guard.' }
             critical_skill_codes: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z0-9_]{2,30}$' } }
             qualification_warn_days: { type: integer, minimum: 0, maximum: 365 }
+            qualification_warn_only: { type: boolean }
+            qualification_min_levels: { type: object, additionalProperties: { type: string, enum: [Awareness, Practitioner, Advanced, Trainer] } }
+            qualification_proof_required_skills: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z0-9_]{2,30}$' } }
+            initiation_ai_draft_enabled: { type: boolean }
     PmoAllocation:
       type: object
       description: '0.15.9669. A dated allocation (migration 9669).'

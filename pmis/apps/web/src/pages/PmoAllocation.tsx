@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, downloadFile } from '@/api/client';
 import { useCapacitySettings, usePmoAllocConflicts, usePmoAllocations, usePmoAllocationSettings, usePmoAllocSimulations, usePmoWorkforce, usePmoReprioritization, useSetPmoAllocationSettings, useSetPmoWorkforceSettings, useSetPmoReprioritizationSettings } from '@/api/settings';
@@ -30,6 +30,8 @@ export function PmoAllocation() {
   const settings = usePmoAllocationSettings();
   const capset = useCapacitySettings();
   const sims = usePmoAllocSimulations();
+  const qualGaps = useQuery({ queryKey: ['pmo-alloc-qualification-gaps'],
+    queryFn: () => api.get<{ gaps: { person_id: string | null; person_name: string | null; skill_code: string; status: string; renewal_due: string | null; alternatives: { person_name: string | null }[] }[] }>('/pmo/allocations/qualification-gaps') });
   const setSettings = useSetPmoAllocationSettings();
   const [reason, setReason] = useState('');
   const [resolveId, setResolveId] = useState<string | null>(null);
@@ -208,6 +210,20 @@ export function PmoAllocation() {
       )}
       <section className="card overflow-x-auto p-3">
         {list.isLoading ? <LoadingSkeleton testid="pmoalloc-loading" /> : body()}
+      </section>
+      <section className="card space-y-2 p-3" data-testid="pmoalloc-qualification-gaps">
+        <h2 className="font-bold">{t('pmo_allocation.qualification_gaps_title')}</h2>
+        {(qualGaps.data?.gaps ?? []).filter((g) => !fSkill || g.skill_code === fSkill).length === 0
+          ? <p className="text-sm text-mute">{t('pmo_allocation.qualification_gaps_none')}</p>
+          : (qualGaps.data?.gaps ?? []).filter((g) => !fSkill || g.skill_code === fSkill).map((g) => (
+            <p key={`${g.person_id ?? g.person_name}-${g.skill_code}-${g.status}`} className="text-sm" role="alert"
+              data-testid={`pmoalloc-qual-gap-${g.person_id ?? 'name'}-${g.skill_code}`}>
+              <span className={`chip ${TONE.over}`}>{g.status}</span>{' '}
+              {t('pmo_allocation.qualification_gap_row', { person: g.person_name ?? g.person_id ?? '', skill: g.skill_code, status: g.status })}
+              {g.renewal_due ? ` · ${t('pmo_allocation.qualification_renewal', { date: g.renewal_due })}` : ''}
+              {g.alternatives.length ? ` · ${t('pmo_allocation.qualification_alternatives', { names: g.alternatives.map((a) => a.person_name ?? '').join(', ') })}` : ''}
+            </p>
+          ))}
       </section>
       <section className="card space-y-3 p-3" data-testid="pmoalloc-request">
         <h2 className="font-bold">{t('pmo_allocation.request_title')}</h2>

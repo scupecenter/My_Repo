@@ -18,7 +18,7 @@ import {
 import {
   REPRIORITIZATION_SETTINGS, decideReprioritization, proposeReprioritization,
 } from './reprioritization.rules';
-import { eligibleAlternatives, expiryWarning, qualificationEligibility, type AlternativeCandidate, type CompetencyRow } from './qualification.rules';
+import { eligibleAlternatives, expiryWarning, preAssignmentWarning, qualificationEligibility, type AlternativeCandidate, type CompetencyRow, type QualificationExemption, type QualificationLevel } from './qualification.rules';
 import {
   INITIATION_RESOURCE_PERMISSIONS, INITIATION_RESOURCE_ROLE_MATRIX, assessInitiationResourcePlan,
   assessInitiationResourceRoleHolders, buildInitiationResourceAiDraft, competenceGapReport,
@@ -190,8 +190,12 @@ const settingsBody = z.object({
   reallocation_min_score: z.number().int().min(0).max(100),
   reallocation_horizon_weeks: z.number().int().min(1).max(26),
   qualification_guard_enabled: z.boolean().optional(),
+  qualification_warn_only: z.boolean().optional(),
   critical_skill_codes: z.array(z.string().regex(/^[a-z0-9_]{2,30}$/)).max(100).optional(),
   qualification_warn_days: z.number().int().min(0).max(365).optional(),
+  qualification_min_levels: z.record(z.string().regex(/^[a-z0-9_]{2,30}$/),
+    z.enum(['Awareness', 'Practitioner', 'Advanced', 'Trainer'])).optional(),
+  qualification_proof_required_skills: z.array(z.string().regex(/^[a-z0-9_]{2,30}$/)).max(100).optional(),
   initiation_ai_draft_enabled: z.boolean().optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict().refine((b) => b.reallocation_go_live_weight + b.reallocation_capacity_weight > 0, {
@@ -212,8 +216,11 @@ export interface PmoAllocationSettingsDto {
   reallocation_min_score: number;
   reallocation_horizon_weeks: number;
   qualification_guard_enabled: boolean;
+  qualification_warn_only: boolean;
   critical_skill_codes: string[];
   qualification_warn_days: number;
+  qualification_min_levels: Record<string, QualificationLevel>;
+  qualification_proof_required_skills: string[];
   initiation_ai_draft_enabled?: boolean;
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
@@ -249,8 +256,11 @@ export class PmoAllocationService {
     const body = {
       ...parsed,
       qualification_guard_enabled: parsed.qualification_guard_enabled ?? cur.qualification_guard_enabled ?? false,
+      qualification_warn_only: parsed.qualification_warn_only ?? cur.qualification_warn_only ?? false,
       critical_skill_codes: parsed.critical_skill_codes ?? cur.critical_skill_codes ?? [],
       qualification_warn_days: parsed.qualification_warn_days ?? cur.qualification_warn_days ?? 30,
+      qualification_min_levels: parsed.qualification_min_levels ?? cur.qualification_min_levels ?? {},
+      qualification_proof_required_skills: parsed.qualification_proof_required_skills ?? cur.qualification_proof_required_skills ?? [],
       initiation_ai_draft_enabled: parsed.initiation_ai_draft_enabled ?? cur.initiation_ai_draft_enabled ?? false,
     };
     const etag = parseIfMatch(ifMatch);
@@ -334,21 +344,80 @@ export class PmoAllocationService {
     const cfg = await this.getSettings();
     const today = new Date().toISOString().slice(0, 10);
     const end = endDate ?? today;
+    const exemptions = await this.call(Prisma.sql`SELECT pmo_qual_exemptions_list() AS j`) as { items?: QualificationExemption[] };
+    const exemption = (exemptions.items ?? []).find((e) => e.person_id === personId
+      && e.skill_code.toLowerCase() === skill.toLowerCase()) ?? null;
     const eligibility = qualificationEligibility({
       skill_code: skill,
       competencies: (r.competencies ?? []) as CompetencyRow[],
       start_date: today, end_date: end,
       settings: {
         qualification_guard_enabled: cfg.qualification_guard_enabled ?? false,
+        qualification_warn_only: cfg.qualification_warn_only ?? false,
         critical_skill_codes: cfg.critical_skill_codes ?? [],
         qualification_warn_days: cfg.qualification_warn_days ?? 30,
+        qualification_min_levels: cfg.qualification_min_levels ?? {},
+        qualification_proof_required_skills: cfg.qualification_proof_required_skills ?? [],
       },
+      exemption,
     });
     return { ...r, eligibility, expiry_warning: expiryWarning(eligibility),
+      pre_assignment_warning: preAssignmentWarning(eligibility),
+      renewal_due: eligibility.valid_until,
       alternatives: eligibleAlternatives({
         candidates: (r.alternatives ?? []) as AlternativeCandidate[],
         exclude_person_id: personId, end_date: end,
+        min_level: eligibility.min_level, proof_required: eligibility.proof_required,
       }) };
+  }
+
+  /** PMI-07 gap report from the live Competencies register, with the
+   * competence-gap summary/triggers and eligible alternatives per gap. */
+  async qualificationGaps(endDate?: string): Promise<unknown> {
+    if (endDate !== undefined && !dateRe.test(endDate)) {
+      throw problems.validation([{ path: '/end_date', code: 'invalid', message: 'A date the qualification must stay valid through.' }]);
+    }
+    const r = await this.call(Prisma.sql`SELECT pmo_alloc_qualification_gaps(${endDate ?? null}::date) AS j`) as
+      { rows?: { person_id: string | null; person_name: string | null; skill_code: string; status: string; valid_until: string | null; critical: boolean; level: string | null; certificate_no: string | null; proof_ref: string | null }[] };
+    const rows = r.rows ?? [];
+    const cfg = await this.getSettings();
+    const gaps = competenceGapReport(rows);
+    const eligibleBySkill = new Map<string, typeof rows>();
+    for (const row of rows.filter((x) => x.status === 'eligible' || x.status === 'expiring_soon')) {
+      eligibleBySkill.set(row.skill_code, [...(eligibleBySkill.get(row.skill_code) ?? []), row]);
+    }
+    return { ...r, summary: gaps, warn_only: cfg.qualification_warn_only ?? false,
+      gaps: gaps.gaps.map((g) => ({ ...g, renewal_due: g.valid_until,
+        alternatives: eligibleAlternatives({
+          candidates: (eligibleBySkill.get(g.skill_code) ?? []).map((x) => ({
+            person_id: x.person_id, person_name: x.person_name, level: x.level,
+            valid_until: x.valid_until, certificate_no: x.certificate_no, proof_ref: x.proof_ref })),
+          exclude_person_id: g.person_id, end_date: endDate ?? new Date().toISOString().slice(0, 10),
+          min_level: (cfg.qualification_min_levels ?? {})[g.skill_code] ?? null,
+          proof_required: (cfg.qualification_proof_required_skills ?? []).includes(g.skill_code),
+        }) })) };
+  }
+
+  async grantExemption(auth: AuthContext, body: unknown): Promise<unknown> {
+    const b = parse(z.object({
+      person_id: uuidSchema, skill_code: z.string().regex(/^[a-z0-9_]{2,30}$/),
+      authority: z.enum(['executive_sponsor', 'steering_board']),
+      reason: z.string().trim().min(3).max(1000),
+      valid_from: date, valid_until: date,
+    }).strict(), body ?? {});
+    void auth;
+    return this.call(Prisma.sql`SELECT pmo_qual_exemption_grant(${b.person_id}::uuid, ${b.skill_code}::text,
+      ${b.authority}::text, ${b.reason}::text, ${b.valid_from}::date, ${b.valid_until}::date) AS j`);
+  }
+
+  async revokeExemption(auth: AuthContext, id: string, body: unknown): Promise<unknown> {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), body ?? {});
+    void auth;
+    return this.call(Prisma.sql`SELECT pmo_qual_exemption_revoke(${this.id(id)}::uuid, ${b.reason}::text) AS j`);
+  }
+
+  async listExemptions(): Promise<unknown> {
+    return this.call(Prisma.sql`SELECT pmo_qual_exemptions_list() AS j`);
   }
 
   /** Stored reprioritization settings and the decision register (migration 11621). */
@@ -600,10 +669,16 @@ export class PmoAllocationService {
       const verdict = assessInitiationResourcePlan(body.plan as InitiationResourcePlan,
         body.settings as never,
         { qualification_guard_enabled: cfg.qualification_guard_enabled ?? false,
+          qualification_warn_only: cfg.qualification_warn_only ?? false,
           critical_skill_codes: cfg.critical_skill_codes ?? [],
-          qualification_warn_days: cfg.qualification_warn_days ?? 30 });
+          qualification_warn_days: cfg.qualification_warn_days ?? 30,
+          qualification_min_levels: cfg.qualification_min_levels ?? {},
+          qualification_proof_required_skills: cfg.qualification_proof_required_skills ?? [] });
       const roles = assessInitiationResourceRoleHolders((body.role_holders as never) ?? {});
-      const gaps = competenceGapReport((body.competence_rows as never) ?? []);
+      const live = body.competence_rows
+        ? competenceGapReport(body.competence_rows as never)
+        : ((await this.qualificationGaps()) as { summary: ReturnType<typeof competenceGapReport> }).summary;
+      const gaps = live;
       const problemsList = [...verdict.problems, ...roles.problems];
       return { preview_only: true, writes: false, ready: problemsList.length === 0,
         problems: problemsList, warnings: [...verdict.warnings, ...roles.warnings],

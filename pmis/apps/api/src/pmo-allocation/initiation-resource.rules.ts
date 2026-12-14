@@ -157,6 +157,7 @@ export function assessInitiationResourcePlan(
       });
       if (!verdict.eligible) problems.push(`holder_not_competent:${r.ref}:${verdict.status}`);
       else if (verdict.status === 'expiring_soon') warnings.push(`competence_expiring_soon:${r.ref}:${verdict.valid_until}`);
+      for (const w of verdict.warnings) warnings.push(`holder_qualification_warning:${r.ref}:${w}`);
     }
   }
   const ready = problems.length === 0;
@@ -436,7 +437,7 @@ export function competenceGapReport(rows: {
   status: string; valid_until: string | null; critical: boolean;
 }[]): { total: number; eligible: number; gaps: typeof rows; expiring_soon: typeof rows;
   by_skill: Record<string, { total: number; gaps: number }>; triggers: InitiationTrigger[] } {
-  const gaps = rows.filter((r) => ['expired', 'missing'].includes(r.status));
+  const gaps = rows.filter((r) => ['expired', 'missing', 'below_min_level', 'proof_missing', 'proof_no_expiry'].includes(r.status));
   const expiring = rows.filter((r) => r.status === 'expiring_soon');
   const by_skill: Record<string, { total: number; gaps: number }> = {};
   for (const r of rows) {

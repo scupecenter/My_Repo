@@ -234,3 +234,24 @@ revert patch with its audit event. AI drafts are off by default.
 - `POST /pmo/allocations/initiation-ai-draft`: draft only under the
   caller's own permission/scope; AI never commits, assigns, approves,
   submits, sends or activates.
+
+## PMI-07 qualification completion (2026-12-14)
+
+- Stored settings (admin, reason, step-up, If-Match, audited):
+  `qualification_warn_only` (gaps warn before assignment and in the gap
+  report, never refuse), `qualification_min_levels` (minimum level per
+  skill), `qualification_proof_required_skills` (certificate/proof
+  reference distinct from level; no expiry date is never silently
+  permanent for these skills), plus `initiation_ai_draft_enabled` now
+  stored by the same door.
+- One verdict (`qualification.rules.ts`, mirrored by the database guard
+  at request, commit and reassign): missing, expired, below minimum
+  level, proof missing, proof with no expiry, expiring soon, exempt.
+- Exemptions (`pmo_qualification_exemptions`): Sponsor/Board authority
+  only, never for oneself, reason and duration (at most 366 days)
+  mandatory, grant/revoke audited, holder notified.
+- Gap report (`GET /pmo/allocations/qualification-gaps`) from the live
+  Competencies register with renewal due dates and eligible alternatives
+  per gap; the allocation screen shows it as the pre-assignment warning,
+  filtered by the selected skill. Skills door returns
+  `pre_assignment_warning` and `renewal_due`.

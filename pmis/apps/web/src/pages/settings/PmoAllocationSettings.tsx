@@ -21,8 +21,11 @@ interface Values {
   reallocation_min_score: number;
   reallocation_horizon_weeks: number;
   qualification_guard_enabled: boolean;
+  qualification_warn_only: boolean;
   critical_skill_codes: string[];
   qualification_warn_days: number;
+  qualification_min_levels: Record<string, string>;
+  qualification_proof_required_skills: string[];
   initiation_ai_draft_enabled: boolean;
 }
 interface Doc { version?: number; can_edit?: boolean; settings?: Record<string, unknown>; [k: string]: unknown }
@@ -46,7 +49,7 @@ function PmoAllocationCarrierSettings() {
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="pmoAllocSet-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="pmoAllocSet-loading" />;
   const src = q.data as unknown as Record<string, unknown>;
-  const loaded: Values = { default_mode: (src.default_mode as never) ?? 'hours', default_weekly_hours: (src.default_weekly_hours as never) ?? 40, over_allocation_pct: (src.over_allocation_pct as never) ?? 100, request_ttl_days: (src.request_ttl_days as never) ?? 14, simulation_weeks: (src.simulation_weeks as never) ?? 12, notify_decisions: (src.notify_decisions as never) ?? false, reallocation_enabled: (src.reallocation_enabled as never) ?? false, reallocation_go_live_weight: (src.reallocation_go_live_weight as never) ?? 60, reallocation_capacity_weight: (src.reallocation_capacity_weight as never) ?? 40, reallocation_min_score: (src.reallocation_min_score as never) ?? 50, reallocation_horizon_weeks: (src.reallocation_horizon_weeks as never) ?? 8, qualification_guard_enabled: (src.qualification_guard_enabled as never) ?? false, critical_skill_codes: (src.critical_skill_codes as never) ?? [], qualification_warn_days: (src.qualification_warn_days as never) ?? 30, initiation_ai_draft_enabled: (src.initiation_ai_draft_enabled as never) ?? false };
+  const loaded: Values = { default_mode: (src.default_mode as never) ?? 'hours', default_weekly_hours: (src.default_weekly_hours as never) ?? 40, over_allocation_pct: (src.over_allocation_pct as never) ?? 100, request_ttl_days: (src.request_ttl_days as never) ?? 14, simulation_weeks: (src.simulation_weeks as never) ?? 12, notify_decisions: (src.notify_decisions as never) ?? false, reallocation_enabled: (src.reallocation_enabled as never) ?? false, reallocation_go_live_weight: (src.reallocation_go_live_weight as never) ?? 60, reallocation_capacity_weight: (src.reallocation_capacity_weight as never) ?? 40, reallocation_min_score: (src.reallocation_min_score as never) ?? 50, reallocation_horizon_weeks: (src.reallocation_horizon_weeks as never) ?? 8, qualification_guard_enabled: (src.qualification_guard_enabled as never) ?? false, qualification_warn_only: (src.qualification_warn_only as never) ?? false, critical_skill_codes: (src.critical_skill_codes as never) ?? [], qualification_warn_days: (src.qualification_warn_days as never) ?? 30, qualification_min_levels: (src.qualification_min_levels as never) ?? {}, qualification_proof_required_skills: (src.qualification_proof_required_skills as never) ?? [], initiation_ai_draft_enabled: (src.initiation_ai_draft_enabled as never) ?? false };
   const v = draft ?? loaded;
   const set = (next: Values) => setDraft(next);
   const canEdit = q.data.can_edit !== false;
@@ -123,6 +126,22 @@ function PmoAllocationCarrierSettings() {
         <input type="number" min={0} max={365} className="input mt-1 w-32 font-normal" disabled={!canEdit}
           data-testid="pmoAllocSet-qualification_warn_days" value={v.qualification_warn_days} onChange={(e) => set({ ...v, qualification_warn_days: Number(e.target.value) })} />
         <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.qualification_warn_days_hint')}</span>
+      </label>
+      <label className="flex items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" disabled={!canEdit} data-testid="pmoAllocSet-qualification_warn_only" checked={v.qualification_warn_only === true} onChange={(e) => set({ ...v, qualification_warn_only: e.target.checked })} />
+        <span>{t('pmoAllocSet.qualification_warn_only')}<span className="block text-xs font-normal text-mute">{t('pmoAllocSet.qualification_warn_only_hint')}</span></span>
+      </label>
+      <label className="block text-sm font-semibold">{t('pmoAllocSet.qualification_min_levels')}
+        <input type="text" className="input mt-1 w-96 font-normal" disabled={!canEdit}
+          data-testid="pmoAllocSet-qualification_min_levels" value={Object.entries(v.qualification_min_levels ?? {}).map(([k, lvl]) => `${k}:${lvl}`).join(', ')}
+          onChange={(e) => set({ ...v, qualification_min_levels: Object.fromEntries(e.target.value.split(',').map((pair) => pair.split(':').map((x) => x.trim())).filter(([k, lvl]) => /^[a-z0-9_]{2,30}$/.test(k ?? '') && ['Awareness', 'Practitioner', 'Advanced', 'Trainer'].includes(lvl ?? ''))) })} />
+        <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.qualification_min_levels_hint')}</span>
+      </label>
+      <label className="block text-sm font-semibold">{t('pmoAllocSet.qualification_proof_required_skills')}
+        <input type="text" className="input mt-1 w-96 font-normal" disabled={!canEdit}
+          data-testid="pmoAllocSet-qualification_proof_required_skills" value={(v.qualification_proof_required_skills ?? []).join(', ')}
+          onChange={(e) => set({ ...v, qualification_proof_required_skills: e.target.value.split(',').map((c) => c.trim().toLowerCase()).filter((c) => /^[a-z0-9_]{2,30}$/.test(c)) })} />
+        <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.qualification_proof_required_skills_hint')}</span>
       </label>
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" disabled={!canEdit} data-testid="pmoAllocSet-initiation_ai_draft_enabled" checked={v.initiation_ai_draft_enabled === true} onChange={(e) => set({ ...v, initiation_ai_draft_enabled: e.target.checked })} />

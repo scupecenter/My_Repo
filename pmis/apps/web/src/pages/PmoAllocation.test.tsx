@@ -28,6 +28,7 @@ describe('PMO allocation', () => {
     const u = userEvent.setup();
     page();
     await screen.findByTestId('pmoalloc-conflicts');
+    expect(await screen.findByTestId('pmoalloc-qualification-gaps')).toBeInTheDocument();
     expect(screen.getByTestId('pmoalloc-conflict-00000000-0000-4000-8000-000000001004-2026-12-14')).toHaveTextContent('250%');
     const list = await api.get<{ items: PmoAllocationRow[] }>('/pmo/allocations');
     const req = list.items.find((a) => a.status === 'requested')!;

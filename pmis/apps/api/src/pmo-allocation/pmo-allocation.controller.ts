@@ -75,6 +75,28 @@ export class PmoAllocationController {
     return this.svc.initiationRoles((body ?? {}) as Record<string, unknown>);
   }
 
+  @Get('qualification-gaps')
+  qualificationGaps(@Query('end_date') endDate?: string) {
+    return this.svc.qualificationGaps(endDate);
+  }
+
+  @Get('qualification-exemptions')
+  listExemptions() {
+    return this.svc.listExemptions();
+  }
+
+  @Post('qualification-exemptions')
+  @HttpCode(201)
+  grantExemption(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.grantExemption(auth, body);
+  }
+
+  @Post('qualification-exemptions/:id/revoke')
+  @HttpCode(200)
+  revokeExemption(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.revokeExemption(auth, id, body);
+  }
+
   @Get('skills/:person_id/:skill')
   skills(@Param('person_id') personId: string, @Param('skill') skill: string, @Query('end_date') endDate?: string) {
     return this.svc.skills(personId, skill, endDate);
