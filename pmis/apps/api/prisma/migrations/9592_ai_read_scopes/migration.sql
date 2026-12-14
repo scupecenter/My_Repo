@@ -8,7 +8,11 @@
 -- Row security and the field masks still decide which rows and fields; this is the gate in front of them, so the AI never sees a kind of data
 -- the person was not given for the AI. The scopes: sites, tasks, registers, documents, companies, warehouse, reports, dashboards.
 -- ai_read_scopes() lists the scopes the caller may use now; ai_can_read(scope) answers for one (unknown scope = false).
--- Both are plain STABLE functions that run as the caller (no SECURITY DEFINER): they only combine ai_cfg() and app_can(), which carry their own gates.
+-- Both are plain STABLE functions that run as the caller (no SECURITY DEFINER): they only combine ai_cfg() and
+-- app_has_permission(app_actor(), ...), which carry their own gates. The permission check is the assignment one,
+-- not app_can(): app_can() counts a right only when held for ALL regions (it guards global configuration), which
+-- would lock every region-scoped person out of the AI reader; here a region-scoped assignment counts and row
+-- security still decides which rows that person sees.
 -- No permission module of the database changes: module keys are free text in permission_grants; the grid lists the new module from the API catalogue.
 
 CREATE OR REPLACE FUNCTION ai_read_scopes() RETURNS jsonb
@@ -16,8 +20,8 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT coalesce(jsonb_agg(s.scope ORDER BY s.scope), '[]'::jsonb)
   FROM unnest(ARRAY['companies', 'dashboards', 'documents', 'registers', 'reports', 'sites', 'tasks', 'warehouse']) AS s(scope)
   WHERE (public.ai_cfg() ->> 'access') <> 'off'
-    AND public.app_can('ai', 'view')
-    AND public.app_can('ai_read.' || s.scope, 'view');
+    AND public.app_has_permission(public.app_actor(), 'ai', 'view')
+    AND public.app_has_permission(public.app_actor(), 'ai_read.' || s.scope, 'view');
 $$;
 
 CREATE OR REPLACE FUNCTION ai_can_read(p_scope text) RETURNS boolean
