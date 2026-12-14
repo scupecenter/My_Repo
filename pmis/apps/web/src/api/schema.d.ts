@@ -28940,7 +28940,7 @@ export interface paths {
             cookie?: never;
         };
         /** Workforce gaps and scenarios */
-        get: operations["getPmoWorkforce"];
+        get: operations["getPmoGovernanceWorkforce"];
         put?: never;
         /** Save workforce plan rows */
         post: operations["savePmoWorkforce"];
@@ -28995,7 +28995,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Human decision on a reprioritization proposal */
-        post: operations["decidePmoReprioritization"];
+        post: operations["decidePmoGovernanceReprioritization"];
         delete?: never;
         options?: never;
         head?: never;
@@ -105074,7 +105074,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getPmoWorkforce: {
+    getPmoGovernanceWorkforce: {
         parameters: {
             query?: never;
             header?: never;
@@ -105206,7 +105206,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    decidePmoReprioritization: {
+    decidePmoGovernanceReprioritization: {
         parameters: {
             query?: never;
             header?: never;

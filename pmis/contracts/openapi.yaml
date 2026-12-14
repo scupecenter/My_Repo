@@ -41374,7 +41374,7 @@ paths:
   /pmo/governance/workforce:
     get:
       tags: [pmo]
-      operationId: getPmoWorkforce
+      operationId: getPmoGovernanceWorkforce
       summary: Workforce gaps and scenarios
       responses:
         '200':
@@ -41452,7 +41452,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       tags: [pmo]
-      operationId: decidePmoReprioritization
+      operationId: decidePmoGovernanceReprioritization
       summary: Human decision on a reprioritization proposal
       requestBody:
         required: true

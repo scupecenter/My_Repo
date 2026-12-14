@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- initiation payloads are server-shaped JSON documents edited field by field */
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
@@ -109,8 +109,8 @@ export function ProjectInitiationPanel() {
   const pm = assignments.find((a) => a.roleCode === 'project_manager')?.userId ?? '';
   const policy: Record<string, any> = dashboard.data?.settings ?? selected?.policy ?? {};
   const linkOptions: Record<string, any> = selected?.link_options ?? {};
-  const nonVotingUser = (userId: string) => assignments.some((a) => a.userId === userId
-    && NON_VOTING_ROLES.includes(a.roleCode)) || userId === secretaryId;
+  const nonVotingUser = useCallback((userId: string) => assignments.some((a) => a.userId === userId
+    && NON_VOTING_ROLES.includes(a.roleCode)) || userId === secretaryId, [assignments, secretaryId]);
   const decisionLinks = [
     { kind: 'evidence', ref: linkEvidence || linkOptions.evidence?.[0]?.ref || '' },
     { kind: 'business_case', ref: linkBusinessCase || selected?.id || '' },
@@ -193,7 +193,7 @@ export function ProjectInitiationPanel() {
         ?? primarySponsor, version: '1' }] : [],
     trace: ['requirement', 'acceptance', 'gate', 'closure', 'benefit'].map((kind) => ({
       kind, ref: form.traceRefs ? `${kind}:${form.traceRefs}` : '', ownerId: pm })),
-  }), [form, assignments, members, primarySponsor, pm, chairId, secretaryId, policy, linkOptions, delegationValidTo]);
+  }), [form, assignments, members, primarySponsor, pm, chairId, secretaryId, policy, linkOptions, delegationValidTo, nonVotingUser]);
 
   const field = (name: string, label: string, area = false) => (
     <label key={name} className="block text-sm">{label}
