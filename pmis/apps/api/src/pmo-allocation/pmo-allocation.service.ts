@@ -11,6 +11,10 @@ import { DbService } from '../db/db.service';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
 import { evaluatePlan, rankCandidates, type ReallocationCandidate } from './reallocation';
+import {
+  compareScenarios, contractorCapBreaches, successionThinSpots, workforceGaps,
+  type WorkforceRow,
+} from './workforce-planning.rules';
 
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 const date = z.string().regex(dateRe);
@@ -88,6 +92,39 @@ const saveSchema = z.object({
   proposals,
   version: z.number().int().min(1).optional(),
 }).strict();
+
+const workforceSettingsBody = z.object({
+  enabled: z.boolean(),
+  horizon_periods: z.number().int().min(1).max(36),
+  target_utilisation_pct: z.number().int().min(1).max(100),
+  overload_pct: z.number().int().min(50).max(300),
+  contractor_share_cap_pct: z.number().int().min(0).max(100),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+const workforcePlanBody = z.object({
+  skill: z.string().trim().min(1).max(80),
+  period: z.string().regex(/^\d{4}-\d{2}$/),
+  scenario: z.string().trim().min(1).max(60).default('base'),
+  demand_fte: z.number().min(0).max(100000),
+  supply_fte: z.number().min(0).max(100000),
+  contractor_fte: z.number().min(0).max(100000),
+  succession_ready_fte: z.number().min(0).max(100000),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+const workforceDeleteBody = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
+
+export interface PmoWorkforceSettingsDto {
+  enabled: boolean;
+  horizon_periods: number;
+  target_utilisation_pct: number;
+  overload_pct: number;
+  contractor_share_cap_pct: number;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number;
+  can_edit: boolean;
+  rows: (WorkforceRow & { id: string; scenario: string })[];
+}
 
 const settingsBody = z.object({
   default_mode: z.enum(['hours', 'percentages']),
@@ -304,6 +341,61 @@ export class PmoAllocationService {
         recommended: metricJson(evaluatePlan(ranked, { manual: false })),
       },
     };
+  }
+
+  /**
+   * Workforce planning (migration 11621): the settings and plan register come
+   * from the definer door; gaps, hiring need, succession coverage, contractor
+   * cap breaches and the scenario comparison are computed here by the one
+   * rules module, so the screen never re-derives them.
+   */
+  async workforceState(): Promise<unknown> {
+    const raw = (await this.call(Prisma.sql`SELECT pmo_workforce_state() AS j`)) as PmoWorkforceSettingsDto;
+    const cfg = {
+      target_utilisation_pct: raw.target_utilisation_pct,
+      overload_pct: raw.overload_pct,
+      contractor_share_cap_pct: raw.contractor_share_cap_pct,
+    };
+    const rows = (raw.rows ?? []).map((r) => ({
+      ...r,
+      demand_fte: Number(r.demand_fte), supply_fte: Number(r.supply_fte),
+      contractor_fte: Number(r.contractor_fte), succession_ready_fte: Number(r.succession_ready_fte ?? 0),
+    }));
+    const gaps = workforceGaps(rows, cfg).map((g, i) => ({ ...g, id: rows[i]!.id, scenario: rows[i]!.scenario }));
+    const byScenario = new Map<string, WorkforceRow[]>();
+    for (const r of rows) byScenario.set(r.scenario, [...(byScenario.get(r.scenario) ?? []), r]);
+    return {
+      ...raw,
+      rows: gaps,
+      contractor_cap_breaches: contractorCapBreaches(gaps, raw.contractor_share_cap_pct),
+      succession_thin_spots: successionThinSpots(gaps),
+      scenarios: compareScenarios([...byScenario.entries()].map(([name, rs]) => ({ name, rows: rs }))),
+    };
+  }
+
+  async setWorkforceSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<unknown> {
+    const { reason, ...body } = parse(workforceSettingsBody, raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    await this.call(Prisma.sql`SELECT admin_set_pmo_workforce(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS j`);
+    return this.workforceState();
+  }
+
+  async upsertWorkforcePlan(auth: AuthContext, raw: unknown): Promise<unknown> {
+    const { reason, ...body } = parse(workforcePlanBody, raw ?? {});
+    await this.access.requireAdmin('settings', 'edit');
+    await this.stepUp.require(auth);
+    await this.call(Prisma.sql`SELECT pmo_workforce_plan_upsert(${JSON.stringify(body)}::jsonb, ${reason}::text) AS j`);
+    return this.workforceState();
+  }
+
+  async deleteWorkforcePlan(auth: AuthContext, id: string, raw: unknown): Promise<unknown> {
+    const { reason } = parse(workforceDeleteBody, raw ?? {});
+    await this.access.requireAdmin('settings', 'edit');
+    await this.stepUp.require(auth);
+    await this.call(Prisma.sql`SELECT pmo_workforce_plan_delete(${this.id(id)}::uuid, ${reason}::text) AS j`);
+    return this.workforceState();
   }
 
   async listSimulations(): Promise<unknown> {

@@ -139,6 +139,8 @@ export type FieldFormSubmission = S['FieldFormSubmission'];
 export type CapacityPlanSettings = S['CapacityPlanSettings'];
 export type CapacityPlan = S['CapacityPlan'];
 /** PMO-04 (0.15.9669, migration 9669): dated resource allocation, request-and-commit, conflicts and simulation. */
+export type PmoWorkforceState = S['PmoWorkforceState'];
+export type PmoWorkforceRow = S['PmoWorkforceRow'];
 export type PmoAllocation = S['PmoAllocation'];
 export type PmoAllocationSettings = S['PmoAllocationSettings'];
 export type PmoAllocationList = S['PmoAllocationList'];

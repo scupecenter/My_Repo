@@ -4,7 +4,7 @@ info:
   version: 0.15.11621
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.11621 (2026-12-13, migration 11621, mirror `db/sql/11621_pmo_workforce_planning.sql`): workforce planning demand vs supply by skill/period with gap, utilisation, overload guard, contractor-share cap, hiring need at target utilisation and scenario comparison preview; off-by-default `pmo.workforce_planning` settings. No new path.
+    - 0.15.11621 (2026-12-13, migration 11621, mirror `db/sql/11621_pmo_workforce_planning.sql`): workforce planning demand vs supply by skill/period with gap, utilisation, overload guard, contractor-share cap, hiring need at target utilisation, succession coverage and scenario comparison preview; off-by-default `pmo.workforce_planning` settings changed only through `admin_set_pmo_workforce`. New paths `GET /pmo/workforce` (settings, plan rows with computed gaps, breaches, succession thin spots and scenario comparison), `POST /pmo/workforce/plan` and `POST /pmo/workforce/plan/{id}/delete` (System Admin or settings-edit delegate, reason, step-up, audited; writes refused while the feature is off), and `GET`/`PUT /settings/pmo-workforce` (reason, step-up, If-Match, audited `pmo_workforce_update`). No new permission key.
     - 0.15.11614 (2026-12-13, migration 11614, mirror `db/sql/11614_dashboard_portfolio_exceptions.sql`): server persistence for `dashboard.portfolio_exceptions` (full exception-first settings, off by default) with `GET`/`PUT /settings/dashboard/portfolio-exceptions` (read `dashboard.view`, write `admin.settings` edit, reason, If-Match, audited `portfolio_exceptions_update`). The rollup carries the accountable owner person, team and go-live date per project from the 9647 columns (`projects.owner_user_id`/`team_code`/`go_live_date`, null until an admin sets them). Additive; nothing changes until an admin enables it.
     - 0.15.9679 (2026-12-13, migration 9679, mirror `db/sql/9679_portfolio_registry_keys_primer_brand.sql`): `portfolio.insight` and `dashboard.portfolio_exceptions` declared in the central settings registry with their seed defaults (both off by default), and `primer` registered as the seventh `UiBrand` design (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`; visual only, status colours never change). Additive, no new path.
     - 0.15.9660 (2026-12-13, migration 9660, mirror `db/sql/9660_pmo_settings_registry_keys.sql`): the PMO settings keys `pmo.settings` and `pmo.telecom_metrics` declared in the central settings registry with their complete seed defaults (every behaviour switch off by default), and the programme-consistency check in `pmo_project_save` made dynamic so project creation works before the programme tables land. Additive, no new path.
@@ -16796,6 +16796,70 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/workforce:
+    get:
+      tags: [pmo]
+      operationId: getPmoWorkforce
+      summary: Workforce planning state (0.15.11621)
+      description: 'The workforce planning settings (off by default), the plan register by skill, period and scenario with the computed gap, utilisation, contractor share, succession coverage and hiring need per row, the contractor-cap breaches, the succession thin spots and the scenario comparison. Every signed-in user may read it; `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.'
+      x-db-path: pmo_workforce_state
+      responses:
+        '200':
+          description: The workforce planning state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWorkforceState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo/workforce/plan:
+    post:
+      tags: [pmo]
+      operationId: upsertPmoWorkforcePlan
+      summary: Write one workforce plan row (reason, step-up, audited) (0.15.11621)
+      description: 'One row per scenario, skill and period: demand, internal supply, contractor and succession-ready FTE. A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters) and a step-up are required; refused while workforce planning is off in settings. Audited `pmo_workforce_plan_upsert`. Answers the full state.'
+      x-step-up: true
+      x-db-path: pmo_workforce_plan_upsert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWorkforcePlanInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWorkforceState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/workforce/plan/{id}/delete:
+    post:
+      tags: [pmo]
+      operationId: deletePmoWorkforcePlan
+      summary: Delete one workforce plan row (reason, step-up, audited) (0.15.11621)
+      description: 'A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters) and a step-up are required. Audited `pmo_workforce_plan_delete`. Answers the full state.'
+      x-step-up: true
+      x-db-path: pmo_workforce_plan_delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWorkforceState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/allocations:
     get:
       tags: [pmo]
@@ -17236,6 +17300,50 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/CapacityPlanSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/pmo-workforce:
+    get:
+      tags: [settings]
+      operationId: getPmoWorkforceSettings
+      summary: The workforce planning settings and plan (0.15.11621)
+      description: 'Every signed-in user may read it. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.'
+      x-db-path: pmo_workforce_state
+      responses:
+        '200':
+          description: The settings and plan.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWorkforceState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setPmoWorkforceSettings
+      summary: Set the workforce planning settings (reason, step-up, If-Match, audited) (0.15.11621)
+      description: 'A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `pmo_workforce_update`.'
+      x-step-up: true
+      x-db-path: admin_set_pmo_workforce
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoWorkforceSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoWorkforceState'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -45295,6 +45403,78 @@ components:
                     name_en: { type: string }
                     name_ar: { type: string }
                     cells: { type: array, items: { $ref: '#/components/schemas/CapacityCell' } }
+    PmoWorkforceSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled, horizon_periods, target_utilisation_pct, overload_pct, contractor_share_cap_pct]
+          properties:
+            enabled: { type: boolean, description: 'Workforce planning on or off (off by default).' }
+            horizon_periods: { type: integer, minimum: 1, maximum: 36 }
+            target_utilisation_pct: { type: integer, minimum: 1, maximum: 100 }
+            overload_pct: { type: integer, minimum: 50, maximum: 300 }
+            contractor_share_cap_pct: { type: integer, minimum: 0, maximum: 100 }
+    PmoWorkforcePlanInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [skill, period, demand_fte, supply_fte, contractor_fte, succession_ready_fte]
+          properties:
+            skill: { type: string, minLength: 1, maxLength: 80 }
+            period: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$', description: 'A period like 2027-01.' }
+            scenario: { type: string, minLength: 1, maxLength: 60, description: 'Scenario name; base when omitted.' }
+            demand_fte: { type: number, minimum: 0, maximum: 100000 }
+            supply_fte: { type: number, minimum: 0, maximum: 100000 }
+            contractor_fte: { type: number, minimum: 0, maximum: 100000 }
+            succession_ready_fte: { type: number, minimum: 0, maximum: 100000 }
+    PmoWorkforceRow:
+      type: object
+      description: '0.15.11621. One workforce plan row with its computed gap (migration 11621).'
+      required: [id, skill, period, scenario, demand_fte, supply_fte, contractor_fte, succession_ready_fte, total_supply_fte, gap_fte, hiring_need_fte, status]
+      properties:
+        id: { type: string, format: uuid }
+        skill: { type: string }
+        period: { type: string }
+        scenario: { type: string }
+        demand_fte: { type: number }
+        supply_fte: { type: number }
+        contractor_fte: { type: number }
+        succession_ready_fte: { type: number }
+        total_supply_fte: { type: number }
+        gap_fte: { type: number, description: 'Positive means short.' }
+        utilisation_pct: { type: [number, 'null'] }
+        contractor_share_pct: { type: [number, 'null'] }
+        succession_coverage_pct: { type: [number, 'null'], description: 'Ready successors as a percent of internal supply.' }
+        hiring_need_fte: { type: number, description: 'FTE to add so demand sits at the target utilisation.' }
+        status: { type: string, enum: [short, balanced, surplus, overloaded] }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    PmoWorkforceScenario:
+      type: object
+      required: [name, shortfall_fte, overloaded_periods]
+      properties:
+        name: { type: string }
+        shortfall_fte: { type: number }
+        overloaded_periods: { type: integer }
+        contractor_share_pct: { type: [number, 'null'] }
+    PmoWorkforceState:
+      type: object
+      description: '0.15.11621. Setting `pmo.workforce_planning` (migration 11621) with the plan register and computed gaps.'
+      required: [enabled, horizon_periods, target_utilisation_pct, overload_pct, contractor_share_cap_pct, version, can_edit, rows, contractor_cap_breaches, succession_thin_spots, scenarios]
+      properties:
+        enabled: { type: boolean }
+        horizon_periods: { type: integer, minimum: 1, maximum: 36 }
+        target_utilisation_pct: { type: integer, minimum: 1, maximum: 100 }
+        overload_pct: { type: integer, minimum: 50, maximum: 300 }
+        contractor_share_cap_pct: { type: integer, minimum: 0, maximum: 100 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+        rows: { type: array, items: { $ref: '#/components/schemas/PmoWorkforceRow' } }
+        contractor_cap_breaches: { type: array, items: { type: string }, description: 'Skill:period rows over the contractor share cap.' }
+        succession_thin_spots: { type: array, items: { type: string }, description: 'Skill:period rows whose succession bench is under 25 percent of internal supply.' }
+        scenarios: { type: array, items: { $ref: '#/components/schemas/PmoWorkforceScenario' } }
     PmoAllocationSettings:
       type: object
       description: '0.15.9669. Setting `pmo.allocation` (migration 9669). The PMO type is a setting; it gates no feature.'

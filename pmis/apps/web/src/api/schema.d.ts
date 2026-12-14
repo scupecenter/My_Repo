@@ -10838,6 +10838,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/workforce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Workforce planning state (0.15.11621)
+         * @description The workforce planning settings (off by default), the plan register by skill, period and scenario with the computed gap, utilisation, contractor share, succession coverage and hiring need per row, the contractor-cap breaches, the succession thin spots and the scenario comparison. Every signed-in user may read it; `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getPmoWorkforce"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/workforce/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write one workforce plan row (reason, step-up, audited) (0.15.11621)
+         * @description One row per scenario, skill and period: demand, internal supply, contractor and succession-ready FTE. A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters) and a step-up are required; refused while workforce planning is off in settings. Audited `pmo_workforce_plan_upsert`. Answers the full state.
+         */
+        post: operations["upsertPmoWorkforcePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/workforce/plan/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete one workforce plan row (reason, step-up, audited) (0.15.11621)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters) and a step-up are required. Audited `pmo_workforce_plan_delete`. Answers the full state.
+         */
+        post: operations["deletePmoWorkforcePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/allocations": {
         parameters: {
             query?: never;
@@ -11131,6 +11193,30 @@ export interface paths {
          * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422 (a crew skill or an effort skill must be in the skills list, crew ids and task codes are unique); saving the values in force is 409 `invalid_transition`. Audited `capacity_plan_update`.
          */
         put: operations["setCapacityPlanSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/pmo-workforce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workforce planning settings and plan (0.15.11621)
+         * @description Every signed-in user may read it. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getPmoWorkforceSettings"];
+        /**
+         * Set the workforce planning settings (reason, step-up, If-Match, audited) (0.15.11621)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `pmo_workforce_update`.
+         */
+        put: operations["setPmoWorkforceSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -33923,6 +34009,77 @@ export interface components {
             }[];
         };
         /** @description 0.15.9669. Setting `pmo.allocation` (migration 9669). The PMO type is a setting; it gates no feature. */
+        PmoWorkforceSettingsInput: components["schemas"]["WithReason"] & {
+            /** @description Workforce planning on or off (off by default). */
+            enabled: boolean;
+            horizon_periods: number;
+            target_utilisation_pct: number;
+            overload_pct: number;
+            contractor_share_cap_pct: number;
+        };
+        PmoWorkforcePlanInput: components["schemas"]["WithReason"] & {
+            skill: string;
+            /** @description A period like 2027-01. */
+            period: string;
+            /** @description Scenario name; base when omitted. */
+            scenario?: string;
+            demand_fte: number;
+            supply_fte: number;
+            contractor_fte: number;
+            succession_ready_fte: number;
+        };
+        /** @description 0.15.11621. One workforce plan row with its computed gap (migration 11621). */
+        PmoWorkforceRow: {
+            /** Format: uuid */
+            id: string;
+            skill: string;
+            period: string;
+            scenario: string;
+            demand_fte: number;
+            supply_fte: number;
+            contractor_fte: number;
+            succession_ready_fte: number;
+            total_supply_fte: number;
+            /** @description Positive means short. */
+            gap_fte: number;
+            utilisation_pct?: number | null;
+            contractor_share_pct?: number | null;
+            /** @description Ready successors as a percent of internal supply. */
+            succession_coverage_pct?: number | null;
+            /** @description FTE to add so demand sits at the target utilisation. */
+            hiring_need_fte: number;
+            /** @enum {string} */
+            status: "short" | "balanced" | "surplus" | "overloaded";
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        PmoWorkforceScenario: {
+            name: string;
+            shortfall_fte: number;
+            overloaded_periods: number;
+            contractor_share_pct?: number | null;
+        };
+        /** @description 0.15.11621. Setting `pmo.workforce_planning` (migration 11621) with the plan register and computed gaps. */
+        PmoWorkforceState: {
+            enabled: boolean;
+            horizon_periods: number;
+            target_utilisation_pct: number;
+            overload_pct: number;
+            contractor_share_cap_pct: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            rows: components["schemas"]["PmoWorkforceRow"][];
+            /** @description Skill:period rows over the contractor share cap. */
+            contractor_cap_breaches: string[];
+            /** @description Skill:period rows whose succession bench is under 25 percent of internal supply. */
+            succession_thin_spots: string[];
+            scenarios: components["schemas"]["PmoWorkforceScenario"][];
+        };
         PmoAllocationSettings: {
             /** @description Read-only PMO type from #3865 (null until it merges); never written here. */
             pmo_type?: string | null;
@@ -61902,6 +62059,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CapacityPlanSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoWorkforce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workforce planning state. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoWorkforceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    upsertPmoWorkforcePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoWorkforcePlanInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoWorkforceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deletePmoWorkforcePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                content: {
+                    "application/json": components["schemas"]["PmoWorkforceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoWorkforceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and plan. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWorkforceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoWorkforceSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoWorkforceSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWorkforceState"];
                 };
             };
             401: components["responses"]["Unauthorized"];

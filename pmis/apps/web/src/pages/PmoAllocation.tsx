@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, downloadFile } from '@/api/client';
-import { useCapacitySettings, usePmoAllocConflicts, usePmoAllocations, usePmoAllocationSettings, usePmoAllocSimulations, useSetPmoAllocationSettings } from '@/api/settings';
+import { useCapacitySettings, usePmoAllocConflicts, usePmoAllocations, usePmoAllocationSettings, usePmoAllocSimulations, usePmoWorkforce, useSetPmoAllocationSettings, useSetPmoWorkforceSettings } from '@/api/settings';
 import { useRegions } from '@/api/sites';
 import type { PmoAllocation, PmoAllocationReallocationPreview, PmoAllocationSimulationResult } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -260,6 +260,7 @@ export function PmoAllocation() {
           </ul>
         )}
       </section>
+      <WorkforcePanel />
       <section className="card space-y-3 p-3" data-testid="pmoalloc-settings">
         <h2 className="font-bold">{t('pmo_allocation.settings_title')}</h2>
         {/* Decision 11: the settings draft is edited inline on this page and saved through the reason dialog; leaving with unsaved settings asks first. */}
@@ -288,5 +289,93 @@ export function PmoAllocation() {
         </FormDialog>
       )}
     </div>
+  );
+}
+
+/** Workforce planning (migration 11621): demand vs supply by skill/period with gap, hiring need, succession and scenarios. */
+function WorkforcePanel() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const wf = usePmoWorkforce();
+  const setWf = useSetPmoWorkforceSettings();
+  const [reason, setReason] = useState('');
+  const [skill, setSkill] = useState('');
+  const [period, setPeriod] = useState('');
+  const [scenario, setScenario] = useState('base');
+  const [demand, setDemand] = useState('0');
+  const [supply, setSupply] = useState('0');
+  const [contractor, setContractor] = useState('0');
+  const [succession, setSuccession] = useState('0');
+  const [draft, setDraft] = useState<{ enabled: boolean; horizon_periods: number; target_utilisation_pct: number; overload_pct: number; contractor_share_cap_pct: number } | null>(null);
+  if (!wf.data) return <section className="card space-y-2 p-3" data-testid="pmowf-loading"><h2 className="font-bold">{t('pmo_allocation.wf_title')}</h2><LoadingSkeleton testid="pmowf-skeleton" /></section>;
+  const cur = wf.data;
+  const eff = draft ?? { enabled: cur.enabled, horizon_periods: cur.horizon_periods, target_utilisation_pct: cur.target_utilisation_pct, overload_pct: cur.overload_pct, contractor_share_cap_pct: cur.contractor_share_cap_pct };
+  const refresh = () => void qc.invalidateQueries({ queryKey: ['pmo-workforce'] });
+  const saveSettings = async () => {
+    if (reason.trim().length < 3) { toast(t('pmo_allocation.reason_short')); return; }
+    try { await setWf.mutateAsync({ version: cur.version, ...eff, reason: reason.trim() }); toast(t('settings.audited')); setDraft(null); }
+    catch (e) { toast(errText(e, t)); }
+  };
+  const addRow = async () => {
+    if (reason.trim().length < 3) { toast(t('pmo_allocation.reason_short')); return; }
+    try {
+      await api.post('/pmo/workforce/plan', { body: { skill: skill.trim(), period: period.trim(), scenario: scenario.trim() || 'base', demand_fte: Number(demand), supply_fte: Number(supply), contractor_fte: Number(contractor), succession_ready_fte: Number(succession), reason: reason.trim() } });
+      toast(t('pmo_allocation.wf_saved')); refresh();
+    } catch (e) { toast(errText(e, t)); }
+  };
+  const deleteRow = async (id: string) => {
+    if (reason.trim().length < 3) { toast(t('pmo_allocation.reason_short')); return; }
+    try { await api.post(`/pmo/workforce/plan/${id}/delete`, { body: { reason: reason.trim() } }); toast(t('pmo_allocation.wf_saved')); refresh(); }
+    catch (e) { toast(errText(e, t)); }
+  };
+  return (
+    <section className="card space-y-3 p-3" data-testid="pmowf-panel">
+      <h2 className="font-bold">{t('pmo_allocation.wf_title')}</h2>
+      <p className="text-sm text-mute">{t('pmo_allocation.wf_note')}</p>
+      {!cur.enabled && <p className="text-sm" data-testid="pmowf-off">{t('pmo_allocation.wf_off')}</p>}
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className="flex items-center gap-2 text-xs font-semibold text-mute"><input type="checkbox" data-testid="pmowf-enabled" disabled={!cur.can_edit} checked={eff.enabled} onChange={(e) => setDraft({ ...eff, enabled: e.target.checked })} />{t('pmo_allocation.wf_enabled')}</label>
+        <label className="text-xs font-semibold text-mute">{t('pmo_allocation.wf_horizon')}<input type="number" min={1} max={36} className="input mt-1 w-full" data-testid="pmowf-horizon" disabled={!cur.can_edit} value={eff.horizon_periods} onChange={(e) => setDraft({ ...eff, horizon_periods: Number(e.target.value) })} /></label>
+        <label className="text-xs font-semibold text-mute">{t('pmo_allocation.wf_target')}<input type="number" min={1} max={100} className="input mt-1 w-full" data-testid="pmowf-target" disabled={!cur.can_edit} value={eff.target_utilisation_pct} onChange={(e) => setDraft({ ...eff, target_utilisation_pct: Number(e.target.value) })} /></label>
+        <label className="text-xs font-semibold text-mute">{t('pmo_allocation.wf_overload')}<input type="number" min={50} max={300} className="input mt-1 w-full" data-testid="pmowf-overload" disabled={!cur.can_edit} value={eff.overload_pct} onChange={(e) => setDraft({ ...eff, overload_pct: Number(e.target.value) })} /></label>
+        <label className="text-xs font-semibold text-mute">{t('pmo_allocation.wf_cap')}<input type="number" min={0} max={100} className="input mt-1 w-full" data-testid="pmowf-cap" disabled={!cur.can_edit} value={eff.contractor_share_cap_pct} onChange={(e) => setDraft({ ...eff, contractor_share_cap_pct: Number(e.target.value) })} /></label>
+        <label className="text-xs font-semibold text-mute">{t('pmo_allocation.reason')}<input className="input mt-1 w-full" data-testid="pmowf-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      </div>
+      <button type="button" className="btn" data-testid="pmowf-save-settings" disabled={!cur.can_edit} onClick={() => void saveSettings()}>{t('pmo_allocation.wf_save_settings')}</button>
+      {cur.rows.length === 0
+        ? <p className="text-sm text-mute" data-testid="pmowf-empty">{t('pmo_allocation.wf_empty')}</p>
+        : (
+          <div className="space-y-1 text-sm" role="table" aria-label={t('pmo_allocation.wf_title')}>
+            {cur.rows.map((r) => (
+              <div key={r.id} className="flex flex-wrap items-center gap-2" role="row" data-testid={`pmowf-row-${r.id}`}>
+                <span className="chip bg-card2 text-mute">{t(`pmo_allocation.wf_status_${r.status}`)}</span>
+                <span>{r.skill} · {r.period} · {r.scenario}</span>
+                <span>{t('pmo_allocation.wf_gap')}: {r.gap_fte}</span>
+                <span>{t('pmo_allocation.wf_hiring')}: {r.hiring_need_fte}</span>
+                <span>{t('pmo_allocation.wf_succession_cov')}: {r.succession_coverage_pct ?? '—'}%</span>
+                {cur.can_edit && <button type="button" className="btn" data-testid={`pmowf-delete-${r.id}`} onClick={() => void deleteRow(r.id)}>{t('pmo_allocation.wf_delete')}</button>}
+              </div>
+            ))}
+          </div>
+        )}
+      {cur.contractor_cap_breaches.length > 0 && <p className="text-sm" data-testid="pmowf-breaches">{t('pmo_allocation.wf_breaches')}: {cur.contractor_cap_breaches.join(', ')}</p>}
+      {cur.succession_thin_spots.length > 0 && <p className="text-sm" data-testid="pmowf-thin">{t('pmo_allocation.wf_thin')}: {cur.succession_thin_spots.join(', ')}</p>}
+      {cur.scenarios.length > 0 && (
+        <p className="text-sm" data-testid="pmowf-scenarios">{t('pmo_allocation.wf_scenarios')}: {cur.scenarios.map((s) => `${s.name} (${t('pmo_allocation.wf_shortfall')} ${s.shortfall_fte})`).join(' · ')}</p>
+      )}
+      {cur.can_edit && (
+        <div className="grid gap-2 sm:grid-cols-3">
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.skill')}<input className="input mt-1 w-full" data-testid="pmowf-skill" value={skill} onChange={(e) => setSkill(e.target.value)} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.wf_period')}<input className="input mt-1 w-full" dir="ltr" data-testid="pmowf-period" value={period} onChange={(e) => setPeriod(e.target.value)} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.wf_scenario')}<input className="input mt-1 w-full" data-testid="pmowf-scenario" value={scenario} onChange={(e) => setScenario(e.target.value)} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.wf_demand')}<input type="number" min={0} className="input mt-1 w-full" data-testid="pmowf-demand" value={demand} onChange={(e) => setDemand(e.target.value)} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.wf_supply')}<input type="number" min={0} className="input mt-1 w-full" data-testid="pmowf-supply" value={supply} onChange={(e) => setSupply(e.target.value)} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.wf_contractor')}<input type="number" min={0} className="input mt-1 w-full" data-testid="pmowf-contractor" value={contractor} onChange={(e) => setContractor(e.target.value)} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.wf_succession')}<input type="number" min={0} className="input mt-1 w-full" data-testid="pmowf-succession" value={succession} onChange={(e) => setSuccession(e.target.value)} /></label>
+          <button type="button" className="btn" data-testid="pmowf-add" onClick={() => void addRow()}>{t('pmo_allocation.wf_add_row')}</button>
+        </div>
+      )}
+    </section>
   );
 }

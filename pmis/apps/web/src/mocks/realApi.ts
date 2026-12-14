@@ -750,6 +750,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/capacity-plan'],
   ['get', '/capacity/plan'],
   // Contract 0.15.9669 (migration 9669; apps/api: pmo-allocation): dated resource allocation, request-and-commit, conflicts and simulation.
+  ['get', '/settings/pmo-workforce'],
+  ['put', '/settings/pmo-workforce'],
+  ['get', '/pmo/workforce'],
+  ['post', '/pmo/workforce/plan'],
+  ['post', '/pmo/workforce/plan/:id/delete'],
   ['get', '/settings/pmo-allocation'],
   ['put', '/settings/pmo-allocation'],
   ['get', '/pmo/allocations'],

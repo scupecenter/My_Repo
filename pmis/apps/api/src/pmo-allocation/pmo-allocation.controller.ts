@@ -133,3 +133,45 @@ export class PmoAllocationSettingsController {
     return r;
   }
 }
+
+/** Workforce planning (migration 11621): demand vs supply by skill/period, gap, succession, scenarios. */
+@Controller('pmo/workforce')
+export class PmoWorkforceController {
+  constructor(private readonly svc: PmoAllocationService) {}
+
+  @Get()
+  state() {
+    return this.svc.workforceState();
+  }
+
+  @Post('plan')
+  @HttpCode(200)
+  upsertPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.upsertWorkforcePlan(auth, body);
+  }
+
+  @Post('plan/:id/delete')
+  @HttpCode(200)
+  deletePlan(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.deleteWorkforcePlan(auth, id, body);
+  }
+}
+
+@Controller()
+export class PmoWorkforceSettingsController {
+  constructor(private readonly svc: PmoAllocationService) {}
+
+  @Get('settings/pmo-workforce')
+  async get(@Res({ passthrough: true }) res: Response) {
+    const r = (await this.svc.workforceState()) as { version: number };
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/pmo-workforce')
+  async set(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.svc.setWorkforceSettings(auth, ifMatch, body)) as { version: number };
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+}

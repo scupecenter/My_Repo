@@ -4,6 +4,7 @@ import {
   compareScenarios,
   contractorCapBreaches,
   hiringNeedFte,
+  successionThinSpots,
   workforceGaps,
 } from "../src/pmo-allocation/workforce-planning.rules";
 
@@ -32,5 +33,14 @@ describe("workforce planning (11621)", () => {
     ]);
     expect(cmp[0]).toMatchObject({ shortfall_fte: 2, overloaded_periods: 1 });
     expect(cmp[1]).toMatchObject({ shortfall_fte: 0, overloaded_periods: 0, contractor_share_pct: 0 });
+  });
+  it("names succession coverage, thin benches and the hiring need per row", () => {
+    const gaps = workforceGaps([
+      { skill: "rf", period: "2027-01", demand_fte: 10, supply_fte: 8, contractor_fte: 0, succession_ready_fte: 1 },
+      { skill: "cw", period: "2027-01", demand_fte: 5, supply_fte: 8, contractor_fte: 0, succession_ready_fte: 4 },
+    ]);
+    expect(gaps[0]).toMatchObject({ succession_coverage_pct: 12.5, hiring_need_fte: 3.76 });
+    expect(gaps[1]).toMatchObject({ succession_coverage_pct: 50, hiring_need_fte: 0 });
+    expect(successionThinSpots(gaps)).toEqual(["rf:2027-01"]);
   });
 });

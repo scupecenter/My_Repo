@@ -23,6 +23,7 @@ export interface WorkforceRow {
   demand_fte: number;
   supply_fte: number; // internal
   contractor_fte: number;
+  succession_ready_fte?: number; // people ready to step into this skill
 }
 
 export interface WorkforceGap extends WorkforceRow {
@@ -30,6 +31,8 @@ export interface WorkforceGap extends WorkforceRow {
   gap_fte: number; // positive = short
   utilisation_pct: number | null;
   contractor_share_pct: number | null;
+  succession_coverage_pct: number | null; // ready successors vs internal supply
+  hiring_need_fte: number; // FTE to add so demand sits at target utilisation
   status: "short" | "balanced" | "surplus" | "overloaded";
 }
 
@@ -48,9 +51,19 @@ export function workforceGaps(
       : gap > 0 ? "short"
       : gap < 0 ? "surplus"
       : "balanced";
-    void cfg.target_utilisation_pct;
     void cfg.contractor_share_cap_pct;
-    return { ...r, total_supply_fte: total, gap_fte: gap, utilisation_pct: utilisation, contractor_share_pct: contractorShare, status };
+    const succession = r.succession_ready_fte ?? 0;
+    return {
+      ...r,
+      succession_ready_fte: succession,
+      total_supply_fte: total,
+      gap_fte: gap,
+      utilisation_pct: utilisation,
+      contractor_share_pct: contractorShare,
+      succession_coverage_pct: r.supply_fte > 0 ? round2((100 * succession) / r.supply_fte) : null,
+      hiring_need_fte: hiringNeedFte(r.demand_fte, total, cfg.target_utilisation_pct),
+      status,
+    };
   });
 }
 
@@ -94,4 +107,11 @@ export function compareScenarios(scenarios: WorkforceScenario[]): {
       contractor_share_pct: totalSupply > 0 ? round2((100 * contractor) / totalSupply) : null,
     };
   });
+}
+
+/** Skill-periods whose succession bench is thinner than the floor percent of internal supply. */
+export function successionThinSpots(gaps: WorkforceGap[], floorPct = 25): string[] {
+  return gaps
+    .filter((g) => g.supply_fte > 0 && (g.succession_coverage_pct ?? 0) < floorPct)
+    .map((g) => `${g.skill}:${g.period}`);
 }

@@ -26,6 +26,28 @@ const pmoMonday = (d: string) => { const dt = new Date(`${d}T00:00:00Z`); dt.set
 const pmoWeeks = (a: string, b: string) => { const out: string[] = []; const d = new Date(`${pmoMonday(a)}T00:00:00Z`); const end = new Date(`${pmoMonday(b)}T00:00:00Z`); while (d <= end) { out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 7); } return out; };
 const pmoWeekly = (x: { mode: string; hours?: number | null; pct?: number | null; start_date: string; end_date: string }) => x.mode === 'percentages' ? Math.round(((x.pct ?? 0) * PMO_WEEK_CAP) / 100 * 100) / 100 : Math.round(((x.hours ?? 0) / Math.max(1, pmoWeeks(x.start_date, x.end_date).length)) * 100) / 100;
 const pmoAllocSettingsView = () => ({ pmo_type: null, default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, reallocation_enabled: false, reallocation_go_live_weight: 60, reallocation_capacity_weight: 40, reallocation_min_score: 50, reallocation_horizon_weeks: 8, updated_at: null, updated_by: null, version: 1, can_edit: isLead() });
+const pmoWorkforce = { enabled: false, horizon_periods: 6, target_utilisation_pct: 85, overload_pct: 100, contractor_share_cap_pct: 40, version: 1, updated_at: null as string | null, updated_by: null };
+const pmoWorkforceRows: { id: string; skill: string; period: string; scenario: string; demand_fte: number; supply_fte: number; contractor_fte: number; succession_ready_fte: number; updated_at: string; updated_by: null }[] = [];
+const pmoWorkforceView = () => {
+  const rows = pmoWorkforceRows.map((r) => {
+    const total = r.supply_fte + r.contractor_fte;
+    const gap = Math.round((r.demand_fte - total) * 100) / 100;
+    const utilisation = total > 0 ? Math.round((100 * r.demand_fte / total) * 100) / 100 : null;
+    return { ...r, total_supply_fte: total, gap_fte: gap, utilisation_pct: utilisation,
+      contractor_share_pct: total > 0 ? Math.round((100 * r.contractor_fte / total) * 100) / 100 : null,
+      succession_coverage_pct: r.supply_fte > 0 ? Math.round((100 * r.succession_ready_fte / r.supply_fte) * 100) / 100 : null,
+      hiring_need_fte: Math.round(Math.max(0, r.demand_fte / (pmoWorkforce.target_utilisation_pct / 100) - total) * 100) / 100,
+      status: utilisation !== null && utilisation > pmoWorkforce.overload_pct ? 'overloaded' : gap > 0 ? 'short' : gap < 0 ? 'surplus' : 'balanced' };
+  });
+  const names = [...new Set(rows.map((r) => r.scenario))];
+  return { ...pmoWorkforce, can_edit: isLead(), rows,
+    contractor_cap_breaches: rows.filter((r) => r.contractor_share_pct !== null && r.contractor_share_pct > pmoWorkforce.contractor_share_cap_pct).map((r) => `${r.skill}:${r.period}`),
+    succession_thin_spots: rows.filter((r) => r.supply_fte > 0 && (r.succession_coverage_pct ?? 0) < 25).map((r) => `${r.skill}:${r.period}`),
+    scenarios: names.map((name) => { const rs = rows.filter((r) => r.scenario === name); const total = rs.reduce((a, r) => a + r.total_supply_fte, 0);
+      return { name, shortfall_fte: Math.round(rs.reduce((a, r) => a + Math.max(0, r.gap_fte), 0) * 100) / 100,
+        overloaded_periods: rs.filter((r) => r.status === 'overloaded').length,
+        contractor_share_pct: total > 0 ? Math.round((100 * rs.reduce((a, r) => a + r.contractor_fte, 0) / total) * 100) / 100 : null }; }) };
+};
 const pmoAllocations: PmoAllocRow[] = [
   { id: 'a0000000-0000-4000-8000-000000000001', site_id: siteIdOf(0), site_code: 'TR101', region_id: 1, person_id: uid('1003'), person_name: 'Omar Khalid', skill_code: 'civil', skill_name: 'Civil', mode: 'hours', hours: 40, pct: null, start_date: '2026-12-14', end_date: '2026-12-18', status: 'requested', note: null, decision_reason: null, version: 1, requested_by_id: uid('1002'), requested_by_name: 'Sara Ahmed', decided_by_name: null, decided_at: null, created_at: '2026-12-10T10:00:00.000Z', updated_at: '2026-12-10T10:00:00.000Z', expired: false },
   { id: 'a0000000-0000-4000-8000-000000000002', site_id: siteIdOf(0), site_code: 'TR101', region_id: 1, person_id: uid('1004'), person_name: 'Layla Mansour', skill_code: 'civil', skill_name: 'Civil', mode: 'hours', hours: 100, pct: null, start_date: '2026-12-14', end_date: '2026-12-18', status: 'committed', note: null, decision_reason: 'December cover', version: 2, requested_by_id: uid('1002'), requested_by_name: 'Sara Ahmed', decided_by_name: 'Admin', decided_at: '2026-12-10T11:00:00.000Z', created_at: '2026-12-10T10:00:00.000Z', updated_at: '2026-12-10T11:00:00.000Z', expired: false },
@@ -499,6 +521,47 @@ export const xHandlers = [
     return HttpResponse.json({ ...u, editable: true }, { headers: { ETag: `"${u.version}"` } });
   }),
   // ---- PMO-04 (0.15.9669): dated resource allocation by hours or percentages, request-and-commit, conflicts and simulation (in memory)
+  http.get(`${B}/settings/pmo-workforce`, () => {
+    const g = guard(); if (g) return g;
+    const j = pmoWorkforceView();
+    return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
+  }),
+  http.put(`${B}/settings/pmo-workforce`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isLead()) return problem(403, 'action_forbidden', 'Only an admin sets workforce planning.');
+    const b = (await request.json()) as { enabled?: boolean; horizon_periods?: number; target_utilisation_pct?: number; overload_pct?: number; contractor_share_cap_pct?: number; reason?: string };
+    if (typeof b.enabled !== 'boolean' || !Number.isInteger(b.horizon_periods) || (b.reason ?? '').trim().length < 3) return invalid('/enabled');
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    Object.assign(pmoWorkforce, { enabled: b.enabled, horizon_periods: b.horizon_periods, target_utilisation_pct: b.target_utilisation_pct, overload_pct: b.overload_pct, contractor_share_cap_pct: b.contractor_share_cap_pct, version: pmoWorkforce.version + 1, updated_at: new Date().toISOString() });
+    save();
+    const j = pmoWorkforceView();
+    return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } });
+  }),
+  http.get(`${B}/pmo/workforce`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(pmoWorkforceView());
+  }),
+  http.post(`${B}/pmo/workforce/plan`, async ({ request }) => {
+    const g = guard(); if (g) return g; if (!isLead()) return problem(403, 'action_forbidden', 'Only an admin writes the workforce plan.');
+    const b = (await request.json()) as { skill?: string; period?: string; scenario?: string; demand_fte?: number; supply_fte?: number; contractor_fte?: number; succession_ready_fte?: number; reason?: string };
+    if (!pmoWorkforce.enabled) return problem(403, 'action_forbidden', 'Workforce planning is off in settings.');
+    if (!b.skill?.trim() || !/^\d{4}-\d{2}$/.test(b.period ?? '') || (b.reason ?? '').trim().length < 3) return invalid('/skill');
+    const scenario = b.scenario?.trim() || 'base';
+    const row = { id: uid(`wf-${scenario}-${b.skill}-${b.period}`), skill: b.skill.trim(), period: b.period!, scenario, demand_fte: b.demand_fte ?? 0, supply_fte: b.supply_fte ?? 0, contractor_fte: b.contractor_fte ?? 0, succession_ready_fte: b.succession_ready_fte ?? 0, updated_at: new Date().toISOString(), updated_by: null };
+    const i = pmoWorkforceRows.findIndex((r) => r.scenario === scenario && r.skill === row.skill && r.period === row.period);
+    if (i >= 0) pmoWorkforceRows[i] = row; else pmoWorkforceRows.push(row);
+    save();
+    return HttpResponse.json(pmoWorkforceView());
+  }),
+  http.post(`${B}/pmo/workforce/plan/:id/delete`, async ({ params, request }) => {
+    const g = guard(); if (g) return g; if (!isLead()) return problem(403, 'action_forbidden', 'Only an admin writes the workforce plan.');
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return invalid('/reason');
+    const i = pmoWorkforceRows.findIndex((r) => r.id === params.id);
+    if (i < 0) return problem(404, 'not_found', 'Not found');
+    pmoWorkforceRows.splice(i, 1); save();
+    return HttpResponse.json(pmoWorkforceView());
+  }),
   http.get(`${B}/pmo/allocations`, ({ request }) => {
     const g = guard(); if (g) return g;
     const q = new URL(request.url).searchParams;
