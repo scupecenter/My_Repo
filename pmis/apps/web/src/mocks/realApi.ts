@@ -1497,6 +1497,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/notification-policy'],
   ['get', '/settings/notification-intelligence'],
   ['put', '/settings/notification-intelligence'],
+  // Contract 0.15.12112: PMI/PRINCE2 communications (off by default).
+  ['get', '/settings/pmi-communications'],
+  ['put', '/settings/pmi-communications'],
+  ['post', '/notifications/pmi-communications/plan'],
+  ['post', '/notifications/pmi-communications/dispatch'],
   ['get', '/settings/notifications-module'],
   ['put', '/settings/notifications-module'],
   ['post', '/settings/holidays/import'],
