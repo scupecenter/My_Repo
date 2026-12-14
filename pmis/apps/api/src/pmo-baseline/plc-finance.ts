@@ -788,3 +788,77 @@ export function assessPlcReserveDrawdown(input: {
     budget: assessed,
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* INIT-02: Business Case financial limits and tolerance (carrier     */
+/* #3914 side). The case, Charter/Mandate and roles live in #3864;    */
+/* this contract judges the money: budget cap, contingency, approval  */
+/* limit and cost/benefit tolerance, with sensitivity. Escalation     */
+/* follows decisions 318-320: forecast breach to the lead Sponsor     */
+/* before commitment, budget-cap breach to the Executive/board, and   */
+/* a Controlling PMO never overrides Sponsor/board/acceptance.        */
+/* ------------------------------------------------------------------ */
+
+export interface PlcBusinessCaseFinanceInput {
+  recommendedCost: number;
+  recommendedBenefit: number;
+  forecastCost: number;
+  forecastBenefit: number;
+  budgetCap: number;
+  contingencyPct: number;
+  approvalLimit: number;
+  costTolerancePct: number;
+  benefitTolerancePct: number;
+  sensitivityPct: number;
+  commitmentAmount: number;
+}
+
+export interface PlcBusinessCaseFinanceAssessment {
+  verdict: 'within_tolerance' | 'escalate_before_commitment' | 'stop_until_decision';
+  escalateTo: 'lead_sponsor' | 'executive_board' | null;
+  reasons: string[];
+  costDeviationPct: number | null;
+  benefitDeviationPct: number | null;
+  contingencyAmount: number;
+  headroom: number;
+  sensitivity: { downsideNet: number; baseNet: number; upsideNet: number };
+  pmoControlling: { governsAbovePm: true; overridesSponsor: false; overridesBoard: false; overridesIndependentAcceptance: false };
+  silenceIsApproval: false;
+  writes: false;
+}
+
+export function assessPlcBusinessCaseFinance(
+  input: PlcBusinessCaseFinanceInput,
+): PlcBusinessCaseFinanceAssessment {
+  for (const [label, v] of Object.entries(input)) finite(v, label);
+  if (input.budgetCap <= 0) fail('budget cap must be positive; an unset cap is never unlimited');
+  if (input.approvalLimit <= 0 || input.approvalLimit > input.budgetCap) {
+    fail('approval limit must be positive and within the budget cap');
+  }
+  const dev = (actual: number, base: number) =>
+    base > 0 ? r2((100 * (actual - base)) / base) : null;
+  const costDev = dev(input.forecastCost, input.recommendedCost);
+  const benDev = dev(input.forecastBenefit, input.recommendedBenefit);
+  const reasons: string[] = [];
+  if (input.forecastCost > input.budgetCap) reasons.push('budget_cap_breach');
+  if (input.commitmentAmount > input.approvalLimit) reasons.push('approval_limit_breach');
+  if (costDev !== null && costDev > input.costTolerancePct) reasons.push('cost_tolerance_breach');
+  if (benDev !== null && benDev < -input.benefitTolerancePct) reasons.push('benefit_tolerance_breach');
+  const p = Math.min(100, Math.max(0, input.sensitivityPct)) / 100;
+  const net = (costF: number, benF: number) =>
+    r2(input.recommendedBenefit * benF - input.recommendedCost * costF);
+  const stop = reasons.includes('budget_cap_breach');
+  return {
+    verdict: stop ? 'stop_until_decision' : reasons.length ? 'escalate_before_commitment' : 'within_tolerance',
+    escalateTo: stop ? 'executive_board' : reasons.length ? 'lead_sponsor' : null,
+    reasons,
+    costDeviationPct: costDev,
+    benefitDeviationPct: benDev,
+    contingencyAmount: r2((input.recommendedCost * input.contingencyPct) / 100),
+    headroom: r2(input.budgetCap - input.forecastCost),
+    sensitivity: { downsideNet: net(1 + p, 1 - p), baseNet: net(1, 1), upsideNet: net(1 - p, 1 + p) },
+    pmoControlling: { governsAbovePm: true, overridesSponsor: false, overridesBoard: false, overridesIndependentAcceptance: false },
+    silenceIsApproval: false,
+    writes: false,
+  };
+}

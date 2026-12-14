@@ -111,3 +111,17 @@ stored settings only. Change control and programme/portfolio structures
 stay with their own carriers and consume these contracts; nothing is
 duplicated from them. Checking, audit, CI, merging and operational
 acceptance remain separate.
+
+## INIT-02 Business Case finance limits (2026-12-14)
+
+`assessPlcBusinessCaseFinance` judges the money side of the one Business
+Case in #3864: budget cap, contingency, approval limit, cost/benefit
+tolerance and sensitivity. Forecast tolerance or approval-limit breach
+escalates to the lead Sponsor before commitment; budget-cap breach stops
+increase until an Executive/board decision; an unset cap refuses, never
+unlimited. Roles follow decisions 318–320 (lead Sponsor accountable and
+Charter signatory, one Executive as board chair/case owner, Senior User
+benefits/acceptance, Senior Supplier feasibility/resources/quality,
+Controlling PMO above the PM without overriding Sponsor, board or
+independent acceptance; silence is never approval). Compute only, no
+write, no new migration, no parallel finance engine.

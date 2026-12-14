@@ -1,6 +1,7 @@
 /** PLC finance tolerance rules (carrier #3914). Pure: no database, no writes. */
 import { describe, expect, it } from 'vitest';
 import {
+  assessPlcBusinessCaseFinance,
   assessPlcCommitment,
   assessPlcToleranceFromSettings,
   assessPlcEvmAgainstTolerance,
@@ -357,5 +358,36 @@ describe('plc finance: budget and reserve (initiation)', () => {
       .toMatchObject({ mayDraw: true, remainingAfter: 30 });
     expect(assessPlcReserveDrawdown({ budget, reserve: 'contingency', amount: 500,
       requesterId: 'pm-1', withinTolerance: true }).errors).toContain('reserve_insufficient');
+  });
+});
+
+describe('INIT-02 business case finance limits (#3914 side)', () => {
+  const base = { recommendedCost: 1000, recommendedBenefit: 1800, forecastCost: 1050,
+    forecastBenefit: 1800, budgetCap: 2000, contingencyPct: 10, approvalLimit: 500,
+    costTolerancePct: 10, benefitTolerancePct: 15, sensitivityPct: 20, commitmentAmount: 400 };
+  it('within tolerance the PM manages; PMO controlling never overrides', () => {
+    const r = assessPlcBusinessCaseFinance(base);
+    expect(r.verdict).toBe('within_tolerance');
+    expect(r.contingencyAmount).toBe(100);
+    expect(r.headroom).toBe(950);
+    expect(r.sensitivity.downsideNet).toBeLessThan(r.sensitivity.baseNet);
+    expect(r.pmoControlling).toEqual({ governsAbovePm: true, overridesSponsor: false,
+      overridesBoard: false, overridesIndependentAcceptance: false });
+    expect(r.silenceIsApproval).toBe(false);
+    expect(r.writes).toBe(false);
+  });
+  it('forecast tolerance/approval breach escalates to the lead Sponsor before commitment', () => {
+    expect(assessPlcBusinessCaseFinance({ ...base, forecastCost: 1200 }))
+      .toMatchObject({ verdict: 'escalate_before_commitment', escalateTo: 'lead_sponsor' });
+    expect(assessPlcBusinessCaseFinance({ ...base, commitmentAmount: 600 }).reasons)
+      .toContain('approval_limit_breach');
+    expect(assessPlcBusinessCaseFinance({ ...base, forecastBenefit: 1400 }).reasons)
+      .toContain('benefit_tolerance_breach');
+  });
+  it('budget-cap breach stops until an Executive/board decision; unset cap refuses', () => {
+    expect(assessPlcBusinessCaseFinance({ ...base, forecastCost: 2500 }))
+      .toMatchObject({ verdict: 'stop_until_decision', escalateTo: 'executive_board' });
+    expect(() => assessPlcBusinessCaseFinance({ ...base, budgetCap: 0 })).toThrow(/never unlimited/);
+    expect(() => assessPlcBusinessCaseFinance({ ...base, approvalLimit: 3000 })).toThrow(/approval limit/);
   });
 });
