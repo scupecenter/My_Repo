@@ -173,6 +173,11 @@ export class PmoFeaturesController {
     return this.svc.assessPlcChange(auth, body);
   }
 
+  @Post("initiation/context-assess")
+  async assessInitiationContext(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assessInitiationContext(auth, body);
+  }
+
   @Get("change-log")
   async changeLog(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
     return this.svc.changeLog(auth, portfolio);
