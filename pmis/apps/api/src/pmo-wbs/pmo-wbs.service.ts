@@ -14,6 +14,10 @@ import {
   assertPlcSequenceLink, assertPlcSequencePublishable, plcCriticalPath,
   resolvePlcTaskContext, validatePlcSequenceGraph,
 } from './plc-wbs-sequence-rules';
+import {
+  assessInit03AiDraft, init03AiDraftSettingsFromStored,
+  type Init03Action, type Init03Role,
+} from './init03-ai-draft.rules';
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const nodeSchema = z.object({
@@ -61,6 +65,64 @@ const plcTaskContextSchema = z.object({
   explicit_stage_code: z.string().trim().min(1).max(80).nullable().optional(),
   explicit_wbs_package_id: uuidSchema.nullable().optional(),
 }).strict();
+// INIT-03/INIT-AI: optional AI draft assessed inside the sequence
+// preview. Compute only; the actor is the authenticated user and the
+// draft is never official entry (see init03-ai-draft.rules.ts).
+const init03Scalar = z.union([z.string().max(2000), z.number(), z.boolean(), z.null()]);
+const init03DraftSchema = z.object({
+  project_id: z.string().trim().min(1).max(100),
+  schedule_shift_days: z.number().min(-3650).max(3650).optional(),
+  existing_ids: z.array(z.string().trim().min(1).max(200)).max(2000).optional(),
+  assignments: z.array(z.object({
+    user_id: z.string().trim().min(1).max(100),
+    role: z.string().trim().min(1).max(40),
+    project_id: z.string().trim().min(1).max(100),
+    stage_code: z.string().trim().min(1).max(80).nullable().optional(),
+    work_package_id: z.string().trim().min(1).max(100).nullable().optional(),
+    is_primary: z.boolean().optional(),
+    deputy_user_id: z.string().trim().min(1).max(100).nullable().optional(),
+    actions: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  }).strict()).max(200),
+  items: z.array(z.object({
+    id: z.string().trim().min(1).max(200),
+    kind: z.enum(['task', 'milestone', 'wbs_node', 'sequence_link', 'workflow_transition']),
+    placement: z.object({
+      project_id: z.string().trim().min(1).max(100),
+      stage_code: z.string().trim().min(1).max(80),
+      wbs_package_id: z.string().trim().min(1).max(100).nullable().optional(),
+      parent_id: z.string().trim().min(1).max(200).nullable().optional(),
+    }).strict(),
+    values: z.record(z.string(), init03Scalar),
+    attributes: z.record(z.string(), init03Scalar).optional(),
+    relations: z.array(z.object({
+      type: z.string().trim().min(1).max(80),
+      target_id: z.string().trim().min(1).max(200),
+    }).strict()).max(100).optional(),
+    owner_id: z.string().trim().min(1).max(100),
+    assignee_ids: z.array(z.string().trim().min(1).max(100)).max(100).optional(),
+    planned_start: z.string().trim().max(40).nullable().optional(),
+    planned_finish: z.string().trim().max(40).nullable().optional(),
+    dependencies: z.array(z.object({
+      from_id: z.string().trim().min(1).max(200),
+      type: z.enum(['FS', 'SS', 'FF', 'SF']),
+      lag_days: z.number().min(-365).max(365),
+    }).strict()).max(100).optional(),
+    verification_criteria: z.array(z.string().trim().min(1).max(500)).max(50).optional(),
+    verifier_id: z.string().trim().min(1).max(100).nullable().optional(),
+    workflow_from: z.string().trim().min(1).max(80).nullable().optional(),
+    workflow_to: z.string().trim().min(1).max(80).nullable().optional(),
+    workflow_roles: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    touches_frozen_baseline: z.boolean().optional(),
+    change_request_id: z.string().trim().min(1).max(100).nullable().optional(),
+    sources: z.array(z.object({
+      ref: z.string().trim().min(1).max(500),
+      title: z.string().trim().max(500).optional(),
+      retrieved_at: z.string().trim().max(40).optional(),
+    }).strict()).max(50),
+    confidence: z.number().min(0).max(1),
+    current: z.record(z.string(), init03Scalar).nullable().optional(),
+  }).strict()).min(1).max(200),
+}).strict();
 const plcSequencePreviewSchema = z.object({
   nodes: z.array(z.object({
     id: z.string().trim().min(1).max(200),
@@ -84,6 +146,7 @@ const plcSequencePreviewSchema = z.object({
     kind: z.enum(['not_before', 'not_after']),
     date: z.string().trim().min(1).max(40),
   }).strict()).max(500).optional(),
+  ai_draft: init03DraftSchema.optional(),
 }).strict();
 
 /**
@@ -225,9 +288,59 @@ export class PmoWbsService {
       for (const link of links) assertPlcSequenceLink(link, nodes, calendar, constraints);
       const report = validatePlcSequenceGraph(nodes, links);
       assertPlcSequencePublishable(nodes, links);
+      // INIT-03/INIT-AI: assess the optional AI draft with the
+      // authenticated user as actor. Preview only — assignments are
+      // caller preview context, official entry re-resolves stored
+      // assignments and goes through the existing saves after human
+      // Review/Approve; AI never approves, sends or activates.
+      const aiDraft = b.ai_draft
+        ? assessInit03AiDraft(init03AiDraftSettingsFromStored({ enabled: true }), {
+            projectId: b.ai_draft.project_id,
+            actor: {
+              id: auth.user.id, kind: 'human', isAdmin: auth.state.isAdmin,
+              assignments: b.ai_draft.assignments.map((a) => ({
+                userId: a.user_id, role: a.role as Init03Role,
+                projectId: a.project_id, stageCode: a.stage_code ?? null,
+                workPackageId: a.work_package_id ?? null,
+                isPrimary: a.is_primary, deputyUserId: a.deputy_user_id ?? null,
+                actions: a.actions as Init03Action[] | undefined,
+              })),
+            },
+            existingIds: b.ai_draft.existing_ids,
+            scheduleShiftDays: b.ai_draft.schedule_shift_days,
+            items: b.ai_draft.items.map((i) => ({
+              id: i.id, kind: i.kind,
+              placement: {
+                projectId: i.placement.project_id,
+                stageCode: i.placement.stage_code,
+                wbsPackageId: i.placement.wbs_package_id ?? null,
+                parentId: i.placement.parent_id ?? null,
+              },
+              values: i.values, attributes: i.attributes,
+              relations: i.relations?.map((r) => ({ type: r.type, targetId: r.target_id })),
+              ownerId: i.owner_id, assigneeIds: i.assignee_ids,
+              plannedStart: i.planned_start ?? null,
+              plannedFinish: i.planned_finish ?? null,
+              dependencies: i.dependencies?.map((d) => ({
+                fromId: d.from_id, type: d.type, lagDays: d.lag_days,
+              })),
+              verificationCriteria: i.verification_criteria,
+              verifierId: i.verifier_id ?? null,
+              workflowFrom: i.workflow_from ?? null,
+              workflowTo: i.workflow_to ?? null,
+              workflowRoles: i.workflow_roles as Init03Role[] | undefined,
+              touchesFrozenBaseline: i.touches_frozen_baseline,
+              changeRequestId: i.change_request_id ?? null,
+              sources: i.sources.map((s) => ({
+                ref: s.ref, title: s.title, retrievedAt: s.retrieved_at,
+              })),
+              confidence: i.confidence, current: i.current ?? null,
+            })),
+          })
+        : null;
       return {
         publishable: true, report, critical_path: plcCriticalPath(nodes, links),
-        calendar, writes: false,
+        calendar, writes: false, ai_draft: aiDraft,
       };
     } catch (e) {
       throw problems.validation([{ path: '/links', code: 'plc_sequence', message: (e as Error).message }]);
@@ -283,3 +396,4 @@ export class PmoWbsService {
     }
   }
 }
+
