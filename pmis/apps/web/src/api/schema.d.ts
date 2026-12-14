@@ -3161,6 +3161,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/stage-gates/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stage gates settings — PMO type, maturity target, gates, ladder (0.15.9795)
+         * @description Every signed-in user with the dashboard view may read it. `type` is the live PMO type setting (read-only here; the editor is PMO-13). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getStageGateSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/settings/maturity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the maturity target level (reason, step-up, If-Match, audited) (0.15.9795)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Audited `pmo_maturity_update`.
+         */
+        put: operations["setStageGateMaturity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a stage gate definition (0.15.9795)
+         * @description A System Admin, or a delegate of `settings` edit. The gate key is stable; a gate with a quorum policy must name a policy of area `pmo_stage_gate`. Spec `docs/spec/pmo-stage-gates.md`.
+         */
+        post: operations["saveStageGateDefinition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The gate state of a project or a site (0.15.9795)
+         * @description Dashboard view. Status is `in_flight`, `held`, `killed` or `complete`; the current gate is the first gate without a `go`. Linked goals carry their health.
+         */
+        get: operations["getStageGateState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the gate decisions of a project or a site (0.15.9795)
+         * @description Dashboard view. Append-only log, oldest first.
+         */
+        get: operations["listStageGateDecisions"];
+        put?: never;
+        /**
+         * Record a documented gate decision (0.15.9795)
+         * @description Any signed-in user may attempt it; the SQL door refuses callers without the decision right for the live PMO type (403 `action_forbidden`). A `go` needs the previous gate passed and the exit evidence; a gate with an attached quorum policy needs the quorum `approved` for a `go` and `rejected` for a `kill`. Decisions are append-only.
+         */
+        post: operations["saveStageGateDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/decision-rights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may decide a gate under the live PMO type (0.15.9795)
+         * @description Dashboard view. The rule in words, the quorum policy and its eligible voters when one is attached, and whether the caller may decide.
+         */
+        get: operations["getStageGateDecisionRights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/maturity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The maturity of a project or a site against the target (0.15.9795)
+         * @description Dashboard view. The current level is the latest assessment; the target is the `pmo.maturity` setting.
+         */
+        get: operations["getStageGateMaturity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/maturity/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assess the maturity of a project or a site (0.15.9795)
+         * @description A System Admin, or a delegate of `settings` edit. Level 1 to 5 with a note (3+ characters). Audited `pmo_maturity_assess`.
+         */
+        post: operations["assessStageGateMaturity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/external/invites/{invite_id}/revoke": {
         parameters: {
             query?: never;
@@ -13597,6 +13761,214 @@ export interface paths {
          *     `invalid_transition`. Audited `ui_asset_update`.
          */
         patch: operations["setUiLogoEnabled"];
+        trace?: never;
+    };
+    "/settings/dashboard/portfolio-exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The exception-first portfolio dashboard settings (0.15.11614)
+         * @description 0.15.11614. The setting `dashboard.portfolio_exceptions`: enabled (default false), SPI and lag thresholds, decision window, max items, ordering, region/unassigned inclusion, freshness warning and performance budget. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+         */
+        get: operations["getPortfolioExceptions"];
+        /**
+         * Save the exception-first portfolio dashboard settings (reason, If-Match, audited)
+         * @description 0.15.11614. System Admin, or a delegation of `admin.settings` edit for all regions. The full document plus `reason`; ranges as on the GET. One audit row `portfolio_exceptions_update` with before and after.
+         */
+        put: operations["setPortfolioExceptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/portfolio-insight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolio insight settings (0.15.10947)
+         * @description 0.15.10947. The setting `portfolio.insight`: enabled (default false, preserved exactly), benchmark minimum sample, capability target maturity, coverage default radius, engagement overdue days, contractor-360 minimum sample and notify-admins. `version` is the ETag. Reads need `dashboard.view`.
+         */
+        get: operations["getPortfolioInsightSettings"];
+        /**
+         * Save the portfolio insight settings (reason, If-Match, audited)
+         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. The settings keys plus `reason`; unknown keys are refused. One audit row `portfolio_insight_settings_update` with before and after.
+         */
+        put: operations["setPortfolioInsightSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolio insight records in one document (0.15.10947)
+         * @description 0.15.10947. Stakeholder engagements, benchmark metrics, telecom capabilities, site coverage profiles and lesson project links, with the settings. The records carry no region and the aggregations span every region, so data reads need `dashboard.view` in all regions plus the pmo dashboard tab; a region-scoped caller is 403. While `portfolio.insight` is off (the default) the answer is 404 `not_found` from the database gate.
+         */
+        get: operations["getPortfolioInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/stakeholder-engagement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stakeholder engagement picture (0.15.10947)
+         * @description 0.15.10947. Overdue next actions, sentiment counts and influence/interest quadrants. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getStakeholderEngagement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/benchmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Internal benchmarking for one metric and period (0.15.10947)
+         * @description 0.15.10947. Own scopes only, ranked above the configured minimum sample with median, best and gaps. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when metric or period is missing.
+         */
+        get: operations["getPortfolioBenchmark"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/capability-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telecom capability map by domain (0.15.10947)
+         * @description 0.15.10947. Average maturity against target and below-target counts per domain. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getCapabilityMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/contractor-360": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contractor 360 aggregation (0.15.10947)
+         * @description 0.15.10947. Computed on read from the existing sources only, with the 0-100 score or null below the minimum sample. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getContractor360"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/coverage-layer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Coverage layer for the existing site map (0.15.10947)
+         * @description 0.15.10947. One row per coverage profile joined to the site coordinates the existing map draws. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
+         */
+        get: operations["getCoverageLayer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lessons linked to a new project (0.15.10947)
+         * @description 0.15.10947. Approved Lessons Learned with the link state for the project, optionally filtered by category. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when project is missing.
+         */
+        get: operations["getLessonsForNewProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/insight/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save one portfolio insight record (reason, audited)
+         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. `kind` is one of stakeholder_engagement, benchmark_metric, telecom_capability, site_coverage_profile, lesson_project_link. The record plus `reason`; a code and an English title are required and the Arabic title is stored beside it. Each kind also requires its own fields (benchmark_metric: metric_code, scope_ref, period, value; telecom_capability: domain; site_coverage_profile: site_ref; lesson_project_link: lesson_ref, project_ref) and a status of that kind; a missing or invalid field is 422 `validation_failed` with field-level errors. Audited `portfolio_insight_<kind>_save`; admins are notified through the central notification engine when `notify_admins` is on. While off the answer is 404 `not_found`.
+         */
+        post: operations["savePortfolioInsight"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/settings/identity/logo/display": {
@@ -26237,6 +26609,247 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        StageGateEvidenceItem: {
+            key: string;
+            label_en: string;
+            label_ar?: string | null;
+        };
+        /** @description 0.15.9795. One stage gate (migration 9795). */
+        StageGateDefinition: {
+            gate_key: string;
+            sequence: number;
+            name_en: string;
+            name_ar: string;
+            portfolio_gate: boolean;
+            entry_evidence: components["schemas"]["StageGateEvidenceItem"][];
+            exit_evidence: components["schemas"]["StageGateEvidenceItem"][];
+            /** Format: uuid */
+            quorum_policy_id?: string | null;
+            is_active: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        StageGateDefinitionInput: {
+            gate_key: string;
+            sequence: number;
+            name_en: string;
+            name_ar: string;
+            portfolio_gate?: boolean;
+            entry_evidence: components["schemas"]["StageGateEvidenceItem"][];
+            exit_evidence: components["schemas"]["StageGateEvidenceItem"][];
+            /** Format: uuid */
+            quorum_policy_id?: string | null;
+            is_active?: boolean;
+            reason?: string;
+        };
+        /** @description 0.15.9795. Stage gates settings (migration 9795). */
+        StageGateSettings: {
+            /** @description Read-only PMO type from #3865; null until it merges. */
+            type: string | null;
+            maturity_target_level: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+            version: number;
+            can_edit: boolean;
+            definitions: components["schemas"]["StageGateDefinition"][];
+            levels: components["schemas"]["StageGateMaturityLevel"][];
+        };
+        StageGateSettingsMaturityInput: {
+            target_level: number;
+            reason: string;
+        };
+        /** @description 0.15.9795. One documented gate decision (migration 9795). */
+        StageGateDecision: {
+            /** Format: uuid */
+            id: string;
+            gate_key: string;
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            /** Format: uuid */
+            subject_id: string;
+            round: number;
+            /** @enum {string} */
+            decision: "go" | "kill" | "hold" | "recycle";
+            /** Format: uuid */
+            goal_id?: string | null;
+            /** Format: uuid */
+            decided_by?: string | null;
+            decided_by_name?: string | null;
+            /** Format: date-time */
+            decided_at: string;
+            note: string;
+            evidence: {
+                [key: string]: unknown;
+            };
+            quorum_evaluation?: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            created_at?: string | null;
+        };
+        StageGateDecisionInput: {
+            gate_key: string;
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            /** Format: uuid */
+            subject_id: string;
+            /** @enum {string} */
+            decision: "go" | "kill" | "hold" | "recycle";
+            /** Format: uuid */
+            goal_id?: string | null;
+            note: string;
+            evidence?: {
+                [key: string]: unknown;
+            };
+            /** @description Judged against the delegation band; a claimed delegation_role above the caller derived role is refused. */
+            amount?: number | null;
+            currency?: string | null;
+            /** @enum {string|null} */
+            delegation_role?: "project_manager" | "programme_manager" | "pmo" | "portfolio_board" | null;
+        };
+        /** @description can_approve through the PMO type door (routing by live type + delegation band); basis unavailable_until_3865 and can_approve null while that carrier is unmerged. */
+        StageGateCanApprove: {
+            /** @enum {string} */
+            basis?: "live" | "unavailable_until_3865";
+            /** @enum {string} */
+            mode?: "quorum" | "role";
+            type?: string | null;
+            actor_role?: string;
+            claimed_role?: string | null;
+            band_role?: string;
+            can_approve?: boolean | null;
+            required_role?: string | null;
+            compliance_mandatory?: boolean;
+            direct_management?: boolean;
+            fallback_used?: boolean;
+            second_approver_required?: boolean;
+            reason_code?: string;
+            delegation?: {
+                [key: string]: unknown;
+            };
+        };
+        StageGateDecisionResult: {
+            decision: components["schemas"]["StageGateDecision"];
+            state: components["schemas"]["StageGateState"];
+            quorum_evaluation?: {
+                [key: string]: unknown;
+            } | null;
+            can_approve?: components["schemas"]["StageGateCanApprove"];
+        };
+        /** @description 0.15.9795. Who may decide a gate under the live PMO type (migration 9795). */
+        StageGateDecisionRights: {
+            gate_key: string;
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            /** Format: uuid */
+            subject_id: string;
+            /** Format: uuid */
+            goal_id?: string | null;
+            /** @description Read-only PMO type from #3865; null until it merges. */
+            type: string | null;
+            /** @enum {string} */
+            mode: "quorum" | "role";
+            /** Format: uuid */
+            quorum_policy_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The gate-scoped subject votes are cast against (subject_type and area pmo_stage_gate), so an approval earned at one gate never carries to another gate.
+             */
+            quorum_subject_id?: string;
+            eligible_user_ids?: string[];
+            rule_en: string;
+            rule_ar: string;
+            can_decide: boolean;
+            can_approve?: components["schemas"]["StageGateCanApprove"];
+        };
+        /** @description 0.15.9795. The gate state of a project or a site (migration 9795). */
+        StageGateState: {
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            /** Format: uuid */
+            subject_id: string;
+            /** @description Read-only PMO type from #3865; null until it merges. */
+            type: string | null;
+            /** @enum {string} */
+            status: "in_flight" | "held" | "killed" | "complete";
+            current_gate_key?: string | null;
+            gates: components["schemas"]["StageGateStateGate"][];
+            decisions: components["schemas"]["StageGateDecision"][];
+            goals: {
+                [key: string]: unknown;
+            }[];
+            maturity: components["schemas"]["StageGateMaturity"];
+        };
+        /** @description 0.15.9795. One gate inside a gate state (migration 9795). */
+        StageGateStateGate: {
+            gate_key: string;
+            sequence: number;
+            name_en: string;
+            name_ar: string;
+            portfolio_gate: boolean;
+            entry_evidence: components["schemas"]["StageGateEvidenceItem"][];
+            exit_evidence: components["schemas"]["StageGateEvidenceItem"][];
+            /** Format: uuid */
+            quorum_policy_id?: string | null;
+            is_active: boolean;
+            latest_decision?: components["schemas"]["StageGateDecision"] | null;
+            /**
+             * Format: uuid
+             * @description The gate-scoped quorum subject for this gate of this subject.
+             */
+            quorum_subject_id?: string;
+            next_round: number;
+        };
+        /** @description 0.15.9795. One rung of the maturity ladder (migration 9795). */
+        StageGateMaturityLevel: {
+            level: number;
+            name_en: string;
+            name_ar: string;
+            criteria: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description 0.15.9795. The maturity of a project or a site against the target (migration 9795). */
+        StageGateMaturity: {
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            /** Format: uuid */
+            subject_id: string;
+            current_level?: number | null;
+            target_level: number;
+            levels: components["schemas"]["StageGateMaturityLevel"][];
+            assessments: components["schemas"]["StageGateMaturityAssessment"][];
+        };
+        /** @description 0.15.9795. One maturity assessment (migration 9795). */
+        StageGateMaturityAssessment: {
+            /** Format: uuid */
+            id: string;
+            level: number;
+            /** Format: uuid */
+            assessed_by?: string | null;
+            assessed_by_name?: string | null;
+            /** Format: date-time */
+            assessed_at: string;
+            note: string;
+            evidence: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at?: string | null;
+        };
+        StageGateMaturityAssessmentInput: {
+            /** @enum {string} */
+            subject_kind: "project" | "site";
+            /** Format: uuid */
+            subject_id: string;
+            level: number;
+            note: string;
+            evidence?: {
+                [key: string]: unknown;
+            };
+        };
         EntityKind: {
             kind: string;
             name_en: string;
@@ -56102,6 +56715,254 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStageGateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setStageGateMaturity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateSettingsMaturityInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    saveStageGateDefinition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateDefinitionInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDefinition"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStageGateState: {
+        parameters: {
+            query: {
+                subject_kind: "project" | "site";
+                subject_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listStageGateDecisions: {
+        parameters: {
+            query: {
+                subject_kind: "project" | "site";
+                subject_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decisions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDecision"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveStageGateDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDecisionResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStageGateDecisionRights: {
+        parameters: {
+            query: {
+                gate_key: string;
+                subject_kind: "project" | "site";
+                subject_id: string;
+                goal_id?: string;
+                /** @description Amount judged against the financial delegation band by can_approve. */
+                amount?: number;
+                currency?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decision rights. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDecisionRights"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStageGateMaturity: {
+        parameters: {
+            query: {
+                subject_kind: "project" | "site";
+                subject_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The maturity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateMaturity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assessStageGateMaturity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateMaturityAssessmentInput"];
+            };
+        };
+        responses: {
+            /** @description Assessed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateMaturity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
