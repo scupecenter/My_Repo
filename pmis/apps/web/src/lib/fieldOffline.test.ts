@@ -12,10 +12,10 @@ const tick = () => new Date(Date.UTC(2026, 11, 5, 10, 0, n++));
 const problem = (status: number, code: string): Problem => ({ type: 'about:blank', title: code, status, code }) as Problem;
 
 /** A fake transport: canned GET answers, recorded writes, optional failures. */
-function fakeClient(o: { get?: Record<string, unknown>; getError?: ApiError; postError?: ApiError; patchError?: ApiError } = {}): FieldOfflineClient & { calls: string[]; bodies: unknown[] } {
+function fakeClient(o: { get?: Record<string, unknown>; getError?: Error; postError?: Error; patchError?: Error } = {}): FieldOfflineClient & { calls: string[]; bodies: unknown[] } {
   const calls: string[] = [];
   const bodies: unknown[] = [];
-  const fail = (e?: ApiError) => { if (e) throw e; };
+  const fail = (e?: Error) => { if (e) throw e; };
   return {
     calls, bodies,
     get: async <T,>(path: string): Promise<T> => {

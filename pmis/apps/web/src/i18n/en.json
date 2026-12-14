@@ -629,7 +629,19 @@
     "k_record_create": "New record",
     "k_record_edit": "Edit record",
     "k_task_complete": "Complete task",
-    "r_invalid_payload": "This action was saved in a form this version cannot send."
+    "r_invalid_payload": "This action was saved in a form this version cannot send.",
+    "conflict_open": "Resolve conflict",
+    "conflict_title": "Offline conflict inbox",
+    "conflict_note": "This record changed on the server after you edited it offline. Choose per field; nothing is overwritten until you apply.",
+    "conflict_mine": "Mine",
+    "conflict_theirs": "Server",
+    "conflict_merge": "Merge",
+    "conflict_apply": "Apply resolution",
+    "conflict_resolved": "Conflict resolved and queued on the current server version.",
+    "conflict_held": "The conflict is held: every field needs a choice.",
+    "conflict_loading": "Reading the current server record…",
+    "conflict_error": "The current server record could not be read.",
+    "conflict_none": "No field differs from the server now; retry to send."
   },
   "fps": {
     "show_distance": "Show the distance to each site and offer Nearest first",
