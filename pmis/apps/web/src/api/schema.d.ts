@@ -27611,7 +27611,6 @@ export interface paths {
         trace?: never;
     };
 export type webhooks = Record<string, never>;
-}
 export interface components {
     schemas: {
         StageGateEvidenceItem: {
@@ -48730,7 +48729,7 @@ export interface operations {
             200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["ValidationFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     aiWritePreview: {
@@ -48740,7 +48739,7 @@ export interface operations {
             200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["ValidationFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     aiWriteRollbackPreview: {
