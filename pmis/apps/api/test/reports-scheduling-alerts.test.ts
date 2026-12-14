@@ -65,10 +65,11 @@ describe('scheduled reports (0896)', () => {
     expect(new Date(nitem.next_due_at).getUTCHours()).toBe(22); // midnight Libya
   });
 
-  it('a PMO pack whose backing content has not landed stays due and never starts', async () => {
+  it('a PMO pack starts only when its backing content has landed; until then it stays due and never starts', async () => {
     const a = await plainAdmin(app, db);
     const ready = await db.query(`SELECT report_pmo_pack_ready('pmo_portfolio_pack') AS r`);
-    expect(ready.rows[0].r.ready).toBe(false);
+    const dict = await db.query(`SELECT to_regclass('public.pmo_metric_definitions') AS t`);
+    expect(ready.rows[0].r.ready).toBe(dict.rows[0].t !== null);
     const made = await a.api.call('put', '/exports/schedules', { name: 'Portfolio pack', cadence: 'weekly', weekday: 1, kind: 'pmo_portfolio_pack', spec: { pack: 'weekly', format: 'xlsx' } });
     expect(made.status).toBe(200);
     const id = (made.body.items as Item[]).find((i) => i.name === 'Portfolio pack')?.id as string;
@@ -76,8 +77,12 @@ describe('scheduled reports (0896)', () => {
     expect((await getItem(a, id)).due).toBe(true);
     expect((await a.api.call('get', '/exports/master')).status).toBe(200);
     const after = await getItem(a, id);
-    expect(after.last_job_id).toBeNull();
-    expect(after.due).toBe(true); // still due: retried when the content lands
+    if (dict.rows[0].t) {
+      expect(after.last_job_id).not.toBeNull(); // the backing content has landed: the pack starts
+    } else {
+      expect(after.last_job_id).toBeNull();
+      expect(after.due).toBe(true); // still due: retried when the content lands
+    }
   });
 
   it('a soft-deleted schedule never runs and is restored by saving it back', async () => {
@@ -161,7 +166,7 @@ describe('report and PMO alerts (0900)', () => {
   it('a report threshold rule fires once for its recipients, then the dedupe holds it', async () => {
     const a = await plainAdmin(app, db);
     const created = await a.api.call('post', '/settings/alert-rules', rule('r13-threshold', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' }));
-    expect(created.status).toBe(200);
+    expect(created.status).toBe(201);
     const before = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n;
     const run = await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
     expect(run.rows[0].n).toBeGreaterThanOrEqual(1);
@@ -177,13 +182,13 @@ describe('report and PMO alerts (0900)', () => {
   it('a pending period holds the fire and a both-mode alert fires once through the engine', async () => {
     const a = await plainAdmin(app, db);
     const pending = await a.api.call('post', '/settings/alert-rules', rule('r13-pending', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 1440, cooldown_hours: 24, channels: 'in_app' }));
-    expect(pending.status).toBe(200);
+    expect(pending.status).toBe(201);
     const rid = (pending.body as { id: string }).id;
     await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
     const clock = await db.query(`SELECT count(*)::int AS n FROM report_alert_pending WHERE rule = $1 AND target = 'sites'`, [rid]);
     expect(clock.rows[0].n).toBe(1);
     const mailed = await a.api.call('post', '/settings/alert-rules', rule('r13-mailed', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 0, cooldown_hours: 24, channels: 'both' }));
-    expect(mailed.status).toBe(200);
+    expect(mailed.status).toBe(201);
     const beforeMail = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'in_app'`, [a.user.id])).rows[0].n;
     const beforeInApp = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'in_app'`, [a.user.id])).rows[0].n;
     await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
@@ -196,7 +201,7 @@ describe('report and PMO alerts (0900)', () => {
   it('the cooldown holds a second-day fire, and bad params are refused', async () => {
     const a = await plainAdmin(app, db);
     const created = await a.api.call('post', '/settings/alert-rules', rule('r13-cool', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' }));
-    expect(created.status).toBe(200);
+    expect(created.status).toBe(201);
     await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
     const before = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule'`, [a.user.id])).rows[0].n;
     const nextDay = await db.query(`SELECT alert_rules_run(CURRENT_DATE + 1) AS n`);
@@ -210,7 +215,7 @@ describe('report and PMO alerts (0900)', () => {
   it('a PMO metric rule is visibly awaiting_source with a skip log until its dictionary lands, and the measure never invents a number', async () => {
     const a = await plainAdmin(app, db);
     const created = await a.api.call('post', '/settings/alert-rules', rule('r13-pmo', 'pmo_evm_variance', { metric: 'spi', op: 'lt', value: 0.9, pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' }));
-    expect(created.status).toBe(200);
+    expect(created.status).toBe(201);
     // the visible state: the alert-rules read names the kind awaiting_source while the dictionary is absent
     const dict = await db.query(`SELECT to_regclass('public.pmo_metric_definitions') AS t`);
     const list = await a.api.call('get', '/settings/alert-rules');

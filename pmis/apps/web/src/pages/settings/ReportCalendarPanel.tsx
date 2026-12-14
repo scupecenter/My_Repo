@@ -8,6 +8,7 @@ import {
   type ExportSchedule, type ExportScheduleInput,
 } from '@/api/exportSchedules';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Scheduling calendar and delivery subscriptions (11712, completed 8424):
@@ -52,6 +53,8 @@ export function ReportCalendarPanel() {
     void _v; void _c;
     setDraft(rest);
   }
+  const settingsDirty = !!(cfg && draft && JSON.stringify(draft) !== JSON.stringify(Object.fromEntries(Object.entries(cfg).filter(([k]) => k !== 'version' && k !== 'can_edit'))));
+  const formDirty = form.name.trim() !== '' || form.target_key.trim() !== '';
   const move = (n: number) => {
     if (view === 'week') { setAnchor(addDays(anchor, n * 7)); return; }
     const d = new Date(`${anchor.slice(0, 8)}01T00:00:00Z`);
@@ -99,6 +102,26 @@ export function ReportCalendarPanel() {
   };
   return (
     <div className="space-y-4">
+      <UnsavedGuard
+        scope="settings"
+        dirty={settingsDirty || formDirty}
+        needsReason={settingsDirty}
+        label={t('exportSchedules.calendar_title')}
+        onSave={async (guardReason) => {
+          try {
+            if (settingsDirty && cfg && draft) {
+              await saveSettings.mutateAsync({ version: cfg.version, reason: guardReason, settings: draft });
+              setReason(''); setDraft(null);
+            }
+            if (formDirty) {
+              if (!cfg?.subscriptions_enabled || !form.name.trim() || !form.target_key.trim()) return false;
+              await saveSub.mutateAsync(form);
+              setForm({ ...form, name: '', target_key: '' });
+            }
+            return true;
+          } catch { return false; }
+        }}
+      />
       <section className="rounded border border-line p-3 text-sm" data-testid="es-calendar">
         <h3 className="font-semibold">{t('exportSchedules.calendar_title')}</h3>
         <p className="text-mute">{t('exportSchedules.calendar_hint')}</p>

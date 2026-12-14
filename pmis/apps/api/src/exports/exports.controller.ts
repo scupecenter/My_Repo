@@ -64,12 +64,16 @@ export class ExportsController {
   @ExportAction()
   @Post('schedules/test-send')
   @HttpCode(202)
-  testSend(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.schedules.testSend(auth, body);
+  testSend(@Auth() auth: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.schedules.testSend(auth, body, (go) => {
+      // after the response is sent the request transaction has committed: the worker can see the job
+      res.once('finish', go);
+    });
   }
 
   /** R1-3: transfer a schedule to a new owner (m-24). */
   @Post('schedules/:id/transfer')
+  @HttpCode(200)
   transferSchedule(@Param('id') id: string, @Body() body: unknown) {
     return this.schedules.transfer(id, body);
   }

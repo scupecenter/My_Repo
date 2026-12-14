@@ -121,10 +121,10 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   }
 
   /** POST /exports/schedules/test-send (m-18): start the draft schedule's export now, without saving or marking it. */
-  async testSend(auth: AuthContext, raw: unknown): Promise<{ job_id: string | null }> {
+  async testSend(auth: AuthContext, raw: unknown, onStarted: (go: () => void) => void): Promise<{ job_id: string | null }> {
     const b = parse(itemSchema.omit({ id: true }), raw);
     if (b.recipients?.length) await this.checkRecipients(b.recipients);
-    const r = await this.exports.start(auth, bodyOf(b.spec), `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, () => undefined, b.mail ? { name: `Test: ${b.name}` } : undefined);
+    const r = await this.exports.start(auth, bodyOf(b.spec), `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, onStarted, b.mail ? { name: `Test: ${b.name}` } : undefined);
     return { job_id: r?.id ? String(r.id) : null };
   }
 
