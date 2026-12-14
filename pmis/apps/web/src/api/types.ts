@@ -138,6 +138,22 @@ export type FieldFormField = S['FieldFormField'];
 export type FieldFormSubmission = S['FieldFormSubmission'];
 export type CapacityPlanSettings = S['CapacityPlanSettings'];
 export type CapacityPlan = S['CapacityPlan'];
+/** PMO-04 (0.15.9669, migration 9669): dated resource allocation, request-and-commit, conflicts and simulation. */
+export type PmoWorkforceState = S['PmoWorkforceState'];
+export type PmoWorkforceRow = S['PmoWorkforceRow'];
+export type PmoAllocation = S['PmoAllocation'];
+export type PmoAllocationSettings = S['PmoAllocationSettings'];
+export type PmoAllocationList = S['PmoAllocationList'];
+export type PmoAllocationConflict = S['PmoAllocationConflict'];
+export type PmoAllocationConflicts = S['PmoAllocationConflicts'];
+export type PmoAllocationSkills = S['PmoAllocationSkills'];
+export type PmoCriticalSkillRequirement = S['PmoCriticalSkillRequirement'];
+export type PmoQualificationEligibility = S['PmoQualificationEligibility'];
+export type PmoQualificationWaiver = S['PmoQualificationWaiver'];
+export type PmoAllocationSimulation = S['PmoAllocationSimulation'];
+export type PmoAllocationSimulationList = S['PmoAllocationSimulationList'];
+export type PmoAllocationSimulationResult = S['PmoAllocationSimulationResult'];
+export type PmoAllocationReallocationPreview = S['PmoAllocationReallocationPreview'];
 export type CapacityCell = S['CapacityCell'];
 export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
@@ -474,3 +490,28 @@ export type WarehouseLots = S['WarehouseLots'];
 export type LotLevel = S['LotLevel'];
 export type StockMovementLot = S['StockMovementLot'];
 export type SiteCompare = S['SiteCompare'];
+
+/** Dynamic reprioritization (migration 11621): stored settings + decision register. */
+interface PmoReprioritizationDecisionRow {
+  id: string; proposer_id: string;
+  approver: { id: string; display_name: string; employee_id: string | null } | null;
+  status: 'approved_pending_apply' | 'rejected';
+  approved_ids: string[]; rejected_ids: string[];
+  proposals: PmoReprioritizationProposal[]; reason: string; created_at: string;
+}
+export interface PmoReprioritizationProposal {
+  id: string; from_rank: number; to_rank: number;
+  current_score: number; proposed_score: number; score_delta: number;
+  drivers: string[]; requires_approval: true; applied: false;
+}
+export interface PmoReprioritizationState {
+  enabled: boolean; funding_weight: number; risk_weight: number; strategy_weight: number;
+  min_change_score: number; max_rank_move: number;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number; can_edit: boolean; decisions: PmoReprioritizationDecisionRow[];
+}
+export interface PmoReprioritizationItemInput {
+  id: string; current_rank: number; current_score: number;
+  funding_delta_pct: number; risk_delta: number; strategy_delta: number;
+}
