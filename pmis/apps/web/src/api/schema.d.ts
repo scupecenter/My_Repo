@@ -52770,218 +52770,6 @@ export interface components {
             region_id?: components["schemas"]["RegionId"] | null;
             proposals: components["schemas"]["PmoAllocationProposal"][];
         };
-};
-    responses: {
-        /** @description Malformed request. */
-        BadRequest: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        Unauthorized: {
-            headers: {
-                /** @description The challenge; always `Bearer`. */
-                "WWW-Authenticate"?: string;
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        Forbidden: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        NotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        Conflict: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        Gone: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        PreconditionFailed: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        PreconditionRequired: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        PayloadTooLarge: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        Unprocessable: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        ServiceUnavailable: {
-            headers: {
-                "Retry-After"?: number;
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        TooManyRequests: {
-            headers: {
-                "Retry-After"?: number;
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["Problem"];
-            };
-        };
-        TaskTransition: {
-            headers: {
-                ETag: components["headers"]["ETag"];
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["TransitionResult"];
-            };
-        };
-        /** @description Not signed in, session expired, `mfa_required`, or `step_up_required` (with `step_up_url`). Carries the `WWW-Authenticate: Bearer` challenge (RFC 9110). */
-        /** @description Signed in but not allowed (`pending_assignment`, `module_forbidden`, `action_forbidden`, `field_read_only`, `self_beneficiary`, `delegate_forbidden`, `not_eligible_holder`). */
-        /** @description Not found, or outside the caller's visibility. */
-        /** @description State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `legal_hold`). */
-        /** @description The resource existed but has expired (`export_expired`). */
-        /** @description `If-Match` does not match the current version (`precondition_failed`). Re-read and retry. */
-        /** @description `If-Match` is missing (`precondition_required`). */
-        /** @description File larger than the slot allows (`file_too_large`). */
-        /** @description Validation failed (`validation_failed`, `list_parent_mismatch`, `note_required`, `mandatory_slots_missing`, `mandatory_fields_missing`, `open_snags`, `empty_cell`, `workflow_invalid`, `master_impact_unconfirmed`, `file_rejected`, `template_rejected`, `insufficient_stock`, `confirmation_mismatch`). */
-        /** @description 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds. */
-        /** @description Rate limited or account locked (`rate_limited`, `account_locked`). */
-        /** @description Transition applied; the task after the transition and what happened. */
-    };
-    parameters: {
-        /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
-        SiteSearch: string;
-        /** @description 0.15.30 (F2). Only tasks whose SLA colour is one of these: green (within the minimum), amber (between the minimum and the maximum), red (past the maximum), none (no measured clock). Repeat the parameter or separate with commas. */
-        SlaColourFilter: ("green" | "amber" | "red" | "none")[];
-        /** @description 0.15.30 (F2). true = only stale tasks (idle for at least `stale_after_wd` working days); false = only tasks that are not stale. */
-        StaleFilter: boolean;
-        /** @description 0.15.31 (F3): a `FilterTree` as one JSON string (at most 8000 characters), compiled on the server against the whitelist of this list. 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller by a field rule), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. The caller's regions and row security still apply. */
-        FilterTree: string;
-        /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
-        DashboardFilterTree: string;
-        /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
-        DashboardProjectPhase: string;
-        Limit: number;
-        /** @description Opaque cursor from `page.next_cursor`. */
-        Cursor: string;
-        /** @description A register key (see `GET /registers`). */
-        RegisterKeyAny: string;
-        /** @description The ETag last read. */
-        IfMatch: string;
-        /** @description The Master column order (1 to 187 original, 188 and up added; A = 1). */
-        SiteMasterColumnOrd: number;
-        IdempotencyKey: string;
-        /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-        LivePoll: "1";
-        SlaRuleSetId: string;
-        WeightSetId: string;
-        SessionId: string;
-        UserId: string;
-        GroupId: string;
-        /** @description 0.4.7. View code (for example `CW`, `TE`, `OM`). Shows only the tasks of that view: on `GET /sites`, rail, late and waiting counts, `stage_code` and `bucket` are computed over the view's tasks and sites with no task in the view are left out; on the task grid, only those tasks and their stages. Combined with `stream`, the tasks in both. 422 `validation_failed` for an unknown code (for the grid: a code the site's workflow version does not have). Region and module scope are unchanged. */
-        ViewCode: string;
-        SiteId: string;
-        SiteDraftId: string;
-        TaskId: string;
-        WorkflowVersionNo: number;
-        /** @description Stable milestone or gate code (for example MS4, G5). */
-        NodeCode: string;
-        /** @description Four-digit employee ID. */
-        EmployeeIdPath: components["schemas"]["EmployeeId"];
-        /** @description Absence record. */
-        AbsenceId: string;
-        /** @description Holiday. */
-        HolidayId: string;
-        /** @description Register key. */
-        RegisterKeyPath: components["schemas"]["RegisterKey"];
-        /** @description Register record. */
-        RegisterRecordId: string;
-        /** @description Comment. */
-        CommentId: string;
-        /** @description Document Library definition. */
-        DocTypeId: string;
-        /** @description Template ID such as TPL-SITE. */
-        TemplateId: string;
-        /** @description Import batch. */
-        BatchId: string;
-        /** @description Generated form. */
-        FormId: string;
-        /** @description Form kind. */
-        FormKindPath: components["schemas"]["FormKind"];
-        /** @description Numbering sequence key. */
-        SequenceKey: string;
-        /** @description Warehouse item. */
-        WarehouseItemId: string;
-        /** @description Stock movement. */
-        MovementId: string;
-        /** @description List catalogue code (for example `TeamSpecialization`). */
-        CatalogueCode: string;
-        /** @description List value. */
-        ListValueId: string;
-        /** @description As-Built item. */
-        AsBuiltItemId: string;
-        /** @description Snag type. */
-        SnagTypeId: string;
-        /** @description Snag. */
-        SnagId: string;
-        /** @description Custom field definition. */
-        FieldId: string;
-        /** @description Notification. */
-        NotificationId: string;
-    };
-    requestBodies: never;
-    headers: {
-        /** @description Version of the resource, to send back as `If-Match`. */
-        ETag: string;
-    };
-    pathItems: never;
         PmoFeaturesSettings: {
             version: number;
             programmes: {
@@ -54492,6 +54280,218 @@ export interface components {
             /** @enum {string} */
             role: "executive" | "funder";
         };
+    };
+    responses: {
+        /** @description Malformed request. */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        Unauthorized: {
+            headers: {
+                /** @description The challenge; always `Bearer`. */
+                "WWW-Authenticate"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        Gone: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        PreconditionFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        PreconditionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        PayloadTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        Unprocessable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        ServiceUnavailable: {
+            headers: {
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        TooManyRequests: {
+            headers: {
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        TaskTransition: {
+            headers: {
+                ETag: components["headers"]["ETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["TransitionResult"];
+            };
+        };
+        /** @description Not signed in, session expired, `mfa_required`, or `step_up_required` (with `step_up_url`). Carries the `WWW-Authenticate: Bearer` challenge (RFC 9110). */
+        /** @description Signed in but not allowed (`pending_assignment`, `module_forbidden`, `action_forbidden`, `field_read_only`, `self_beneficiary`, `delegate_forbidden`, `not_eligible_holder`). */
+        /** @description Not found, or outside the caller's visibility. */
+        /** @description State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `legal_hold`). */
+        /** @description The resource existed but has expired (`export_expired`). */
+        /** @description `If-Match` does not match the current version (`precondition_failed`). Re-read and retry. */
+        /** @description `If-Match` is missing (`precondition_required`). */
+        /** @description File larger than the slot allows (`file_too_large`). */
+        /** @description Validation failed (`validation_failed`, `list_parent_mismatch`, `note_required`, `mandatory_slots_missing`, `mandatory_fields_missing`, `open_snags`, `empty_cell`, `workflow_invalid`, `master_impact_unconfirmed`, `file_rejected`, `template_rejected`, `insufficient_stock`, `confirmation_mismatch`). */
+        /** @description 0.15.62. A project data reset is running (`maintenance`); try again after `Retry-After` seconds. */
+        /** @description Rate limited or account locked (`rate_limited`, `account_locked`). */
+        /** @description Transition applied; the task after the transition and what happened. */
+    };
+    parameters: {
+        /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
+        SiteSearch: string;
+        /** @description 0.15.30 (F2). Only tasks whose SLA colour is one of these: green (within the minimum), amber (between the minimum and the maximum), red (past the maximum), none (no measured clock). Repeat the parameter or separate with commas. */
+        SlaColourFilter: ("green" | "amber" | "red" | "none")[];
+        /** @description 0.15.30 (F2). true = only stale tasks (idle for at least `stale_after_wd` working days); false = only tasks that are not stale. */
+        StaleFilter: boolean;
+        /** @description 0.15.31 (F3): a `FilterTree` as one JSON string (at most 8000 characters), compiled on the server against the whitelist of this list. 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller by a field rule), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. The caller's regions and row security still apply. */
+        FilterTree: string;
+        /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
+        DashboardFilterTree: string;
+        /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+        DashboardProjectPhase: string;
+        Limit: number;
+        /** @description Opaque cursor from `page.next_cursor`. */
+        Cursor: string;
+        /** @description A register key (see `GET /registers`). */
+        RegisterKeyAny: string;
+        /** @description The ETag last read. */
+        IfMatch: string;
+        /** @description The Master column order (1 to 187 original, 188 and up added; A = 1). */
+        SiteMasterColumnOrd: number;
+        IdempotencyKey: string;
+        /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
+        LivePoll: "1";
+        SlaRuleSetId: string;
+        WeightSetId: string;
+        SessionId: string;
+        UserId: string;
+        GroupId: string;
+        /** @description 0.4.7. View code (for example `CW`, `TE`, `OM`). Shows only the tasks of that view: on `GET /sites`, rail, late and waiting counts, `stage_code` and `bucket` are computed over the view's tasks and sites with no task in the view are left out; on the task grid, only those tasks and their stages. Combined with `stream`, the tasks in both. 422 `validation_failed` for an unknown code (for the grid: a code the site's workflow version does not have). Region and module scope are unchanged. */
+        ViewCode: string;
+        SiteId: string;
+        SiteDraftId: string;
+        TaskId: string;
+        WorkflowVersionNo: number;
+        /** @description Stable milestone or gate code (for example MS4, G5). */
+        NodeCode: string;
+        /** @description Four-digit employee ID. */
+        EmployeeIdPath: components["schemas"]["EmployeeId"];
+        /** @description Absence record. */
+        AbsenceId: string;
+        /** @description Holiday. */
+        HolidayId: string;
+        /** @description Register key. */
+        RegisterKeyPath: components["schemas"]["RegisterKey"];
+        /** @description Register record. */
+        RegisterRecordId: string;
+        /** @description Comment. */
+        CommentId: string;
+        /** @description Document Library definition. */
+        DocTypeId: string;
+        /** @description Template ID such as TPL-SITE. */
+        TemplateId: string;
+        /** @description Import batch. */
+        BatchId: string;
+        /** @description Generated form. */
+        FormId: string;
+        /** @description Form kind. */
+        FormKindPath: components["schemas"]["FormKind"];
+        /** @description Numbering sequence key. */
+        SequenceKey: string;
+        /** @description Warehouse item. */
+        WarehouseItemId: string;
+        /** @description Stock movement. */
+        MovementId: string;
+        /** @description List catalogue code (for example `TeamSpecialization`). */
+        CatalogueCode: string;
+        /** @description List value. */
+        ListValueId: string;
+        /** @description As-Built item. */
+        AsBuiltItemId: string;
+        /** @description Snag type. */
+        SnagTypeId: string;
+        /** @description Snag. */
+        SnagId: string;
+        /** @description Custom field definition. */
+        FieldId: string;
+        /** @description Notification. */
+        NotificationId: string;
+    };
+    requestBodies: never;
+    headers: {
+        /** @description Version of the resource, to send back as `If-Match`. */
+        ETag: string;
+    };
+    pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {

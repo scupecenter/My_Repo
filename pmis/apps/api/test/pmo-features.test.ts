@@ -3,7 +3,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
-import { actor, plainAdmin } from "./wf-helpers";
+import { actor, makeSite, plainAdmin } from "./wf-helpers";
 
 /**
  * PMO missing features (contract 0.15.9690, migrations 9690-9699, H-01..H-16): programmes over several
@@ -325,7 +325,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     );
     const slot = await db.query(
       "INSERT INTO document_slots (site_id, region_id, doc_type_id) VALUES ($1, $2, $3) RETURNING id",
-      [a.site.id, 7, docType.rows[0].id],
+      [(await makeSite(db, 7)).id, 7, docType.rows[0].id],
     );
     const file = await db.query(
       `INSERT INTO document_files (slot_id, file_group_id, original_name, stored_name, storage_key, mime_type, size_bytes, sha256, uploaded_by)
