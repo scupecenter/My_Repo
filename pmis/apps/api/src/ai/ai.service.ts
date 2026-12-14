@@ -435,7 +435,6 @@ export class AiService {
     return this.one(Prisma.sql`SELECT ai_eval_review_decide(${id}::uuid, ${b.decision}::text, ${b.reason}::text) AS r`);
   }
 
-  private encKey() {
   encKey() {
     const k = parseEncKey(this.config.totpEncKey);
     if (!k) throw problems.badRequest("The encryption key is not configured.");
