@@ -17012,6 +17012,12 @@
     "initiation_escalate": "Record escalation before commitment",
     "initiation_attendance": "Attendance per seat (member or named deputy)",
     "initiation_non_voting": "Non-voting by office",
-    "initiation_stored_policy": "Stored policy"
+    "initiation_stored_policy": "Stored policy",
+    "initiation_escalation_record": "Prior escalation record (real actor and time)",
+    "initiation_escalation_server": "Escalation actor and time are server-recorded",
+    "initiation_return_rework": "Return for rework (not a committee decision)",
+    "initiation_executive_decision": "Executive decision (no committee required by policy)",
+    "initiation_committee_decision": "Steering Committee decision (quorum policy required)",
+    "initiation_preview_only": "Preview only; quorum engine evaluation is the verdict"
   }
 }

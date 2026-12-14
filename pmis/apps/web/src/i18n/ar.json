@@ -17146,6 +17146,12 @@
     "initiation_escalate": "تسجيل التصعيد قبل الالتزام",
     "initiation_attendance": "حضور لكل مقعد (عضو أو بديل مسمى)",
     "initiation_non_voting": "غير مصوت بحكم الدور",
-    "initiation_stored_policy": "السياسة المخزنة"
+    "initiation_stored_policy": "السياسة المخزنة",
+    "initiation_escalation_record": "سجل تصعيد سابق (فاعل ووقت حقيقيان)",
+    "initiation_escalation_server": "فاعل التصعيد ووقته يسجلان خادميًا",
+    "initiation_return_rework": "إرجاع لإعادة العمل (ليس قرار لجنة)",
+    "initiation_executive_decision": "قرار Executive (لا لجنة تشترطها السياسة)",
+    "initiation_committee_decision": "قرار اللجنة العليا (سياسة نصاب إلزامية)",
+    "initiation_preview_only": "معاينة فقط؛ تقييم محرك النصاب هو الحكم"
   }
 }
