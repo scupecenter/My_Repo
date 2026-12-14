@@ -142,7 +142,7 @@ export class KnowledgeBaseService {
     const b = parse(governanceSchema, raw ?? {});
     if (!b.sources) return this.one<unknown>(Prisma.sql`SELECT kb_governance_evaluate() AS j`);
     const settings = await this.governanceSettings();
-    return { ...evaluateSources(b.sources, settings as KnowledgeGovernanceSettings), settings };
+    return { ...evaluateSources(b.sources, settings), settings };
   }
 
   /** GET /knowledge-base/governance/citable: the indexing and citation gate. */
@@ -164,7 +164,7 @@ export class KnowledgeBaseService {
 
   /** GET /settings/knowledge-governance */
   governanceSettings() {
-    return this.one<{ version: number }>(Prisma.sql`SELECT kb_governance_settings_json() AS j`);
+    return this.one<KnowledgeGovernanceSettings & { version: number }>(Prisma.sql`SELECT kb_governance_settings_json() AS j`);
   }
 
   /** PUT /settings/knowledge-governance */
