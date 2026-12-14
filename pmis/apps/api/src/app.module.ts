@@ -1,3 +1,5 @@
+import { Design48AutomationController } from './ai-design48/automation.controller';
+import { Design48AutomationService } from './ai-design48/automation.service';
 import { ConnectMobileSettingsController } from './connect-mobile/connect-mobile-settings.controller';
 import { ConnectMobileController } from './connect-mobile/connect-mobile.controller';
 import { ConnectMobileService } from './connect-mobile/connect-mobile.service';
@@ -465,6 +467,7 @@ import { AttendanceService } from './attendance/attendance.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      Design48AutomationController, // ai-design48 automation wiring
       ...BI_CONTROLLERS,
       AiController, AiFeaturesController, AiReaderController, MaskedFieldsController, // 1661/1843/9586 (own line)
       ConnectMobileSettingsController, ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
@@ -580,6 +583,7 @@ GuestAccessController,
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
     providers: [
+      Design48AutomationService, // ai-design48 automation wiring
       AiService, AiFeaturesService, AiReaderService, MaskedFieldsService, // 1661/1843/9586 (own line)
       ...BI_PROVIDERS,
       ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
