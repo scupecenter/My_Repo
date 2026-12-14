@@ -14,6 +14,7 @@ import { Actor, actor } from './wf-helpers';
  * setting back at the end.
  */
 let app: NestExpressApplication;
+let regionId = 5;
 let db: PgClient;
 let aiUser: Actor;
 let viewer: Actor;
@@ -27,8 +28,10 @@ beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
   db = await superDbFor('AI');
   await db.query(`SELECT pg_advisory_lock(9734001)`);
-  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
-  viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
+  const seedRegion = await db.query(`SELECT region_id FROM (SELECT region_id FROM register_records WHERE region_id IS NOT NULL UNION ALL SELECT region_id FROM task_instances WHERE region_id IS NOT NULL UNION ALL SELECT region_id FROM document_slots WHERE region_id IS NOT NULL) s GROUP BY region_id ORDER BY count(*) DESC LIMIT 1`);
+  if (seedRegion.rows[0]?.region_id) regionId = Number(seedRegion.rows[0].region_id);
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [regionId], modules: null });
+  viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [regionId], modules: null });
   await db.query(`UPDATE settings SET value = jsonb_set(value, '{access}', '"read"'::jsonb) WHERE key = 'ai.config'`);
 });
 
@@ -43,12 +46,12 @@ const read = (who: Actor, kind: string, id: string) => who.api.call('get', `/ai/
 
 /** One row of the kind in region 5 (allow) and, for the region-gated kinds, one outside it (deny). */
 async function fixtures() {
-  const regIn = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id = 5 ORDER BY created_at LIMIT 1`);
-  const regOut = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id IS NOT NULL AND region_id <> 5 ORDER BY created_at LIMIT 1`);
-  const taskIn = await q<Row>(db, `SELECT id::text FROM task_instances WHERE region_id = 5 ORDER BY created_at LIMIT 1`);
-  const taskOut = await q<Row>(db, `SELECT id::text FROM task_instances WHERE region_id <> 5 ORDER BY created_at LIMIT 1`);
-  const docIn = await q<Row>(db, `SELECT f.id::text FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id WHERE sl.region_id = 5 AND f.is_current AND f.withdrawn_at IS NULL ORDER BY f.uploaded_at LIMIT 1`);
-  const docOut = await q<Row>(db, `SELECT f.id::text FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id WHERE sl.region_id <> 5 AND f.is_current AND f.withdrawn_at IS NULL ORDER BY f.uploaded_at LIMIT 1`);
+  const regIn = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id = ${regionId} ORDER BY created_at LIMIT 1`);
+  const regOut = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id IS NOT NULL AND region_id <> ${regionId} ORDER BY created_at LIMIT 1`);
+  const taskIn = await q<Row>(db, `SELECT id::text FROM task_instances WHERE region_id = ${regionId} ORDER BY created_at LIMIT 1`);
+  const taskOut = await q<Row>(db, `SELECT id::text FROM task_instances WHERE region_id <> ${regionId} ORDER BY created_at LIMIT 1`);
+  const docIn = await q<Row>(db, `SELECT f.id::text FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id WHERE sl.region_id = ${regionId} AND f.is_current AND f.withdrawn_at IS NULL ORDER BY f.uploaded_at LIMIT 1`);
+  const docOut = await q<Row>(db, `SELECT f.id::text FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id WHERE sl.region_id <> ${regionId} AND f.is_current AND f.withdrawn_at IS NULL ORDER BY f.uploaded_at LIMIT 1`);
   const company = await q<Row>(db, `SELECT id::text FROM external_parties ORDER BY name LIMIT 1`);
   const item = await q<Row>(db, `SELECT id::text FROM warehouse_items ORDER BY item_code LIMIT 1`);
   return { regIn: regIn[0]?.id, regOut: regOut[0]?.id ?? MISSING, taskIn: taskIn[0]?.id, taskOut: taskOut[0]?.id ?? MISSING, docIn: docIn[0]?.id, docOut: docOut[0]?.id ?? MISSING, company: company[0]?.id, item: item[0]?.id };

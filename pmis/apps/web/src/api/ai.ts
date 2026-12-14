@@ -94,6 +94,12 @@ export const useAiAskCreateSession = () => {
     mutationFn: () => api.post('/ai/ask/sessions', { body: {} }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-ask-sessions'] }); },
   });
 };
+export const useAiAskRenameSession = () => {
+  const qc = useQueryClient();
+  return useMutation<AiAskSessionSummary, ApiError, { id: string; title: string }>({
+    mutationFn: ({ id, title }) => api.patch(`/ai/ask/sessions/${id}`, { body: { title } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-ask-sessions'] }); },
+  });
+};
 export const useAiAskDeleteSession = () => {
   const qc = useQueryClient();
   return useMutation<{ ok: true }, ApiError, string>({

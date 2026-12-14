@@ -19986,6 +19986,20 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: renameAskSession
+      summary: Rename one of my ask sessions (0.15.9734, ask memory)
+      description: 'Gives the caller''s own live session a working title (1..120 characters, audited). Owner only: anyone else - and an expired session - answers 404, so existence is never leaked.'
+      tags: [AI]
+      parameters:
+        - { name: session_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [title], properties: { title: { type: string, minLength: 1, maxLength: 120 } } } } } }
+      responses:
+        '200': { description: 'The renamed session.', content: { application/json: { schema: { $ref: '#/components/schemas/AiAskSessionSummary' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
     delete:
       operationId: deleteAskSession
       summary: Delete one of my ask sessions (0.15.9734, ask memory)

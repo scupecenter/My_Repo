@@ -123,6 +123,23 @@ BEGIN
   PERFORM public.log_audit_write('ai_ask_session_delete', 'ai_ask_session', s.id::text, jsonb_build_object('title', s.title), NULL, '');
 END $$;
 
+
+-- Rename mine: the owner gives the session a working title (1..120 chars, audited; a stranger reads as not found).
+CREATE OR REPLACE FUNCTION public.ai_ask_session_rename(p_id uuid, p_title text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.ai_ask_memory_gate(); s public.ai_ask_sessions%ROWTYPE;
+BEGIN
+  -- grant-gate: ai_ask_memory_gate() in the DECLARE above, plus the owner check below; only the caller's own live session is renamed.
+  IF p_title IS NULL OR char_length(btrim(p_title)) NOT BETWEEN 1 AND 120 THEN
+    PERFORM public.wfe_err1('/title', 'invalid', 'The session title is 1..120 characters.');
+  END IF;
+  SELECT * INTO s FROM public.ai_ask_sessions WHERE id = p_id FOR UPDATE;
+  IF s.id IS NULL OR s.user_id <> a OR s.expires_at <= now() THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such session.')); END IF;
+  UPDATE public.ai_ask_sessions SET title = btrim(p_title), updated_at = clock_timestamp() WHERE id = s.id RETURNING * INTO s;
+  PERFORM public.log_audit_write('ai_ask_session_rename', 'ai_ask_session', s.id::text, NULL, jsonb_build_object('title', s.title), '');
+  RETURN jsonb_build_object('id', s.id, 'title', s.title, 'created_at', s.created_at, 'updated_at', s.updated_at, 'expires_at', s.expires_at, 'state', s.state);
+END $$;
+
 -- Append one turn (the API calls this inside the ask flow, after the model answered). Refreshes the 24-hour expiry; the first turn names the session.
 CREATE OR REPLACE FUNCTION public.ai_ask_turn_append(p_session_id uuid, p_question text, p_answer text, p_sources jsonb, p_call_id uuid) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -235,7 +252,7 @@ BEGIN
   PERFORM 1 FROM public.settings WHERE key = 'ai.config' FOR UPDATE;
   cur := public.ai_cfg();
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('ai.config') THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  IF cur = p_body THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This is already the AI configuration.')); END IF;
+  IF (cur - 'memory') = (p_body - 'memory') AND (NOT (p_body ? 'memory') OR (cur -> 'memory') = (p_body -> 'memory')) THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This is already the AI configuration.')); END IF; -- memory defaults filled by ai_cfg() do not defeat the same-values refusal
   UPDATE public.settings SET value = p_body, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'ai.config';
   res := public.ai_state();
   PERFORM public.log_audit_write('ai_config_update', 'setting', 'ai.config', cur, public.ai_cfg(), btrim(p_reason));
@@ -288,13 +305,13 @@ GRANT SELECT, DELETE ON public.ai_ask_sessions, public.ai_ask_turns TO pmis_rese
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['ai_ask_memory_gate()', 'ai_ask_session_create()', 'ai_ask_session_list()', 'ai_ask_session_get(uuid)', 'ai_ask_session_delete(uuid)', 'ai_ask_turn_append(uuid, text, text, jsonb, uuid)', 'ai_ask_memory_tick()'] LOOP
+  FOREACH f IN ARRAY ARRAY['ai_ask_memory_gate()', 'ai_ask_session_create()', 'ai_ask_session_list()', 'ai_ask_session_get(uuid)', 'ai_ask_session_delete(uuid)', 'ai_ask_session_rename(uuid, text)', 'ai_ask_turn_append(uuid, text, text, jsonb, uuid)', 'ai_ask_memory_tick()'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION public.ai_ask_session_create(), public.ai_ask_session_list(), public.ai_ask_session_get(uuid), public.ai_ask_session_delete(uuid), public.ai_ask_turn_append(uuid, text, text, jsonb, uuid), public.ai_ask_memory_tick() TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.ai_ask_session_create(), public.ai_ask_session_list(), public.ai_ask_session_get(uuid), public.ai_ask_session_delete(uuid), public.ai_ask_session_rename(uuid, text), public.ai_ask_turn_append(uuid, text, text, jsonb, uuid), public.ai_ask_memory_tick() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.ai_cfg(), public.admin_set_ai_config(jsonb, text, integer) TO pmis_app;
     REVOKE ALL ON FUNCTION public.ai_ask_memory_gate() FROM pmis_app;
   END IF;

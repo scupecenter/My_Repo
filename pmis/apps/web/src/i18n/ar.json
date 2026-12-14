@@ -11992,7 +11992,7 @@
     "can_approve_no": "لا",
     "can_approve_unavailable": "غير متاح بعد"
   },
-    "docReview": {
+  "docReview": {
     "title": "مراجعة المستند",
     "review": "مراجعة",
     "counts": "{{ok}} من {{min}} معتمِدين · {{rejected}} مرفوض",
@@ -16015,7 +16015,9 @@
       "session_pick": "تابع جلسة قائمة...",
       "session_untitled": "(جلسة بلا عنوان)",
       "session_active": "جلسة - {{count}} ردود حتى الآن",
-      "session_delete": "حذف الجلسة"
+      "session_delete": "حذف الجلسة",
+      "session_rename": "إعادة تسمية الجلسة",
+      "session_rename_placeholder": "عنوان الجلسة"
     }
   },
   "enginesSet": {

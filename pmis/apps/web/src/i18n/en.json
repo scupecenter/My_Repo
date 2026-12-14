@@ -11872,7 +11872,7 @@
     "can_approve_no": "no",
     "can_approve_unavailable": "not available yet"
   },
-    "docReview": {
+  "docReview": {
     "title": "Document review",
     "review": "Review",
     "counts": "{{ok}} of {{min}} approvers · {{rejected}} rejected",
@@ -15881,7 +15881,9 @@
       "session_pick": "Continue a session...",
       "session_untitled": "(untitled session)",
       "session_active": "Session - {{count}} turn(s) so far",
-      "session_delete": "Delete session"
+      "session_delete": "Delete session",
+      "session_rename": "Rename session",
+      "session_rename_placeholder": "Session title"
     }
   },
   "enginesSet": {

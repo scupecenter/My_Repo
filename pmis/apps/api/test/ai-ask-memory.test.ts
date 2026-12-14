@@ -95,7 +95,7 @@ describe('ask sessions (0.15.9734)', () => {
   it('an expired session is refused as not found, and the owner can still delete it', async () => {
     const s = await newSession(aiUser);
     const id = (s.body as SessionBody).id;
-    await db.query(`UPDATE ai_ask_sessions SET expires_at = now() - interval '1 hour' WHERE id = $1`, [id]);
+    await db.query(`UPDATE ai_ask_sessions SET created_at = now() - interval '2 hours', updated_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' WHERE id = $1`, [id]);
     expect((await getSession(aiUser, id)).status).toBe(404);
     expect((await ask(aiUser, { question: 'too late?', session_id: id })).status).toBe(404);
     expect((await delSession(aiUser, id)).status).toBe(200);
@@ -149,6 +149,18 @@ describe('ask sessions (0.15.9734)', () => {
     } finally {
       await db.query(`UPDATE settings SET value = jsonb_set(value, '{redact}', '[]'::jsonb) WHERE key = 'ai.config'`);
     }
+  });
+
+  it('the owner renames a session; a stranger gets 404 and a bad title 422', async () => {
+    const s = await newSession(aiUser);
+    const id = (s.body as SessionBody).id;
+    const r = await aiUser.api.call('patch', `/ai/ask/sessions/${id}`, { title: 'Month close follow-up' });
+    expect(r.status).toBe(200);
+    expect((r.body as SessionBody).title).toBe('Month close follow-up');
+    expect((await otherAi.api.call('patch', `/ai/ask/sessions/${id}`, { title: 'hijack' })).status).toBe(404);
+    expect((await aiUser.api.call('patch', `/ai/ask/sessions/${id}`, { title: '' })).status).toBe(422);
+    const l = await listSessions(aiUser);
+    expect((l.body as SessionBody[]).find((x) => x.id === id)?.title).toBe('Month close follow-up');
   });
 
   it('a switched-off ask_memory refuses the session doors', async () => {
