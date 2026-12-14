@@ -446,6 +446,18 @@ async function setupInner(): Promise<() => Promise<void>> {
   const aifDb = await buildDatabase(adminUrl, aif, appPassword);
   process.env.TEST_DATABASE_URL_AIF = aifDb.appUrl;
   process.env.TEST_SUPER_URL_AIF = aifDb.superUrl;
+  // The Connect databases: each Connect suite toggles global settings switches (messaging/meetings/channels/search/
+  // presence/pins/drafts/external/ask/advanced...). On the shared database they switch each other on/off mid-test
+  // (open messaging leaking into the manager-rule suite, pins changing list cursors), so each gets its own clone,
+  // like the AI suites above. The plain messages suite stays on the main database, where messaging stays off.
+  const connectDbs: string[] = [];
+  for (const suffix of ['CASK', 'CADV', 'CMIN', 'CMTG', 'CCHN', 'COPEN', 'CATT', 'CCTH', 'CMEN', 'CDRF', 'CEXT', 'CLPR', 'CPIN', 'CPRE', 'CREA', 'CSRC']) {
+    const name = `${dbName}_${suffix.toLowerCase()}`;
+    connectDbs.push(name);
+    const built = await buildDatabase(adminUrl, name, appPassword);
+    process.env[`TEST_DATABASE_URL_${suffix}`] = built.appUrl;
+    process.env[`TEST_SUPER_URL_${suffix}`] = built.superUrl;
+  }
   process.env.TEST_DATABASE_URL = main.appUrl;
   process.env.TEST_SUPER_URL = main.superUrl;
   process.env.TEST_DATABASE_URL_SOLO = one.appUrl;
@@ -512,6 +524,7 @@ async function setupInner(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${ai} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${aif} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${audret} WITH (FORCE)`);
+    for (const name of connectDbs) await a.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await a.end();
   };
 }
