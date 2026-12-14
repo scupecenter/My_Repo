@@ -898,6 +898,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/doc-reading'],
   ['post', '/ai/summarize'],
   ['get', '/ai/records/:kind/:id'], // 0.15.9586: the AI record reader (ai right + ai_read scope 9592, caller RLS)
+  ['post', '/ai/records/list'], ['post', '/ai/records/open'], ['post', '/ai/records/aggregate'], // 0.15.9587: the multi-record path over the reader (ai right + ai_read scope 9592, capped per call)
+  ['get', '/settings/ai/platform'], ['put', '/settings/ai/platform'], ['post', '/settings/ai/platform/simulate'], // 0.15.9587: AI platform settings (ai.reader.platform, admin door)
   ['get', '/settings/login-page/public'],
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
