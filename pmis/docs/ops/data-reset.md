@@ -612,6 +612,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | inbound_files | KEEP | Held inbound files log (4086, append-only). |
 | data_quality_snapshots | KEEP | Daily Data quality board snapshots (migration 10521): one count per check per day, append-only derived history; a reset never deletes them. |
 | data_quality_alerts | KEEP | Data quality threshold alerts (migration 10521): append-only alert history, like security_alerts. |
+| data_quality_anomalies | KEEP | Data quality anomaly history (migration 10522): append-only, like security_alerts. |
 
 ### MIXED
 

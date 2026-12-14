@@ -20,9 +20,8 @@ Settings > Data > Quality shows a read-only report of data that looks wrong and 
 ## Trends, thresholds and freshness (C5-8, migration 10521)
 
 - After each board run the service writes one idempotent snapshot row per check per day (and one per register for the freshness check) and evaluates
-  the thresholds. That is the only write the report makes, and only when the caller sees all regions and asks for no single region: a region-scoped caller (or a
-  one-region filter) still sees live counts, but a partial count never becomes a global snapshot or alert, and the
-  all-regions trend series is not shown to a region-scoped caller.
+  the thresholds. That is the only write the report makes, and only when the caller sees all regions: a region-scoped caller still sees live
+  counts, but a partial count never becomes a global snapshot or alert.
 - Freshness check `register_stale`: current register records whose `updated_at` is older than X days, X per register from the setting
   `data_quality.trends` (default 30). Same report gate and region scope. Each row shows the register, the record and the age in days
   (`age_days`, the oldest record age) and links to `/registers/:key/records/:id`. One index on `(register_key, updated_at) WHERE is_current`
@@ -45,3 +44,27 @@ Settings > Data > Quality shows a read-only report of data that looks wrong and 
 - Setting: `GET`/`PUT /settings/data-quality/trends`, System Admin or an all-regions delegate of settings edit, a reason, a step-up and
   If-Match, one audit row `data_quality_trends_update`. Two new tables, `data_quality_snapshots` and `data_quality_alerts` (RLS enabled, no
   policy, doors only). Snapshots are derived data: the next board run rebuilds them, and the prune endpoint deletes what is past the retention.
+
+## Automatic anomaly detection (C5-9, migration 10522)
+
+- After the checks run, each computed check is scanned against its rolling baseline: the mean and the standard deviation of its daily snapshots
+  (C5-8) over `baseline_days` (default 30), needing at least `min_history_days` (default 14) of history. The standard deviation is floored at 1,
+  so a flat history still flags a real jump.
+- Three kinds are covered: a jump in the count (`spike`, the latest count above the mean), a collapse of the count (`collapse`, below the mean),
+  and a stop of the updates (`stalled`, the latest snapshot older than 2 days). A count is anomalous when it leaves the expected range
+  (mean ± sensitivity × standard deviation); the sensitivity is `default_sensitivity` (default 2.5) unless the check has its own value in the
+  setting. Severity is `critical` from twice the sensitivity, `warning` below that.
+- The board marks the anomalous check with the kind, the expected range and the deviation (how many standard deviations the count is from the
+  mean; a stalled check has no deviation). The anomaly list (`GET /reports/data-quality/anomalies`, a settings viewer only) shows the newest
+  first with a count per status; an open anomaly is acknowledged from the board (`POST /reports/data-quality/anomalies/{id}/acknowledge`, a
+  settings editor, step-up, audited `data_quality_anomaly_acknowledged`, idempotent).
+- One open anomaly per check, scope, register and kind: a re-run refreshes it with the latest count and range, never doubles it. A new anomaly
+  is written to the system log. When `notify` is on, the notice goes out once per anomaly through the unified notifications (in-app to System
+  Admins, off by default), with a link to the board. `maintenance_until` mutes the notices during a known bulk import: the anomaly is recorded
+  as muted, not sent. Checks are read-only reports, so a failed check never blocks a write.
+- Before C5-8 lands there are no snapshots, so the scan answers nothing: the door returns null when the snapshots table does not exist yet, and
+  the service only calls it when this setting is on. When C5-8 lands, the freshness check (`register_stale`) and the PMO scopes flow through the
+  same scan.
+- Setting: `GET`/`PUT /settings/data-quality/anomaly`, System Admin or an all-regions delegate of settings edit, a reason, a step-up and
+  If-Match, one audit row `data_quality_anomaly_update`. One new table, `data_quality_anomalies` (RLS enabled, no policy, doors only).
+  Anomalies are derived data: the next board run refreshes them, and acknowledging one only changes its status, never the snapshots.
