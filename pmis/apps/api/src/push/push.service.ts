@@ -85,7 +85,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_unsubscribe(${b.endpoint}::text) AS r`);
   }
 
-  /** The sealed dormant VAPID store (migration 11987): entered in Settings, OFF by default, never activates push. */
+  /** The sealed dormant VAPID store (migration 12225): entered in Settings, OFF by default, never activates push. */
   transport() { return getTransport(this.db, 'vapid'); }
   saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'vapid', raw); }
 

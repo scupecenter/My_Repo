@@ -97,8 +97,10 @@ info:
     - 0.15.9613 (2026-12-11): PMO finance — external funding, multi-currency, CapEx/OpEx, ledger reconciliation (migration 9613, mirror `db/sql/9613_pmo07_finance.sql`; spec `docs/spec/pmo-07-finance.md`). Additive. A funding source (funder from `external_parties`, site, contract register entity id as `contract_ref`, currency, committed amount; sources close, never removed) with disbursements, converted totals in the base currency and a missing-rate signal; daily FX rates with conversion by the latest rate on or before a date, else the reciprocal, else NULL; CapEx or OpEx per budget line, carried on `GET /finance-hub/budget` as `cost_class` per line plus `cost_class_totals`; ledger entries matched to current, uncancelled invoices of the Invoices register within the tolerance, with a per-currency reconciliation. New setting `pmo.finance` (base currency, match tolerance, whether a match is required; the PMO type is the PMO-13 setting `pmo.type`, only reported here) with `GET`/`PUT /settings/pmo-finance` (System Admin, reason, If-Match, audited `pmo_finance_update`). New paths `GET`/`POST /pmo-finance/funding`, `PUT /pmo-finance/funding/{id}`, `POST /pmo-finance/funding/{id}/disbursements`, `GET`/`POST /pmo-finance/fx-rates`, `GET`/`POST /pmo-finance/cost-classes`, `GET /pmo-finance/ledger`, `POST /pmo-finance/ledger/entries`, `POST /pmo-finance/ledger/entries/{entryId}/matches`, `POST /pmo-finance/ledger/matches/{matchId}/unmatch` and `GET /pmo-finance/ledger/reconciliation`. The ledger and the reconciliation follow the caller's Invoices regions (`available` is false when the caller reads none). No grant, role or permission change beyond the new tables.
     - 0.15.9610 (2026-12-09): FORCE ROW LEVEL SECURITY on the AI-stack audit and write tables (migration 9610, mirror `db/sql/9610_ai_stack_force_rls.sql`): `audit_log_archive` (1844), `ai_write_keys` and `ai_write_requests` (2020) had ENABLE only. No route, schema or permission change.
     - 0.15.9623 (2026-12-11): the notification policy matrix gains the six channels sms, whatsapp, telegram, web_push, webhook and chat (migration 9623, mirror `db/sql/9623_notification_matrix_all_channels.sql`). All six are off by default; in_app and email keep working as before. No path changes; `NotificationChannels` gains the six optional booleans. No table, role, grant or permission change.
-    - 0.15.11987 (2026-12-13): the sealed dormant SMTP/VAPID transport store (migration 11987, mirror `db/sql/11987_notification_transport_settings.sql`) and the catalogue rows expiry_radar, daily_digest, weekly_digest and approval_digest, every extra channel off by default. OFF by default; the secret is write-only and effective_enabled stays false while the server-environment activation gate stands. No SMTP, VAPID or JOBS activation.
-    - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.12225 (2026-12-13): the sealed dormant SMTP/VAPID transport store (migration 12225, mirror `db/sql/12225_notification_transport_settings.sql`) and the catalogue rows expiry_radar, daily_digest, weekly_digest and approval_digest, every extra channel off by default. OFF by default; the secret is write-only and effective_enabled stays false while the server-environment activation gate stands. No SMTP, VAPID or JOBS activation.
+    - 0.15.9612 (2026-12-13): server-side API performance measurement (migration 9612, mirror `db/sql/9612_api_perf_measurement.sql`). Additive. Per request: total time, database time inside calls through the request transaction client, query count per route template, safe labels only (method, route template, status class, timings, counts, query fingerprint; never ids, query strings, bodies or argument values). Setting `observability.api_perf` with sampling, retention, flush/buffer/refresh cadences, query budget (count and database time, warn or enforce in-flight; total time alert-only), N+1 threshold, aggregated alerts with channels, regression thresholds and excluded routes. New `GET`/`PUT /settings/api-perf` (settings view/edit, reason, audited; the GET answers per-route p50/p95/p99 with split database time and the aggregated alerts) and `POST /settings/api-perf/alerts/{id}/ack`. New tables `api_perf_samples` and `api_perf_alerts` (FORCE RLS, definer doors only, KEEP in the data reset). No permission key or role change.
+    - 0.15.9364 (2026-12-08): Report2 client error receiver and settings coverage, one carrier, ordered fixes: (1) migration 9113 the receiver store and alert doors, (2) migration 9126 the daily quota per signed-in user, (3) migration 9337 the log text of a client error, (4) migration 9364 `client_error_purge()` runs only as the signed background job named `client_error_purge` (mirror `db/sql/9364_client_error_purge_job_only.sql`, identical; plan `docs/plans/2026-12-06-portfolio-merge-order.md`). Contract-visible change: new `GET /settings/coverage` (`getSettingsCoverage`, admin only). Additive, no table or key removed.
+    - 0.15.11711 (2026-12-13): report governance (migration 11711, mirror `db/sql/11711_report_governance.sql`). Additive. Definition versioning with an approval workflow (`GET/POST /reports/source-index/versions/{reportKey}`, submit/approve/reject, diff, rollback into a new draft; an approval supersedes the previous approved version), approval publishes the version (`published_at`), certification binds to the exact published version and hash and is flagged stale when a newer version is published, certification can require an approved version when the admin enables it, a quality monitor over source quality history (`GET /reports/source-index/quality-monitor`: trend, changes, flapping, critical-since and stale-measurement alerts), and the full governance settings (`GET/PUT /reports/source-index/governance/settings`, System Admin, reason, If-Match, audit). Certification, lineage and current quality status (10321) are not rebuilt.    - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9886 (2026-12-12): R3, the due-date escalation settings screen contract sync (migration 9886, mirror `db/sql/9886_due_date_escalation.sql`). Additive; documents what the server already answers: `GET`/`PUT /settings/due-date-escalation` (System Admin or a delegate of admin.settings; reason and If-Match on the write; ETag carries the version) edit the setting `due_dates.escalation` {enabled (default false), overdue_days, escalate_after_days, quiet_start, quiet_end, channels {in_app, email, push}}; external channels stay off, in-app only is written and the notification preferences decide further delivery. No table, grant or permission change.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -2404,8 +2406,8 @@ paths:
     get:
       tags: [notifications]
       operationId: getWebPushTransportSetting
-      summary: the stored VAPID settings (sealed dormant store, migration 11987)
-      description: 0.15.11987. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      summary: the stored VAPID settings (sealed dormant store, migration 12225)
+      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
       responses:
         '200':
           description: The stored row.
@@ -13399,8 +13401,8 @@ paths:
     get:
       tags: [notifications]
       operationId: getMailTransportSetting
-      summary: the stored SMTP settings (sealed dormant store, migration 11987)
-      description: 0.15.11987. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      summary: the stored SMTP settings (sealed dormant store, migration 12225)
+      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
       responses:
         '200':
           description: The stored row.
@@ -17172,6 +17174,128 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/governance/settings:
+    get:
+      tags: [reports]
+      operationId: getReportGovernanceSettings
+      summary: Report governance settings (0.15.11711)
+      description: 0.15.11711. Versioning, approval and quality-monitor settings, with the version for If-Match.
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportGovernanceSettings
+      summary: Save report governance settings (0.15.11711)
+      description: 0.15.11711. System Admin only, with a reason and If-Match; before/after audit.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/versions/{reportKey}:
+    get:
+      tags: [reports]
+      operationId: listReportVersions
+      summary: Definition versions of a report (0.15.11711)
+      description: 0.15.11711. Every version with its status, the approved version and the full log.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      responses:
+        '200': {description: The versions., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [reports]
+      operationId: createReportVersion
+      summary: Create a draft definition version (0.15.11711)
+      description: 0.15.11711. The same definition as the latest version answers that version instead of creating a duplicate.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/versions/{reportKey}/diff:
+    get:
+      tags: [reports]
+      operationId: diffReportVersions
+      summary: Diff two definition versions (0.15.11711)
+      description: 0.15.11711. Added, removed and changed definition keys between two versions.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      - {name: from, in: query, required: true, schema: {type: integer}}
+      - {name: to, in: query, required: true, schema: {type: integer}}
+      responses:
+        '200': {description: The diff., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/source-index/versions/{reportKey}/rollback:
+    post:
+      tags: [reports]
+      operationId: rollbackReportVersion
+      summary: Roll back to a definition version (0.15.11711)
+      description: 0.15.11711. Copies the old version into a new draft; it goes through approval again.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The new draft version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/version/{id}/submit:
+    post:
+      tags: [reports]
+      operationId: submitReportVersion
+      summary: Submit a definition version for review (0.15.11711)
+      description: 0.15.11711. Draft or rejected versions only.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/source-index/version/{id}/approve:
+    post:
+      tags: [reports]
+      operationId: approveReportVersion
+      summary: Approve a definition version (0.15.11711)
+      description: 0.15.11711. reports.certify or System Admin, with a reason; supersedes the previous approved version.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/source-index/version/{id}/reject:
+    post:
+      tags: [reports]
+      operationId: rejectReportVersion
+      summary: Reject a definition version (0.15.11711)
+      description: 0.15.11711. reports.certify or System Admin, with a reason.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/source-index/quality-monitor:
+    get:
+      tags: [reports]
+      operationId: getReportQualityMonitor
+      summary: Source quality monitor (0.15.11711)
+      description: 0.15.11711. Per-source quality history with trend, change count, flapping, critical-since and stale-measurement alerts.
+      parameters:
+      - {name: days, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 3650}}
+      responses:
+        '200': {description: The monitor., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /reports/contractor-performance:
     get:
       tags: [registers]
@@ -23489,6 +23613,200 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/coverage:
+    get:
+      tags: [settings]
+      operationId: getSettingsCoverage
+      summary: Feature switch badges, settings page coverage and backend doors without UI (Report2 F5/F6/F7)
+      description: |
+        Report2 F5/F6/F7 (SQL doors in migration 9112). `switches.items` lists every boolean/enabled setting with its effective on/off state and EN/AR badge labels (documented default off). `settings` lists every settings key with its Settings page route, or `sql_only: true` when no page edits it. `backend` lists every registered backend door with its UI route, or null when it has no UI yet. Reads need `admin.settings` view, checked in the database doors.
+      responses:
+        '200':
+          description: The coverage report.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [switches, settings, backend]
+                properties:
+                  switches:
+                    type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [key, on, badge_en, badge_ar, default]
+                          properties:
+                            key: {type: string}
+                            description: {type: [string, 'null']}
+                            on: {type: boolean}
+                            badge_en: {type: string}
+                            badge_ar: {type: string}
+                            default: {type: string, enum: [off]}
+                  settings:
+                    type: object
+                    required: [total, sql_only, items]
+                    properties:
+                      total: {type: integer}
+                      sql_only: {type: integer}
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [key, page_route, sql_only]
+                          properties:
+                            key: {type: string}
+                            description: {type: [string, 'null']}
+                            page_route: {type: [string, 'null']}
+                            sql_only: {type: boolean}
+                  backend:
+                    type: object
+                    required: [total, without_ui, items]
+                    properties:
+                      total: {type: integer}
+                      without_ui: {type: integer}
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [door, kind, ui_route, label_en, label_ar]
+                          properties:
+                            door: {type: string}
+                            kind: {type: string, enum: [api, sql, job]}
+                            ui_route: {type: [string, 'null']}
+                            label_en: {type: string}
+                            label_ar: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/client-errors:
+    get:
+      tags: [settings]
+      operationId: getClientErrorSettings
+      summary: Client error receiver settings (9372)
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putClientErrorSettings
+      summary: Save client error settings (admin, reason, audited; omitted fields keep current values)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, alert_threshold: {type: integer, minimum: 1, maximum: 1000}, alert_window_minutes: {type: integer, minimum: 1, maximum: 1440}, daily_quota: {type: integer, minimum: 1, maximum: 1000}, per_user_per_minute: {type: integer, minimum: 1, maximum: 600}, per_ip_per_minute: {type: integer, minimum: 1, maximum: 6000}, retention_days: {type: [integer, 'null'], minimum: 90, maximum: 3650}, notify_admins_on_alert: {type: boolean}, escalation_enabled: {type: boolean}, escalation_after_minutes: {type: integer, minimum: 5, maximum: 10080}, escalation_repeat_minutes: {type: integer, minimum: 15, maximum: 10080}, escalation_max_repeats: {type: integer, minimum: 0, maximum: 20}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/health-checks:
+    get:
+      tags: [settings]
+      operationId: getHealthCheckSettings
+      summary: Health check settings (9373)
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putHealthCheckSettings
+      summary: Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {check_storage: {type: boolean}, check_migrations: {type: boolean}, check_pdf: {type: boolean}, check_mail: {type: boolean}, check_integrity: {type: boolean}, check_jobs: {type: boolean}, storage_timeout_ms: {type: integer, minimum: 100, maximum: 30000}, jobs_failed_window_hours: {type: integer, minimum: 1, maximum: 168}, jobs_failed_threshold: {type: integer, minimum: 1, maximum: 1000}, integrity_unknown_degraded: {type: boolean}, alert_cadence_minutes: {type: integer, minimum: 1, maximum: 60}, backup_check_hours: {type: integer, minimum: 1, maximum: 72}, purge_interval_hours: {type: integer, minimum: 1, maximum: 168}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/api-perf:
+    get:
+      tags: [settings]
+      operationId: getApiPerf
+      summary: API performance settings, per-route p50/p95/p99 and aggregated alerts (9612)
+      parameters: [{name: window_hours, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 2160, default: 24}}]
+      responses:
+        '200': {description: 'Settings, routes and alerts.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putApiPerfSettings
+      summary: Save API performance settings (admin, reason, audited; omitted fields keep current values)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, sample_rate_percent: {type: integer, minimum: 0, maximum: 100}, retention_days: {type: integer, minimum: 1, maximum: 365}, flush_interval_seconds: {type: integer, minimum: 1, maximum: 3600}, max_buffer_samples: {type: integer, minimum: 10, maximum: 100000}, config_refresh_seconds: {type: integer, minimum: 5, maximum: 3600}, budget_mode: {type: string, enum: [warn, enforce]}, budget_max_queries: {type: integer, minimum: 1, maximum: 10000}, budget_max_db_ms: {type: integer, minimum: 1, maximum: 600000}, budget_max_total_ms: {type: integer, minimum: 1, maximum: 600000}, nplus1_enabled: {type: boolean}, nplus1_threshold: {type: integer, minimum: 2, maximum: 1000}, alerts_enabled: {type: boolean}, alert_window_minutes: {type: integer, minimum: 1, maximum: 1440}, alert_min_occurrences: {type: integer, minimum: 1, maximum: 10000}, alert_channels: {type: array, items: {type: string, enum: [in_app, email, sms, whatsapp]}}, regression_enabled: {type: boolean}, regression_recent_minutes: {type: integer, minimum: 5, maximum: 10080}, regression_baseline_hours: {type: integer, minimum: 1, maximum: 2160}, regression_min_samples: {type: integer, minimum: 1, maximum: 100000}, regression_ratio_percent: {type: integer, minimum: 101, maximum: 10000}, regression_min_delta_ms: {type: integer, minimum: 0, maximum: 600000}, regression_cooldown_minutes: {type: integer, minimum: 1, maximum: 10080}, excluded_routes: {type: array, maxItems: 50, items: {type: string, maxLength: 200}}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/api-perf/alerts/{id}/ack:
+    post:
+      tags: [settings]
+      operationId: ackApiPerfAlert
+      summary: Acknowledge an aggregated API performance alert (admin, reason, audited)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: 'Settings, routes and alerts.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/client-errors/alerts:
+    get:
+      tags: [settings]
+      operationId: getClientErrorAlerts
+      summary: Client error alerts (admin)
+      responses:
+        '200': {description: The alerts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/client-errors/alerts/{id}/ack:
+    post:
+      tags: [settings]
+      operationId: ackClientErrorAlert
+      summary: Acknowledge a client error alert (admin, reason, audited)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3}}}}}
+      responses:
+        '200': {description: The alerts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/coverage/backend-doors:
+    post:
+      tags: [settings]
+      operationId: registerBackendDoor
+      summary: Register or update a backend door in the coverage registry (reason, audited)
+      description: |
+        Report2 F5. Needs `admin.settings` edit, checked in the database door `admin_register_backend_door`. `ui_route` is an in-app path starting with `/`, or empty/null when the door has no UI yet. One audit row with the reason.
+      x-db-path: admin_register_backend_door
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [door, kind, label_en, label_ar, reason]
+              properties:
+                door: {type: string, maxLength: 160}
+                kind: {type: string, enum: [api, sql, job]}
+                ui_route: {type: [string, 'null'], maxLength: 300}
+                label_en: {type: string, maxLength: 200}
+                label_ar: {type: string, maxLength: 200}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: The updated backend registry.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [backend]
+                properties:
+                  backend: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/dlp:
     get:
@@ -58693,12 +59011,12 @@ components:
           required: [database, migrations, storage, mail, integrity, jobs, pdf]
           properties:
             database: { type: string, enum: [ok, down] }
-            migrations: { type: string, enum: [ok, behind, unmanaged, unknown], description: 'The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).' }
-            storage: { type: string, enum: [ok, failing, unknown], description: 'The document store is writable (local disk) or the bucket answers (S3).' }
-            pdf: { type: string, enum: [ok, missing, unknown], description: 'A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.' }
+            migrations: { type: string, enum: [ok, behind, unmanaged, unknown, disabled], description: 'The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).' }
+            storage: { type: string, enum: [ok, failing, unknown, disabled], description: 'The document store is writable (local disk) or the bucket answers (S3).' }
+            pdf: { type: string, enum: [ok, missing, unknown, disabled], description: 'A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.' }
             mail: { type: string, enum: [ok, disabled, unverified, failing, unknown] }
-            integrity: { type: string, enum: [ok, broken, unknown] }
-            jobs: { type: string, enum: [ok, failing, unknown] }
+            integrity: { type: string, enum: [ok, broken, unknown, disabled] }
+            jobs: { type: string, enum: [ok, failing, unknown, disabled] }
     ActiveSession:
       type: object
       required: [session_id, user, status, last_activity_at, signed_in_at, client_type]

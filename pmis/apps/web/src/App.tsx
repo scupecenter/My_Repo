@@ -1,4 +1,6 @@
 import { AiDesign48Connect } from '@/pages/AiDesign48Connect';
+import { AiDesign48Foundation } from '@/pages/AiDesign48Foundation';
+import { DESIGN48_FOUNDATION_ROUTE } from '@/api/aiDesign48Foundation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -177,6 +179,7 @@ function staffRoutes() {
           <Route path="ai" element={<AiPage />} />
         <Route path="guide" element={<Guide />} />
             <Route path="ai/design48/connect" element={<AiDesign48Connect />} />
+            <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={<AiDesign48Foundation />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
         <Route path="my-work" element={<MyWork />} />
