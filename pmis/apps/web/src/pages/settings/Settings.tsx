@@ -150,6 +150,7 @@ import { TimeTrackingSettings } from './TimeTrackingSettings';
 import { FieldFormsSettings } from './FieldFormsSettings';
 import { MapSettings } from './MapSettings';
 import { FinanceBudgets } from './FinanceBudgets';
+import { PmoFinanceSettings } from './PmoFinanceSettings';
 import { StartChecklist } from './StartChecklist';
 import { FinanceHubSettings } from './FinanceHubSettings';
 import { InterfaceSettings } from './InterfaceSettings';
@@ -492,7 +493,7 @@ export function SettingsRoutes() {
           <Route path="weather" element={<WeatherSettings />} />
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="rag" element={<RagThresholds />} />
-          <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
+          <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /><PmoFinanceSettings /></>} />
         </Route>
         <Route path="pmo" element={<TabFrame tab="pmo" />}>
           <Route index element={<Navigate to="overview" replace />} />
