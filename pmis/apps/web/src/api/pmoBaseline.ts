@@ -209,3 +209,33 @@ export const useAssessPlcTolerance = () =>
   usePmoBaselineMutation<PlcToleranceAssessment, { dimension: string; baseline_value: number | null; forecast_deviation: number; actual_deviation: number }>((body) =>
     api.post("/pmo-baseline/plc-tolerance/assess", { body }),
   );
+
+/** PLC governance settings (PLC-063..068): stored matrix and decision
+ *  policy, off by default. The assess door reads the stored policy only. */
+export interface PlcGovernanceSettings {
+  enabled: boolean;
+  matrix: Record<string, unknown>[];
+  decision: Record<string, unknown>;
+  separation: Record<string, unknown>;
+  delegation: Record<string, unknown>;
+  alternate: Record<string, unknown>;
+  revocation: Record<string, unknown>;
+  escalation: Record<string, unknown>;
+}
+export interface PlcGovernanceSettingsState { settings: PlcGovernanceSettings; version: number; updated_at: string | null }
+export interface PlcGovernanceAssessment {
+  writes: false; mayApprove: boolean; settings_version: number;
+  matrix: { accountable: string; executor: string; reviewer: string; approver: string };
+  decision: { verdict: string; quorumMet: boolean; approvals: number; rejections: number };
+  escalation: { currentStep: string | null; timeoutApproves: false };
+}
+export const usePlcGovernanceSettings = () =>
+  useQuery({ queryKey: [KEY, "plc-governance-settings"], queryFn: () => api.get<PlcGovernanceSettingsState>("/pmo-baseline/plc-governance/settings") });
+export const useSavePlcGovernanceSettings = () =>
+  usePmoBaselineMutation<PlcGovernanceSettingsState, { settings: PlcGovernanceSettings; reason: string; version?: number }>((body) =>
+    api.post("/pmo-baseline/plc-governance/settings", { body }),
+  );
+export const useAssessPlcGovernance = () =>
+  usePmoBaselineMutation<PlcGovernanceAssessment, Record<string, unknown>>((body) =>
+    api.post("/pmo-baseline/plc-governance/assess", { body }),
+  );

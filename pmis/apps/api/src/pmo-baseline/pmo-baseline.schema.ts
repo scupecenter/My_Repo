@@ -450,3 +450,136 @@ export const plcToleranceAssessSchema = z
       .optional(),
   })
   .strict();
+
+/** PLC governance settings (PLC-063..068, carrier #3914): stored matrix and
+ *  decision policy only, off by default; the assess door never accepts a
+ *  matrix or a policy from the caller. */
+export const plcResponsibilityRowSchema = z
+  .object({
+    scope_type: z.enum(["project", "stage", "gate", "wbs_package", "record_type"]),
+    scope_ref: z.string().trim().min(1).max(200),
+    accountable: z.string().trim().min(1).max(200),
+    executor: z.string().trim().min(1).max(200),
+    reviewer: z.string().trim().min(1).max(200),
+    approver: z.string().trim().min(1).max(200),
+    consultant: z.array(z.string().trim().min(1).max(200)).max(50),
+    informed: z.array(z.string().trim().min(1).max(200)).max(50),
+    locked: z.boolean().optional(),
+  })
+  .strict();
+
+export const plcGovernanceSettingsSchema = z
+  .object({
+    enabled: z.boolean(),
+    matrix: z.array(plcResponsibilityRowSchema).max(200),
+    decision: z
+      .object({
+        quorum_min: z.number().int().min(1).max(50),
+        majority_pct: z.number().min(1).max(100),
+        veto_roles: z.array(z.string().trim().min(1).max(100)).max(20),
+        abstain_counts_toward_quorum: z.boolean(),
+        absence_effect: z.enum(["escalate", "alternate", "block"]),
+      })
+      .strict(),
+    separation: z
+      .object({
+        creator_cannot_approve: z.boolean(),
+        approver_cannot_execute: z.boolean(),
+        executor_cannot_verify: z.boolean(),
+        exception_requester_cannot_grant: z.boolean(),
+      })
+      .strict(),
+    delegation: z
+      .object({
+        allow_subdelegation: z.boolean(),
+        max_days: z.number().int().min(1).max(365),
+        max_amount: z.number().min(0).nullable(),
+      })
+      .strict(),
+    alternate: z
+      .object({
+        activation: z.enum(["manual", "automatic", "either"]),
+        absence_hours: z.number().min(0).max(8760),
+      })
+      .strict(),
+    revocation: z
+      .object({ reassign_to: z.enum(["accountable", "alternate", "committee"]) })
+      .strict(),
+    escalation: z
+      .object({
+        steps: z
+          .array(
+            z
+              .object({
+                step: z.enum(["reminder", "alternate", "higher", "committee"]),
+                after_hours: z.number().min(0).max(8760),
+                reason: z.string().trim().min(1).max(500),
+              })
+              .strict(),
+          )
+          .max(10),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const plcGovernanceSettingsSaveSchema = z
+  .object({
+    settings: plcGovernanceSettingsSchema,
+    reason: z.string().trim().min(3).max(1000),
+    version: z.number().int().optional(),
+  })
+  .strict();
+
+export const plcGovernanceAssessSchema = z
+  .object({
+    scope_type: z.enum(["project", "stage", "gate", "wbs_package", "record_type"]),
+    scope_ref: z.string().trim().min(1).max(200),
+    decision_type: z.string().trim().min(1).max(200),
+    amount: z.number().nullable().optional(),
+    creator_id: z.string().trim().min(1).max(200),
+    executor_id: z.string().trim().min(1).max(200),
+    verifier_id: z.string().trim().min(1).max(200).nullable().optional(),
+    exception_requester_id: z.string().trim().min(1).max(200).nullable().optional(),
+    exception_granter_id: z.string().trim().min(1).max(200).nullable().optional(),
+    votes: z
+      .array(
+        z
+          .object({
+            voter_id: z.string().trim().min(1).max(200),
+            role: z.string().trim().min(1).max(100),
+            vote: z.enum(["approve", "reject", "abstain", "veto"]),
+            conflict_declared: z.boolean().optional(),
+            delegated_from: z.string().trim().min(1).max(200).nullable().optional(),
+            delegation: z
+              .object({
+                scope_ref: z.string().trim().min(1).max(200),
+                decision_types: z.array(z.string().trim().min(1).max(200)).max(50),
+                valid_from: z.string().trim().min(1).max(60),
+                valid_to: z.string().trim().min(1).max(60),
+                amount_ceiling: z.number().min(0).nullable(),
+                subdelegated: z.boolean().optional(),
+              })
+              .strict()
+              .nullable()
+              .optional(),
+            alternate_for: z.string().trim().min(1).max(200).nullable().optional(),
+            alternate: z
+              .object({
+                activation: z.enum(["manual", "automatic"]),
+                absent_hours: z.number().min(0).max(8760),
+                scope_ref: z.string().trim().min(1).max(200),
+              })
+              .strict()
+              .nullable()
+              .optional(),
+          })
+          .strict(),
+      )
+      .max(100),
+    absent_ids: z.array(z.string().trim().min(1).max(200)).max(100).optional(),
+    revoked_ids: z.array(z.string().trim().min(1).max(200)).max(100).optional(),
+    snapshot_voter_ids: z.array(z.string().trim().min(1).max(200)).max(100).optional(),
+    elapsed_hours: z.number().min(0).max(87600),
+  })
+  .strict();

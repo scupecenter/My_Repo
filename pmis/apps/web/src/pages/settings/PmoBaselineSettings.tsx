@@ -21,6 +21,9 @@ import {
   usePlcToleranceSettings,
   useSavePlcToleranceSettings,
   useAssessPlcTolerance,
+  usePlcGovernanceSettings,
+  useSavePlcGovernanceSettings,
+  useAssessPlcGovernance,
   usePmoEvmStatus,
   usePmoFinancialPeriods,
   usePmoScenarios,
@@ -219,6 +222,104 @@ function PlcToleranceCard() {
           {t("pmoBaseline.plc_tolerance_verdict")}: {assess.data.assessment.verdict} ·{" "}
           {t("pmoBaseline.plc_tolerance_cap")}: {assess.data.tolerance.cap} {assess.data.tolerance.unit} ({assess.data.tolerance.bindingSource}) ·{" "}
           {t("pmoBaseline.plc_tolerance_may_commit")}: {String(assess.data.mayCommit)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PlcGovernanceCard() {
+  const { t } = useTranslation();
+  const q = usePlcGovernanceSettings();
+  const save = useSavePlcGovernanceSettings();
+  const assess = useAssessPlcGovernance();
+  const [jsonError, setJsonError] = useState("");
+  if (!q.data) return null;
+  const st = q.data.settings;
+  const { enabled: _enabled, ...policy } = st;
+  return (
+    <div className="space-y-3 rounded-md border border-line p-3" data-testid="plc-governance">
+      <h3 className="font-semibold">{t("pmoBaseline.plc_governance_title")}</h3>
+      <p className="text-sm text-mute">{t("pmoBaseline.plc_governance_note")}</p>
+      <form
+        className="space-y-3"
+        data-testid="plc-governance-settings"
+        onSubmit={(e) => {
+          const { values, form } = formValues(e);
+          let parsed: unknown;
+          try { parsed = JSON.parse(values.policy || "{}"); } catch { setJsonError(t("pmoBaseline.plc_governance_json_invalid")); return; }
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) { setJsonError(t("pmoBaseline.plc_governance_json_invalid")); return; }
+          setJsonError("");
+          save.mutate({
+            settings: { ...(parsed as Record<string, unknown>), enabled: "enabled" in values } as never,
+            reason: values.reason,
+            version: q.data.version,
+          }, { onSuccess: () => form.reset() });
+        }}
+      >
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="enabled" defaultChecked={st.enabled} data-testid="plc-governance-enabled" />
+          {t("pmoBaseline.plc_governance_enabled")}
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_governance_policy")}
+          <textarea name="policy" defaultValue={JSON.stringify(policy, null, 1)} rows={8} className={inputCls} dir="ltr" data-testid="plc-governance-policy" />
+        </label>
+        {jsonError && <p className="text-sm text-warnText" data-testid="plc-governance-json-error">{jsonError}</p>}
+        <label className={labelCls}>{t("pmoBaseline.reason")}
+          <input name="reason" required minLength={3} maxLength={500} className={inputCls} placeholder={t("pmoBaseline.reason_ph")} />
+        </label>
+        <button type="submit" className="btn" data-testid="plc-governance-save">{t("pmoBaseline.evm_save")}</button>
+      </form>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        data-testid="plc-governance-assess"
+        onSubmit={(e) => {
+          const { values } = formValues(e);
+          let votes: unknown;
+          try { votes = JSON.parse(values.votes || "[]"); } catch { setJsonError(t("pmoBaseline.plc_governance_json_invalid")); return; }
+          if (!Array.isArray(votes)) { setJsonError(t("pmoBaseline.plc_governance_json_invalid")); return; }
+          setJsonError("");
+          assess.mutate({
+            scope_type: values.scope_type || "gate",
+            scope_ref: values.scope_ref,
+            decision_type: values.decision_type || "gate_pass",
+            creator_id: values.creator_id,
+            executor_id: values.executor_id,
+            votes,
+            elapsed_hours: Number(values.elapsed_hours || 0),
+          });
+        }}
+      >
+        <label className={labelCls}>{t("pmoBaseline.plc_governance_scope_type")}
+          <select name="scope_type" className={inputCls} data-testid="plc-governance-scope-type">
+            {["project", "stage", "gate", "wbs_package", "record_type"].map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_governance_scope_ref")}
+          <input name="scope_ref" required maxLength={200} className={inputCls} data-testid="plc-governance-scope-ref" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_governance_decision_type")}
+          <input name="decision_type" defaultValue="gate_pass" maxLength={200} className={inputCls} data-testid="plc-governance-decision-type" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_governance_elapsed")}
+          <input type="number" name="elapsed_hours" min={0} step="any" className={inputCls} data-testid="plc-governance-elapsed" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_governance_creator")}
+          <input name="creator_id" required maxLength={200} className={inputCls} data-testid="plc-governance-creator" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_governance_executor")}
+          <input name="executor_id" required maxLength={200} className={inputCls} data-testid="plc-governance-executor" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.plc_governance_votes")}
+          <textarea name="votes" defaultValue="[]" rows={4} className={inputCls} dir="ltr" data-testid="plc-governance-votes" />
+        </label>
+        <button type="submit" className="btn self-end" data-testid="plc-governance-assess-btn">{t("pmoBaseline.plc_governance_assess")}</button>
+      </form>
+      {assess.data && (
+        <p className="text-sm" data-testid="plc-governance-result">
+          {t("pmoBaseline.plc_governance_verdict")}: {assess.data.decision.verdict} ·{" "}
+          {t("pmoBaseline.plc_governance_accountable")}: {assess.data.matrix.accountable} ·{" "}
+          {t("pmoBaseline.plc_governance_may_approve")}: {String(assess.data.mayApprove)}
         </p>
       )}
     </div>
@@ -675,6 +776,7 @@ export function PmoBaselineSettings() {
 
       <EvmSettingsCard />
       <PlcToleranceCard />
+      <PlcGovernanceCard />
 
       <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-rollup">
         <h3 className="font-semibold">{t("pmoBaseline.rollup_title")}</h3>

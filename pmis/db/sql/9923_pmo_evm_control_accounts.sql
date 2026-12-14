@@ -367,3 +367,101 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.pmo_plc_tolerance_settings_state(), public.admin_set_pmo_plc_tolerance_settings(jsonb,text,integer) TO pmis_app;
   END IF;
 END $$;
+
+-- PLC governance settings (PLC-063..068, 2026-12-14): stored responsibility
+-- matrix and decision policy in the settings table, off by default, changed
+-- only through admin_set_pmo_plc_governance_settings (admin, reason,
+-- version, audited). A locked matrix row already stored can never be
+-- removed or loosened by a later save; the refusal names its scope. No new
+-- table, no new migration number: 9923 is extended in place and its mirror
+-- stays byte-identical.
+INSERT INTO public.settings (key, value, description, updated_at)
+VALUES ('pmo.plc.governance', '{"enabled": false, "matrix": [], "decision": {"quorum_min": 2, "majority_pct": 50, "veto_roles": ["accountable"], "abstain_counts_toward_quorum": false, "absence_effect": "escalate"}, "separation": {"creator_cannot_approve": true, "approver_cannot_execute": true, "executor_cannot_verify": true, "exception_requester_cannot_grant": true}, "delegation": {"allow_subdelegation": false, "max_days": 30, "max_amount": null}, "alternate": {"activation": "either", "absence_hours": 24}, "revocation": {"reassign_to": "accountable"}, "escalation": {"steps": [{"step": "reminder", "after_hours": 24, "reason": "decision waiting"}, {"step": "alternate", "after_hours": 48, "reason": "approver absent"}, {"step": "higher", "after_hours": 72, "reason": "still undecided"}, {"step": "committee", "after_hours": 120, "reason": "committee or portfolio owner"}]}}'::jsonb, 'PLC responsibility matrix and decision policy (PLC-063..068). Off by default; changed only through admin_set_pmo_plc_governance_settings.', now())
+ON CONFLICT (key) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION public.pmo_plc_governance_settings() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb; d jsonb := '{"enabled": false, "matrix": [], "decision": {"quorum_min": 2, "majority_pct": 50, "veto_roles": ["accountable"], "abstain_counts_toward_quorum": false, "absence_effect": "escalate"}, "separation": {"creator_cannot_approve": true, "approver_cannot_execute": true, "executor_cannot_verify": true, "exception_requester_cannot_grant": true}, "delegation": {"allow_subdelegation": false, "max_days": 30, "max_amount": null}, "alternate": {"activation": "either", "absence_hours": 24}, "revocation": {"reassign_to": "accountable"}, "escalation": {"steps": [{"step": "reminder", "after_hours": 24, "reason": "decision waiting"}, {"step": "alternate", "after_hours": 48, "reason": "approver absent"}, {"step": "higher", "after_hours": 72, "reason": "still undecided"}, {"step": "committee", "after_hours": 120, "reason": "committee or portfolio owner"}]}}'::jsonb;
+BEGIN
+  SELECT s.value INTO v FROM public.settings s WHERE s.key = 'pmo.plc.governance';
+  IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
+  RETURN d || v;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.pmo_plc_governance_settings_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN jsonb_build_object('settings', public.pmo_plc_governance_settings(),
+    'version', public.settings_etag('pmo.plc.governance'),
+    'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'pmo.plc.governance'));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.admin_set_pmo_plc_governance_settings(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; nxt jsonb; row_ jsonb; locked_row jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled','matrix','decision','separation','delegation','alternate','revocation','escalation'))
+     OR jsonb_typeof(p_body -> 'enabled') <> 'boolean'
+     OR jsonb_typeof(p_body -> 'matrix') <> 'array'
+     OR jsonb_array_length(p_body -> 'matrix') > 200
+     OR jsonb_typeof(p_body -> 'decision') <> 'object'
+     OR jsonb_typeof(p_body -> 'separation') <> 'object'
+     OR jsonb_typeof(p_body -> 'delegation') <> 'object'
+     OR jsonb_typeof(p_body -> 'alternate') <> 'object'
+     OR jsonb_typeof(p_body -> 'revocation') <> 'object'
+     OR jsonb_typeof(p_body -> 'escalation') <> 'object'
+     OR (p_body -> 'decision' ->> 'quorum_min')::numeric NOT BETWEEN 1 AND 50
+     OR (p_body -> 'decision' ->> 'majority_pct')::numeric NOT BETWEEN 1 AND 100
+     OR (p_body -> 'decision' ->> 'absence_effect') NOT IN ('escalate','alternate','block')
+     OR (p_body -> 'alternate' ->> 'activation') NOT IN ('manual','automatic','either')
+     OR (p_body -> 'revocation' ->> 'reassign_to') NOT IN ('accountable','alternate','committee') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/settings', 'invalid', 'PLC governance settings carry enabled, a matrix of at most 200 rows, and decision, separation, delegation, alternate, revocation and escalation policy.')));
+  END IF;
+  FOR row_ IN SELECT value FROM jsonb_array_elements(p_body -> 'matrix') LOOP
+    IF jsonb_typeof(row_) <> 'object'
+       OR EXISTS (SELECT 1 FROM jsonb_object_keys(row_) x WHERE x NOT IN ('scope_type','scope_ref','accountable','executor','reviewer','approver','consultant','informed','locked'))
+       OR row_ ->> 'scope_type' NOT IN ('project','stage','gate','wbs_package','record_type')
+       OR coalesce(btrim(row_ ->> 'scope_ref'), '') = ''
+       OR coalesce(btrim(row_ ->> 'accountable'), '') = ''
+       OR coalesce(btrim(row_ ->> 'executor'), '') = ''
+       OR coalesce(btrim(row_ ->> 'reviewer'), '') = ''
+       OR coalesce(btrim(row_ ->> 'approver'), '') = ''
+       OR jsonb_typeof(row_ -> 'consultant') <> 'array'
+       OR jsonb_typeof(row_ -> 'informed') <> 'array'
+       OR (row_ -> 'locked' IS NOT NULL AND jsonb_typeof(row_ -> 'locked') <> 'boolean') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/settings/matrix', 'invalid', 'Each matrix row carries a known scope type and ref, exactly one accountable, an executor, a reviewer, an approver, and consultant and informed lists (PLC-063).')));
+    END IF;
+  END LOOP;
+  nxt := ('{"enabled": false, "matrix": [], "decision": {"quorum_min": 2, "majority_pct": 50, "veto_roles": ["accountable"], "abstain_counts_toward_quorum": false, "absence_effect": "escalate"}, "separation": {"creator_cannot_approve": true, "approver_cannot_execute": true, "executor_cannot_verify": true, "exception_requester_cannot_grant": true}, "delegation": {"allow_subdelegation": false, "max_days": 30, "max_amount": null}, "alternate": {"activation": "either", "absence_hours": 24}, "revocation": {"reassign_to": "accountable"}, "escalation": {"steps": [{"step": "reminder", "after_hours": 24, "reason": "decision waiting"}, {"step": "alternate", "after_hours": 48, "reason": "approver absent"}, {"step": "higher", "after_hours": 72, "reason": "still undecided"}, {"step": "committee", "after_hours": 120, "reason": "committee or portfolio owner"}]}}'::jsonb) || p_body;
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('pmo.plc.governance', '{"enabled": false, "matrix": [], "decision": {"quorum_min": 2, "majority_pct": 50, "veto_roles": ["accountable"], "abstain_counts_toward_quorum": false, "absence_effect": "escalate"}, "separation": {"creator_cannot_approve": true, "approver_cannot_execute": true, "executor_cannot_verify": true, "exception_requester_cannot_grant": true}, "delegation": {"allow_subdelegation": false, "max_days": 30, "max_amount": null}, "alternate": {"activation": "either", "absence_hours": 24}, "revocation": {"reassign_to": "accountable"}, "escalation": {"steps": [{"step": "reminder", "after_hours": 24, "reason": "decision waiting"}, {"step": "alternate", "after_hours": 48, "reason": "approver absent"}, {"step": "higher", "after_hours": 72, "reason": "still undecided"}, {"step": "committee", "after_hours": 120, "reason": "committee or portfolio owner"}]}}'::jsonb, 'PLC responsibility matrix and decision policy (PLC-063..068). Off by default; changed only through admin_set_pmo_plc_governance_settings.', now()) ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'pmo.plc.governance' FOR UPDATE;
+  cur := public.pmo_plc_governance_settings();
+  IF p_version IS NOT NULL AND p_version <> public.settings_etag('pmo.plc.governance') THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  -- A locked matrix row already stored is never removed or loosened (PLC-063).
+  FOR locked_row IN SELECT value FROM jsonb_array_elements(coalesce(cur -> 'matrix', '[]'::jsonb)) WHERE coalesce((value ->> 'locked')::boolean, false) LOOP
+    IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(nxt -> 'matrix') c WHERE c = locked_row) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/settings/matrix', 'invalid',
+          'Locked responsibility row ' || (locked_row ->> 'scope_type') || '/' || (locked_row ->> 'scope_ref') || ' cannot be removed or loosened.')));
+    END IF;
+  END LOOP;
+  IF cur = nxt THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the settings.')); END IF;
+  UPDATE public.settings SET value = nxt, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.plc.governance';
+  PERFORM public.log_audit_write('pmo_plc_governance_settings_update', 'setting', 'pmo.plc.governance', cur, nxt, btrim(p_reason));
+  RETURN public.pmo_plc_governance_settings_state();
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.pmo_plc_governance_settings_state(), public.admin_set_pmo_plc_governance_settings(jsonb,text,integer) TO pmis_app;
+  END IF;
+END $$;

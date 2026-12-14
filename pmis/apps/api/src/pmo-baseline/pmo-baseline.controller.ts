@@ -167,6 +167,17 @@ export class PmoBaselineController {
   @HttpCode(200)
   plcToleranceAssess(@Body() body: unknown) { return this.svc.plcToleranceAssess(body); }
 
+  @Get("plc-governance/settings")
+  plcGovernanceSettings() { return this.svc.plcGovernanceSettings(); }
+
+  @Post("plc-governance/settings")
+  @HttpCode(200)
+  savePlcGovernanceSettings(@Body() body: unknown) { return this.svc.savePlcGovernanceSettings(body); }
+
+  @Post("plc-governance/assess")
+  @HttpCode(200)
+  plcGovernanceAssess(@Body() body: unknown) { return this.svc.plcGovernanceAssess(body); }
+
   @Post("evm/:kind")
   @HttpCode(200)
   saveEvm(@Param("kind") kind: string, @Body() body: unknown) { return this.svc.saveEvm(kind, body); }

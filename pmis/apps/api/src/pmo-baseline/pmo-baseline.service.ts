@@ -39,11 +39,17 @@ import {
   taskProgressSchema,
   plcToleranceAssessSchema,
   plcToleranceSettingsSaveSchema,
+  plcGovernanceAssessSchema,
+  plcGovernanceSettingsSaveSchema,
 } from "./pmo-baseline.schema";
 import {
   assessPlcToleranceFromSettings,
   type PlcToleranceSettings,
 } from "./plc-finance";
+import {
+  assessPlcGovernanceFromSettings,
+  type PlcGovernanceSettings,
+} from "./plc-governance";
 
 const uuidSchema = z.string().uuid();
 
@@ -423,6 +429,58 @@ export class PmoBaselineService {
     } catch (e) {
       throw problems.validation([
         { path: "/dimension", code: "plc_tolerance", message: (e as Error).message },
+      ]);
+    }
+  }
+
+  // --- PLC governance (PLC-063..068): stored matrix/policy + assess ---
+  async plcGovernanceSettings() {
+    await this.adminRead();
+    return this.call(Prisma.sql`SELECT pmo_plc_governance_settings_state() AS j`);
+  }
+  async savePlcGovernanceSettings(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(plcGovernanceSettingsSaveSchema, raw);
+    return this.call(
+      Prisma.sql`SELECT admin_set_pmo_plc_governance_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`,
+    );
+  }
+  /** Compute only, from the stored matrix and policy: the body carries no
+   *  matrix, quorum, veto or escalation policy, so none can be forged. */
+  async plcGovernanceAssess(raw: unknown) {
+    await this.adminRead();
+    const b = parse(plcGovernanceAssessSchema, raw);
+    const state = (await this.call(
+      Prisma.sql`SELECT pmo_plc_governance_settings_state() AS j`,
+    )) as { settings: PlcGovernanceSettings; version: number };
+    if (!state.settings.enabled) {
+      throw problems.notFound("PLC governance settings are disabled.");
+    }
+    try {
+      return {
+        ...assessPlcGovernanceFromSettings({
+          settings: state.settings,
+          scopeType: b.scope_type,
+          scopeRef: b.scope_ref,
+          decisionType: b.decision_type,
+          amount: b.amount ?? null,
+          creatorId: b.creator_id,
+          executorId: b.executor_id,
+          verifierId: b.verifier_id ?? null,
+          exceptionRequesterId: b.exception_requester_id ?? null,
+          exceptionGranterId: b.exception_granter_id ?? null,
+          votes: b.votes,
+          absentIds: b.absent_ids ?? [],
+          revokedIds: b.revoked_ids ?? [],
+          snapshotVoterIds: b.snapshot_voter_ids ?? [],
+          elapsedHours: b.elapsed_hours,
+          now: new Date().toISOString(),
+        }),
+        settings_version: state.version,
+      };
+    } catch (e) {
+      throw problems.validation([
+        { path: "/scope_ref", code: "plc_governance", message: (e as Error).message },
       ]);
     }
   }
