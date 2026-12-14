@@ -160,9 +160,11 @@ registry/tree mismatches all fail).
 | 10870 | client_setup_onboarding | #4025 (after #4024, same Client Setup tab) |
 | 10930 | governance_automations | #3471 |
 | 10947 | portfolio_insight_pack | main |
+| 10948 | site_esg_asset_pack | main |
 | 10970 | label_drafts_score_schema | main |
 | 11614 | dashboard_portfolio_exceptions | main |
 | 11620 | pmo_gate_assurance | main |
+| 11720 | pmo_governance_wiring | #3916 |
 | 11986 | ask_additions | main |
 
 ## Resolved collisions (2026-12-12)
