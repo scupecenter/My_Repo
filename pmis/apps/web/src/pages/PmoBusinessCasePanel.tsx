@@ -39,6 +39,34 @@ export function sustainabilityPayload(f: SustainabilityForm) {
     : null;
   return { sustainability_metrics: metrics, ethics_review: ethics };
 }
+export interface InitiationForm {
+  problem: string; assumption: string; sponsorId: string; executiveId: string;
+  seniorUserId: string; seniorSupplierId: string; pmId: string;
+  purpose: string; scope: string; mandate: string; budgetCap: string; costTolerance: string;
+}
+/** Form -> initiation package: untouched sends nothing; a filled package
+ * carries problem/assumption, lead Sponsor, Executive, Senior User,
+ * Senior Supplier, PM, Charter purpose/scope/mandate, budget cap and cost
+ * tolerance. The Charter itself is generated server-side from the case. */
+export function initiationPayload(f: InitiationForm) {
+  if (!f.problem.trim() && !f.sponsorId.trim() && !f.purpose.trim()) return {};
+  const id = (x: string) => (x.trim() ? x.trim() : null);
+  return { initiation: {
+    problem_statement: f.problem.trim(),
+    assumptions: f.assumption.trim() ? [{ key: 'main', text: f.assumption.trim(),
+      source: 'initiation form', owner_role: 'senior_user' }] : [],
+    sponsors: f.sponsorId.trim() ? [{ user_id: f.sponsorId.trim(), lead: true, deputy_id: null }] : [],
+    charter: {
+      purpose: f.purpose.trim(), scope_in: f.scope.trim(), mandate: f.mandate.trim(),
+      executive_id: id(f.executiveId), senior_user_id: id(f.seniorUserId),
+      senior_supplier_id: id(f.seniorSupplierId), pm_id: id(f.pmId),
+      tolerances: { cost_pct: Number(f.costTolerance || 10), time_pct: 10, benefit_pct: 15, risk_pct: 20 },
+      financial: { budget_cap: Number(f.budgetCap || 0), contingency_pct: 10,
+        approval_limit: Number(f.budgetCap || 0), currency: 'USD' },
+      signed_by_sponsor: false,
+    },
+  } };
+}
 export function PmoBusinessCasePanel() {
   const { t } = useTranslation();
   const settingsQ = useBusinessCaseSettings();
@@ -65,6 +93,13 @@ export function PmoBusinessCasePanel() {
   });
   const setSusField = (k: keyof SustainabilityForm, v: string | boolean) =>
     setSus((prev) => ({ ...prev, [k]: v }));
+  const [ini, setIni] = useState<InitiationForm>({
+    problem: '', assumption: '', sponsorId: '', executiveId: '', seniorUserId: '',
+    seniorSupplierId: '', pmId: '', purpose: '', scope: '', mandate: '',
+    budgetCap: '', costTolerance: '10',
+  });
+  const setIniField = (k: keyof InitiationForm, v: string) =>
+    setIni((prev) => ({ ...prev, [k]: v }));
   const s = settingsQ.data;
   const busy = ops.create.isPending || ops.decide.isPending || ops.saveSettings.isPending;
   const err = ops.create.error ?? ops.decide.error ?? ops.saveSettings.error;
@@ -85,6 +120,7 @@ export function PmoBusinessCasePanel() {
     rationale,
     benefit_lines: planned > 0 ? [{ key: 'benefits', planned, realised, cause }] : [],
     ...sustainabilityPayload(sus),
+    ...initiationPayload(ini),
     go_live_date: goLive || null,
   });
   const decide = (c: PmoBusinessCase, action: 'submit' | 'approve' | 'reject' | 'pir_close') =>
@@ -99,7 +135,15 @@ export function PmoBusinessCasePanel() {
     cost_of_delay_months: s.cost_of_delay_months,
     require_economics_clear_hurdle: s.require_economics_clear_hurdle,
     require_sustainability: s.require_sustainability === true,
-    require_ethics_review: s.require_ethics_review === true, ...patch,
+    require_ethics_review: s.require_ethics_review === true,
+    require_feasibility: (s as { require_feasibility?: boolean }).require_feasibility === true,
+    require_funding: (s as { require_funding?: boolean }).require_funding === true,
+    change_materiality_pct: (s as { change_materiality_pct?: number }).change_materiality_pct ?? 10,
+    require_charter_mandate: (s as { require_charter_mandate?: boolean }).require_charter_mandate === true,
+    require_assumptions: (s as { require_assumptions?: boolean }).require_assumptions === true,
+    sensitivity_pct: (s as { sensitivity_pct?: number }).sensitivity_pct ?? 20,
+    benefit_review_cadence_months: (s as { benefit_review_cadence_months?: number }).benefit_review_cadence_months ?? 3,
+    ...patch,
   });
 
   return (
@@ -143,6 +187,18 @@ export function PmoBusinessCasePanel() {
             <input type="checkbox" className="ms-2" data-testid="pmo-business-case-require-ethics"
               checked={s.require_ethics_review === true} disabled={busy || reason.trim().length < 3}
               onChange={(e) => saveSettings({ require_ethics_review: e.target.checked })} />
+          </label>
+          <label>{t('pmoBusinessCase.require_charter')}
+            <input type="checkbox" className="ms-2" data-testid="pmo-business-case-require-charter"
+              checked={(s as { require_charter_mandate?: boolean }).require_charter_mandate === true}
+              disabled={busy || reason.trim().length < 3}
+              onChange={(e) => saveSettings({ require_charter_mandate: e.target.checked } as Partial<typeof s>)} />
+          </label>
+          <label>{t('pmoBusinessCase.require_assumptions')}
+            <input type="checkbox" className="ms-2" data-testid="pmo-business-case-require-assumptions"
+              checked={(s as { require_assumptions?: boolean }).require_assumptions === true}
+              disabled={busy || reason.trim().length < 3}
+              onChange={(e) => saveSettings({ require_assumptions: e.target.checked } as Partial<typeof s>)} />
           </label>
         </div>
       )}
@@ -218,6 +274,16 @@ export function PmoBusinessCasePanel() {
           <label>{t('pmoBusinessCase.ethics_decision')}
             <input className="input mt-1 w-full" data-testid="pmo-ethics-decision" value={sus.ethicsDecision}
               onChange={(e) => setSusField('ethicsDecision', e.target.value)} /></label>
+          {([['problem', 'problem'], ['assumption', 'assumption'], ['sponsorId', 'sponsor'],
+             ['executiveId', 'executive'], ['seniorUserId', 'senior_user'],
+             ['seniorSupplierId', 'senior_supplier'], ['pmId', 'pm'],
+             ['purpose', 'charter_purpose'], ['scope', 'charter_scope'], ['mandate', 'mandate'],
+             ['budgetCap', 'budget_cap'], ['costTolerance', 'cost_tolerance']] as const).map(([k, label]) => (
+            <label key={k}>{t(`pmoBusinessCase.${label}`)}
+              <input className="input mt-1 w-full" data-testid={`pmo-initiation-${k}`} value={ini[k]}
+                onChange={(e) => setIniField(k, e.target.value)} /></label>
+          ))}
+          <p className="text-xs text-mute">{t('pmoBusinessCase.ai_draft_note')}</p>
           <button type="button" className="btn btn-accent self-end" data-testid="pmo-business-case-create"
             disabled={busy || !title.trim() || reason.trim().length < 3} onClick={create}>
             {t('pmoBusinessCase.create')}
@@ -252,6 +318,17 @@ export function PmoBusinessCasePanel() {
             {!c.sustainability.approvable && ` · ${t('pmoBusinessCase.sustainability_blocked', {
               errors: c.sustainability.errors.join(', ') })}`}
           </p>}
+          {(() => { const x = c as unknown as { gate_review?: { verdict: string; reasons: string[] };
+            sensitivity?: { base_npv: number; downside_npv: number; upside_npv: number } | null;
+            initiation_errors?: string[] }; return (<>
+            {x.gate_review && <p className="text-mute" data-testid={`pmo-gate-review-${c.id}`}>
+              {t('pmoBusinessCase.gate_review', { verdict: x.gate_review.verdict,
+                reasons: x.gate_review.reasons.join(', ') || '—' })}</p>}
+            {x.sensitivity && <p className="text-mute">{t('pmoBusinessCase.sensitivity', {
+              base: x.sensitivity.base_npv, down: x.sensitivity.downside_npv, up: x.sensitivity.upside_npv })}</p>}
+            {!!x.initiation_errors?.length && <p className="text-mute">
+              {t('pmoBusinessCase.initiation_errors', { errors: x.initiation_errors.join(', ') })}</p>}
+          </>); })()}
           {(c.sustainability_metrics ?? []).map((m) => (
             <p key={m.key} className="text-mute">{t('pmoBusinessCase.sustainability_metric_line', {
               key: m.key, value: m.value ?? '—', unit: m.unit, source: m.source, decision: m.decision,
@@ -297,6 +374,11 @@ export function PmoBusinessCasePanel() {
           )}
         </article>
       ))}
+      {(() => { const d = (casesQ.data as unknown as { dashboard?: { total: number;
+        leakage_warnings: number; sustainability_breaches: number; pir_overdue: number } }).dashboard;
+        return d ? <p className="text-sm text-mute" data-testid="pmo-business-case-dashboard">
+          {t('pmoBusinessCase.dashboard', { total: d.total, leakage: d.leakage_warnings,
+            breaches: d.sustainability_breaches, pir: d.pir_overdue })}</p> : null; })()}
       {leakageQ.data && (leakageQ.data.portfolios ?? []).length > 0 && (
         <div className="text-sm" data-testid="pmo-benefits-leakage-register">
           <h3 className="font-semibold">{t('pmoBusinessCase.register_leakage')}</h3>

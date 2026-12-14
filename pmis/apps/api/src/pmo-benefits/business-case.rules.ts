@@ -22,6 +22,10 @@ export const BUSINESS_CASE_SETTINGS = {
   require_feasibility: false,
   require_funding: false,
   change_materiality_pct: 10,
+  require_charter_mandate: false,
+  require_assumptions: false,
+  sensitivity_pct: 20,
+  benefit_review_cadence_months: 3,
   labels: { en: "Business case and post-implementation review", ar: "دراسة الجدوى ومراجعة ما بعد التنفيذ" },
 } as const;
 
@@ -248,12 +252,18 @@ export interface SustainabilityMetric {
   review_date?: string | null;
   evidence_ref?: string | null;
   status?: "planned" | "on_track" | "at_risk" | "achieved" | "missed";
+  category?: "environmental" | "social" | "governance" | "supplier";
+  threshold?: number | null;
+  direction?: "at_most" | "at_least";
+  supplier_criterion?: string;
 }
 export interface EthicsReview {
   status: "not_started" | "in_review" | "cleared" | "blocked";
   reviewer_id: string | null;
   conflicts_declared: boolean;
   decision: string;
+  declaration_due_date?: string | null;
+  code_of_conduct_ack?: boolean;
 }
 export function sustainabilityErrors(
   metrics: SustainabilityMetric[],
@@ -304,17 +314,31 @@ export function ethicsErrors(
 export function sustainabilityEthicsVerdict(
   metrics: SustainabilityMetric[],
   review: EthicsReview | null,
-  cfg: { require_sustainability: boolean; require_ethics_review: boolean } = BUSINESS_CASE_SETTINGS,
-): { errors: string[]; metrics: number; sourced_metrics: number; ethics_status: string; approvable: boolean } {
+  cfg: { require_sustainability: boolean; require_ethics_review: boolean; today?: string } = BUSINESS_CASE_SETTINGS,
+): { errors: string[]; metrics: number; sourced_metrics: number; ethics_status: string; approvable: boolean;
+     breaches: string[]; supplier_criteria: number; declaration_overdue: boolean; escalation_to: string | null } {
   const errors = [...sustainabilityErrors(metrics, cfg), ...ethicsErrors(review, cfg)];
+  const breaches = metrics.filter((m) => m.value !== null && (m.threshold ?? null) !== null &&
+    ((m.direction ?? "at_most") === "at_most" ? m.value > (m.threshold as number) : m.value < (m.threshold as number)))
+    .map((m) => m.key);
+  const today = cfg.today ?? new Date().toISOString().slice(0, 10);
+  const declarationOverdue = !!review?.declaration_due_date && review.declaration_due_date < today &&
+    review.status !== "cleared";
+  if (declarationOverdue) errors.push("ethics_declaration_overdue");
+  if (review?.status === "cleared" && review.code_of_conduct_ack === false) errors.push("code_of_conduct_not_acknowledged");
   return {
-    errors,
+    errors: [...new Set(errors)],
     metrics: metrics.length,
     sourced_metrics: metrics.filter((m) => m.value === null || (m.source.trim().length >= 3 && m.decision.trim().length >= 3)).length,
     ethics_status: review?.status ?? "not_started",
     approvable: errors.length === 0,
+    breaches,
+    supplier_criteria: metrics.filter((m) => (m.supplier_criterion ?? "").trim().length >= 3).length,
+    declaration_overdue: declarationOverdue,
+    escalation_to: breaches.length || declarationOverdue || review?.status === "blocked" ? "sponsor" : null,
   };
 }
+
 
 /** ------------------------------------------------------------------
  * Project initiation completion (single owner: this carrier).
@@ -521,3 +545,266 @@ export function gateReaffirmationErrors(input: {
   if (input.baseline_version == null) errors.push("baseline_version_required");
   return errors;
 }
+
+/* ------------------------------------------------------------------ */
+/* INIT-02: Business Case, feasibility, Charter/Mandate, benefits,    */
+/* tolerance/financial limits, roles (decisions 317-320), gate review */
+/* and AI/Ask draft support. One case, one generated Charter view:    */
+/* no parallel register, document copy or finance engine. The         */
+/* financial tolerance contract itself lives in carrier #3914         */
+/* (plc-finance); this module carries the case-side limits and the    */
+/* verdict the PMO dashboard, reports and Ask consume.                */
+/* ------------------------------------------------------------------ */
+
+export interface SponsorAssignment {
+  user_id: string;
+  lead: boolean;
+  deputy_id?: string | null;
+}
+export interface CharterMandate {
+  purpose: string;
+  scope_in: string;
+  scope_out?: string;
+  governance?: string;
+  mandate: string;
+  /** One Executive: board chair and Business Case owner (decision 318). */
+  executive_id: string | null;
+  /** Senior User owns benefits and acceptance. */
+  senior_user_id: string | null;
+  /** Senior Supplier owns feasibility, resources and quality. */
+  senior_supplier_id: string | null;
+  pm_id: string | null;
+  board_quorum?: number | null;
+  tolerances: { cost_pct: number; time_pct: number; benefit_pct: number; risk_pct: number };
+  financial: { budget_cap: number; contingency_pct: number; approval_limit: number; currency: string };
+  delegation?: { delegate_id: string; scope: string; expires_at?: string | null } | null;
+  signed_by_sponsor?: boolean;
+  signed_at?: string | null;
+}
+export interface Initiation {
+  problem_statement?: string;
+  opportunity?: string;
+  assumptions?: { key: string; text: string; source: string; owner_role: string }[];
+  /** Every project has a Sponsor; several may serve, exactly one lead. */
+  sponsors?: SponsorAssignment[];
+  charter?: CharterMandate | null;
+}
+export interface InitiationCfg {
+  require_charter_mandate: boolean;
+  require_assumptions: boolean;
+}
+
+/** Named completeness errors for the initiation package, stable order. */
+export function initiationErrors(init: Initiation | null | undefined, cfg: InitiationCfg = BUSINESS_CASE_SETTINGS): string[] {
+  const errors: string[] = [];
+  const i = init ?? {};
+  const sponsors = i.sponsors ?? [];
+  if (sponsors.length && sponsors.filter((s) => s.lead).length !== 1) errors.push("sponsor_lead_required");
+  if (new Set(sponsors.map((s) => s.user_id)).size !== sponsors.length) errors.push("sponsor_duplicate");
+  if (cfg.require_assumptions) {
+    if ((i.problem_statement ?? "").trim().length < 10 && (i.opportunity ?? "").trim().length < 10) {
+      errors.push("problem_or_opportunity_required");
+    }
+    if (!(i.assumptions ?? []).length) errors.push("assumptions_required");
+    for (const a of i.assumptions ?? []) {
+      if (a.text.trim().length < 3 || a.source.trim().length < 3) errors.push(`assumption_source_required:${a.key}`);
+    }
+  }
+  if (cfg.require_charter_mandate) {
+    const c = i.charter;
+    if (!sponsors.length) errors.push("sponsor_required");
+    if (!c) errors.push("charter_mandate_required");
+    else {
+      if (c.purpose.trim().length < 10) errors.push("charter_purpose_required");
+      if (c.scope_in.trim().length < 3) errors.push("charter_scope_required");
+      if (c.mandate.trim().length < 10) errors.push("mandate_required");
+      if (!c.executive_id) errors.push("executive_required");
+      if (!c.senior_user_id) errors.push("senior_user_required");
+      if (!c.senior_supplier_id) errors.push("senior_supplier_required");
+      if (!c.pm_id) errors.push("pm_required");
+      if (c.executive_id && c.executive_id === c.pm_id) errors.push("executive_must_not_be_pm");
+      if (!(c.financial.budget_cap > 0)) errors.push("budget_cap_required");
+      if (!(c.financial.approval_limit > 0) || c.financial.approval_limit > c.financial.budget_cap) {
+        errors.push("approval_limit_invalid");
+      }
+      for (const [k, v] of Object.entries(c.tolerances)) {
+        if (!Number.isFinite(v) || v < 0 || v > 100) errors.push(`tolerance_invalid:${k}`);
+      }
+      if (!c.signed_by_sponsor) errors.push("charter_not_signed_by_sponsor");
+    }
+  }
+  return [...new Set(errors)];
+}
+
+/**
+ * The Charter/Mandate as a generated view of the one case (never a second
+ * document to keep in sync): the lead Sponsor signs and delegates authority
+ * to the PM inside the stated tolerances and financial limits; the
+ * Executive chairs the board and owns the Business Case; Senior User owns
+ * benefits/acceptance; Senior Supplier owns feasibility/resources/quality.
+ * A Controlling PMO governs above the PM but never overrides the Sponsor,
+ * the board or independent acceptance.
+ */
+export function charterMandateView(title: string, init: Initiation | null | undefined,
+  recommendedKey: string | null): Record<string, unknown> | null {
+  const c = init?.charter;
+  if (!c) return null;
+  const lead = (init?.sponsors ?? []).find((s) => s.lead) ?? null;
+  return {
+    title, generated_from: "business_case", recommended_key: recommendedKey,
+    purpose: c.purpose, scope_in: c.scope_in, scope_out: c.scope_out ?? "",
+    governance: c.governance ?? "", mandate: c.mandate,
+    roles: {
+      lead_sponsor_id: lead?.user_id ?? null, sponsor_deputy_id: lead?.deputy_id ?? null,
+      sponsors: init?.sponsors ?? [],
+      executive_id: c.executive_id, board_chair: "executive", business_case_owner: "executive",
+      senior_user_id: c.senior_user_id, benefits_and_acceptance_owner: "senior_user",
+      senior_supplier_id: c.senior_supplier_id, feasibility_resources_quality_owner: "senior_supplier",
+      pm_id: c.pm_id, board_quorum: c.board_quorum ?? null,
+    },
+    pm_authority: { tolerances: c.tolerances, financial: c.financial,
+      delegated_by: "lead_sponsor", signed_by_sponsor: c.signed_by_sponsor === true, signed_at: c.signed_at ?? null },
+    delegation: c.delegation ?? null,
+    pmo_controlling: { governs_above_pm: true, overrides_sponsor: false,
+      overrides_board: false, overrides_independent_acceptance: false },
+    escalation: { within_tolerance: "pm_manages_and_reports",
+      forecast_breach: "escalate_to_sponsor_and_board_before_commitment",
+      actual_breach: "stop_increase_until_board_decision", silence_is_approval: false },
+  };
+}
+
+/** Sensitivity of the recommended option: NPV range when cost/benefit move
+ * by the stored percent, and the benefit scale at which NPV breaks even. */
+export function sensitivityAnalysis(o: BusinessCaseOption & { cash_flows?: CashFlow[] },
+  cfg: EconomicsSettings = ECONOMICS_DEFAULTS, pct: number = BUSINESS_CASE_SETTINGS.sensitivity_pct):
+  { pct: number; base_npv: number; downside_npv: number; upside_npv: number; break_even_benefit_scale: number | null } {
+  const flows = optionFlows(o);
+  const scale = (costF: number, benF: number) => flows.map((f) => ({ ...f, cost: f.cost * costF, benefit: f.benefit * benF }));
+  const p = Math.min(100, Math.max(0, pct)) / 100;
+  const pvCost = npv(scale(1, 0), cfg.discount_rate_pct);
+  const pvBenefit = npv(scale(0, 1), cfg.discount_rate_pct);
+  return {
+    pct, base_npv: npv(flows, cfg.discount_rate_pct),
+    downside_npv: npv(scale(1 + p, 1 - p), cfg.discount_rate_pct),
+    upside_npv: npv(scale(1 - p, 1 + p), cfg.discount_rate_pct),
+    break_even_benefit_scale: pvBenefit > 0 ? round2(-pvCost / pvBenefit) : null,
+  };
+}
+
+/** Case-side tolerance/financial verdict; the commitment contract that
+ * consumes these limits is #3914 plc-finance. Forecast breach escalates
+ * before commitment; budget-cap breach stops increase until a decision. */
+export function toleranceFinancialVerdict(init: Initiation | null | undefined,
+  forecast: { cost: number; benefit: number; base_cost: number; base_benefit: number }):
+  { verdict: "within_tolerance" | "escalate_before_commitment" | "stop_until_decision" | "unavailable";
+    cost_deviation_pct: number | null; benefit_deviation_pct: number | null; escalate_to: string | null; reasons: string[] } {
+  const c = init?.charter;
+  if (!c) return { verdict: "unavailable", cost_deviation_pct: null, benefit_deviation_pct: null,
+    escalate_to: null, reasons: ["charter_mandate_missing"] };
+  const dev = (actual: number, base: number) => base > 0 ? round2((100 * (actual - base)) / base) : null;
+  const costDev = dev(forecast.cost, forecast.base_cost);
+  const benDev = dev(forecast.benefit, forecast.base_benefit);
+  const reasons: string[] = [];
+  if (forecast.cost > c.financial.budget_cap) reasons.push("budget_cap_breach");
+  if (costDev !== null && costDev > c.tolerances.cost_pct) reasons.push("cost_tolerance_breach");
+  if (benDev !== null && benDev < -c.tolerances.benefit_pct) reasons.push("benefit_tolerance_breach");
+  if (reasons.includes("budget_cap_breach")) {
+    return { verdict: "stop_until_decision", cost_deviation_pct: costDev, benefit_deviation_pct: benDev,
+      escalate_to: "executive_board", reasons };
+  }
+  if (reasons.length) {
+    return { verdict: "escalate_before_commitment", cost_deviation_pct: costDev, benefit_deviation_pct: benDev,
+      escalate_to: "lead_sponsor", reasons };
+  }
+  return { verdict: "within_tolerance", cost_deviation_pct: costDev, benefit_deviation_pct: benDev,
+    escalate_to: null, reasons };
+}
+
+/** Duplicate unification key: one case per project, else portfolio + title. */
+export function duplicateCaseKey(c: { project_id?: string | null; portfolio_code?: string | null; title_en: string }): string {
+  if (c.project_id) return `project:${c.project_id}`;
+  const title = c.title_en.trim().toLowerCase().replace(/\s+/g, " ");
+  return `portfolio:${(c.portfolio_code ?? "").trim().toLowerCase()}:${title}`;
+}
+export function findDuplicateCases<T extends { id: string; status: string; project_id?: string | null;
+  portfolio_code?: string | null; title_en: string }>(cases: T[]): { key: string; ids: string[] }[] {
+  const byKey = new Map<string, string[]>();
+  for (const c of cases.filter((x) => x.status !== "rejected")) {
+    const k = duplicateCaseKey(c);
+    byKey.set(k, [...(byKey.get(k) ?? []), c.id]);
+  }
+  return [...byKey.entries()].filter(([, ids]) => ids.length > 1).map(([key, ids]) => ({ key, ids }));
+}
+
+/** Gate re-review of feasibility/benefits at each gate: continue only when
+ * the case is approved, leakage is inside the warning threshold, the
+ * sustainability/ethics gate is approvable and tolerance holds. */
+export function gateReviewVerdict(input: { status: string; leakage_warning: boolean;
+  sustainability_approvable: boolean; tolerance_verdict: string; pir_status: string }):
+  { verdict: "continue" | "conditional" | "stop" | "not_started"; reasons: string[]; escalate_to: string | null } {
+  const reasons: string[] = [];
+  if (input.status !== "approved") return { verdict: "not_started", reasons: ["case_not_approved"], escalate_to: null };
+  if (!input.sustainability_approvable) reasons.push("sustainability_ethics_gate");
+  if (input.tolerance_verdict === "stop_until_decision") reasons.push("tolerance_stop");
+  if (reasons.length) return { verdict: "stop", reasons, escalate_to: "executive_board" };
+  if (input.leakage_warning) reasons.push("benefits_leakage_warning");
+  if (input.tolerance_verdict === "escalate_before_commitment") reasons.push("tolerance_escalation");
+  if (input.pir_status === "overdue") reasons.push("pir_overdue");
+  if (reasons.length) return { verdict: "conditional", reasons, escalate_to: "lead_sponsor" };
+  return { verdict: "continue", reasons, escalate_to: null };
+}
+
+/**
+ * AI/Ask Fully Supporting, draft only (INIT-AI): analysis and a Draft
+ * Business Case / initiation package under the requesting user's own
+ * permissions, every proposed value carrying its source (or explicitly
+ * unavailable, never invented), a before/after Diff per hunk, and
+ * Review/Approve by role. AI never approves, submits, sends or activates.
+ */
+export function aiBusinessCaseDraftProposal(input: {
+  actor_permissions: string[];
+  hunks: { field: string; before: unknown; after: unknown; source: string | null; confidence: number }[];
+  idempotency_key: string;
+}): { draft_only: true; can_approve: false; can_submit: false; can_send: false; can_activate: false;
+     errors: string[]; diff: typeof input.hunks; unavailable_fields: string[];
+     review_roles: string[]; approve_roles: string[]; idempotency_key: string; undo_before_approval: true } {
+  const errors: string[] = [];
+  if (!input.actor_permissions.includes("benefits_realization:view") &&
+      !input.actor_permissions.includes("admin.settings:view")) errors.push("actor_permission_required");
+  if (!input.actor_permissions.includes("draft:edit")) errors.push("draft_edit_permission_required");
+  if (!input.idempotency_key.trim()) errors.push("idempotency_key_required");
+  const unavailable = input.hunks.filter((h) => !h.source).map((h) => h.field);
+  for (const h of input.hunks) {
+    if (h.confidence < 0 || h.confidence > 1) errors.push(`confidence_invalid:${h.field}`);
+  }
+  return {
+    draft_only: true, can_approve: false, can_submit: false, can_send: false, can_activate: false,
+    errors: [...new Set(errors)], diff: input.hunks, unavailable_fields: unavailable,
+    review_roles: ["senior_user", "senior_supplier", "pmo_controlling"],
+    approve_roles: ["executive", "lead_sponsor"],
+    idempotency_key: input.idempotency_key, undo_before_approval: true,
+  };
+}
+
+/** PMO/Dashboard summary over the enriched cases: counts by status and
+ * gate verdict, leakage warnings, sustainability breaches, duplicates. */
+export function pmoDashboardSummary(cases: { status: string;
+  leakage?: { warning: boolean }; sustainability?: { approvable: boolean; breaches?: string[] };
+  gate_review?: { verdict: string }; pir?: { status: string } }[],
+  duplicates: { key: string; ids: string[] }[] = []): Record<string, unknown> {
+  const count = (f: (c: (typeof cases)[number]) => boolean) => cases.filter(f).length;
+  return {
+    total: cases.length,
+    by_status: { draft: count((c) => c.status === "draft"), submitted: count((c) => c.status === "submitted"),
+      approved: count((c) => c.status === "approved"), rejected: count((c) => c.status === "rejected") },
+    gate: { continue: count((c) => c.gate_review?.verdict === "continue"),
+      conditional: count((c) => c.gate_review?.verdict === "conditional"),
+      stop: count((c) => c.gate_review?.verdict === "stop") },
+    leakage_warnings: count((c) => c.leakage?.warning === true),
+    sustainability_blocked: count((c) => c.sustainability?.approvable === false),
+    sustainability_breaches: cases.reduce((s, c) => s + (c.sustainability?.breaches?.length ?? 0), 0),
+    pir_overdue: count((c) => c.pir?.status === "overdue"),
+    duplicates,
+  };
+}
+

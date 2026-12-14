@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sustainabilityPayload, type SustainabilityForm } from './PmoBusinessCasePanel';
+import { initiationPayload, sustainabilityPayload, type InitiationForm, type SustainabilityForm } from './PmoBusinessCasePanel';
 
 const empty: SustainabilityForm = {
   key: '', value: '', unit: '', baseline: '', target: '', source: '', decision: '',
@@ -24,5 +24,25 @@ describe('sustainabilityPayload', () => {
     expect(out.ethics_review).toEqual({ status: 'cleared',
       reviewer_id: '10000000-0000-4000-8000-000000000001', conflicts_declared: true,
       decision: 'no conflict found' });
+  });
+});
+
+describe('initiationPayload', () => {
+  const emptyIni: InitiationForm = { problem: '', assumption: '', sponsorId: '', executiveId: '',
+    seniorUserId: '', seniorSupplierId: '', pmId: '', purpose: '', scope: '', mandate: '',
+    budgetCap: '', costTolerance: '10' };
+  it('sends nothing while untouched', () => {
+    expect(initiationPayload(emptyIni)).toEqual({});
+  });
+  it('carries lead Sponsor, Executive, Senior User/Supplier, PM and Charter limits', () => {
+    const out = initiationPayload({ ...emptyIni, problem: 'Activation delays',
+      assumption: 'Demand holds', sponsorId: 's1', executiveId: 'e1', seniorUserId: 'u1',
+      seniorSupplierId: 'v1', pmId: 'pm1', purpose: 'Deliver capacity', scope: 'All regions',
+      mandate: 'Inside tolerance', budgetCap: '2000' }) as any;
+    expect(out.initiation.sponsors).toEqual([{ user_id: 's1', lead: true, deputy_id: null }]);
+    expect(out.initiation.charter).toMatchObject({ executive_id: 'e1', senior_user_id: 'u1',
+      senior_supplier_id: 'v1', pm_id: 'pm1' });
+    expect(out.initiation.charter.financial.budget_cap).toBe(2000);
+    expect(out.initiation.charter.signed_by_sponsor).toBe(false);
   });
 });

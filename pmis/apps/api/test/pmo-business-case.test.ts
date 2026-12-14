@@ -13,6 +13,14 @@ import {
   sustainabilityEthicsVerdict,
   sustainabilityErrors,
   ethicsErrors,
+  initiationErrors,
+  charterMandateView,
+  sensitivityAnalysis,
+  toleranceFinancialVerdict,
+  findDuplicateCases,
+  gateReviewVerdict,
+  aiBusinessCaseDraftProposal,
+  pmoDashboardSummary,
 } from "../src/pmo-benefits/business-case.rules";
 
 describe("business case, leakage and PIR (11624)", () => {
@@ -166,5 +174,109 @@ describe("initiation completion: feasibility, benefits, change, gate", () => {
     expect(sustainabilityErrors([{ key: "co2e", value: 5, unit: "tCO2e", source: "Meters",
       decision: "Gate", target: 3, owner_id: "u1", target_date: "2027-06-01",
       evidence_ref: "Meter export 2026" }])).toEqual([]);
+  });
+});
+
+describe("INIT-02 initiation, Charter/Mandate, roles, gate, AI draft", () => {
+  const init = {
+    problem_statement: "Sites miss activation dates repeatedly",
+    assumptions: [{ key: "demand", text: "Demand holds", source: "Pipeline 2026", owner_role: "senior_user" }],
+    sponsors: [
+      { user_id: "s1", lead: true, deputy_id: "s2" },
+      { user_id: "s3", lead: false },
+    ],
+    charter: {
+      purpose: "Deliver activation capacity on time", scope_in: "All regions", scope_out: "Retail",
+      mandate: "PM delivers inside tolerance and budget cap",
+      executive_id: "e1", senior_user_id: "u1", senior_supplier_id: "v1", pm_id: "pm1",
+      board_quorum: 3,
+      tolerances: { cost_pct: 10, time_pct: 10, benefit_pct: 15, risk_pct: 20 },
+      financial: { budget_cap: 2000, contingency_pct: 10, approval_limit: 500, currency: "USD" },
+      signed_by_sponsor: true, signed_at: "2026-12-14",
+    },
+  };
+  const cfg = { require_charter_mandate: true, require_assumptions: true };
+  it("accepts a complete package with one lead Sponsor and named roles", () => {
+    expect(initiationErrors(init, cfg)).toEqual([]);
+    expect(initiationErrors({ ...init, sponsors: [{ user_id: "s1", lead: false }] }, cfg))
+      .toContain("sponsor_lead_required");
+    expect(initiationErrors({ ...init, charter: { ...init.charter, executive_id: "pm1" } }, cfg))
+      .toContain("executive_must_not_be_pm");
+    expect(initiationErrors(null, cfg)).toContain("charter_mandate_required");
+    expect(initiationErrors(null, { require_charter_mandate: false, require_assumptions: false })).toEqual([]);
+  });
+  it("generates the Charter view: Sponsor signs/delegates, PMO never overrides", () => {
+    const v = charterMandateView("Case", init, "build") as any;
+    expect(v.generated_from).toBe("business_case");
+    expect(v.roles).toMatchObject({ lead_sponsor_id: "s1", board_chair: "executive",
+      business_case_owner: "executive", benefits_and_acceptance_owner: "senior_user",
+      feasibility_resources_quality_owner: "senior_supplier" });
+    expect(v.pm_authority.delegated_by).toBe("lead_sponsor");
+    expect(v.pmo_controlling).toEqual({ governs_above_pm: true, overrides_sponsor: false,
+      overrides_board: false, overrides_independent_acceptance: false });
+    expect(v.escalation.silence_is_approval).toBe(false);
+  });
+  it("judges sensitivity, tolerance/financial limits and gate re-review", () => {
+    const opt = { key: "build", is_do_nothing: false, cost: 1000, benefit: 1800,
+      cash_flows: [{ year_offset: 0, cost: 1000, benefit: 0 }, { year_offset: 1, cost: 0, benefit: 1800 }] };
+    const sens = sensitivityAnalysis(opt, undefined, 20);
+    expect(sens.downside_npv).toBeLessThan(sens.base_npv);
+    expect(sens.upside_npv).toBeGreaterThan(sens.base_npv);
+    expect(sens.break_even_benefit_scale).toBeGreaterThan(0);
+    expect(toleranceFinancialVerdict(init, { cost: 1050, benefit: 1800, base_cost: 1000, base_benefit: 1800 }).verdict)
+      .toBe("within_tolerance");
+    expect(toleranceFinancialVerdict(init, { cost: 1200, benefit: 1800, base_cost: 1000, base_benefit: 1800 }))
+      .toMatchObject({ verdict: "escalate_before_commitment", escalate_to: "lead_sponsor" });
+    expect(toleranceFinancialVerdict(init, { cost: 2500, benefit: 1800, base_cost: 1000, base_benefit: 1800 }).verdict)
+      .toBe("stop_until_decision");
+    expect(gateReviewVerdict({ status: "approved", leakage_warning: false,
+      sustainability_approvable: true, tolerance_verdict: "within_tolerance", pir_status: "not_due" }).verdict)
+      .toBe("continue");
+    expect(gateReviewVerdict({ status: "approved", leakage_warning: true,
+      sustainability_approvable: true, tolerance_verdict: "within_tolerance", pir_status: "not_due" }).verdict)
+      .toBe("conditional");
+    expect(gateReviewVerdict({ status: "draft", leakage_warning: false,
+      sustainability_approvable: true, tolerance_verdict: "within_tolerance", pir_status: "not_due" }).verdict)
+      .toBe("not_started");
+  });
+  it("unifies duplicates and summarises the PMO dashboard", () => {
+    const cases = [
+      { id: "1", status: "approved", project_id: "p1", title_en: "A" },
+      { id: "2", status: "draft", project_id: "p1", title_en: "A copy" },
+      { id: "3", status: "rejected", project_id: "p1", title_en: "old" },
+    ];
+    expect(findDuplicateCases(cases)).toEqual([{ key: "project:p1", ids: ["1", "2"] }]);
+    const dash = pmoDashboardSummary([
+      { status: "approved", leakage: { warning: true },
+        sustainability: { approvable: false, breaches: ["co2e"] },
+        gate_review: { verdict: "conditional" }, pir: { status: "overdue" } },
+    ], findDuplicateCases(cases)) as any;
+    expect(dash).toMatchObject({ total: 1, leakage_warnings: 1, sustainability_breaches: 1, pir_overdue: 1 });
+  });
+  it("AI drafts only, with sources, Diff and role Review/Approve", () => {
+    const ok = aiBusinessCaseDraftProposal({
+      actor_permissions: ["benefits_realization:view", "draft:edit"],
+      hunks: [{ field: "rationale", before: "", after: "Draft rationale", source: "Case options", confidence: 0.8 },
+              { field: "budget_cap", before: null, after: null, source: null, confidence: 0 }],
+      idempotency_key: "k1" });
+    expect(ok).toMatchObject({ draft_only: true, can_approve: false, can_submit: false,
+      can_send: false, can_activate: false, unavailable_fields: ["budget_cap"] });
+    expect(ok.approve_roles).toEqual(["executive", "lead_sponsor"]);
+    const denied = aiBusinessCaseDraftProposal({ actor_permissions: [], hunks: [], idempotency_key: "" });
+    expect(denied.errors).toContain("actor_permission_required");
+  });
+  it("PMI-08: threshold breach, supplier criterion and overdue declaration escalate", () => {
+    const v = sustainabilityEthicsVerdict(
+      [{ key: "co2e", value: 150, unit: "tCO2e", source: "Fuel invoices", decision: "Gate 2",
+         category: "environmental", threshold: 100, direction: "at_most",
+         supplier_criterion: "ISO 14001 or equivalent" }],
+      { status: "in_review", reviewer_id: "u1", conflicts_declared: true, decision: "",
+        declaration_due_date: "2026-01-01", code_of_conduct_ack: true },
+      { require_sustainability: true, require_ethics_review: false, today: "2026-12-14" });
+    expect(v.breaches).toEqual(["co2e"]);
+    expect(v.supplier_criteria).toBe(1);
+    expect(v.declaration_overdue).toBe(true);
+    expect(v.escalation_to).toBe("sponsor");
+    expect(v.approvable).toBe(false);
   });
 });

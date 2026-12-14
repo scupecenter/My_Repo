@@ -61077,6 +61077,10 @@ components:
         require_funding: { type: boolean, description: 'Funding gate: named, secured funding covering the recommended option. Off by default.' }
         change_materiality_pct: { type: number, minimum: 0, maximum: 100, description: 'Post-approval change materiality threshold; past it gate reaffirmation is required.' }
         require_ethics_review: { type: boolean, description: 'Ethics gate: a cleared review (conflicts declared, reviewer, decision) is required; blocked stops approval. Off by default.' }
+        require_charter_mandate: { type: boolean, description: 'INIT-02: lead Sponsor, Executive, Senior User, Senior Supplier, PM and a Sponsor-signed Charter/Mandate with tolerances and financial limits are required before submit/approve. Off by default.' }
+        require_assumptions: { type: boolean, description: 'INIT-02: problem/opportunity and sourced assumptions are required. Off by default.' }
+        sensitivity_pct: { type: number, minimum: 0, maximum: 100 }
+        benefit_review_cadence_months: { type: integer, minimum: 1, maximum: 36 }
         labels:
           type: object
           properties:
@@ -61102,7 +61106,87 @@ components:
         require_economics_clear_hurdle: { type: boolean }
         require_sustainability: { type: boolean }
         require_ethics_review: { type: boolean }
+        require_feasibility: { type: boolean }
+        require_funding: { type: boolean }
+        change_materiality_pct: { type: number, minimum: 0, maximum: 100 }
+        require_charter_mandate: { type: boolean }
+        require_assumptions: { type: boolean }
+        sensitivity_pct: { type: number, minimum: 0, maximum: 100 }
+        benefit_review_cadence_months: { type: integer, minimum: 1, maximum: 36 }
         reason: { $ref: '#/components/schemas/Reason' }
+    PmoInitiation:
+      type: object
+      additionalProperties: false
+      description: 'INIT-02 initiation package on the one business case: problem/opportunity, sourced assumptions, Sponsors (exactly one lead, deputy and delegation allowed) and the Charter/Mandate. The Charter is a generated view of the case, never a parallel document. Executive is the one board chair and Business Case owner; Senior User owns benefits/acceptance; Senior Supplier owns feasibility/resources/quality; the lead Sponsor signs the Charter and delegates to the PM inside tolerances and financial limits. A Controlling PMO governs above the PM and never overrides Sponsor, board or independent acceptance.'
+      properties:
+        problem_statement: { type: string, maxLength: 4000 }
+        opportunity: { type: string, maxLength: 4000 }
+        assumptions:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, text, source, owner_role]
+            properties:
+              key: { type: string, maxLength: 80 }
+              text: { type: string, maxLength: 1000 }
+              source: { type: string, maxLength: 500 }
+              owner_role: { type: string, maxLength: 60 }
+        sponsors:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [user_id, lead]
+            properties:
+              user_id: { type: string, format: uuid }
+              lead: { type: boolean }
+              deputy_id: { type: [string, 'null'], format: uuid }
+        charter:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [purpose, scope_in, mandate, executive_id, senior_user_id, senior_supplier_id, pm_id, tolerances, financial]
+          properties:
+            purpose: { type: string, maxLength: 2000 }
+            scope_in: { type: string, maxLength: 2000 }
+            scope_out: { type: string, maxLength: 2000 }
+            governance: { type: string, maxLength: 2000 }
+            mandate: { type: string, maxLength: 2000 }
+            executive_id: { type: [string, 'null'], format: uuid }
+            senior_user_id: { type: [string, 'null'], format: uuid }
+            senior_supplier_id: { type: [string, 'null'], format: uuid }
+            pm_id: { type: [string, 'null'], format: uuid }
+            board_quorum: { type: [integer, 'null'], minimum: 1, maximum: 50 }
+            tolerances:
+              type: object
+              additionalProperties: false
+              required: [cost_pct, time_pct, benefit_pct, risk_pct]
+              properties:
+                cost_pct: { type: number, minimum: 0, maximum: 100 }
+                time_pct: { type: number, minimum: 0, maximum: 100 }
+                benefit_pct: { type: number, minimum: 0, maximum: 100 }
+                risk_pct: { type: number, minimum: 0, maximum: 100 }
+            financial:
+              type: object
+              additionalProperties: false
+              required: [budget_cap, contingency_pct, approval_limit, currency]
+              properties:
+                budget_cap: { type: number, minimum: 0 }
+                contingency_pct: { type: number, minimum: 0, maximum: 100 }
+                approval_limit: { type: number, minimum: 0 }
+                currency: { type: string, maxLength: 10 }
+            delegation:
+              type: [object, 'null']
+              additionalProperties: false
+              required: [delegate_id, scope]
+              properties:
+                delegate_id: { type: string, format: uuid }
+                scope: { type: string, maxLength: 1000 }
+                expires_at: { type: [string, 'null'], format: date }
+            signed_by_sponsor: { type: boolean }
+            signed_at: { type: [string, 'null'], format: date }
     PmoSustainabilityMetric:
       type: object
       additionalProperties: false
@@ -61121,6 +61205,10 @@ components:
         review_date: { type: [string, 'null'], format: date }
         evidence_ref: { type: [string, 'null'], maxLength: 500 }
         status: { type: string, enum: [planned, on_track, at_risk, achieved, missed] }
+        category: { type: string, enum: [environmental, social, governance, supplier] }
+        threshold: { type: [number, 'null'] }
+        direction: { type: string, enum: [at_most, at_least] }
+        supplier_criterion: { type: string, maxLength: 500 }
     PmoEthicsReview:
       type: object
       additionalProperties: false
@@ -61131,6 +61219,8 @@ components:
         reviewer_id: { type: [string, 'null'], format: uuid }
         conflicts_declared: { type: boolean }
         decision: { type: string, maxLength: 1000 }
+        declaration_due_date: { type: [string, 'null'], format: date }
+        code_of_conduct_ack: { type: boolean }
     PmoSustainabilityVerdict:
       type: object
       required: [errors, metrics, sourced_metrics, ethics_status, approvable]
@@ -61141,6 +61231,10 @@ components:
         sourced_metrics: { type: integer }
         ethics_status: { type: string }
         approvable: { type: boolean }
+        breaches: { type: array, items: { type: string } }
+        supplier_criteria: { type: integer }
+        declaration_overdue: { type: boolean }
+        escalation_to: { type: [string, 'null'] }
     PmoBusinessCaseOption:
       type: object
       required: [key, is_do_nothing, cost, benefit]
@@ -61192,6 +61286,7 @@ components:
         benefit_lines: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/PmoBusinessCaseBenefitLine' } }
         sustainability_metrics: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/PmoSustainabilityMetric' } }
         ethics_review: { anyOf: [{ $ref: '#/components/schemas/PmoEthicsReview' }, { type: 'null' }] }
+        initiation: { anyOf: [{ $ref: '#/components/schemas/PmoInitiation' }, { type: 'null' }] }
         go_live_date: { type: [string, 'null'], format: date }
         reason: { $ref: '#/components/schemas/Reason' }
     PmoBusinessCaseDecideInput:
@@ -61239,6 +61334,43 @@ components:
         sustainability_metrics: { type: array, items: { $ref: '#/components/schemas/PmoSustainabilityMetric' } }
         ethics_review: { anyOf: [{ $ref: '#/components/schemas/PmoEthicsReview' }, { type: 'null' }] }
         sustainability: { $ref: '#/components/schemas/PmoSustainabilityVerdict' }
+        initiation: { anyOf: [{ $ref: '#/components/schemas/PmoInitiation' }, { type: 'null' }] }
+        initiation_errors: { type: array, items: { type: string } }
+        charter_mandate: { type: [object, 'null'], additionalProperties: true, description: 'Generated Charter/Mandate view with roles, PM authority, delegation, PMO-controlling limits and escalation policy.' }
+        sensitivity:
+          type: [object, 'null']
+          properties:
+            pct: { type: number }
+            base_npv: { type: number }
+            downside_npv: { type: number }
+            upside_npv: { type: number }
+            break_even_benefit_scale: { type: [number, 'null'] }
+        tolerance_financial:
+          type: object
+          properties:
+            verdict: { type: string, enum: [within_tolerance, escalate_before_commitment, stop_until_decision, unavailable] }
+            cost_deviation_pct: { type: [number, 'null'] }
+            benefit_deviation_pct: { type: [number, 'null'] }
+            escalate_to: { type: [string, 'null'] }
+            reasons: { type: array, items: { type: string } }
+        gate_review:
+          type: object
+          properties:
+            verdict: { type: string, enum: [continue, conditional, stop, not_started] }
+            reasons: { type: array, items: { type: string } }
+            escalate_to: { type: [string, 'null'] }
+        benefit_review_cadence_months: { type: integer }
+        ai_draft:
+          type: object
+          description: 'AI/Ask Fully Supporting, draft only: never approve, submit, send or activate; Review/Approve by role.'
+          properties:
+            draft_only: { type: boolean }
+            can_approve: { type: boolean }
+            can_submit: { type: boolean }
+            can_send: { type: boolean }
+            can_activate: { type: boolean }
+            review_roles: { type: array, items: { type: string } }
+            approve_roles: { type: array, items: { type: string } }
         status: { type: string, enum: [draft, submitted, approved, rejected] }
         go_live_date: { type: [string, 'null'], format: date }
         pir_closed_at: { type: [string, 'null'], format: date }
@@ -61291,6 +61423,7 @@ components:
         enabled: { type: boolean }
         settings: { $ref: '#/components/schemas/PmoBusinessCaseSettings' }
         items: { type: array, items: { $ref: '#/components/schemas/PmoBusinessCase' } }
+        dashboard: { type: object, additionalProperties: true, description: 'PMO/Dashboard summary: status and gate counts, leakage warnings, sustainability breaches, overdue PIR, duplicate cases.' }
     PmoBenefitsLeakageRegister:
       type: object
       required: [enabled, leakage_warn_pct, portfolios]

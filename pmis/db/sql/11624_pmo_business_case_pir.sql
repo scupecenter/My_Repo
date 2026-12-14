@@ -157,7 +157,10 @@ BEGIN
     IF k NOT IN ('enabled', 'pir_due_days_after_go_live', 'leakage_warn_pct', 'require_options',
                  'require_do_nothing_option', 'discount_rate_pct', 'hurdle_rate_pct',
                  'cost_of_delay_months', 'require_economics_clear_hurdle',
-                 'require_sustainability', 'require_ethics_review') THEN
+                 'require_sustainability', 'require_ethics_review',
+                 'require_feasibility', 'require_funding', 'change_materiality_pct',
+                 'require_charter_mandate', 'require_assumptions',
+                 'sensitivity_pct', 'benefit_review_cadence_months') THEN
       errs := errs || public.reg_err_item('/' || k, 'unknown_field', 'This field is not a business-case setting.');
     END IF;
   END LOOP;
@@ -553,7 +556,9 @@ ALTER TABLE public.pmo_business_cases
   ADD COLUMN IF NOT EXISTS approved_baseline jsonb
     CHECK (approved_baseline IS NULL OR jsonb_typeof(approved_baseline) = 'object'),
   ADD COLUMN IF NOT EXISTS change_requests jsonb NOT NULL DEFAULT '[]'::jsonb
-    CHECK (jsonb_typeof(change_requests) = 'array');
+    CHECK (jsonb_typeof(change_requests) = 'array'),
+  ADD COLUMN IF NOT EXISTS initiation jsonb
+    CHECK (initiation IS NULL OR jsonb_typeof(initiation) = 'object');
 
 CREATE OR REPLACE FUNCTION pmo_business_case_settings_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -577,6 +582,10 @@ BEGIN
     'require_feasibility', coalesce(v #>> '{require_feasibility}' = 'true', false),
     'require_funding', coalesce(v #>> '{require_funding}' = 'true', false),
     'change_materiality_pct', coalesce((v ->> 'change_materiality_pct')::numeric, 10),
+    'require_charter_mandate', coalesce(v #>> '{require_charter_mandate}' = 'true', false),
+    'require_assumptions', coalesce(v #>> '{require_assumptions}' = 'true', false),
+    'sensitivity_pct', coalesce((v ->> 'sensitivity_pct')::numeric, 20),
+    'benefit_review_cadence_months', coalesce((v ->> 'benefit_review_cadence_months')::int, 3),
     'labels', jsonb_build_object('en', 'Business case and post-implementation review',
                                  'ar', 'دراسة الجدوى ومراجعة ما بعد التنفيذ'),
     'updated_at', s.updated_at, 'updated_by', s.updated_by,
@@ -598,7 +607,7 @@ BEGIN
     'benefit_lines', r.benefit_lines, 'assumptions', r.assumptions, 'funding', r.funding,
     'feasibility', r.feasibility, 'approved_baseline', r.approved_baseline,
     'change_requests', r.change_requests, 'sustainability_metrics', r.sustainability_metrics,
-    'ethics_review', r.ethics_review, 'status', r.status,
+    'ethics_review', r.ethics_review, 'initiation', r.initiation, 'status', r.status,
     'go_live_date', r.go_live_date, 'pir_closed_at', r.pir_closed_at,
     'pir_lessons', r.pir_lessons, 'pir_verdict', r.pir_verdict,
     'created_by', r.created_by, 'created_at', r.created_at,
@@ -683,6 +692,45 @@ BEGIN
                     OR char_length(btrim(coalesce(m ->> 'evidence_ref', ''))) < 3)) THEN
     errs := errs || '"sustainability_target_incomplete"'::jsonb;
   END IF;
+  -- INIT-02 Charter/Mandate + roles gate (decisions 317-320), same verdict
+  -- as business-case.rules.ts initiationErrors: lead Sponsor signs, one
+  -- Executive (board chair, case owner), Senior User, Senior Supplier, PM.
+  IF (cfg ->> 'require_assumptions')::boolean THEN
+    IF char_length(btrim(coalesce(r.initiation ->> 'problem_statement', ''))) < 10
+       AND char_length(btrim(coalesce(r.initiation ->> 'opportunity', ''))) < 10 THEN
+      errs := errs || '"problem_or_opportunity_required"'::jsonb; END IF;
+    IF jsonb_array_length(coalesce(r.initiation -> 'assumptions', '[]'::jsonb)) < 1
+       AND jsonb_array_length(r.assumptions) < 1 THEN
+      errs := errs || '"assumptions_required"'::jsonb; END IF;
+  END IF;
+  IF jsonb_array_length(coalesce(r.initiation -> 'sponsors', '[]'::jsonb)) > 0 AND (
+       SELECT count(*) FROM jsonb_array_elements(r.initiation -> 'sponsors') sp
+       WHERE sp ->> 'lead' = 'true') <> 1 THEN
+    errs := errs || '"sponsor_lead_required"'::jsonb; END IF;
+  IF (cfg ->> 'require_charter_mandate')::boolean THEN
+    IF jsonb_array_length(coalesce(r.initiation -> 'sponsors', '[]'::jsonb)) < 1 THEN
+      errs := errs || '"sponsor_required"'::jsonb; END IF;
+    IF r.initiation -> 'charter' IS NULL OR r.initiation -> 'charter' = 'null'::jsonb THEN
+      errs := errs || '"charter_mandate_required"'::jsonb;
+    ELSE
+      IF char_length(btrim(coalesce(r.initiation #>> '{charter,purpose}', ''))) < 10 THEN
+        errs := errs || '"charter_purpose_required"'::jsonb; END IF;
+      IF char_length(btrim(coalesce(r.initiation #>> '{charter,mandate}', ''))) < 10 THEN
+        errs := errs || '"mandate_required"'::jsonb; END IF;
+      IF coalesce(r.initiation #>> '{charter,executive_id}', '') = '' THEN
+        errs := errs || '"executive_required"'::jsonb; END IF;
+      IF coalesce(r.initiation #>> '{charter,senior_user_id}', '') = '' THEN
+        errs := errs || '"senior_user_required"'::jsonb; END IF;
+      IF coalesce(r.initiation #>> '{charter,senior_supplier_id}', '') = '' THEN
+        errs := errs || '"senior_supplier_required"'::jsonb; END IF;
+      IF coalesce(r.initiation #>> '{charter,pm_id}', '') = '' THEN
+        errs := errs || '"pm_required"'::jsonb; END IF;
+      IF coalesce(r.initiation #>> '{charter,signed_by_sponsor}', 'false') <> 'true' THEN
+        errs := errs || '"charter_not_signed_by_sponsor"'::jsonb; END IF;
+      IF coalesce((r.initiation #>> '{charter,financial,budget_cap}')::numeric, 0) <= 0 THEN
+        errs := errs || '"budget_cap_required"'::jsonb; END IF;
+    END IF;
+  END IF;
   RETURN errs;
 END $$;
 
@@ -701,7 +749,8 @@ BEGIN
   FOR k IN SELECT jsonb_object_keys(p_body) LOOP
     IF k NOT IN ('project_id', 'portfolio_code', 'title_en', 'title_ar', 'options', 'recommended_key',
                  'risks', 'rationale', 'benefit_lines', 'go_live_date',
-                 'sustainability_metrics', 'ethics_review', 'assumptions', 'funding', 'feasibility') THEN
+                 'sustainability_metrics', 'ethics_review', 'assumptions', 'funding', 'feasibility',
+                 'initiation') THEN
       errs := errs || public.reg_err_item('/' || k, 'unknown_field', 'This field is not part of a business case.');
     END IF;
   END LOOP;
@@ -759,6 +808,21 @@ BEGIN
     errs := errs || public.reg_err_item('/ethics_review', 'invalid',
       'A cleared ethics review needs conflicts declared, a reviewer and a decision.');
   END IF;
+  IF p_body ? 'initiation' AND p_body -> 'initiation' <> 'null'::jsonb
+     AND jsonb_typeof(p_body -> 'initiation') <> 'object' THEN
+    errs := errs || public.reg_err_item('/initiation', 'invalid', 'The initiation package is an object.');
+  END IF;
+  -- Duplicate unification: one live case per project (else portfolio+title).
+  IF EXISTS (SELECT 1 FROM public.pmo_business_cases o
+             WHERE o.status <> 'rejected' AND (p_id IS NULL OR o.id <> p_id)
+               AND ((nullif(p_body ->> 'project_id', '') IS NOT NULL
+                     AND o.project_id = nullif(p_body ->> 'project_id', '')::uuid)
+                    OR (nullif(p_body ->> 'project_id', '') IS NULL AND o.project_id IS NULL
+                        AND coalesce(o.portfolio_code, '') = coalesce(nullif(btrim(p_body ->> 'portfolio_code'), ''), '')
+                        AND lower(btrim(o.title_en)) = lower(btrim(coalesce(p_body ->> 'title_en', '')))))) THEN
+    errs := errs || public.reg_err_item('/title_en', 'duplicate',
+      'A live business case already exists for this project/investment; edit that case instead of creating a parallel one.');
+  END IF;
   IF jsonb_array_length(errs) > 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
   END IF;
@@ -766,7 +830,7 @@ BEGIN
     INSERT INTO public.pmo_business_cases
       (project_id, portfolio_code, title_en, title_ar, options, recommended_key, risks, rationale,
        benefit_lines, go_live_date, sustainability_metrics, ethics_review, assumptions, funding,
-       feasibility, created_by, updated_by)
+       feasibility, initiation, created_by, updated_by)
     VALUES (nullif(p_body ->> 'project_id', '')::uuid, nullif(btrim(p_body ->> 'portfolio_code'), ''),
       btrim(p_body ->> 'title_en'), nullif(btrim(p_body ->> 'title_ar'), ''),
       coalesce(p_body -> 'options', '[]'::jsonb), nullif(btrim(p_body ->> 'recommended_key'), ''),
@@ -777,6 +841,7 @@ BEGIN
       coalesce(p_body -> 'assumptions', '[]'::jsonb),
       CASE WHEN p_body -> 'funding' = 'null'::jsonb THEN NULL ELSE p_body -> 'funding' END,
       coalesce(p_body -> 'feasibility', '[]'::jsonb),
+      CASE WHEN p_body -> 'initiation' = 'null'::jsonb THEN NULL ELSE p_body -> 'initiation' END,
       public.app_actor(), public.app_actor())
     RETURNING id INTO nid;
     PERFORM public.log_audit_write('pmo_business_case_create', 'pmo_business_case', nid::text,
@@ -810,6 +875,9 @@ BEGIN
       THEN CASE WHEN p_body -> 'funding' = 'null'::jsonb THEN NULL ELSE p_body -> 'funding' END
       ELSE funding END,
     feasibility = CASE WHEN p_body ? 'feasibility' THEN p_body -> 'feasibility' ELSE feasibility END,
+    initiation = CASE WHEN p_body ? 'initiation'
+      THEN CASE WHEN p_body -> 'initiation' = 'null'::jsonb THEN NULL ELSE p_body -> 'initiation' END
+      ELSE initiation END,
     status = 'draft', version = version + 1, updated_by = public.app_actor(), updated_at = clock_timestamp()
   WHERE id = r.id;
   PERFORM public.log_audit_write('pmo_business_case_update', 'pmo_business_case', r.id::text,

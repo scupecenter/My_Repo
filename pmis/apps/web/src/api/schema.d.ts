@@ -48882,6 +48882,13 @@ export interface components {
             require_economics_clear_hurdle: boolean;
             require_sustainability?: boolean;
             require_ethics_review?: boolean;
+            require_feasibility?: boolean;
+            require_funding?: boolean;
+            change_materiality_pct?: number;
+            require_charter_mandate?: boolean;
+            require_assumptions?: boolean;
+            sensitivity_pct?: number;
+            benefit_review_cadence_months?: number;
             labels?: { en?: string; ar?: string };
             updated_at?: string | null;
             updated_by?: string | null;
@@ -48900,7 +48907,30 @@ export interface components {
             require_economics_clear_hurdle: boolean;
             require_sustainability?: boolean;
             require_ethics_review?: boolean;
+            require_feasibility?: boolean;
+            require_funding?: boolean;
+            change_materiality_pct?: number;
+            require_charter_mandate?: boolean;
+            require_assumptions?: boolean;
+            sensitivity_pct?: number;
+            benefit_review_cadence_months?: number;
             reason: components["schemas"]["Reason"];
+        };
+        PmoInitiation: {
+            problem_statement?: string;
+            opportunity?: string;
+            assumptions?: { key: string; text: string; source: string; owner_role: string }[];
+            sponsors?: { user_id: string; lead: boolean; deputy_id?: string | null }[];
+            charter?: {
+                purpose: string; scope_in: string; scope_out?: string; governance?: string;
+                mandate: string; executive_id: string | null; senior_user_id: string | null;
+                senior_supplier_id: string | null; pm_id: string | null;
+                board_quorum?: number | null;
+                tolerances: { cost_pct: number; time_pct: number; benefit_pct: number; risk_pct: number };
+                financial: { budget_cap: number; contingency_pct: number; approval_limit: number; currency: string };
+                delegation?: { delegate_id: string; scope: string; expires_at?: string | null } | null;
+                signed_by_sponsor?: boolean; signed_at?: string | null;
+            } | null;
         };
         PmoSustainabilityMetric: {
             key: string;
@@ -48910,12 +48940,23 @@ export interface components {
             decision: string;
             baseline?: number | null;
             target?: number | null;
+            owner_id?: string | null;
+            target_date?: string | null;
+            review_date?: string | null;
+            evidence_ref?: string | null;
+            status?: "planned" | "on_track" | "at_risk" | "achieved" | "missed";
+            category?: "environmental" | "social" | "governance" | "supplier";
+            threshold?: number | null;
+            direction?: "at_most" | "at_least";
+            supplier_criterion?: string;
         };
         PmoEthicsReview: {
             status: "not_started" | "in_review" | "cleared" | "blocked";
             reviewer_id: string | null;
             conflicts_declared: boolean;
             decision: string;
+            declaration_due_date?: string | null;
+            code_of_conduct_ack?: boolean;
         };
         PmoSustainabilityVerdict: {
             errors: string[];
@@ -48923,6 +48964,10 @@ export interface components {
             sourced_metrics: number;
             ethics_status: string;
             approvable: boolean;
+            breaches?: string[];
+            supplier_criteria?: number;
+            declaration_overdue?: boolean;
+            escalation_to?: string | null;
         };
         PmoBusinessCaseOption: {
             key: string;
@@ -48949,6 +48994,7 @@ export interface components {
             benefit_lines?: components["schemas"]["PmoBusinessCaseBenefitLine"][];
             sustainability_metrics?: components["schemas"]["PmoSustainabilityMetric"][];
             ethics_review?: components["schemas"]["PmoEthicsReview"] | null;
+            initiation?: components["schemas"]["PmoInitiation"] | null;
             go_live_date?: string | null;
             reason: components["schemas"]["Reason"];
         };
@@ -48989,6 +49035,14 @@ export interface components {
             sustainability_metrics?: components["schemas"]["PmoSustainabilityMetric"][];
             ethics_review?: components["schemas"]["PmoEthicsReview"] | null;
             sustainability?: components["schemas"]["PmoSustainabilityVerdict"];
+            initiation?: components["schemas"]["PmoInitiation"] | null;
+            initiation_errors?: string[];
+            charter_mandate?: Record<string, unknown> | null;
+            sensitivity?: { pct: number; base_npv: number; downside_npv: number; upside_npv: number; break_even_benefit_scale: number | null } | null;
+            tolerance_financial?: { verdict: string; cost_deviation_pct: number | null; benefit_deviation_pct: number | null; escalate_to: string | null; reasons: string[] };
+            gate_review?: { verdict: string; reasons: string[]; escalate_to: string | null };
+            benefit_review_cadence_months?: number;
+            ai_draft?: { draft_only: boolean; can_approve: boolean; can_submit: boolean; can_send: boolean; can_activate: boolean; review_roles: string[]; approve_roles: string[] };
             status: "draft" | "submitted" | "approved" | "rejected";
             go_live_date?: string | null;
             pir_closed_at?: string | null;
@@ -49035,6 +49089,7 @@ export interface components {
             enabled: boolean;
             settings: components["schemas"]["PmoBusinessCaseSettings"];
             items: components["schemas"]["PmoBusinessCase"][];
+            dashboard?: Record<string, unknown>;
         };
         PmoBenefitsLeakageRegister: {
             enabled: boolean;

@@ -11,9 +11,12 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import {
   assessBusinessCaseChange, benefitMeasureErrors, benefitRealizationDashboard,
-  businessCaseEconomics, feasibilityErrors, gateReaffirmationErrors, leakageByCause,
-  pirState, sustainabilityEthicsVerdict, BUSINESS_CASE_CONSUMPTION_CONTRACT,
-  type BenefitMeasure, type BusinessCaseOption, type EthicsReview, type SustainabilityMetric,
+  businessCaseEconomics, charterMandateView, feasibilityErrors, findDuplicateCases,
+  gateReaffirmationErrors, gateReviewVerdict, initiationErrors, leakageByCause,
+  pirState, pmoDashboardSummary, sensitivityAnalysis, sustainabilityEthicsVerdict,
+  toleranceFinancialVerdict, BUSINESS_CASE_CONSUMPTION_CONTRACT,
+  type BenefitMeasure, type BusinessCaseOption, type EthicsReview, type Initiation,
+  type SustainabilityMetric,
 } from './business-case.rules';
 import {
   aiDraftDiff, aiDraftErrors, aiDraftFingerprint, aiDraftTransitionErrors,
@@ -76,13 +79,55 @@ const sustainabilityMetric = z.object({
   review_date: dateOnly.nullable().optional(),
   evidence_ref: z.string().trim().max(500).nullable().optional(),
   status: z.enum(['planned', 'on_track', 'at_risk', 'achieved', 'missed']).optional(),
+  category: z.enum(['environmental', 'social', 'governance', 'supplier']).optional(),
+  threshold: z.number().nullable().optional(),
+  direction: z.enum(['at_most', 'at_least']).optional(),
+  supplier_criterion: z.string().trim().max(500).optional(),
 }).strict();
 const ethicsReview = z.object({
   status: z.enum(['not_started', 'in_review', 'cleared', 'blocked']),
   reviewer_id: uuidSchema.nullable(),
   conflicts_declared: z.boolean(),
   decision: z.string().trim().max(1000),
+  declaration_due_date: dateOnly.nullable().optional(),
+  code_of_conduct_ack: z.boolean().optional(),
 }).strict();
+const sponsor = z.object({
+  user_id: uuidSchema, lead: z.boolean(), deputy_id: uuidSchema.nullable().optional(),
+}).strict();
+const initiation = z.object({
+  problem_statement: z.string().trim().max(4000).optional(),
+  opportunity: z.string().trim().max(4000).optional(),
+  assumptions: z.array(z.object({
+    key: z.string().trim().min(1).max(80), text: z.string().trim().max(1000),
+    source: z.string().trim().max(500), owner_role: z.string().trim().max(60),
+  }).strict()).max(50).optional(),
+  sponsors: z.array(sponsor).max(20).optional(),
+  charter: z.object({
+    purpose: z.string().trim().max(2000), scope_in: z.string().trim().max(2000),
+    scope_out: z.string().trim().max(2000).optional(),
+    governance: z.string().trim().max(2000).optional(),
+    mandate: z.string().trim().max(2000),
+    executive_id: uuidSchema.nullable(), senior_user_id: uuidSchema.nullable(),
+    senior_supplier_id: uuidSchema.nullable(), pm_id: uuidSchema.nullable(),
+    board_quorum: z.number().int().min(1).max(50).nullable().optional(),
+    tolerances: z.object({
+      cost_pct: z.number().min(0).max(100), time_pct: z.number().min(0).max(100),
+      benefit_pct: z.number().min(0).max(100), risk_pct: z.number().min(0).max(100),
+    }).strict(),
+    financial: z.object({
+      budget_cap: money, contingency_pct: z.number().min(0).max(100),
+      approval_limit: money, currency: z.string().trim().min(1).max(10),
+    }).strict(),
+    delegation: z.object({
+      delegate_id: uuidSchema, scope: z.string().trim().max(1000),
+      expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    }).strict().nullable().optional(),
+    signed_by_sponsor: z.boolean().optional(),
+    signed_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  }).strict().nullable().optional(),
+}).strict();
+
 const saveSchema = z.object({
   reason,
   project_id: uuidSchema.nullable().optional(),
@@ -99,6 +144,7 @@ const saveSchema = z.object({
   feasibility: z.array(feasibility).max(20).optional(),
   sustainability_metrics: z.array(sustainabilityMetric).max(50).optional(),
   ethics_review: ethicsReview.nullable().optional(),
+  initiation: initiation.nullable().optional(),
   go_live_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
 }).strict();
 const decideSchema = z.object({
@@ -132,6 +178,10 @@ const settingsSchema = z.object({
   require_feasibility: z.boolean().optional(),
   require_funding: z.boolean().optional(),
   change_materiality_pct: z.number().min(0).max(100).optional(),
+  require_charter_mandate: z.boolean().optional(),
+  require_assumptions: z.boolean().optional(),
+  sensitivity_pct: z.number().min(0).max(100).optional(),
+  benefit_review_cadence_months: z.number().int().min(1).max(36).optional(),
 }).strict();
 const aiDraftSchema = z.object({
   reason,
@@ -222,7 +272,29 @@ export class PmoBusinessCaseService {
       (row.ethics_review ?? null) as EthicsReview | null,
       { require_sustainability: settings.require_sustainability === true,
         require_ethics_review: settings.require_ethics_review === true });
+    const initiationPkg = (row.initiation ?? null) as Initiation | null;
+    const initiationErrs = initiationErrors(initiationPkg, {
+      require_charter_mandate: settings.require_charter_mandate === true,
+      require_assumptions: settings.require_assumptions === true });
+    const recommended = options.find((o) => o.key === row.recommended_key) ?? null;
+    const sensitivity = recommended
+      ? sensitivityAnalysis(recommended, cfg, Number(settings.sensitivity_pct ?? 20)) : null;
+    const tolerance = toleranceFinancialVerdict(initiationPkg, {
+      cost: recommended?.cost ?? 0, benefit: recommended?.benefit ?? 0,
+      base_cost: recommended?.cost ?? 0, base_benefit: recommended?.benefit ?? 0 });
+    const gateReview = gateReviewVerdict({
+      status: String(row.status ?? 'draft'), leakage_warning: leakage.warning,
+      sustainability_approvable: sustainability.approvable,
+      tolerance_verdict: tolerance.verdict, pir_status: pir.status });
     return { ...row, economics, leakage, benefit_dashboard, feasibility, pir, sustainability,
+      initiation_errors: initiationErrs,
+      charter_mandate: charterMandateView(String(row.title_en ?? ''), initiationPkg,
+        (row.recommended_key as string | null) ?? null),
+      sensitivity, tolerance_financial: tolerance, gate_review: gateReview,
+      benefit_review_cadence_months: Number(settings.benefit_review_cadence_months ?? 3),
+      ai_draft_guard: { draft_only: true, can_approve: false, can_submit: false, can_send: false,
+        can_activate: false, review_roles: ['senior_user', 'senior_supplier', 'pmo_controlling'],
+        approve_roles: ['executive', 'lead_sponsor'] },
       consumption_contract: BUSINESS_CASE_CONSUMPTION_CONTRACT };
   }
 
@@ -248,7 +320,9 @@ export class PmoBusinessCaseService {
     const limit = oneParam(q, 'limit');
     const r = await this.one<Json>(Prisma.sql`SELECT pmo_business_cases_list(${status ?? null}::text, ${limit ? Number(limit) : 100}::int) AS j`);
     const settings = r.settings as Json;
-    return { ...r, items: ((r.items ?? []) as Json[]).map((i) => this.enrich({ ...i, settings })) };
+    const items = ((r.items ?? []) as Json[]).map((i) => this.enrich({ ...i, settings }));
+    const duplicates = findDuplicateCases(items as never[]);
+    return { ...r, items, dashboard: pmoDashboardSummary(items as never[], duplicates) };
   }
 
   /** GET /pmo-business-cases/{id} */
@@ -306,6 +380,11 @@ export class PmoBusinessCaseService {
       if (!sust.approvable) {
         throw problems.validation([{ path: '/sustainability_metrics', code: 'sustainability_ethics_gate',
           message: `Sustainability/ethics gate: ${sust.errors.join(', ')}.` }]);
+      }
+      const initiationErrs = (cur.initiation_errors ?? []) as string[];
+      if (initiationErrs.length) {
+        throw problems.validation([{ path: '/initiation', code: 'initiation_gate',
+          message: `Initiation/Charter gate: ${initiationErrs.join(', ')}.` }]);
       }
       const settings = (cur.settings ?? {}) as Json;
       if (settings.require_economics_clear_hurdle === true) {
@@ -391,16 +470,6 @@ export class PmoBusinessCaseService {
     await this.requireRead(auth);
     const status = oneParam(q, 'status');
     return this.one<Json>(Prisma.sql`SELECT pmo_ai_drafts_list(${status ?? null}::text, ${100}::int) AS j`);
-  }
-
-  /** GET /pmo-business-cases/benefit-dashboard — PMO expected/realised/deviation. */
-  async benefitDashboard(auth: AuthContext): Promise<Json> {
-    const r = await this.list(auth, {});
-    const items = ((r.items ?? []) as Json[]).map((i) => ({
-      id: i.id, project_id: i.project_id ?? null, portfolio_code: i.portfolio_code ?? null,
-      status: i.status, benefit_dashboard: i.benefit_dashboard,
-    }));
-    return { items, consumption_contract: BUSINESS_CASE_CONSUMPTION_CONTRACT };
   }
 
   /** POST /pmo-business-cases/ai-drafts/{id}/decide (admin, step-up,
