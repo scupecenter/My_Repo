@@ -245,20 +245,20 @@ export function useSaveSiteEsgAssetSettings() {
   });
 }
 
-export interface SiteEsgAssessment {
+interface SiteEsgAssessment {
   id: string; code: string; site_ref: string; period: string; title_en: string; title_ar: string | null;
   energy_source: string | null; diesel_litres: number; grid_kwh: number; solar_kwh: number;
   waste_kg: number; recycled_kg: number; water_m3: number; community_incidents: number;
   permit_status: string | null; assessor_id: string | null; status: string; version: number;
 }
-export interface AssetLifecycleRecord {
+interface AssetLifecycleRecord {
   id: string; code: string; asset_ref: string; site_ref: string | null; asset_kind: string | null;
   title_en: string; title_ar: string | null; installed_date: string | null;
   warranty_start: string | null; warranty_end: string | null; maintenance_interval_days: number | null;
   last_maintenance_date: string | null; condition: string | null; replacement_due: string | null;
   owner_id: string | null; status: string; version: number;
 }
-export interface SiteEsgAssetPack {
+interface SiteEsgAssetPack {
   settings: SiteEsgAssetSettings;
   site_esg_assessments: SiteEsgAssessment[];
   asset_lifecycles: AssetLifecycleRecord[];
