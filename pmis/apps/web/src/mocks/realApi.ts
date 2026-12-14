@@ -1929,6 +1929,10 @@ export const REAL_API_AUTH_USERS = [
   // PMO-13 (migration 9629; apps/api: settings): PMO type setting routes.
   ['post', '/project-portfolios'],
   ['post', '/project-portfolios/assign'],
+  ['get', '/ai/design48/mobile/records'], ['get', '/ai/design48/mobile/settings'], ['get', '/ai/design48/mobile/settings/export'], ['get', '/ai/design48/mobile/surface'],
+  ['post', '/ai/design48/mobile/records'], ['post', '/ai/design48/mobile/records/:id/transition'], ['post', '/ai/design48/mobile/run'], ['post', '/ai/design48/mobile/settings/rollback'],
+  ['post', '/ai/design48/mobile/tick'], ['put', '/ai/design48/mobile/settings'],
+  ['get', '/perf/settings'], ['get', '/perf/settings/export'], ['put', '/perf/settings'], ['post', '/perf/settings/rollback'], ['post', '/perf/plan'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
