@@ -5,7 +5,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, startApp, superDbFor } from './helpers';
 import { G } from './reg-helpers';
-import { actor, type Actor } from './wf-helpers';
+import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 /**
  * AI features of the intelligence center (R1-11, A1..A5; contract 0.15.11721, migrations 1670 and 11721; re-founded on Report Center 11720). Every call runs through the AI door and every output gets a full audit row; a human must
@@ -34,10 +34,13 @@ const makeView = async (ownerId: string, name: string): Promise<string> => {
   return view.rows[0].id as string;
 };
 
+// The preview runs the ready report under the caller's own rights (dashboard for the
+// site portfolio, issues for the issues overview) and saving a conversation needs the
+// separate reports draft permission; the anomaly scan and the settings door are
+// System Admin / delegation doors (calc_require_admin), so the admin is a plain admin.
 const aiUser = async (): Promise<Actor> =>
-  actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('reports', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
-const aiAdmin = async (): Promise<Actor> =>
-  actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('reports', 'view'), ...G('admin.settings', 'edit')], regions: [5], modules: null });
+  actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('reports', 'view', 'draft'), ...G('sites', 'view'), ...G('dashboard', 'view'), ...G('issues', 'view'), ...G('quality', 'view')], regions: [5], modules: null });
+const aiAdmin = async (): Promise<Actor> => plainAdmin(app, db);
 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AIR as string });

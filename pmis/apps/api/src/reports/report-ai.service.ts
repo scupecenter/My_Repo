@@ -165,10 +165,13 @@ export class ReportAiService {
   }
 
   private async metricValues(keys: string[]): Promise<MetricValue[]> {
+    if (keys.length === 0) return [];
+    // Bind the key list as JSON, not as a JS array parameter: the driver does not
+    // bind a JS array to text[] here, which answered 500 for summary/variance.
     const rows = await this.db.tx.$queryRaw<{ r: MetricValue[] }[]>(
-      Prisma.sql`SELECT report_ai_metric_values(${keys}::text[]) AS r`,
+      Prisma.sql`SELECT report_ai_metric_values(ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb))) AS r`,
     );
-    return rows[0]?.r ?? [];
+    return (rows[0]?.r ?? []).filter((v) => v && typeof v === 'object');
   }
 
   private citedText(text: string, citations: Citation[], fallback: string, maxChars = 20000): string {

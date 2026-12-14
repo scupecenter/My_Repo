@@ -125,7 +125,12 @@ export function applyConversationTurn(current: CustomDefinition, messageRaw: str
     else if (option === 'my_scope') { def0.scope = {}; changes0.push('scope:my_permitted_scope'); }
     else if (option === 'count') { def0.aggregations = [{ column: 'count', fn: 'count' }]; changes0.push('aggregation:count'); }
     else {
-      const code = def0.columns.find((c) => c !== 'count') ?? 'done';
+      // A bare sum/average names no column: ask which metric instead of guessing one.
+      const code = def0.columns.find((c) => c !== 'count');
+      if (!code) {
+        return { definition: customDefinitionSchema.parse(def0), changed: false, changes: [],
+          clarifications: [clarification('metric')], assumptions: [], data_change_intent: false };
+      }
       def0.aggregations = [{ column: code, fn: option === 'sum' ? 'sum' : 'avg' }];
       changes0.push(`aggregation:${option}:${code}`);
     }

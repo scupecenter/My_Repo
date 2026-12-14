@@ -6178,8 +6178,6 @@
     "p_sla_escalation": "تصعيد اتفاقية مستوى الخدمة: {{x}}",
     "p_reminder": "تذكير: {{x}}",
     "p_photos_below_min": "صور أقل من الحد الأدنى في {{x}}",
-    "t_a_report_source_turned_critical": "أصبح مصدر تقرير حرجًا",
-    "t_a_report_certification_is_expiring_soon": "شهادة اعتماد تقرير توشك على الانتهاء",
     "t_wbs_node_assigned": "أُسندت إليك عقدة في هيكل العمل",
     "t_wbs_responsibility_assigned": "أُسندت إليك مسؤولية في هيكل العمل",
     "t_control_account_assigned": "أُسند إليك حساب تحكم",
