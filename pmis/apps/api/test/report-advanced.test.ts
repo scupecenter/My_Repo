@@ -129,8 +129,8 @@ describe('report advanced API (11710)', () => {
     // Calculated fields stay off until an admin enables them.
     const calc = [{ code: 'calc_x', label_en: 'X', label_ar: 'س', op: 'add', left: { kind: 'const', value: 1 }, right: { kind: 'const', value: 2 } }];
     expect((await api.call('post', '/reports/ready/procurement_status/run', { calculated_fields: calc })).status).toBe(422);
-    const { version, can_edit: _can, updated_at: _at, ...cfg } = s.body;
-    void _can; void _at;
+    const { version: _version, can_edit: _can, updated_at: _at, ...cfg } = s.body;
+    void _version; void _can; void _at;
     const put = await api.call('put', '/reports/advanced/settings', { ...cfg, calculated_enabled: true, packs_enabled: true, reason: 'enable advanced reports' });
     expect(put.status).toBe(200);
     expect(put.body.calculated_enabled).toBe(true);

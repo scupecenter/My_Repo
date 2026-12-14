@@ -497,5 +497,5 @@ export function diffCsv(diff: RunDiff): string {
   for (const [code, delta] of Object.entries(diff.totals_delta.sums)) {
     lines.push(['totals_delta', '', code, '', delta].map(cell).join(','));
   }
-  return `﻿${lines.join('\n')}\n`;
+  return `\uFEFF${lines.join('\n')}\n`;
 }
