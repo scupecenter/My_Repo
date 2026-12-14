@@ -936,6 +936,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/doc-reading'],
   ['post', '/ai/summarize'],
   ['get', '/ai/records/:kind/:id'], // 0.15.9586: the AI record reader (ai right + ai_read scope 9592, caller RLS)
+  ['post', '/ai/records/list'], ['post', '/ai/records/open'], ['post', '/ai/records/aggregate'], // 0.15.9587: the multi-record path over the reader (ai right + ai_read scope 9592, capped per call)
+  ['get', '/settings/ai/platform'], ['put', '/settings/ai/platform'], ['post', '/settings/ai/platform/simulate'], // 0.15.9587: AI platform settings (ai.reader.platform, admin door)
   ['get', '/settings/login-page/public'],
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
@@ -959,6 +961,17 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/data-quality'],
   ['put', '/settings/data-quality'],
   ['get', '/reports/data-quality'],
+  // Migrations 10521/10522 (C5-8/C5-9): data quality trends, alerts, snapshots and anomalies (apps/api: data-quality/data-quality.controller).
+  ['get', '/settings/data-quality/trends'],
+  ['put', '/settings/data-quality/trends'],
+  ['get', '/settings/data-quality/anomaly'],
+  ['put', '/settings/data-quality/anomaly'],
+  ['get', '/reports/data-quality/trend'],
+  ['get', '/reports/data-quality/trend.csv'],
+  ['get', '/reports/data-quality/alerts'],
+  ['post', '/reports/data-quality/snapshots/prune'],
+  ['get', '/reports/data-quality/anomalies'],
+  ['post', '/reports/data-quality/anomalies/:id/acknowledge'],
   ['get', '/media/settings'],
   ['put', '/media/settings'],
   ['get', '/media/items'],

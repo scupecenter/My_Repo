@@ -3301,170 +3301,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pmo/stage-gates/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stage gates settings — PMO type, maturity target, gates, ladder (0.15.9795)
-         * @description Every signed-in user with the dashboard view may read it. `type` is the live PMO type setting (read-only here; the editor is PMO-13). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
-         */
-        get: operations["getStageGateSettings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/settings/maturity": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set the maturity target level (reason, step-up, If-Match, audited) (0.15.9795)
-         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Audited `pmo_maturity_update`.
-         */
-        put: operations["setStageGateMaturity"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/definitions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save a stage gate definition (0.15.9795)
-         * @description A System Admin, or a delegate of `settings` edit. The gate key is stable; a gate with a quorum policy must name a policy of area `pmo_stage_gate`. Spec `docs/spec/pmo-stage-gates.md`.
-         */
-        post: operations["saveStageGateDefinition"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/state": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The gate state of a project or a site (0.15.9795)
-         * @description Dashboard view. Status is `in_flight`, `held`, `killed` or `complete`; the current gate is the first gate without a `go`. Linked goals carry their health.
-         */
-        get: operations["getStageGateState"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/decisions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the gate decisions of a project or a site (0.15.9795)
-         * @description Dashboard view. Append-only log, oldest first.
-         */
-        get: operations["listStageGateDecisions"];
-        put?: never;
-        /**
-         * Record a documented gate decision (0.15.9795)
-         * @description Any signed-in user may attempt it; the SQL door refuses callers without the decision right for the live PMO type (403 `action_forbidden`). A `go` needs the previous gate passed and the exit evidence; a gate with an attached quorum policy needs the quorum `approved` for a `go` and `rejected` for a `kill`. Decisions are append-only.
-         */
-        post: operations["saveStageGateDecision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/decision-rights": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Who may decide a gate under the live PMO type (0.15.9795)
-         * @description Dashboard view. The rule in words, the quorum policy and its eligible voters when one is attached, and whether the caller may decide.
-         */
-        get: operations["getStageGateDecisionRights"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/maturity": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The maturity of a project or a site against the target (0.15.9795)
-         * @description Dashboard view. The current level is the latest assessment; the target is the `pmo.maturity` setting.
-         */
-        get: operations["getStageGateMaturity"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/stage-gates/maturity/assessments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Assess the maturity of a project or a site (0.15.9795)
-         * @description A System Admin, or a delegate of `settings` edit. Level 1 to 5 with a note (3+ characters). Audited `pmo_maturity_assess`.
-         */
-        post: operations["assessStageGateMaturity"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/messages/external/invites/{invite_id}/revoke": {
         parameters: {
             query?: never;
@@ -3981,6 +3817,170 @@ export interface paths {
          */
         put: operations["setConnectDraftsSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stage gates settings — PMO type, maturity target, gates, ladder (0.15.9795)
+         * @description Every signed-in user with the dashboard view may read it. `type` is the live PMO type setting (read-only here; the editor is PMO-13). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getStageGateSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/settings/maturity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the maturity target level (reason, step-up, If-Match, audited) (0.15.9795)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Audited `pmo_maturity_update`.
+         */
+        put: operations["setStageGateMaturity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a stage gate definition (0.15.9795)
+         * @description A System Admin, or a delegate of `settings` edit. The gate key is stable; a gate with a quorum policy must name a policy of area `pmo_stage_gate`. Spec `docs/spec/pmo-stage-gates.md`.
+         */
+        post: operations["saveStageGateDefinition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The gate state of a project or a site (0.15.9795)
+         * @description Dashboard view. Status is `in_flight`, `held`, `killed` or `complete`; the current gate is the first gate without a `go`. Linked goals carry their health.
+         */
+        get: operations["getStageGateState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the gate decisions of a project or a site (0.15.9795)
+         * @description Dashboard view. Append-only log, oldest first.
+         */
+        get: operations["listStageGateDecisions"];
+        put?: never;
+        /**
+         * Record a documented gate decision (0.15.9795)
+         * @description Any signed-in user may attempt it; the SQL door refuses callers without the decision right for the live PMO type (403 `action_forbidden`). A `go` needs the previous gate passed and the exit evidence; a gate with an attached quorum policy needs the quorum `approved` for a `go` and `rejected` for a `kill`. Decisions are append-only.
+         */
+        post: operations["saveStageGateDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/decision-rights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who may decide a gate under the live PMO type (0.15.9795)
+         * @description Dashboard view. The rule in words, the quorum policy and its eligible voters when one is attached, and whether the caller may decide.
+         */
+        get: operations["getStageGateDecisionRights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/maturity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The maturity of a project or a site against the target (0.15.9795)
+         * @description Dashboard view. The current level is the latest assessment; the target is the `pmo.maturity` setting.
+         */
+        get: operations["getStageGateMaturity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/stage-gates/maturity/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assess the maturity of a project or a site (0.15.9795)
+         * @description A System Admin, or a delegate of `settings` edit. Level 1 to 5 with a note (3+ characters). Audited `pmo_maturity_assess`.
+         */
+        post: operations["assessStageGateMaturity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10343,30 +10343,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/ask-features": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The Ask settings and their state
-         * @description 0.15.3210 (migration 3210): the setting `ask.features` (`enabled` default off, `tier`, `audit_all`, `confirm_query`, `model_endpoint`) with `updated_at`, `updated_by`, `version` and `can_edit` (a System Admin or an all-regions delegate of admin.settings).
-         */
-        get: operations["getAskFeaturesState"];
-        /**
-         * Change the Ask settings
-         * @description 0.15.3210 (migration 3210): System Admin or an all-regions delegate of admin.settings, a reason and If-Match. The PUT merges the sent keys. Audited (`ask_features_update`). `tier` and `model_endpoint` are inert until stage B.
-         */
-        put: operations["putAskFeatures"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/partial-credit": {
         parameters: {
             query?: never;
@@ -12222,6 +12198,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/ask-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Ask settings and their state
+         * @description 0.15.3210 (migration 3210): the setting `ask.features` (`enabled` default off, `tier`, `audit_all`, `confirm_query`, `model_endpoint`) with `updated_at`, `updated_by`, `version` and `can_edit` (a System Admin or an all-regions delegate of admin.settings).
+         */
+        get: operations["getAskFeaturesState"];
+        /**
+         * Change the Ask settings
+         * @description 0.15.3210 (migration 3210): System Admin or an all-regions delegate of admin.settings, a reason and If-Match. The PUT merges the sent keys. Audited (`ask_features_update`). `tier` and `model_endpoint` are inert until stage B.
+         */
+        put: operations["putAskFeatures"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/notification-policy": {
         parameters: {
             query?: never;
@@ -13406,6 +13406,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/records/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List records of one kind for the AI features (0.15.9587, citations spec)
+         * @description The multi-record read path over the same reader as GET /ai/records/{kind}/{id}: rows are listed as the caller (row security is the gate, no definer bypass), so the total and the items only ever cover records the caller may see. The page is at most the record cap kept in Settings (ai.reader.max_records); the answer carries the cap in force. Paginate with the returned next_cursor (an offset) until it is null. Needs the ai view right, the per-kind ai_read scope (9592) and a mode that is not off.
+         */
+        post: operations["aiRecordsList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open several records at once for the AI features (0.15.9587, citations spec)
+         * @description Reads up to the record cap (ai.reader.max_records) of records in one call through the same reader as GET /ai/records/{kind}/{id}: every read runs as the caller with masked fields omitted. A hidden or missing id is silently omitted from the answer, so the caller can never tell it apart from one that does not exist. More ids than the cap is 422 naming the cap. Needs the ai view right, the per-kind ai_read scope (9592) and a mode that is not off.
+         */
+        post: operations["aiRecordsOpen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/aggregate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count records of one kind for the AI features (0.15.9587, citations spec)
+         * @description The aggregate over the same reader: counts the records of one kind the caller may see, optionally narrowed by a text filter. The count runs as the caller (row security is the gate, no definer bypass). Needs the ai view right, the per-kind ai_read scope (9592) and a mode that is not off.
+         */
+        post: operations["aiRecordsAggregate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/platform": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI platform settings and status (0.15.9587, off by default)
+         * @description The one AI platform settings object (ai.reader.platform): hierarchy, multi-level emergency stop, classification/no-training/residency, citations and query plan, orchestrator/tool registry/semantic layer, evaluation drift/incidents and SEC controls, with the tool/metric catalogue and OWASP LLM control map. System Admin door.
+         */
+        get: operations["getAiPlatform"];
+        /**
+         * Save AI platform settings (0.15.9587, audited)
+         * @description Saves ai.reader.platform through admin_set_ai_platform (System Admin, reason, If-Match version, audit ai_platform_update). Every switch is off by default; invalid settings are 422 and nothing is saved.
+         */
+        put: operations["setAiPlatform"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/platform/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate the AI platform gate, plan, drift and incident response (0.15.9587)
+         * @description Dry-run only (System Admin): the platform gate decision, orchestrator plan validation, semantic-metric check, evaluation drift report and incident response for the given inputs. No model call and no data change.
+         */
+        post: operations["simulateAiPlatform"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/identity": {
         parameters: {
             query?: never;
@@ -13631,6 +13735,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/data-quality/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Data quality trends settings (C5-8)
+         * @description Every signed-in user may read them (the report screen uses them). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getDataQualityTrendsSettings"];
+        /**
+         * Set the Data quality trends settings (reason, step-up, If-Match, audited) (C5-8)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_trends_update` with before and after.
+         */
+        put: operations["setDataQualityTrendsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/data-quality/anomaly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Data quality anomaly settings (C5-9)
+         * @description Every signed-in user may read them (the report screen uses them). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getDataQualityAnomalySettings"];
+        /**
+         * Set the Data quality anomaly settings (reason, step-up, If-Match, audited) (C5-9)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the closed lists are 422. One audit row `data_quality_anomaly_update` with before and after.
+         */
+        put: operations["setDataQualityAnomalySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/data-quality": {
         parameters: {
             query?: never;
@@ -13640,11 +13792,131 @@ export interface paths {
         };
         /**
          * The read-only Data quality report (0.15.538)
-         * @description Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist.
+         * @description Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist. Since 0.15.10210 the report also has `register_required_empty` (required register fields missing), `intake_waiting` (names waiting in the review queue, with the age of the oldest) and `pmo_data_freshness` (stale approved baselines and stale EVM data).
          */
         get: operations["getDataQualityReport"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The daily trend series of one data quality check (C5-8)
+         * @description Needs the `sites` view. Returns the daily snapshots of one check (oldest first) with the day-over-day delta of the last two days. At most 400 days.
+         */
+        get: operations["getDataQualityTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/trend.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The daily trend series of one data quality check as CSV (C5-8)
+         * @description Needs the `sites` view. The same series as `GET /reports/data-quality/trend`, as `check,date,count` rows.
+         */
+        get: operations["getDataQualityTrendCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The threshold alerts of the Data quality board (C5-8)
+         * @description A settings viewer only. The newest alerts first, with a count per severity.
+         */
+        get: operations["getDataQualityAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/snapshots/prune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roll old Data quality snapshots up weekly and delete what is past the retention (C5-8)
+         * @description A System Admin, or a delegate of `settings` edit for all regions, with a step-up. Snapshots older than 90 days keep one row per check, scope and register per ISO week (the latest day); anything older than the retention is deleted.
+         */
+        post: operations["pruneDataQualitySnapshots"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The anomaly list of the Data quality board (C5-9)
+         * @description A settings viewer only. The newest anomalies first, with a count per status.
+         */
+        get: operations["getDataQualityAnomalies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-quality/anomalies/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge one open anomaly (C5-9)
+         * @description A System Admin, or a delegate of `settings` edit for all regions, with a step-up. Idempotent and audited (`data_quality_anomaly_acknowledged`).
+         */
+        post: operations["acknowledgeDataQualityAnomaly"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13797,214 +14069,6 @@ export interface paths {
          *     `invalid_transition`. Audited `ui_asset_update`.
          */
         patch: operations["setUiLogoEnabled"];
-        trace?: never;
-    };
-    "/settings/dashboard/portfolio-exceptions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The exception-first portfolio dashboard settings (0.15.11614)
-         * @description 0.15.11614. The setting `dashboard.portfolio_exceptions`: enabled (default false), SPI and lag thresholds, decision window, max items, ordering, region/unassigned inclusion, freshness warning and performance budget. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
-         */
-        get: operations["getPortfolioExceptions"];
-        /**
-         * Save the exception-first portfolio dashboard settings (reason, If-Match, audited)
-         * @description 0.15.11614. System Admin, or a delegation of `admin.settings` edit for all regions. The full document plus `reason`; ranges as on the GET. One audit row `portfolio_exceptions_update` with before and after.
-         */
-        put: operations["setPortfolioExceptions"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/dashboard/portfolio-insight": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The portfolio insight settings (0.15.10947)
-         * @description 0.15.10947. The setting `portfolio.insight`: enabled (default false, preserved exactly), benchmark minimum sample, capability target maturity, coverage default radius, engagement overdue days, contractor-360 minimum sample and notify-admins. `version` is the ETag. Reads need `dashboard.view`.
-         */
-        get: operations["getPortfolioInsightSettings"];
-        /**
-         * Save the portfolio insight settings (reason, If-Match, audited)
-         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. The settings keys plus `reason`; unknown keys are refused. One audit row `portfolio_insight_settings_update` with before and after.
-         */
-        put: operations["setPortfolioInsightSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The portfolio insight records in one document (0.15.10947)
-         * @description 0.15.10947. Stakeholder engagements, benchmark metrics, telecom capabilities, site coverage profiles and lesson project links, with the settings. The records carry no region and the aggregations span every region, so data reads need `dashboard.view` in all regions plus the pmo dashboard tab; a region-scoped caller is 403. While `portfolio.insight` is off (the default) the answer is 404 `not_found` from the database gate.
-         */
-        get: operations["getPortfolioInsight"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/stakeholder-engagement": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stakeholder engagement picture (0.15.10947)
-         * @description 0.15.10947. Overdue next actions, sentiment counts and influence/interest quadrants. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getStakeholderEngagement"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/benchmark": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Internal benchmarking for one metric and period (0.15.10947)
-         * @description 0.15.10947. Own scopes only, ranked above the configured minimum sample with median, best and gaps. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when metric or period is missing.
-         */
-        get: operations["getPortfolioBenchmark"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/capability-map": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Telecom capability map by domain (0.15.10947)
-         * @description 0.15.10947. Average maturity against target and below-target counts per domain. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getCapabilityMap"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/contractor-360": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Contractor 360 aggregation (0.15.10947)
-         * @description 0.15.10947. Computed on read from the existing sources only, with the 0-100 score or null below the minimum sample. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getContractor360"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/coverage-layer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Coverage layer for the existing site map (0.15.10947)
-         * @description 0.15.10947. One row per coverage profile joined to the site coordinates the existing map draws. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getCoverageLayer"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/lessons": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Lessons linked to a new project (0.15.10947)
-         * @description 0.15.10947. Approved Lessons Learned with the link state for the project, optionally filtered by category. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when project is missing.
-         */
-        get: operations["getLessonsForNewProject"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/{kind}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save one portfolio insight record (reason, audited)
-         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. `kind` is one of stakeholder_engagement, benchmark_metric, telecom_capability, site_coverage_profile, lesson_project_link. The record plus `reason`; a code and an English title are required and the Arabic title is stored beside it. Each kind also requires its own fields (benchmark_metric: metric_code, scope_ref, period, value; telecom_capability: domain; site_coverage_profile: site_ref; lesson_project_link: lesson_ref, project_ref) and a status of that kind; a missing or invalid field is 422 `validation_failed` with field-level errors. Audited `portfolio_insight_<kind>_save`; admins are notified through the central notification engine when `notify_admins` is on. While off the answer is 404 `not_found`.
-         */
-        post: operations["savePortfolioInsight"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/settings/identity/logo/display": {
@@ -16920,214 +16984,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/dashboard/portfolio-exceptions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The exception-first portfolio dashboard settings (0.15.11614)
-         * @description 0.15.11614. The setting `dashboard.portfolio_exceptions`: enabled (default false), SPI and lag thresholds, decision window, max items, ordering, region/unassigned inclusion, freshness warning and performance budget. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
-         */
-        get: operations["getPortfolioExceptions"];
-        /**
-         * Save the exception-first portfolio dashboard settings (reason, If-Match, audited)
-         * @description 0.15.11614. System Admin, or a delegation of `admin.settings` edit for all regions. The full document plus `reason`; ranges as on the GET. One audit row `portfolio_exceptions_update` with before and after.
-         */
-        put: operations["setPortfolioExceptions"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/dashboard/portfolio-insight": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The portfolio insight settings (0.15.10947)
-         * @description 0.15.10947. The setting `portfolio.insight`: enabled (default false, preserved exactly), benchmark minimum sample, capability target maturity, coverage default radius, engagement overdue days, contractor-360 minimum sample and notify-admins. `version` is the ETag. Reads need `dashboard.view`.
-         */
-        get: operations["getPortfolioInsightSettings"];
-        /**
-         * Save the portfolio insight settings (reason, If-Match, audited)
-         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. The settings keys plus `reason`; unknown keys are refused. One audit row `portfolio_insight_settings_update` with before and after.
-         */
-        put: operations["setPortfolioInsightSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The portfolio insight records in one document (0.15.10947)
-         * @description 0.15.10947. Stakeholder engagements, benchmark metrics, telecom capabilities, site coverage profiles and lesson project links, with the settings. The records carry no region and the aggregations span every region, so data reads need `dashboard.view` in all regions plus the pmo dashboard tab; a region-scoped caller is 403. While `portfolio.insight` is off (the default) the answer is 404 `not_found` from the database gate.
-         */
-        get: operations["getPortfolioInsight"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/stakeholder-engagement": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stakeholder engagement picture (0.15.10947)
-         * @description 0.15.10947. Overdue next actions, sentiment counts and influence/interest quadrants. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getStakeholderEngagement"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/benchmark": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Internal benchmarking for one metric and period (0.15.10947)
-         * @description 0.15.10947. Own scopes only, ranked above the configured minimum sample with median, best and gaps. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when metric or period is missing.
-         */
-        get: operations["getPortfolioBenchmark"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/capability-map": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Telecom capability map by domain (0.15.10947)
-         * @description 0.15.10947. Average maturity against target and below-target counts per domain. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getCapabilityMap"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/contractor-360": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Contractor 360 aggregation (0.15.10947)
-         * @description 0.15.10947. Computed on read from the existing sources only, with the 0-100 score or null below the minimum sample. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getContractor360"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/coverage-layer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Coverage layer for the existing site map (0.15.10947)
-         * @description 0.15.10947. One row per coverage profile joined to the site coordinates the existing map draws. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getCoverageLayer"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/lessons": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Lessons linked to a new project (0.15.10947)
-         * @description 0.15.10947. Approved Lessons Learned with the link state for the project, optionally filtered by category. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when project is missing.
-         */
-        get: operations["getLessonsForNewProject"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/{kind}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save one portfolio insight record (reason, audited)
-         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. `kind` is one of stakeholder_engagement, benchmark_metric, telecom_capability, site_coverage_profile, lesson_project_link. The record plus `reason`; a code and an English title are required and the Arabic title is stored beside it. Each kind also requires its own fields (benchmark_metric: metric_code, scope_ref, period, value; telecom_capability: domain; site_coverage_profile: site_ref; lesson_project_link: lesson_ref, project_ref) and a status of that kind; a missing or invalid field is 422 `validation_failed` with field-level errors. Audited `portfolio_insight_<kind>_save`; admins are notified through the central notification engine when `notify_admins` is on. While off the answer is 404 `not_found`.
-         */
-        post: operations["savePortfolioInsight"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/dashboard/custom-widgets": {
         parameters: {
             query?: never;
@@ -17382,6 +17238,330 @@ export interface paths {
         /** Save the PMO path settings (0.15.9677). */
         put: operations["savePmoPathSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The numbered PLC template reference (PLC-001..PLC-008, carrier
+         * @description Read-only catalogue of the default six-stage telecom template, separated concepts, distinct go-live and technical-acceptance milestones, template states and sections. Writes nothing.
+         */
+        get: operations["getPlcTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc/template/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the PLC template before selection (PLC-009, carrier
+         * @description Compute-only list/timeline/tree preview. Copy/import/export is checksum-verified and never publishes or activates automatically; a published template edit builds the next version. Writes nothing.
+         */
+        post: operations["previewPlcTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc/project-copy/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the PLC project copy, diff and submit freeze (PLC-010..PLC-016, carrier
+         * @description Compute-only. The copy is pinned to template source, version and fingerprint, customised inside locked floors, diffed with a reason per material customisation, and frozen at submit. Writes nothing.
+         */
+        post: operations["previewPlcProjectCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc/automation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The numbered PLC trigger/automation reference (PLC-079..PLC-105, carrier
+         * @description Read-only catalogue of the one confirmed transition event, refused kinds, generated kinds and guards (one root event, approval never activates, AI proposal-only, no impactful external write). Writes nothing.
+         */
+        get: operations["getPlcAutomation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc/automation/event/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the one confirmed PLC transition event (PLC-079/080/082/083/086/101, carrier
+         * @description Compute-only. Builds the full event envelope with deterministic occurrence key, decides duplicate vs apply-once, dry-run simulates matching flows with one notification per explicit recipient, and optionally builds a compensation record. Gate approval, activation, commitment and safety kinds are refused. Writes nothing.
+         */
+        post: operations["previewPlcAutomationEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc/automation/trigger/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan a PLC trigger (PLC-081/084/085/087..PLC-091, carrier
+         * @description Compute-only trigger plans - rule graph and coalescing, draft, submit/decision, milestone/task, tolerance hysteresis, version revocation, sync and AI guard. Approval never activates; AI never executes externally or approves automatically. Writes nothing.
+         */
+        post: operations["planPlcAutomationTrigger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc/automation/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan PLC full automation (PLC-092..PLC-100, PLC-102..PLC-105, carrier
+         * @description Compute-only automation plans - draft creation, fill proposal, generation, approval routing, gate readiness, follow-up, anomaly, reschedule, external sync, rule activation, high-risk approval request, limits and emergency stop. Drafts and proposals only; never a baseline change or silent decision. Writes nothing.
+         */
+        post: operations["planPlcAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc/relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The numbered PLC relations reference (PLC-074..PLC-078, carrier
+         * @description Read-only catalogue of typed relation owners and guards (definition is not result, search hides before display and count, one notification per recipient/root/channel/template, audit append-only, AI proposal-only, no external write, acyclic Sequence, legal hold, critical NCR blocks gate). Writes nothing.
+         */
+        get: operations["getPlcRelations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc/relations/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan a PLC relation decision (PLC-074..PLC-078, carrier
+         * @description Compute-only relation plans - report access, search visibility, notification key, audit entry, typed relation link, AI context, mobile sync, external staging, Sequence graph, workflow version, document link, contract allocation, finance entry, resource assignment, risk-to-issue, QC gate, map snapshot and version guard. Plan subjects are never authority; the caller right is read live. Writes nothing.
+         */
+        post: operations["planPlcRelations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc32/surface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PLC relations, triggers and full automation persisted surface (PLC-074..PLC-105, carrier
+         * @description Stored hierarchical settings, scoped records, typed operations and locked guards. Scope and permissions are server-derived; a request body never widens scope.
+         */
+        get: operations["getPlc32Surface"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc32/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolved and effective plc32 settings (PLC-074..PLC-105). */
+        get: operations["getPlc32Settings"];
+        /** Save a plc32 settings layer with a reason (audited). */
+        put: operations["savePlc32Settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc32/settings/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Roll back a plc32 settings layer to a stored version (audited). */
+        post: operations["rollbackPlc32Settings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc32/settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export plc32 settings. */
+        get: operations["exportPlc32Settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc32/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List scoped plc32 records for one item. */
+        get: operations["listPlc32Records"];
+        put?: never;
+        /** Create or update a scoped plc32 record (idempotent by key). */
+        post: operations["createPlc32Record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc32/records/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transition a scoped plc32 record with a reason (audited). */
+        post: operations["transitionPlc32Record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc32/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the plc32 background trigger tick (outbox dispatch and escalation). */
+        post: operations["tickPlc32"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc32/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run one typed plc32 operation (PLC-074..PLC-105) and persist its scoped record.
+         * @description Approval never activates, expiry is never approval, AI proposes only and applies to an internal draft with two keys, a critical NCR blocks the gate, one notification per recipient/root/channel/template, and an emergency stop is fully audited with compensation.
+         */
+        post: operations["runPlc32"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18878,81 +19058,6 @@ export interface paths {
         get: operations["getMultiProjectSettings"];
         /** Save the full Multi Project settings (admin.settings, reason, If-Match, audited) */
         put: operations["setMultiProjectSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/project-portfolios": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Every portfolio with the codes of its projects (P-03, 0.15.9343)
-         * @description 0.15.9343. Every portfolio (`id`, `code`, `name_en`, `name_ar`, `is_active`) with the codes of its projects, ordered by
-         *     `code`. Reads need `portfolio.view` (403 `module_forbidden` otherwise). 404 `not_found` while the setting
-         *     `dashboard.portfolio` is off (default). Read only; nothing is stored.
-         */
-        get: operations["listProjectPortfolios"];
-        put?: never;
-        /**
-         * Make a portfolio (P-03, 0.15.9343)
-         * @description 0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
-         *     `validation_failed`): `required` (`code`, `name_en`), `invalid` (`code` is 2 to 32 characters, letters, digits, spaces, `-` and `_`),
-         *     `conflict` (a portfolio with this code already exists). One audit row `portfolio_create` with the reason.
-         */
-        post: operations["createProjectPortfolio"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/project-portfolios/assign": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Put a project in a portfolio, or take it out (P-03, 0.15.9343)
-         * @description 0.15.9343. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). `portfolio_code`
-         *     null takes the project out of its portfolio. Field errors (422 `validation_failed`): `not_found` (no project with this id, no portfolio
-         *     with this code). One audit row `portfolio_assign` with before and after values and the reason.
-         */
-        post: operations["assignProjectPortfolio"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/project-portfolios/rollup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Progress of every portfolio, its projects and standout projects (P-03, 0.15.9343)
-         * @description 0.15.9343. The portfolio rollup: one entry per portfolio, each with its site count, weighted `progress_pct`, `planned_pct`, `spi`, its
-         *     projects (the rows of `GET /portfolio/rollup`, reused verbatim) and its `best_project` and `worst_project` by progress, plus `unassigned`
-         *     for the projects in no portfolio (and the sites not yet assigned to a project). The figures are the weighted math of the dashboard's
-         *     region rows over the same in-scope, not cancelled sites of the caller's `portfolio` view regions (403 `module_forbidden` without it).
-         *     `rag` (`green`, `amber`, `red`) comes from the unified RAG engine ENG-19, context `progress_spi`, and is null until an admin turns that
-         *     context on in Settings > RAG thresholds. 404 `not_found` while the setting `dashboard.portfolio` is off (default). Read only; nothing is stored.
-         */
-        get: operations["getProjectPortfoliosRollup"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -27153,214 +27258,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/dashboard/portfolio-exceptions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The exception-first portfolio dashboard settings (0.15.11614)
-         * @description 0.15.11614. The setting `dashboard.portfolio_exceptions`: enabled (default false), SPI and lag thresholds, decision window, max items, ordering, region/unassigned inclusion, freshness warning and performance budget. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
-         */
-        get: operations["getPortfolioExceptions"];
-        /**
-         * Save the exception-first portfolio dashboard settings (reason, If-Match, audited)
-         * @description 0.15.11614. System Admin, or a delegation of `admin.settings` edit for all regions. The full document plus `reason`; ranges as on the GET. One audit row `portfolio_exceptions_update` with before and after.
-         */
-        put: operations["setPortfolioExceptions"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/dashboard/portfolio-insight": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The portfolio insight settings (0.15.10947)
-         * @description 0.15.10947. The setting `portfolio.insight`: enabled (default false, preserved exactly), benchmark minimum sample, capability target maturity, coverage default radius, engagement overdue days, contractor-360 minimum sample and notify-admins. `version` is the ETag. Reads need `dashboard.view`.
-         */
-        get: operations["getPortfolioInsightSettings"];
-        /**
-         * Save the portfolio insight settings (reason, If-Match, audited)
-         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. The settings keys plus `reason`; unknown keys are refused. One audit row `portfolio_insight_settings_update` with before and after.
-         */
-        put: operations["setPortfolioInsightSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The portfolio insight records in one document (0.15.10947)
-         * @description 0.15.10947. Stakeholder engagements, benchmark metrics, telecom capabilities, site coverage profiles and lesson project links, with the settings. The records carry no region and the aggregations span every region, so data reads need `dashboard.view` in all regions plus the pmo dashboard tab; a region-scoped caller is 403. While `portfolio.insight` is off (the default) the answer is 404 `not_found` from the database gate.
-         */
-        get: operations["getPortfolioInsight"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/stakeholder-engagement": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stakeholder engagement picture (0.15.10947)
-         * @description 0.15.10947. Overdue next actions, sentiment counts and influence/interest quadrants. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getStakeholderEngagement"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/benchmark": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Internal benchmarking for one metric and period (0.15.10947)
-         * @description 0.15.10947. Own scopes only, ranked above the configured minimum sample with median, best and gaps. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when metric or period is missing.
-         */
-        get: operations["getPortfolioBenchmark"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/capability-map": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Telecom capability map by domain (0.15.10947)
-         * @description 0.15.10947. Average maturity against target and below-target counts per domain. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getCapabilityMap"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/contractor-360": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Contractor 360 aggregation (0.15.10947)
-         * @description 0.15.10947. Computed on read from the existing sources only, with the 0-100 score or null below the minimum sample. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getContractor360"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/coverage-layer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Coverage layer for the existing site map (0.15.10947)
-         * @description 0.15.10947. One row per coverage profile joined to the site coordinates the existing map draws. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off.
-         */
-        get: operations["getCoverageLayer"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/lessons": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Lessons linked to a new project (0.15.10947)
-         * @description 0.15.10947. Approved Lessons Learned with the link state for the project, optionally filtered by category. Reads need `dashboard.view` in all regions plus the pmo tab; 404 `not_found` while off; 422 when project is missing.
-         */
-        get: operations["getLessonsForNewProject"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portfolio/insight/{kind}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save one portfolio insight record (reason, audited)
-         * @description 0.15.10947. System Admin, or a delegation of `admin.settings` edit for all regions. `kind` is one of stakeholder_engagement, benchmark_metric, telecom_capability, site_coverage_profile, lesson_project_link. The record plus `reason`; a code and an English title are required and the Arabic title is stored beside it. Each kind also requires its own fields (benchmark_metric: metric_code, scope_ref, period, value; telecom_capability: domain; site_coverage_profile: site_ref; lesson_project_link: lesson_ref, project_ref) and a status of that kind; a missing or invalid field is 422 `validation_failed` with field-level errors. Audited `portfolio_insight_<kind>_save`; admins are notified through the central notification engine when `notify_admins` is on. While off the answer is 404 `not_found`.
-         */
-        post: operations["savePortfolioInsight"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/pmo-demand": {
         parameters: {
             query?: never;
@@ -27703,7 +27600,7 @@ export interface paths {
         get: operations["getPmoReportSchedules"];
         /**
          * Save a report schedule (0.15.9649)
-         * @description 0.15.9649. Saves one of the caller's own schedules (at most 20 per owner). A schedule names one report, at most 20 metrics, at most one region, an optional from/to window, and at most 20 recipients restricted to report readers.
+         * @description 0.15.9649. Saves one of the caller's own schedules (at most 20 per owner; the dashboard view right and the enabled + scheduled_enabled switches are required). A schedule names one report, at most 20 active metrics, at most one region inside the caller's regions, an optional from/to window, and at most 20 recipients restricted to report readers.
          */
         put: operations["putPmoReportSchedule"];
         post?: never;
@@ -27744,7 +27641,7 @@ export interface paths {
         put?: never;
         /**
          * Run a report schedule now (0.15.9649)
-         * @description 0.15.9649. Runs one of the caller's own schedules now, as the owner, and records the run. A replay of the same due instant returns the run that is already there.
+         * @description 0.15.9649. Runs one of the caller's own schedules now, as the owner, and records the run (the dashboard view right and the enabled + scheduled_enabled switches are required). A replay of the same due instant returns the run that is already there.
          */
         post: operations["runPmoReportSchedule"];
         delete?: never;
@@ -27787,6 +27684,619 @@ export interface paths {
         get: operations["getPmoReportRun"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/pmo-governance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PMO governance settings (11720) */
+        get: operations["getPmoGovernanceSettings"];
+        /** Save PMO governance settings */
+        put: operations["setPmoGovernanceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/governance/business-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Business cases with ROI/NPV/IRR appraisal */
+        get: operations["listPmoBusinessCases"];
+        put?: never;
+        /** Save a business case */
+        post: operations["savePmoBusinessCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/governance/appraise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Appraise cashflows */
+        post: operations["appraisePmoCashflows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/governance/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Readiness gate assessments */
+        get: operations["listPmoReadiness"];
+        put?: never;
+        /** Save a readiness assessment */
+        post: operations["savePmoReadiness"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/governance/gate-assurance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gate assurance register and coverage */
+        get: operations["listPmoGateAssurance"];
+        put?: never;
+        /** Save gate assurance */
+        post: operations["savePmoGateAssurance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/governance/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Decision register, analytics and evidence pack */
+        get: operations["listPmoDecisions"];
+        put?: never;
+        /** Save a decision */
+        post: operations["savePmoDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/governance/workforce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workforce gaps and scenarios */
+        get: operations["getPmoWorkforce"];
+        put?: never;
+        /** Save workforce plan rows */
+        post: operations["savePmoWorkforce"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/governance/goals-alignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Goals alignment with investment, funding and benefits */
+        get: operations["getPmoGoalsAlignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/governance/reprioritization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reprioritization proposals */
+        get: operations["listPmoReprioritization"];
+        put?: never;
+        /** Propose reprioritization */
+        post: operations["proposePmoReprioritization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/governance/reprioritization/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Human decision on a reprioritization proposal */
+        post: operations["decidePmoReprioritization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contract lifecycle summary by state (0.15.9636)
+         * @description 0.15.9636 (migration 9636). Counts by lifecycle state, live contract value totals per currency, expiring/expired/renewal-due counts and the read-only PMO type, region-scoped to the caller. Needs the contract_lifecycle view grant; while the ui.features contract_lifecycle section is off, answers 403 `module_forbidden`.
+         */
+        get: operations["getContractLifecycleSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/expiry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contract expiry and renewal alerts (0.15.9636)
+         * @description 0.15.9636. Live contracts with days to expiry/renewal classified expired/critical/warning/ok against the contract_lifecycle settings windows. Region-scoped; view grant; 403 `module_forbidden` while off.
+         */
+        get: operations["getContractLifecycleExpiry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List contracts (0.15.9636)
+         * @description 0.15.9636. Region-scoped contract list with contractor/site names resolved and days to expiry/renewal. View grant; 403 `module_forbidden` while off.
+         */
+        get: operations["listContracts"];
+        put?: never;
+        /**
+         * Create a contract in draft (0.15.9636)
+         * @description 0.15.9636. Creates a draft contract; the contractor is a contractors-register record, the site must be in the caller's regions (403 otherwise). Needs the contract_lifecycle create grant. Answers the contract detail with an ETag of its version.
+         */
+        post: operations["createContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One contract with amendments and history (0.15.9636)
+         * @description 0.15.9636. The contract detail: resolved contractor/site/advance links, amendments, append-only event history and days to expiry/renewal. View grant, region-scoped (404 outside the caller's regions).
+         */
+        get: operations["getContract"];
+        /**
+         * Update a contract (If-Match) (0.15.9636)
+         * @description 0.15.9636. Partial update under If-Match on the row version (412 on a stale tag). Closed and terminated contracts take no edits at all (422). Needs the edit grant; moving to a site outside the caller's regions answers 403.
+         */
+        put: operations["updateContract"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a contract through its lifecycle (0.15.9636)
+         * @description 0.15.9636. draft -> awarded -> active -> suspended/expired/renewal_pending -> closed/terminated; allowed moves are enforced in the API and by a database trigger (422 otherwise). Awarding stamps the award date when none was given. Needs the edit grant, approve for closure above one approval level.
+         */
+        post: operations["transitionContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a contract amendment (0.15.9636)
+         * @description 0.15.9636. Adds a draft amendment (scope, value, time, parties, renewal or other). Needs the edit grant. Amendment decisions record through the one approval engine (area contract_amendment) once it is merged.
+         */
+        post: operations["addContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments/{amendmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a draft amendment (0.15.9636)
+         * @description 0.15.9636. Partial update of a draft amendment; decided amendments do not change. Needs the edit grant.
+         */
+        put: operations["updateContractAmendment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments/{amendmentId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve an amendment (0.15.9636)
+         * @description 0.15.9636. Approves a draft amendment; above one approval level in the contract_lifecycle settings the approve grant is required. The decision records through the one approval engine (area contract_amendment) once merged.
+         */
+        post: operations["approveContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments/{amendmentId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject an amendment (0.15.9636)
+         * @description 0.15.9636. Rejects a draft amendment with an optional reason; needs the approve grant above one approval level.
+         */
+        post: operations["rejectContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/amendments/{amendmentId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply an approved amendment (0.15.9636)
+         * @description 0.15.9636. Applies an approved amendment once, in order: the value delta and new end date move onto the contract, never below zero and never ending before an explicit renewal date; a renewal amendment must extend the term. Needs the edit grant.
+         */
+        post: operations["applyContractAmendment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/renewal/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a contract renewal (0.15.9636)
+         * @description 0.15.9636. Moves an active contract to renewal_pending. Needs the edit grant.
+         */
+        post: operations["startContractRenewal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contract-lifecycle/{id}/renewal/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a contract renewal (0.15.9636)
+         * @description 0.15.9636. Completes the renewal with a new end date (and optional value delta), returning the contract to active; above one approval level the approve grant is required.
+         */
+        post: operations["completeContractRenewal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/construction/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The construction pack settings (0.15.9927)
+         * @description 0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `construction.pack` setting: `enabled` (false by default), the EOT notice and response days, the claim notice days, the delay-recovery trigger days, the HSE LTIFR target, the final-account days, whether a handover checklist is required before agreement, and whether admins are notified centrally. `version` is the settings etag.
+         */
+        get: operations["getConstructionPackSettings"];
+        /**
+         * Save the construction pack settings (reason, audited) (0.15.9927)
+         * @description 0.15.9927. Needs `admin.settings` edit (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `construction_pack_settings_update` with the reason.
+         */
+        put: operations["setConstructionPackSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/construction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The construction pack records (0.15.9927)
+         * @description 0.15.9927. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The settings plus delay recovery, claims, extension-of-time notices, HSE events and final accounts (with the balance due), filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin, so nothing outside scope leaks. While the pack is off it answers 404 `not_found`.
+         */
+        get: operations["getConstructionPack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/construction/deadlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Construction deadlines and LTIFR (0.15.9927)
+         * @description 0.15.9927. Counts of overdue EOT and claim notices and responses, overdue recovery and HSE actions and final accounts due, and the LTIFR against the configured target. While the pack is off it answers 404 `not_found`.
+         */
+        get: operations["getConstructionDeadlines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/construction/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save one construction record by code (0.15.9927)
+         * @description 0.15.9927. Needs `admin.settings` edit and a reason; audited, and admins are notified through the central notification engine when `notify_admins` is on. `kind` is `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account` (422 `validation_failed` otherwise, and while the pack is off 404 `not_found`). The record carries its bilingual titles and the fields of its kind; saving an existing code updates that record and moves its version. Notice and response deadlines default from the settings; a final account cannot be agreed, certified, paid or closed without a handover checklist while `require_handover_checklist` is on.
+         */
+        post: operations["saveConstructionRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-esg-asset/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site ESG / asset lifecycle settings (0.15.10948)
+         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `site.esg_asset` setting: `enabled` (false by default), the diesel and grid CO2e factors, the ESG target score, the warranty and maintenance alert days, and whether admins are notified centrally. `version` is the settings etag.
+         */
+        get: operations["getSiteEsgAssetSettings"];
+        /**
+         * Save the site ESG / asset lifecycle settings (reason, audited) (0.15.10948)
+         * @description 0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `site_esg_asset_settings_update` with the reason.
+         */
+        put: operations["setSiteEsgAssetSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-esg-asset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site ESG / asset lifecycle records (0.15.10948)
+         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The settings plus site ESG assessments and asset lifecycles, filtered in SQL to the caller regions and project memberships through each record site; a record whose site reference does not resolve into that scope is visible only to a System Admin, so nothing outside scope leaks. While the pack is off it answers 404 `not_found`.
+         */
+        get: operations["getSiteEsgAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-esg-asset/esg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The site ESG picture (0.15.10948)
+         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per site and period: CO2e from the configured factors, renewable and recycling shares, and the ESG score against the configured target, over only the sites inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
+         */
+        get: operations["getSiteEsg"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-esg-asset/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The asset warranty / maintenance picture (0.15.10948)
+         * @description 0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per asset: next maintenance from the interval, warranty days left, and the warranty-expiring / maintenance-due flags banded by the configured alert days, over only the assets inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
+         */
+        get: operations["getAssetLifecycle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site-esg-asset/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save one site ESG / asset record by code (0.15.10948)
+         * @description 0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL and a reason; audited, and admins are notified through the central notification engine when `notify_admins` is on. `kind` is `site_esg_assessment` or `asset_lifecycle` (422 `validation_failed` otherwise, and while the pack is off 404 `not_found`). The record carries its bilingual titles and the fields of its kind, including the `site_ref` that scopes it to a region and project the caller holds (403 outside that scope); saving an existing code updates that record and moves its version.
+         */
+        post: operations["saveSiteEsgAssetRecord"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28625,6 +29135,1150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/plc-foundation/surface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PLC foundation28 surface (PLC-001..PLC-028) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Surface with stored settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-foundation/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve stored hierarchical plc28 settings */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Resolved layers and effective settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Save a plc28 settings layer with reason */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Saved layer */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-foundation/settings/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Roll back a plc28 settings layer */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Rolled-back layer */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-foundation/settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export plc28 settings */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Exported settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-foundation/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List scoped plc28 records for an item */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Records */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Create a scoped plc28 record with links */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Record */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-foundation/records/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transition a plc28 record with reason */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Record */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-foundation/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the plc28 background trigger tick */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Tick result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-foundation/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run one typed plc28 operation */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operation result with persisted record id */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/surface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PLC creation22 + project initiation surface (one form from projects list or PMO) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Surface with stored settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve stored hierarchical plc22.creation settings (incl. initiation; user layer never carries governance policy, lower layers tighten only) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Resolved layers and effective settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Save a plc22.creation settings layer with reason (initiation governance policy needs admin.settings.edit and cannot be saved in the user layer) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Saved layer */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/settings/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Roll back a plc22.creation settings layer */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Rolled-back layer */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export plc22.creation settings */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Exported settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List scoped plc22 records for an item (drafts, initiation card, steering committee) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Records */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Create a scoped plc22 record with links */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Record */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/records/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transition a plc22 record with reason */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Record */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the plc22 background trigger tick */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Tick result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run one typed plc22 / project-initiation operation (draft-open, initiation-card, generated Brief/Charter/PID, steering committee/decision on existing gate-quorum, role matrix, AI draft proposal, initiation context) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Operation result with persisted record id */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Actual active Users for initiation assignments and committee seats */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Users with system roles */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PMO initiation dashboard (packages, steering formed, meetings and decisions due) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Dashboard with settings and role catalogue */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List scoped initiation packages */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Packages */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Save one initiation card/package with actual-User assignments and committee formation */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Saved package with one deficiency list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/packages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One initiation package with assignments, committee, meetings, live votes, decisions and AI drafts */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Package */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/packages/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Freeze and submit the initiation package (mandatory deficiencies block; silence is not approval) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Frozen package in review */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/packages/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Quorate Steering Committee decision from live votes when stored policy requires a committee (Sponsor alone cannot bypass it), binding a named active quorum policy (quorumPolicyId) or the stored active default evaluated live on the quorum engine (neither is refused), with live evidence/Business Case/Charter record links and owned follow-ups; approval is separate from activation */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Decided package */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/packages/{id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate an approved-inactive package separately (Sponsor or PMO; no Admin bypass) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Active package */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/packages/{id}/steering-vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cast my own live steering vote (or as named deputy inside a limited delegation) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Live quorum state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/packages/{id}/steering-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule or record a steering meeting with agenda, per-seat attendance (member or named deputy only, never bulk-present) and minutes (minutes are not a decision) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Meeting with attendance */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/packages/{id}/exception-escalate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a tolerance exception escalation by its actor before commitment (limit matched to package/policy tolerance, forecast matched to a live owner record) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Recorded escalation */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/packages/{id}/steering-decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a steering decision by kind from live votes with a pinned decision pack, live gate decision for stage_gate, a required named active or stored active-default quorum policy evaluated live on the quorum engine (neither is refused, no snapshot fallback), live evidence/Business Case/Charter records, owned follow-ups and tolerance pack for exception whose prior escalation record by any authorized actor is read before commitment */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Package with recorded decision */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/packages/{id}/ai-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save an AI/Ask Draft with source, confidence and Diff (Draft only) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description AI Draft */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/ai-drafts/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Human Review/Approve by a different human always (no Admin maker exception), reject or undo an AI Draft; partial application is built server-side from draft paths only */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Package after draft action */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/packages/{id}/dissolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dissolve the Steering Committee at closure; history is retained */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Package */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/plc-creation/initiation/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Escalate overdue initiation decisions, due meetings and overdue minutes by stored-policy thresholds and schedule cadence next meetings (never auto-approve; background pass runs in the signed job transaction) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Tick result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -29019,6 +30673,12 @@ export interface components {
             mime_type: string;
             size_bytes: number;
         };
+        MailMessage: components["schemas"]["MailMessageRow"] & {
+            body_text: string;
+            /** @description Sanitized with the Library allow-list (W5). */
+            body_html: string | null;
+            attachments: components["schemas"]["MailAttachmentRef"][];
+        };
         MailSendInput: {
             /** Format: email */
             to: string;
@@ -29239,6 +30899,8 @@ export interface components {
             is_active: boolean;
             link_count: number;
         };
+        /** @enum {string} */
+        LabelColour: "red" | "orange" | "amber" | "green" | "teal" | "blue" | "purple" | "pink" | "grey";
         LabelInput: {
             name: string;
             colour: components["schemas"]["LabelColour"];
@@ -29313,6 +30975,7 @@ export interface components {
             moved: components["schemas"]["SiteMergeCount"][];
             stays: components["schemas"]["SiteMergeCount"][];
         };
+        RecordTemplateValue: string | number | boolean | string[] | null;
         RecordTemplate: {
             /** Format: uuid */
             id: string;
@@ -29831,6 +31494,18 @@ export interface components {
                 shift_code: string;
             }[];
         };
+        AttendanceExceptionItem: components["schemas"]["AttendanceEntry"] & {
+            reasons: ("pending_decision" | "out_of_range" | "missing_clock_out" | "late" | "on_absence" | "on_holiday")[];
+        };
+        AttendanceApprovalItem: components["schemas"]["AttendanceEntry"] & {
+            display_name?: string;
+            age_hours?: number | null;
+            overdue: boolean;
+            decided_by_name?: string | null;
+            /** Format: date-time */
+            decided_at?: string | null;
+            decision_note?: string | null;
+        };
         AttendanceApprovals: {
             /** @enum {string} */
             status: "pending" | "decided" | "all";
@@ -30052,6 +31727,12 @@ export interface components {
         PmSchedulesInput: {
             schedules: components["schemas"]["PmScheduleInput"][];
         };
+        PmSchedule: components["schemas"]["PmScheduleInput"] & {
+            /** Format: date-time */
+            last_generated_at?: string;
+            /** Format: uuid */
+            last_record_id?: string;
+        };
         PmSchedules: {
             version: number;
             schedules: components["schemas"]["PmSchedule"][];
@@ -30227,6 +31908,11 @@ export interface components {
             /** Format: date-time */
             released_at?: string | null;
         };
+        /**
+         * @description 0.15.70 (W5). The lifecycle of a site document: due (its task opened), generated (a filled copy was generated), signed_uploaded (the signed copy is uploaded), in_review (submitted with the task), approved, rejected (returned); superseded is an older file version.
+         * @enum {string}
+         */
+        LibraryDocStatus: "due" | "generated" | "signed_uploaded" | "in_review" | "approved" | "rejected" | "superseded";
         LibraryForm: {
             /** @description The template id (kind `html`) or the document type id (kind `blank_form`). */
             id: string;
@@ -30447,6 +32133,19 @@ export interface components {
             default_columns: ("site" | "site_name" | "region" | "cluster" | "doc_type" | "doc_number" | "version" | "status" | "task" | "uploaded_by" | "uploaded_at" | "approved_by" | "approved_at" | "signed" | "stamped")[];
             zip_limit: number;
         };
+        LibraryArchiveSetting: components["schemas"]["LibraryArchiveConfig"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"];
+        };
+        /**
+         * @description The section of a Master column. `status` columns are in every menu.
+         * @enum {string}
+         */
+        SiteMasterSection: "design_acq" | "sow" | "cw" | "te" | "hoto" | "dismantle" | "om" | "status";
+        /** @enum {string} */
+        SiteMasterMenu: "master" | "design_acq" | "sow" | "cw" | "te" | "hoto" | "dismantle" | "om";
         SiteMasterColumn: {
             ord: number;
             /** @description The column letter in the Master sheet (A to GE; GF and up for an added column, 0.15.43). */
@@ -30474,6 +32173,13 @@ export interface components {
             /** @description 0.15.43. True for a column an admin added (ord 188 and up). */
             is_added?: boolean;
         };
+        /**
+         * @description 0.15.35. The kind of source of a Master column or cell: `site` (a field of the site), `task` (a task field), `milestone` (a milestone task, or a gate
+         *     column that shows the date of the milestone before it), `register` (a field of a register record), `baseline` (the latest approved baseline version),
+         *     `derived` (a workbook formula over other values), `custom_field` (a site custom field carrying the column), `not_tracked` (no source in the system).
+         * @enum {string}
+         */
+        SiteMasterSourceKind: "site" | "task" | "milestone" | "register" | "baseline" | "derived" | "custom_field" | "not_tracked";
         SiteMasterCellSource: {
             ord: number;
             letter: string;
@@ -30552,6 +32258,12 @@ export interface components {
             sections: ("design_acq" | "sow" | "cw" | "te" | "hoto" | "dismantle" | "om")[];
             reason: string;
         };
+        /**
+         * @description 0.15.43. The value type of a Site Master column: `text`, `number`, `date`, `list` (a dropdown list, `list_catalogue`) or `yes_no`. The same five types as
+         *     the task inputs (`template_task_fields.field_type`).
+         * @enum {string}
+         */
+        SiteMasterColumnType: "text" | "number" | "date" | "list" | "yes_no";
         /** @description 0.15.43. Where the values of a column come from. */
         SiteMasterColumnSource: {
             kind: components["schemas"]["SiteMasterSourceKind"];
@@ -30602,6 +32314,16 @@ export interface components {
             is_active: boolean;
             /** @description The ETag, to send back as `If-Match`. */
             version: number;
+        };
+        /** @description 0.15.43. A column with its usage. */
+        SiteMasterColumnDetail: components["schemas"]["SiteMasterColumnAdmin"] & {
+            /** @description The number of sites that hold a value in the column; null for a protected column (the system fills it, it is never counted). */
+            value_count: number | null;
+            /**
+             * @description `hard`: an added column that never held a value. `deactivate`: it holds values, or it is an original column. `blocked`: protected.
+             * @enum {string}
+             */
+            delete_mode: "hard" | "deactivate" | "blocked";
         };
         SiteMasterColumnList: {
             items: components["schemas"]["SiteMasterColumnAdmin"][];
@@ -30759,6 +32481,8 @@ export interface components {
                 };
             }[];
         };
+        /** @enum {string} */
+        SearchType: "sites" | "registers" | "documents" | "meetings" | "people" | "contractors" | "tasks" | "warehouse_items" | "snags" | "risks" | "issues" | "invoices" | "linked";
         SearchHit: {
             id: string;
             /** @description Shown as is. `match_ranges` are offsets (UTF-16 code units, start inclusive, end exclusive) into this text. */
@@ -30906,6 +32630,8 @@ export interface components {
             /** @description 0.12.0. With `scope_scenario_conflict`: the tasks where the scenario and the scope flags disagree. */
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
+        /** @enum {string} */
+        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -31166,6 +32892,9 @@ export interface components {
             /** @description Current records that are not voided. */
             records: number;
         };
+        Reason: string;
+        /** @description Typed confirmation of a dangerous action (0.2.5). Must equal the target code or name named by the operation; a mismatch is 422 `confirmation_mismatch`. Optional: omitted means no typed check. */
+        ConfirmText: string;
         Job: {
             id: string;
             /** @enum {string} */
@@ -31219,6 +32948,11 @@ export interface components {
              */
             as_of?: string;
         };
+        /**
+         * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
+         * @enum {string}
+         */
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -31228,6 +32962,22 @@ export interface components {
             /** @description Present with `include_columns=true`. The columns a list screen may send in `ExportView.columns` (0.2.5). */
             columns?: components["schemas"]["ExportColumn"][];
         };
+        /**
+         * @description Column codes of the `sites` part that exist in every installation (0.2.6). Other columns of the part (milestone dates, scope flags) and custom fields have codes served by `GET /exports/parts?include_columns=true`.
+         * @enum {string}
+         */
+        SitesExportColumnCode: "site_code" | "site_name" | "region" | "scenario" | "overall_status" | "current_stage" | "progress_pct" | "health_index";
+        /**
+         * @description Column codes of the `tasks` part that exist in every installation (0.2.6). Custom fields on tasks are `cf:<field code>`.
+         * @enum {string}
+         */
+        TasksExportColumnCode: "site_code" | "task_code" | "task_name" | "stage" | "task_state" | "holder" | "due_date" | "sla_status" | "approved_at";
+        /**
+         * @description Stable, language-independent column code of a part. Codes never change when a label is renamed. A custom field is `cf:<field code>`.
+         *     Known codes (0.2.6): `sites` has `SitesExportColumnCode`, `tasks` has `TasksExportColumnCode`. The other parts (registers, `milestones`, `project_status`, `dismantle`) and the milestone and scope columns of `sites` use the same pattern, for example `ms_site_release_actual`; their codes are listed by `GET /exports/parts?include_columns=true`, so a client never guesses them.
+         *     A code is valid only for the part named in `ExportView.source` (the same `site_code` appears in `sites` and `tasks`).
+         */
+        ExportColumnCode: components["schemas"]["SitesExportColumnCode"] | components["schemas"]["TasksExportColumnCode"] | string;
         ExportColumn: {
             code: components["schemas"]["ExportColumnCode"];
             label_en: string;
@@ -31290,6 +33040,68 @@ export interface components {
         CustomValues: {
             [key: string]: unknown;
         };
+        /**
+         * @description Module or `module.screen` key. The list is served by `GET /permissions/catalogue`; values below are the seed.
+         * @example sites
+         * @example sites.documents
+         * @example approvals
+         * @example my_work
+         * @example dashboard
+         * @example procurement
+         * @example contractors
+         * @example rf_design
+         * @example acquisition
+         * @example gecol
+         * @example hlc
+         * @example permits_hse
+         * @example warehouse
+         * @example quality
+         * @example issues
+         * @example risks
+         * @example change_control
+         * @example readiness
+         * @example as_built
+         * @example meetings
+         * @example templates
+         * @example reports
+         * @example admin.users
+         * @example admin.matrix
+         * @example admin.workflow
+         * @example admin.settings
+         * @example audit
+         * @example views
+         */
+        ModuleKey: string;
+        /**
+         * @description `manage_users` (module `admin.users`) opens the active-sessions list and session revoke; `view_security_log` (module `admin.security_log`) opens the security log (0.2.5).
+         * @enum {string}
+         */
+        PermissionAction: "view" | "create" | "edit" | "delete" | "approve" | "export" | "import" | "download_documents" | "view_audit" | "administer" | "manage_users" | "view_security_log";
+        /**
+         * @description Ordered; each includes the lower ones. Decides matrix eligibility (ADR 0003 §2). Since 0.6.1 `entry` = L1 (Data Entry) and `approve` = L2
+         *     (Data Reviewer & Approver); `review` (the old middle level) is folded into `approve`: it is still accepted on input and is stored and returned
+         *     as `approve`. A person (or role or group) granted both levels is named at L1 and L2 of the same matrix row.
+         * @enum {string}
+         */
+        PermissionLevel: "view" | "entry" | "review" | "approve" | "admin";
+        /**
+         * @description Closed list for partial delegation (ADR 0003 §5).
+         * @enum {string}
+         */
+        DelegableRight: "unlock" | "skip" | "mark_na" | "accept_without_document" | "accept_without_workflow" | "reopen" | "edit_date" | "reassign" | "users.edit" | "assignments.edit" | "groups.edit" | "matrix.edit" | "roles.edit" | "profiles.edit" | "settings.edit" | "integrations.view" | "settings.view" | "documents.edit" | "templates.edit" | "fields.edit" | "workflow.edit" | "workflow.publish" | "workflow.migrate" | "warehouse.items.edit" | "users.two_factor" | "views.share" | "views.manage";
+        /** @description The id of a region: an integer from 1 to 99. 1 Tripoli, 2 Middle, 3 WM, 4 Zawia, 5 Benghazi, 6 GM, 7 Sebha are the seeded regions; a region added in Settings, Lists (list Regions, N-109) takes the next free id. */
+        RegionId: number;
+        EmployeeId: string;
+        /** @enum {string} */
+        UserStatus: "pending_assignment" | "active" | "suspended" | "disabled";
+        /** @enum {string} */
+        TeamKind: "cw" | "te" | "both" | "none";
+        /** @enum {string} */
+        DeliveryScenario: "new_build" | "expansion" | "hot_swap" | "cold_swap" | "relocation";
+        /** @enum {string} */
+        OverallStatus: "not_started" | "in_progress" | "on_hold" | "completed" | "cancelled";
+        /** @enum {string|null} */
+        ScopeFlag: "yes" | "na" | null;
         Session: {
             authenticated: boolean;
             csrf_token: string;
@@ -31364,6 +33176,11 @@ export interface components {
             recovery_codes: string[];
             recovery_codes_remaining: number;
         };
+        /**
+         * @description 0.5.0. `pending_enrolment` = on, but the user has not set up an authenticator yet.
+         * @enum {string}
+         */
+        TwoFactorLabel: "off" | "pending_enrolment" | "on";
         TwoFactorState: {
             two_factor: components["schemas"]["TwoFactorLabel"];
             /** @description 0.6.0. A new one-time enrolment code (8 characters, XXXX-XXXX). Present only when this call made one; shown only in this answer, never stored in clear, never cached. The admin hands it to the user in person or by phone. */
@@ -31374,6 +33191,8 @@ export interface components {
              */
             enrol_code_expires_at?: string;
         };
+        /** @description 0.6.0. The one-time enrolment code the admin handed over. Upper or lower case, with or without the dash or spaces. */
+        EnrolCodeInput: string;
         TwoFactorEnrolStart: {
             enrol_code: components["schemas"]["EnrolCodeInput"];
         };
@@ -31388,6 +33207,8 @@ export interface components {
             /** @description A local session whose two-factor is on and not enforced. */
             can_disable: boolean;
         };
+        /** @enum {string} */
+        EmailChangeStatus: "pending" | "approved" | "rejected" | "cancelled";
         EmailChangeRequest: {
             /** Format: uuid */
             id: string;
@@ -31416,6 +33237,12 @@ export interface components {
             /** Format: date-time */
             verify_expires_at: string | null;
         };
+        EmailChangeRequestAdmin: components["schemas"]["EmailChangeRequest"] & {
+            user: components["schemas"]["UserRef"];
+            decided_by: components["schemas"]["UserRef"] | null;
+            /** @description 0.12.6: the documented identity check of an approval without a code. */
+            identity_check: string | null;
+        };
         /** @description 0.12.6 (D156). A request to change the sign-in phone; `new_phone` null removes it. */
         PhoneChangeRequest: {
             /** Format: uuid */
@@ -31428,6 +33255,10 @@ export interface components {
             /** Format: date-time */
             decided_at: string | null;
             decision_reason: string | null;
+        };
+        PhoneChangeRequestAdmin: components["schemas"]["PhoneChangeRequest"] & {
+            user: components["schemas"]["UserRef"];
+            decided_by: components["schemas"]["UserRef"] | null;
         };
         /** @description 0.9.2. Only these fields are self-editable. Any admin-owned field is 403 `field_read_only`. 0.12.6 (D156): `phone` is no longer here (403 `field_read_only`); use `POST /me/phone-change`. */
         MyProfilePatch: {
@@ -31620,9 +33451,12 @@ export interface components {
             text: string;
             sources: components["schemas"]["AiSource"][];
         };
+        /** @description 0.15.9586. One addressable field of a record the AI may quote; a masked code never appears. */
         AiRecordField: {
             code: string;
             value: string | number | boolean | null;
+        };
+        /** @description 0.15.9586. One record read for the AI as the caller (GET /ai/records/{kind}/{id}); display is the short label a citation shows. */
         AiRecordView: {
             /** @enum {string} */
             kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
@@ -31630,6 +33464,106 @@ export interface components {
             id: string;
             display: string;
             fields: components["schemas"]["AiRecordField"][];
+        };
+        /** @description 0.15.9587. The citation every deterministic AI number carries (AI-02.02). */
+        AiNumberCitation: {
+            value: number;
+            unit: string;
+            metric: string;
+            metric_version: string;
+            definition: string;
+            source: string;
+            filters: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            as_of: string;
+            record_count: number;
+            formula: string;
+            query_id: string;
+            drilldown: string;
+        };
+        /** @description 0.15.9587. The visible query plan behind a deterministic AI number (AI-02.03). */
+        AiQueryPlan: {
+            intent: string;
+            metric: string;
+            metric_version: string;
+            entities: string[];
+            joins: string[];
+            grain: string;
+            filters: {
+                [key: string]: unknown;
+            };
+            aggregations: string[];
+            order: string;
+            limit: number;
+            estimated_rows: number;
+            estimated_cost: number;
+            requires_confirmation: boolean;
+            explanation: string;
+        };
+        /** @description 0.15.9587. AI platform settings (ai.reader.platform, off by default) with status. */
+        AiPlatformState: {
+            max_records: number;
+            platform: {
+                [key: string]: unknown;
+            };
+            version: number;
+            can_edit: boolean;
+            status?: {
+                [key: string]: unknown;
+            };
+        };
+        AiRecordListItem: {
+            /** Format: uuid */
+            id: string;
+            display: string;
+        };
+        /** @description One page of the AI record list (0.15.9587): ids and display labels, the caller-visible total, the next offset cursor (null at the end) and the record cap in force. */
+        AiRecordList: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            items: components["schemas"]["AiRecordListItem"][];
+            total: number;
+            next_cursor: number | null;
+            max_records: number;
+            citation: components["schemas"]["AiNumberCitation"];
+            query_plan: components["schemas"]["AiQueryPlan"];
+        };
+        /** @description The records one open call could read (0.15.9587): hidden or missing ids are omitted, never revealed; the cap in force comes along. */
+        AiRecordOpenResult: {
+            records: components["schemas"]["AiRecordView"][];
+            max_records: number;
+            citation: components["schemas"]["AiNumberCitation"];
+            query_plan: components["schemas"]["AiQueryPlan"];
+        };
+        /** @description The caller-visible count of one record kind (0.15.9587) and the record cap in force. */
+        AiRecordAggregate: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            total: number;
+            max_records: number;
+            citation: components["schemas"]["AiNumberCitation"];
+            query_plan: components["schemas"]["AiQueryPlan"];
+        };
+        /** @description 0.15.9892. Setting `ai.config` (migration 1661). */
+        AiState: components["schemas"]["AiConfig"] & {
+            /** @description access is not off. */
+            enabled?: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"];
+            version?: number;
+            can_edit?: boolean;
+            has_key?: {
+                local?: boolean;
+                external?: boolean;
+            };
+            usage?: {
+                today?: number;
+                mine_today?: number;
+            };
+        };
         AiCallRow: {
             /** Format: uuid */
             id?: string;
@@ -31657,6 +33591,70 @@ export interface components {
             employee_id?: string | null;
             presence?: components["schemas"]["PresenceRef"];
         };
+        User: components["schemas"]["UserRef"] & {
+            /** Format: email */
+            email: string;
+            status: components["schemas"]["UserStatus"];
+            /** @enum {string} */
+            locale?: "en" | "ar";
+            /** @enum {string} */
+            theme?: "light" | "dark";
+            /** @description 0.15.41. The personal UI design the user chose; null = follow the organization default (`GET /settings/identity`). */
+            ui_brand?: components["schemas"]["UiBrand"] | null;
+            /** @description 0.15.41. The design the user sees: `ui_brand` while the admin allows a personal choice and one is set, else the organization default. Independent of `theme`. */
+            brand?: components["schemas"]["UiBrand"];
+            /** @description 0.15.230 (0241). The stored personal appearance choices; empty = the organization defaults. 0.15.231 (0242): may carry the key `sidebar` (`UiNav`). */
+            ui_prefs?: components["schemas"]["UiPrefsSelf"];
+            /** @description 0.15.230 (0241). The appearance the user sees (ui_effective_prefs): own choices, else the organization defaults. */
+            appearance?: components["schemas"]["UiPrefs"];
+            is_break_glass?: boolean;
+            /** @description 0.3.0. E.164; a local sign-in identifier. */
+            phone?: string | null;
+            /** @description 0.3.0. The account can sign in with a password. */
+            local_sign_in?: boolean;
+            /** @description 0.4.0. Direct manager. */
+            manager?: components["schemas"]["UserRef"] | null;
+            /** @description 0.4.0. */
+            department?: components["schemas"]["DepartmentRef"] | null;
+            /** @description 0.3.0. A temporary password is waiting to be changed. */
+            must_change_password?: boolean;
+            two_factor?: components["schemas"]["TwoFactorLabel"];
+            /**
+             * Format: date-time
+             * @description 0.6.0. When the outstanding one-time enrolment code ends (a past time = expired); null when none is outstanding. Never the code itself.
+             */
+            two_factor_enrol_code_expires_at?: string | null;
+            /** @description 0.9.2. "Enforced by admin": an admin turned two-factor on, or marked it. The user cannot turn it off. False while it is off. */
+            two_factor_enforced?: boolean;
+            /** @description Drives the "MFA exempt" badge. Detail via GET /users/{user_id}/mfa-exemption. */
+            mfa_exempt?: boolean;
+            /** Format: date-time */
+            mfa_exempt_until?: string | null;
+            /** Format: date-time */
+            last_login_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Soft delete (B14); null while the user is not deleted.
+             */
+            deleted_at?: string | null;
+            deleted_by?: components["schemas"]["UserRef"] | null;
+            delete_reason?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            version?: number;
+        };
+        /**
+         * @description Badge on a person who holds a task (B14): `deactivated` = status suspended or disabled, `deleted` = soft-deleted. The task stays on the person; the Team Lead decides (B12b).
+         * @enum {string}
+         */
+        UserAccountStatus: "active" | "deactivated" | "deleted";
+        DeleteReason: string;
+        DeletedUser: components["schemas"]["User"] & {
+            /** @description false when the employee ID, the email or the phone is now owned by another account (computed against every other account, 0.15.6). */
+            can_restore?: boolean;
+            /** @enum {string|null} */
+            restore_blocked_reason?: "email_in_use" | "employee_id_in_use" | "phone_in_use" | null;
+        };
         /** @description The tombstone of a permanently deleted user (0.15.6). Only what history needs: the name stays, the identifiers are masked copies of what was released. */
         PurgedUser: {
             /** Format: uuid */
@@ -31679,12 +33677,36 @@ export interface components {
                 phone?: string | null;
             };
         };
+        UserDetail: components["schemas"]["User"] & {
+            assignments?: components["schemas"]["Assignment"][];
+            groups?: components["schemas"]["GroupRef"][];
+            /** @description Union of the active rows. */
+            teams?: components["schemas"]["TeamKind"][];
+        };
         RoleRef: {
             /** Format: uuid */
             id: string;
             code: string;
             name_en: string;
             name_ar?: string | null;
+        };
+        Role: components["schemas"]["RoleRef"] & {
+            description_en?: string | null;
+            description_ar?: string | null;
+            /** Format: uuid */
+            default_profile_id?: string | null;
+            default_region_ids?: "all" | components["schemas"]["RegionId"][];
+            default_module_keys?: "all" | components["schemas"]["ModuleKey"][];
+            can_hold_matrix_levels: boolean;
+            /** @description 0.12.3 (Q165). */
+            capabilities?: components["schemas"]["RoleCapability"][];
+            /** @description 0.15.80 (0163). Default all three. */
+            dashboard_tabs?: ("pmo" | "cw" | "te")[];
+            /** @description 0.15.80 (0163). Hides the Messages and Inbox menu entries of the holders. Default false. */
+            hide_messages_inbox?: boolean;
+            is_active: boolean;
+            active_assignment_count?: number;
+            version?: number;
         };
         RoleInput: {
             code: string;
@@ -31724,6 +33746,11 @@ export interface components {
             /** @description 0.12.3 (Q165). System Admin only (403 `delegate_forbidden` for a delegate); with the reason and step-up of the patch; audited as `role_capabilities_set`. */
             capabilities?: components["schemas"]["RoleCapability"][];
         };
+        /**
+         * @description `audit_full_reader` reads the whole Audit Log (seed: PM); `team_lead` reads the Audit Log of the modules and regions of its assignments while they are valid (seed: RFD_ACQ_TL, CW_TL, TE_TL). Neither gives the security log.
+         * @enum {string}
+         */
+        RoleCapability: "audit_full_reader" | "team_lead";
         Assignment: {
             /** Format: uuid */
             id: string;
@@ -31825,6 +33852,26 @@ export interface components {
             name: string;
             is_system_admins?: boolean;
         };
+        Group: components["schemas"]["GroupRef"] & {
+            description?: string | null;
+            is_active?: boolean;
+            member_count?: number;
+            matrix_cell_count?: number;
+            version?: number;
+        };
+        GroupDetail: components["schemas"]["Group"] & {
+            members?: {
+                user: components["schemas"]["UserRef"];
+                status?: components["schemas"]["UserStatus"];
+                /** Format: date-time */
+                added_at: string;
+                /**
+                 * Format: date
+                 * @description Optional end date of the membership. It only drives the end reminder (setting `expiry.radar`, key `delegation_ends`); it removes nobody.
+                 */
+                ends_on?: string | null;
+            }[];
+        };
         Delegation: {
             /** Format: uuid */
             id: string;
@@ -31856,6 +33903,11 @@ export interface components {
             revoked_at?: string | null;
             revoked_by?: components["schemas"]["UserRef"];
         };
+        /**
+         * @description Delegation goes to anyone (owner-answers-2026-11-04.md "Delegation covers anything, to anyone"). Every active member of a role or group holds the delegated rights while they are members; each action is logged "X on behalf of System Admin". Joining the target cannot be used to grant oneself the rights; adding oneself to a target group, or assigning oneself a target role, is refused with `self_beneficiary` unless done by a System Admin acting without delegation.
+         * @enum {string}
+         */
+        DelegationTargetKind: "user" | "role" | "group";
         DelegationTarget: {
             kind: components["schemas"]["DelegationTargetKind"];
             /** Format: uuid */
@@ -31935,6 +33987,33 @@ export interface components {
             name_en: string;
             name_ar?: string | null;
             sort_order: number;
+        };
+        View: components["schemas"]["ViewRef"] & {
+            /** @description Stages whose tasks are all in the view. */
+            stage_codes: string[];
+            /** @description Single tasks in the view. CW DLP (B14) and CW FAC (B15) are always in the CW view. The O&M view always lists TE FAC (D18) and Final Closure (Z1); the TE view ends at HOTO (owner decision 2026-11-01, migration 0030). `views.om_team_assigned` decides who acts, not where the task shows; only the tasks that apply now are listed. */
+            task_codes: string[];
+        };
+        /** @description The status of one site within one stream (only the tasks and stages of that stream). */
+        StreamStatus: components["schemas"]["Stream"] & {
+            /**
+             * @description na = the site has no counting task in the stream; done = all of them approved or N/A.
+             * @enum {string}
+             */
+            state: "not_started" | "in_progress" | "done" | "na";
+            /** @description Code of the first stage of the stream that is not done yet; null when done or N/A. */
+            current_stage?: string | null;
+            /** @description Counting tasks approved. */
+            done_tasks: number;
+            /** @description Counting tasks of the stream that are not N/A. */
+            total_tasks: number;
+            /** @description Open tasks past their due date. */
+            late_count: number;
+            /**
+             * Format: date
+             * @description Date of the milestone that closes the stream (the milestone task of its last stage) once approved.
+             */
+            milestone_date?: string | null;
         };
         SiteWorkflowLocksInput: {
             /** @description true = Locked (the sequencing locks apply), false = Open. */
@@ -32048,6 +34127,71 @@ export interface components {
             lock_reasons?: components["schemas"]["LockReason"][];
             shifted_by_suspension?: boolean;
         };
+        SiteDetail: components["schemas"]["SiteListItem"] & {
+            admin_edits?: components["schemas"]["SiteAdminEdits"];
+            /** @description 0.15.7: a direct admin edit of the site is in force (the "Admin override" badge). */
+            admin_override_active?: boolean;
+            /** @description 0.15.7: the caller is a System Admin. */
+            can_admin_edit?: boolean;
+            owner_site_id?: string | null;
+            sub_region?: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
+            address?: string | null;
+            site_type?: string | null;
+            project_phase?: string | null;
+            delivery_batch?: string | null;
+            cw_delivery_model?: string | null;
+            /** @description 0.14.5: the site owner / tower owner (Master column M, owned by RF & Design). */
+            tower_owner?: string | null;
+            /** @description 0.14.5. */
+            tower_type?: string | null;
+            /** @description 0.14.5: metres. */
+            tower_height_m?: number | null;
+            scope_flags?: {
+                tower_erection?: components["schemas"]["ScopeFlag"];
+                site_adaption?: components["schemas"]["ScopeFlag"];
+                gecol_power?: components["schemas"]["ScopeFlag"];
+                hlc_fiber?: components["schemas"]["ScopeFlag"];
+                te_full?: components["schemas"]["ScopeFlag"];
+                te_ip_router_only?: components["schemas"]["ScopeFlag"];
+            };
+            /** @description 0.15.4: the last switch of the workflow locks and whether the caller may switch them. */
+            workflow_locks_info?: {
+                /** Format: date-time */
+                changed_at?: string | null;
+                changed_by?: components["schemas"]["UserRef"] | null;
+                reason?: string | null;
+                /** @description A System Admin, or the delegable right `unlock` for the region. */
+                can_manage: boolean;
+            };
+            /** @description 0.15.4: the data gaps one by one. */
+            data_gap_items?: components["schemas"]["SiteDataGap"][];
+            /** @description 0.13.2 (Q349). The pipeline style of the site page: the same setting as the dashboard (`dashboard.pipeline_variant`, A = rings, B = flat track). */
+            pipeline_variant?: components["schemas"]["PipelineVariant"];
+            /** @description Information only ("6 of 9 sites at TE PAC"). */
+            cluster_progress?: {
+                cluster_code?: string;
+                sites_total?: number;
+                sites_at_te_pac?: number;
+                /** Format: date */
+                kpi_acceptance_date?: string | null;
+            } | null;
+            pipeline: components["schemas"]["PipelineNode"][];
+            counts?: {
+                open_snags?: number;
+                open_issues?: number;
+                documents_missing?: number;
+            };
+            /** @description The site custom fields the caller may see (Q130: near_airport), with can_edit. */
+            custom_fields?: components["schemas"]["SiteCustomField"][];
+            version: number;
+        };
+        /**
+         * @description ADR 0004 §2. `awaiting_confirmation` and `retired` need schema changes (gate report).
+         * @enum {string}
+         */
+        TaskState: "locked" | "open" | "entry" | "in_review" | "in_approval" | "approved" | "awaiting_confirmation" | "na" | "skipped" | "suspended" | "retired";
         LockReason: {
             /** @enum {string} */
             kind: "predecessor_not_approved" | "gate_closed" | "stop_work" | "suspension" | "open_snags" | "condition_not_met" | "admin_lock";
@@ -32371,6 +34515,44 @@ export interface components {
             final?: boolean;
             disabled_reason?: string | null;
         };
+        TaskDetail: components["schemas"]["TaskSummary"] & {
+            /** @description 0.15.7: the admin date overrides of the task, newest first. */
+            overrides?: components["schemas"]["Override"][];
+            /** @description 0.15.6: the caller is a System Admin and the task is not N/A or skipped. */
+            can_override?: boolean;
+            /** Format: date */
+            baseline_date?: string | null;
+            /** Format: date */
+            planned_start?: string | null;
+            /** Format: date */
+            actual_start?: string | null;
+            /** Format: date */
+            submitted_date?: string | null;
+            /** Format: date */
+            approved_date?: string | null;
+            /**
+             * Format: date
+             * @description Site RFI pre-fill (latest condition date).
+             */
+            prefill_date?: string | null;
+            values?: {
+                [key: string]: unknown;
+            };
+            custom?: components["schemas"]["CustomValues"];
+            /** @description Field code -> access for the caller (hidden fields are absent). */
+            field_access?: {
+                [key: string]: "read" | "edit";
+            };
+            approval_path: components["schemas"]["ApprovalPathLevel"][];
+            slots: components["schemas"]["DocumentSlot"][];
+            missing_for_submit?: string[];
+            allowed_actions: components["schemas"]["AllowedAction"][];
+            is_na?: boolean;
+            na_reason?: string | null;
+            workflow_version?: number;
+            /** @description Q462 (0.14.3): why the task carries `historical_no_documents`; null when it does not. */
+            historical_load?: components["schemas"]["TaskHistoricalLoad"] | null;
+        };
         TaskEntryPatch: {
             /** Format: date */
             actual_start?: string | null;
@@ -32403,6 +34585,11 @@ export interface components {
             /** @description After a rejection: the level the task went back to (a level skipped by the same person is not a target, B6). */
             returned_to_level?: number;
         };
+        /**
+         * @description `system_admin`: a delegate acting for the System Admin. `assignee`: a lead acting for the assignee of a level (B12b). Null when `on_behalf_of` is absent.
+         * @enum {string|null}
+         */
+        OnBehalfKind: "system_admin" | "assignee" | null;
         WorkflowStep: {
             /** Format: uuid */
             id: string;
@@ -32545,6 +34732,10 @@ export interface components {
             version: number;
             /** @description A System Admin only. */
             can_edit: boolean;
+        };
+        CommentThreadSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            notify_parent_author: boolean;
         };
         CommentReactionInput: {
             /**
@@ -32740,6 +34931,11 @@ export interface components {
             /** @description Submitted at least once and not finished: they keep the level path frozen at their first submission. */
             in_flight: number;
         };
+        /**
+         * @description 0.4.6. Code of a matrix row that is not a stage: the register keys, plus `rf_design`, `acquisition` (Q44) and `deliverables` (Q71). 0.9.0: `procurement_hlc`, the row of the Procurement scope HLC (its L1 enters the HLC purchase requests). 0.11.4: `permits_hse_te`, the row of the TE stream of Permits & HSE (its L1 enters the TE permits; `permits_hse` covers CW). 0.12.2: `permits_hse_acq` (Acquisition / RF & Design stream) and `permits_hse_om` (O&M stream) of Permits & HSE (Q220). 0.12.4: `quality_te`, the row of the TE stream of QC snags (Q230; a TE snag uses its region cell, else the Quality region cell, else its global cell, else the Quality global cell).
+         * @enum {string}
+         */
+        MatrixRowKey: "procurement" | "procurement_hlc" | "contractors" | "rf_design" | "acquisition" | "gecol" | "hlc" | "permits_hse" | "permits_hse_te" | "permits_hse_acq" | "permits_hse_om" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "deliverables" | "dismantle" | "quality_te" | "site_creation";
         MatrixCoverage: {
             workflow_version: number;
             /** Format: date-time */
@@ -32954,6 +35150,26 @@ export interface components {
             reason: components["schemas"]["Reason"];
             confirm_master_impact?: string;
         };
+        WorkflowVersion: components["schemas"]["WorkflowVersionSummary"] & {
+            milestones: components["schemas"]["WorkflowMilestone"][];
+            gates: components["schemas"]["WorkflowGate"][];
+            placements: components["schemas"]["TaskPlacement"][];
+            validation?: {
+                valid?: boolean;
+                problems?: string[];
+                warnings?: string[];
+                master_impact?: {
+                    affected_columns?: string[];
+                    parallel_run_active?: boolean;
+                    confirmation_phrase?: string | null;
+                };
+            };
+            /** @description Revision of the version for If-Match (also the ETag header); every write bumps it. */
+            version_etag?: number;
+            /** @description Decision 4 (0090): the caller may edit tasks, milestones and gates (System Admin or an all-regions delegate). */
+            can_edit?: boolean;
+            can_publish?: boolean;
+        };
         /** @description Either explicit site ids or a filter. Only sites on another version are considered. */
         SiteSelection: {
             site_ids?: string[];
@@ -33150,6 +35366,8 @@ export interface components {
             /** Format: date-time */
             updated_at?: string;
         };
+        /** @description What the SLA is measured from, as a code of the workflow version in force: a task code, a milestone code or a gate code (D-1 TE Access uses the Site RFI milestone), or one of the reserved values `PRED` (latest date of the predecessors), `OPEN` (the day the task opens) and `DLP:<task code>:<setting key>` (the date of the task plus the DLP months of the setting `dlp.months.cw` or `dlp.months.te`) and, since 0.4.4, `DLPD:<task code>:<setting key>` (the date of the task plus the calendar days of the setting `sla.dlp_days.cw`, default 90), and, since 0.9.0, `PR:<scope>` (the earliest PR date of the approved Procurement records of that scope on the site; C-3 uses `PR:HLC`), and, since 0.12.0, `A|B` (the first of the codes whose task is not N/A on the site; D-1 uses `MS4|MS1`, Q2; a missing date waits, it never starts today). The contract has no separate catalogue; an unknown code is 422 `validation_failed` with `errors[].code` = `unknown_start_event`. */
+        SlaStartEvent: string;
         /** @description A different minimum and maximum for one delivery scenario, one region, or one scenario in one region. The most specific override wins (scenario and region, then region, then scenario, then the base rule). */
         SlaRuleOverride: {
             scenario?: components["schemas"]["DeliveryScenario"];
@@ -33175,6 +35393,11 @@ export interface components {
             /** @description 0.12.0 (Q135). An inherited value waiting for the owner's confirmation. Omitted in a PATCH = kept as it is in the draft. */
             pending_confirmation?: boolean;
         };
+        /**
+         * @description 0.12.0. Where the clock ends when it is not the actual date of the task: the GECOL installation finish (C-2) and the HLC installation date (C-4) keep the Master end events (Q54); `hlc.in_service_date` is the C-4 end after the switch (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.
+         * @enum {string}
+         */
+        SlaEndEvent: "gecol.installation_finish" | "hlc.installation_date" | "hlc.in_service_date" | "task.layout_submitted_date";
         /** @description 0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and Sham PMIS task that measures it. */
         SlaMasterColumn: {
             seq: number;
@@ -33402,6 +35625,9 @@ export interface components {
             affected_open_tasks?: number | null;
             rule_count: number;
         };
+        SlaRuleSet: components["schemas"]["SlaRuleSetSummary"] & {
+            rules: components["schemas"]["SlaTaskRule"][];
+        };
         SlaRuleSetPatch: {
             reason: components["schemas"]["Reason"];
             /** @description Each item replaces the whole rule of its `task_code`. */
@@ -33456,6 +35682,8 @@ export interface components {
                 due_date_after: string | null;
             }[];
         };
+        /** @enum {string} */
+        WeightSetCode: "project_status" | "health_index" | "delay_attribution";
         WeightItemInput: {
             /** @description Stable code, for example `1.1`. Never reused for another item of the activity. */
             code: string;
@@ -33613,6 +35841,23 @@ export interface components {
             default_external_party?: string | null;
             is_active: boolean;
             version?: number;
+        };
+        /** @description Shared JSON rule language (ADR 0009 §7). Null = always applies. */
+        ConditionRule: null | {
+            all?: components["schemas"]["ConditionRule"][];
+            any?: components["schemas"]["ConditionRule"][];
+            not?: components["schemas"]["ConditionRule"];
+            eq?: unknown[];
+            in?: unknown[];
+            /** @description Operand path, e.g. site.scope_tower_erection. */
+            is_yes?: string;
+            is_na?: string;
+            count?: {
+                [key: string]: unknown;
+            };
+            lookup?: {
+                [key: string]: unknown;
+            };
         };
         Department: {
             /** Format: uuid */
@@ -33780,6 +36025,13 @@ export interface components {
              */
             recipient_id_display?: "employee_id" | "email";
         };
+        MessagingFeaturesState: components["schemas"]["MessagingFeatures"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
         /** @description 0.15.2110 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived. */
         ChannelFeatures: {
             enabled?: boolean;
@@ -33792,6 +36044,13 @@ export interface components {
             member_add?: "creator_admin" | "any_member";
             allow_rename?: boolean;
             allow_archive?: boolean;
+        };
+        ChannelFeaturesState: components["schemas"]["ChannelFeatures"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version?: number;
+            can_edit?: boolean;
         };
         /** @description 0.15.9861. One emoji on one message: how many reacted, whether the caller did, and who (the thread participants only). */
         MessageReactionSummary: {
@@ -33810,6 +36069,13 @@ export interface components {
             min_query_length?: number;
             /** @description Whether the history of archived channels still matches for their members. */
             search_archived_channels?: boolean;
+        };
+        ConnectSearchState: components["schemas"]["ConnectSearch"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
         };
         /** @description 0.15.9866. The flow mark of a channel thread, on a channel flow message that has one, while connect.features.channel_threads and show_reply_marks_in_flow are on. */
         ChannelThreadMark: {
@@ -33860,12 +36126,26 @@ export interface components {
             /** @description The panel pages the newest this many replies. */
             max_thread_panel_messages?: number;
         };
+        ConnectChannelThreadsState: components["schemas"]["ConnectChannelThreads"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
         /** @description 0.15.9878. The guarded setting `connect.features.drafts` (Settings > Connect > Drafts). Off by default. Every key optional in a write (merged); all present in a read. */
         ConnectDrafts: {
             enabled?: boolean;
             max_draft_chars?: number;
             /** @description How long the composer waits after the last keystroke before it saves. */
             save_debounce_ms?: number;
+        };
+        ConnectDraftsState: components["schemas"]["ConnectDrafts"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
         };
         /** @description 0.15.9882. The guarded setting `connect.features.advanced` (Settings > Connect > Advanced). Master and every sub-switch off by default. Every key optional in a write (merged); all present in a read. */
         ConnectAdvanced: {
@@ -33917,6 +36197,13 @@ export interface components {
             e2e_metadata_only_export?: boolean;
             e2e_allow_moderation_metadata?: boolean;
         };
+        ConnectAdvancedState: components["schemas"]["ConnectAdvanced"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
         /** @description 0.15.9882. A Connect advanced door result (shape per operation summary). */
         ConnectAdvancedResult: {
             [key: string]: unknown;
@@ -33930,6 +36217,13 @@ export interface components {
             allow_share_to_thread?: boolean;
             /** @description The register modules the assistant may read; the default is every module that owns an active register. */
             modules_in_scope?: string[];
+        };
+        ConnectAskState: components["schemas"]["ConnectAsk"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
         };
         /** @description 0.15.9881. One source of an answer: a labelled link into the system, opening the real screen with the asker's own access. An answer without citations is refused by the writer door - numbers without a source row are not stated. */
         AskCitation: {
@@ -34011,6 +36305,13 @@ export interface components {
             digest_frequency?: "immediate" | "hourly" | "daily";
             max_guests_per_channel?: number;
         };
+        ConnectExternalChannelsState: components["schemas"]["ConnectExternalChannels"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
         /** @description 0.15.9879. The members tab of an external channel: guests (active and parted) and, for a qualified inviter, the invites and the inbound mail token. */
         ExternalChannelGuests: {
             is_external: boolean;
@@ -34068,6 +36369,13 @@ export interface components {
             /** @description Whether the server fetches previews inside E2E threads at all. Ships OFF (the owner privacy rule); gates nothing until E2E threads carry their marking. */
             previews_in_e2e_threads?: boolean;
         };
+        ConnectLinkPreviewsState: components["schemas"]["ConnectLinkPreviews"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
         /** @description 0.15.9876. One preview card under a message. `pending` shows a skeleton (the fetch worker is on it), `ready` shows the card, `failed` and `refused` render as a plain link. A link into the PMIS itself (`source: internal`) resolves from the app's own data at read with the reader's View checked per render: no View, a generic `no_access` card, never a leak. Own-host links are never fetched. */
         LinkPreview: {
             /** @description The normalized URL (lower-case scheme and host, default port and fragment dropped). */
@@ -34104,6 +36412,13 @@ export interface components {
             /** @description true: reads carry `last_active_at`. */
             show_last_seen?: boolean;
         };
+        ConnectPresenceState: components["schemas"]["ConnectPresence"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
         /** @description 0.15.9864. The guarded setting `connect.features.pins` (Settings > Connect > Pins). Off by default. Every key optional in a write (merged); all present in a read. */
         ConnectPins: {
             enabled?: boolean;
@@ -34117,6 +36432,13 @@ export interface components {
             /** @description A pin/unpin writes a content-free system line into the thread. */
             show_pin_event_in_thread?: boolean;
         };
+        ConnectPinsState: components["schemas"]["ConnectPins"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
         /** @description 0.15.9861. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
         MessagingReactions: {
             enabled?: boolean;
@@ -34124,6 +36446,13 @@ export interface components {
             max_reactors_per_message?: number;
             /** @description The message author is told in-app (kind message_reaction), unless they muted the thread. */
             notify_author?: boolean;
+        };
+        MessagingReactionsState: components["schemas"]["MessagingReactions"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
         };
         /** @description 0.15.2120 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed. */
         MeetingFeatures: {
@@ -34137,6 +36466,13 @@ export interface components {
              * @enum {string}
              */
             minutes_edit?: "organizer" | "participants";
+        };
+        MeetingFeaturesState: components["schemas"]["MeetingFeatures"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version?: number;
+            can_edit?: boolean;
         };
         MeetingParticipant: {
             user: components["schemas"]["UserRef"];
@@ -34363,6 +36699,16 @@ export interface components {
             disagree_count: number;
             pending_count: number;
         };
+        AnnouncementDetail: components["schemas"]["AnnouncementSummary"] & {
+            body: string;
+            audience: {
+                all?: boolean;
+                users?: components["schemas"]["UserRef"][];
+                groups?: components["schemas"]["GroupRef"][];
+                roles?: components["schemas"]["RoleRef"][];
+                departments?: components["schemas"]["DepartmentRef"][];
+            };
+        };
         AnnouncementResponse: {
             user: components["schemas"]["UserRef"];
             department?: components["schemas"]["DepartmentRef"] | null;
@@ -34501,6 +36847,8 @@ export interface components {
             /** @description Shown once. Hand it to the user by a separate channel. */
             temporary_password: string;
         };
+        /** @enum {string} */
+        UserInvitationStatus: "pending" | "accepted" | "revoked" | "expired";
         /** @description One role row the account will hold, chosen at invite time. Same meaning as an assignment row. */
         UserInvitationAssignment: {
             /** Format: uuid */
@@ -34676,6 +37024,10 @@ export interface components {
             /** Format: date-time */
             last_submission_at?: string | null;
         };
+        IntakeFormWithToken: components["schemas"]["IntakeForm"] & {
+            /** @description The link token. Present only in the answer of create and replace-link; it is not stored and cannot be shown again. */
+            token?: string;
+        };
         IntakeSubmission: {
             /** Format: uuid */
             id: string;
@@ -34731,6 +37083,13 @@ export interface components {
             /** @description True when an admin must hand over the enrolment code before the first sign-in works. */
             two_factor_enrolment_pending: boolean;
         };
+        /**
+         * @description Personal-data fields that follow visibility settings.
+         * @enum {string}
+         */
+        StaffField: "email" | "phone";
+        /** @enum {string} */
+        StaffRegion: "Tripoli" | "Middle" | "WM" | "Zawia" | "Benghazi" | "GM" | "Sebha" | "All";
         StaffMemberFields: {
             name_en?: string;
             name_ar?: string;
@@ -34794,6 +37153,22 @@ export interface components {
                 }[];
             }[];
         };
+        /** @description Full registry row. Returned only to callers allowed to administer the registry. */
+        StaffMember: components["schemas"]["StaffMemberFields"] & {
+            employee_id: components["schemas"]["EmployeeId"];
+            /** @enum {string} */
+            status: "active" | "inactive";
+            linked_user?: components["schemas"]["UserRef"] | null;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"];
+        };
+        StaffMemberInput: components["schemas"]["StaffMemberFields"] & components["schemas"]["WithReason"] & {
+            employee_id: components["schemas"]["EmployeeId"];
+        };
+        /** @description `employee_id` cannot change; deactivate and add a new row instead. */
+        StaffMemberPatch: components["schemas"]["StaffMemberFields"] & components["schemas"]["WithReason"] & Record<string, never>;
         /** @description Hover-card payload. The server applies field visibility; a hidden field is null and named in `hidden_fields`, and the UI shows "Not visible to you". */
         StaffCard: {
             employee_id: components["schemas"]["EmployeeId"];
@@ -34831,6 +37206,12 @@ export interface components {
             /** Format: date-time */
             updated_at?: string;
             updated_by?: components["schemas"]["UserRef"];
+        };
+        StaffVisibilityInput: components["schemas"]["WithReason"] & {
+            fields: {
+                email?: components["schemas"]["StaffFieldVisibility"];
+                phone?: components["schemas"]["StaffFieldVisibility"];
+            };
         };
         TemplateChanges: {
             template_id: string;
@@ -34888,6 +37269,11 @@ export interface components {
                 reason?: string | null;
             }[];
         };
+        /**
+         * @description Closed list returned as `reason` on 422 `template_rejected`. Each rejection is also written to the System Log (`source = template-check`).
+         * @enum {string}
+         */
+        TemplateRejectReason: "size_or_rows_exceeded" | "tpl_missing" | "template_unknown_or_inactive" | "outdated_version" | "wrong_template" | "checksum_mismatch" | "import_not_allowed" | "not_xlsx" | "macros_not_allowed" | "tpl_invalid" | "not_a_master" | "structure_mismatch" | "is_pmis_template";
         /** @description A note about a whole TPL-MASTER upload. Never blocking. */
         UploadWarning: {
             /**
@@ -35773,6 +38159,8 @@ export interface components {
             /** @description 0.12.9 (Q143): the functional groups whose every specialization may take an order of this scope, including codes added later. */
             allowed_groups?: components["schemas"]["SpecializationGroup"][];
         };
+        /** @enum {string} */
+        SpecializationGroup: "CW" | "TE";
         TeamSpecialization: {
             code: string;
             label_en: string;
@@ -35792,6 +38180,16 @@ export interface components {
             scopes: components["schemas"]["TeamScopeMatchRow"][];
             /** @description 0.12.9, optional: labels, group and aliases of listed codes. */
             catalogue?: components["schemas"]["TeamSpecialization"][];
+        };
+        /** @description 0.9.1 (Q97), 0.12.9 (Q143, Q144, Q147), 0.13.0 (Q292). Seed after the 0061 conversion: CW, Tower Erection and Site Adaption allow the group CW; CW Dismantle the group CW and Dismantle; TE Dismantle the group CW, TE and Dismantle; GECOL the group CW and GECOL; TE Installation TE; HLC Fiber (exempt: no team needed); STA and ST none. Since 0.13.0 the group of a specialization is `groups` (Dismantle is CW and TE). */
+        TeamScopeMatch: components["schemas"]["TeamScopeMatchInput"] & {
+            groups: components["schemas"]["SpecializationGroup"][];
+            version: number;
+            /** @description 0.12.9: the caller may save (System Admin or admin.settings edit for all regions); Procurement and Contractors read only. */
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         ContractorRulesInput: {
             /** @description D145b: days before the safety certificate expiry at which the team lead and Procurement are alerted (default 30). Information only. */
@@ -36018,6 +38416,12 @@ export interface components {
             is_active?: boolean;
             /** Format: binary */
             file?: string;
+        };
+        ContractorRules: components["schemas"]["ContractorRulesInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         PerfPair: {
             amber: number;
@@ -36367,6 +38771,18 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
+        /**
+         * @description The single red/amber/green vocabulary (ENG-19, 0.15.4918): green, amber, red, or none below the least sample.
+         * @enum {string}
+         */
+        PerfLevel: "green" | "amber" | "red" | "none";
+        /** @description A field or column code such as national_id or salary. */
+        MaskedFieldCode: string;
+        /**
+         * @description Which consumers the field is withheld from: ai (the AI context), feed (the BI feed) or both. Masked means omitted, never a placeholder.
+         * @enum {string}
+         */
+        MaskedFieldScope: "ai" | "feed" | "both";
         MaskedFieldItem: {
             field: components["schemas"]["MaskedFieldCode"];
             scope: components["schemas"]["MaskedFieldScope"];
@@ -37162,6 +39578,24 @@ export interface components {
              * @enum {string}
              */
             distance_unit?: "km" | "mi";
+            /** @description 0.15.9949. Optional (default false). The offline conflict inbox in the Field queue. */
+            conflict_enabled?: boolean;
+            /** @description 0.15.9949. Optional (default false). Auto-merge fields only one side changed. */
+            conflict_auto_merge?: boolean;
+            /** @description 0.15.9949. Optional (default []). Fields that always need a manual choice. */
+            conflict_manual_fields?: string[];
+            /** @description 0.15.9949. Optional (default []). Attachment fields; both versions kept. */
+            conflict_attachment_fields?: string[];
+            /** @description 0.15.9949. Optional (default true). Keep both versions in the resolution record. */
+            conflict_keep_both?: boolean;
+            /** @description 0.15.9949. Optional (default true). Notify the record owner on resolution. */
+            conflict_notify_owner?: boolean;
+            /** @description 0.15.9949. Optional (default 5). */
+            conflict_max_retries?: number;
+            /** @description 0.15.9949. Optional (default 30). */
+            conflict_backoff_base_seconds?: number;
+            /** @description 0.15.9949. Optional (default 1800). */
+            conflict_backoff_cap_seconds?: number;
         };
         /** @description 0.15.341. The site map on real tiles (Settings > Screens > Map). `enabled` is the switch (off by default); `tile_url` is empty (no tiles, the outline map stays) or a path on this server with {z}, {x} and {y}, such as /tiles/{z}/{x}/{y}.png: never another host, so the Content-Security-Policy is unchanged. Tiles are served by the customer server (self-hosted); no external account or key. */
         UiMap: {
@@ -37226,9 +39660,9 @@ export interface components {
             triage: components["schemas"]["UiTriage"];
             notify_bundle: components["schemas"]["UiNotifyBundle"];
             contractor_watch: components["schemas"]["UiContractorWatch"];
+            contract_lifecycle: components["schemas"]["UiContractLifecycle"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
-            contract_lifecycle: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -37259,9 +39693,9 @@ export interface components {
             triage?: components["schemas"]["UiTriage"];
             notify_bundle?: components["schemas"]["UiNotifyBundle"];
             contractor_watch?: components["schemas"]["UiContractorWatch"];
+            contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
-            contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -37973,6 +40407,8 @@ export interface components {
             updated_at?: string;
             updated_by?: components["schemas"]["UserRef"];
         };
+        /** @enum {string} */
+        DailyPlanColumn: "no" | "site_code" | "site_name" | "tower_owner" | "owner_id" | "latitude" | "longitude" | "region" | "site_type" | "sow" | "contractor" | "aat_se" | "access_valid" | "planned_work" | "actual_work" | "reason" | "remark" | "plan_type" | "assignee" | "company" | "overall_status" | "delivery_scenario";
         DailyPlanNeedsAction: {
             discipline: {
                 enabled: boolean;
@@ -38167,6 +40603,17 @@ export interface components {
                 access?: boolean;
             };
         };
+        DailyPlanSettings: components["schemas"]["DailyPlanSettingsInput"] & {
+            version: number;
+            known_columns: components["schemas"]["DailyPlanColumn"][];
+            default_columns: {
+                progress?: components["schemas"]["DailyPlanColumn"][];
+                tomorrow?: components["schemas"]["DailyPlanColumn"][];
+            };
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"];
+        };
         MfaExemption: {
             user: components["schemas"]["UserRef"];
             exempt: boolean;
@@ -38196,6 +40643,18 @@ export interface components {
             confirmed_at?: string | null;
             confirmed_by?: components["schemas"]["UserRef"] | null;
             version: number;
+        };
+        HolidayInput: components["schemas"]["WithReason"] & {
+            /** @description Default calendar when omitted. */
+            calendar_code?: string;
+            /** Format: date */
+            date: string;
+            name_en: string;
+            name_ar?: string;
+            /** @enum {string} */
+            kind: "national" | "religious";
+            /** @default false */
+            tentative: boolean;
         };
         HolidayPatch: {
             /** Format: date */
@@ -38232,6 +40691,11 @@ export interface components {
             official_confirmed_at?: string | null;
             /** @description 0.14.2 (Q440). Who confirmed it; null while it is not confirmed. */
             official_confirmed_by?: components["schemas"]["UserRef"] | null;
+        };
+        WeekendDaysRequest: components["schemas"]["WithReason"] & {
+            calendar_code?: string;
+            /** @description 0 = Sunday. Default [5, 6]. */
+            weekend_days: number[];
         };
         WeekendDaysResult: {
             calendar_code: string;
@@ -38298,6 +40762,8 @@ export interface components {
             delete: number;
             keep: number;
         };
+        /** @description A part code of the catalogue (`DataResetPart.code`), for example `sites`, `issues`, `users`. */
+        DataResetPartCode: string;
         DataResetPart: {
             code: components["schemas"]["DataResetPartCode"];
             /** @enum {string} */
@@ -38555,6 +41021,12 @@ export interface components {
             blocked_operations?: string[];
             version: number;
         };
+        StructuralFreezeInput: components["schemas"]["WithReason"] & {
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+        };
         DlpVersion: {
             version: number;
             /** @description Setting `dlp.months.cw`, default 3. */
@@ -38573,6 +41045,14 @@ export interface components {
             /** @description A PAC keeps the version in force on its issue date. */
             history: components["schemas"]["DlpVersion"][];
         };
+        DlpVersionInput: components["schemas"]["WithReason"] & {
+            cw_months: number;
+            te_months: number;
+            /** Format: date */
+            effective_from: string;
+        };
+        /** @enum {string} */
+        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "scan" | "child_list";
         /** @description Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`). */
         RegisterColumnAutoNumber: {
             /** @default  */
@@ -38761,6 +41241,8 @@ export interface components {
                 in_template?: boolean;
             };
         };
+        /** @enum {string} */
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders";
         RegisterField: {
             code: string;
             label_en: string;
@@ -39047,6 +41529,8 @@ export interface components {
             /** @description The streams the caller may enter this type on (the fixed one, or the choices they hold). */
             streams: ("CW" | "TE" | "ACQ" | "OM")[];
         };
+        /** @enum {string} */
+        RegisterRecordState: "entry" | "in_review" | "in_approval" | "approved" | "voided";
         RegisterRecord: {
             /** @description 0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record. */
             derived?: {
@@ -39910,6 +42394,11 @@ export interface components {
             icon?: string | null;
             children: (string | components["schemas"]["NavSubHeading"])[];
         };
+        /**
+         * @description 0.15.9679 (9679): `primer` (GitHub Primer palette over the Primer foundation) added as the seventh design; visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
+         * @enum {string}
+         */
+        UiBrand: "current" | "sham" | "executive" | "field" | "obsidian" | "sahara" | "primer";
         /** @description 0.15.230 (0241): the appearance dimensions and their allowed values (the database list `ui_pref_options()` is the source). A subset may be sent; each key holds one of its values. `accent` `default` = the accent of the design. */
         UiPrefs: {
             /** @enum {string} */
@@ -39980,6 +42469,12 @@ export interface components {
             };
             /** @description 0.15.995 (0995): this person order of the main headings. */
             heading_order?: string[];
+        };
+        UiPrefsSelf: components["schemas"]["UiPrefs"] & {
+            /** @description 0.15.231 (0242): the personal sidebar. Never an organization default; a `ui_prefs` body without it keeps the stored sidebar, and a body that names only `sidebar` keeps the stored appearance dimensions. While `identity.allow_user_choice` is false a sidebar-only change stays allowed. */
+            sidebar?: components["schemas"]["UiNav"];
+            /** @description 0.15.9875 (8072): the personal connect preferences. Never an organization default; a `ui_prefs` body without it keeps the stored connect preferences, and a body that names only `connect` keeps the stored appearance dimensions and sidebar. While `identity.allow_user_choice` is false a connect-only change stays allowed. An empty object clears the key. */
+            connect?: components["schemas"]["UiConnectPrefs"];
         };
         /** @description 0.15.9875. The personal connect preferences (`ui_prefs` key `connect`; ui_connect_check). */
         UiConnectPrefs: {
@@ -40056,6 +42551,15 @@ export interface components {
             /** @enum {string} */
             mime: "image/png" | "image/jpeg" | "image/svg+xml" | "image/webp";
         };
+        UiAssetEnabledInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+        };
+        UiIdentityInput: components["schemas"]["WithReason"] & {
+            default_brand: components["schemas"]["UiBrand"];
+            allow_user_choice: boolean;
+            /** @description 0.15.230 (0241): the organization appearance defaults; omitted keeps the current ones. */
+            defaults?: components["schemas"]["UiPrefs"];
+        };
         /** @description 0.15.97. A support link under the sign-in form. http(s) or mailto only. */
         SupportLink: {
             label_en: string;
@@ -40078,7 +42582,7 @@ export interface components {
         /** @description 0.15.538. Setting `data_quality.report` (migration 0476). */
         DataQualitySettings: {
             enabled: boolean;
-            checks: ("site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos")[];
+            checks: ("site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness")[];
             required_site_fields: ("name_ar" | "latitude" | "longitude" | "address" | "site_type" | "site_scenario" | "sub_region" | "cluster_id" | "rf_survey_date" | "acquisition_date" | "project_phase")[];
             max_rows: number;
             /** Format: date-time */
@@ -40088,18 +42592,172 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        DataQualitySettingsInput: components["schemas"]["WithReason"] & {
+            reason?: string;
+            enabled: boolean;
+            checks: string[];
+            required_site_fields: string[];
+            max_rows: number;
+        };
         DataQualityReport: {
             enabled: boolean;
             max_rows: number;
+            /** @description The anomalies of this board run (C5-8 snapshots scanned by C5-9); empty when the setting is off or there is nothing to flag. */
+            anomalies?: components["schemas"]["DataQualityAnomaly"][];
             checks: {
                 /** @enum {string} */
-                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
                 count: number;
                 truncated: boolean;
                 rows: {
                     [key: string]: unknown;
                 }[];
             }[];
+        };
+        /** @description C5-8. Setting `data_quality.trends` (migration 10521). */
+        DataQualityTrendsSettings: {
+            freshness_enabled: boolean;
+            freshness_default_days: number;
+            freshness_days: {
+                [key: string]: number;
+            };
+            thresholds: {
+                [key: string]: number;
+            };
+            threshold_warn_pct: number;
+            /** @enum {string} */
+            summary_frequency: "daily" | "weekly";
+            threshold_notify: boolean;
+            snapshot_retention_days: number;
+            pmo_register_keys: string[];
+            /** Format: date-time */
+            maintenance_mute_until: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        DataQualityTrendsSettingsInput: components["schemas"]["WithReason"] & {
+            reason?: string;
+            freshness_enabled: boolean;
+            freshness_default_days: number;
+            freshness_days: {
+                [key: string]: number;
+            };
+            thresholds: {
+                [key: string]: number;
+            };
+            threshold_warn_pct: number;
+            /** @enum {string} */
+            summary_frequency: "daily" | "weekly";
+            threshold_notify: boolean;
+            snapshot_retention_days: number;
+            pmo_register_keys: string[];
+            maintenance_mute_until: string | null;
+        };
+        DataQualityTrendPoint: {
+            /** Format: date */
+            date: string;
+            count: number;
+        };
+        DataQualityTrendSeries: {
+            /** @enum {string} */
+            check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+            /** @enum {string} */
+            scope: "general" | "pmo";
+            register_key: string;
+            points: components["schemas"]["DataQualityTrendPoint"][];
+            /** @description The last day minus the day before, or null with fewer than two days. */
+            delta: number | null;
+        };
+        DataQualityAlertItem: {
+            /** Format: uuid */
+            id: string;
+            check_key: string;
+            /** Format: date-time */
+            counted_at: string;
+            count: number;
+            threshold: number;
+            /** @enum {string} */
+            severity: "warning" | "critical";
+            notified: boolean;
+            muted: boolean;
+            /** @enum {string} */
+            scope: "general" | "pmo";
+            register_key: string;
+        };
+        DataQualityAlerts: {
+            items: components["schemas"]["DataQualityAlertItem"][];
+            counts: {
+                [key: string]: number;
+            };
+        };
+        DataQualityPruneResult: {
+            deleted: number;
+            rolled_up: number;
+        };
+        /** @description C5-9. Setting `data_quality.anomaly` (migration 10522). */
+        DataQualityAnomalySettings: {
+            enabled: boolean;
+            sensitivity: {
+                [key: string]: number;
+            };
+            default_sensitivity: number;
+            notify: boolean;
+            /** Format: date-time */
+            maintenance_until: string | null;
+            min_history_days: number;
+            baseline_days: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        DataQualityAnomalySettingsInput: components["schemas"]["WithReason"] & {
+            reason?: string;
+            enabled: boolean;
+            sensitivity: {
+                [key: string]: number;
+            };
+            default_sensitivity: number;
+            notify: boolean;
+            maintenance_until: string | null;
+            min_history_days: number;
+            baseline_days: number;
+        };
+        DataQualityAnomaly: {
+            /** Format: uuid */
+            id: string;
+            check_key: string;
+            /** Format: date-time */
+            detected_at: string;
+            count: number;
+            expected_low: number | null;
+            expected_high: number | null;
+            mean: number | null;
+            stddev: number | null;
+            /** @description How many standard deviations the count is from the rolling mean; null for a stalled check. */
+            z: number | null;
+            /** @enum {string} */
+            kind: "spike" | "collapse" | "stalled";
+            /** @enum {string} */
+            severity: "warning" | "critical";
+            /** @enum {string} */
+            status: "open" | "acknowledged" | "muted";
+            /** @enum {string} */
+            scope: "general" | "pmo";
+            register_key: string;
+            notified: boolean;
+        };
+        DataQualityAnomalies: {
+            items: components["schemas"]["DataQualityAnomaly"][];
+            counts: {
+                [key: string]: number;
+            };
         };
         /** @description 0.15.292. Setting `media.gallery` (migration 0396). */
         MediaSettings: {
@@ -40135,6 +42793,24 @@ export interface components {
             version: number;
             can_edit: boolean;
             thumbnails_available: boolean;
+        };
+        MediaSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            snag_photos: boolean;
+            document_kinds: string[];
+            register_keys: string[];
+            include_site_documents: boolean;
+            exclude_doc_codes: string[];
+            image_only: boolean;
+            show_withdrawn: boolean;
+            page_size: number;
+            export_max_mb?: number;
+            notify_new_photo?: boolean;
+            notify_min_photos?: boolean;
+            notify_export_ready?: boolean;
+            min_photos_after_hours?: number;
+            min_photos_repeat_days?: number;
+            thumbnails: components["schemas"]["MediaThumbnails"];
         };
         MediaExportInput: {
             items: {
@@ -40306,6 +42982,10 @@ export interface components {
             /** Format: date-time */
             last_scanned_at?: string | null;
         };
+        MediaGeoScanResult: components["schemas"]["MediaGeoStatus"] & {
+            /** @description Images read by this call. */
+            done: number;
+        };
         MediaItemPage: {
             enabled: boolean;
             items: components["schemas"]["MediaItem"][];
@@ -40338,6 +43018,9 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        FieldFormsInput: components["schemas"]["WithReason"] & {
+            forms: components["schemas"]["FieldFormKind"][];
         };
         FieldFormSubmit: {
             /** Format: uuid */
@@ -40408,6 +43091,14 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        CapacityPlanInput: components["schemas"]["WithReason"] & {
+            skills: components["schemas"]["CapacitySkill"][];
+            crews: components["schemas"]["CapacityCrew"][];
+            efforts: components["schemas"]["CapacityEffort"][];
+            days_per_week: number;
+            utilization_pct: number;
+            horizon_weeks: number;
         };
         CapacityCell: {
             capacity_days: number;
@@ -40507,6 +43198,60 @@ export interface components {
             /** @description A System Admin or a delegate of `settings` edit for all regions. */
             can_edit: boolean;
         };
+        LoginPageInput: components["schemas"]["WithReason"] & {
+            announcement_en: string;
+            announcement_ar: string;
+            /** @enum {string} */
+            announcement_kind: "info" | "maintenance";
+            animation: boolean;
+            default_locale: ("en" | "ar") | null;
+            support_links: components["schemas"]["SupportLink"][];
+            /** @description Render only (0658): the remember-my-id box of the card. */
+            show_remember?: boolean;
+            show_language_switch?: boolean;
+            show_theme_switch?: boolean;
+            /** @description The help line under the card. */
+            show_help?: boolean;
+            /** @description Empty: the built-in title. */
+            welcome_title_en?: string;
+            welcome_title_ar?: string;
+            welcome_subtitle_en?: string;
+            welcome_subtitle_ar?: string;
+            /**
+             * @description The card alone, or the card beside the brand panel (split, the default, as the page is today).
+             * @enum {string}
+             */
+            layout?: "single" | "split";
+            /**
+             * @description The side of the panel in the split layout (start follows the reading direction).
+             * @enum {string}
+             */
+            panel_side?: "start" | "end";
+            panel_title_en?: string;
+            panel_title_ar?: string;
+            panel_text_en?: string;
+            panel_text_ar?: string;
+            panel_bullets_en?: string[];
+            panel_bullets_ar?: string[];
+            /**
+             * @description The animated graphic, or the uploaded background images.
+             * @enum {string}
+             */
+            bg_mode?: "graphic" | "images";
+            /** @enum {string} */
+            bg_transition?: "fade" | "slide" | "zoom";
+            bg_interval_s?: number;
+            /** @enum {string} */
+            overlay_color?: "default" | "teal" | "blue" | "violet" | "green" | "orange" | "red" | "amber";
+            /** @description percent */
+            overlay_opacity?: number;
+            /** @description Shows the system-frozen screen with the maintenance announcement. A message only: sign-in is not blocked. */
+            frozen?: boolean;
+            /** Format: date-time */
+            frozen_until?: string | null;
+            /** @description Empty or an http(s) or mailto address. */
+            frozen_contact_url?: string;
+        };
         /** @description 0.15.97. The public sign-in page config: ONLY what the signed-out pages render. No version, no audit data, nothing about users. */
         LoginPagePublic: {
             announcement: {
@@ -40592,6 +43337,11 @@ export interface components {
             /** @description A System Admin only. */
             can_edit: boolean;
         };
+        DownloadLocksInput: components["schemas"]["WithReason"] & {
+            templates: boolean;
+            uploaded_files: boolean;
+            generated_documents: boolean;
+        };
         /** @description 0.15.893. May the caller open the security settings pages (N-050, migration 0893). */
         SecurityPagesAccess: {
             /** @description true for a System Admin, a settings editor, or a holder of an allowed role. */
@@ -40618,6 +43368,10 @@ export interface components {
             /** @description A System Admin only. */
             can_edit: boolean;
         };
+        SecurityRoleAccessInput: components["schemas"]["WithReason"] & {
+            /** @description Every id must be an active role. */
+            allowed_role_ids: string[];
+        };
         /** @description 0.15.190. The admin lock keys (setting `security.locks`, migration 0290). */
         SecurityLocks: {
             /** @description true: no feature may create a public link (checked by `SecurityLocksService.assertSharingAllowed`). */
@@ -40631,6 +43385,10 @@ export interface components {
             version: number;
             /** @description A System Admin only. */
             can_edit: boolean;
+        };
+        SecurityLocksInput: components["schemas"]["WithReason"] & {
+            block_public_sharing: boolean;
+            disable_export: boolean;
         };
         /** @description 0.15.901. The inbound-mail setting (`mail.email_in`, migration 0901). */
         EmailInSettings: {
@@ -40708,6 +43466,14 @@ export interface components {
             /** @description A System Admin only. */
             can_edit: boolean;
         };
+        EmailInSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            /** @description null keeps the token in force; a value replaces it (16+ characters while enabled). */
+            token?: string | null;
+            /** @description Full addresses or @domain entries. */
+            allowlist: string[];
+            require_auth_results: boolean;
+        };
         /** @description 0.15.901. The inbound-mail drafts for review (migration 0901). */
         EmailInDrafts: {
             pending_count: number;
@@ -40772,6 +43538,9 @@ export interface components {
             /** @description true when the Message-ID was already staged. */
             dedup: boolean;
         };
+        ViewLogSettingsInput: components["schemas"]["WithReason"] & {
+            entity_types: ("staff" | "site" | "audit")[];
+        };
         /** @description 0.15.899. The recent who-viewed rows (migration 0899). */
         ViewLog: {
             rows: {
@@ -40803,6 +43572,11 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        SupportAccessSettingInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            max_hours: number;
+            default_hours: number;
+        };
         /** @description 0.15.730. The guest access setting (`security.guest_access`, migration 0872). */
         GuestAccessSetting: {
             /** @description false until a System Admin turns it on. */
@@ -40817,6 +43591,26 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        GuestAccessSettingInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            max_days: number;
+            default_days: number;
+        };
+        GuestInput: components["schemas"]["WithReason"] & {
+            /** Format: email */
+            email: string;
+            display_name: string;
+            note?: string;
+            regions: number[];
+            modules: string[];
+            /**
+             * Format: date-time
+             * @description Or days. Omitted both = default_days from now.
+             */
+            expires_at?: string;
+            days?: number;
+            temporary_password?: string;
         };
         /** @description 0.15.730. A guest account. */
         Guest: {
@@ -40838,6 +43632,13 @@ export interface components {
             regions: number[];
             modules: string[];
         };
+        SupportAccessGrantInput: components["schemas"]["WithReason"] & {
+            /** Format: uuid */
+            to_user_id: string;
+            rights: ("templates.edit" | "fields.edit" | "documents.edit" | "warehouse.items.edit")[];
+            /** @description Omitted = default_hours. */
+            hours?: number;
+        };
         /** @description 0.15.194. The passkey setting (`security.passkeys`, migration 0294). */
         PasskeySetting: {
             /** @description false until a System Admin turns it on. */
@@ -40850,6 +43651,9 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        PasskeySettingInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
         };
         PasskeyItem: {
             /** Format: uuid */
@@ -40893,11 +43697,30 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        NewDeviceCodeSettingInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            code_minutes: number;
+            include_admins: boolean;
+        };
+        NewDeviceBypassInput: components["schemas"]["WithReason"] & {
+            /** Format: uuid */
+            user_id: string;
+            minutes?: number;
+        };
         SchedulesInput: {
             daily: number;
             storage_purge: number;
             malware_rescan: number;
             integrity: number;
+        };
+        Schedules: components["schemas"]["SchedulesInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            defaults: components["schemas"]["SchedulesInput"];
+            run_now: string[];
+            enabled: boolean;
         };
         ConnectMobileSettingsContract: {
             enabled: boolean;
@@ -41175,6 +43998,19 @@ export interface components {
             /** @enum {string} */
             source: "env" | "default";
         };
+        FileLimits: components["schemas"]["FileLimitsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            ranges: {
+                company_file_max_mb: components["schemas"]["FileLimitRange"];
+                media_export_max_items: components["schemas"]["FileLimitRange"];
+                presence_minutes: components["schemas"]["FileLimitRange"];
+                finance_scan_max_rows: components["schemas"]["FileLimitRange"];
+            };
+            environment: components["schemas"]["FileLimitEnvironment"][];
+        };
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
@@ -41202,6 +44038,12 @@ export interface components {
             /** @description A System Admin only. */
             can_edit: boolean;
         };
+        OpsLimitsInput: components["schemas"]["WithReason"] & {
+            /** @description The limits that differ from their default, key to value. A key that is left out returns to its default. */
+            values: {
+                [key: string]: number;
+            };
+        };
         /** @description 0.15.829. The training mode banner (setting `ui.training_mode`, migration 0829). */
         TrainingMode: {
             on: boolean;
@@ -41214,6 +44056,11 @@ export interface components {
             version: number;
             /** @description A System Admin only. */
             can_edit: boolean;
+        };
+        TrainingModeInput: components["schemas"]["WithReason"] & {
+            on: boolean;
+            text_en?: string;
+            text_ar?: string;
         };
         /** @description 0.15.1. The shared order of the side menu (setting `nav.layout`). */
         NavLayout: {
@@ -41234,6 +44081,17 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        NavLayoutInput: components["schemas"]["WithReason"] & {
+            /** @description null returns to the default of the code. */
+            layout: components["schemas"]["NavLayout"] | null;
+        };
+        ImportsSettingsInput: components["schemas"]["WithReason"] & {
+            async_rows: number;
+        };
+        CalendarConfirmationInput: components["schemas"]["WithReason"] & {
+            /** @description true confirms the official calendar, false withdraws the confirmation. */
+            confirmed: boolean;
+        };
         /** @description 0.14.2 (Q440). The setting `calendar.official_confirmed` with who set it and when. */
         CalendarConfirmation: {
             confirmed: boolean;
@@ -41251,6 +44109,10 @@ export interface components {
                 /** @description The number of holidays of that year still tentative (0 for no_holidays). */
                 count: number;
             }[];
+        };
+        MailNotificationKindsInput: components["schemas"]["WithReason"] & {
+            /** @description Notification kinds that are also mailed to the person. An empty list keeps every notification in-app. */
+            kinds: string[];
         };
         /** @description 0.15.1097. One named tick of the scheduler loop. */
         JobRegistryRow: {
@@ -41381,6 +44243,19 @@ export interface components {
                     mode: "inherit" | "internal_only" | "internal_external";
                 };
             };
+        };
+        /** @description 0.15.261. The setting `mail.policy`. */
+        MailPolicy: components["schemas"]["MailPolicyInput"] & {
+            version: number;
+            /** @description The security lock; while on, no external mail is sent. */
+            block_public_sharing: boolean;
+            catalogue: {
+                kind: string;
+                recommended: boolean;
+            }[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         /** @description 0.14.2 (Q441). The setting `mail.notification_kinds` and the kinds it may name. */
         MailNotificationKinds: {
@@ -41572,6 +44447,9 @@ export interface components {
             /** @description A System Admin or a delegate of `settings` edit for all regions. */
             can_edit: boolean;
         };
+        DashboardTargetPolicyInput: components["schemas"]["WithReason"] & {
+            manual_override: boolean;
+        };
         /** @description 0.15.367: the registered, not cancelled sites per project phase (sites.project_phase) with the share on air, and the targets derived from them. Only the sites and their On-Air task are read; nothing is typed. */
         DashboardOpsPhaseScope: {
             /** @description False when the caller has no dashboard region; every figure is then null. */
@@ -41762,6 +44640,10 @@ export interface components {
             version: number;
             /** @description A System Admin or a delegate of `settings` edit for all regions. */
             can_edit: boolean;
+        };
+        DashboardFinanceReadersInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            role_codes: string[];
         };
         /** @description 0.15.203 (item 6): the open snags and NCRs of the in-scope sites, the average closure age of each and the first-time acceptance rate. */
         DashboardOpsQuality: {
@@ -42478,6 +45360,11 @@ export interface components {
             /** @description 0.15.5073. The If-Match counter. */
             version: number;
         };
+        MarketplaceApprovalsInput: components["schemas"]["WithReason"] & {
+            request_ttl_days: number;
+            alerts: boolean;
+            retention_days: number;
+        };
         MarketplaceRequestInput: {
             /** @description 0.15.5073. A catalogue key such as switch:weather. */
             card_key: string;
@@ -42529,6 +45416,27 @@ export interface components {
             row_version: number;
         } & {
             [key: string]: unknown;
+        };
+        MarketplaceReleaseInput: components["schemas"]["WithReason"] & {
+            card_key: string;
+            version: string;
+            /** @description 0.15.5073. The release fingerprint (a content hash). */
+            fingerprint?: string | null;
+            compat_min?: string | null;
+            compat_max?: string | null;
+            changelog_en?: string | null;
+            changelog_ar?: string | null;
+            /** @enum {string} */
+            scan_status: "scan_pending" | "scan_pass" | "scan_fail";
+            scan_result?: string | null;
+            /** Format: date-time */
+            scanned_at?: string | null;
+            depends_on?: string[] | null;
+            conflicts?: string[] | null;
+            /** @description 0.15.5073. Settings keys and values a rollback to this release restores (update only). */
+            settings_snapshot?: {
+                [key: string]: unknown;
+            } | null;
         };
         MarketplaceRelease: {
             /** Format: uuid */
@@ -42728,6 +45636,13 @@ export interface components {
             /** @description Amber from this score, red below. Must be below green. */
             amber: number;
         };
+        /** @description 0.15.435. The setting dashboard.health_bands (default 85 and 70). */
+        HealthBands: components["schemas"]["HealthBandsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         DashboardWarehouseStockTotals: {
             received: number;
             issued: number;
@@ -42889,11 +45804,36 @@ export interface components {
             /** @description 0.15.9371. The highest a derived coefficient can be (default 4). Left out on a save: the current bound stays. */
             max_coefficient?: number;
         };
+        /** @description 0.15.4682. The setting dashboard.site_complexity_weighting (default on). */
+        SiteComplexityWeighting: components["schemas"]["SiteComplexityWeightingInput"] & {
+            /** @description 0.15.9371. The lowest a derived coefficient can be (default 0.25). */
+            min_coefficient: number;
+            /** @description 0.15.9371. The highest a derived coefficient can be (default 4). */
+            max_coefficient: number;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         TabActivitiesInput: {
             /** @description Activity codes the CW tab counts. */
             cw: string[];
             /** @description Activity codes the TE tab counts. */
             te: string[];
+        };
+        /** @description 0.15.1220. The setting dashboard.tab_activities (default CW = A2, A4; TE = A5, A6, A7). */
+        TabActivities: components["schemas"]["TabActivitiesInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        /** @description 0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday). */
+        SnapshotSchedule: components["schemas"]["SnapshotScheduleInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         ProgressRagItemInput: {
             /** @description True: the figure is coloured by green and amber. False: no colour (the stored numbers are kept). */
@@ -42908,6 +45848,20 @@ export interface components {
                 velocity: components["schemas"]["ProgressRagItemInput"];
             };
         };
+        ProgressRagItem: components["schemas"]["ProgressRagItemInput"] & {
+            /** @enum {string} */
+            code: "spi" | "progress_gap" | "velocity";
+            label_en: string;
+            label_ar: string;
+            /** @enum {string} */
+            unit: "index" | "points" | "points_per_week";
+            min: number;
+            max: number;
+            /** @description The suggested green (not stored). */
+            default_green: number;
+            /** @description The suggested amber (not stored). */
+            default_amber: number;
+        };
         WeatherConfigInput: {
             enabled: boolean;
             /** @enum {string} */
@@ -42917,6 +45871,13 @@ export interface components {
             rain_mm: number;
             wind_kmh: number;
             heat_c: number;
+        };
+        /** @description 0.15.2770. The setting weather.config (off by default). */
+        WeatherConfig: components["schemas"]["WeatherConfigInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         WeatherDay: {
             /** Format: date */
@@ -43146,6 +46107,26 @@ export interface components {
             green: number;
             amber: number;
         };
+        RagThresholdItem: components["schemas"]["RagThresholdItemInput"] & {
+            /** @description The context code (the KPI contexts are kpi_ plus the KPI code). */
+            code: string;
+            /** @enum {string} */
+            grp: "kpi" | "progress" | "contractor" | "risk" | "site" | "milestone" | "warehouse";
+            label_en: string;
+            label_ar: string;
+            unit: string;
+            min: number;
+            max: number;
+            /**
+             * @description Whether a higher or a lower value is better.
+             * @enum {string}
+             */
+            direction: "higher" | "lower";
+            /** @description The suggested green (not stored). */
+            default_green: number;
+            /** @description The suggested amber (not stored). */
+            default_amber: number;
+        };
         WarrantyDefaultMonthsInput: {
             rows: {
                 /** Format: uuid */
@@ -43154,14 +46135,35 @@ export interface components {
                 months: number;
             }[];
         };
+        /** @description 0.15.1366. The setting warranty.default_months (empty by default). */
+        WarrantyDefaultMonths: components["schemas"]["WarrantyDefaultMonthsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         WarrantyDefaultMonthsLookup: {
             months: number | null;
             /** @enum {string|null} */
             source: "contractor_scope" | "scope" | "contractor" | null;
         };
+        /** @description 0.15.431. The setting dashboard.forecast_window_weeks (default 4). */
+        ForecastWindow: components["schemas"]["ForecastWindowInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         ForecastWindowInput: {
             /** @description How many of the last real weeks the forecast averages the weekly gain over. */
             weeks: number;
+        };
+        /** @description 0.15.1190. The setting dashboard.curve_source (default snapshots). */
+        CurveSource: components["schemas"]["CurveSourceInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         CurveSourceInput: {
             /**
@@ -43218,6 +46220,13 @@ export interface components {
                 progress_pct: number;
                 planned_pct: number | null;
             }[];
+        };
+        /** @description 0.15.474. The setting dashboard.forecast_method (default mean). */
+        ForecastMethod: components["schemas"]["ForecastMethodInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         ForecastMethodInput: {
             /**
@@ -43280,78 +46289,6 @@ export interface components {
                 site_count: number;
             }[];
         };
-        /** @description 0.15.9343 (P-03). A portfolio: a group of projects, with the codes of its projects. */
-        Portfolio: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            name_en: string;
-            name_ar: string | null;
-            is_active: boolean;
-            project_codes: string[];
-        };
-        PortfolioCreateInput: {
-            reason: string;
-            code: string;
-            name_en: string;
-            name_ar?: string;
-        };
-        PortfolioCreateResult: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            name_en: string;
-            name_ar: string | null;
-        };
-        PortfolioAssignInput: {
-            reason: string;
-            /** Format: uuid */
-            project_id: string;
-            portfolio_code: string | null;
-        };
-        PortfolioAssignResult: {
-            /** Format: uuid */
-            project_id: string;
-            portfolio_code: string | null;
-        };
-        /** @description 0.15.9343 (P-03). The portfolio rollup: one entry per portfolio of the caller's portfolio regions. */
-        PortfoliosRollup: {
-            /** Format: date */
-            ref_date: string;
-            /** Format: uuid */
-            weight_set_id?: string | null;
-            portfolios: components["schemas"]["PortfolioEntry"][];
-            unassigned: components["schemas"]["PortfolioUnassigned"] | null;
-        };
-        PortfolioEntry: {
-            portfolio: {
-                /** Format: uuid */
-                id: string;
-                code: string;
-                name_en: string;
-                name_ar: string | null;
-            };
-            sites: number;
-            progress_pct: number | null;
-            planned_pct: number | null;
-            spi: number | null;
-            /** @enum {string|null} */
-            rag: "green" | "amber" | "red" | null;
-            projects: components["schemas"]["PortfolioProject"][];
-            best_project: components["schemas"]["PortfolioProjectRef"] | null;
-            worst_project: components["schemas"]["PortfolioProjectRef"] | null;
-        };
-        PortfolioUnassigned: {
-            sites: number;
-            progress_pct: number | null;
-            planned_pct: number | null;
-            spi: number | null;
-            projects: components["schemas"]["PortfolioProject"][];
-        };
-        PortfolioProjectRef: {
-            code: string | null;
-            progress_pct: number | null;
-        };
         /** @description 0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller's dashboard regions. */
         PortfolioRollup: {
             /** Format: date */
@@ -43375,8 +46312,13 @@ export interface components {
             spi: number | null;
             /** @enum {string|null} */
             rag: "green" | "amber" | "red" | null;
-            owner?: { id: string; display_name: string } | null;
+            owner?: {
+                /** Format: uuid */
+                id: string;
+                display_name: string;
+            } | null;
             team_code?: string | null;
+            /** Format: date */
             go_live_date?: string | null;
             regions: components["schemas"]["PortfolioRegion"][];
             best_site: components["schemas"]["PortfolioSiteRef"] | null;
@@ -43439,6 +46381,31 @@ export interface components {
                 }[];
             }[];
         };
+        /** @description 0.15.24 (F20). Seed: no targets; thresholds are the defaults of the catalogue (owner to confirm); every card shown in its default order. */
+        DashboardSettings: components["schemas"]["DashboardSettingsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            catalogue: {
+                kpis: {
+                    code: string;
+                    label_en: string;
+                    label_ar: string;
+                    /** @enum {string} */
+                    unit: "pct" | "days" | "count";
+                    /** @enum {string} */
+                    direction: "higher" | "lower";
+                    default_green: number;
+                    default_amber: number;
+                }[];
+                cards: {
+                    code: string;
+                    label_en: string;
+                    label_ar: string;
+                }[];
+            };
+        };
         DeriveRule: {
             key: string;
             enabled: boolean;
@@ -43473,14 +46440,59 @@ export interface components {
         ReadyNotifyInput: {
             rules: components["schemas"]["ReadyNotifyRule"][];
         };
+        /** @description 0.15.4997. Seed: Procurement scope HLC to HLC (on); warehouse, quality, dismantle and issues proposed (off). */
+        ReadyNotify: components["schemas"]["ReadyNotifyInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar?: string | null;
+                fields: {
+                    code: string;
+                    label_en: string;
+                    label_ar?: string | null;
+                }[];
+            }[];
+        };
         DeriveRulesInput: {
             rules: components["schemas"]["DeriveRule"][];
+        };
+        /** @description 0.15.260. Seed: the GECOL and HLC contractor from Procurement (the rules that were hard-coded). */
+        DeriveRules: components["schemas"]["DeriveRulesInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            registers: {
+                register_key: string;
+                fields: {
+                    code: string;
+                    label_en: string;
+                    label_ar?: string | null;
+                }[];
+            }[];
         };
         GecolOrderWarningsInput: {
             enabled: boolean;
             chains: string[][];
             /** @description The GECOL date field the billing conversion follows (the contract event), or null. */
             billing_after: string | null;
+        };
+        /** @description 0.12.11 (Q151). Seed: enabled false; chains [request_date, survey_date, layout_received, layout_approved] and [installation_finish, aat_acceptance_date, power_on_date]; billing_after null. */
+        GecolOrderWarnings: components["schemas"]["GecolOrderWarningsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The GECOL date fields a chain may name. */
+            fields: {
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+            }[];
         };
         RegisterRecordStep: {
             /** Format: uuid */
@@ -43513,6 +46525,11 @@ export interface components {
                 scopes: string[] | null;
             }[];
         };
+        /**
+         * @description 0.15.240. Intake triage: waiting (`pending`, `deferred`) or decided (`accepted`, `rejected`, `merged`).
+         * @enum {string}
+         */
+        TriageState: "pending" | "accepted" | "deferred" | "rejected" | "merged";
         /** @description 0.15.240: one intake-triage decision. The note is required for `reject` and `merge`; `merge` also names the surviving record. */
         TriageRequest: {
             /** @enum {string} */
@@ -43564,6 +46581,11 @@ export interface components {
             /** @description Register placements only: one record type of the register (for example ncr of Quality); null = every record of the register. */
             record_type?: string | null;
         };
+        /**
+         * @description CW forms issued by the system. TE forms are deferred (classification pending).
+         * @enum {string}
+         */
+        FormKind: "dn" | "rn" | "pac" | "fac" | "snag_list";
         DocumentTypeFields: {
             /** @enum {string} */
             kind?: "scanned_document" | "photo" | "email" | "report" | "excel_template" | "generated_form";
@@ -43593,6 +46615,28 @@ export interface components {
              */
             classification?: "public" | "internal" | "restricted";
         };
+        DocumentType: components["schemas"]["DocumentTypeFields"] & {
+            /** Format: uuid */
+            id: string;
+            /** @description Stable, for example A2, B7, CW_PAC. */
+            code: string;
+            /** @description Row version (ETag). */
+            version: number;
+            /** @description Library version tasks snapshot on open (ADR 0007 §4). 0 = never published (not on any task yet). */
+            published_version?: number;
+            has_unpublished_changes?: boolean;
+            /** @description Seeded from the blueprint and the Master (stages 4 to 10) and not yet reviewed by the product owner; cleared by the first publish. */
+            needs_review?: boolean;
+            /** @description Only on `GET /document-library/{doc_type_id}`: pending or ongoing tasks an "also open tasks" publish would reach. */
+            open_task_count?: number;
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"];
+        };
+        DocumentTypeInput: components["schemas"]["DocumentTypeFields"] & components["schemas"]["WithReason"] & {
+            code: string;
+        };
+        DocumentTypePatch: components["schemas"]["DocumentTypeFields"] & components["schemas"]["WithReason"] & Record<string, never>;
         DocumentTypeVersion: {
             version_no: number;
             /** Format: date-time */
@@ -43654,6 +46698,13 @@ export interface components {
              */
             pack?: "acceptance";
         };
+        /** @description Common publish body (ADR 0007 §1). */
+        PublishRequest: components["schemas"]["WithReason"] & {
+            /** Format: date */
+            effective_from: string;
+            /** @enum {string} */
+            apply_to: "new_only" | "open_too";
+        };
         PublishResult: {
             published_version?: number;
             /** @description For the confirmation dialog; approved tasks are never touched. */
@@ -43685,6 +46736,71 @@ export interface components {
              */
             reference_form_id?: string | null;
             notes?: string | null;
+        };
+        GeneratedFormInput: components["schemas"]["GeneratedFormFields"] & {
+            form_kind: components["schemas"]["FormKind"];
+            /** Format: uuid */
+            site_id: string;
+        };
+        GeneratedFormPatch: components["schemas"]["GeneratedFormFields"] & Record<string, never>;
+        GeneratedForm: components["schemas"]["GeneratedFormFields"] & {
+            /** Format: uuid */
+            id: string;
+            form_kind: components["schemas"]["FormKind"];
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            region_id?: components["schemas"]["RegionId"];
+            /** @enum {string} */
+            status: "prepared" | "generated" | "voided";
+            /** @example DN-CW-TR-2026-0001 */
+            number?: string | null;
+            template_version?: number | null;
+            contractor?: components["schemas"]["ExternalPartyRef"];
+            /** @description PAC only: net quantities on site (DN minus RN). */
+            boq_lines?: components["schemas"]["FormLine"][];
+            /** @description PAC and snag list. */
+            snags?: components["schemas"]["Snag"][];
+            /** @description Names and positions from the Responsibility Matrix. Signatures stay blank. */
+            signatories?: {
+                label?: string;
+                user?: components["schemas"]["UserRef"];
+                position?: string | null;
+            }[];
+            /** @description Why generation is blocked, if it is. */
+            guard?: {
+                can_generate?: boolean;
+                open_snag_count?: number;
+                code?: components["schemas"]["ErrorCode"] | null;
+            };
+            qr_url?: string | null;
+            /** Format: uuid */
+            pdf_file_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Slot that receives the signed scan.
+             */
+            slot_id?: string | null;
+            /** Format: date-time */
+            generated_at?: string | null;
+            generated_by?: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            voided_at?: string | null;
+            void_reason?: string | null;
+            /** Format: uuid */
+            replaced_by_id?: string | null;
+            /** Format: uuid */
+            replaces_id?: string | null;
+            /** Format: uuid */
+            stock_movement_id?: string | null;
+            version: number;
+        };
+        VoidFormRequest: components["schemas"]["WithReason"] & {
+            /**
+             * @description Also generate a replacement with a new number from the same data.
+             * @default false
+             */
+            reissue: boolean;
         };
         VoidFormResult: {
             voided: components["schemas"]["GeneratedForm"];
@@ -43826,6 +46942,41 @@ export interface components {
             version: number;
             has_values: boolean;
         };
+        WarehouseItemColumnPatch: components["schemas"]["WithReason"] & {
+            label_en?: string;
+            label_ar?: string | null;
+            /** @enum {string} */
+            data_type?: "text" | "number" | "date" | "bool";
+            required?: boolean;
+            section?: string | null;
+            sort_order?: number;
+            in_templates?: boolean;
+            in_exports?: boolean;
+            in_list_filters?: boolean;
+            is_active?: boolean;
+            reason?: components["schemas"]["Reason"];
+        };
+        WarehouseItemColumnCreate: components["schemas"]["WarehouseItemColumnPatch"] & {
+            code: string;
+        };
+        WarehouseItem: components["schemas"]["WarehouseItemFields"] & {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            /** @description The As-Built item linked to this item (Q74). */
+            readonly as_built_item_code?: string | null;
+            /** @description Values of the extra columns (P6). */
+            custom?: {
+                [key: string]: unknown;
+            };
+            /** @description True when nothing points to the item, so it can be deleted for real (0160). */
+            readonly deletable?: boolean;
+            version: number;
+        };
+        WarehouseItemInput: components["schemas"]["WarehouseItemFields"] & components["schemas"]["WithReason"] & {
+            code: string;
+        };
+        WarehouseItemPatch: components["schemas"]["WarehouseItemFields"] & components["schemas"]["WithReason"] & Record<string, never>;
         StockLevel: {
             /** Format: uuid */
             item_id: string;
@@ -43849,6 +47000,11 @@ export interface components {
             /** @description 0.13.1 (Q270): the quantity held by pending quarantine exits; it can no longer be taken by another exit. Always 0 for a site. */
             quarantine_pending?: number;
         };
+        /**
+         * @description D6: Sham PMIS status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
+         * @enum {string}
+         */
+        DispatchNeedStatus: "complete" | "short" | "pending_configuration" | "not_applicable";
         SiteDispatchLine: {
             need_unit: string;
             /** @description Items of one group are alternatives (ROUTER); otherwise the item code. */
@@ -44022,6 +47178,9 @@ export interface components {
             /** @description A System Admin only. */
             can_edit: boolean;
         };
+        WarehouseLotsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+        };
         /** @description 0.15.3822. The stock of one lot of an item. */
         LotLevel: {
             /** Format: uuid */
@@ -44151,6 +47310,22 @@ export interface components {
             sort_order?: number;
             is_active?: boolean;
         };
+        AsBuiltItem: components["schemas"]["AsBuiltItemFields"] & {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            /** @enum {string} */
+            section: "cw" | "te";
+            /** @description The number field of the As-Built register that holds the quantity (q_<code>). */
+            field_code: string;
+            version: number;
+        };
+        AsBuiltItemInput: components["schemas"]["AsBuiltItemFields"] & components["schemas"]["WithReason"] & {
+            code: string;
+            /** @enum {string} */
+            section: "cw" | "te";
+        };
+        AsBuiltItemPatch: components["schemas"]["AsBuiltItemFields"] & components["schemas"]["WithReason"] & Record<string, never>;
         SnagType: {
             /** Format: uuid */
             id: string;
@@ -44198,6 +47373,16 @@ export interface components {
             items: components["schemas"]["SnagSeverity"][];
             version: number;
         };
+        SnagSeveritiesPut: components["schemas"]["WithReason"] & {
+            /** @description The whole list in display order. A code in the catalogue cannot be left out (deactivate it). */
+            items: {
+                code: string;
+                name_en: string;
+                name_ar?: string | null;
+                blocks: boolean;
+                is_active?: boolean;
+            }[];
+        };
         SnagEvidenceDecision: {
             /** @enum {string} */
             decision: "accept" | "reject";
@@ -44227,6 +47412,12 @@ export interface components {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
+        };
+        DocumentsQcSettingsPut: components["schemas"]["WithReason"] & {
+            new_version_inherit?: boolean;
+            exif_tolerance_hours?: number;
+            photo_geofence_m?: number;
+            require_in_app_camera?: boolean;
         };
         SnagPhoto: {
             /** Format: uuid */
@@ -44360,6 +47551,11 @@ export interface components {
                 reason: string;
             }[];
         };
+        /**
+         * @description `entry`: being prepared by L1 (also after L2 returned it). `in_approval`: waiting for L2. `approved`: the site was created. `rejected`: a row of an uploaded file that L2 returned (the file is corrected and uploaded again). `discarded`: dropped by L1.
+         * @enum {string}
+         */
+        SiteDraftStatus: "entry" | "in_approval" | "approved" | "rejected" | "discarded";
         /** @description The identity and scope of a site (Master B, C:S, X:AG). The region is `region_id` or `region` (a name, code or alias). Blank values are left out. No landlord, contact, phone or e-mail field exists (Q469). */
         SiteDraftInput: {
             /** @description Latin letters, digits, space, dot, dash, underscore or slash. Stored upper-case. */
@@ -44564,6 +47760,8 @@ export interface components {
             is_active?: boolean;
             reason: string;
         };
+        /** @enum {string} */
+        CustomFieldEntity: "site" | "milestone" | "gate" | "task" | "rf_design" | "acquisition" | "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle";
         CustomFieldFields: {
             label_en?: string;
             label_ar?: string | null;
@@ -44597,6 +47795,36 @@ export interface components {
             master_export_column?: string | null;
             is_active?: boolean;
         };
+        CustomFieldDefinition: components["schemas"]["CustomFieldFields"] & {
+            /** Format: uuid */
+            id: string;
+            entity_type: components["schemas"]["CustomFieldEntity"];
+            /** @description Set for task-scoped fields. */
+            task_code?: string | null;
+            code: string;
+            /** @enum {string} */
+            data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file";
+            /** @description A field holding values cannot be re-typed or re-keyed. */
+            has_values?: boolean;
+            version: number;
+        };
+        CustomFieldInput: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & {
+            entity_type: components["schemas"]["CustomFieldEntity"];
+            task_code?: string;
+            code: string;
+            /** @enum {string} */
+            data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file";
+        };
+        CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+        /** @enum {string} */
+        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced" | "due_date" | "due_date_overdue" | "due_date_escalation";
+        /** @enum {string} */
+        NotificationCategory: "approvals" | "tasks" | "sla" | "registers" | "security" | "system";
+        /**
+         * @description Default recipient of a type. `holder` = the person (or group) holding the level; `team_lead` = the Team Lead of the task's module and region.
+         * @enum {string}
+         */
+        NotificationRecipientKind: "holder" | "previous_holder" | "team_lead" | "project_manager" | "system_admins" | "affected_user" | "actor";
         NotificationChannels: {
             in_app: boolean;
             email: boolean;
@@ -44778,6 +48006,10 @@ export interface components {
             security_log_days: number;
             audit_log_days: number;
         };
+        /** @enum {string} */
+        SecurityEvent: "sign_in_started" | "sign_in_succeeded" | "callback_account_mismatch" | "sign_in_failed" | "sign_in_locked" | "sign_in_rate_limited" | "signed_out" | "session_expired" | "session_ended" | "session_revoked_by_admin" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "step_up_passed" | "step_up_failed" | "break_glass_used" | "two_factor_passed" | "two_factor_failed" | "recovery_code_used" | "two_factor_enrolled" | "password_changed" | "password_reset" | "project_data_reset";
+        /** @enum {string} */
+        SecurityOutcome: "success" | "failure" | "info";
         SecurityLogEntry: {
             /**
              * Format: int64
@@ -45032,6 +48264,11 @@ export interface components {
             /** @description The caller's own session. */
             is_current?: boolean;
         };
+        /**
+         * @description How the change was made (0.10.0): manual (a person in the web app, also drag and button), template (an approved-template batch row), bulk (a bulk action), api (a bearer client, later), job (a background job).
+         * @enum {string}
+         */
+        Via: "manual" | "template" | "bulk" | "api" | "job";
         Device: {
             /**
              * @example Chrome
@@ -45157,6 +48394,13 @@ export interface components {
             by?: string | null;
             host?: string | null;
         };
+        /** @enum {string} */
+        SecurityAlertRule: "failed_sign_ins" | "failed_sign_ins_ip" | "new_ip" | "large_export" | "admin_set_changed" | "retention_reduced" | "alert_settings_weakened" | "audit_integrity_failure" | "malware_upload" | "break_glass_used" | "backup_missing" | "backup_late" | "job_failed";
+        /**
+         * @description `info` (0.12.3): a new address inside a trusted network.
+         * @enum {string}
+         */
+        AlertSeverity: "info" | "low" | "medium" | "high" | "critical";
         /** @description Severity per configurable rule (0.12.3, Q168). Defaults: failed_sign_ins medium, failed_sign_ins_ip medium, new_ip low, large_export medium, admin_set_changed high, alert_settings_weakened high, malware_upload high, break_glass_used critical, backup_missing high (0.15.130), backup_late high and job_failed medium (0.15.350). */
         AlertSeverityMap: {
             failed_sign_ins?: components["schemas"]["AlertSeverity"];
@@ -45275,6 +48519,8 @@ export interface components {
             user?: components["schemas"]["UserRef"];
             revoked_count: number;
         };
+        /** @enum {string} */
+        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "message_received" | "meeting_invite" | "meeting_rsvp" | "message_reaction";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -45297,6 +48543,11 @@ export interface components {
              */
             snoozed_until?: string | null;
         };
+        /**
+         * @description 0.4.10 (DD6). How the action was started. Recorded in the audit row; it changes no rule or permission.
+         * @enum {string}
+         */
+        WorkflowVia: "button" | "drag" | "bulk";
         RegisterNoteVia: {
             /** @description Mandatory on reject. */
             note?: string;
@@ -45323,6 +48574,7 @@ export interface components {
             rel: "today";
             offset?: number;
         };
+        FilterValue: string | number | boolean | components["schemas"]["FilterRelativeDate"];
         /** @description One condition. `value` is one value, a list (in, not_in), a pair [from, to] (between), a number of days (in_last_days, in_next_days) or absent (empty, not_empty). */
         FilterCondition: {
             /** @description A key of `GET /saved-views/filter-fields`. */
@@ -45330,6 +48582,10 @@ export interface components {
             operator: components["schemas"]["FilterOperator"];
             value?: components["schemas"]["FilterValue"] | components["schemas"]["FilterValue"][] | null;
         };
+        /** @enum {string} */
+        FilterOperator: "is" | "is_not" | "in" | "not_in" | "contains" | "not_contains" | "empty" | "not_empty" | "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "between" | "before" | "after" | "in_last_days" | "in_next_days";
+        /** @enum {string} */
+        FilterFieldType: "text" | "enum" | "number" | "date" | "bool";
         FilterField: {
             /** @description Built-in key, `f:<code>` (register field), `c:<code>` (site custom field), `ms:<STAGE>` (approved milestone date) or, on `site360-<menu>` (0.15.45), `m:<ord>` (a Master column of the menu). */
             key: string;
@@ -45382,6 +48638,8 @@ export interface components {
             /** @description True when more values match than `limit`. */
             truncated: boolean;
         };
+        /** @description A list screen (0.12.12): `sites`, `sites-stream`, `site-tasks`, `register-<register key>`, `audit-log`, `field-changes`, `security-log`, `system-log` (0.15.2), `tasks-board` (0.15.32, F5). 0.15.45: `GET /saved-views/filter-fields` also takes `site360-<menu>` (menu: master, design_acq, sow, cw, te, hoto, dismantle, om) and `dashboard`. 0.15.49: these two screens have saved views too (the module of `site360-<menu>` is `sites`, the module of `dashboard` is `dashboard`, and a `dashboard` view also needs the Site Register right). 0.15.69: a `register-<register key>` view keeps the layout in `filters` (`layout`, `board_by`, `lane`; see the version note). */
+        SavedViewScreenKey: string;
         /** @description Column control of the screen: order, hidden columns, widths in px and density. Hiding a column never changes a permission. */
         SavedViewColumns: {
             order?: string[];
@@ -45967,6 +49225,11 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        /**
+         * @description The level a task sits at.
+         * @enum {string}
+         */
+        InStateKind: "entry" | "review" | "approve";
         StatusTransition: {
             from_state: string | null;
             to_state: string;
@@ -46216,6 +49479,8 @@ export interface components {
                 };
             }[];
         };
+        /** @enum {string} */
+        StatusHealth: "on_track" | "at_risk" | "off_track";
         StatusUpdateInput: {
             /** @enum {string} */
             scope: "region" | "team";
@@ -46628,6 +49893,16 @@ export interface components {
             /** @description 0.11.0. The scheduled runs of the date (both on a Sunday that ends a month). */
             kinds?: ("weekly" | "month_end")[];
         };
+        /**
+         * @description 0.11.0 (Q127): `weekly` (every Thursday since 0.12.7, D186: setting `dashboard.snapshot_weekday` 4, Africa/Tripoli), `month_end` (the last day of the month; wins when both), `manual` (taken by hand, without a scheduled run).
+         * @enum {string}
+         */
+        SnapshotKind: "weekly" | "month_end" | "manual";
+        /**
+         * @description 0.12.7 (Q116): A = progress rings (default), B = flat segmented track.
+         * @enum {string}
+         */
+        PipelineVariant: "A" | "B";
         AccessRequestTexts: {
             title: string;
             body: string;
@@ -46774,6 +50049,11 @@ export interface components {
             can_correct_history?: boolean;
             items: components["schemas"]["ManualItem"][];
         };
+        /**
+         * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Sham. AAT SE is never a party.
+         * @enum {string}
+         */
+        DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "sham";
         DelayPeriod: {
             /**
              * @description 0.12.7 (Q182). Periods recorded before migration 0059 are approved.
@@ -46878,6 +50158,23 @@ export interface components {
             /** @description English sentence that says how a past date was made. Null for today. */
             note?: string | null;
         };
+        DashboardMeta: components["schemas"]["KpiMeta"] & {
+            /** @description True when the figures are for every site of the project (every region, no filter). */
+            project_wide?: boolean;
+            /** @description Central Project Status items left out because the figures are not project-wide (VI-04) and no manual value is in force (0.11.0: 0 once every central item has a value). */
+            central_items_hidden?: number;
+            /** @description 0.11.0 (Q118): central items measured by a manual value in force on the reference date. */
+            manual_items_measured?: number;
+            /** @description The caller's dashboard regions; null = every region. */
+            scope_regions?: components["schemas"]["RegionId"][] | null;
+            /** @description False since 0.11.0 (Q121). */
+            health_draft?: boolean;
+            /** @description 0.12.7 (D16): the health factors not yet approved, each shown with a draft label. */
+            health_draft_factors?: string[];
+            /** @description 0.12.7 (Q186): false when blocked gates cannot be known for the reference date. */
+            blocked_gates_available?: boolean;
+            pipeline_variant?: components["schemas"]["PipelineVariant"];
+        };
         DashboardFilters: {
             regions: {
                 id: components["schemas"]["RegionId"];
@@ -46899,6 +50196,32 @@ export interface components {
                 name_en: string;
                 name_ar?: string | null;
             }[];
+        };
+        /** @description One milestone of the pipeline for the reference date. Sites for which the milestone does not apply are counted in `not_applicable` only. */
+        DashboardMilestone: components["schemas"]["MilestonePipelineNode"] & {
+            stream_code?: string | null;
+            /** @description Open, previous milestone done, and the gate holds it. Null since 0.12.7 when it cannot be known for the date (Q186): a past date, or a snapshot rebuilt after its date. */
+            blocked?: number | null;
+            /** @description 0.12.7 (Q186). */
+            blocked_available?: boolean;
+            /** @description Sites whose baseline is due by the reference date. */
+            plan?: number;
+            /** @description `completed` minus `plan`. */
+            vs_plan?: number;
+            baseline_missing?: number;
+            /** @description Open and past the baseline. */
+            overdue_open?: number;
+            achieved_late?: number;
+            on_time?: number;
+            /** @description Average working days from the baseline to the actual date over the achieved ones that have a baseline (negative = early). */
+            avg_variance_wd?: number | null;
+            /** @description The same over the achieved-late ones only. */
+            avg_delay_wd?: number | null;
+            gate?: {
+                code?: string;
+                name_en?: string;
+                name_ar?: string | null;
+            } | null;
         };
         DashboardHeadlineMilestone: {
             code: string;
@@ -47873,1516 +51196,6 @@ export interface components {
                 is_active?: boolean;
             }[];
         };
-        MailMessage: components["schemas"]["MailMessageRow"] & {
-            body_text: string;
-            /** @description Sanitized with the Library allow-list (W5). */
-            body_html: string | null;
-            attachments: components["schemas"]["MailAttachmentRef"][];
-        };
-        /** @enum {string} */
-        LabelColour: "red" | "orange" | "amber" | "green" | "teal" | "blue" | "purple" | "pink" | "grey";
-        RecordTemplateValue: string | number | boolean | string[] | null;
-        AttendanceExceptionItem: components["schemas"]["AttendanceEntry"] & {
-            reasons: ("pending_decision" | "out_of_range" | "missing_clock_out" | "late" | "on_absence" | "on_holiday")[];
-        };
-        AttendanceApprovalItem: components["schemas"]["AttendanceEntry"] & {
-            display_name?: string;
-            age_hours?: number | null;
-            overdue: boolean;
-            decided_by_name?: string | null;
-            /** Format: date-time */
-            decided_at?: string | null;
-            decision_note?: string | null;
-        };
-        PmSchedule: components["schemas"]["PmScheduleInput"] & {
-            /** Format: date-time */
-            last_generated_at?: string;
-            /** Format: uuid */
-            last_record_id?: string;
-        };
-        /**
-         * @description 0.15.70 (W5). The lifecycle of a site document: due (its task opened), generated (a filled copy was generated), signed_uploaded (the signed copy is uploaded), in_review (submitted with the task), approved, rejected (returned); superseded is an older file version.
-         * @enum {string}
-         */
-        LibraryDocStatus: "due" | "generated" | "signed_uploaded" | "in_review" | "approved" | "rejected" | "superseded";
-        LibraryArchiveSetting: components["schemas"]["LibraryArchiveConfig"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string;
-            updated_by?: components["schemas"]["UserRef"];
-        };
-        /**
-         * @description The section of a Master column. `status` columns are in every menu.
-         * @enum {string}
-         */
-        SiteMasterSection: "design_acq" | "sow" | "cw" | "te" | "hoto" | "dismantle" | "om" | "status";
-        /** @enum {string} */
-        SiteMasterMenu: "master" | "design_acq" | "sow" | "cw" | "te" | "hoto" | "dismantle" | "om";
-        /**
-         * @description 0.15.35. The kind of source of a Master column or cell: `site` (a field of the site), `task` (a task field), `milestone` (a milestone task, or a gate
-         *     column that shows the date of the milestone before it), `register` (a field of a register record), `baseline` (the latest approved baseline version),
-         *     `derived` (a workbook formula over other values), `custom_field` (a site custom field carrying the column), `not_tracked` (no source in the system).
-         * @enum {string}
-         */
-        SiteMasterSourceKind: "site" | "task" | "milestone" | "register" | "baseline" | "derived" | "custom_field" | "not_tracked";
-        /**
-         * @description 0.15.43. The value type of a Site Master column: `text`, `number`, `date`, `list` (a dropdown list, `list_catalogue`) or `yes_no`. The same five types as
-         *     the task inputs (`template_task_fields.field_type`).
-         * @enum {string}
-         */
-        SiteMasterColumnType: "text" | "number" | "date" | "list" | "yes_no";
-        /** @description 0.15.43. A column with its usage. */
-        SiteMasterColumnDetail: components["schemas"]["SiteMasterColumnAdmin"] & {
-            /** @description The number of sites that hold a value in the column; null for a protected column (the system fills it, it is never counted). */
-            value_count: number | null;
-            /**
-             * @description `hard`: an added column that never held a value. `deactivate`: it holds values, or it is an original column. `blocked`: protected.
-             * @enum {string}
-             */
-            delete_mode: "hard" | "deactivate" | "blocked";
-        };
-        /** @enum {string} */
-        SearchType: "sites" | "registers" | "documents" | "meetings" | "people" | "contractors" | "tasks" | "warehouse_items" | "snags" | "risks" | "issues" | "invoices" | "linked";
-        /** @enum {string} */
-        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "mail_off";
-        /** @description 0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice. */
-        UiContractLifecycle: {
-            /** @description The contract lifecycle module switch (default true). */
-            enabled?: boolean;
-            /** @description A live contract ending within this many days warns about expiry (default 30). */
-            expiry_warn_days?: number;
-            /** @description A live contract whose renewal date is within this many days warns about renewal (default 45). */
-            renewal_warn_days?: number;
-            /** @description An expiry within this many days is critical (default 14). */
-            critical_days?: number;
-            /** @description The currency a new contract takes when none is given (default LYD). */
-            default_currency?: string;
-            /** @description With 1 level a draft amendment can be applied directly; with 2 or 3 it must be approved first, and completing a renewal then also needs the approve grant (default 1). */
-            amendment_approval_levels?: number;
-            /** @description A lifecycle move, a renewal start and a renewal completion need a reason (default true). */
-            require_reason?: boolean;
-        };
-        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
-        /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
-        /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
-        /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
-        /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
-        /** @description 0.15.68 (W8 item 5). The result of a pasted list in `q`: the distinct codes pasted, how many name a site the caller may see on this screen (whatever the other filters), and the codes that name none, in paste order (upper case). A site outside the caller's regions is reported as not found, so the answer reveals nothing the caller may not see. */
-        /** @description 0.15.10460 (package I). relations {catalogue, links[{from_register, field, to_register}], link_count}, graph {dependency_types, limits}, documents {slot_owner_kinds, global_owner_kinds}, esign {states, transitions, document_ref_kinds}, and orchestration (admin.settings view only) {engine_count, layers, health_counts, driving, automation_settings, engines[{key, layer, triggers, links, settings_door, job_codes, carrier, health, jobs}]}. */
-        Reason: string;
-        /** @description Typed confirmation of a dangerous action (0.2.5). Must equal the target code or name named by the operation; a mismatch is 422 `confirmation_mismatch`. Optional: omitted means no typed check. */
-        ConfirmText: string;
-        /**
-         * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-         * @enum {string}
-         */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
-        /**
-         * @description Column codes of the `sites` part that exist in every installation (0.2.6). Other columns of the part (milestone dates, scope flags) and custom fields have codes served by `GET /exports/parts?include_columns=true`.
-         * @enum {string}
-         */
-        SitesExportColumnCode: "site_code" | "site_name" | "region" | "scenario" | "overall_status" | "current_stage" | "progress_pct" | "health_index";
-        /**
-         * @description Column codes of the `tasks` part that exist in every installation (0.2.6). Custom fields on tasks are `cf:<field code>`.
-         * @enum {string}
-         */
-        TasksExportColumnCode: "site_code" | "task_code" | "task_name" | "stage" | "task_state" | "holder" | "due_date" | "sla_status" | "approved_at";
-        /**
-         * @description Stable, language-independent column code of a part. Codes never change when a label is renamed. A custom field is `cf:<field code>`.
-         *     Known codes (0.2.6): `sites` has `SitesExportColumnCode`, `tasks` has `TasksExportColumnCode`. The other parts (registers, `milestones`, `project_status`, `dismantle`) and the milestone and scope columns of `sites` use the same pattern, for example `ms_site_release_actual`; their codes are listed by `GET /exports/parts?include_columns=true`, so a client never guesses them.
-         *     A code is valid only for the part named in `ExportView.source` (the same `site_code` appears in `sites` and `tasks`).
-         */
-        ExportColumnCode: components["schemas"]["SitesExportColumnCode"] | components["schemas"]["TasksExportColumnCode"] | string;
-        /**
-         * @description Module or `module.screen` key. The list is served by `GET /permissions/catalogue`; values below are the seed.
-         * @example sites
-         * @example sites.documents
-         * @example approvals
-         * @example my_work
-         * @example dashboard
-         * @example procurement
-         * @example contractors
-         * @example rf_design
-         * @example acquisition
-         * @example gecol
-         * @example hlc
-         * @example permits_hse
-         * @example warehouse
-         * @example quality
-         * @example issues
-         * @example risks
-         * @example change_control
-         * @example readiness
-         * @example as_built
-         * @example meetings
-         * @example templates
-         * @example reports
-         * @example admin.users
-         * @example admin.matrix
-         * @example admin.workflow
-         * @example admin.settings
-         * @example audit
-         * @example views
-         */
-        ModuleKey: string;
-        /**
-         * @description `manage_users` (module `admin.users`) opens the active-sessions list and session revoke; `view_security_log` (module `admin.security_log`) opens the security log (0.2.5).
-         * @enum {string}
-         */
-        PermissionAction: "view" | "create" | "edit" | "delete" | "approve" | "export" | "import" | "download_documents" | "view_audit" | "administer" | "manage_users" | "view_security_log";
-        /**
-         * @description Ordered; each includes the lower ones. Decides matrix eligibility (ADR 0003 §2). Since 0.6.1 `entry` = L1 (Data Entry) and `approve` = L2
-         *     (Data Reviewer & Approver); `review` (the old middle level) is folded into `approve`: it is still accepted on input and is stored and returned
-         *     as `approve`. A person (or role or group) granted both levels is named at L1 and L2 of the same matrix row.
-         * @enum {string}
-         */
-        PermissionLevel: "view" | "entry" | "review" | "approve" | "admin";
-        /**
-         * @description Closed list for partial delegation (ADR 0003 §5).
-         * @enum {string}
-         */
-        DelegableRight: "unlock" | "skip" | "mark_na" | "accept_without_document" | "accept_without_workflow" | "reopen" | "edit_date" | "reassign" | "users.edit" | "assignments.edit" | "groups.edit" | "matrix.edit" | "roles.edit" | "profiles.edit" | "settings.edit" | "integrations.view" | "settings.view" | "documents.edit" | "templates.edit" | "fields.edit" | "workflow.edit" | "workflow.publish" | "workflow.migrate" | "warehouse.items.edit" | "users.two_factor" | "views.share" | "views.manage";
-        /** @description The id of a region: an integer from 1 to 99. 1 Tripoli, 2 Middle, 3 WM, 4 Zawia, 5 Benghazi, 6 GM, 7 Sebha are the seeded regions; a region added in Settings, Lists (list Regions, N-109) takes the next free id. */
-        RegionId: number;
-        EmployeeId: string;
-        /** @enum {string} */
-        UserStatus: "pending_assignment" | "active" | "suspended" | "disabled";
-        /** @enum {string} */
-        TeamKind: "cw" | "te" | "both" | "none";
-        /** @enum {string} */
-        DeliveryScenario: "new_build" | "expansion" | "hot_swap" | "cold_swap" | "relocation";
-        /** @enum {string} */
-        OverallStatus: "not_started" | "in_progress" | "on_hold" | "completed" | "cancelled";
-        /** @enum {string|null} */
-        ScopeFlag: "yes" | "na" | null;
-        /**
-         * @description 0.5.0. `pending_enrolment` = on, but the user has not set up an authenticator yet.
-         * @enum {string}
-         */
-        TwoFactorLabel: "off" | "pending_enrolment" | "on";
-        /** @description 0.6.0. The one-time enrolment code the admin handed over. Upper or lower case, with or without the dash or spaces. */
-        EnrolCodeInput: string;
-        /** @enum {string} */
-        EmailChangeStatus: "pending" | "approved" | "rejected" | "cancelled";
-        EmailChangeRequestAdmin: components["schemas"]["EmailChangeRequest"] & {
-            user: components["schemas"]["UserRef"];
-            decided_by: components["schemas"]["UserRef"] | null;
-            /** @description 0.12.6: the documented identity check of an approval without a code. */
-            identity_check: string | null;
-        };
-        PhoneChangeRequestAdmin: components["schemas"]["PhoneChangeRequest"] & {
-            user: components["schemas"]["UserRef"];
-            decided_by: components["schemas"]["UserRef"] | null;
-        };
-        /** @description 0.15.9892. Setting `ai.config` (migration 1661). */
-        AiState: components["schemas"]["AiConfig"] & {
-            /** @description access is not off. */
-            enabled?: boolean;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"];
-            version?: number;
-            can_edit?: boolean;
-            has_key?: {
-                local?: boolean;
-                external?: boolean;
-            };
-            usage?: {
-                today?: number;
-                mine_today?: number;
-            };
-        };
-        User: components["schemas"]["UserRef"] & {
-            /** Format: email */
-            email: string;
-            status: components["schemas"]["UserStatus"];
-            /** @enum {string} */
-            locale?: "en" | "ar";
-            /** @enum {string} */
-            theme?: "light" | "dark";
-            /** @description 0.15.41. The personal UI design the user chose; null = follow the organization default (`GET /settings/identity`). */
-            ui_brand?: components["schemas"]["UiBrand"] | null;
-            /** @description 0.15.41. The design the user sees: `ui_brand` while the admin allows a personal choice and one is set, else the organization default. Independent of `theme`. */
-            brand?: components["schemas"]["UiBrand"];
-            /** @description 0.15.230 (0241). The stored personal appearance choices; empty = the organization defaults. 0.15.231 (0242): may carry the key `sidebar` (`UiNav`). */
-            ui_prefs?: components["schemas"]["UiPrefsSelf"];
-            /** @description 0.15.230 (0241). The appearance the user sees (ui_effective_prefs): own choices, else the organization defaults. */
-            appearance?: components["schemas"]["UiPrefs"];
-            is_break_glass?: boolean;
-            /** @description 0.3.0. E.164; a local sign-in identifier. */
-            phone?: string | null;
-            /** @description 0.3.0. The account can sign in with a password. */
-            local_sign_in?: boolean;
-            /** @description 0.4.0. Direct manager. */
-            manager?: components["schemas"]["UserRef"] | null;
-            /** @description 0.4.0. */
-            department?: components["schemas"]["DepartmentRef"] | null;
-            /** @description 0.3.0. A temporary password is waiting to be changed. */
-            must_change_password?: boolean;
-            two_factor?: components["schemas"]["TwoFactorLabel"];
-            /**
-             * Format: date-time
-             * @description 0.6.0. When the outstanding one-time enrolment code ends (a past time = expired); null when none is outstanding. Never the code itself.
-             */
-            two_factor_enrol_code_expires_at?: string | null;
-            /** @description 0.9.2. "Enforced by admin": an admin turned two-factor on, or marked it. The user cannot turn it off. False while it is off. */
-            two_factor_enforced?: boolean;
-            /** @description Drives the "MFA exempt" badge. Detail via GET /users/{user_id}/mfa-exemption. */
-            mfa_exempt?: boolean;
-            /** Format: date-time */
-            mfa_exempt_until?: string | null;
-            /** Format: date-time */
-            last_login_at?: string | null;
-            /**
-             * Format: date-time
-             * @description Soft delete (B14); null while the user is not deleted.
-             */
-            deleted_at?: string | null;
-            deleted_by?: components["schemas"]["UserRef"] | null;
-            delete_reason?: string | null;
-            /** Format: date-time */
-            created_at?: string;
-            version?: number;
-        };
-        /**
-         * @description Badge on a person who holds a task (B14): `deactivated` = status suspended or disabled, `deleted` = soft-deleted. The task stays on the person; the Team Lead decides (B12b).
-         * @enum {string}
-         */
-        UserAccountStatus: "active" | "deactivated" | "deleted";
-        DeleteReason: string;
-        DeletedUser: components["schemas"]["User"] & {
-            /** @description false when the employee ID, the email or the phone is now owned by another account (computed against every other account, 0.15.6). */
-            can_restore?: boolean;
-            /** @enum {string|null} */
-            restore_blocked_reason?: "email_in_use" | "employee_id_in_use" | "phone_in_use" | null;
-        };
-        UserDetail: components["schemas"]["User"] & {
-            assignments?: components["schemas"]["Assignment"][];
-            groups?: components["schemas"]["GroupRef"][];
-            /** @description Union of the active rows. */
-            teams?: components["schemas"]["TeamKind"][];
-        };
-        Role: components["schemas"]["RoleRef"] & {
-            description_en?: string | null;
-            description_ar?: string | null;
-            /** Format: uuid */
-            default_profile_id?: string | null;
-            default_region_ids?: "all" | components["schemas"]["RegionId"][];
-            default_module_keys?: "all" | components["schemas"]["ModuleKey"][];
-            can_hold_matrix_levels: boolean;
-            /** @description 0.12.3 (Q165). */
-            capabilities?: components["schemas"]["RoleCapability"][];
-            /** @description 0.15.80 (0163). Default all three. */
-            dashboard_tabs?: ("pmo" | "cw" | "te")[];
-            /** @description 0.15.80 (0163). Hides the Messages and Inbox menu entries of the holders. Default false. */
-            hide_messages_inbox?: boolean;
-            is_active: boolean;
-            active_assignment_count?: number;
-            version?: number;
-        };
-        /**
-         * @description `audit_full_reader` reads the whole Audit Log (seed: PM); `team_lead` reads the Audit Log of the modules and regions of its assignments while they are valid (seed: RFD_ACQ_TL, CW_TL, TE_TL). Neither gives the security log.
-         * @enum {string}
-         */
-        RoleCapability: "audit_full_reader" | "team_lead";
-        Group: components["schemas"]["GroupRef"] & {
-            description?: string | null;
-            is_active?: boolean;
-            member_count?: number;
-            matrix_cell_count?: number;
-            version?: number;
-        };
-        GroupDetail: components["schemas"]["Group"] & {
-            members?: {
-                user: components["schemas"]["UserRef"];
-                status?: components["schemas"]["UserStatus"];
-                /** Format: date-time */
-                added_at: string;
-                /**
-                 * Format: date
-                 * @description Optional end date of the membership. It only drives the end reminder (setting `expiry.radar`, key `delegation_ends`); it removes nobody.
-                 */
-                ends_on?: string | null;
-            }[];
-        };
-        /**
-         * @description Delegation goes to anyone (owner-answers-2026-11-04.md "Delegation covers anything, to anyone"). Every active member of a role or group holds the delegated rights while they are members; each action is logged "X on behalf of System Admin". Joining the target cannot be used to grant oneself the rights; adding oneself to a target group, or assigning oneself a target role, is refused with `self_beneficiary` unless done by a System Admin acting without delegation.
-         * @enum {string}
-         */
-        DelegationTargetKind: "user" | "role" | "group";
-        View: components["schemas"]["ViewRef"] & {
-            /** @description Stages whose tasks are all in the view. */
-            stage_codes: string[];
-            /** @description Single tasks in the view. CW DLP (B14) and CW FAC (B15) are always in the CW view. The O&M view always lists TE FAC (D18) and Final Closure (Z1); the TE view ends at HOTO (owner decision 2026-11-01, migration 0030). `views.om_team_assigned` decides who acts, not where the task shows; only the tasks that apply now are listed. */
-            task_codes: string[];
-        };
-        /** @description The status of one site within one stream (only the tasks and stages of that stream). */
-        StreamStatus: components["schemas"]["Stream"] & {
-            /**
-             * @description na = the site has no counting task in the stream; done = all of them approved or N/A.
-             * @enum {string}
-             */
-            state: "not_started" | "in_progress" | "done" | "na";
-            /** @description Code of the first stage of the stream that is not done yet; null when done or N/A. */
-            current_stage?: string | null;
-            /** @description Counting tasks approved. */
-            done_tasks: number;
-            /** @description Counting tasks of the stream that are not N/A. */
-            total_tasks: number;
-            /** @description Open tasks past their due date. */
-            late_count: number;
-            /**
-             * Format: date
-             * @description Date of the milestone that closes the stream (the milestone task of its last stage) once approved.
-             */
-            milestone_date?: string | null;
-        };
-        SiteDetail: components["schemas"]["SiteListItem"] & {
-            admin_edits?: components["schemas"]["SiteAdminEdits"];
-            /** @description 0.15.7: a direct admin edit of the site is in force (the "Admin override" badge). */
-            admin_override_active?: boolean;
-            /** @description 0.15.7: the caller is a System Admin. */
-            can_admin_edit?: boolean;
-            owner_site_id?: string | null;
-            sub_region?: string | null;
-            latitude?: number | null;
-            longitude?: number | null;
-            address?: string | null;
-            site_type?: string | null;
-            project_phase?: string | null;
-            delivery_batch?: string | null;
-            cw_delivery_model?: string | null;
-            /** @description 0.14.5: the site owner / tower owner (Master column M, owned by RF & Design). */
-            tower_owner?: string | null;
-            /** @description 0.14.5. */
-            tower_type?: string | null;
-            /** @description 0.14.5: metres. */
-            tower_height_m?: number | null;
-            scope_flags?: {
-                tower_erection?: components["schemas"]["ScopeFlag"];
-                site_adaption?: components["schemas"]["ScopeFlag"];
-                gecol_power?: components["schemas"]["ScopeFlag"];
-                hlc_fiber?: components["schemas"]["ScopeFlag"];
-                te_full?: components["schemas"]["ScopeFlag"];
-                te_ip_router_only?: components["schemas"]["ScopeFlag"];
-            };
-            /** @description 0.15.4: the last switch of the workflow locks and whether the caller may switch them. */
-            workflow_locks_info?: {
-                /** Format: date-time */
-                changed_at?: string | null;
-                changed_by?: components["schemas"]["UserRef"] | null;
-                reason?: string | null;
-                /** @description A System Admin, or the delegable right `unlock` for the region. */
-                can_manage: boolean;
-            };
-            /** @description 0.15.4: the data gaps one by one. */
-            data_gap_items?: components["schemas"]["SiteDataGap"][];
-            /** @description 0.13.2 (Q349). The pipeline style of the site page: the same setting as the dashboard (`dashboard.pipeline_variant`, A = rings, B = flat track). */
-            pipeline_variant?: components["schemas"]["PipelineVariant"];
-            /** @description Information only ("6 of 9 sites at TE PAC"). */
-            cluster_progress?: {
-                cluster_code?: string;
-                sites_total?: number;
-                sites_at_te_pac?: number;
-                /** Format: date */
-                kpi_acceptance_date?: string | null;
-            } | null;
-            pipeline: components["schemas"]["PipelineNode"][];
-            counts?: {
-                open_snags?: number;
-                open_issues?: number;
-                documents_missing?: number;
-            };
-            /** @description The site custom fields the caller may see (Q130: near_airport), with can_edit. */
-            custom_fields?: components["schemas"]["SiteCustomField"][];
-            version: number;
-        };
-        /**
-         * @description ADR 0004 §2. `awaiting_confirmation` and `retired` need schema changes (gate report).
-         * @enum {string}
-         */
-        TaskState: "locked" | "open" | "entry" | "in_review" | "in_approval" | "approved" | "awaiting_confirmation" | "na" | "skipped" | "suspended" | "retired";
-        TaskDetail: components["schemas"]["TaskSummary"] & {
-            /** @description 0.15.7: the admin date overrides of the task, newest first. */
-            overrides?: components["schemas"]["Override"][];
-            /** @description 0.15.6: the caller is a System Admin and the task is not N/A or skipped. */
-            can_override?: boolean;
-            /** Format: date */
-            baseline_date?: string | null;
-            /** Format: date */
-            planned_start?: string | null;
-            /** Format: date */
-            actual_start?: string | null;
-            /** Format: date */
-            submitted_date?: string | null;
-            /** Format: date */
-            approved_date?: string | null;
-            /**
-             * Format: date
-             * @description Site RFI pre-fill (latest condition date).
-             */
-            prefill_date?: string | null;
-            values?: {
-                [key: string]: unknown;
-            };
-            custom?: components["schemas"]["CustomValues"];
-            /** @description Field code -> access for the caller (hidden fields are absent). */
-            field_access?: {
-                [key: string]: "read" | "edit";
-            };
-            approval_path: components["schemas"]["ApprovalPathLevel"][];
-            slots: components["schemas"]["DocumentSlot"][];
-            missing_for_submit?: string[];
-            allowed_actions: components["schemas"]["AllowedAction"][];
-            is_na?: boolean;
-            na_reason?: string | null;
-            workflow_version?: number;
-            /** @description Q462 (0.14.3): why the task carries `historical_no_documents`; null when it does not. */
-            historical_load?: components["schemas"]["TaskHistoricalLoad"] | null;
-        };
-        /**
-         * @description `system_admin`: a delegate acting for the System Admin. `assignee`: a lead acting for the assignee of a level (B12b). Null when `on_behalf_of` is absent.
-         * @enum {string|null}
-         */
-        OnBehalfKind: "system_admin" | "assignee" | null;
-        CommentThreadSettingsInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-            notify_parent_author: boolean;
-        };
-        /**
-         * @description 0.4.6. Code of a matrix row that is not a stage: the register keys, plus `rf_design`, `acquisition` (Q44) and `deliverables` (Q71). 0.9.0: `procurement_hlc`, the row of the Procurement scope HLC (its L1 enters the HLC purchase requests). 0.11.4: `permits_hse_te`, the row of the TE stream of Permits & HSE (its L1 enters the TE permits; `permits_hse` covers CW). 0.12.2: `permits_hse_acq` (Acquisition / RF & Design stream) and `permits_hse_om` (O&M stream) of Permits & HSE (Q220). 0.12.4: `quality_te`, the row of the TE stream of QC snags (Q230; a TE snag uses its region cell, else the Quality region cell, else its global cell, else the Quality global cell).
-         * @enum {string}
-         */
-        MatrixRowKey: "procurement" | "procurement_hlc" | "contractors" | "rf_design" | "acquisition" | "gecol" | "hlc" | "permits_hse" | "permits_hse_te" | "permits_hse_acq" | "permits_hse_om" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "deliverables" | "dismantle" | "quality_te" | "site_creation";
-        WorkflowVersion: components["schemas"]["WorkflowVersionSummary"] & {
-            milestones: components["schemas"]["WorkflowMilestone"][];
-            gates: components["schemas"]["WorkflowGate"][];
-            placements: components["schemas"]["TaskPlacement"][];
-            validation?: {
-                valid?: boolean;
-                problems?: string[];
-                warnings?: string[];
-                master_impact?: {
-                    affected_columns?: string[];
-                    parallel_run_active?: boolean;
-                    confirmation_phrase?: string | null;
-                };
-            };
-            /** @description Revision of the version for If-Match (also the ETag header); every write bumps it. */
-            version_etag?: number;
-            /** @description Decision 4 (0090): the caller may edit tasks, milestones and gates (System Admin or an all-regions delegate). */
-            can_edit?: boolean;
-            can_publish?: boolean;
-        };
-        /** @description What the SLA is measured from, as a code of the workflow version in force: a task code, a milestone code or a gate code (D-1 TE Access uses the Site RFI milestone), or one of the reserved values `PRED` (latest date of the predecessors), `OPEN` (the day the task opens) and `DLP:<task code>:<setting key>` (the date of the task plus the DLP months of the setting `dlp.months.cw` or `dlp.months.te`) and, since 0.4.4, `DLPD:<task code>:<setting key>` (the date of the task plus the calendar days of the setting `sla.dlp_days.cw`, default 90), and, since 0.9.0, `PR:<scope>` (the earliest PR date of the approved Procurement records of that scope on the site; C-3 uses `PR:HLC`), and, since 0.12.0, `A|B` (the first of the codes whose task is not N/A on the site; D-1 uses `MS4|MS1`, Q2; a missing date waits, it never starts today). The contract has no separate catalogue; an unknown code is 422 `validation_failed` with `errors[].code` = `unknown_start_event`. */
-        SlaStartEvent: string;
-        /**
-         * @description 0.12.0. Where the clock ends when it is not the actual date of the task: the GECOL installation finish (C-2) and the HLC installation date (C-4) keep the Master end events (Q54); `hlc.in_service_date` is the C-4 end after the switch (Q136); `task.layout_submitted_date` is the Layout Submitted Date of B6 (Q13), never filled from another date.
-         * @enum {string}
-         */
-        SlaEndEvent: "gecol.installation_finish" | "hlc.installation_date" | "hlc.in_service_date" | "task.layout_submitted_date";
-        SlaRuleSet: components["schemas"]["SlaRuleSetSummary"] & {
-            rules: components["schemas"]["SlaTaskRule"][];
-        };
-        /** @enum {string} */
-        WeightSetCode: "project_status" | "health_index" | "delay_attribution";
-        /** @description Shared JSON rule language (ADR 0009 §7). Null = always applies. */
-        ConditionRule: null | {
-            all?: components["schemas"]["ConditionRule"][];
-            any?: components["schemas"]["ConditionRule"][];
-            not?: components["schemas"]["ConditionRule"];
-            eq?: unknown[];
-            in?: unknown[];
-            /** @description Operand path, e.g. site.scope_tower_erection. */
-            is_yes?: string;
-            is_na?: string;
-            count?: {
-                [key: string]: unknown;
-            };
-            lookup?: {
-                [key: string]: unknown;
-            };
-        };
-        MessagingFeaturesState: components["schemas"]["MessagingFeatures"] & {
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ChannelFeaturesState: components["schemas"]["ChannelFeatures"] & {
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            version?: number;
-            can_edit?: boolean;
-        };
-        ConnectSearchState: components["schemas"]["ConnectSearch"] & {
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ConnectChannelThreadsState: components["schemas"]["ConnectChannelThreads"] & {
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ConnectDraftsState: components["schemas"]["ConnectDrafts"] & {
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ConnectAdvancedState: components["schemas"]["ConnectAdvanced"] & {
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ConnectAskState: components["schemas"]["ConnectAsk"] & {
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ConnectExternalChannelsState: components["schemas"]["ConnectExternalChannels"] & {
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ConnectLinkPreviewsState: components["schemas"]["ConnectLinkPreviews"] & {
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ConnectPresenceState: components["schemas"]["ConnectPresence"] & {
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            version: number;
-            can_edit: boolean;
-        };
-        ConnectPinsState: components["schemas"]["ConnectPins"] & {
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            version: number;
-            can_edit: boolean;
-        };
-        MessagingReactionsState: components["schemas"]["MessagingReactions"] & {
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            version: number;
-            can_edit: boolean;
-        };
-        MeetingFeaturesState: components["schemas"]["MeetingFeatures"] & {
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            version?: number;
-            can_edit?: boolean;
-        };
-        AnnouncementDetail: components["schemas"]["AnnouncementSummary"] & {
-            body: string;
-            audience: {
-                all?: boolean;
-                users?: components["schemas"]["UserRef"][];
-                groups?: components["schemas"]["GroupRef"][];
-                roles?: components["schemas"]["RoleRef"][];
-                departments?: components["schemas"]["DepartmentRef"][];
-            };
-        };
-        /** @enum {string} */
-        UserInvitationStatus: "pending" | "accepted" | "revoked" | "expired";
-        IntakeFormWithToken: components["schemas"]["IntakeForm"] & {
-            /** @description The link token. Present only in the answer of create and replace-link; it is not stored and cannot be shown again. */
-            token?: string;
-        };
-        /**
-         * @description Personal-data fields that follow visibility settings.
-         * @enum {string}
-         */
-        StaffField: "email" | "phone";
-        /** @enum {string} */
-        StaffRegion: "Tripoli" | "Middle" | "WM" | "Zawia" | "Benghazi" | "GM" | "Sebha" | "All";
-        /** @description Full registry row. Returned only to callers allowed to administer the registry. */
-        StaffMember: components["schemas"]["StaffMemberFields"] & {
-            employee_id: components["schemas"]["EmployeeId"];
-            /** @enum {string} */
-            status: "active" | "inactive";
-            linked_user?: components["schemas"]["UserRef"] | null;
-            version: number;
-            /** Format: date-time */
-            updated_at?: string;
-            updated_by?: components["schemas"]["UserRef"];
-        };
-        StaffMemberInput: components["schemas"]["StaffMemberFields"] & components["schemas"]["WithReason"] & {
-            employee_id: components["schemas"]["EmployeeId"];
-        };
-        /** @description `employee_id` cannot change; deactivate and add a new row instead. */
-        StaffMemberPatch: components["schemas"]["StaffMemberFields"] & components["schemas"]["WithReason"] & Record<string, never>;
-        StaffVisibilityInput: components["schemas"]["WithReason"] & {
-            fields: {
-                email?: components["schemas"]["StaffFieldVisibility"];
-                phone?: components["schemas"]["StaffFieldVisibility"];
-            };
-        };
-        /**
-         * @description Closed list returned as `reason` on 422 `template_rejected`. Each rejection is also written to the System Log (`source = template-check`).
-         * @enum {string}
-         */
-        TemplateRejectReason: "size_or_rows_exceeded" | "tpl_missing" | "template_unknown_or_inactive" | "outdated_version" | "wrong_template" | "checksum_mismatch" | "import_not_allowed" | "not_xlsx" | "macros_not_allowed" | "tpl_invalid" | "not_a_master" | "structure_mismatch" | "is_pmis_template";
-        /** @enum {string} */
-        SpecializationGroup: "CW" | "TE";
-        /** @description 0.9.1 (Q97), 0.12.9 (Q143, Q144, Q147), 0.13.0 (Q292). Seed after the 0061 conversion: CW, Tower Erection and Site Adaption allow the group CW; CW Dismantle the group CW and Dismantle; TE Dismantle the group CW, TE and Dismantle; GECOL the group CW and GECOL; TE Installation TE; HLC Fiber (exempt: no team needed); STA and ST none. Since 0.13.0 the group of a specialization is `groups` (Dismantle is CW and TE). */
-        TeamScopeMatch: components["schemas"]["TeamScopeMatchInput"] & {
-            groups: components["schemas"]["SpecializationGroup"][];
-            version: number;
-            /** @description 0.12.9: the caller may save (System Admin or admin.settings edit for all regions); Procurement and Contractors read only. */
-            can_edit: boolean;
-            /** Format: date-time */
-            updated_at?: string;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        ContractorRules: components["schemas"]["ContractorRulesInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        /**
-         * @description The single red/amber/green vocabulary (ENG-19, 0.15.4918): green, amber, red, or none below the least sample.
-         * @enum {string}
-         */
-        PerfLevel: "green" | "amber" | "red" | "none";
-        /** @description A field or column code such as national_id or salary. */
-        MaskedFieldCode: string;
-        /**
-         * @description Which consumers the field is withheld from: ai (the AI context), feed (the BI feed) or both. Masked means omitted, never a placeholder.
-         * @enum {string}
-         */
-        MaskedFieldScope: "ai" | "feed" | "both";
-        /** @enum {string} */
-        DailyPlanColumn: "no" | "site_code" | "site_name" | "tower_owner" | "owner_id" | "latitude" | "longitude" | "region" | "site_type" | "sow" | "contractor" | "aat_se" | "access_valid" | "planned_work" | "actual_work" | "reason" | "remark" | "plan_type" | "assignee" | "company" | "overall_status" | "delivery_scenario";
-        DailyPlanSettings: components["schemas"]["DailyPlanSettingsInput"] & {
-            version: number;
-            known_columns: components["schemas"]["DailyPlanColumn"][];
-            default_columns: {
-                progress?: components["schemas"]["DailyPlanColumn"][];
-                tomorrow?: components["schemas"]["DailyPlanColumn"][];
-            };
-            /** Format: date-time */
-            updated_at?: string;
-            updated_by?: components["schemas"]["UserRef"];
-        };
-        HolidayInput: components["schemas"]["WithReason"] & {
-            /** @description Default calendar when omitted. */
-            calendar_code?: string;
-            /** Format: date */
-            date: string;
-            name_en: string;
-            name_ar?: string;
-            /** @enum {string} */
-            kind: "national" | "religious";
-            /** @default false */
-            tentative: boolean;
-        };
-        WeekendDaysRequest: components["schemas"]["WithReason"] & {
-            calendar_code?: string;
-            /** @description 0 = Sunday. Default [5, 6]. */
-            weekend_days: number[];
-        };
-        /** @description A part code of the catalogue (`DataResetPart.code`), for example `sites`, `issues`, `users`. */
-        DataResetPartCode: string;
-        StructuralFreezeInput: components["schemas"]["WithReason"] & {
-            /** Format: date */
-            starts_on: string;
-            /** Format: date */
-            ends_on: string;
-        };
-        DlpVersionInput: components["schemas"]["WithReason"] & {
-            cw_months: number;
-            te_months: number;
-            /** Format: date */
-            effective_from: string;
-        };
-        /** @enum {string} */
-        RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "scan" | "child_list";
-        /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "tenders";
-        /** @enum {string} */
-        RegisterRecordState: "entry" | "in_review" | "in_approval" | "approved" | "voided";
-        /**
-         * @description 0.15.9679 (9679): `primer` (GitHub Primer palette over the Primer foundation) added as the seventh design; visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
-         * @enum {string}
-         */
-        UiBrand: "current" | "sham" | "executive" | "field" | "obsidian" | "sahara" | "primer";
-        UiPrefsSelf: components["schemas"]["UiPrefs"] & {
-            /** @description 0.15.231 (0242): the personal sidebar. Never an organization default; a `ui_prefs` body without it keeps the stored sidebar, and a body that names only `sidebar` keeps the stored appearance dimensions. While `identity.allow_user_choice` is false a sidebar-only change stays allowed. */
-            sidebar?: components["schemas"]["UiNav"];
-            /** @description 0.15.9875 (8072): the personal connect preferences. Never an organization default; a `ui_prefs` body without it keeps the stored connect preferences, and a body that names only `connect` keeps the stored appearance dimensions and sidebar. While `identity.allow_user_choice` is false a connect-only change stays allowed. An empty object clears the key. */
-            connect?: components["schemas"]["UiConnectPrefs"];
-        };
-        UiAssetEnabledInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-        };
-        UiIdentityInput: components["schemas"]["WithReason"] & {
-            default_brand: components["schemas"]["UiBrand"];
-            allow_user_choice: boolean;
-            /** @description 0.15.230 (0241): the organization appearance defaults; omitted keeps the current ones. */
-            defaults?: components["schemas"]["UiPrefs"];
-        };
-        DataQualitySettingsInput: components["schemas"]["WithReason"] & {
-            reason?: string;
-            enabled: boolean;
-            checks: string[];
-            required_site_fields: string[];
-            max_rows: number;
-        };
-        MediaSettingsInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-            snag_photos: boolean;
-            document_kinds: string[];
-            register_keys: string[];
-            include_site_documents: boolean;
-            exclude_doc_codes: string[];
-            image_only: boolean;
-            show_withdrawn: boolean;
-            page_size: number;
-            export_max_mb?: number;
-            notify_new_photo?: boolean;
-            notify_min_photos?: boolean;
-            notify_export_ready?: boolean;
-            min_photos_after_hours?: number;
-            min_photos_repeat_days?: number;
-            thumbnails: components["schemas"]["MediaThumbnails"];
-        };
-        MediaGeoScanResult: components["schemas"]["MediaGeoStatus"] & {
-            /** @description Images read by this call. */
-            done: number;
-        };
-        FieldFormsInput: components["schemas"]["WithReason"] & {
-            forms: components["schemas"]["FieldFormKind"][];
-        };
-        CapacityPlanInput: components["schemas"]["WithReason"] & {
-            skills: components["schemas"]["CapacitySkill"][];
-            crews: components["schemas"]["CapacityCrew"][];
-            efforts: components["schemas"]["CapacityEffort"][];
-            days_per_week: number;
-            utilization_pct: number;
-            horizon_weeks: number;
-        };
-        LoginPageInput: components["schemas"]["WithReason"] & {
-            announcement_en: string;
-            announcement_ar: string;
-            /** @enum {string} */
-            announcement_kind: "info" | "maintenance";
-            animation: boolean;
-            default_locale: ("en" | "ar") | null;
-            support_links: components["schemas"]["SupportLink"][];
-            /** @description Render only (0658): the remember-my-id box of the card. */
-            show_remember?: boolean;
-            show_language_switch?: boolean;
-            show_theme_switch?: boolean;
-            /** @description The help line under the card. */
-            show_help?: boolean;
-            /** @description Empty: the built-in title. */
-            welcome_title_en?: string;
-            welcome_title_ar?: string;
-            welcome_subtitle_en?: string;
-            welcome_subtitle_ar?: string;
-            /**
-             * @description The card alone, or the card beside the brand panel (split, the default, as the page is today).
-             * @enum {string}
-             */
-            layout?: "single" | "split";
-            /**
-             * @description The side of the panel in the split layout (start follows the reading direction).
-             * @enum {string}
-             */
-            panel_side?: "start" | "end";
-            panel_title_en?: string;
-            panel_title_ar?: string;
-            panel_text_en?: string;
-            panel_text_ar?: string;
-            panel_bullets_en?: string[];
-            panel_bullets_ar?: string[];
-            /**
-             * @description The animated graphic, or the uploaded background images.
-             * @enum {string}
-             */
-            bg_mode?: "graphic" | "images";
-            /** @enum {string} */
-            bg_transition?: "fade" | "slide" | "zoom";
-            bg_interval_s?: number;
-            /** @enum {string} */
-            overlay_color?: "default" | "teal" | "blue" | "violet" | "green" | "orange" | "red" | "amber";
-            /** @description percent */
-            overlay_opacity?: number;
-            /** @description Shows the system-frozen screen with the maintenance announcement. A message only: sign-in is not blocked. */
-            frozen?: boolean;
-            /** Format: date-time */
-            frozen_until?: string | null;
-            /** @description Empty or an http(s) or mailto address. */
-            frozen_contact_url?: string;
-        };
-        DownloadLocksInput: components["schemas"]["WithReason"] & {
-            templates: boolean;
-            uploaded_files: boolean;
-            generated_documents: boolean;
-        };
-        SecurityRoleAccessInput: components["schemas"]["WithReason"] & {
-            /** @description Every id must be an active role. */
-            allowed_role_ids: string[];
-        };
-        SecurityLocksInput: components["schemas"]["WithReason"] & {
-            block_public_sharing: boolean;
-            disable_export: boolean;
-        };
-        EmailInSettingsInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-            /** @description null keeps the token in force; a value replaces it (16+ characters while enabled). */
-            token?: string | null;
-            /** @description Full addresses or @domain entries. */
-            allowlist: string[];
-            require_auth_results: boolean;
-        };
-        ViewLogSettingsInput: components["schemas"]["WithReason"] & {
-            entity_types: ("staff" | "site" | "audit")[];
-        };
-        SupportAccessSettingInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-            max_hours: number;
-            default_hours: number;
-        };
-        GuestAccessSettingInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-            max_days: number;
-            default_days: number;
-        };
-        GuestInput: components["schemas"]["WithReason"] & {
-            /** Format: email */
-            email: string;
-            display_name: string;
-            note?: string;
-            regions: number[];
-            modules: string[];
-            /**
-             * Format: date-time
-             * @description Or days. Omitted both = default_days from now.
-             */
-            expires_at?: string;
-            days?: number;
-            temporary_password?: string;
-        };
-        SupportAccessGrantInput: components["schemas"]["WithReason"] & {
-            /** Format: uuid */
-            to_user_id: string;
-            rights: ("templates.edit" | "fields.edit" | "documents.edit" | "warehouse.items.edit")[];
-            /** @description Omitted = default_hours. */
-            hours?: number;
-        };
-        PasskeySettingInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-        };
-        NewDeviceCodeSettingInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-            code_minutes: number;
-            include_admins: boolean;
-        };
-        NewDeviceBypassInput: components["schemas"]["WithReason"] & {
-            /** Format: uuid */
-            user_id: string;
-            minutes?: number;
-        };
-        Schedules: components["schemas"]["SchedulesInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at: string | null;
-            updated_by: components["schemas"]["UserRef"] | null;
-            defaults: components["schemas"]["SchedulesInput"];
-            run_now: string[];
-            enabled: boolean;
-        };
-        FileLimits: components["schemas"]["FileLimitsInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at: string | null;
-            updated_by: components["schemas"]["UserRef"] | null;
-            ranges: {
-                company_file_max_mb: components["schemas"]["FileLimitRange"];
-                media_export_max_items: components["schemas"]["FileLimitRange"];
-                presence_minutes: components["schemas"]["FileLimitRange"];
-                finance_scan_max_rows: components["schemas"]["FileLimitRange"];
-            };
-            environment: components["schemas"]["FileLimitEnvironment"][];
-        };
-        OpsLimitsInput: components["schemas"]["WithReason"] & {
-            /** @description The limits that differ from their default, key to value. A key that is left out returns to its default. */
-            values: {
-                [key: string]: number;
-            };
-        };
-        TrainingModeInput: components["schemas"]["WithReason"] & {
-            on: boolean;
-            text_en?: string;
-            text_ar?: string;
-        };
-        NavLayoutInput: components["schemas"]["WithReason"] & {
-            /** @description null returns to the default of the code. */
-            layout: components["schemas"]["NavLayout"] | null;
-        };
-        ImportsSettingsInput: components["schemas"]["WithReason"] & {
-            async_rows: number;
-        };
-        CalendarConfirmationInput: components["schemas"]["WithReason"] & {
-            /** @description true confirms the official calendar, false withdraws the confirmation. */
-            confirmed: boolean;
-        };
-        MailNotificationKindsInput: components["schemas"]["WithReason"] & {
-            /** @description Notification kinds that are also mailed to the person. An empty list keeps every notification in-app. */
-            kinds: string[];
-        };
-        /** @description 0.15.261. The setting `mail.policy`. */
-        MailPolicy: components["schemas"]["MailPolicyInput"] & {
-            version: number;
-            /** @description The security lock; while on, no external mail is sent. */
-            block_public_sharing: boolean;
-            catalogue: {
-                kind: string;
-                recommended: boolean;
-            }[];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        DashboardTargetPolicyInput: components["schemas"]["WithReason"] & {
-            manual_override: boolean;
-        };
-        DashboardFinanceReadersInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-            role_codes: string[];
-        };
-        MarketplaceApprovalsInput: components["schemas"]["WithReason"] & {
-            request_ttl_days: number;
-            alerts: boolean;
-            retention_days: number;
-        };
-        MarketplaceReleaseInput: components["schemas"]["WithReason"] & {
-            card_key: string;
-            version: string;
-            /** @description 0.15.5073. The release fingerprint (a content hash). */
-            fingerprint?: string | null;
-            compat_min?: string | null;
-            compat_max?: string | null;
-            changelog_en?: string | null;
-            changelog_ar?: string | null;
-            /** @enum {string} */
-            scan_status: "scan_pending" | "scan_pass" | "scan_fail";
-            scan_result?: string | null;
-            /** Format: date-time */
-            scanned_at?: string | null;
-            depends_on?: string[] | null;
-            conflicts?: string[] | null;
-            /** @description 0.15.5073. Settings keys and values a rollback to this release restores (update only). */
-            settings_snapshot?: {
-                [key: string]: unknown;
-            } | null;
-        };
-        /** @description 0.15.435. The setting dashboard.health_bands (default 85 and 70). */
-        HealthBands: components["schemas"]["HealthBandsInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        /** @description 0.15.4682. The setting dashboard.site_complexity_weighting (default on). */
-        SiteComplexityWeighting: components["schemas"]["SiteComplexityWeightingInput"] & {
-            /** @description 0.15.9371. The lowest a derived coefficient can be (default 0.25). */
-            min_coefficient: number;
-            /** @description 0.15.9371. The highest a derived coefficient can be (default 4). */
-            max_coefficient: number;
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        /** @description 0.15.1220. The setting dashboard.tab_activities (default CW = A2, A4; TE = A5, A6, A7). */
-        TabActivities: components["schemas"]["TabActivitiesInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        /** @description 0.15.430. The setting dashboard.snapshot_weekday (default 4, Thursday). */
-        SnapshotSchedule: components["schemas"]["SnapshotScheduleInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        ProgressRagItem: components["schemas"]["ProgressRagItemInput"] & {
-            /** @enum {string} */
-            code: "spi" | "progress_gap" | "velocity";
-            label_en: string;
-            label_ar: string;
-            /** @enum {string} */
-            unit: "index" | "points" | "points_per_week";
-            min: number;
-            max: number;
-            /** @description The suggested green (not stored). */
-            default_green: number;
-            /** @description The suggested amber (not stored). */
-            default_amber: number;
-        };
-        /** @description 0.15.2770. The setting weather.config (off by default). */
-        WeatherConfig: components["schemas"]["WeatherConfigInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        RagThresholdItem: components["schemas"]["RagThresholdItemInput"] & {
-            /** @description The context code (the KPI contexts are kpi_ plus the KPI code). */
-            code: string;
-            /** @enum {string} */
-            grp: "kpi" | "progress" | "contractor" | "risk" | "site" | "milestone" | "warehouse";
-            label_en: string;
-            label_ar: string;
-            unit: string;
-            min: number;
-            max: number;
-            /**
-             * @description Whether a higher or a lower value is better.
-             * @enum {string}
-             */
-            direction: "higher" | "lower";
-            /** @description The suggested green (not stored). */
-            default_green: number;
-            /** @description The suggested amber (not stored). */
-            default_amber: number;
-        };
-        /** @description 0.15.1366. The setting warranty.default_months (empty by default). */
-        WarrantyDefaultMonths: components["schemas"]["WarrantyDefaultMonthsInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        /** @description 0.15.431. The setting dashboard.forecast_window_weeks (default 4). */
-        ForecastWindow: components["schemas"]["ForecastWindowInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        /** @description 0.15.1190. The setting dashboard.curve_source (default snapshots). */
-        CurveSource: components["schemas"]["CurveSourceInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        /** @description 0.15.474. The setting dashboard.forecast_method (default mean). */
-        ForecastMethod: components["schemas"]["ForecastMethodInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        /** @description 0.15.24 (F20). Seed: no targets; thresholds are the defaults of the catalogue (owner to confirm); every card shown in its default order. */
-        DashboardSettings: components["schemas"]["DashboardSettingsInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            catalogue: {
-                kpis: {
-                    code: string;
-                    label_en: string;
-                    label_ar: string;
-                    /** @enum {string} */
-                    unit: "pct" | "days" | "count";
-                    /** @enum {string} */
-                    direction: "higher" | "lower";
-                    default_green: number;
-                    default_amber: number;
-                }[];
-                cards: {
-                    code: string;
-                    label_en: string;
-                    label_ar: string;
-                }[];
-            };
-        };
-        /** @description 0.15.4997. Seed: Procurement scope HLC to HLC (on); warehouse, quality, dismantle and issues proposed (off). */
-        ReadyNotify: components["schemas"]["ReadyNotifyInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            registers: {
-                register_key: string;
-                name_en: string;
-                name_ar?: string | null;
-                fields: {
-                    code: string;
-                    label_en: string;
-                    label_ar?: string | null;
-                }[];
-            }[];
-        };
-        /** @description 0.15.260. Seed: the GECOL and HLC contractor from Procurement (the rules that were hard-coded). */
-        DeriveRules: components["schemas"]["DeriveRulesInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            registers: {
-                register_key: string;
-                fields: {
-                    code: string;
-                    label_en: string;
-                    label_ar?: string | null;
-                }[];
-            }[];
-        };
-        /** @description 0.12.11 (Q151). Seed: enabled false; chains [request_date, survey_date, layout_received, layout_approved] and [installation_finish, aat_acceptance_date, power_on_date]; billing_after null. */
-        GecolOrderWarnings: components["schemas"]["GecolOrderWarningsInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The GECOL date fields a chain may name. */
-            fields: {
-                code: string;
-                label_en: string;
-                label_ar?: string | null;
-            }[];
-        };
-        /**
-         * @description 0.15.240. Intake triage: waiting (`pending`, `deferred`) or decided (`accepted`, `rejected`, `merged`).
-         * @enum {string}
-         */
-        TriageState: "pending" | "accepted" | "deferred" | "rejected" | "merged";
-        /**
-         * @description CW forms issued by the system. TE forms are deferred (classification pending).
-         * @enum {string}
-         */
-        FormKind: "dn" | "rn" | "pac" | "fac" | "snag_list";
-        DocumentType: components["schemas"]["DocumentTypeFields"] & {
-            /** Format: uuid */
-            id: string;
-            /** @description Stable, for example A2, B7, CW_PAC. */
-            code: string;
-            /** @description Row version (ETag). */
-            version: number;
-            /** @description Library version tasks snapshot on open (ADR 0007 §4). 0 = never published (not on any task yet). */
-            published_version?: number;
-            has_unpublished_changes?: boolean;
-            /** @description Seeded from the blueprint and the Master (stages 4 to 10) and not yet reviewed by the product owner; cleared by the first publish. */
-            needs_review?: boolean;
-            /** @description Only on `GET /document-library/{doc_type_id}`: pending or ongoing tasks an "also open tasks" publish would reach. */
-            open_task_count?: number;
-            /** Format: date-time */
-            updated_at?: string;
-            updated_by?: components["schemas"]["UserRef"];
-        };
-        DocumentTypeInput: components["schemas"]["DocumentTypeFields"] & components["schemas"]["WithReason"] & {
-            code: string;
-        };
-        DocumentTypePatch: components["schemas"]["DocumentTypeFields"] & components["schemas"]["WithReason"] & Record<string, never>;
-        /** @description Common publish body (ADR 0007 §1). */
-        PublishRequest: components["schemas"]["WithReason"] & {
-            /** Format: date */
-            effective_from: string;
-            /** @enum {string} */
-            apply_to: "new_only" | "open_too";
-        };
-        GeneratedFormInput: components["schemas"]["GeneratedFormFields"] & {
-            form_kind: components["schemas"]["FormKind"];
-            /** Format: uuid */
-            site_id: string;
-        };
-        GeneratedFormPatch: components["schemas"]["GeneratedFormFields"] & Record<string, never>;
-        GeneratedForm: components["schemas"]["GeneratedFormFields"] & {
-            /** Format: uuid */
-            id: string;
-            form_kind: components["schemas"]["FormKind"];
-            /** Format: uuid */
-            site_id: string;
-            site_code: string;
-            region_id?: components["schemas"]["RegionId"];
-            /** @enum {string} */
-            status: "prepared" | "generated" | "voided";
-            /** @example DN-CW-TR-2026-0001 */
-            number?: string | null;
-            template_version?: number | null;
-            contractor?: components["schemas"]["ExternalPartyRef"];
-            /** @description PAC only: net quantities on site (DN minus RN). */
-            boq_lines?: components["schemas"]["FormLine"][];
-            /** @description PAC and snag list. */
-            snags?: components["schemas"]["Snag"][];
-            /** @description Names and positions from the Responsibility Matrix. Signatures stay blank. */
-            signatories?: {
-                label?: string;
-                user?: components["schemas"]["UserRef"];
-                position?: string | null;
-            }[];
-            /** @description Why generation is blocked, if it is. */
-            guard?: {
-                can_generate?: boolean;
-                open_snag_count?: number;
-                code?: components["schemas"]["ErrorCode"] | null;
-            };
-            qr_url?: string | null;
-            /** Format: uuid */
-            pdf_file_id?: string | null;
-            /**
-             * Format: uuid
-             * @description Slot that receives the signed scan.
-             */
-            slot_id?: string | null;
-            /** Format: date-time */
-            generated_at?: string | null;
-            generated_by?: components["schemas"]["UserRef"];
-            /** Format: date-time */
-            voided_at?: string | null;
-            void_reason?: string | null;
-            /** Format: uuid */
-            replaced_by_id?: string | null;
-            /** Format: uuid */
-            replaces_id?: string | null;
-            /** Format: uuid */
-            stock_movement_id?: string | null;
-            version: number;
-        };
-        VoidFormRequest: components["schemas"]["WithReason"] & {
-            /**
-             * @description Also generate a replacement with a new number from the same data.
-             * @default false
-             */
-            reissue: boolean;
-        };
-        WarehouseItemColumnPatch: components["schemas"]["WithReason"] & {
-            label_en?: string;
-            label_ar?: string | null;
-            /** @enum {string} */
-            data_type?: "text" | "number" | "date" | "bool";
-            required?: boolean;
-            section?: string | null;
-            sort_order?: number;
-            in_templates?: boolean;
-            in_exports?: boolean;
-            in_list_filters?: boolean;
-            is_active?: boolean;
-            reason?: components["schemas"]["Reason"];
-        };
-        WarehouseItemColumnCreate: components["schemas"]["WarehouseItemColumnPatch"] & {
-            code: string;
-        };
-        WarehouseItem: components["schemas"]["WarehouseItemFields"] & {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            /** @description The As-Built item linked to this item (Q74). */
-            readonly as_built_item_code?: string | null;
-            /** @description Values of the extra columns (P6). */
-            custom?: {
-                [key: string]: unknown;
-            };
-            /** @description True when nothing points to the item, so it can be deleted for real (0160). */
-            readonly deletable?: boolean;
-            version: number;
-        };
-        WarehouseItemInput: components["schemas"]["WarehouseItemFields"] & components["schemas"]["WithReason"] & {
-            code: string;
-        };
-        WarehouseItemPatch: components["schemas"]["WarehouseItemFields"] & components["schemas"]["WithReason"] & Record<string, never>;
-        /**
-         * @description D6: Sham PMIS status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
-         * @enum {string}
-         */
-        DispatchNeedStatus: "complete" | "short" | "pending_configuration" | "not_applicable";
-        WarehouseLotsInput: components["schemas"]["WithReason"] & {
-            enabled: boolean;
-        };
-        AsBuiltItem: components["schemas"]["AsBuiltItemFields"] & {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            /** @enum {string} */
-            section: "cw" | "te";
-            /** @description The number field of the As-Built register that holds the quantity (q_<code>). */
-            field_code: string;
-            version: number;
-        };
-        AsBuiltItemInput: components["schemas"]["AsBuiltItemFields"] & components["schemas"]["WithReason"] & {
-            code: string;
-            /** @enum {string} */
-            section: "cw" | "te";
-        };
-        AsBuiltItemPatch: components["schemas"]["AsBuiltItemFields"] & components["schemas"]["WithReason"] & Record<string, never>;
-        SnagSeveritiesPut: components["schemas"]["WithReason"] & {
-            /** @description The whole list in display order. A code in the catalogue cannot be left out (deactivate it). */
-            items: {
-                code: string;
-                name_en: string;
-                name_ar?: string | null;
-                blocks: boolean;
-                is_active?: boolean;
-            }[];
-        };
-        DocumentsQcSettingsPut: components["schemas"]["WithReason"] & {
-            new_version_inherit?: boolean;
-            exif_tolerance_hours?: number;
-            photo_geofence_m?: number;
-            require_in_app_camera?: boolean;
-        };
-        /**
-         * @description `entry`: being prepared by L1 (also after L2 returned it). `in_approval`: waiting for L2. `approved`: the site was created. `rejected`: a row of an uploaded file that L2 returned (the file is corrected and uploaded again). `discarded`: dropped by L1.
-         * @enum {string}
-         */
-        SiteDraftStatus: "entry" | "in_approval" | "approved" | "rejected" | "discarded";
-        /** @enum {string} */
-        CustomFieldEntity: "site" | "milestone" | "gate" | "task" | "rf_design" | "acquisition" | "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle";
-        CustomFieldDefinition: components["schemas"]["CustomFieldFields"] & {
-            /** Format: uuid */
-            id: string;
-            entity_type: components["schemas"]["CustomFieldEntity"];
-            /** @description Set for task-scoped fields. */
-            task_code?: string | null;
-            code: string;
-            /** @enum {string} */
-            data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file";
-            /** @description A field holding values cannot be re-typed or re-keyed. */
-            has_values?: boolean;
-            version: number;
-        };
-        CustomFieldInput: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & {
-            entity_type: components["schemas"]["CustomFieldEntity"];
-            task_code?: string;
-            code: string;
-            /** @enum {string} */
-            data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file";
-        };
-        CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & Record<string, never>;
-        /** @enum {string} */
-        NotificationTypeCode: "task_submitted_review" | "task_submitted_approval" | "task_rejected" | "approval_overdue_reminder" | "approval_overdue_escalation" | "task_idle" | "assignee_absent" | "holder_deactivated" | "sla_near_max" | "sla_exceeded" | "no_holder" | "batch_upload_pending" | "batch_upload_result" | "snag_opened" | "snag_closed" | "pac_blocked_by_snags" | "holiday_tentative_reminder" | "structural_freeze_lifted" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "admin_override_used" | "repeated_failed_sign_in" | "callback_account_mismatch" | "audit_integrity_failure" | "retention_reduced" | "due_date" | "due_date_overdue" | "due_date_escalation";
-        /** @enum {string} */
-        NotificationCategory: "approvals" | "tasks" | "sla" | "registers" | "security" | "system";
-        /**
-         * @description Default recipient of a type. `holder` = the person (or group) holding the level; `team_lead` = the Team Lead of the task's module and region.
-         * @enum {string}
-         */
-        NotificationRecipientKind: "holder" | "previous_holder" | "team_lead" | "project_manager" | "system_admins" | "affected_user" | "actor";
-        /** @enum {string} */
-        SecurityEvent: "sign_in_started" | "sign_in_succeeded" | "callback_account_mismatch" | "sign_in_failed" | "sign_in_locked" | "sign_in_rate_limited" | "signed_out" | "session_expired" | "session_ended" | "session_revoked_by_admin" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "step_up_passed" | "step_up_failed" | "break_glass_used" | "two_factor_passed" | "two_factor_failed" | "recovery_code_used" | "two_factor_enrolled" | "password_changed" | "password_reset" | "project_data_reset";
-        /** @enum {string} */
-        SecurityOutcome: "success" | "failure" | "info";
-        /**
-         * @description How the change was made (0.10.0): manual (a person in the web app, also drag and button), template (an approved-template batch row), bulk (a bulk action), api (a bearer client, later), job (a background job).
-         * @enum {string}
-         */
-        Via: "manual" | "template" | "bulk" | "api" | "job";
-        /** @enum {string} */
-        SecurityAlertRule: "failed_sign_ins" | "failed_sign_ins_ip" | "new_ip" | "large_export" | "admin_set_changed" | "retention_reduced" | "alert_settings_weakened" | "audit_integrity_failure" | "malware_upload" | "break_glass_used" | "backup_missing" | "backup_late" | "job_failed";
-        /**
-         * @description `info` (0.12.3): a new address inside a trusted network.
-         * @enum {string}
-         */
-        AlertSeverity: "info" | "low" | "medium" | "high" | "critical";
-        /** @enum {string} */
-        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "message_received" | "meeting_invite" | "meeting_rsvp" | "message_reaction";
-        /**
-         * @description 0.4.10 (DD6). How the action was started. Recorded in the audit row; it changes no rule or permission.
-         * @enum {string}
-         */
-        WorkflowVia: "button" | "drag" | "bulk";
-        FilterValue: string | number | boolean | components["schemas"]["FilterRelativeDate"];
-        /** @enum {string} */
-        FilterOperator: "is" | "is_not" | "in" | "not_in" | "contains" | "not_contains" | "empty" | "not_empty" | "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "between" | "before" | "after" | "in_last_days" | "in_next_days";
-        /** @enum {string} */
-        FilterFieldType: "text" | "enum" | "number" | "date" | "bool";
-        /** @description A list screen (0.12.12): `sites`, `sites-stream`, `site-tasks`, `register-<register key>`, `audit-log`, `field-changes`, `security-log`, `system-log` (0.15.2), `tasks-board` (0.15.32, F5). 0.15.45: `GET /saved-views/filter-fields` also takes `site360-<menu>` (menu: master, design_acq, sow, cw, te, hoto, dismantle, om) and `dashboard`. 0.15.49: these two screens have saved views too (the module of `site360-<menu>` is `sites`, the module of `dashboard` is `dashboard`, and a `dashboard` view also needs the Site Register right). 0.15.69: a `register-<register key>` view keeps the layout in `filters` (`layout`, `board_by`, `lane`; see the version note). */
-        SavedViewScreenKey: string;
-        /**
-         * @description The level a task sits at.
-         * @enum {string}
-         */
-        InStateKind: "entry" | "review" | "approve";
-        /** @enum {string} */
-        StatusHealth: "on_track" | "at_risk" | "off_track";
-        /**
-         * @description 0.11.0 (Q127): `weekly` (every Thursday since 0.12.7, D186: setting `dashboard.snapshot_weekday` 4, Africa/Tripoli), `month_end` (the last day of the month; wins when both), `manual` (taken by hand, without a scheduled run).
-         * @enum {string}
-         */
-        SnapshotKind: "weekly" | "month_end" | "manual";
-        /**
-         * @description 0.12.7 (Q116): A = progress rings (default), B = flat segmented track.
-         * @enum {string}
-         */
-        PipelineVariant: "A" | "B";
-        /**
-         * @description 0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Sham. AAT SE is never a party.
-         * @enum {string}
-         */
-        DelayParty: "gecol" | "hlc" | "client" | "contractor" | "external" | "sham";
-        DashboardMeta: components["schemas"]["KpiMeta"] & {
-            /** @description True when the figures are for every site of the project (every region, no filter). */
-            project_wide?: boolean;
-            /** @description Central Project Status items left out because the figures are not project-wide (VI-04) and no manual value is in force (0.11.0: 0 once every central item has a value). */
-            central_items_hidden?: number;
-            /** @description 0.11.0 (Q118): central items measured by a manual value in force on the reference date. */
-            manual_items_measured?: number;
-            /** @description The caller's dashboard regions; null = every region. */
-            scope_regions?: components["schemas"]["RegionId"][] | null;
-            /** @description False since 0.11.0 (Q121). */
-            health_draft?: boolean;
-            /** @description 0.12.7 (D16): the health factors not yet approved, each shown with a draft label. */
-            health_draft_factors?: string[];
-            /** @description 0.12.7 (Q186): false when blocked gates cannot be known for the reference date. */
-            blocked_gates_available?: boolean;
-            pipeline_variant?: components["schemas"]["PipelineVariant"];
-        };
-        /** @description One milestone of the pipeline for the reference date. Sites for which the milestone does not apply are counted in `not_applicable` only. */
-        DashboardMilestone: components["schemas"]["MilestonePipelineNode"] & {
-            stream_code?: string | null;
-            /** @description Open, previous milestone done, and the gate holds it. Null since 0.12.7 when it cannot be known for the date (Q186): a past date, or a snapshot rebuilt after its date. */
-            blocked?: number | null;
-            /** @description 0.12.7 (Q186). */
-            blocked_available?: boolean;
-            /** @description Sites whose baseline is due by the reference date. */
-            plan?: number;
-            /** @description `completed` minus `plan`. */
-            vs_plan?: number;
-            baseline_missing?: number;
-            /** @description Open and past the baseline. */
-            overdue_open?: number;
-            achieved_late?: number;
-            on_time?: number;
-            /** @description Average working days from the baseline to the actual date over the achieved ones that have a baseline (negative = early). */
-            avg_variance_wd?: number | null;
-            /** @description The same over the achieved-late ones only. */
-            avg_delay_wd?: number | null;
-            gate?: {
-                code?: string;
-                name_en?: string;
-                name_ar?: string | null;
-            } | null;
-        };
         /** @description 0.15.9612 (PMO-02). One scoring criterion; the weights of all criteria add to 100. */
         PmoScoringCriterion: {
             code: string;
@@ -50188,6 +52001,595 @@ export interface components {
             reason: string;
             enabled: boolean;
         };
+        /** @description 0.15.9927: the construction pack settings (Settings > Screens > Contract lifecycle > Construction pack), off by default. */
+        ConstructionPackSettings: {
+            /**
+             * @description The pack switch; while off every pack door answers 404 not_found.
+             * @default false
+             */
+            enabled: boolean;
+            /** @default 28 */
+            eot_notice_days: number;
+            /** @default 42 */
+            eot_response_days: number;
+            /** @default 28 */
+            claim_notice_days: number;
+            /** @default 14 */
+            delay_recovery_trigger_days: number;
+            /** @default 1 */
+            hse_ltifr_target: number;
+            /** @default 90 */
+            final_account_days: number;
+            /** @default true */
+            require_handover_checklist: boolean;
+            /** @default true */
+            notify_admins: boolean;
+        };
+        /**
+         * @description 0.15.9636. The contract lifecycle state.
+         * @enum {string}
+         */
+        ContractState: "draft" | "awarded" | "active" | "suspended" | "expired" | "renewal_pending" | "closed" | "terminated";
+        ContractReasonInput: {
+            reason?: string;
+        };
+        ContractCreateInput: {
+            contract_ref: string;
+            title_en: string;
+            title_ar?: string;
+            project_label?: string;
+            /** Format: uuid */
+            site_id?: string;
+            /** Format: uuid */
+            contractor_record_id?: string;
+            contract_value?: number;
+            currency?: string;
+            advance_amount?: number;
+            /** Format: uuid */
+            advance_record_id?: string;
+            /** Format: date */
+            start_date?: string;
+            /** Format: date */
+            end_date?: string;
+            /** Format: date */
+            signed_date?: string;
+            /** Format: date */
+            award_date?: string;
+            /** Format: date */
+            renewal_due_date?: string;
+            auto_renewal?: boolean;
+            renewal_notice_days?: number;
+            renewal_terms?: string;
+        };
+        ContractUpdateInput: {
+            title_en?: string;
+            title_ar?: string | null;
+            project_label?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            contract_value?: number;
+            currency?: string;
+            advance_amount?: number;
+            /** Format: uuid */
+            advance_record_id?: string | null;
+            /** Format: date */
+            start_date?: string | null;
+            /** Format: date */
+            end_date?: string | null;
+            /** Format: date */
+            signed_date?: string | null;
+            /** Format: date */
+            award_date?: string | null;
+            /** Format: date */
+            renewal_due_date?: string | null;
+            auto_renewal?: boolean;
+            renewal_notice_days?: number | null;
+            renewal_terms?: string | null;
+        };
+        ContractListItem: {
+            /** Format: uuid */
+            id: string;
+            contract_ref: string;
+            title_en: string;
+            title_ar?: string | null;
+            project_label?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            site_code?: string | null;
+            site_name?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            contractor_name?: string | null;
+            contract_value: number;
+            currency: string;
+            advance_amount?: number;
+            /** Format: date */
+            start_date?: string | null;
+            /** Format: date */
+            end_date?: string | null;
+            state: components["schemas"]["ContractState"];
+            version: number;
+            current_amendment_no?: number;
+            /** Format: date */
+            renewal_due_date?: string | null;
+            auto_renewal?: boolean;
+            days_to_expiry?: number | null;
+            days_to_renewal?: number | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        ContractAmendment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contract_id: string;
+            amendment_no: number;
+            /** @enum {string} */
+            amendment_type: "scope" | "value" | "time" | "parties" | "renewal" | "other";
+            title: string;
+            value_delta: number;
+            /** Format: date */
+            new_end_date?: string | null;
+            /** @enum {string} */
+            status: "draft" | "approved" | "rejected" | "applied";
+            /** Format: date */
+            effective_date?: string | null;
+            reason?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        ContractAmendmentInput: {
+            /** @enum {string} */
+            amendment_type: "scope" | "value" | "time" | "parties" | "renewal" | "other";
+            title: string;
+            value_delta?: number;
+            /** Format: date */
+            new_end_date?: string;
+            /** Format: date */
+            effective_date?: string;
+            reason?: string;
+        };
+        ContractAmendmentUpdateInput: {
+            /** @enum {string} */
+            amendment_type?: "scope" | "value" | "time" | "parties" | "renewal" | "other";
+            title?: string;
+            value_delta?: number;
+            /** Format: date */
+            new_end_date?: string | null;
+            /** Format: date */
+            effective_date?: string | null;
+            reason?: string | null;
+        };
+        /** @description 0.15.9636. One contract with resolved links, amendments and append-only history. */
+        ContractDetail: {
+            /** Format: uuid */
+            id: string;
+            contract_ref: string;
+            title_en: string;
+            title_ar?: string | null;
+            project_label?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            contract_value?: number;
+            currency?: string;
+            advance_amount?: number;
+            /** Format: uuid */
+            advance_record_id?: string | null;
+            /** Format: date */
+            start_date?: string | null;
+            /** Format: date */
+            end_date?: string | null;
+            /** Format: date */
+            signed_date?: string | null;
+            /** Format: date */
+            award_date?: string | null;
+            state: components["schemas"]["ContractState"];
+            version: number;
+            current_amendment_no?: number;
+            /** Format: date */
+            renewal_due_date?: string | null;
+            auto_renewal?: boolean;
+            renewal_notice_days?: number | null;
+            renewal_terms?: string | null;
+            /** Format: date-time */
+            closed_at?: string | null;
+            closure_reason?: string | null;
+            contractor?: Record<string, never> | null;
+            site?: Record<string, never> | null;
+            advance?: Record<string, never> | null;
+            amendments: components["schemas"]["ContractAmendment"][];
+            events: {
+                /** Format: uuid */
+                id?: string;
+                event_type?: string;
+                /** Format: uuid */
+                actor_id?: string | null;
+                detail?: unknown;
+                /** Format: date-time */
+                created_at?: string;
+            }[];
+            days_to_expiry?: number | null;
+            days_to_renewal?: number | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        ContractLifecycleSummary: {
+            by_state: {
+                [key: string]: number;
+            };
+            totals: {
+                currency?: string;
+                total_value?: number;
+                n?: number;
+            }[];
+            expiring: number;
+            expired: number;
+            renewal_due: number;
+            total: number;
+            pmo_type?: string | null;
+        };
+        ContractExpiryAlerts: {
+            items: {
+                /** Format: uuid */
+                contract_id?: string;
+                contract_ref?: string;
+                title_en?: string;
+                state?: components["schemas"]["ContractState"];
+                /** Format: date */
+                end_date?: string | null;
+                /** Format: date */
+                renewal_due_date?: string | null;
+                contract_value?: number;
+                currency?: string;
+                days_to_expiry?: number | null;
+                days_to_renewal?: number | null;
+                /** @enum {string} */
+                level?: "expired" | "critical" | "warning" | "ok";
+                /** @enum {string} */
+                renewal_level?: "expired" | "critical" | "warning" | "ok";
+            }[];
+            settings: {
+                expiry_warn_days?: number;
+                renewal_warn_days?: number;
+                critical_days?: number;
+            };
+        };
+        ConstructionPackSettingsState: {
+            settings: components["schemas"]["ConstructionPackSettings"];
+            /** @description The settings etag; send it back as version on save. */
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        ConstructionPackSettingsInput: {
+            settings: components["schemas"]["ConstructionPackSettings"];
+            reason: string;
+            version?: number | null;
+        };
+        ConstructionDelayRecovery: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            contract_ref?: string | null;
+            project_ref?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            delay_days: number;
+            recovered_days: number;
+            /** @enum {string|null} */
+            cause?: "employer" | "contractor" | "neutral" | "force_majeure" | "concurrent" | null;
+            recovery_plan?: string | null;
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** @enum {string} */
+            status: "open" | "in_progress" | "recovered" | "accepted" | "closed";
+            version: number;
+        };
+        ConstructionClaim: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            contract_ref?: string | null;
+            project_ref?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            /** @enum {string} */
+            claim_kind: "time" | "cost" | "time_and_cost" | "disruption" | "acceleration";
+            /** Format: date */
+            event_date?: string | null;
+            /** Format: date */
+            notice_date?: string | null;
+            /** Format: date */
+            notice_deadline?: string | null;
+            amount?: number | null;
+            currency: string;
+            days_claimed?: number | null;
+            days_awarded?: number | null;
+            amount_awarded?: number | null;
+            /** @enum {string} */
+            status: "draft" | "notified" | "submitted" | "under_review" | "approved" | "partly_approved" | "rejected" | "settled" | "withdrawn";
+            version: number;
+        };
+        ConstructionEotNotice: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            contract_ref?: string | null;
+            project_ref?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            /** Format: date */
+            event_date: string;
+            /** Format: date */
+            notice_date?: string | null;
+            /** Format: date */
+            notice_deadline: string;
+            /** Format: date */
+            response_deadline?: string | null;
+            days_requested: number;
+            days_granted?: number | null;
+            /** Format: date */
+            revised_completion_date?: string | null;
+            /** @enum {string} */
+            status: "draft" | "notified" | "particulars_submitted" | "under_review" | "granted" | "partly_granted" | "rejected" | "withdrawn";
+            version: number;
+        };
+        ConstructionHseEvent: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            project_ref?: string | null;
+            site_ref?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            /** @enum {string} */
+            event_kind: "near_miss" | "first_aid" | "medical_treatment" | "lost_time_injury" | "fatality" | "environmental" | "property_damage" | "unsafe_act" | "unsafe_condition";
+            /** Format: date-time */
+            occurred_at: string;
+            lost_days: number;
+            man_hours?: number | null;
+            root_cause?: string | null;
+            corrective_action?: string | null;
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** @enum {string} */
+            status: "open" | "investigating" | "action_in_progress" | "closed";
+            version: number;
+        };
+        ConstructionFinalAccount: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            contract_ref?: string | null;
+            project_ref?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            currency: string;
+            original_value: number;
+            variations_value: number;
+            claims_value: number;
+            deductions: number;
+            retention_released: number;
+            previously_paid: number;
+            balance_due: number;
+            /** Format: date */
+            completion_date?: string | null;
+            /** Format: date */
+            final_account_due?: string | null;
+            /** Format: date */
+            handover_date?: string | null;
+            /** Format: date */
+            defects_end_date?: string | null;
+            handover_checklist: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "draft" | "submitted" | "under_review" | "agreed" | "certified" | "paid" | "disputed" | "closed";
+            version: number;
+        };
+        ConstructionPack: {
+            settings: components["schemas"]["ConstructionPackSettings"];
+            delay_recovery: components["schemas"]["ConstructionDelayRecovery"][];
+            claims: components["schemas"]["ConstructionClaim"][];
+            eot_notices: components["schemas"]["ConstructionEotNotice"][];
+            hse_events: components["schemas"]["ConstructionHseEvent"][];
+            final_accounts: components["schemas"]["ConstructionFinalAccount"][];
+        };
+        ConstructionDeadlines: {
+            eot_notice_overdue: number;
+            eot_response_overdue: number;
+            claim_notice_overdue: number;
+            recovery_overdue: number;
+            hse_action_overdue: number;
+            final_account_overdue: number;
+            ltifr: number | null;
+            ltifr_target: number | null;
+        };
+        ConstructionRecordInput: {
+            /** @description The bilingual record of the kind in the path, keyed by its code; the fields are those of the matching Construction schema. */
+            record: {
+                code: string;
+                title_en: string;
+                title_ar?: string;
+            } & {
+                [key: string]: unknown;
+            };
+            reason: string;
+        };
+        ConstructionSaveResult: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+        /** @description 0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice. */
+        UiContractLifecycle: {
+            /** @description The contract lifecycle module switch (default true). */
+            enabled?: boolean;
+            /** @description A live contract ending within this many days warns about expiry (default 30). */
+            expiry_warn_days?: number;
+            /** @description A live contract whose renewal date is within this many days warns about renewal (default 45). */
+            renewal_warn_days?: number;
+            /** @description An expiry within this many days is critical (default 14). */
+            critical_days?: number;
+            /** @description The currency a new contract takes when none is given (default LYD). */
+            default_currency?: string;
+            /** @description With 1 level a draft amendment can be applied directly; with 2 or 3 it must be approved first, and completing a renewal then also needs the approve grant (default 1). */
+            amendment_approval_levels?: number;
+            /** @description A lifecycle move, a renewal start and a renewal completion need a reason (default true). */
+            require_reason?: boolean;
+        };
+        /** @description 0.15.10948: the site ESG / asset lifecycle settings (Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle), off by default. */
+        SiteEsgAssetSettings: {
+            enabled: boolean;
+            diesel_co2e_kg_per_litre: number;
+            grid_co2e_kg_per_kwh: number;
+            esg_target_score: number;
+            warranty_alert_days: number;
+            maintenance_alert_days: number;
+            notify_admins: boolean;
+        };
+        SiteEsgAssetSettingsState: {
+            settings: components["schemas"]["SiteEsgAssetSettings"];
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        SiteEsgAssetSettingsInput: {
+            settings: components["schemas"]["SiteEsgAssetSettings"];
+            reason: string;
+            version?: number | null;
+        };
+        SiteEsgAssessment: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            site_ref: string;
+            period: string;
+            title_en: string;
+            title_ar?: string | null;
+            /** @enum {string|null} */
+            energy_source?: "grid" | "diesel" | "solar" | "hybrid" | "other" | null;
+            diesel_litres?: number;
+            grid_kwh?: number;
+            solar_kwh?: number;
+            waste_kg?: number;
+            recycled_kg?: number;
+            water_m3?: number;
+            community_incidents?: number;
+            /** @enum {string|null} */
+            permit_status?: "valid" | "pending" | "expired" | "not_required" | null;
+            /** Format: uuid */
+            assessor_id?: string | null;
+            /** @enum {string} */
+            status: "draft" | "submitted" | "approved" | "rejected";
+            version: number;
+        };
+        AssetLifecycleRecord: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            asset_ref: string;
+            site_ref?: string | null;
+            asset_kind?: string | null;
+            title_en: string;
+            title_ar?: string | null;
+            /** Format: date */
+            installed_date?: string | null;
+            /** Format: date */
+            warranty_start?: string | null;
+            /** Format: date */
+            warranty_end?: string | null;
+            maintenance_interval_days?: number | null;
+            /** Format: date */
+            last_maintenance_date?: string | null;
+            /** @enum {string|null} */
+            condition?: "good" | "fair" | "poor" | "failed" | null;
+            /** Format: date */
+            replacement_due?: string | null;
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** @enum {string} */
+            status: "planned" | "in_service" | "under_maintenance" | "warranty_claim" | "retired" | "disposed";
+            version: number;
+        };
+        SiteEsgAssetPack: {
+            settings: components["schemas"]["SiteEsgAssetSettings"];
+            site_esg_assessments: components["schemas"]["SiteEsgAssessment"][];
+            asset_lifecycles: components["schemas"]["AssetLifecycleRecord"][];
+        };
+        SiteEsgPicture: {
+            target_score: number;
+            sites: {
+                site_ref?: string;
+                period?: string;
+                title_en?: string;
+                title_ar?: string | null;
+                energy_source?: string | null;
+                status?: string;
+                permit_status?: string | null;
+                community_incidents?: number;
+                co2e_kg?: number;
+                renewable_pct?: number | null;
+                recycling_pct?: number | null;
+                score?: number;
+            }[];
+        };
+        AssetLifecyclePicture: {
+            warranty_alert_days: number;
+            maintenance_alert_days: number;
+            assets: {
+                code?: string;
+                asset_ref?: string;
+                site_ref?: string | null;
+                asset_kind?: string | null;
+                title_en?: string;
+                title_ar?: string | null;
+                status?: string;
+                condition?: string | null;
+                /** Format: date */
+                installed_date?: string | null;
+                /** Format: date */
+                warranty_start?: string | null;
+                /** Format: date */
+                warranty_end?: string | null;
+                warranty_days_left?: number | null;
+                warranty_expiring?: boolean;
+                /** Format: date */
+                last_maintenance_date?: string | null;
+                maintenance_interval_days?: number | null;
+                /** Format: date */
+                next_maintenance_date?: string | null;
+                maintenance_due?: boolean;
+                /** Format: date */
+                replacement_due?: string | null;
+            }[];
+        };
+        SiteEsgAssetRecordInput: {
+            record: {
+                [key: string]: unknown;
+            };
+            reason: string;
+        };
+        SiteEsgAssetSaveResult: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+    };
     responses: {
         /** @description Malformed request. */
         BadRequest: {
@@ -50311,6 +52713,7 @@ export interface components {
                 "application/json": components["schemas"]["TransitionResult"];
             };
         };
+    };
     parameters: {
         /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
         SiteSearch: string;
@@ -50392,6 +52795,7 @@ export interface components {
         /** @description Notification. */
         NotificationId: string;
     };
+    requestBodies: never;
     headers: {
         /** @description Version of the resource, to send back as `If-Match`. */
         ETag: string;
@@ -56470,6 +58874,254 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getStageGateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setStageGateMaturity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateSettingsMaturityInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    saveStageGateDefinition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateDefinitionInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDefinition"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStageGateState: {
+        parameters: {
+            query: {
+                subject_kind: "project" | "site";
+                subject_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listStageGateDecisions: {
+        parameters: {
+            query: {
+                subject_kind: "project" | "site";
+                subject_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decisions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDecision"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveStageGateDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDecisionResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStageGateDecisionRights: {
+        parameters: {
+            query: {
+                gate_key: string;
+                subject_kind: "project" | "site";
+                subject_id: string;
+                goal_id?: string;
+                /** @description Amount judged against the financial delegation band by can_approve. */
+                amount?: number;
+                currency?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The decision rights. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateDecisionRights"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStageGateMaturity: {
+        parameters: {
+            query: {
+                subject_kind: "project" | "site";
+                subject_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The maturity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateMaturity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assessStageGateMaturity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageGateMaturityAssessmentInput"];
+            };
+        };
+        responses: {
+            /** @description Assessed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageGateMaturity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getConnectPresenceSettings: {
         parameters: {
             query?: never;
@@ -60300,254 +62952,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getStageGateSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    setStageGateMaturity: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StageGateSettingsMaturityInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    saveStageGateDefinition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StageGateDefinitionInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateDefinition"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getStageGateState: {
-        parameters: {
-            query: {
-                subject_kind: "project" | "site";
-                subject_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listStageGateDecisions: {
-        parameters: {
-            query: {
-                subject_kind: "project" | "site";
-                subject_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The decisions. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateDecision"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    saveStageGateDecision: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StageGateDecisionInput"];
-            };
-        };
-        responses: {
-            /** @description Recorded. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateDecisionResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getStageGateDecisionRights: {
-        parameters: {
-            query: {
-                gate_key: string;
-                subject_kind: "project" | "site";
-                subject_id: string;
-                goal_id?: string;
-                /** @description Amount judged against the financial delegation band by can_approve. */
-                amount?: number;
-                currency?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The decision rights. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateDecisionRights"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getStageGateMaturity: {
-        parameters: {
-            query: {
-                subject_kind: "project" | "site";
-                subject_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The maturity. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateMaturity"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    assessStageGateMaturity: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StageGateMaturityAssessmentInput"];
-            };
-        };
-        responses: {
-            /** @description Assessed. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StageGateMaturity"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -68168,60 +70572,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getAskFeaturesState: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The state. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AskFeaturesState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    putAskFeatures: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AskSaveInput"];
-            };
-        };
-        responses: {
-            /** @description The new state. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AskFeaturesState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getPartialCredit: {
         parameters: {
             query?: never;
@@ -71695,6 +74045,60 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getAskFeaturesState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putAskFeatures: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskSaveInput"];
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getNotificationPolicy: {
         parameters: {
             query?: never;
@@ -73890,6 +76294,193 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    aiRecordsList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                    /** @default 0 */
+                    cursor?: number;
+                    /** @description Requested page size; the answer is capped at the record cap in force. */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description One page of record ids and display labels, the caller-visible total and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** @enum {string} */
+                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                        id: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The records the caller may see, in request order, and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordOpenResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsAggregate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The caller-visible count and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordAggregate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Platform settings, version and status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiPlatformState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setAiPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    platform: {
+                        [key: string]: unknown;
+                    };
+                    reason: string;
+                    version?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved platform settings and status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiPlatformState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    simulateAiPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Gate, plan, drift, incident and status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getUiIdentity: {
         parameters: {
             query?: never;
@@ -74349,10 +76940,120 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getDataQualityTrendsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityTrendsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setDataQualityTrendsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataQualityTrendsSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityTrendsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityAnomalySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomalySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setDataQualityAnomalySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataQualityAnomalySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomalySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getDataQualityReport: {
         parameters: {
             query?: {
-                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
+                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_required_empty" | "intake_waiting" | "pmo_data_freshness" | "register_stale";
                 region_id?: number;
             };
             header?: never;
@@ -74372,6 +77073,165 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityTrend: {
+        parameters: {
+            query: {
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+                scope?: "general" | "pmo";
+                register_key?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityTrendSeries"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityTrendCsv: {
+        parameters: {
+            query: {
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+                scope?: "general" | "pmo";
+                register_key?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataQualityAlerts: {
+        parameters: {
+            query?: {
+                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAlerts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pruneDataQualitySnapshots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the prune removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityPruneResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getDataQualityAnomalies: {
+        parameters: {
+            query?: {
+                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "register_stale";
+                status?: "open" | "acknowledged" | "muted";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The anomalies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomalies"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    acknowledgeDataQualityAnomaly: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The anomaly. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataQualityAnomaly"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -79520,407 +82380,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getPortfolioExceptions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings document. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        enabled: boolean;
-                        spi_threshold: number;
-                        lag_pp_threshold: number;
-                        site_lag_pp_threshold: number;
-                        decision_window_days: number;
-                        max_items: number;
-                        /** @enum {string} */
-                        ordering: "severity" | "next_date" | "lag";
-                        include_regions: boolean;
-                        include_unassigned: boolean;
-                        freshness_warn_days: number;
-                        perf_p95_budget_ms: number;
-                        version: number;
-                        /** Format: date-time */
-                        updated_at: string | null;
-                        updated_by: {
-                            /** Format: uuid */
-                            id?: string;
-                            display_name?: string;
-                            employee_id?: string | null;
-                        } | null;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setPortfolioExceptions: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                    enabled: boolean;
-                    spi_threshold: number;
-                    lag_pp_threshold: number;
-                    site_lag_pp_threshold: number;
-                    decision_window_days: number;
-                    max_items: number;
-                    /** @enum {string} */
-                    ordering: "severity" | "next_date" | "lag";
-                    include_regions: boolean;
-                    include_unassigned: boolean;
-                    freshness_warn_days: number;
-                    perf_p95_budget_ms: number;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getPortfolioInsightSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings state. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        settings: {
-                            enabled: boolean;
-                            benchmark_min_sample: number;
-                            capability_target_maturity: number;
-                            coverage_default_radius_km: number;
-                            engagement_overdue_days: number;
-                            contractor360_min_sample: number;
-                            notify_admins: boolean;
-                        };
-                        version: number;
-                        /** Format: date-time */
-                        updated_at: string | null;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setPortfolioInsightSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                    enabled: boolean;
-                    benchmark_min_sample?: number;
-                    capability_target_maturity?: number;
-                    coverage_default_radius_km?: number;
-                    engagement_overdue_days?: number;
-                    contractor360_min_sample?: number;
-                    notify_admins?: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getPortfolioInsight: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The insight document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getStakeholderEngagement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The engagement picture. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getPortfolioBenchmark: {
-        parameters: {
-            query: {
-                metric: string;
-                period: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The benchmark ranking. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getCapabilityMap: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The capability map. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getContractor360: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The contractor 360 rows. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getCoverageLayer: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The coverage layer. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getLessonsForNewProject: {
-        parameters: {
-            query: {
-                project: string;
-                category?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The lessons with link states. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    savePortfolioInsight: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: "stakeholder_engagement" | "benchmark_metric" | "telecom_capability" | "site_coverage_profile" | "lesson_project_link";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                    code: string;
-                    title_en: string;
-                    title_ar?: string | null;
-                    /** @description benchmark_metric: required. */
-                    metric_code?: string | null;
-                    /** @enum {string} */
-                    scope_kind?: "region" | "project" | "contractor" | "site_type" | "wave";
-                    /** @description benchmark_metric: required. */
-                    scope_ref?: string | null;
-                    /** @description benchmark_metric: required. */
-                    period?: string | null;
-                    /** @description benchmark_metric: required. */
-                    value?: number | null;
-                    /**
-                     * @description telecom_capability: required.
-                     * @enum {string}
-                     */
-                    domain?: "radio_access" | "core_network" | "transmission" | "optical_fiber" | "grid_power" | "civil_works" | "site_acquisition" | "operations" | "digital";
-                    /** @description site_coverage_profile: required. */
-                    site_ref?: string | null;
-                    /** @description lesson_project_link: required. */
-                    lesson_ref?: string | null;
-                    /** @description lesson_project_link: required. */
-                    project_ref?: string | null;
-                    /** @description A status of the kind; benchmark_metric has none. */
-                    status?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved, with the record id and version. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                        version: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getCustomWidgets: {
         parameters: {
             query?: never;
@@ -80367,6 +82826,55 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getPmoType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PMO type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoTypeSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoTypeSaveInput"];
+            };
+        };
+        responses: {
+            /** @description The switched type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoTypeSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getPmoPathSettings: {
         parameters: {
             query?: never;
@@ -80418,6 +82926,645 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPlcTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PLC template reference. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    previewPlcTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    operation: "preview" | "copy" | "import" | "export";
+                    checksum_verified: boolean;
+                    auto_publish: boolean;
+                    auto_activate: boolean;
+                    sections?: {
+                        [key: string]: unknown;
+                    };
+                    practice?: {
+                        [key: string]: unknown;
+                    };
+                    concept_checks?: {
+                        [key: string]: unknown;
+                    }[];
+                    version_edit?: {
+                        [key: string]: unknown;
+                    };
+                    transition?: {
+                        [key: string]: unknown;
+                    };
+                    milestone_claim?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The template preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewPlcProjectCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    project_id: string;
+                    /** Format: uuid */
+                    created_by: string;
+                    template: {
+                        [key: string]: unknown;
+                    };
+                    copy_stages?: {
+                        [key: string]: unknown;
+                    }[];
+                    customisation: {
+                        [key: string]: unknown;
+                    };
+                    material_reasons: {
+                        [key: string]: string;
+                    };
+                    settings: {
+                        [key: string]: unknown;
+                    }[];
+                    /** Format: uuid */
+                    submitted_by: string;
+                    submitted_at: string;
+                    migration?: {
+                        [key: string]: unknown;
+                    };
+                    scope_units?: {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The project-copy preview with diff and frozen snapshot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPlcAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PLC trigger/automation reference. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    previewPlcAutomationEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    transition: {
+                        [key: string]: unknown;
+                    };
+                    flows?: {
+                        [key: string]: unknown;
+                    }[];
+                    seenOccurrenceKeys?: string[];
+                    compensation?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The event preview with idempotency decision and dry-run simulation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    planPlcAutomationTrigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    operation: "rule_graph" | "draft" | "submit_decision" | "milestone_task" | "tolerance" | "version_revocation" | "sync" | "ai";
+                };
+            };
+        };
+        responses: {
+            /** @description The trigger plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    planPlcAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    operation: "draft_creation" | "fill_proposal" | "generation" | "approval_routing" | "gate_readiness" | "follow_up" | "anomaly" | "reschedule" | "external_sync" | "rule_activation" | "high_risk" | "limits" | "emergency_stop";
+                };
+            };
+        };
+        responses: {
+            /** @description The automation plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPlcRelations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PLC relations reference. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    planPlcRelations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    operation: "report_access" | "search_visibility" | "notification_key" | "audit_entry" | "relation_link" | "ai_context" | "mobile_sync" | "external_staging" | "sequence_graph" | "workflow_version" | "document_link" | "contract_allocation" | "finance_entry" | "resource_assignment" | "risk_to_issue" | "qc_gate" | "map_snapshot" | "version_guard";
+                };
+            };
+        };
+        responses: {
+            /** @description The relation plan decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPlc32Surface: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plc32 surface. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPlc32Settings: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plc32 settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePlc32Settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "global" | "tenant" | "project" | "role" | "user";
+                    scopeId?: string;
+                    value: {
+                        [key: string]: unknown;
+                    };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings layer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rollbackPlc32Settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "global" | "tenant" | "project" | "role" | "user";
+                    scopeId?: string;
+                    toVersion: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The rolled-back settings layer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportPlc32Settings: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exported plc32 settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPlc32Records: {
+        parameters: {
+            query: {
+                item: string;
+                kind?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scoped records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPlc32Record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    item: string;
+                    kind: string;
+                    /** Format: uuid */
+                    id?: string;
+                    title?: string;
+                    payload?: {
+                        [key: string]: unknown;
+                    };
+                    links?: {
+                        [key: string]: unknown;
+                    }[];
+                    project?: string;
+                    region?: number;
+                    status?: string;
+                    idempotencyKey?: string;
+                    /** Format: date-time */
+                    dueAt?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved record. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    transitionPlc32Record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    to: string;
+                    reason: string;
+                    patch?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The transitioned record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    tickPlc32: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tick result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runPlc32: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    op: string;
+                    body: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The operation result with its record id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getPmoPathMetrics: {
@@ -81321,55 +84468,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-        };
-    };
-    getPmoType: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The PMO type. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoTypeSetting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    savePmoType: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PmoTypeSaveInput"];
-            };
-        };
-        responses: {
-            /** @description The switched type. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoTypeSaveResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     getSystemValues: {
@@ -82924,106 +86022,6 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    listProjectPortfolios: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The portfolios. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Portfolio"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    createProjectPortfolio: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PortfolioCreateInput"];
-            };
-        };
-        responses: {
-            /** @description The portfolio. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortfolioCreateResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    assignProjectPortfolio: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PortfolioAssignInput"];
-            };
-        };
-        responses: {
-            /** @description The assignment. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortfolioAssignResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getProjectPortfoliosRollup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The rollup. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortfoliosRollup"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
         };
     };
     getPortfolioRollup: {
@@ -97635,407 +100633,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getPortfolioExceptions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings document. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        enabled: boolean;
-                        spi_threshold: number;
-                        lag_pp_threshold: number;
-                        site_lag_pp_threshold: number;
-                        decision_window_days: number;
-                        max_items: number;
-                        /** @enum {string} */
-                        ordering: "severity" | "next_date" | "lag";
-                        include_regions: boolean;
-                        include_unassigned: boolean;
-                        freshness_warn_days: number;
-                        perf_p95_budget_ms: number;
-                        version: number;
-                        /** Format: date-time */
-                        updated_at: string | null;
-                        updated_by: {
-                            /** Format: uuid */
-                            id?: string;
-                            display_name?: string;
-                            employee_id?: string | null;
-                        } | null;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setPortfolioExceptions: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                    enabled: boolean;
-                    spi_threshold: number;
-                    lag_pp_threshold: number;
-                    site_lag_pp_threshold: number;
-                    decision_window_days: number;
-                    max_items: number;
-                    /** @enum {string} */
-                    ordering: "severity" | "next_date" | "lag";
-                    include_regions: boolean;
-                    include_unassigned: boolean;
-                    freshness_warn_days: number;
-                    perf_p95_budget_ms: number;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getPortfolioInsightSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings state. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        settings: {
-                            enabled: boolean;
-                            benchmark_min_sample: number;
-                            capability_target_maturity: number;
-                            coverage_default_radius_km: number;
-                            engagement_overdue_days: number;
-                            contractor360_min_sample: number;
-                            notify_admins: boolean;
-                        };
-                        version: number;
-                        /** Format: date-time */
-                        updated_at: string | null;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setPortfolioInsightSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                    enabled: boolean;
-                    benchmark_min_sample?: number;
-                    capability_target_maturity?: number;
-                    coverage_default_radius_km?: number;
-                    engagement_overdue_days?: number;
-                    contractor360_min_sample?: number;
-                    notify_admins?: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getPortfolioInsight: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The insight document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getStakeholderEngagement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The engagement picture. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getPortfolioBenchmark: {
-        parameters: {
-            query: {
-                metric: string;
-                period: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The benchmark ranking. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getCapabilityMap: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The capability map. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getContractor360: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The contractor 360 rows. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getCoverageLayer: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The coverage layer. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getLessonsForNewProject: {
-        parameters: {
-            query: {
-                project: string;
-                category?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The lessons with link states. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    savePortfolioInsight: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: "stakeholder_engagement" | "benchmark_metric" | "telecom_capability" | "site_coverage_profile" | "lesson_project_link";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                    code: string;
-                    title_en: string;
-                    title_ar?: string | null;
-                    /** @description benchmark_metric: required. */
-                    metric_code?: string | null;
-                    /** @enum {string} */
-                    scope_kind?: "region" | "project" | "contractor" | "site_type" | "wave";
-                    /** @description benchmark_metric: required. */
-                    scope_ref?: string | null;
-                    /** @description benchmark_metric: required. */
-                    period?: string | null;
-                    /** @description benchmark_metric: required. */
-                    value?: number | null;
-                    /**
-                     * @description telecom_capability: required.
-                     * @enum {string}
-                     */
-                    domain?: "radio_access" | "core_network" | "transmission" | "optical_fiber" | "grid_power" | "civil_works" | "site_acquisition" | "operations" | "digital";
-                    /** @description site_coverage_profile: required. */
-                    site_ref?: string | null;
-                    /** @description lesson_project_link: required. */
-                    lesson_ref?: string | null;
-                    /** @description lesson_project_link: required. */
-                    project_ref?: string | null;
-                    /** @description A status of the kind; benchmark_metric has none. */
-                    status?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved, with the record id and version. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        id: string;
-                        version: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getPmoDemandSettings: {
         parameters: {
             query?: never;
@@ -98764,6 +101361,1159 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoGovernanceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPmoGovernanceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPmoBusinessCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoBusinessCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    appraisePmoCashflows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPmoReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPmoGateAssurance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoGateAssurance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPmoDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoWorkforce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoWorkforce: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoGoalsAlignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPmoReprioritization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    proposePmoReprioritization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    decidePmoReprioritization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getContractLifecycleSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractLifecycleSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getContractLifecycleExpiry: {
+        parameters: {
+            query?: {
+                level?: "all" | "expired" | "critical" | "warning" | "ok";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The expiry alerts with the windows used. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractExpiryAlerts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listContracts: {
+        parameters: {
+            query?: {
+                state?: components["schemas"]["ContractState"];
+                site_id?: string;
+                contractor_record_id?: string;
+                search?: string;
+                expiring?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contracts page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ContractListItem"][];
+                        total: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractCreateInput"];
+            };
+        };
+        responses: {
+            /** @description The created contract detail. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contract detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateContract: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The updated contract detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    transitionContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    to_state: components["schemas"]["ContractState"];
+                    reason?: string;
+                    closure_reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The contract detail after the move. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    addContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractAmendmentInput"];
+            };
+        };
+        responses: {
+            /** @description The amendment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractAmendment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                amendmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractAmendmentUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The amendment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractAmendment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    approveContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                amendmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The approved amendment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractAmendment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rejectContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                amendmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ContractReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The rejected amendment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractAmendment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyContractAmendment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                amendmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contract detail after applying. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    startContractRenewal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ContractReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The contract detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    completeContractRenewal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    new_end_date: string;
+                    value_delta?: number;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The contract detail after renewal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConstructionPackSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionPackSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setConstructionPackSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConstructionPackSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionPackSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConstructionPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionPack"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getConstructionDeadlines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deadlines picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionDeadlines"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveConstructionRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "delay_recovery" | "claim" | "eot_notice" | "hse_event" | "final_account";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConstructionRecordInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSiteEsgAssetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteEsgAssetSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSiteEsgAssetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteEsgAssetSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteEsgAssetSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSiteEsgAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteEsgAssetPack"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSiteEsg: {
+        parameters: {
+            query?: {
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ESG picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteEsgPicture"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAssetLifecycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The asset picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLifecyclePicture"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveSiteEsgAssetRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "site_esg_assessment" | "asset_lifecycle";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteEsgAssetRecordInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteEsgAssetSaveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getIntegrationGlobal: {
