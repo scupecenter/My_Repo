@@ -830,7 +830,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
-    const { reason: _reason, ...settings } = b;
+    const settings = { ...b }; delete settings.reason;
     Object.assign(apiPerfState.settings, settings);
     return HttpResponse.json(apiPerfState.settings);
   }),

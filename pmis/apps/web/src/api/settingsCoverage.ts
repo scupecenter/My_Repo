@@ -100,7 +100,8 @@ export function useSaveApiPerf() {
   return useMutation({
     // The door rejects unknown keys, so the read-only badge/can_edit fields never go back.
     mutationFn: (body: ApiPerfSettings & { reason: string }) => {
-      const { can_edit: _canEdit, badge_en: _badgeEn, badge_ar: _badgeAr, ...settings } = body;
+      const settings = { ...body } as Record<string, unknown>;
+      delete settings.can_edit; delete settings.badge_en; delete settings.badge_ar;
       return api.put<ApiPerfSettings>('/settings/api-perf', { body: settings });
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: ['api-perf'] }),
