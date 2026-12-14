@@ -61923,6 +61923,66 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /pmo-features/plc-change/assess:
+    post:
+      summary: Assess a PLC change/feasibility case with optional INIT-07 governance links (compute only)
+      description: |
+        PLC-072/073 plus INIT-07 on carrier #3915. Gated by the stored change_control settings
+        alone (enabled/kill switch; the body cannot supply or widen them). Optional
+        `init07_links` returns affected items with owners, stakeholder links notified once per
+        person and the governance decision body by tolerance. AI may have drafted the proposal
+        within the requesting user's permissions; it never decides. Writes nothing and creates
+        no baseline here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Assessment with optional init07_links}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/initiation/context-assess:
+    post:
+      summary: Assess the initiation stakeholder/configuration/change context (compute only)
+      description: |
+        INIT-04 stakeholder part plus configuration/change on carrier #3915. Stakeholders bound
+        to the project and initiation phase with engagement strategy, owner, channel, cadence
+        and decision rights; planned communications (planning never sends; release needs an
+        authorized approver); versioned configuration items related to each other and their
+        baseline; a justified change request with scope in/out, full impact assessment,
+        affected configuration items and stakeholders to notify. Returns relations, declared
+        triggers/automation under the stored settings with locked guards, the approval state
+        and a PMO Dashboard payload. An optional change decision is evaluated with the decider
+        taken from the signed-in user and a real approve grant; the requester never decides.
+        AI may draft the proposal (`proposed_by_ai`) only within the requesting user's own
+        permissions and can never approve, release or send. Gated by the stored plc settings;
+        writes nothing and sends nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [stakeholders, communications, configuration_items, change]
+              properties:
+                proposed_by_ai: {type: boolean}
+                stakeholders: {type: array, maxItems: 200, items: {type: object, additionalProperties: true}}
+                communications: {type: array, maxItems: 200, items: {type: object, additionalProperties: true}}
+                configuration_items: {type: array, maxItems: 500, items: {type: object, additionalProperties: true}}
+                change:
+                  type: [object, 'null']
+                  additionalProperties: true
+                  properties:
+                    decision: {type: string, enum: [approved, rejected]}
+                    decision_reason: {type: string}
+      responses:
+        '200': {description: Context assessment with relations, automation, decision, AI limits and dashboard payload}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-features/change-log:
     get:
       tags:

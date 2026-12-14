@@ -21,7 +21,10 @@ import {
   init07LinkSettingsFromStored,
   type Init07Role,
 } from "./init07-governance-links.rules";
-import { assessInitiationContext } from "./initiation-stakeholder-configuration-rules";
+import {
+  assessInitiationContext,
+  CHANGE_AUTOMATION_DEFAULTS,
+} from "./initiation-stakeholder-configuration-rules";
 import {
   aiAssistLinkSchema,
   aiAssistantSchema,
@@ -279,7 +282,44 @@ export class PmoFeaturesService {
       if (!settings.plc_change_enabled || settings.plc_kill_switch) {
         throw new Error("initiation context assessment is disabled in the stored settings");
       }
+      const grants: string[] = [];
+      for (const [module_, action] of [
+        ["approvals", "approve"], ["change_control", "approve"],
+        ["change_control", "view"], ["change_control", "edit"],
+        ["dashboard", "view"],
+      ] as const) {
+        if (await this.access.hasGrant(auth, module_, action)) {
+          grants.push(`${module_}.${action}`);
+        }
+      }
+      const bool = (v: unknown, fallback: boolean) =>
+        (typeof v === "boolean" ? v : fallback);
       return assessInitiationContext({
+        actor: {
+          userId: this.userId(auth),
+          grants,
+          proposedByAi: b.proposed_by_ai === true,
+        },
+        settings: {
+          notifyStakeholdersOnDecision: bool(
+            stored.notify_stakeholders_on_decision,
+            CHANGE_AUTOMATION_DEFAULTS.notifyStakeholdersOnDecision),
+          refreezeBaselineOnApproval: bool(
+            stored.refreeze_baseline_on_approval,
+            CHANGE_AUTOMATION_DEFAULTS.refreezeBaselineOnApproval),
+          updateCommunicationPlanOnApproval: bool(
+            stored.update_communication_plan_on_approval,
+            CHANGE_AUTOMATION_DEFAULTS.updateCommunicationPlanOnApproval),
+          automationNeedsApprovedChange: true,
+          requesterCannotApprove: true,
+        },
+        decision: b.change?.decision
+          ? {
+              decision: b.change.decision,
+              decidedBy: this.userId(auth),
+              reason: b.change.decision_reason ?? "",
+            }
+          : null,
         stakeholders: b.stakeholders.map((x) => ({
           id: x.id, projectCode: x.project_code, phaseCode: x.phase_code,
           name: x.name, role: x.role, influence: x.influence, interest: x.interest,

@@ -323,23 +323,86 @@ export function decideInitiationChange(
   };
 }
 
+/** The signed-in user an AI proposal runs for. AI inherits that
+ * user's permissions and scope, never widens them, and can never
+ * approve, release, send or activate anything itself. */
+export interface InitiationActor {
+  userId: string;
+  grants: string[];
+  proposedByAi?: boolean;
+}
+
 /** Compute-only initiation context assessment: stakeholders,
  * communications, configuration items and one change request are
  * checked together so their relations agree before anything is
- * written. Writes nothing, sends nothing. */
+ * written. Returns the relations, the declared triggers/automation
+ * under the stored settings with their locked guards, the approval
+ * state and a PMO Dashboard payload. An optional decision is
+ * evaluated (never by the requester, only with a real approve
+ * grant) and reports the triggers it would fire and the baseline
+ * version it would create. Writes nothing, sends nothing: live
+ * writing stays with the existing stakeholder/change doors and
+ * notification release stays with the notification system. */
 export function assessInitiationContext(input: {
   stakeholders: InitiationStakeholder[];
   communications: InitiationCommunication[];
   configurationItems: ConfigurationItem[];
   change: InitiationChangeRequest | null;
+  actor?: InitiationActor;
+  settings?: ChangeAutomationSettings;
+  decision?: { decision: 'approved' | 'rejected'; decidedBy: string; reason: string } | null;
 }): {
   stakeholders: Array<InitiationStakeholder & { strategy: EngagementStrategy }>;
   communicationsPlanned: number;
   configurationItemsChecked: number;
   changeAssessed: boolean;
+  relations: {
+    stakeholderIds: string[];
+    configurationItemIds: string[];
+    changeConfigurationItemIds: string[];
+    changeNotifyStakeholderIds: string[];
+  };
+  automation: {
+    settings: ChangeAutomationSettings;
+    triggersDeclared: ChangeTrigger[];
+    triggersFired: ChangeTrigger[];
+    lockedGuards: { automationNeedsApprovedChange: true; requesterCannotApprove: true };
+  };
+  decision: ReturnType<typeof decideInitiationChange> | null;
+  ai: { proposedByAi: boolean; actorUserId: string | null; aiCanApprove: false; aiCanSend: false };
+  dashboard: {
+    projectCode: string | null;
+    stakeholders: number;
+    byStrategy: Record<EngagementStrategy, number>;
+    communications: { planned: number; released: number };
+    configurationItems: Record<ConfigurationItemState, number>;
+    change: {
+      assessed: boolean;
+      decision: 'approved' | 'rejected' | null;
+      currentBaselineVersion: number | null;
+      newBaselineVersion: number | null;
+      triggersPending: ChangeTrigger[];
+      approvalsNeeded: string[];
+    };
+  };
   writes: false;
   sends: false;
 } {
+  const settings: ChangeAutomationSettings = {
+    ...(input.settings ?? CHANGE_AUTOMATION_DEFAULTS),
+    automationNeedsApprovedChange: true,
+    requesterCannotApprove: true,
+  };
+  const proposedByAi = input.actor?.proposedByAi === true;
+  if (proposedByAi) {
+    const actor = input.actor!;
+    req(actor.userId, 'AI proposal actor');
+    if (!actor.grants.includes('change_control.view')
+      && !actor.grants.includes('change_control.edit')
+      && !actor.grants.includes('dashboard.view')) {
+      fail('an AI initiation proposal runs only within the requesting user permissions (change_control.view)');
+    }
+  }
   const stakeholders = input.stakeholders.map(assertInitiationStakeholder);
   const ids = stakeholders.map((s) => s.id);
   if (new Set(ids).size !== ids.length) fail('duplicate stakeholder id in the initiation context');
@@ -371,11 +434,77 @@ export function assessInitiationContext(input: {
       fail(`change notifies stakeholders outside the initiation context: ${unknownStakeholders.join(', ')}`);
     }
   }
+  const triggersDeclared: ChangeTrigger[] = input.change
+    ? ['supersede-configuration-items',
+      ...(settings.refreezeBaselineOnApproval ? ['refreeze-baseline' as const] : []),
+      ...(settings.notifyStakeholdersOnDecision ? ['notify-stakeholders' as const] : []),
+      ...(settings.updateCommunicationPlanOnApproval ? ['update-communication-plan' as const] : [])]
+    : [];
+  let decision: ReturnType<typeof decideInitiationChange> | null = null;
+  if (input.decision) {
+    if (!input.change) fail('a change decision needs the change request it decides');
+    if (input.actor && input.decision.decidedBy !== input.actor.userId) {
+      fail('the change decider is the signed-in user, never a named third party');
+    }
+    const grants = input.actor?.grants ?? [];
+    if (!grants.includes('approvals.approve') && !grants.includes('change_control.approve')) {
+      fail('deciding an initiation change needs approvals.approve');
+    }
+    decision = decideInitiationChange(
+      input.change, input.decision.decision, input.decision.decidedBy,
+      input.decision.reason, settings);
+  }
+  const byStrategy: Record<EngagementStrategy, number> = {
+    'manage-closely': 0, 'keep-satisfied': 0, 'keep-informed': 0, monitor: 0,
+  };
+  for (const s of stakeholders) byStrategy[s.strategy] += 1;
+  const byState: Record<ConfigurationItemState, number> = {
+    draft: 0, approved: 0, superseded: 0,
+  };
+  for (const i of items) byState[i.state] += 1;
   return {
     stakeholders,
     communicationsPlanned: input.communications.length,
     configurationItemsChecked: items.length,
     changeAssessed: input.change !== null,
+    relations: {
+      stakeholderIds: ids,
+      configurationItemIds: itemIds,
+      changeConfigurationItemIds: input.change?.configurationItemIds ?? [],
+      changeNotifyStakeholderIds: input.change?.notifyStakeholderIds ?? [],
+    },
+    automation: {
+      settings,
+      triggersDeclared,
+      triggersFired: decision?.triggersFired ?? [],
+      lockedGuards: { automationNeedsApprovedChange: true, requesterCannotApprove: true },
+    },
+    decision,
+    ai: {
+      proposedByAi,
+      actorUserId: input.actor?.userId ?? null,
+      aiCanApprove: false,
+      aiCanSend: false,
+    },
+    dashboard: {
+      projectCode: project ?? input.change?.projectCode ?? null,
+      stakeholders: stakeholders.length,
+      byStrategy,
+      communications: {
+        planned: input.communications.filter((c) => c.state === 'planned').length,
+        released: input.communications.filter((c) => c.state === 'released').length,
+      },
+      configurationItems: byState,
+      change: {
+        assessed: input.change !== null,
+        decision: decision?.decision ?? null,
+        currentBaselineVersion: input.change?.currentBaselineVersion ?? null,
+        newBaselineVersion: decision?.newBaselineVersion ?? null,
+        triggersPending: decision ? [] : triggersDeclared,
+        approvalsNeeded: input.change && !decision
+          ? ['approvals.approve'] : [],
+      },
+    },
     writes: false,
     sends: false,
   };

@@ -622,6 +622,9 @@ const initiationText = z.string().trim().min(1).max(200);
 const initiationList = z.array(z.string().trim().min(1).max(200)).max(100);
 export const initiationContextAssessSchema = z
   .object({
+    // AI may draft the proposal for the signed-in user, within that
+    // user's own permissions; it never approves, releases or sends.
+    proposed_by_ai: z.boolean().optional(),
     stakeholders: z.array(z.object({
       id: initiationText, project_code: initiationText, phase_code: initiationText,
       name: initiationText, role: initiationText,
@@ -658,6 +661,10 @@ export const initiationContextAssessSchema = z
       notify_stakeholder_ids: initiationList,
       requested_by: initiationText,
       current_baseline_version: z.number().int().min(1),
+      // Optional decision evaluation: the decider is the signed-in
+      // user (server-derived), never a body-supplied identity.
+      decision: z.enum(["approved", "rejected"]).optional(),
+      decision_reason: z.string().trim().min(1).max(2000).optional(),
     }).strict().nullable(),
   })
   .strict();

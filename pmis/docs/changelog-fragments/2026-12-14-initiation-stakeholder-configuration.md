@@ -13,3 +13,10 @@ previous. Exposed as the compute-only
 `POST /pmo-features/initiation/context-assess` door gated by the
 stored settings; no migration, no new permission key, no
 completion claim.
+
+Completion pass: the assessment returns relations, declared/fired
+triggers under the stored settings, approval evaluation with the
+decider taken from the signed-in user and a real approve grant, AI
+drafting only within the requesting user's permissions (never
+approve/release/send), and a PMO Dashboard payload; web client hook
+and OpenAPI paths for this door and `plc-change/assess` added.

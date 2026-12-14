@@ -48,9 +48,23 @@ default with the kill switch; writes nothing, sends nothing):
 - **Relations, triggers, automation, settings**: the triggers an
   approval fires are declared up front (supersede configuration
   items, re-freeze baseline, notify stakeholders, update the
-  communication plan) and gated by settings whose guards are
-  locked — automation never fires without an approved change and
-  the requester can never approve.
+  communication plan) and gated by the stored `change_control`
+  settings whose guards are locked — automation never fires
+  without an approved change and the requester can never approve.
+  The assessment returns the relations, the declared/fired
+  triggers, the approval state and a PMO Dashboard payload
+  (stakeholders by engagement strategy, communications planned/
+  released, configuration items by state, change decision,
+  baseline versions, pending triggers, approvals needed).
+- **Decision evaluation and AI**: an optional change decision is
+  evaluated with the decider taken from the signed-in user and a
+  real `approvals.approve` / `change_control.approve` grant; the
+  requester never decides. AI may draft the proposal
+  (`proposed_by_ai`) only within the requesting user's own
+  permissions and can never approve, release or send. The web
+  client hook `useAssessPmoInitiationContext` and the OpenAPI
+  paths for this door and `plc-change/assess` (INIT-07 links)
+  are in this carrier.
 
 ## Still owed (named, not claimed)
 

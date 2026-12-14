@@ -120,4 +120,62 @@ describe('justified change request', () => {
       change: { ...change, configurationItemIds: ['ci-9'] },
     })).toThrow(/unknown configuration items/);
   });
+
+  it('returns relations, automation, dashboard and AI limits; decision needs a real grant', () => {
+    const base = {
+      stakeholders: [stakeholder],
+      communications: [{
+        id: 'cm-1', projectCode: 'PMIS-1', stakeholderIds: ['sh-1'],
+        subject: 'Initiation kickoff', channel: 'in-app' as const, state: 'planned' as const,
+      }],
+      configurationItems: [item],
+      change,
+    };
+    const result = assessInitiationContext({
+      ...base,
+      actor: { userId: 'pm-1', grants: ['change_control.view'], proposedByAi: true },
+    });
+    expect(result.ai).toEqual({
+      proposedByAi: true, actorUserId: 'pm-1', aiCanApprove: false, aiCanSend: false,
+    });
+    expect(result.relations.changeConfigurationItemIds).toEqual(['ci-1']);
+    expect(result.automation.triggersDeclared).toContain('refreeze-baseline');
+    expect(result.automation.triggersFired).toEqual([]);
+    expect(result.automation.lockedGuards.automationNeedsApprovedChange).toBe(true);
+    expect(result.dashboard.byStrategy['manage-closely']).toBe(1);
+    expect(result.dashboard.configurationItems.approved).toBe(1);
+    expect(result.dashboard.change.approvalsNeeded).toEqual(['approvals.approve']);
+    expect(result.dashboard.change.triggersPending).toContain('notify-stakeholders');
+    // AI drafting outside the requesting user permissions is refused.
+    expect(() => assessInitiationContext({
+      ...base, actor: { userId: 'pm-1', grants: [], proposedByAi: true },
+    })).toThrow(/within the requesting user permissions/);
+    // The requester never decides, and a decider needs the grant.
+    expect(() => assessInitiationContext({
+      ...base,
+      actor: { userId: 'pm-1', grants: ['approvals.approve'] },
+      decision: { decision: 'approved', decidedBy: 'pm-1', reason: 'self' },
+    })).toThrow(/never decides/);
+    expect(() => assessInitiationContext({
+      ...base,
+      actor: { userId: 'ccb-chair', grants: ['change_control.view'] },
+      decision: { decision: 'approved', decidedBy: 'ccb-chair', reason: 'ok' },
+    })).toThrow(/needs approvals\.approve/);
+    expect(() => assessInitiationContext({
+      ...base,
+      actor: { userId: 'ccb-chair', grants: ['approvals.approve'] },
+      decision: { decision: 'approved', decidedBy: 'someone-else', reason: 'ok' },
+    })).toThrow(/signed-in user/);
+    const decided = assessInitiationContext({
+      ...base,
+      actor: { userId: 'ccb-chair', grants: ['approvals.approve'] },
+      decision: { decision: 'approved', decidedBy: 'ccb-chair', reason: 'mandate accepted' },
+    });
+    expect(decided.decision?.newBaselineVersion).toBe(2);
+    expect(decided.automation.triggersFired).toContain('supersede-configuration-items');
+    expect(decided.dashboard.change.decision).toBe('approved');
+    expect(decided.dashboard.change.triggersPending).toEqual([]);
+    expect(decided.writes).toBe(false);
+    expect(decided.sends).toBe(false);
+  });
 });

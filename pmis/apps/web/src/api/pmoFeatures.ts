@@ -477,3 +477,74 @@ export function useSavePmoGovernanceSettings() {
     api.put("/pmo-features/governance/settings", { body }),
   );
 }
+
+/** Initiation stakeholder/configuration/change context (INIT-04 part):
+ * compute-only assessment with relations, declared triggers/automation
+ * under the stored settings, approval evaluation and a PMO Dashboard
+ * payload. AI may draft the proposal for the signed-in user within
+ * that user's own permissions; it never approves, releases or sends.
+ * Nothing is written or sent by the assessment. */
+export interface PmoInitiationContextInput {
+  proposed_by_ai?: boolean;
+  stakeholders: Array<{
+    id: string; project_code: string; phase_code: string; name: string; role: string;
+    influence: number; interest: number; owner_id: string;
+    channel: "in-app" | "email" | "sms" | "whatsapp"; cadence: string;
+    decision_rights: string[];
+  }>;
+  communications: Array<{
+    id: string; project_code: string; stakeholder_ids: string[]; subject: string;
+    channel: "in-app" | "email" | "sms" | "whatsapp";
+    state: "planned" | "released"; released_by?: string;
+  }>;
+  configuration_items: Array<{
+    id: string; project_code: string; name: string; kind: string; version: number;
+    state: "draft" | "approved" | "superseded"; owner_id: string;
+    baseline_version: number; relations: string[]; approved_by?: string;
+  }>;
+  change: {
+    id: string; project_code: string; title: string; justification: string;
+    scope_in: string[]; scope_out: string[];
+    impacts: Record<string, string>;
+    configuration_item_ids: string[]; notify_stakeholder_ids: string[];
+    requested_by: string; current_baseline_version: number;
+    decision?: "approved" | "rejected"; decision_reason?: string;
+  } | null;
+}
+export interface PmoInitiationContextResult {
+  stakeholders: Array<Record<string, unknown> & { strategy: string }>;
+  communicationsPlanned: number;
+  configurationItemsChecked: number;
+  changeAssessed: boolean;
+  relations: {
+    stakeholderIds: string[]; configurationItemIds: string[];
+    changeConfigurationItemIds: string[]; changeNotifyStakeholderIds: string[];
+  };
+  automation: {
+    triggersDeclared: string[]; triggersFired: string[];
+    lockedGuards: { automationNeedsApprovedChange: true; requesterCannotApprove: true };
+  };
+  decision: {
+    decision: "approved" | "rejected"; newBaselineVersion: number | null;
+    previousBaselineVersion: number; triggersFired: string[]; decidedBy: string;
+  } | null;
+  ai: { proposedByAi: boolean; actorUserId: string | null; aiCanApprove: false; aiCanSend: false };
+  dashboard: {
+    projectCode: string | null; stakeholders: number;
+    byStrategy: Record<string, number>;
+    communications: { planned: number; released: number };
+    configurationItems: Record<string, number>;
+    change: {
+      assessed: boolean; decision: "approved" | "rejected" | null;
+      currentBaselineVersion: number | null; newBaselineVersion: number | null;
+      triggersPending: string[]; approvalsNeeded: string[];
+    };
+  };
+  writes: false;
+  sends: false;
+}
+export function useAssessPmoInitiationContext() {
+  return usePmoMutation<PmoInitiationContextResult, PmoInitiationContextInput>(
+    (body) => api.post("/pmo-features/initiation/context-assess", { body }),
+  );
+}
