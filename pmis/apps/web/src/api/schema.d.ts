@@ -27324,7 +27324,6 @@ export interface paths {
         trace?: never;
     };
 export type webhooks = Record<string, never>;
-}
 export interface components {
     schemas: {
         StageGateEvidenceItem: {
