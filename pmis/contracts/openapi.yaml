@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.11620
+  version: 0.15.11986
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9939 (2026-12-14): Ask complete (migration 9939, mirror `db/sql/9939_ask_complete.sql`; Master 8447-8653, carrier #1986). Additive. One Ask experience clearly present on every suitable surface (header button and anchored panel, command palette Ctrl/Cmd+K, Ctrl/Cmd+Shift+K direct, contextual bar on Connect/reports/records/tables/centres, one mobile entry with bottom sheet), governed by the single ask.features settings set including per-surface experience visibility (all on by default once Ask is on). POST /ask accepts a visible context envelope (surface/screen/entity/selection/filters/period/locale), multi-turn history and state, and returns one answer bundle: narrative, table, chart, query/operation plan, preview, quick actions, follow-ups, context, state, and clarification options when the question is ambiguous (nothing executes before clarification). Writing (draft/rewrite/summarize/translate, always a human-reviewed draft) and voice (editable transcript in, read-aloud out) are extensions off by default; answer feedback is audited. The one integration point stays AskService.answerQuestion/answerConnectThread behind the one AiInterface; no parallel answer path and no second Ask settings set. Ask itself stays off by default.
     - 0.15.11620 (2026-12-13, migration 11620, mirror `db/sql/11620_pmo_gate_assurance.sql`): gate assurance register (independent assurer, separation of duties, expiry), unified decision register for gate/waiver/reprioritization/investment decisions with rationale and evidence links, gate analytics and evidence-pack completeness; off-by-default `pmo.gate_assurance` settings. No new path.
     - 0.15.9795 (2026-12-11): PMO-03, stage gates + decision rights + maturity ladder (migration 9795, mirror `db/sql/9795_pmo_stage_gates.sql`; spec `docs/spec/pmo-stage-gates.md`). Additive. Five seeded gates (idea, business case, plan, execution, closure) with entry and exit evidence; one documented decision (`go`, `kill`, `hold`, `recycle`) per gate moves a project or a site, and the latest decision per gate is the state. Decision rights read the live PMO type setting `pmo.type` (starts controlling; the editor is PMO-13): System Admins always decide; a gate with an attached quorum policy is decided by its voters through the existing quorum engine (area `pmo_stage_gate`); under Strategic the portfolio gates stay with System Admins; under Supportive the linked goal owner decides, or a settings admin, and exit evidence is guidance; under Controlling a settings admin approves, compliance evidence is mandatory and a passed gate is locked; under Directive a settings admin decides and manages directly and may hold or recycle a passed gate to reopen it. Quorum votes are scoped to the gate (`quorum_subject_id`), and a recorded decision is delivered through the unified notification engine to the System Admins, the linked goal owner and the attached quorum voters, except the decider. Decisions may link an existing goal (OKRs, 4245) and the state carries its health. Maturity ladder 1-5 with an editable target (default 3). `GET /pmo/stage-gates/settings` and `PUT /pmo/stage-gates/settings/maturity` (settings edit, reason, step-up, If-Match, audited `pmo_maturity_update`), `POST /pmo/stage-gates/definitions`, `GET /pmo/stage-gates/state`, `POST/GET /pmo/stage-gates/decisions`, `GET /pmo/stage-gates/decision-rights`, `GET /pmo/stage-gates/maturity`, `POST /pmo/stage-gates/maturity/assessments`. No new permission key, role or grant.
     - 0.15.9612 (2026-12-12): PMO-02, demand intake, weighted scoring, funding decisions and funding scenarios (migration 9612, mirror `db/sql/9612_pmo_demand_intake_scoring.sql`). Additive. Tables `pmo_demands`, `pmo_demand_scores`, `pmo_funding_scenarios` (RLS, no policy; SECURITY DEFINER doors, owner pmis_definer). Any signed-in user submits a project demand for a site (`POST /pmo-demands`, code `PMO-D-0001` and up) and withdraws an own demand while submitted or scored; the full list needs `admin.settings` view, `mine=1` lists the caller's own. Scoring and deciding are System Admin doors (step-up, reason, If-Match, audited): one score of 0 to 5 per criterion in force, weights from settings adding to 100, the weighted total stored with the weight in force; accept needs a score and funding within the requested amount and the cumulative funding ceiling when one is set, the requester never decides an own demand, and the requester is notified. Funding scenarios are named what-if levels whose allocation is computed on read (accepted = committed, then scored demands in total-score order until the level runs out; a scenario never moves money). Settings `GET`/`PUT /settings/pmo-demand` (key `pmo.demand`: scoring criteria and weights, funding ceiling). CG-07: the PMO type is read live from the `pmo.type` setting (PMO-13) whenever that row exists and a save carrying a different type is refused; the type gates nothing, every feature and setting stays available under every type. Accepting a demand creates no project here: the demand links an existing site, and the project object with the demand-to-project conversion belongs to the foundation and pipeline bundles.
@@ -35,6 +36,7 @@ info:
     - 0.15.9639 (2026-12-11): the central settings registry / catalogue (migration 9639, mirror `db/sql/9639_settings_registry.sql`; audit P17). Additive. New table `settings_registry` (one row per settings key: group, kind, default, owner door, screen) seeded with the 111 keys the audit found in code, including `require_mfa` and `notify_admins.cooldown_minutes` marked `no screen` until their doors land. `GET /settings/registry` (`getSettingsRegistry`, 1097, extended) now returns the catalogue rows with the value in force (`current_value`, `is_set`), the counts and the version (ETag). New `GET /settings/registry/completeness` (`getSettingsRegistryCompleteness`): the keys found in the settings table, in `system_values_catalogue()` or in `settings_scoped` but missing from the catalogue, and the rows missing an owner door or a screen. New `POST /settings/registry` (`registerSettingsKey`, 201) and `PUT /settings/registry/{key}` (`setSettingsRegistryEntry`, If-Match): register one key, or change the attribution of one registered key (System Admin, reason, audited `settings_registry_register` / `settings_registry_update`; a duplicate key is 422 `already_registered`). The value itself is never written here: values stay owned by the existing per-setting doors. No permission, role or grant change beyond the new table.
     - 0.15.9647 (2026-12-13, migration 9647, mirror `db/sql/9647_pmo_telecom_metrics.sql`): twelve bilingual telecom definitions join the one metrics dictionary (On-Air planned/actual/rate/forecast, grid_power, optical_fiber, CW, TE, HOTO, cost per On-Air not-recomputable until finance cost, contractor share/late), nullable project owner/team/go-live fields, and the off-by-default `pmo.telecom_metrics` settings. No new path; the dictionary read serves the new rows.
     - 0.15.9643 (2026-12-11): PMO foundation (migrations 9643-9646, mirrors `db/sql/9643_pmo_projects_portfolio.sql`, `db/sql/9644_pmo_strategy.sql`, `db/sql/9645_pmo_metrics.sql`, `db/sql/9646_pmo_benefits_contractor_alerts.sql`; spec `docs/spec/pmo-foundation.md`). Additive. One portfolio model (decision Q-1): `GET /pmo/portfolios`, `POST /pmo/portfolios`, `GET`/`PUT /pmo/portfolios/{portfolio_id}`, `GET /pmo/portfolios/{portfolio_id}/projects`, `GET /pmo/portfolios/{portfolio_id}/rollup` (`ref_date`, `partial`/`excluded`), `GET`/`POST /pmo/portfolios/{portfolio_id}/members`, `POST /pmo/portfolios/{portfolio_id}/members/remove`, `GET /pmo/portfolios/{portfolio_id}/sites`. The project object: `GET`/`POST /pmo/projects`, `GET`/`PUT /pmo/projects/{project_id}`, `POST /pmo/projects/{project_id}/sites`, `POST /pmo/projects/{project_id}/sites/remove`, `GET /pmo/member-projects` (the membership filter, F-03). The strategic layer: `GET`/`POST /pmo/strategies`, `GET`/`PUT /pmo/strategies/{strategy_id}`, `GET`/`POST /pmo/strategies/{strategy_id}/goals`, `POST /pmo/strategies/{strategy_id}/goals/remove`, `GET /pmo/projects/{project_id}/strategic-fit`, `POST /pmo/projects/{project_id}/terminate`, `GET /pmo/terminations/{termination_id}`, `POST /pmo/terminations/{termination_id}/rerun`, `POST /pmo/rebalance-runs`, `GET /pmo/rebalance-runs/{run_id}`. The shared metrics dictionary: `GET /pmo/metrics/definitions`, `GET /pmo/metrics/{key}/value`, `POST /pmo/metrics/compute`, `GET /pmo/reconciliation`, `GET /pmo/regions`, `GET /pmo/regions/{region_id}/sites` (`return_to` is `/pmo`). The benefit link: `GET`/`POST /pmo/benefit-goal-links`, `GET`/`POST /pmo/benefit-reviews` (422 `validation_failed` `unmerged_dependency` until the benefits register of #3864 merges). The contractor check `GET /pmo/contractor-check` and the alerts `GET /pmo/alerts` (budget `unavailable`, never zero). The settings document `GET`/`PUT /settings/pmo`. Reads are gated in SQL by portfolio membership; writes need `admin.settings` edit, a reason and If-Match where the row is versioned, and are audited. Dependencies on unmerged PRs (#2488, #3488, #3870, #3865, #3866, #3874, #3459/#3350) are recorded in the pull request. Merge order #2488, then #3488, then #3870.
+    - 0.15.11986 (2026-12-13): Ask additions depth (migration 11986, mirror `db/sql/11986_ask_additions.sql`). Additive, every extension still off by default. Multi-step plans are visible with read/write classification, checkpoints (`pause_after_steps`, `resume_from`), trace and confirm-before-write; compare carries cited numeric deltas/reasons and markdown export; convert proposals carry owner/due/linked record/duplicate flag and hand off to the owning proposal/decision door when merged (no duplicate path); the Arabic telecom glossary gains CW/TE/HOTO/On-Air/grid_power/optical_fiber, synonyms, versioning and import/export; saved chats gain bookmark, list, permission-scoped share to named users/groups with expiry/revoke and access re-checked at open, while external token share is a separate switch off by default; research returns a cited dossier with gaps, contradictions, confidence and limits (external sources off by default, never invented).
     - 0.15.4731 (2026-12-02): contract payment installments and end reminders (R13 and R14; migration 4731, mirror `db/sql/4731_contract_payment_end_reminders.sql`). Additive and off by default from Settings. Group membership gains an end date: `PATCH /groups/{id}/members/{userId}` (`setGroupMemberEnd`, through the guarded new function `idm_group_set_member_end` of migration 4731). Contract payment installments every 6 or 12 months and reminders before delegations, roles and group memberships end; both reminder sources are edited on Settings > Alerts > Expiry radar (`contract_payments` and `delegation_ends` of `GET`/`PUT /settings/expiry-radar`, off by default, lead days and end-date toggles, absent keys preserved on save). Two documented EXECUTE grants to the application role (`idm_group_set_member_end(uuid, uuid, date, text)` and `admin_set_expiry_radar_reminders(jsonb, jsonb, text)`); no new table grant. Numbered above 4730 so the in-place `expiry_radar_notify` patch applies after 3032/3822 and the reminders door after 4730 (`admin_set_expiry_radar`).
     - 0.15.9418 (2026-12-02): M9 Attendance off-site approval workflow (migration 9418, mirror `db/sql/9418_attendance_approvals.sql`; spec `docs/plans/specs/m9-attendance-approvals.md`). Additive, no new table, no new permission key. `GET /admin/attendance/approvals` gains `status`/`from`/`to` (admin.settings, or attendance.read for the regions of the grant): the punches waiting for a decision with their age and an `overdue` flag, or the decided ones of a date range, with the counts `pending` and `overdue`. New `POST /admin/attendance/entries/decide-many` (admin.settings): one decision and one reason for 1 to 50 punches, all or nothing, one audit row each. The attendance setting gains `approval_sla_hours` (default 48) and `approval_notify` (default true), the latter gating the existing notices (the existing kind `approval_due` to the approvers when a punch waits, the existing kind `system` to the person on a decision). Nothing is decided automatically.
     - 0.15.10261 (2026-12-12, migration 10261, mirror `db/sql/10261_report_templates.sql`): report definition templates (C1-2) — a complete saved report definition (screen, filter tree, columns and order, layout, default format, schedule cadence, default recipients) shared at organisation, team or project scope, with every version kept, archive instead of delete and one default template per team or project (`GET /reports/templates`, `GET /reports/templates/default`, `GET /reports/templates/{id}`, `/versions`, `/uses`; `POST /reports/templates`, `/default`, `/{id}/publish`, `/{id}/archive`, `/{id}/instantiate`, `/{id}/reapply`). Instantiating creates the caller's own saved view through sv_save and re-applying is explicit, so editing a template never changes reports already created from it; managing templates needs the reports.manage_templates action, every write needs a reason and is audited, and writes go only through the report_template_* definer doors (dual-role revoke in `app_grants.sql`). Additive; no existing report path, grant or visibility rule changes.
@@ -119,9 +121,12 @@ info:
     - 0.15.4085 (2026-12-03): inbound integrations, extensions (migration 4085, mirror `db/sql/4085_inbound_extensions.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive. A source can stage a change to an existing record found by a match field (`POST .../sources/{id}/mode`, `GET .../sources/{id}/proposals`, `POST .../proposals/{id}/decide`); a person applies or declines it. User (by e-mail) and external team (by name) fields can be mapped. Overview items gain mode, match_field and pending_proposals.
     - 0.15.2000 (2026-12-02): overdue notifications for the date alert (m048, migration 2000, mirror `db/sql/2000_alert_date_overdue.sql`). Additive. `date_approaching` takes one more optional param `overdue_days` 0..365 (default 0, saved rules unchanged): the rule also fires for current approved records whose date passed up to that many days ago, once per record and date, and `{{days}}` is negative for them (422 `invalid` at `/params/overdue_days`). No new kind, table, grant or role.
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
+    - 0.15.3230 (2026-12-02): N-140 "Ask" stage C, the anomaly digest (migration 3230, mirror `db/sql/3230_ask_stage_c.sql`). Additive. `POST /ask` (`askAsk`) gains the engine `digest` and its answer the `digest` object (`AskDigest`): the scheduled alert-rules results of the last 7 days grouped per rule title, the caller's own notifications only (`ask_alert_digest(days)`), plus the current flags from the anomaly engine's own output; fixed phrasing renders the rows, never a model. No table, grant or permission change.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
     - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
+    - 0.15.3220 (2026-12-02): N-140 "Ask" stage B, the local-model tier (migration 3220, mirror `db/sql/3220_ask_stage_b.sql`). Additive. `POST /ask` (`askAsk`) gains `confirmed` (`AskGenerated`) and its answer gains engine `model`, `pending` and `generated`; `ask.features` enforces https on `model_endpoint` for tier `local_model`. Details under the `/ask` path. No new grant, role or permission change; the model's output is validated through the filter catalogue and executed as the caller.
+    - 0.15.3210 (2026-12-02): N-140 "Ask", the read-only query-and-summarization assistant (migration 3210, mirror `db/sql/3210_ask.sql`). Additive, default OFF behind the guarded setting `ask.features`. New: `POST /ask` (the deterministic engine: a question resolves onto the KPI catalogue, a scoped count over the filter catalogue, the on-demand alert checks, the saved views, the global search or a report link; computed as the caller, audited to the system log), `GET /ask/features`, `GET/PUT /settings/ask-features` (reason + If-Match, audited). No new table, permission key or grant; no other operation changes.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
@@ -710,6 +715,8 @@ security:
   - cookieAuth: []
     csrfHeader: []
 tags:
+  - name: ask
+    description: "N-140 Ask (migrations 3210/3220/3230): the read-only assistant, off by default behind ask.features; answers are computed as the caller."
   - name: attendance
     description: "Clock-in and clock-out with GPS at the site (M4). Off by default; admin doors need admin.settings."
   - name: engines
@@ -2338,6 +2345,151 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
   # ------------------------------------------------------------------ auth
+  /ask:
+    post:
+      tags: [ask]
+      operationId: askAsk
+      summary: Ask a question (deterministic engine; the local-model tier takes what it cannot resolve)
+      description: |
+        0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), a scoped Sites count over the filter catalogue (`count`), the on-demand alert checks (`check`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on. 0.15.3220 (migration 3220): with tier `local_model`, a question the deterministic engine cannot resolve goes through the AI system via the one AiInterface (3240: no Ask-side model endpoint; AI provider/key/egress/DLP/governance/audit apply; unavailable answers 503 `ask_model_unavailable`); the model's JSON (a filter tree of one list screen, validated against the filter catalogue before anything runs, or an explicit "no reliable answer") is never executed raw. With `confirm_query` on, the answer is `engine: model, pending: true, generated`; the caller echoes it back as `confirmed` to run it. Every model prompt, generated query and executed row count is written to the system log, whatever `audit_all` says.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              additionalProperties: false
+              properties:
+                question: { type: string, minLength: 2, maxLength: 2000 }
+                records:
+                  type: array
+                  minItems: 1
+                  maxItems: 10000
+                  description: 'Anchored ask (Ask about this record): exactly these records, read as the caller through the AI record reader via the one AiInterface.'
+                  items:
+                    type: object
+                    required: [kind, id]
+                    additionalProperties: false
+                    properties:
+                      kind: { type: string, maxLength: 60 }
+                      id: { type: string, maxLength: 64 }
+                confirmed: { $ref: '#/components/schemas/AskGenerated' }
+                context:
+                  type: object
+                  additionalProperties: false
+                  description: '0.15.9939: the visible screen context envelope; grants nothing by itself, every read still runs as the caller.'
+                  properties:
+                    surface: { type: string, maxLength: 40 }
+                    screen: { type: string, maxLength: 200 }
+                    entity: { type: object, additionalProperties: false, required: [kind, id], properties: { kind: { type: string, maxLength: 60 }, id: { type: string, maxLength: 64 }, label: { type: string, maxLength: 200 } } }
+                    selection: { type: array, maxItems: 500, items: { type: object, additionalProperties: false, required: [kind, id], properties: { kind: { type: string, maxLength: 60 }, id: { type: string, maxLength: 64 }, label: { type: string, maxLength: 200 } } } }
+                    filters: { type: object, additionalProperties: true }
+                    period: { type: [string, 'null'], maxLength: 60 }
+                    locale: { type: string, maxLength: 10 }
+                history:
+                  type: array
+                  maxItems: 40
+                  description: '0.15.9939: prior turns of this conversation for follow-ups.'
+                  items: { type: object, additionalProperties: false, required: [role, text], properties: { role: { type: string, enum: [question, answer] }, text: { type: string, maxLength: 8000 } } }
+                state: { type: object, additionalProperties: true, description: '0.15.9939: the state the previous answer returned (engine/term/period/filters/selection), echoed back for follow-ups.' }
+      responses:
+        '200':
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AskAnswer' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ask/extensions:
+    post:
+      tags: [ask]
+      operationId: askExtension
+      summary: One Ask extension action (multi-step, compare, report, convert, glossary, save/share, research, writing, feedback)
+      description: '0.15.3240 + 0.15.11986 (migrations 3240/11986): every extension is off by default in ask.features.extensions; 403 while the named extension (or Ask itself) is off. Multi-step: visible plan, checkpoint/resume, trace, write steps await confirmation. Compare: cited deltas/reasons, op export for markdown. Convert: draft proposal with owner/due/linked record/duplicate flag; confirm_write hands it to the owning proposal/decision door when merged, else wiring status says so. Glossary: matches, op export/import (versioned). Save/share: op save/list/open/share/revoke/bookmark; named user/group shares re-checked at open; external token share needs allow_external_share (off by default). Research: executed dossier with gaps/contradictions/confidence/limits.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              additionalProperties: false
+              properties:
+                action: { type: string, enum: [multi_step, research, compare, report_from_chat, convert, glossary, save_share, writing, feedback] }
+                question: { type: string, maxLength: 2000 }
+                answer: { type: string, maxLength: 50000 }
+                title: { type: string, maxLength: 200 }
+                execute: { type: boolean }
+                format: { type: string, enum: [markdown, text] }
+                target: { type: string, enum: [task, issue, decision] }
+                share: { type: boolean }
+                op: { type: string, enum: [save, list, open, share, revoke, bookmark, export, import] }
+                chat_id: { type: string, format: uuid }
+                bookmarked: { type: boolean }
+                grantee_user_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+                grantee_group_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+                resume_from: { type: integer, minimum: 0, maximum: 10 }
+                confirm_write: { type: boolean }
+                owner_id: { type: string, format: uuid }
+                due_days: { type: integer, minimum: 0, maximum: 365 }
+                conversation_id: { type: string, maxLength: 120 }
+                existing_titles: { type: array, maxItems: 100, items: { type: string } }
+                import_text: { type: string, maxLength: 100000 }
+                mode: { type: string, enum: [draft, rewrite, summarize, translate], description: '0.15.9939 writing mode; the result is always a draft for human review, never sent or published.' }
+                text: { type: string, maxLength: 20000, description: '0.15.9939 writing input text.' }
+                tone: { type: string, maxLength: 60 }
+                target_language: { type: string, enum: [ar, en] }
+                rating: { type: string, enum: [up, down], description: '0.15.9939 answer feedback, audited as ask_feedback.' }
+                feedback_reason: { type: string, maxLength: 500 }
+                request_id: { type: string, maxLength: 120 }
+                items: { type: array, maxItems: 10, items: { type: object, required: [label, fields], properties: { label: { type: string }, fields: { type: object, additionalProperties: true } } } }
+                sources: { type: array, maxItems: 50, items: { type: object, required: [entity, id, display], properties: { entity: { type: string }, id: { type: string }, display: { type: string }, href: { type: string } } } }
+      responses:
+        '200':
+          description: The extension result.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ask/shared/{token}:
+    get:
+      tags: [ask]
+      operationId: getAskShared
+      summary: A shared saved Ask chat by token
+      description: '0.15.3240 + 0.15.11986: only while save_share, allow_share and allow_external_share are on; revoked, expired or unknown tokens are 404.'
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The saved chat.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /ask/features:
+    get:
+      tags: [ask]
+      operationId: getAskModuleFeatures
+      summary: The public Ask feature flags
+      description: '0.15.3210 (migration 3210): any signed-in user reads whether Ask is on, the tier and the confirm-query switch; the full state is `GET /settings/ask-features`.'
+      x-db-path: ask_features
+      responses:
+        '200':
+          description: The flags.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AskFeatures' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /auth/login:
     get:
       tags: [auth]
@@ -18066,6 +18218,46 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/ask-features:
+    get:
+      tags: [settings]
+      operationId: getAskFeaturesState
+      summary: The Ask settings and their state
+      description: '0.15.3210 (migration 3210): the setting `ask.features` (`enabled` default off, `tier`, `audit_all`, `confirm_query`, `model_endpoint`) with `updated_at`, `updated_by`, `version` and `can_edit` (a System Admin or an all-regions delegate of admin.settings).'
+      x-db-path: ask_features_state
+      responses:
+        '200':
+          description: The state.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AskFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: putAskFeatures
+      summary: Change the Ask settings
+      description: '0.15.3210 (migration 3210): System Admin or an all-regions delegate of admin.settings, a reason and If-Match. The PUT merges the sent keys. Audited (`ask_features_update`). `tier` and `model_endpoint` are inert until stage B.'
+      x-db-path: admin_set_ask_features
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AskSaveInput' }
+      responses:
+        '200':
+          description: The new state.
+          headers: { ETag: { $ref: '#/components/headers/ETag' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AskFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -40794,6 +40986,7 @@ components:
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
+        - ask_model_unavailable
         - mail_off
     PageEnvelope:
       type: object
@@ -47642,6 +47835,262 @@ components:
               fired_at: { type: string, format: date-time }
               period_key: { type: string }
               target: { type: string }
+    AskFeatures:
+      type: object
+      required: [enabled, tier, confirm_query, max_question_chars, daily_questions_per_user, require_citations, answer_language]
+      description: 'The independent Ask module flags and the single Ask cap/settings set (AI/Ask independence): one question cap (2000 max, end to end), one daily cap, citation and language settings live here, not in AI or Connect.'
+      properties:
+        enabled: { type: boolean }
+        tier: { type: string, enum: [deterministic, local_model] }
+        confirm_query: { type: boolean }
+        max_question_chars: { type: integer, minimum: 50, maximum: 2000 }
+        daily_questions_per_user: { type: integer, minimum: 0, maximum: 1000, description: '0 = unlimited.' }
+        require_citations: { type: boolean }
+        answer_language: { type: string, enum: [auto, ar, en] }
+        extensions:
+          type: object
+          description: 'Ask extensions (3240), each off by default.'
+          properties:
+            multi_step: { type: object, properties: { enabled: { type: boolean }, max_steps: { type: integer }, pause_after_steps: { type: integer }, require_confirm_before_write: { type: boolean } } }
+            compare: { type: object, properties: { enabled: { type: boolean }, max_items: { type: integer }, allow_export: { type: boolean }, delta_threshold_pct: { type: number } } }
+            report_from_chat: { type: object, properties: { enabled: { type: boolean }, formats: { type: array, items: { type: string, enum: [markdown, text] } } } }
+            convert: { type: object, properties: { enabled: { type: boolean }, targets: { type: array, items: { type: string, enum: [task, issue, decision] } }, duplicate_check: { type: boolean }, default_due_days: { type: integer } } }
+            glossary: { type: object, properties: { enabled: { type: boolean }, version: { type: integer }, custom_terms: { type: array, items: { type: object, properties: { term: { type: string }, ar: { type: string }, en: { type: string }, synonyms: { type: array, items: { type: string } } } } } } }
+            save_share: { type: object, properties: { enabled: { type: boolean }, allow_share: { type: boolean }, allow_external_share: { type: boolean }, retention_days: { type: integer }, share_expiry_days: { type: integer }, max_shares_per_chat: { type: integer } } }
+            research: { type: object, properties: { enabled: { type: boolean }, max_subquestions: { type: integer }, require_sources: { type: boolean }, allow_external: { type: boolean }, max_sources: { type: integer } } }
+            writing: { type: object, description: '0.15.9939: draft/rewrite/summarize/translate, off by default, always a human-reviewed draft.', properties: { enabled: { type: boolean }, modes: { type: array, items: { type: string, enum: [draft, rewrite, summarize, translate] } }, max_chars: { type: integer } } }
+            voice: { type: object, description: '0.15.9939: voice input (editable transcript) and read-aloud, off by default.', properties: { enabled: { type: boolean }, input: { type: boolean }, output: { type: boolean } } }
+        experience:
+          type: object
+          description: '0.15.9939: where Ask is clearly visible; every surface on by default once Ask is on, hidden only here in the single Ask settings set.'
+          properties:
+            header: { type: boolean }
+            command_palette: { type: boolean }
+            contextual: { type: boolean }
+            connect: { type: boolean }
+            reports: { type: boolean }
+            records: { type: boolean }
+            tables: { type: boolean }
+            centres: { type: boolean }
+            mobile_entry: { type: boolean }
+            quick_actions: { type: boolean }
+            feedback: { type: boolean }
+    AskFeaturesState:
+      allOf:
+        - $ref: '#/components/schemas/AskFeatures'
+        - type: object
+          required: [audit_all, updated_at, updated_by, version, can_edit]
+          properties:
+            audit_all: { type: boolean }
+            updated_at: { type: [string, 'null'] }
+            updated_by: { $ref: '#/components/schemas/UserRef' }
+            version: { type: integer }
+            can_edit: { type: boolean }
+    AskSaveInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        tier: { type: string, enum: [deterministic, local_model] }
+        audit_all: { type: boolean }
+        confirm_query: { type: boolean }
+        extensions: { type: object, additionalProperties: true, description: 'Ask extensions (3240 + 9939 writing/voice), each off by default; model_endpoint is dropped -- local_model runs through AI only.' }
+        experience: { type: object, additionalProperties: false, description: '0.15.9939 per-surface Ask visibility; all surfaces on by default once Ask is on.', properties: { header: { type: boolean }, command_palette: { type: boolean }, contextual: { type: boolean }, connect: { type: boolean }, reports: { type: boolean }, records: { type: boolean }, tables: { type: boolean }, centres: { type: boolean }, mobile_entry: { type: boolean }, quick_actions: { type: boolean }, feedback: { type: boolean } } }
+        max_question_chars: { type: integer, minimum: 50, maximum: 2000 }
+        daily_questions_per_user: { type: integer, minimum: 0, maximum: 1000 }
+        require_citations: { type: boolean }
+        answer_language: { type: string, enum: [auto, ar, en] }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    AskDigest:
+      type: object
+      required: [days, total, items]
+      description: '0.15.3230: the scheduled alert-rules results of the last days, the caller''s own notifications only, grouped per rule title.'
+      properties:
+        days: { type: integer }
+        total: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [title, fires, last_fired_at]
+            properties:
+              title: { type: string }
+              fires: { type: integer }
+              last_fired_at: { type: string, format: date-time }
+              link: { type: [string, 'null'] }
+    AskGenerated:
+      type: object
+      required: [screen, filter]
+      additionalProperties: false
+      description: '0.15.3220: the query the local model generated (or the caller confirmed): one filter tree of one list screen, validated through the filter catalogue.'
+      properties:
+        screen: { type: string, enum: [sites] }
+        filter: { type: object, additionalProperties: true }
+        note: { type: [string, 'null'], maxLength: 300 }
+    AskAnswer:
+      type: object
+      required: [engine, resolved, confirm_query]
+      properties:
+        engine: { type: string, enum: [kpi, count, check, view, search, report, model, digest, ai, none, clarification] }
+        text: { type: string, description: 'Anchored/AI answer text with server-verified [kind:id] citations.' }
+        sources:
+          type: array
+          items:
+            type: object
+            required: [entity, id, display, href]
+            properties:
+              entity: { type: string }
+              id: { type: string }
+              display: { type: string }
+              href: { type: string, description: 'The real record screen.' }
+        citations:
+          type: array
+          items:
+            type: object
+            required: [href, label]
+            properties:
+              href: { type: string }
+              label: { type: string }
+        id: { type: string, description: 'Anchored/AI answer id.' }
+        caps:
+          type: object
+          required: [max_question_chars, daily_questions_per_user]
+          properties:
+            max_question_chars: { type: integer }
+            daily_questions_per_user: { type: integer }
+        resolved: { type: object, additionalProperties: true }
+        confirm_query: { type: boolean }
+        pending: { type: boolean, description: '0.15.3220: a generated query waits for the caller to echo it back as `confirmed`.' }
+        generated: { $ref: '#/components/schemas/AskGenerated' }
+        digest: { $ref: '#/components/schemas/AskDigest' }
+        kpis:
+          type: array
+          items:
+            type: object
+            required: [code, unit, value, colour]
+            properties:
+              code: { type: string }
+              unit: { type: string }
+              value: { type: [number, 'null'] }
+              colour: { type: string }
+        views:
+          type: array
+          items:
+            type: object
+            required: [id, name, screen_key]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              screen_key: { type: string }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [type, total, items]
+            properties:
+              type: { type: string }
+              total: { type: integer }
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [title, subtitle, href]
+                  properties:
+                    title: { type: string }
+                    subtitle: { type: [string, 'null'] }
+                    href: { type: string }
+        count:
+          type: object
+          required: [screen, total, sample]
+          properties:
+            screen: { type: string, enum: [sites] }
+            total: { type: integer }
+            sample:
+              type: array
+              items:
+                type: object
+                required: [title, href]
+                properties:
+                  title: { type: string }
+                  href: { type: string }
+        checks:
+          type: array
+          items:
+            type: object
+            required: [kind, href]
+            properties:
+              kind: { type: string, enum: [expiry, failed_jobs, link_health, team_certs] }
+              register_key: { type: string }
+              name_en: { type: string }
+              name_ar: { type: [string, 'null'] }
+              expired: { type: integer }
+              soon: { type: integer }
+              lead_days: { type: integer }
+              count: { type: integer }
+              names: { type: array, items: { type: string } }
+              href: { type: string }
+        report:
+          type: object
+          required: [term, href, matched]
+          properties:
+            term: { type: [string, 'null'] }
+            href: { type: string }
+            matched: { type: [string, 'null'] }
+        links:
+          type: array
+          items:
+            type: object
+            required: [key, href]
+            properties:
+              key: { type: string }
+              href: { type: string }
+        hints:
+          type: array
+          items: { type: string }
+        narrative: { type: [string, 'null'], description: '0.15.9939 bundle: the narrative rendering of the same answer.' }
+        table:
+          type: [object, 'null']
+          description: '0.15.9939 bundle: tabular rendering shaped from the computed answer, never recomputed in the client.'
+          properties:
+            columns: { type: array, items: { type: string } }
+            rows: { type: array, items: { type: array, items: { type: [string, number, 'null'] } } }
+        chart:
+          type: [object, 'null']
+          description: '0.15.9939 bundle: chart rendering of the same computed values.'
+          properties:
+            kind: { type: string, enum: [bar] }
+            series: { type: array, items: { type: object, required: [label, value], properties: { label: { type: string }, value: { type: number } } } }
+        query_plan:
+          type: object
+          description: '0.15.9939 bundle: what Ask understood and will execute as the caller, before/with the answer.'
+          properties:
+            engine: { type: string }
+            understood: { type: string }
+            filters: { type: object, additionalProperties: true }
+            selection_count: { type: integer }
+            surface: { type: [string, 'null'] }
+            screen: { type: [string, 'null'] }
+            period: { type: [string, 'null'] }
+            requires_confirmation: { type: boolean }
+            steps: { type: array, items: { type: string } }
+        preview: { type: object, additionalProperties: true, description: '0.15.9939 bundle: preview/confirmation state (pending generated query, clarification, or answer).' }
+        quick_actions:
+          type: array
+          description: '0.15.9939 bundle: follow-up, report, convert, save/share, writing and navigate actions, each gated by its extension/setting.'
+          items: { type: object, required: [key, label_en, label_ar, kind], properties: { key: { type: string }, label_en: { type: string }, label_ar: { type: string }, kind: { type: string }, question: { type: string }, href: { type: string } } }
+        followups: { type: array, items: { type: string } }
+        context: { type: [object, 'null'], additionalProperties: true, description: '0.15.9939 bundle: the context envelope the answer used, shown to the user.' }
+        state: { type: object, additionalProperties: true, description: '0.15.9939 bundle: conversation state to echo back on the next turn.' }
+        clarification:
+          type: object
+          description: '0.15.9939: present when the question is ambiguous; nothing executed, the caller picks an option.'
+          required: [needed, reason, options]
+          properties:
+            needed: { type: boolean }
+            reason: { type: string }
+            options: { type: array, items: { type: object, required: [key, label_en, label_ar, question], properties: { key: { type: string }, label_en: { type: string }, label_ar: { type: string }, question: { type: string } } } }
+
     IdleTaskAlertSetting:
       type: object
       required: [enabled, working_days, version]
