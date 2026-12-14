@@ -53,6 +53,7 @@ export function AiWriteSettings() {
           <label key={s} className="flex items-center gap-1"><input type="checkbox" data-testid={`aiwset-maker-${s}`} checked={(cfg.maker_checker_scopes ?? ['status_moves', 'documents']).includes(s)} onChange={(e) => setC({ maker_checker_scopes: e.target.checked ? [...(cfg.maker_checker_scopes ?? ['status_moves', 'documents']), s] : (cfg.maker_checker_scopes ?? ['status_moves', 'documents']).filter((x) => x !== s) })} />{t(`aiwrite.scope_${s}`)}</label>
         ))}
       </div>
+      <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-qc" checked={cfg.qc?.enabled === true} onChange={(e) => setC({ qc: { ...cfg.qc, enabled: e.target.checked } })} />{t('aiwrite.set_qc')}</label>
       <label className="flex items-center gap-2"><input type="checkbox" data-testid="aiwset-emergency" checked={cfg.emergency_stop === true} onChange={(e) => setC({ emergency_stop: e.target.checked })} />{t('aiwrite.set_emergency')}</label>
       <p className="text-sm text-mute">{t('aiwrite.set_second_note')}</p>
       <div className="flex flex-wrap gap-4">

@@ -38709,6 +38709,41 @@ paths:
         '200': { description: The state., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteState' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/write/qc:
+    post:
+      operationId: aiWriteQc
+      summary: Unified AI QC over supplied records (0.15.9943)
+      description: "Deterministic completeness, contradiction, duplicate, anomaly, freshness and evidence checks with severity (blocker, warning, note) and quarantine of blockers. Read-only, off by default (write.qc), ai.write right required. A blocker is never finally approved automatically; a person decides and corrections go through governed proposals. Optional output reconciliation and citation check."
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [records], properties: { records: { type: array, maxItems: 500, items: { type: object, required: [id, fields], properties: { id: { type: string }, fields: { type: object, additionalProperties: true }, evidence: { type: array, items: { type: string } }, updated_at: { type: string } } } }, required_fields: { type: array, items: { type: string } }, duplicate_keys: { type: array, items: { type: string } } } } } } }
+      responses:
+        '200': { description: The QC decision, findings, counts and quarantined record ids., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /ai/write/preview:
+    post:
+      operationId: aiWritePreview
+      summary: Governed-write preview, diff and QC, nothing stored or executed (0.15.9943)
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope, proposal], properties: { scope: { type: string, enum: [draft_records, comments, status_moves, documents] }, proposal: { type: object, additionalProperties: true } } } } } }
+      responses:
+        '200': { description: The dry-run diff, QC result and rollback plan., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /ai/write/requests/{id}/rollback-preview:
+    post:
+      operationId: aiWriteRollbackPreview
+      summary: Rollback preview for the asker's request, nothing executed (0.15.9943)
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The compensating action plan, approval required., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /ai/write/requests:
     get:
       operationId: aiWriteRequests
@@ -59939,6 +59974,7 @@ components:
         per_user_daily_writes: { type: integer, minimum: 1, maximum: 500 }
         global_daily_writes: { type: integer, minimum: 1, maximum: 50000 }
         second_approver: { type: boolean, description: 'Optional, off by default. When on, another holder of ai.write confirms a proposal before its asker can approve it.' }
+        qc: { type: object, description: 'AI-04 unified QC, off by default (9943).', properties: { enabled: { type: boolean }, evidence_required: { type: boolean }, quarantine_on_blocker: { type: boolean }, anomaly_z: { type: number }, max_age_hours: { type: [integer, 'null'] }, required_fields: { type: array, items: { type: string } }, duplicate_keys: { type: array, items: { type: string } } } }
     AiWriteConfigPut:
       allOf:
         - $ref: '#/components/schemas/AiWriteConfig'
@@ -59954,6 +59990,7 @@ components:
         can_edit: { type: boolean }
         second_approver: { type: boolean }
         write: { $ref: '#/components/schemas/AiWriteConfig' }
+        qc: { type: object, additionalProperties: true }
         access: { type: string, enum: [off, read, read_write] }
         version: { type: integer }
         has_key: { type: object, additionalProperties: { type: boolean } }

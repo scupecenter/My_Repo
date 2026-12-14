@@ -13,11 +13,18 @@ import { DocumentsService } from "../documents/documents.service";
 import { RegistersService } from "../registers/registers.service";
 import { WorkflowService } from "../workflow/workflow.service";
 import { AiService } from "./ai.service";
+import { evaluateOutputQc, evaluateQc, QC_DEFAULTS, type QcConfig } from "./ai-qc";
 
 export const WRITE_SCOPES = ["draft_records", "comments", "status_moves", "documents"] as const;
 export type WriteScope = (typeof WRITE_SCOPES)[number];
 
 const scopeBody = z.object({ enabled: z.boolean(), approval_required: z.boolean() }).strict();
+const qcBody = z.object({
+  enabled: z.boolean(), evidence_required: z.boolean().optional(), quarantine_on_blocker: z.boolean().optional(),
+  anomaly_z: z.number().min(1).max(10).optional(), max_age_hours: z.number().int().min(1).max(8760).nullable().optional(),
+  required_fields: z.array(z.string().min(1).max(80)).max(50).optional(),
+  duplicate_keys: z.array(z.string().min(1).max(80)).max(20).optional(),
+}).strict();
 const configBody = z.object({
   enabled: z.boolean(),
   scopes: z.object({ draft_records: scopeBody, comments: scopeBody, status_moves: scopeBody, documents: scopeBody }).strict(),
@@ -28,6 +35,7 @@ const configBody = z.object({
   maker_checker_scopes: z.array(z.enum(WRITE_SCOPES)).max(4).optional(),
   require_reason: z.boolean().optional(),
   emergency_stop: z.boolean().optional(),
+  qc: qcBody.optional(),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 const keyBody = z.object({ scope: z.enum(WRITE_SCOPES), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
@@ -125,6 +133,65 @@ export class AiWriteService {
     return this.one(Prisma.sql`SELECT ai_write_second(${id}::uuid, ${b.reason ?? "Second approval"}::text) AS r`);
   }
 
+
+  /** QC settings from the state door (9943): off by default, admin-set only. */
+  private qcConfig(state: Record<string, unknown>): QcConfig {
+    const w = (state.write ?? {}) as Record<string, unknown>;
+    const qc = (state.qc ?? w.qc ?? {}) as Partial<QcConfig>;
+    return { ...QC_DEFAULTS, ...qc };
+  }
+
+  /** AI-04 unified QC over caller-supplied records (read-only; quarantines blockers, never auto-approves). */
+  async qc(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      records: z.array(z.object({ id: z.string().min(1).max(120), fields: z.record(z.string(), z.unknown()),
+        evidence: z.array(z.string().min(1).max(300)).max(50).optional(), updated_at: z.string().max(60).optional() }).strict()).max(500),
+      required_fields: z.array(z.string().min(1).max(80)).max(50).optional(),
+      duplicate_keys: z.array(z.string().min(1).max(80)).max(20).optional(),
+      sum_checks: z.array(z.object({ total: z.string().min(1).max(80), parts: z.array(z.string().min(1).max(80)).min(1).max(20) }).strict()).max(20).optional(),
+      output: z.object({ total: z.number(), parts: z.array(z.number()).max(200),
+        numbers: z.array(z.object({ value: z.number(), citation: z.string().max(300).optional() }).strict()).max(200) }).strict().optional(),
+    }).strict(), raw);
+    const state = await this.state();
+    const cfg = this.qcConfig(state);
+    if (!cfg.enabled || state.can_write !== true) throw problems.validation([{ path: "/records", code: "invalid", message: "AI QC is off or you do not hold the ai.write right." }]);
+    const result = evaluateQc(b.records, { ...cfg, required_fields: b.required_fields ?? cfg.required_fields,
+      duplicate_keys: b.duplicate_keys ?? cfg.duplicate_keys, sum_checks: b.sum_checks ?? cfg.sum_checks });
+    return { ...result, ...(b.output ? { output_qc: evaluateOutputQc(b.output) } : {}) } as unknown as Record<string, unknown>;
+  }
+
+  /** Governed-write preview: diff + QC + rollback plan for a closed proposal, executing and storing nothing. */
+  async preview(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({ scope: z.enum(WRITE_SCOPES), proposal: z.unknown() }).strict(), raw);
+    const state = await this.state();
+    if (state.can_write !== true) throw problems.validation([{ path: "/scope", code: "invalid", message: "AI writing is off or you do not hold the ai.write right." }]);
+    const parsed = proposals[b.scope].safeParse(b.proposal);
+    if (!parsed.success) throw problems.validation([{ path: "/proposal", code: "invalid", message: "The proposal is not a closed kind allowed for this scope." }]);
+    const proposal = parsed.data as Proposal;
+    const dry0 = await this.dryRun(auth, proposal);
+    const cfg = this.qcConfig(await this.state());
+    const qc = cfg.enabled
+      ? evaluateQc([{ id: "proposal", fields: (proposal.body ?? proposal) as Record<string, unknown>, evidence: [b.scope] }], cfg)
+      : { enabled: false, decision: "pass", counts: { blocker: 0, warning: 0, note: 0 }, quarantined: [], auto_final_approval: false };
+    const dry = { ...dry0, qc, rollback_plan: { compensating_action: dry0.rollback, requires_approval: true, executed: false } };
+    const cfg = this.qcConfig(state);
+    const qc = evaluateQc([{ id: "proposal", fields: (proposal.body ?? proposal) as Record<string, unknown>, evidence: [b.scope] }], cfg);
+    return { executed: false, stored: false, scope: b.scope, proposal, dry_run: dry, qc,
+      approval_required: true, auto_final_approval: false,
+      rollback_plan: { compensating_action: dry.rollback, requires_approval: true, executed: false } };
+  }
+
+  /** Rollback preview for one of the asker's settled requests: the compensating action, never executed here. */
+  async rollbackPreview(id: string): Promise<Record<string, unknown>> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    const mine = await this.list(false);
+    const row = mine.find((r) => r.id === id) as (WriteRow & { dry_run?: Record<string, unknown> }) | undefined;
+    if (!row) throw problems.notFound();
+    return { id, status: row.status, executed: false, approval_required: true,
+      rollback_plan: { compensating_action: row.dry_run?.rollback ?? "reverse through the normal door of the affected record",
+        requires_approval: true, note: "submit the compensating action as a new governed proposal; it is audited like any write" } };
+  }
+
   /** Asks the model for one proposal, validates it, runs the dry-run and stores it. Runs it at once only when the scope needs no approval. */
   async propose(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(proposeBody, raw);
@@ -139,16 +206,29 @@ export class AiWriteService {
     const reply = await this.ai.runWrite(b.scope, prompt);
     const proposal = this.parseProposal(b.scope, reply.text);
     this.checkInContext(proposal, b.target);
-    const dry = await this.dryRun(auth, proposal);
+    const dry0 = await this.dryRun(auth, proposal);
+    const cfg = this.qcConfig(await this.state());
+    const qc = cfg.enabled
+      ? evaluateQc([{ id: "proposal", fields: (proposal.body ?? proposal) as Record<string, unknown>, evidence: [b.scope] }], cfg)
+      : { enabled: false, decision: "pass", counts: { blocker: 0, warning: 0, note: 0 }, quarantined: [], auto_final_approval: false };
+    const dry = { ...dry0, qc, rollback_plan: { compensating_action: dry0.rollback, requires_approval: true, executed: false } };
     const row = await this.one<WriteRow>(Prisma.sql`SELECT ai_write_propose(${b.client_id}::text, ${b.scope}::text, ${proposal.kind}::text, ${JSON.stringify(b.target)}::jsonb,
       ${JSON.stringify(proposal)}::jsonb, ${JSON.stringify(dry)}::jsonb, ${b.instruction}::text, ${reply.provider}::text, ${reply.model}::text) AS r`);
-    if (row.status === "proposed" && !row.approval_required) return this.settle(auth, row.id, true, "No approval needed for this scope");
+    // Critical/QC-flagged proposals are never finally approved automatically, even in a relaxed scope.
+    if (row.status === "proposed" && !row.approval_required && qc.decision === "pass") return this.settle(auth, row.id, true, "No approval needed for this scope");
     return row;
   }
 
   /** The person who asked approves (and the proposal runs once) or rejects. */
   async decide(auth: AuthContext, id: string, approve: boolean, raw: unknown): Promise<Record<string, unknown>> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    if (approve) {
+      const mine = await this.list(false);
+      const row = mine.find((r) => r.id === id) as (WriteRow & { dry_run?: { qc?: { decision?: string } } }) | undefined;
+      if (row?.dry_run?.qc?.decision === "blocked") {
+        throw problems.validation([{ path: "/id", code: "invalid", message: "QC quarantined this proposal (blocker findings). Reject it or submit a corrected proposal; it cannot be approved as-is." }]);
+      }
+    }
     const b = parse(decideBody, raw);
     return this.settle(auth, id, approve, b.reason ?? (approve ? "Approved" : "Rejected"));
   }

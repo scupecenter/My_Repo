@@ -27,6 +27,25 @@ export class AiWriteController {
     return this.svc.setKey(auth, body);
   }
 
+
+  @Post("ai/write/qc")
+  @HttpCode(200)
+  qc(@Body() body: unknown) {
+    return this.svc.qc(body);
+  }
+
+  @Post("ai/write/preview")
+  @HttpCode(200)
+  preview(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.preview(auth, body);
+  }
+
+  @Post("ai/write/requests/:id/rollback-preview")
+  @HttpCode(200)
+  rollbackPreview(@Param("id") id: string) {
+    return this.svc.rollbackPreview(id);
+  }
+
   @Get("ai/write/requests")
   async list(@Query("all") all: string | undefined, @Query("pending") pending: string | undefined) {
     return { items: await this.svc.list(all === "1" || all === "true", pending === "1" || pending === "true") };

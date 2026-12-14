@@ -2169,6 +2169,9 @@ export const settingsHandlers = [
         r.second_approved = true; save();
         return HttpResponse.json(r);
       }),
+      http.post(`${B}/ai/write/qc`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { records?: unknown[] }; return HttpResponse.json({ enabled: true, decision: 'pass', findings: [], counts: { blocker: 0, warning: 0, note: 0 }, quarantined: [], auto_final_approval: false, human_decision_required: false, records_checked: b.records?.length ?? 0 }); }),
+      http.post(`${B}/ai/write/preview`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { scope: string; proposal: unknown }; return HttpResponse.json({ executed: false, stored: false, scope: b.scope, proposal: b.proposal, dry_run: { records_affected: 1, diff: [] }, qc: { decision: 'pass' }, approval_required: true, auto_final_approval: false, rollback_plan: { requires_approval: true, executed: false } }); }),
+      http.post(`${B}/ai/write/requests/:id/rollback-preview`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ id: params.id, executed: false, approval_required: true, rollback_plan: { requires_approval: true } }); }),
       http.post(`${B}/ai/write/propose`, async ({ request }) => {
         const g = guard(); if (g) return g;
         const b = await body<{ scope?: string; client_id?: string; instruction?: string; target?: Record<string, string> }>(request);
