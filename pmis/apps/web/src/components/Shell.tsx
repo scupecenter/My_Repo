@@ -19,7 +19,6 @@ import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
 import { useTimeTrackingSettings } from '@/api/timeTracking';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
-import { useAskFeatures } from '@/api/ask';
 import { fieldPendingCount } from '@/lib/fieldOutbox';
 import { wipeFieldData } from '@/lib/fieldPwa';
 import { isAdmin } from '@/lib/perm';
@@ -38,7 +37,7 @@ import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
 import { RowQuick } from './RowHoverBar';
 import { NotificationBell } from './NotificationPanel';
-import { AskButton, AskContextBar, AskNavEntry } from './AskPanel';
+import { AskButton, AskContextBar, AskNavEntry, useAskGate } from './AskPanel';
 import { ProjectSwitcher } from './ProjectSwitcher';
 import { useProjectPickerRedirect } from '@/api/projects';
 import { ShortcutsHelp } from './ShortcutsHelp';
@@ -189,8 +188,11 @@ function ShellFrame() {
   const fieldOn = useFieldPwaSettings().enabled;
   // Document templates: the same condition as the Templates tab of the Library (the server's can_configure)
   const libTemplates = useLibraryForms().data?.can_configure === true;
-  // N-140 (3210): the Ask menu entry appears while ask.features is on (the read fails closed: an error is off).
-  const askOn = useAskFeatures().data?.enabled === true;
+  // The Ask side-menu entry and its command-palette entry share the ONE Ask
+  // gate (ask.features on, Ask module present, visibility show and not an
+  // excluded surface, `ai` view role permission inside membership scope);
+  // the gate fails closed while any read is pending or in error.
+  const askOn = useAskGate().visible;
   const timeOn = useTimeTrackingSettings().enabled;
   const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
   const ff = useUiFeatures().field_first;

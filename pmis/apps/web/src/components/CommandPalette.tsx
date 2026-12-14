@@ -118,6 +118,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       });
     }
     const navOptions = items
+      .filter((i) => i.key !== 'ask' || askGate.visible)
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
       .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`) }));
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });

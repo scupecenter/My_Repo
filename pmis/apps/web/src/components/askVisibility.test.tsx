@@ -6,6 +6,8 @@ import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { AskButton, AskContextBar, AskNavEntry, askSurfaceFor } from './AskPanel';
 import { CommandPalette } from './CommandPalette';
+import { Shell } from './Shell';
+import { Ask } from '@/pages/Ask';
 
 /**
  * Ask visibility acceptance (9939 + 9940, QAL; Master 8447-8653): ONE Ask
@@ -23,6 +25,24 @@ const EXP = {
   records: true, tables: true, centres: true, mobile_entry: true, quick_actions: true, feedback: true,
   visibility: { show: true, position: 'header_end', size: 'md', shortcut: 'ctrl+shift+k', excluded_surfaces: [] as string[] },
 };
+/** The full shell at /ask: side-menu entry, command palette and the page itself in one render. */
+const renderShellAsk = () => renderApp(
+  <Routes><Route element={<Shell />}><Route path="/ask" element={<Ask />} /></Route></Routes>,
+  { route: '/ask' },
+);
+/** No Ask anywhere in the shell: no side-menu entry, no header entry, no palette Ask, no page experience. */
+const expectNoAskInShell = async () => {
+  const u = userEvent.setup();
+  await screen.findByTestId('nav-my_work'); // the shell and its menu have loaded
+  expect(await screen.findByTestId('page-ask-off')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByTestId('nav-ask')).toBeNull());
+  expect(screen.queryByTestId('topbar-ask')).toBeNull();
+  expect(screen.queryByTestId('ask-input')).toBeNull();
+  await u.click(await screen.findByTestId('topbar-search'));
+  await u.type(await screen.findByTestId('palette-input'), 'ask');
+  await waitFor(() => expect(screen.queryByTestId('palette-ask')).toBeNull());
+};
+
 const setAsk = async (body: Record<string, unknown>) => {
   const cur = await api.get<{ version: number }>('/settings/ask-features');
   await api.put('/settings/ask-features', { version: cur.version, body: { reason: 'Visibility test', ...body } });
@@ -149,5 +169,40 @@ describe('Ask visibility on every surface (9939)', () => {
     expect(await screen.findByTestId('ask-clarification')).toBeInTheDocument();
     expect(screen.getByTestId('ask-clarify-sites')).toBeInTheDocument();
     await setAsk({ enabled: false });
+  }, 30_000);
+
+  it('on: the side-menu Ask entry and the /ask page experience are present (no feature lost)', async () => {
+    await signIn('pm');
+    await setAsk({ enabled: true, experience: EXP });
+    renderShellAsk();
+    expect(await screen.findByTestId('nav-ask')).toBeInTheDocument();
+    expect(await screen.findByTestId('ask-input')).toBeInTheDocument();
+    await setAsk({ enabled: false, experience: EXP });
+  }, 30_000);
+
+  it('visibility show=false hides the side-menu entry, the palette Ask and the /ask page', async () => {
+    await signIn('pm');
+    await setAsk({ enabled: true, experience: { ...EXP, visibility: { ...EXP.visibility, show: false } } });
+    renderShellAsk();
+    await expectNoAskInShell();
+    await setAsk({ enabled: false, experience: EXP });
+  }, 30_000);
+
+  it('an excluded surface (centres, the /ask surface) hides the side-menu entry, the palette Ask and the /ask page', async () => {
+    await signIn('pm');
+    await setAsk({ enabled: true, experience: { ...EXP, visibility: { ...EXP.visibility, excluded_surfaces: ['centres'] } } });
+    renderShellAsk();
+    await expectNoAskInShell();
+    await setAsk({ enabled: false, experience: EXP });
+  }, 30_000);
+
+  it('without the ai view permission/membership scope there is no side-menu entry, palette Ask or /ask page', async () => {
+    await signIn('pm');
+    await setAsk({ enabled: true, experience: EXP });
+    await signIn('engineer'); // no `ai` view grant and no Ask membership scope
+    renderShellAsk();
+    await expectNoAskInShell();
+    await signIn('pm');
+    await setAsk({ enabled: false, experience: EXP });
   }, 30_000);
 });

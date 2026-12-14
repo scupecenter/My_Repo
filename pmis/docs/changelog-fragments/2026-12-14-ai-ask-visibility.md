@@ -14,4 +14,4 @@ independent Ask module is present; while it is absent no Ask entry is shown, so 
 fails with 503. Questions run through the one panel and `POST /ask` with context, history and
 Connect threads — no parallel answer door. The settings-registry ai reader migration is
 renumbered 9940 (mirror `db/sql/9940_settings_registry_ai_reader.sql`) because 9659 is taken on
-main by the Connect registry keys.
+main by the Connect registry keys. The side-menu Ask entry, its command-palette entry and the full `/ask` page share that same gate, so `show=false`, an excluded surface, or a missing `ai` view permission/membership scope leaves no Ask entry or page experience.
