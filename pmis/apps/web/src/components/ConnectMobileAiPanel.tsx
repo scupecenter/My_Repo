@@ -6,7 +6,7 @@ const QUEUE_KEY = 'ai48-mobile-offline-queue-v1';
 interface QueuedDraft { id: string; title: string; body: string; queuedAt: string; baseVersion: number }
 
 interface SpeechRecognitionResultLike { 0: { transcript: string } }
-interface SpeechRecognitionEventLike { results: ArrayLike<SpeechRecognitionResultLike> }
+interface SpeechRecognitionEventLike { results: SpeechRecognitionResultLike[] }
 interface SpeechRecognitionLike {
   lang: string; interimResults: boolean; continuous: boolean;
   onresult: ((e: SpeechRecognitionEventLike) => void) | null;
