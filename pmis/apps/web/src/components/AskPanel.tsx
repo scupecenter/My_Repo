@@ -14,6 +14,7 @@ import { useMessageThreads } from '@/api/msg';
 import { canViewModule } from '@/lib/perm';
 import { isAskExcluded, loadAskPresence, type AskPresencePrefs } from '@/lib/askPresence';
 import { AskExperience as AskExperienceView } from './AskExperience';
+import { PmiReportAskChip } from './PmiReportAskChip';
 import { EmptyState, LoadingSkeleton } from './States';
 import '../styles/connect.css';
 
@@ -294,6 +295,7 @@ export function AskContextBar() {
   if (loc.pathname.startsWith('/ask') || loc.pathname.startsWith('/login')) return null;
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="ask-contextual-bar">
+      <PmiReportAskChip pathname={loc.pathname} />
       <button
         type="button"
         className="btn min-h-11"

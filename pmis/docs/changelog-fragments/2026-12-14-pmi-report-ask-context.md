@@ -1,0 +1,1 @@
+- PMI report Ask context: sourced proposal-only context for exception/checkpoint reports, decision-match enforced.

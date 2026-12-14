@@ -68,3 +68,87 @@ export function plcAskApplyDecision(i: {
     'applying an AI draft needs authorized ack, permission and version checks');
   return { decision: 'apply_internal_draft', rollback: 'compensating', official: false };
 }
+
+/**
+ * PMI/PRINCE2 report context for Ask (topic 9, Ask side): exception,
+ * checkpoint and highlight reports assembled in the Report Center (#4015)
+ * and communicated through the notifications unit (#3889) can be asked
+ * about here — as a sourced, proposal-only context. The context carries
+ * the report dedupe key, its lineage and its decision/tolerance/stage
+ * references; a claim without a source, an exception without a decision
+ * reference, or a decision reference that does not match the report's own
+ * is refused. Ask never issues, approves or re-sends the report.
+ */
+export interface PmiReportAskContext {
+  mode: 'proposal_only';
+  official: false;
+  template_key: string;
+  project_ref: string;
+  period: string;
+  dedupe_key: string;
+  decision_ref: string | null;
+  tolerance_ref: string | null;
+  stage_ref: string | null;
+  claims: Array<{ text: string; sourceRef: string }>;
+  lineage: Array<{ report_key: string; as_of: string; definition_version: number }>;
+  surface: 'wide' | 'mobile' | 'connect' | 'field';
+  suggested_questions: string[];
+}
+
+export function buildPmiReportAskContext(i: {
+  requesterAuthorized: boolean;
+  templateKey: string;
+  projectRef: string;
+  period: string;
+  dedupeKey: string;
+  decisionRef?: string | null;
+  /** The decision reference the caller claims; must match the report's. */
+  claimedDecisionRef?: string | null;
+  toleranceRef?: string | null;
+  stageRef?: string | null;
+  claims: Array<{ text: string; sourceRef?: string }>;
+  lineage: Array<{ report_key: string; as_of: string; definition_version: number }>;
+  surface?: 'wide' | 'mobile' | 'connect' | 'field';
+}): PmiReportAskContext {
+  req(i.requesterAuthorized, 'Ask context requires requester permission');
+  const template = nonEmpty(i.templateKey, 'template required');
+  if (template === 'exception') {
+    req(Boolean(i.decisionRef?.trim()), 'an exception report context needs its decision reference');
+    req(Boolean(i.toleranceRef?.trim()), 'an exception report context needs its tolerance reference');
+  }
+  if (template === 'checkpoint' || template === 'end_stage') {
+    req(Boolean(i.stageRef?.trim()), 'a checkpoint context needs its stage reference');
+  }
+  if (i.claimedDecisionRef != null && i.claimedDecisionRef !== (i.decisionRef ?? null)) {
+    req(false, 'decision reference does not match the report');
+  }
+  const claims = i.claims.map((c) => ({
+    text: nonEmpty(c.text, 'claim text required'),
+    sourceRef: nonEmpty(c.sourceRef, 'every AI claim needs a source'),
+  }));
+  for (const l of i.lineage) {
+    nonEmpty(l.report_key, 'lineage report key required');
+    nonEmpty(l.as_of, 'lineage as-of required');
+    req(Number.isInteger(l.definition_version) && l.definition_version >= 1,
+      'lineage definition version required');
+  }
+  return {
+    mode: 'proposal_only',
+    official: false,
+    template_key: template,
+    project_ref: nonEmpty(i.projectRef, 'project required'),
+    period: nonEmpty(i.period, 'period required'),
+    dedupe_key: nonEmpty(i.dedupeKey, 'report dedupe key required'),
+    decision_ref: i.decisionRef?.trim() || null,
+    tolerance_ref: i.toleranceRef?.trim() || null,
+    stage_ref: i.stageRef?.trim() || null,
+    claims,
+    lineage: i.lineage,
+    surface: i.surface ?? 'wide',
+    suggested_questions: template === 'exception'
+      ? ['What breached tolerance, and what decision is asked?', 'What are the options and their impact?']
+      : template === 'checkpoint'
+        ? ['What was done since the last checkpoint?', 'What is forecast for the next checkpoint?']
+        : ['What changed this period?', 'Which decisions are asked?'],
+  };
+}

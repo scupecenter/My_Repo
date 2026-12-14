@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildPlcAskProposal,
-  plcAskApplyDecision,
+  plcAskApplyDecision, buildPmiReportAskContext,
 } from '../src/ask/plc-ask-draft-contract';
 
 describe('plc ask draft contract', () => {
@@ -33,5 +33,34 @@ describe('plc ask draft contract', () => {
     expect(() => plcAskApplyDecision({ proposalKey: 'p1', external: true })).toThrow(/externally/);
     expect(() => plcAskApplyDecision({ proposalKey: 'p1', approve: true })).toThrow(/never approves/);
     expect(() => plcAskApplyDecision({ proposalKey: 'p1', activate: true })).toThrow(/never activates/);
+  });
+});
+
+describe('PMI report Ask context (topic 9)', () => {
+  const base = {
+    requesterAuthorized: true, templateKey: 'exception', projectRef: 'P1', period: '2026-12',
+    dedupeKey: 'pmi-report:exception:P1:2026-12:pmo_metrics@1',
+    decisionRef: 'decision:42', toleranceRef: 'tol:cost',
+    claims: [{ text: 'cost +12%', sourceRef: 'report:pmo_metrics' }],
+    lineage: [{ report_key: 'pmo_metrics', as_of: '2026-12-14T10:00:00Z', definition_version: 1 }],
+  };
+  it('builds a sourced proposal-only context with matching decision', () => {
+    const c = buildPmiReportAskContext({ ...base, claimedDecisionRef: 'decision:42', surface: 'mobile' });
+    expect(c.mode).toBe('proposal_only');
+    expect(c.official).toBe(false);
+    expect(c.surface).toBe('mobile');
+    expect(c.suggested_questions.length).toBeGreaterThan(0);
+  });
+  it('refuses a mismatched decision, a missing tolerance and an unsourced claim', () => {
+    expect(() => buildPmiReportAskContext({ ...base, claimedDecisionRef: 'decision:99' }))
+      .toThrow(/does not match/);
+    expect(() => buildPmiReportAskContext({ ...base, toleranceRef: null })).toThrow(/tolerance/);
+    expect(() => buildPmiReportAskContext({ ...base, claims: [{ text: 'x' }] })).toThrow(/source/);
+    expect(() => buildPmiReportAskContext({ ...base, requesterAuthorized: false })).toThrow(/permission/);
+  });
+  it('checkpoint context needs its stage reference', () => {
+    expect(() => buildPmiReportAskContext({ ...base, templateKey: 'checkpoint' })).toThrow(/stage/);
+    const c = buildPmiReportAskContext({ ...base, templateKey: 'checkpoint', stageRef: 'stage:execution' });
+    expect(c.stage_ref).toBe('stage:execution');
   });
 });

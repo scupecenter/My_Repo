@@ -245,3 +245,19 @@ export const useAskShared = (token: string | undefined) =>
     enabled: !!token,
     queryFn: () => api.get<Record<string, unknown>>(`/ask/shared/${encodeURIComponent(token ?? '')}`),
   });
+
+/** PMI/PRINCE2 report Ask context (topic 9): sourced, proposal-only. */
+export interface PmiReportAskContext {
+  mode: 'proposal_only'; official: false;
+  template_key: string; project_ref: string; period: string; dedupe_key: string;
+  decision_ref: string | null; tolerance_ref: string | null; stage_ref: string | null;
+  claims: { text: string; sourceRef: string }[];
+  lineage: { report_key: string; as_of: string; definition_version: number }[];
+  surface: 'wide' | 'mobile' | 'connect' | 'field';
+  suggested_questions: string[];
+}
+export function usePmiReportAskContext() {
+  return useMutation<PmiReportAskContext, ApiError, Record<string, unknown>>({
+    mutationFn: (body) => api.post('/ask/pmi-report-context', { body }),
+  });
+}

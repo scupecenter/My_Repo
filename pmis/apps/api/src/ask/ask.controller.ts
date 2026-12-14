@@ -28,6 +28,13 @@ export class AskController {
     return this.svc.ask(auth, body);
   }
 
+  /** PMI/PRINCE2 report context (topic 9): sourced, proposal-only, Ask-gated. */
+  @Post('ask/pmi-report-context')
+  @HttpCode(200)
+  pmiReportContext(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.pmiReportContext(auth, body);
+  }
+
   @Post('ask/extensions')
   @HttpCode(200)
   extension(@Auth() auth: AuthContext, @Body() body: unknown) {

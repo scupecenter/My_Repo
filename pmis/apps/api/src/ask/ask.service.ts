@@ -28,6 +28,7 @@ import {
   type AskContext, type AskState, type AskTurn,
 } from './ask-bundle';
 import { normalizeExperience } from './ask-extensions';
+import { buildPmiReportAskContext } from './plc-ask-draft-contract';
 
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;
@@ -253,6 +254,52 @@ export class AskService {
       context: (context ?? null) as unknown as Json,
       state: stateOf(engine, context, typeof out.term === 'string' ? out.term : null) as unknown as Json,
     };
+  }
+
+  /**
+   * PMI/PRINCE2 report context (topic 9, Ask side): a sourced,
+   * proposal-only context over an exception/checkpoint/highlight report
+   * assembled in the Report Center. Gated by the one Ask switch and the
+   * caller's own dashboard view scope; Ask never issues or approves it.
+   */
+  async pmiReportContext(auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.open();
+    const b = parse(z.object({
+      template_key: z.string().trim().min(1).max(60),
+      project_ref: z.string().trim().min(1).max(120),
+      period: z.string().trim().min(1).max(60),
+      dedupe_key: z.string().trim().min(1).max(300),
+      decision_ref: z.string().trim().max(200).nullable().optional(),
+      claimed_decision_ref: z.string().trim().max(200).nullable().optional(),
+      tolerance_ref: z.string().trim().max(200).nullable().optional(),
+      stage_ref: z.string().trim().max(200).nullable().optional(),
+      claims: z.array(z.object({
+        text: z.string().trim().min(1).max(2000),
+        source_ref: z.string().trim().min(1).max(300),
+      }).strict()).max(100),
+      lineage: z.array(z.object({
+        report_key: z.string().trim().min(1).max(60),
+        as_of: z.string().trim().min(1).max(60),
+        definition_version: z.number().int().min(1),
+      }).strict()).max(50),
+      surface: z.enum(['wide', 'mobile', 'connect', 'field']).optional(),
+    }).strict(), raw);
+    const regions = await this.access.regions('dashboard', 'view');
+    try {
+      return buildPmiReportAskContext({
+        requesterAuthorized: regions === null || regions.length > 0,
+        templateKey: b.template_key, projectRef: b.project_ref, period: b.period,
+        dedupeKey: b.dedupe_key, decisionRef: b.decision_ref ?? null,
+        claimedDecisionRef: b.claimed_decision_ref ?? null,
+        toleranceRef: b.tolerance_ref ?? null, stageRef: b.stage_ref ?? null,
+        claims: b.claims.map((c) => ({ text: c.text, sourceRef: c.source_ref })),
+        lineage: b.lineage, surface: b.surface,
+      }) as unknown as Json;
+    } catch (e) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: e instanceof Error ? e.message : 'The report context is not valid.',
+      });
+    }
   }
 
   async ask(auth: AuthContext, raw: unknown): Promise<Json> {
