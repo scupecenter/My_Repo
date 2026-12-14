@@ -1163,6 +1163,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/ask-features'],
   ['get', '/ask/shared/:token'],
   ['post', '/ask/extensions'],
+  ['post', '/ask/pmi-report-context'],
   ['post', '/ask'],
   ['get', '/ask/features'],
   ['get', '/settings/sla-tasks'],
