@@ -14346,7 +14346,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    };
     "/settings/identity": {
         parameters: {
             query?: never;
@@ -81702,7 +81701,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
-    };
     };
     getUiIdentity: {
         parameters: {
