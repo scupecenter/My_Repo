@@ -11,7 +11,7 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { aiProviderStyle, callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { aiProviderStyle, callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
 import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
@@ -25,7 +25,9 @@ import {
 } from "./ai-platform";
 import { aiCostMeter, aiPlatformCallerContext, estimateCallCost } from "./ai-platform-context";
 
-const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask"] as const;
+// One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
+// every switch lives in ai.config.features, off by default, and no carrier's save may drop another's.
+const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "ask_memory", "semantic_index", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
 
 /** The AI Ask settings defaults (9937): today's behaviour until an admin changes them in Settings > AI. */
 export const AI_ASK_DEFAULTS = {
@@ -38,6 +40,13 @@ export const AI_ASK_DEFAULTS = {
   // it lives once in ask.features.experience.visibility (9940) and governs the
   // one Ask entry, panel and shortcut.
 };
+/** The Ask memory settings defaults (9734): today's behaviour until an admin changes them in Settings > AI. */
+export const AI_MEMORY_DEFAULTS = {
+  session_ttl_hours: 24, max_turns: 50, max_sessions: 20,
+  context_turns: 10, context_chars: 6000, emergency_stop: false,
+  context_max_selection: 100, clarification_enabled: true, proposals_enabled: true,
+};
+export type AiMemorySettings = typeof AI_MEMORY_DEFAULTS;
 export { AI_GOVERNANCE_DEFAULTS, type AiGovernance };
 export type AiAskSettings = typeof AI_ASK_DEFAULTS;
 export type AiFeature = (typeof FEATURES)[number];
@@ -47,6 +56,10 @@ const providerBody = z.object({
   models: z.array(z.string().min(1).max(120)).max(20),
   default_model: z.string().max(120),
   timeout_ms: z.number().int().min(3000).max(120000),
+  // 9735: the embeddings model of this provider (empty/absent = embeddings not configured). Optional on
+  // the wire so an older client that does not know the field cannot wipe a configured model: set()
+  // preserves the stored value when the field is absent.
+  embeddings_model: z.string().max(120).optional(),
 }).strict();
 const configBody = z.object({
   access: z.enum(["off", "read", "read_write"]),
@@ -54,7 +67,9 @@ const configBody = z.object({
   providers: z.object({ local: providerBody, external: providerBody }).strict(),
   external_allowed: z.boolean(),
   fallback: z.boolean(),
-  features: z.record(z.enum(FEATURES), z.boolean()),
+  // Partial on the wire: a client that predates a feature switch omits it, and set() preserves the
+  // stored switch instead of refusing the save or switching the other carrier's feature off.
+  features: z.partialRecord(z.enum(FEATURES), z.boolean()),
   per_user_daily: z.number().int().min(1).max(1000),
   global_daily: z.number().int().min(1).max(100000),
   keep_text: z.boolean(),
@@ -145,8 +160,43 @@ const configBody = z.object({
       max_actions_per_hour: z.number().int().min(1).max(10000),
       require_approval_high_impact: z.boolean(), idempotency_required: z.boolean() }).strict(),
   }).strict().optional(),
+  memory: z.object({
+    session_ttl_hours: z.number().int().min(1).max(720),
+    max_turns: z.number().int().min(1).max(50),
+    max_sessions: z.number().int().min(1).max(100),
+    context_turns: z.number().int().min(0).max(50),
+    context_chars: z.number().int().min(0).max(60000),
+    emergency_stop: z.boolean(),
+    context_max_selection: z.number().int().min(0).max(500).default(100),
+    clarification_enabled: z.boolean().default(true),
+    proposals_enabled: z.boolean().default(true),
+  }).strict().optional(),
 }).strict();
-const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
+// The state document carries read-only fields (usage, enabled, has_key, version, can_edit, updated_*); a client may
+// round-trip the whole state back, so they are accepted here and stripped before the config door - never stored.
+const putBody = configBody.extend({
+  reason: z.string().trim().min(3).max(1000),
+  usage: z.unknown().optional(), enabled: z.unknown().optional(), has_key: z.unknown().optional(),
+  version: z.unknown().optional(), can_edit: z.unknown().optional(),
+  updated_at: z.unknown().optional(), updated_by: z.unknown().optional(),
+}).strict();
+/** 9735: the semantic settings door (sources each off on their own, chunking knobs); saved through admin_set_ai_semantic. */
+const semanticBody = z.object({
+  sources: z.object({
+    documents: z.boolean(),
+    messages: z.boolean(),
+    mail: z.boolean(),
+    calendar: z.boolean(),
+    dashboards: z.boolean(),
+  }).strict(),
+  embedding_dim: z.number().int().min(384).max(3072),
+  chunk_chars: z.number().int().min(500).max(4000),
+  chunk_overlap: z.number().int().min(0).max(400),
+  max_candidates: z.number().int().min(1).max(100),
+  min_score: z.number().min(0).max(1).default(0),
+  emergency_stop: z.boolean().default(false),
+}).strict();
+const putSemanticBody = semanticBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
 
 export interface AiState extends Record<string, unknown> {
@@ -203,7 +253,10 @@ export class AiService {
       }
       input = { ...(raw as Record<string, unknown>), governance: normalizeGovernance(govRaw) };
     }
-    const { reason, ...body } = parse(putBody, input);
+    const parsed = parse(putBody, input);
+    const { reason, ...rest } = parsed;
+    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined };
+    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by'] as const) delete body[k];
     await this.access.requireAdmin("ai", "edit");
     for (const kind of ["local", "external"] as const) {
       const p = body.providers[kind];
@@ -213,14 +266,16 @@ export class AiService {
     }
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    const governance = normalizeGovernance(body.governance);
+    // No-wipe union save: a section or switch the client omitted (an older client that predates it)
+    // keeps its stored value; only an explicit value in this save changes it.
+    const cur = await this.one<AiConfig & { ask?: Partial<AiAskSettings>; governance?: unknown; memory?: Partial<AiMemorySettings> }>(Prisma.sql`SELECT ai_cfg() AS r`);
+    const governance = normalizeGovernance(body.governance ?? cur.governance);
     const govErrors = validateGovernance(governance);
     if (govErrors.length) throw problems.validation(govErrors.map((m) => ({ path: "/governance", code: "invalid", message: m })));
     // Evaluation activation gate (8403): while gate_on_change + block_on_fail are on, changing the
     // provider, a default model or the prompt/agent version needs a passing recorded evaluation
     // run for exactly that candidate fingerprint; otherwise activation is blocked (422).
     if (governance.evaluation.enabled && governance.evaluation.gate_on_change && governance.evaluation.block_on_fail) {
-      const cur = await this.one<AiConfig & { governance?: unknown }>(Prisma.sql`SELECT ai_cfg() AS r`);
       const curGov = normalizeGovernance(cur.governance);
       const before = candidateFingerprint({ provider: cur.provider, local_model: cur.providers.local.default_model, external_model: cur.providers.external.default_model, prompt_version: curGov.versioning.prompt_version, agent_version: curGov.versioning.agent_version });
       const after = candidateFingerprint({ provider: body.provider, local_model: body.providers.local.default_model, external_model: body.providers.external.default_model, prompt_version: governance.versioning.prompt_version, agent_version: governance.versioning.agent_version });
@@ -230,8 +285,28 @@ export class AiService {
           throw new ProblemException(422, "validation_failed", { detail: "Evaluation gate: run the golden sets against this candidate (POST /settings/ai/eval with candidate) and pass before activating a model/prompt/provider change." });
       }
     }
-    const full = { ...body, ask: body.ask ?? { ...AI_ASK_DEFAULTS }, governance };
+    const providers = {
+      local: { ...body.providers.local, embeddings_model: body.providers.local.embeddings_model ?? cur.providers?.local?.embeddings_model ?? "" },
+      external: { ...body.providers.external, embeddings_model: body.providers.external.embeddings_model ?? cur.providers?.external?.embeddings_model ?? "" },
+    };
+    const features = Object.fromEntries(FEATURES.map((f) => [f, body.features[f] ?? cur.features?.[f] ?? false]));
+    const full = {
+      ...body, providers, features,
+      ask: body.ask ?? { ...AI_ASK_DEFAULTS, ...(cur.ask ?? {}) },
+      governance,
+      memory: body.memory ?? { ...AI_MEMORY_DEFAULTS, ...(cur.memory ?? {}) },
+    };
     return this.one(Prisma.sql`SELECT admin_set_ai_config(${JSON.stringify(full)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+  }
+
+  /** 9735: saves the semantic settings (the per-source doors and chunking knobs) through the guarded door. */
+  async setSemantic(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const { reason, ...body } = parse(putSemanticBody, raw);
+    await this.access.requireAdmin("ai", "edit");
+    if (body.chunk_overlap >= body.chunk_chars) throw problems.validation([{ path: "/chunk_overlap", code: "invalid", message: "The overlap stays below the chunk size." }]);
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_set_ai_semantic(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
   async setKey(auth: AuthContext, raw: unknown): Promise<AiState> {
@@ -480,6 +555,35 @@ export class AiService {
       }
     }
     throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });
+  }
+
+  /**
+   * 9735: one embeddings call against the configured provider's embeddings_model, audited as an ai_calls row of feature
+   * semantic_index like any feature call (byte counts, status, prompt text only with keep_text on). No streaming; the
+   * reply is one vector. Throws a 502 like runFeature when no provider answers.
+   */
+  async runEmbeddings(text: string): Promise<number[]> {
+    const { cfg, keys } = await this.connection();
+    const clean = redactText(text, cfg.redact ?? []);
+    const primary = cfg.provider;
+    const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
+    const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('semantic_index'::text, ${primary}::text, ${cfg.providers[primary].embeddings_model || ""}::text, ${Buffer.byteLength(clean)}::int, ${clean}::text) AS r`);
+    let lastCode = "error";
+    for (const kind of order) {
+      const p = cfg.providers[kind];
+      const model = p?.embeddings_model ?? "";
+      if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
+      if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
+      try {
+        const reply = await callEmbeddings(kind, p, model, keys[kind], clean);
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
+        return reply.vector;
+      } catch (e) {
+        lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
+      }
+    }
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
+    throw new ProblemException(502, 'internal_error', { detail: `The embeddings model could not be reached (${lastCode}).` });
   }
 
   /**
