@@ -11,8 +11,8 @@ const P1 = '22222222-2222-4222-8222-222222222222';
 const S1 = '33333333-3333-4333-8333-333333333333';
 
 const summaries: PortfolioSummary[] = [
-  { id: P1, name: 'North batch', description: 'First group', owner: OWNER, site_count: 2, latest_status: null, version: 1, can_edit: true, created_at: '2026-12-01T08:00:00Z', updated_at: '2026-12-01T08:00:00Z' },
-  { id: '44444444-4444-4444-8444-444444444444', name: 'Empty one', description: null, owner: OWNER, site_count: 0, latest_status: { id: '55555555-5555-4555-8555-555555555555', week_start: '2026-11-29', health: 'at_risk', summary: 'Behind plan.', author: OWNER, created_at: '2026-12-01T08:00:00Z' }, version: 3, can_edit: false, created_at: '2026-12-01T08:00:00Z', updated_at: '2026-12-01T08:00:00Z' },
+  { grouping_kind: 'operational_site_group', id: P1, name: 'North batch', description: 'First group', owner: OWNER, site_count: 2, latest_status: null, version: 1, can_edit: true, created_at: '2026-12-01T08:00:00Z', updated_at: '2026-12-01T08:00:00Z' },
+  { grouping_kind: 'operational_site_group', id: '44444444-4444-4444-8444-444444444444', name: 'Empty one', description: null, owner: OWNER, site_count: 0, latest_status: { id: '55555555-5555-4555-8555-555555555555', week_start: '2026-11-29', health: 'at_risk', summary: 'Behind plan.', author: OWNER, created_at: '2026-12-01T08:00:00Z' }, version: 3, can_edit: false, created_at: '2026-12-01T08:00:00Z', updated_at: '2026-12-01T08:00:00Z' },
 ];
 
 const detail: PortfolioDetail = {
