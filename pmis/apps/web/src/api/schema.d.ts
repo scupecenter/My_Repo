@@ -28399,6 +28399,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/settings/ai/write": {
         parameters: {
             query?: never;
@@ -28445,6 +28446,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/settings/ai/write/key": {
         parameters: {
             query?: never;
@@ -28495,6 +28497,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/write/qc": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         get?: never;
@@ -28505,6 +28508,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/write/preview": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         get?: never;
@@ -28515,6 +28519,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/write/requests/{id}/rollback-preview": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         get?: never;
@@ -28525,6 +28530,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/write/requests": {
         parameters: {
             query?: never;
@@ -28568,6 +28574,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/write/propose": {
         parameters: {
             query?: never;
@@ -28628,6 +28635,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/write/requests/{id}/approve": {
         parameters: {
             query?: never;
@@ -28678,6 +28686,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/write/requests/{id}/second": {
         parameters: {
             query?: never;
@@ -28728,6 +28737,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/ai/write/requests/{id}/reject": {
         parameters: {
             query?: never;

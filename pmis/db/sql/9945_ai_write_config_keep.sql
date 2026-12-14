@@ -1,5 +1,5 @@
--- 9940_ai_write_config_keep: admin_set_ai_config keeps the stored write block.
--- Mirror: db/sql/9940_ai_write_config_keep.sql (kept byte-identical).
+-- 9945_ai_write_config_keep: admin_set_ai_config keeps the stored write block.
+-- Mirror: db/sql/9945_ai_write_config_keep.sql (kept byte-identical).
 -- The 2020 patch ran before later redefinitions of admin_set_ai_config, so a connection
 -- save dropped ai.config.write. Re-apply the preservation after those redefinitions.
 SELECT set_config('app.region_ids', '*', true);
