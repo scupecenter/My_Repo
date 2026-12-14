@@ -217,7 +217,7 @@ DO $$ DECLARE f text; BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f); END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.construction_pack_settings_state(), public.admin_set_construction_pack_settings(jsonb,text,integer), public.construction_pack_json(), public.construction_deadlines_json(), public.construction_pack_save(text,jsonb,text) TO pmis_app;
-    REVOKE ALL ON public.construction_delay_recovery, public.construction_claims, public.construction_eot_notices, public.construction_hse_events, public.construction_final_accounts FROM pmis_app; END IF; END $$;
+    REVOKE ALL ON public.construction_delay_recovery, public.construction_claims, public.construction_eot_notices, public.construction_hse_events, public.construction_final_accounts FROM sham_app, pmis_app; END IF; END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('construction_pack_applied','workflow',NULL,jsonb_build_object('migration',9927,'note','Construction delay recovery, claims, EOT notices, HSE, final account and handover, off by default.'),

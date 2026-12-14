@@ -172,7 +172,7 @@ DO $$ DECLARE f text; BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f); END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.site_esg_asset_settings_state(), public.admin_set_site_esg_asset_settings(jsonb,text,integer), public.site_esg_asset_json(), public.site_esg_asset_save(text,jsonb,text), public.site_esg_json(text), public.asset_lifecycle_json() TO pmis_app;
-    REVOKE ALL ON public.site_esg_assessments, public.asset_lifecycle FROM pmis_app; END IF; END $$;
+    REVOKE ALL ON public.site_esg_assessments, public.asset_lifecycle FROM sham_app, pmis_app; END IF; END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('site_esg_asset_applied','workflow',NULL,jsonb_build_object('migration',10948,'note','Site ESG assessments and asset lifecycle with warranty and maintenance. Off by default.'),

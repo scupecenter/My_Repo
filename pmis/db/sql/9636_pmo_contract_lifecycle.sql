@@ -317,7 +317,9 @@ REVOKE UPDATE, DELETE ON public.pmo_contract_events FROM sham_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_contracts, public.pmo_contract_amendments TO pmis_definer;
 GRANT SELECT, INSERT ON public.pmo_contract_events TO pmis_definer;
 GRANT SELECT, DELETE ON public.pmo_contracts, public.pmo_contract_amendments, public.pmo_contract_events TO pmis_reset_owner;
-REVOKE ALL ON public.pmo_contracts, public.pmo_contract_amendments, public.pmo_contract_events FROM pmis_app;
+REVOKE ALL ON public.pmo_contracts, public.pmo_contract_amendments, public.pmo_contract_events FROM sham_app, pmis_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_contracts, public.pmo_contract_amendments TO sham_app;
+GRANT SELECT, INSERT ON public.pmo_contract_events TO sham_app;
 
 -- The data reset, patched in place and idempotently like migration 9628 (benefits) and 9120: a new part, the three
 -- plan rows, and the delete order (the contract before the records and sites it names; the amendments and events
