@@ -35,7 +35,6 @@ const AI48_ITEM_MODULE: Record<string, string> = {
   'AI-07.01': 'meetings', 'AI-07.04': 'mail.self', 'AI-07.05': 'mail.self',
   'MOB-13': 'messages', 'MOB-11': 'messages',
   'SEC-06': 'admin.settings', 'MOB-16': 'admin.settings', 'SURF-09': 'admin.settings',
-  'AI-13.06': 'templates', 'AI-13.09': 'approvals', 'AI-13.10': 'messages', 'PLATREV-08': 'my_work',
   'AI-03.01': 'reports', 'AI-03.02': 'reports', 'AI-03.03': 'reports', 'AI-03.04': 'reports',
   'AI-03.05': 'reports', 'AI-03.06': 'reports', 'AI-03.07': 'reports', 'AI-03.08': 'reports',
   'AI-03.09': 'reports', 'AI-03.10': 'reports', 'AI-03.11': 'reports', 'AI-03.12': 'reports',

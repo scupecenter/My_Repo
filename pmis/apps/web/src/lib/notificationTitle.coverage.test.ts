@@ -53,7 +53,6 @@ const CALLER_SUPPLIED = new Set([
   // 12085_engines_hub_persisted: the outbox dispatch writes the title the caller stored (p_title), like p_title above.
   // 12060/12072/12074 AI governance/design48 persisted records: the notice carries the record title its creator wrote (caller-supplied, like p_title).
   // 12041/12084 ai48/perf57 persisted: the notify door stores the caller title in the outbox; the drain copies o.title (same caller-supplied class as p_title).
-  'o.title',
 ]);
 
 describe('every fixed server notification title has a translation', () => {
