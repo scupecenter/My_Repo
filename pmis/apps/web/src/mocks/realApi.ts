@@ -987,10 +987,20 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/data-quality'],
   ['post', '/ai/doc-reading'],
   ['post', '/ai/summarize'],
+  // Contract 0.15.9586/0.15.9587 (apps/api: ai reader): the AI record reader and its multi-record paths.
+  // Contract 0.15.9588 (apps/api: ai ask): the free-form ask over the reader.
+  ['post', '/ai/ask'],
+  // Contract 0.15.9734 (migration 9734; apps/api: ai ask memory): the ask sessions (owner-only, 24-hour expiry).
+  ['post', '/ai/ask/convert'],
+  ['post', '/ai/ask/sessions'],
+  ['get', '/ai/ask/sessions'],
+  ['get', '/ai/ask/sessions/:session_id'],
+  ['patch', '/ai/ask/sessions/:session_id'], ['delete', '/ai/ask/sessions/:session_id'],
   ['get', '/ai/records/:kind/:id'], // 0.15.9586: the AI record reader (ai right + ai_read scope 9592, caller RLS)
   ['post', '/ai/records/list'], ['post', '/ai/records/open'], ['post', '/ai/records/aggregate'], // 0.15.9587: the multi-record path over the reader (ai right + ai_read scope 9592, capped per call)
   ['get', '/ai/ask/availability'], // Ask visibility gate: no entry while the Ask module is absent
   ['post', '/ai/ask/connect-thread'],
+  ['get', '/ai/training/modules'], ['post', '/ai/training/grade'],
   ['post', '/ai/feedback'],
   ['post', '/settings/ai/test'],
   ['get', '/settings/ai/analytics'],
