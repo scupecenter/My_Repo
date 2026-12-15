@@ -34,6 +34,7 @@ const openapi = readFileSync(join(root, "contracts", "openapi.yaml"), "utf8");
 const schemaDts = readFileSync(join(root, "apps", "web", "src", "api", "schema.d.ts"), "utf8");
 const prisma = readFileSync(join(root, "apps", "api", "prisma", "schema.prisma"), "utf8");
 const appModule = readFileSync(join(root, "apps", "api", "src", "app.module.ts"), "utf8");
+const pmoArea = readFileSync(join(root, "apps", "api", "src", "pmo", "pmo-area.providers.ts"), "utf8");
 const settingsTsx = readFileSync(join(root, "apps", "web", "src", "pages", "settings", "Settings.tsx"), "utf8");
 const handover = readFileSync(join(root, "HANDOVER.md"), "utf8");
 const dataReset = readFileSync(join(root, "docs", "ops", "data-reset.md"), "utf8");
@@ -296,8 +297,8 @@ describe("sales readiness (PMO bundle J-5)", () => {
   });
 
   it("the wiring is complete: module, contract, schema, settings page, handover, data reset", () => {
-    expect(appModule).toContain("SalesReadinessController");
-    expect(appModule).toContain("SalesReadinessService");
+    expect(pmoArea).toContain("SalesReadinessController");
+    expect(pmoArea).toContain("SalesReadinessService");
     for (const n of ["9960", "9961", "9962", "9963", "9964", "9965"]) {
       expect(openapi).toContain(`0.15.${n}`);
     }

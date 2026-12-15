@@ -1,4 +1,4 @@
-workspace "Telecom PMO over PMIS" "C4 model extracted statically from main b7fd4f9a275cc35abdb75452c062abc05450b182 merged into the quality-tools carrier (2026-12-15); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target." {
+workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 53d7c3e4a72bcddac8527d06bc419a7547f5b877 merged into the quality-tools carrier (2026-12-15); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target." {
 
     model {
         admin = person "System Administrator" "Configures settings, permissions, PMO type; activates features"
@@ -16,9 +16,9 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main b7fd4
         weather = softwareSystem "Weather Service" "apps/api/src/weather" "External"
 
         product = softwareSystem "Telecom PMO over PMIS" "One product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
-            web = container "Web App" "842 page files, 185 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
-                webPages = component "Pages" "src/pages (842 files)" "React"
-                webApi = component "API Clients" "src/api (185 files) + generated schema.d.ts from OpenAPI" "TypeScript"
+            web = container "Web App" "844 page files, 186 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
+                webPages = component "Pages" "src/pages (844 files)" "React"
+                webApi = component "API Clients" "src/api (186 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
             connectMobile = container "Connect Mobile Library" "25 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO" "TypeScript" {
@@ -26,9 +26,9 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main b7fd4
                 cmPush = component "Push" "src/push.ts" "TypeScript"
                 cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
             }
-            api = container "API" "249 controllers, 304 services, 120 module folders, 1 app.module.ts (521 imports)" "NestJS, TypeScript" {
+            api = container "API" "250 controllers, 305 services, 121 module folders, 1 app.module.ts (521 imports)" "NestJS, TypeScript" {
                 identity = component "Identity & Access" "auth, users, roles, permissions, matrix, security, delegations (auth 26, security 22 files)" "NestJS"
-                pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, rollout-plan, portfolios, portfolio-insight, board-pack" "NestJS"
+                pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, rollout-plan, sales-readiness, portfolios, portfolio-insight, board-pack" "NestJS"
                 pmisExec = component "PMIS Execution" "sites, site-master, workflow (14), registers (30), contractors, warehouse, qc, sla, schedules, templates, master-import (15)" "NestJS"
                 engines = component "Engines" "engines (10) + engines-hub (4) + template-engine; intended: 1 unified engine per concern" "NestJS"
                 settings = component "Settings Engine" "settings (70 files) + scattered settings controllers in pmo-foundation/connect-mobile/messages/dashboard" "NestJS"
@@ -38,7 +38,7 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main b7fd4
                 documents = component "Documents & Media" "documents (27), library, media, file-limits" "NestJS"
                 integrations = component "Integrations" "integrations (15): ERP, GitHub, inbound/outbound, channels" "NestJS"
                 jobs = component "Jobs & Automation" "jobs (10): in-process timers, hourly policy tick; no Redis/BullMQ on main" "NestJS"
-                dbAccess = component "DB Access" "db (9): DbService used in 334 files, $queryRaw in 318 files, DbCallService gateway in 4 files" "Prisma, pg"
+                dbAccess = component "DB Access" "db (9): DbService used in 336 files, $queryRaw in 318 files, DbCallService gateway in 4 files" "Prisma, pg"
                 connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask" "NestJS"
             }
             worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
