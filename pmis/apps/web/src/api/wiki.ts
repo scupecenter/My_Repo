@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
+import type { WikiHistoryRow, WikiPageDto } from '../../../api/src/wiki/wiki.service';
 
 /**
  * One rich-doc block (heading, paragraph, quote, list, checklist): the shape
@@ -11,25 +12,10 @@ export type DocBlock =
   | { type: 'ul' | 'ol'; items: string[] }
   | { type: 'check'; items: string[]; done: boolean[] };
 
-type VerificationState = 'verified' | 'due_soon' | 'overdue' | 'unverified';
+export type { WikiHistoryRow };
 
-interface WikiSiteRef { id: string; site_code: string; name: string }
-export interface WikiHistoryRow {
-  version: number; title: string;
-  changed_by: { id: string; display_name: string; employee_id: string | null } | null;
-  changed_at: string;
-}
-
-export interface WikiPage {
-  id: string; parent_id: string | null; team: string; title: string; slug: string;
-  body: DocBlock[]; body_text: string;
-  owner: { id: string; display_name: string } | null;
-  last_verified_at: string | null; verified_by: string | null; reverify_days: number;
-  verification_state: VerificationState; due_at: string;
-  version: number; created_by: string | null; created_at: string; updated_at: string;
-  sites: WikiSiteRef[];
-  history?: WikiHistoryRow[];
-}
+/** One owner (jscpd wave 3): the API DTO; the web narrows body to editor blocks. */
+export type WikiPage = Omit<WikiPageDto, 'body'> & { body: DocBlock[] };
 
 export interface WikiSaveInput {
   parent_id?: string | null; team: string; title: string; slug?: string | null; body: DocBlock[]; owner_id?: string | null; site_ids?: string[];

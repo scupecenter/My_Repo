@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { Meeting, MeetingFeatures, MeetingFeaturesState, MeetingSummary, Page, PresenceEntry } from './types';
+import type { SiteMeetingSummary, SiteMeetingView } from '../../../api/src/meetings/meetings.service';
 
 export type MeetingUpsert = {
   title: string; body?: string; site_id?: string | null; starts_at: string; ends_at: string;
@@ -14,9 +15,8 @@ const refreshMeetings = (qc: QueryClient) => { void qc.invalidateQueries({ query
 
 export const useMeetingsFeatures = (enabled = true) => useQuery({ queryKey: ['meetings-features'], enabled, queryFn: () => api.get<MeetingFeatures>('/meetings/features') });
 
-/** 2121: the site-level minutes list for the Site page (any site viewer; every read is audited server-side). */
-export interface SiteMeetingSummary { id: string; title: string; starts_at: string; ends_at: string; status: string; has_minutes: boolean; minutes_at: string | null; mine: boolean }
-export interface SiteMeetingView { id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string; status: string; minutes: string | null; minutes_at: string | null; minutes_by: { id: string; name: string } | null }
+/** 2121: site-level minutes shapes, one owner in the API service (jscpd wave 3). */
+export type { SiteMeetingSummary, SiteMeetingView };
 export const useSiteMinutes = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-minutes', siteId], enabled, queryFn: () => api.get<{ items: SiteMeetingSummary[] }>(`/meetings/site/${siteId}/minutes`) });
 export const useSiteMeetingView = (id: string | null) =>
