@@ -4466,6 +4466,17 @@
     "confirm": "Save the channel settings? The change applies at once and is audited with your reason."
   },
   "messages": {
+    "propose_task": "Propose a task",
+    "propose_task_title": "Task title",
+    "propose_task_save": "Propose",
+    "task_proposals": "Task proposals ({{count}})",
+    "task_proposals_empty": "No task proposals yet. Use Propose a task on a message.",
+    "proposal_status_pending": "pending",
+    "proposal_status_linked": "linked",
+    "proposal_status_withdrawn": "withdrawn",
+    "proposal_withdraw": "Withdraw",
+    "proposal_task_id_ph": "Task id",
+    "proposal_link": "Link task",
     "new": "New message",
     "unread": "Unread",
     "unread_only": "Unread only",
