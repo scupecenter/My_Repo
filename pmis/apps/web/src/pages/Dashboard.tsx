@@ -113,7 +113,7 @@ import {
   type DashTab,
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
-import { ShareDashboardButton } from "@/components/DashboardShare";
+import { ShareDashboardButton } from "@/components/DashboardShareButton";
 import { LoadingSkeleton } from '@/components/States';
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
