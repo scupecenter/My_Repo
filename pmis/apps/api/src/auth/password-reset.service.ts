@@ -7,7 +7,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { applyContext, RequestContext, UA_MAX } from '../logs/context';
-import { MailService } from '../mail/mail.service';
+import { UserMailPort } from '../common/user-mail.port';
 import { LogHmacService } from './log-hmac.service';
 import { PasswordService } from './password.service';
 import { passwordPolicyErrors } from './password.policy';
@@ -47,7 +47,7 @@ export class PasswordResetService {
     private readonly passwords: PasswordService,
     private readonly syslog: SyslogService,
     private readonly states: UserStateService,
-    private readonly mail: MailService,
+    private readonly mail: UserMailPort,
   ) {}
 
   /**

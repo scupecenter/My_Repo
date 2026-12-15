@@ -287,6 +287,7 @@ import { MySessionsService } from './me/my-sessions.service';
 import { NotifyAdminsService } from './me/notify-admins.service';
 import { EmailChangesService, PhoneChangesService, ProfileService } from './me/profile.service';
 import { MailPort } from './mail/mail.port';
+import { UserMailPort } from './common/user-mail.port';
 import { OutboxMail } from './mail/outbox-mail';
 import { MeService } from './me/me.service';
 import { PermissionsController } from './permissions/permissions.controller';
@@ -512,6 +513,7 @@ GuestAccessService,
       ListCataloguesService,
       // P8 mails (MailPort) go through P9's mail outbox
       { provide: MailPort, useClass: OutboxMail },
+      { provide: UserMailPort, useExisting: MailService },
       MasterImportService, MappingService,
       ContractorsService,
       CompanyRecordsService, CompanyOnboardingService,
