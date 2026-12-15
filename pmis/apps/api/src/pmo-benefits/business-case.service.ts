@@ -22,6 +22,7 @@ import {
   aiDraftDiff, aiDraftErrors, aiDraftFingerprint, aiDraftTransitionErrors,
   type AiDraft, type AiDraftStatus,
 } from './ai-draft.rules';
+import { benefitException, EXCEPTION_BENEFIT_SETTINGS } from './exception-benefit.rules';
 
 const reason = z.string().trim().min(3).max(1000);
 const money = z.number().min(0).max(1_000_000_000_000);
@@ -316,6 +317,24 @@ export class PmoBusinessCaseService {
     const benefitLines = (row.benefit_lines ?? []) as BenefitMeasure[];
     const leakage = leakageByCause(benefitLines, Number(settings.leakage_warn_pct ?? 20));
     const benefit_dashboard = benefitRealizationDashboard(benefitLines);
+    // Manage-by-exception over the benefits register (PMO8-20261214-04): a
+    // benefit shortfall warns past the warn line and is an exception past the
+    // exception line, owned by the benefit owner; nothing auto-approves.
+    const benefit_exception_items = benefitLines.map((l) => ({
+      key: l.key,
+      ...benefitException({
+        planned: l.target_value ?? l.planned,
+        forecast_realised: l.realised,
+        owner_id: l.owner_id ?? null,
+      }),
+    }));
+    const benefit_exception = {
+      settings: EXCEPTION_BENEFIT_SETTINGS,
+      status: benefit_exception_items.some((i) => i.status === 'exception')
+        ? 'exception'
+        : benefit_exception_items.some((i) => i.status === 'warning') ? 'warning' : 'on_track',
+      items: benefit_exception_items,
+    };
     const feasibility = {
       errors: feasibilityErrors({
         options, recommended_key: (row.recommended_key as string | null) ?? null,
@@ -370,7 +389,7 @@ export class PmoBusinessCaseService {
       status: String(row.status ?? 'draft'), leakage_warning: leakage.warning,
       sustainability_approvable: sustainability.approvable,
       tolerance_verdict: tolerance.verdict, pir_status: pir.status });
-    return { ...row, economics, leakage, benefit_dashboard, feasibility, pir, sustainability,
+    return { ...row, economics, leakage, benefit_dashboard, benefit_exception, feasibility, pir, sustainability,
       initiation_errors: initiationErrs,
       charter_mandate: charterMandateView(String(row.title_en ?? ''), initiationPkg,
         (row.recommended_key as string | null) ?? null),
