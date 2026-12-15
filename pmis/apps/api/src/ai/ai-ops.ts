@@ -8,7 +8,7 @@
  */
 export interface OpsHistoryEvent { at: string; kind: string; record_id?: string; detail?: string }
 export interface ExistingAutomation { id: string; trigger: string; action: string; target?: string }
-export interface OpsStep {
+interface OpsStep {
   step: number; kind: string; detail: string; depends_on: number[];
   approval_required: boolean; high_impact: boolean; idempotency_key: string;
   retry: { max_attempts: number; backoff_seconds: number; safe: boolean };

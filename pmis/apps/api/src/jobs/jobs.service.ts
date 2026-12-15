@@ -10,7 +10,7 @@ import { AutomationFlowsService } from './automation-flows.service';
 import { jobHour, onJobHoursChange } from '../common/job-hours';
 import { jobEnabled } from './job-gate';
 
-export const JOB_HOUR = 2;
+const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
 /** 0530 (B1): what one hourly policy step wrote (counts by name) and the digests it ran. */
 export type PolicyTickResult = Record<string, number>;

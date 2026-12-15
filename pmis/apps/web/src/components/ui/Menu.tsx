@@ -6,7 +6,7 @@ import { Button, type ButtonPriority, type ButtonSize } from './Button';
  *  the panel uses the existing floating-panel tokens (.pop) and logical alignment, so it
  *  opens from the inline start (or end) and mirrors in RTL. Escape and an outside press
  *  close it; arrows move between items. Choosing an item only calls the caller's handler. */
-export interface MenuItem { id: string; label: ReactNode; hint?: ReactNode; disabled?: boolean; danger?: boolean; onSelect: () => void }
+interface MenuItem { id: string; label: ReactNode; hint?: ReactNode; disabled?: boolean; danger?: boolean; onSelect: () => void }
 export interface MenuProps {
   label: ReactNode;
   items: MenuItem[];

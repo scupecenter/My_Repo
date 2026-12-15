@@ -565,7 +565,7 @@ export const useCreateStaff = () => {
     onSettled: () => refresh(qc, 'staff-registry', 'staff'),
   });
 };
-export type StaffImportRow = { row_no: number; employee_id: string; action: 'new' | 'changed' | 'unchanged' | 'error'; errors: { field: string; code: string; message: string }[] };
+type StaffImportRow = { row_no: number; employee_id: string; action: 'new' | 'changed' | 'unchanged' | 'error'; errors: { field: string; code: string; message: string }[] };
 export type StaffImportResult = { batch_id: string | null; applied: boolean; template_id: string; template_version: number; summary: { new: number; changed: number; unchanged: number; error: number }; rows: StaffImportRow[] };
 export type StaffBulkResult = { bulk_action_id: string; summary: { requested: number; done: number; skipped: number; failed: number }; done: { employee_id: string; version: number; already_inactive: boolean; sessions_revoked: number }[]; skipped: { employee_id: string; code: string; message: string }[]; failed: { employee_id: string; code: string; message: string }[] };
 /** Deactivate or reactivate one row (9103): If-Match from the card version, reason, step-up; audited server side. */
@@ -619,7 +619,7 @@ export const useSecurityLog = (f: SecFilter, adv?: string) =>
     queryKey: ['security-log', f, adv ?? ''],
     queryFn: () => api.get<Page<SecurityLogEntry> & { page: { filter_window?: { rows: number; full: boolean } } }>('/security-log', { query: { from: f.from ? `${f.from}T00:00:00Z` : '', to: f.to ? `${f.to}T23:59:59Z` : '', event: f.event.join(','), outcome: f.outcome, q: f.q, filter: adv || undefined } }).then((r) => Object.assign(r.items, { windowFull: r.page.filter_window?.full === true })),
   });
-export const verifyIntegrity = (log: 'audit' | 'security') => api.get<LogIntegrity>(`/${log}-log/integrity`);
+const verifyIntegrity = (log: 'audit' | 'security') => api.get<LogIntegrity>(`/${log}-log/integrity`);
 export const useVerifyIntegrity = () => useMutation<LogIntegrity, ApiError, 'audit' | 'security'>({ mutationFn: verifyIntegrity });
 
 /** Starts the CSV export and polls its job; resolves with the downloaded file name. */
@@ -994,7 +994,7 @@ export const useReviewEmailInDraft = () => {
 };
 
 /** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
-export interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
+interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
 export interface BiFeedSettingView { enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
 export interface BiDatasetInfo { key: string; group: string; title_en: string; title_ar: string }
 export const useBiFeedSetting = () => useQuery({ queryKey: ['bi-feed-setting'], retry: false, queryFn: () => api.get<BiFeedSettingView>('/settings/bi-feed') });

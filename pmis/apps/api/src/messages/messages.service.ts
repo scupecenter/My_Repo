@@ -87,7 +87,7 @@ const externalReceiveSchema = z.object({
 }).strict();
 
 /** The external-channel mails (8078). The invite carries the link, which is the secret: sensitive, never logged (090). */
-export const EXTERNAL_MAIL = {
+const EXTERNAL_MAIL = {
   invite: (channel: string, token: string) => ({
     kind: 'connect.external_invite',
     subject: `Sham PMIS: you are invited to the channel "${channel}"`,
@@ -163,10 +163,10 @@ const featuresBody = z.object({
 
 export interface MessageContactsDto { manager: UserRef | null; reports: UserRef[]; can_message_anyone: boolean; open: boolean }
 export interface MessageAttachmentDto { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number }
-export interface MessageLinkDto { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string }
-export interface MessageReadDto { user: UserRef; read_at: Date }
-export interface MessageReactionDto { emoji: string; count: number; mine: boolean; users: UserRef[] }
-export interface MessageItemDto {
+interface MessageLinkDto { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string }
+interface MessageReadDto { user: UserRef; read_at: Date }
+interface MessageReactionDto { emoji: string; count: number; mine: boolean; users: UserRef[] }
+interface MessageItemDto {
   id: string;
   author: UserRef;
   body: string;
@@ -187,7 +187,7 @@ export interface MessageItemDto {
 }
 /** One preview card under a message (8074). state ready shows the card; pending shows a skeleton; failed and refused
  * render as a plain link. The sender-hidden cards never reach the payload (the door filters them). */
-export interface LinkPreviewCardDto {
+interface LinkPreviewCardDto {
   url: string;
   url_hash: string;
   state: 'pending' | 'ready' | 'failed' | 'refused';
@@ -203,7 +203,7 @@ export interface LinkPreviewCardDto {
   no_access: boolean;
 }
 /** The flow mark of a channel thread (8071): the thread row, its reply count and last reply, the latest three repliers. */
-export interface ChannelThreadMarkDto {
+interface ChannelThreadMarkDto {
   thread_id: string;
   reply_count: number;
   last_reply_at: Date;
@@ -221,9 +221,9 @@ export interface ChannelThreadRootDto {
 }
 /** The caller's own unsent draft of a thread (8077): the composer's autosave, personal and private (the row's only
  * reader is its author). Restored into the composer on open; a send clears it. */
-export interface MessageDraftDto { body: string; attachment_ids: string[]; updated_at: Date }
+interface MessageDraftDto { body: string; attachment_ids: string[]; updated_at: Date }
 /** The list-row mark of a draft (8077): the web prefixes the row's preview with "Draft:". */
-export interface MessageDraftMarkDto { body: string; updated_at: Date }
+interface MessageDraftMarkDto { body: string; updated_at: Date }
 export interface MessageThreadDto {
   id: string;
   kind: 'direct' | 'channel';
@@ -291,14 +291,12 @@ interface SummaryRow {
   is_external: boolean;
 }
 
-
 export interface MessageTaskProposalDto {
   id: string; thread_id: string; message_id: string; title: string; status: 'pending' | 'linked' | 'withdrawn';
   task_id: string | null; proposed_by: string; linked_by: string | null; linked_at: Date | null; created_at: Date;
 }
 
 @Injectable()
-
 
 export class MessagesService {
   constructor(

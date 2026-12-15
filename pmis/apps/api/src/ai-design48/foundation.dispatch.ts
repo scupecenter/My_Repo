@@ -26,7 +26,7 @@ export const FOUNDATION_OPS: Ai48Op[] = [
 ];
 
 /** Server tool catalogue (SYS-03): one contract per real capability, permission = real grid grant. */
-export const AI48_TOOLS: ToolContract[] = [
+const AI48_TOOLS: ToolContract[] = [
   { name: 'ai48.record.save', capability: 'Save a scoped AI record', effect: 'write', reversible: true, permission: 'ai.edit', maxRecords: 1, maxCostUnits: 1, requiresApproval: false },
   { name: 'ai48.record.transition', capability: 'Approve or close a scoped AI record', effect: 'write', reversible: true, permission: 'ai.approve', maxRecords: 1, maxCostUnits: 1, requiresApproval: true },
   { name: 'ai48.notify', capability: 'Notify a user through the unified centre', effect: 'write', reversible: false, permission: 'ai.edit', maxRecords: 1, maxCostUnits: 1, requiresApproval: true },

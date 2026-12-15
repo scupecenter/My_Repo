@@ -25,7 +25,7 @@
  *   (empty = purely event/request driven, nothing to schedule).
  * - carrier: open PR carrying the unified engine, or 'main'.
  */
-export type EngineLayer = 'pmis' | 'pmo' | 'both';
+type EngineLayer = 'pmis' | 'pmo' | 'both';
 export interface EngineEntry {
   key: string;
   layer: EngineLayer;

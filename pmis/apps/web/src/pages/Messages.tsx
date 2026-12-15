@@ -1090,7 +1090,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
 }
 
 /** `subject`: a prefill from the command bar or the + button on a site page (UX-1); the person can edit it. */
-export function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: () => void; subject?: string }) {
+function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: () => void; subject?: string }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const contacts = useMessageContacts();

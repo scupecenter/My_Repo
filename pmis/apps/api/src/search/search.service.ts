@@ -12,12 +12,12 @@ import { DbService } from '../db/db.service';
 import { limit as opsLimit } from '../common/ops-limits';
 import { matchRanges } from './search-text';
 
-export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'knowledge'] as const;
+const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'knowledge'] as const;
 /** Registers that get their own group (so their hits are not crowded out by the others); the generic `registers` group leaves them out. */
 const OWN_GROUP_REGISTERS = ['risks', 'issues', 'invoices'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
-export interface SearchHit {
+interface SearchHit {
   id: string;
   title: string;
   subtitle: string | null;

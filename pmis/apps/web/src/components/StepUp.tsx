@@ -7,7 +7,7 @@ import { CodeField, codeComplete, digitsOnly, codeErrorText } from './TwoFactor'
 import type { Problem } from '@/api/types';
 
 /** Step-up in a popup so the SPA (and the pending request) survives; the popup lands on /step-up-done and posts back. */
-export const STEP_UP_DONE = '/step-up-done';
+const STEP_UP_DONE = '/step-up-done';
 
 /** Step-up of a local session: ask for the password; a wrong one stays here with an inline message. */
 function PasswordStep({ onDone, onCancel, withCode = false }: { onDone: () => void; onCancel: () => void; withCode?: boolean }) {

@@ -46,7 +46,7 @@ export interface InspectedKeystore {
 }
 
 /** The alias form the settings contract and the record door accept: letters, digits, dot, dash, underscore. */
-export const SIGNING_KEY_ALIAS = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const SIGNING_KEY_ALIAS = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
 function runOpenssl(args: string[], stdin?: string): Promise<string> {
   return new Promise((resolve, reject) => {

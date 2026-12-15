@@ -12,17 +12,16 @@ import { redactSensitive } from './ai-interface';
  * anything runs) or an explicit "no reliable answer". The guardedHttps/callModel pair below is kept
  * only as the SSRF-guard reference implementation under test; AskService no longer calls it.
  */
-export const MODEL_SCREENS = ['sites'] as const;
-export type ModelScreen = (typeof MODEL_SCREENS)[number];
+const MODEL_SCREENS = ['sites'] as const;
 
-export const generatedSchema = z
+const generatedSchema = z
   .object({
     screen: z.enum(MODEL_SCREENS),
     filter: z.object({ op: z.enum(['and', 'or']), items: z.array(z.unknown()).min(1).max(10) }).strict(),
     note: z.string().max(300).optional(),
   })
   .strict();
-export const noAnswerSchema = z.object({ none: z.literal(true), note: z.string().max(300).optional() }).strict();
+const noAnswerSchema = z.object({ none: z.literal(true), note: z.string().max(300).optional() }).strict();
 export type GeneratedQuery = z.infer<typeof generatedSchema>;
 
 const TIMEOUT_MS = 15_000;
@@ -115,7 +114,6 @@ async function guardedHttps(url: string, init: { method?: string; headers?: Reco
     req.end(init.body);
   });
 }
-
 
 /** The prompt body: the question plus the semantic layer the model may use (built-in catalogue fields of the screen). */
 export function modelPayload(question: string, fields: { key: string; type: string; label_en: string }[]): Record<string, unknown> {

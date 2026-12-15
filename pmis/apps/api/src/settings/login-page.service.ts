@@ -11,7 +11,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 /** The system version shown to signed-in users (the post-login splash and the settings screen). Keep in sync with contracts/openapi.yaml info.version. */
-export const SYSTEM_VERSION = '0.15.97';
+const SYSTEM_VERSION = '0.15.97';
 
 /** A support link under the sign-in form (0197). http(s) or mailto only; the label shows in both languages. */
 const supportLink = z.object({
@@ -56,10 +56,10 @@ const putBody = z.object({
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
-export type SupportLink = z.infer<typeof supportLink>;
+type SupportLink = z.infer<typeof supportLink>;
 
 /** A background image slot (1 to 6) of the sign-in page, kept in the identity image store as login_bg_N. */
-export interface LoginBgSlot { slot: number; version: number; mime: string; enabled: boolean }
+interface LoginBgSlot { slot: number; version: number; mime: string; enabled: boolean }
 const BG_MAX_BYTES = 262144;
 
 /** Fields both the signed-in state and the public door render; one owner (jscpd TOOLS4-FIND-20261215-02). */

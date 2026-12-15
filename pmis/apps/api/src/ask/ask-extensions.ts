@@ -34,24 +34,24 @@ export interface AskExtensions {
  * forms or maps; mobile, Connect and field: a restricted navigation entry
  * with a bottom panel.
  */
-export type AskSurface =
+type AskSurface =
   | "tables" | "forms" | "maps" | "connect" | "field"
   | "reports" | "settings" | "records" | "centres";
-export interface AskVisibility {
+interface AskVisibility {
   show: boolean;
   position: "header_start" | "header_end";
   size: "sm" | "md" | "lg";
   shortcut: "ctrl+shift+k" | "ctrl+." | "ctrl+/" | "alt+a" | "none";
   excluded_surfaces: AskSurface[];
 }
-export const ASK_VISIBILITY_DEFAULTS: AskVisibility = {
+const ASK_VISIBILITY_DEFAULTS: AskVisibility = {
   show: true, position: "header_end", size: "md",
   shortcut: "ctrl+shift+k", excluded_surfaces: [],
 };
 const ASK_SURFACES: AskSurface[] = [
   "tables", "forms", "maps", "connect", "field", "reports", "settings", "records", "centres",
 ];
-export function normalizeVisibility(raw: unknown): AskVisibility {
+function normalizeVisibility(raw: unknown): AskVisibility {
   const g = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const excluded = Array.isArray(g.excluded_surfaces)
     ? [...new Set(g.excluded_surfaces.filter((x): x is AskSurface => ASK_SURFACES.includes(x as AskSurface)))]
@@ -128,7 +128,7 @@ export function normalizeExtensions(raw: unknown): AskExtensions {
 }
 
 /** Built-in Arabic telecom glossary; admin custom_terms extend/override it while the extension is on. */
-export const TELECOM_GLOSSARY: GlossaryTerm[] = [
+const TELECOM_GLOSSARY: GlossaryTerm[] = [
   { term: "BTS", ar: "محطة قاعدة للإرسال والاستقبال", en: "base transceiver station" },
   { term: "RAN", ar: "شبكة النفاذ الراديوي", en: "radio access network" },
   { term: "VSWR", ar: "نسبة الموجة الواقفة للجهد", en: "voltage standing wave ratio" },

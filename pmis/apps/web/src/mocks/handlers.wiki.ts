@@ -20,7 +20,7 @@ type Row = {
   created_at: string; created_by: string | null; updated_at: string; updated_by: Ref | null;
   history: { version: number; title: string; body: DocBlock[]; body_text: string; changed_by: Ref | null; changed_at: string }[];
 };
-export const wikiCfg = { enabled: true, max_body: 20000, version: 1, updated_at: null as string | null, updated_by: null as Ref | null };
+const wikiCfg = { enabled: true, max_body: 20000, version: 1, updated_at: null as string | null, updated_by: null as Ref | null };
 const states = new WeakMap<Db, Row[]>();
 const S = (): Row[] => { const d = db(); let s = states.get(d); if (!s) { s = []; states.set(d, s); } return s; };
 let seq = 0;

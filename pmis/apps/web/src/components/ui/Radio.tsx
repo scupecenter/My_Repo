@@ -2,12 +2,12 @@ import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 
 /** Adapted Primer foundation: the one radio, and a group of them. Native radio semantics
  *  (one tab stop, arrow keys move within the group); the group is a fieldset with a legend. */
-export interface RadioProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'children'> {
+interface RadioProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'children'> {
   label?: ReactNode;
   description?: ReactNode;
 }
 
-export function Radio({ label, description, className = '', id, ...rest }: RadioProps) {
+function Radio({ label, description, className = '', id, ...rest }: RadioProps) {
   const auto = useId();
   const descId = description ? `${id ?? auto}-d` : undefined;
   return (
@@ -23,7 +23,7 @@ export function Radio({ label, description, className = '', id, ...rest }: Radio
   );
 }
 
-export interface RadioOption { value: string; label: ReactNode; description?: ReactNode; disabled?: boolean }
+interface RadioOption { value: string; label: ReactNode; description?: ReactNode; disabled?: boolean }
 export interface RadioGroupProps {
   legend: ReactNode;
   name: string;

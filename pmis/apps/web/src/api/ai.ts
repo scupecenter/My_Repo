@@ -25,7 +25,7 @@ export const useAiCalls = (enabled: boolean) => useQuery({
 });
 
 /** The citations spec: one record an answer used. */
-export interface AiSource { entity: string; id: string; display: string; href?: string }
+interface AiSource { entity: string; id: string; display: string; href?: string }
 /** A feature answer: the call id (the audit row), the draft text and its sources. */
 export interface AiAnswer { id: string; text: string; sources: AiSource[] }
 
@@ -126,22 +126,6 @@ export const useAiRecord = (kind: AiRecordKind | null, id: string | null) => use
 });
 
 /** Contract 0.15.9587: the multi-record path over the AI record reader - list one kind page by page, open several records at once, count one kind; every call is capped by the record cap kept in Settings (ai.reader.max_records). */
-/** AI platform (AI-02/SYS-04/05): the citation and visible query plan every deterministic number carries. */
-export interface AiNumberCitation { value: number; unit: string; metric: string; metric_version: string; definition: string; source: string; filters: Record<string, unknown>; as_of: string; record_count: number; formula: string; query_id: string; drilldown: string }
-export interface AiQueryPlan { intent: string; metric: string; metric_version: string; entities: string[]; joins: string[]; grain: string; filters: Record<string, unknown>; aggregations: string[]; order: string; limit: number; estimated_rows: number; estimated_cost: number; requires_confirmation: boolean; explanation: string }
-export interface AiRecordListItem { id: string; display: string }
-export interface AiRecordList { kind: AiRecordKind; items: AiRecordListItem[]; total: number; next_cursor: number | null; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
-export interface AiRecordOpenResult { records: AiRecordView[]; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
-export interface AiRecordAggregate { kind: AiRecordKind; total: number; max_records: number; citation: AiNumberCitation; query_plan: AiQueryPlan }
-export const useAiRecordList = () => useMutation<AiRecordList, ApiError, { kind: AiRecordKind; q?: string; cursor?: number; limit?: number }>({
-  mutationFn: (body) => api.post('/ai/records/list', { body }),
-});
-export const useAiRecordOpen = () => useMutation<AiRecordOpenResult, ApiError, { items: { kind: AiRecordKind; id: string }[] }>({
-  mutationFn: (body) => api.post('/ai/records/open', { body }),
-});
-export const useAiRecordAggregate = () => useMutation<AiRecordAggregate, ApiError, { kind: AiRecordKind; q?: string }>({
-  mutationFn: (body) => api.post('/ai/records/aggregate', { body }),
-});
 /** GET /ai/ask/availability: the independent Ask module is present in this installation. While it is
  * absent the one Ask entry is not shown at all, so a shown entry never fails with the delegation
  * 503. Questions themselves go through the one Ask panel and POST /ask (context/history/threads);

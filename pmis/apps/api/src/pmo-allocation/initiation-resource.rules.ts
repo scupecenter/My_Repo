@@ -37,7 +37,7 @@ export interface InitiationResourceSettings {
   ai_draft_enabled: boolean;
   notify_on_blocked: boolean;
 }
-export const INITIATION_RESOURCE_SETTINGS_DEFAULTS: InitiationResourceSettings = {
+const INITIATION_RESOURCE_SETTINGS_DEFAULTS: InitiationResourceSettings = {
   enabled: true,
   plan_required: true,
   require_critical_role_holder: true,
@@ -68,7 +68,7 @@ export function effectiveInitiationResourceSettings(stored: unknown): Initiation
   return out;
 }
 
-export interface InitiationRole {
+interface InitiationRole {
   ref: string;
   title: string;
   critical: boolean;
@@ -206,7 +206,7 @@ export function assessInitiationResourcePlan(
 }
 
 /* --- Governed AI draft: plan or team/competence record --------------- */
-export type InitiationResourceDraftStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
+type InitiationResourceDraftStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
 export interface InitiationResourceAiDraft {
   status: InitiationResourceDraftStatus;
   official: false; // a draft is never the official record or a commitment

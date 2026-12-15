@@ -77,7 +77,6 @@ export const subscriptionSchema = z.object({
   definition_version: z.number().int().min(1).max(100000).optional(),
   version_mode: z.enum(['follow', 'pin']).optional(),
 }).strict();
-export type SubscriptionInput = z.infer<typeof subscriptionSchema>;
 
 export interface CalendarItem {
   id: string; name: string; kind: string;

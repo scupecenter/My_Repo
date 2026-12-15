@@ -6,11 +6,7 @@
  * an explicit permission + tenant scope before acting.
  */
 export interface Scope { tenantId: string; projectId?: string; userId: string; permissions: string[] }
-export const DESIGN48_PERMISSIONS = [
-  'ai.foundation.read', 'ai.quarantine.review', 'ai.training.use',
-  'ai.translate.use', 'ai.tone.manage', 'ai.tools.read', 'ai.backup.manage',
-] as const;
-export function requireScope(scope: Scope, permission: string, tenantId: string): void {
+function requireScope(scope: Scope, permission: string, tenantId: string): void {
   if (!scope.tenantId || scope.tenantId !== tenantId) throw new Error('tenant scope mismatch');
   if (!scope.permissions.includes(permission)) throw new Error(`missing permission ${permission}`);
 }
@@ -111,7 +107,7 @@ export function trainingDataAllowed(mode: 'sandbox' | 'production', settings = F
 }
 
 // AI-13.04 translation preserving numbers, names and glossary terms.
-export function protectedTokens(text: string): string[] {
+function protectedTokens(text: string): string[] {
   return text.match(/\b\d[\d.,:%/-]*\b|[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+|[A-Z]{2,}[A-Za-z0-9_]*/g) ?? [];
 }
 export function translationPreserves(source: string, translated: string, glossary: Record<string, string> = {}): { ok: boolean; missing: string[] } {

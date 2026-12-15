@@ -12,7 +12,7 @@ import { z } from "zod";
  * unbounded, and the rollup takes any number of project ids.
  */
 
-export const reasonSchema = z.string().trim().min(3).max(500);
+const reasonSchema = z.string().trim().min(3).max(500);
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const uuidSchema = z.string().uuid();
 const currencySchema = z.string().regex(/^[A-Z]{3}$/);
@@ -379,7 +379,7 @@ export const pmoBaselineStatusSchema = z
 
 /** PLC tolerance settings (PLC-069/070/071, carrier #3914): stored caps only,
  *  off by default; the assess door never accepts caps from the caller. */
-export const plcToleranceCapSchema = z
+const plcToleranceCapSchema = z
   .object({
     level: z.enum(["system", "organisation", "portfolio", "project_type", "project", "stage", "wbs_package"]),
     dimension: z.enum(["time", "cost", "scope", "quality", "benefit", "risk"]),
@@ -394,7 +394,7 @@ export const plcToleranceCapSchema = z
     message: "a tolerance cap defines an absolute cap, a relative cap, or both",
   });
 
-export const plcToleranceSettingsSchema = z
+const plcToleranceSettingsSchema = z
   .object({
     enabled: z.boolean(),
     escalate_to: z.string().trim().min(1).max(200),
@@ -454,7 +454,7 @@ export const plcToleranceAssessSchema = z
 /** PLC governance settings (PLC-063..068, carrier #3914): stored matrix and
  *  decision policy only, off by default; the assess door never accepts a
  *  matrix or a policy from the caller. */
-export const plcResponsibilityRowSchema = z
+const plcResponsibilityRowSchema = z
   .object({
     scope_type: z.enum(["project", "stage", "gate", "wbs_package", "record_type"]),
     scope_ref: z.string().trim().min(1).max(200),
@@ -468,7 +468,7 @@ export const plcResponsibilityRowSchema = z
   })
   .strict();
 
-export const plcGovernanceSettingsSchema = z
+const plcGovernanceSettingsSchema = z
   .object({
     enabled: z.boolean(),
     matrix: z.array(plcResponsibilityRowSchema).max(200),
@@ -716,7 +716,7 @@ export const plcDeviationSettleSchema = z
 /** Budget and reserve (initiation finance, carrier #3914): one budget
  *  model over the existing tolerance caps and the one governance quorum. */
 const plcMoney = z.number().min(0).max(1_000_000_000_000);
-export const plcBudgetSchema = z
+const plcBudgetSchema = z
   .object({
     project_ref: plcId,
     currency: z.string().regex(/^[A-Z]{3}$/),

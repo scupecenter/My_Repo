@@ -32,11 +32,10 @@ import type { Display, CardSize } from '@/lib/tablePrefs';
  * (GET /registers/{key}/records with the same filters, so every layout shows the same records, with the caller's rights and field rules).
  */
 export type RegisterLayout = 'list' | 'wide' | 'board' | 'gallery' | 'feed' | 'map' | 'calendar' | 'timeline' | 'chart' | 'pivot' | 'matrix';
-export const REGISTER_LAYOUTS: readonly RegisterLayout[] = ['list', 'wide', 'board', 'gallery', 'feed', 'map', 'calendar', 'timeline', 'chart', 'pivot', 'matrix'];
 
 /** The board's grouping on the approval state of the records (entry, in review, in approval, approved, voided), which every register has. */
 export const BY_STATE = 'state';
-export const RECORD_STATES = ['entry', 'in_review', 'in_approval', 'approved', 'voided'] as const;
+const RECORD_STATES = ['entry', 'in_review', 'in_approval', 'approved', 'voided'] as const;
 /** At most this many records are loaded for the board and the map (the list pages on); above it the screen says so. */
 export const ALL_CAP = 2000;
 /** Cards drawn per board cell before "N more". */

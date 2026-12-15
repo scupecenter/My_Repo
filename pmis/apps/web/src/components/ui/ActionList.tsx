@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
  *  heading and dividers separate sections. Menus, navigation and pickers compose this instead
  *  of inventing row markup. Choosing a row only calls the caller's handler or follows its href;
  *  permissions and data stay with the caller. Logical sides mirror the row in Arabic RTL. */
-export interface ActionListItem {
+interface ActionListItem {
   id: string;
   label: ReactNode;
   description?: ReactNode;
@@ -18,7 +18,7 @@ export interface ActionListItem {
   /** Marks the current row (navigation / selected value). */
   current?: boolean;
 }
-export interface ActionListGroup { id: string; heading?: ReactNode; items: ActionListItem[] }
+interface ActionListGroup { id: string; heading?: ReactNode; items: ActionListItem[] }
 export interface ActionListProps {
   label: string;
   items?: ActionListItem[];

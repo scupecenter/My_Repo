@@ -4,10 +4,10 @@ import { DbService } from '../db/db.service';
 import { CONNECT_OPS, runConnect } from './connect.dispatch';
 import { Design48SurfaceService } from './surface.service';
 
-export const CONNECT_ITEMS = ["AI-07.01", "AI-07.04", "AI-07.05", "AI-14.06", "MOB-13", "SURF-10"] as const;
-export const CONNECT_SETTINGS_KEY = 'ai48.connect';
-export const CONNECT_DEFAULTS: Record<string, unknown> = { requireAllConsent: true, quietHours: { from: '22:00', to: '07:00' }, lockScreenSensitive: false, voices: [{ id: 'ar-formal-1', name: 'Arabic formal', language: 'ar', approvedBy: 'system', synthetic: true }, { id: 'en-formal-1', name: 'English formal', language: 'en', approvedBy: 'system', synthetic: true }] };
-export const CONNECT_OUT_OF_SCOPE = ["inbound mail is untrusted data and never invokes tools", "no voice cloning of a real person", "no silent delete or archive from triage"] as const;
+const CONNECT_ITEMS = ["AI-07.01", "AI-07.04", "AI-07.05", "AI-14.06", "MOB-13", "SURF-10"] as const;
+const CONNECT_SETTINGS_KEY = 'ai48.connect';
+const CONNECT_DEFAULTS: Record<string, unknown> = { requireAllConsent: true, quietHours: { from: '22:00', to: '07:00' }, lockScreenSensitive: false, voices: [{ id: 'ar-formal-1', name: 'Arabic formal', language: 'ar', approvedBy: 'system', synthetic: true }, { id: 'en-formal-1', name: 'English formal', language: 'en', approvedBy: 'system', synthetic: true }] };
+const CONNECT_OUT_OF_SCOPE = ["inbound mail is untrusted data and never invokes tools", "no voice cloning of a real person", "no silent delete or archive from triage"] as const;
 
 /**
  * Persisted connect surface for AI-07.01, AI-07.04, AI-07.05, AI-14.06, MOB-13, SURF-10: stored hierarchical

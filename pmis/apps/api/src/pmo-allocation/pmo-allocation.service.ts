@@ -150,7 +150,7 @@ const workforcePlanBody = z.object({
 }).strict();
 const workforceDeleteBody = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
 
-export interface PmoWorkforceSettingsDto {
+interface PmoWorkforceSettingsDto {
   enabled: boolean;
   horizon_periods: number;
   target_utilisation_pct: number;
@@ -823,7 +823,6 @@ export class PmoAllocationService {
       holders: assessInitiationResourceRoleHolders((body.role_holders as never) ?? {}),
       verdict: body.role && body.action ? initiationResourceAuthority(body as never) : null };
   }
-
 
   private id(v: string): string {
     if (!uuidSchema.safeParse(v).success) throw problems.notFound();

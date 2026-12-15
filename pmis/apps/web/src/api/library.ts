@@ -14,7 +14,6 @@ export type LibraryForm = S['LibraryForm'];
 export type LibraryFormTemplate = S['LibraryFormTemplate'];
 export type LibraryGeneratedDocument = S['LibraryGeneratedDocument'];
 export type LibraryArchive = S['LibraryArchive'];
-export type LibraryArchiveCard = S['LibraryArchiveCard'];
 export type LibraryArchiveRow = S['LibraryArchiveRow'];
 export type LibraryDocStatus = S['LibraryDocStatus'];
 export type LibraryArchiveSetting = S['LibraryArchiveSetting'];
@@ -35,14 +34,6 @@ export function useGenerateDocument() {
   const qc = useQueryClient();
   return useMutation<LibraryGeneratedDocument, ApiError, { templateId: string; siteId?: string; recordId?: string; remarks?: string }>({
     mutationFn: ({ templateId, siteId, recordId, remarks }) => api.post(`/library/forms/${templateId}/generate`, { body: { ...(recordId ? { record_id: recordId } : { site_id: siteId }), ...(remarks ? { remarks } : {}) }, idempotencyKey: crypto.randomUUID() }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-archive'] }); void qc.invalidateQueries({ queryKey: ['library-rows'] }); },
-  });
-}
-
-export function useVoidDocument() {
-  const qc = useQueryClient();
-  return useMutation<LibraryGeneratedDocument, ApiError, { id: string; reason: string }>({
-    mutationFn: ({ id, reason }) => api.post(`/library/generated/${id}/void`, { body: { reason } }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['library-archive'] }); void qc.invalidateQueries({ queryKey: ['library-rows'] }); },
   });
 }

@@ -13,7 +13,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A date as YYYY-MM-DD.');
 const reason = z.string().trim().min(3).max(1000);
 const setBody = z.object({ starts_on: date, ends_on: date, reason }).strict();
 const liftBody = z.object({ reason, confirm_text: z.string().max(200) }).strict();
-export const FREEZE_CONFIRM = 'structural-freeze';
+const FREEZE_CONFIRM = 'structural-freeze';
 type Json = Record<string, unknown>;
 
 /**

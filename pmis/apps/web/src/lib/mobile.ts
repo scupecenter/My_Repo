@@ -3,7 +3,7 @@ import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Geolocation } from '@capacitor/geolocation';
 import { Preferences } from '@capacitor/preferences';
 import { PushNotifications } from '@capacitor/push-notifications';
-import { registerConnectMobileDevice, unregisterConnectMobileDevice } from '../api/connectMobile';
+import { registerConnectMobileDevice } from '../api/connectMobile';
 import { MOBILE_PERF, measureMobileRequest, mobileRequests } from './mobilePerf';
 
 /**
@@ -25,7 +25,7 @@ export const isNative = (): boolean => Capacitor.isNativePlatform();
 export const getPlatform = (): MobilePlatform =>
   Capacitor.getPlatform() as MobilePlatform;
 
-export type NotSupported = { supported: false; reason: string };
+type NotSupported = { supported: false; reason: string };
 const notSupported = (reason: string): NotSupported => ({ supported: false, reason });
 
 export type PhotoResult =
@@ -167,18 +167,6 @@ async function registerPushOnce(appVersion?: string): Promise<PushResult> {
   });
   await PushNotifications.register();
   return registered;
-}
-
-/** Unregister this device from the server registry and from APNs/FCM (sign-out). */
-export async function unregisterPush(): Promise<PushResult> {
-  if (!isNative()) return notSupported('web');
-  try {
-    await unregisterConnectMobileDevice(await deviceId());
-  } catch {
-    return notSupported('server-refused');
-  }
-  await PushNotifications.unregister();
-  return { supported: true };
 }
 
 /**

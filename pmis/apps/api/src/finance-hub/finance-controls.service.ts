@@ -5,12 +5,12 @@ import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 
-export interface MatchRow {
+interface MatchRow {
   order_id: string; po_wo_no: string | null; ordered_qty: number; received_qty: number | null; ordered_value: number; received_value: number | null; invoiced: number | null;
   flags: ('over_received' | 'invoiced_over_received' | 'invoiced_over_ordered')[];
 }
-export interface DuplicateGroup { supplier: string; invoice_no: string; count: number; invoice_ids: string[] }
-export interface CustodyRow { custodian_user_id: string; name: string | null; open_advances: number; overdue_advances: number; oldest_days: number | null; open_balance: number | null }
+interface DuplicateGroup { supplier: string; invoice_no: string; count: number; invoice_ids: string[] }
+interface CustodyRow { custodian_user_id: string; name: string | null; open_advances: number; overdue_advances: number; oldest_days: number | null; open_balance: number | null }
 export interface FinanceControls {
   tolerance_pct: number; grace_days: number; currency: string;
   match: { orders_checked: number; flagged: number; rows: MatchRow[]; truncated: boolean } | null;

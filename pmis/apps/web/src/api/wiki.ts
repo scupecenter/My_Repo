@@ -11,9 +11,9 @@ export type DocBlock =
   | { type: 'ul' | 'ol'; items: string[] }
   | { type: 'check'; items: string[]; done: boolean[] };
 
-export type VerificationState = 'verified' | 'due_soon' | 'overdue' | 'unverified';
+type VerificationState = 'verified' | 'due_soon' | 'overdue' | 'unverified';
 
-export interface WikiSiteRef { id: string; site_code: string; name: string }
+interface WikiSiteRef { id: string; site_code: string; name: string }
 export interface WikiHistoryRow {
   version: number; title: string;
   changed_by: { id: string; display_name: string; employee_id: string | null } | null;
@@ -63,22 +63,6 @@ export const useSaveWikiPage = () => {
   const qc = useQueryClient();
   return useMutation<WikiPage, ApiError, { id?: string; version?: number; body: WikiSaveInput }>({
     mutationFn: ({ id, version, body }) => (id ? api.put(`/wiki/${id}`, { version, body }) : api.post('/wiki', { body })),
-    onSettled: () => { void qc.invalidateQueries({ queryKey: ['wiki'] }); void qc.invalidateQueries({ queryKey: ['wiki-stale'] }); },
-  });
-};
-
-export const useCreateWikiPage = () => {
-  const qc = useQueryClient();
-  return useMutation<WikiPage, ApiError, WikiSaveInput>({
-    mutationFn: (body) => api.post('/wiki', { body }),
-    onSettled: () => { void qc.invalidateQueries({ queryKey: ['wiki'] }); void qc.invalidateQueries({ queryKey: ['wiki-stale'] }); },
-  });
-};
-
-export const useUpdateWikiPage = () => {
-  const qc = useQueryClient();
-  return useMutation<WikiPage, ApiError, WikiSaveInput & { id: string; version: number }>({
-    mutationFn: ({ id, version, ...body }) => api.put(`/wiki/${id}`, { version, body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['wiki'] }); void qc.invalidateQueries({ queryKey: ['wiki-stale'] }); },
   });
 };

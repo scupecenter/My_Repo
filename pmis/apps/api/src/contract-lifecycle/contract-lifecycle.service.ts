@@ -10,8 +10,8 @@ import { DbService } from '../db/db.service';
 import { isOverdue } from './construction-pack.rules';
 import { SITE_ESG_ASSET_LABELS, warrantyExpiring } from './site-esg-asset.rules';
 
-export const CONTRACT_STATES = ['draft', 'awarded', 'active', 'suspended', 'expired', 'renewal_pending', 'closed', 'terminated'] as const;
-export type ContractState = (typeof CONTRACT_STATES)[number];
+const CONTRACT_STATES = ['draft', 'awarded', 'active', 'suspended', 'expired', 'renewal_pending', 'closed', 'terminated'] as const;
+type ContractState = (typeof CONTRACT_STATES)[number];
 const constructionSettingsSchema = z.object({ settings: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000), version: z.number().int().nullable().optional() }).strict();
 const constructionSaveSchema = z.object({ record: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict();
 // Site ESG / asset lifecycle (10948) shares the construction pack's settings/record door shape.

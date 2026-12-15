@@ -15,13 +15,13 @@ import { LoadingSkeleton } from '@/components/States';
 import { linkKey, parseFormula, type VType } from '../lib/columnFormula';
 
 /** The types the admin picks, in the order of the picker. `child_list` and `multi_site` are kept for the existing columns only. */
-export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan'];
+const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan'];
 const FORMULA_OPS = ['sum', 'diff', 'product', 'ratio', 'days_between'] as const;
 const NUMERIC: RegisterColumnType[] = ['number', 'currency', 'percentage'];
 const DATES: RegisterColumnType[] = ['date', 'datetime'];
 
 /** A code from the English label: lower case, digits and underscores, starting with a letter (the contract's pattern). */
-export const codeFrom = (s: string) => {
+const codeFrom = (s: string) => {
   const c = s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
   return /^[a-z]/.test(c) ? c : c ? `c_${c}`.slice(0, 40) : '';
 };

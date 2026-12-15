@@ -4,10 +4,10 @@ import { DbService } from '../db/db.service';
 import { ASK29_OPS, runAsk29 } from './ask29.dispatch';
 import { Design48SurfaceService } from './surface.service';
 
-export const ASK29_ITEMS = ['PLATREV-08','AI-11.02','AI-13.01','AI-13.02','AI-13.03','AI-13.06','AI-13.07','AI-13.08','AI-13.09','AI-13.10','ASK-01','ASK-02','ASK-03','ASK-04','ASK-05','ASK-06','ASK-07','ASK-08','ASK-09','ASK-10','ASK-11','ASK-12','INT-01','INT-02','INT-03','INT-04','INT-06','INT-07','INT-08'] as const;
-export const ASK29_SETTINGS_KEY = 'ai48.ask29';
-export const ASK29_DEFAULTS: Record<string, unknown> = { enabled: true, contractVersion: '1.0', supportedVersions: ['1.0', '0.9'], retentionDays: 90, streaming: true, clarifyDefaultAllowed: true, feedbackEnabled: true, accessibility: { minContrast: 4.5, fontScale: 1 }, glossary: {}, officialTemplates: [] };
-export const ASK29_OUT_OF_SCOPE = ["Ask does not compute numbers or enforce permissions in the UI; the backend does","drafts and proposals never send, sign, pay or edit source data without their governed approval path","no direct model, database or domain-service call from the UI; the orchestrator only","feedback and traces never change business data"] as const;
+const ASK29_ITEMS = ['PLATREV-08','AI-11.02','AI-13.01','AI-13.02','AI-13.03','AI-13.06','AI-13.07','AI-13.08','AI-13.09','AI-13.10','ASK-01','ASK-02','ASK-03','ASK-04','ASK-05','ASK-06','ASK-07','ASK-08','ASK-09','ASK-10','ASK-11','ASK-12','INT-01','INT-02','INT-03','INT-04','INT-06','INT-07','INT-08'] as const;
+const ASK29_SETTINGS_KEY = 'ai48.ask29';
+const ASK29_DEFAULTS: Record<string, unknown> = { enabled: true, contractVersion: '1.0', supportedVersions: ['1.0', '0.9'], retentionDays: 90, streaming: true, clarifyDefaultAllowed: true, feedbackEnabled: true, accessibility: { minContrast: 4.5, fontScale: 1 }, glossary: {}, officialTemplates: [] };
+const ASK29_OUT_OF_SCOPE = ["Ask does not compute numbers or enforce permissions in the UI; the backend does","drafts and proposals never send, sign, pay or edit source data without their governed approval path","no direct model, database or domain-service call from the UI; the orchestrator only","feedback and traces never change business data"] as const;
 
 /**
  * Persisted ask29 surface for AI-07.01, AI-07.04, AI-07.05, AI-14.06, MOB-13, SURF-10: stored hierarchical

@@ -39,7 +39,7 @@ export function normalizeUrl(raw: string): string {
 
 export const urlHash = (normalized: string): string => createHash('sha256').update(normalized).digest('hex');
 
-export const hostOf = (url: string): string => {
+const hostOf = (url: string): string => {
   const m = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/]*)/.exec(url);
   return (m?.[1] ?? '').split(':')[0]!.toLowerCase();
 };
@@ -121,7 +121,7 @@ async function robotsAllow(fetchImpl: typeof fetch, origin: string, path: string
   }
 }
 
-export const MAX_PREVIEW_REDIRECTS = 5;
+const MAX_PREVIEW_REDIRECTS = 5;
 
 /** One metadata fetch: guard, DNS re-check, robots, GET, OG/title parse. Never throws; the outcome is the row.
  * Redirects are followed by hand (never `redirect: 'follow'`): every hop re-runs the full guard — scheme/host

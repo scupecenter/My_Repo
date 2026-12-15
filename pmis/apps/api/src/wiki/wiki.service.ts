@@ -11,7 +11,7 @@ import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
-export type VerificationState = 'verified' | 'due_soon' | 'overdue' | 'unverified';
+type VerificationState = 'verified' | 'due_soon' | 'overdue' | 'unverified';
 
 export interface WikiSiteRef { id: string; site_code: string; name: string }
 export interface WikiHistoryRow {

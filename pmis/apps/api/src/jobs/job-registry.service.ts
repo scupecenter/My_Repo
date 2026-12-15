@@ -12,7 +12,7 @@ import { DbService } from '../db/db.service';
 import { settingsRegistryRegisterSchema, settingsRegistryUpdateSchema } from './settings-registry.schema';
 
 /** The loops that watch security: switching one off needs the step-up (9131). */
-export const SECURITY_LOOPS = ['security_alerts', 'integrity_chain', 'malware_rescan', 'log_purge'];
+const SECURITY_LOOPS = ['security_alerts', 'integrity_chain', 'malware_rescan', 'log_purge'];
 
 type Json = Record<string, unknown>;
 const saveBody = z.object({

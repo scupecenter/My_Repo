@@ -7,7 +7,7 @@ import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 
 /** PATCH /settings/entity-kinds/{kind}: only the name, the Arabic name, the active flag and the order. The table, expressions and module are code. */
-export const entityKindPatch = z
+const entityKindPatch = z
   .object({
     reason: z.string().trim().min(3).max(1000),
     name_en: z.string().trim().min(2).max(100).optional(),

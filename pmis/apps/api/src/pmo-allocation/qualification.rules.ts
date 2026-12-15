@@ -8,8 +8,8 @@
  * by default, and the database doors enforce the same verdict.
  */
 export type QualificationLevel = "Awareness" | "Practitioner" | "Advanced" | "Trainer";
-export type QualificationMode = "off" | "warn" | "block";
-export interface CriticalSkillRequirement {
+type QualificationMode = "off" | "warn" | "block";
+interface CriticalSkillRequirement {
   skill_code: string;
   min_level: QualificationLevel | null;
   mandatory_certificate: boolean;
@@ -38,7 +38,7 @@ export interface QualificationSettings {
   qualification_waiver_max_days: number;
   qualification_notify_enabled: boolean;
 }
-export const QUALIFICATION_SETTINGS: QualificationSettings = {
+const QUALIFICATION_SETTINGS: QualificationSettings = {
   qualification_guard_enabled: false,
   qualification_warn_only: false,
   critical_skill_codes: [],
@@ -112,7 +112,6 @@ export interface QualificationExemption {
   status?: string | null;
   revoked_at?: string | null;
 }
-export type QualificationWaiver = QualificationExemption;
 export interface Eligibility {
   skill_code: string;
   critical: boolean;

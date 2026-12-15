@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 
-export interface MaterialFlowRow {
+interface MaterialFlowRow {
   item_id: string; item_code: string; name: string; name_ar: string | null; unit: string | null;
   boq: number | null; ordered: number | null; received: number; issued: number; returned: number; installed: number | null;
   on_hand_site: number; // issued - returned: what is on the sites

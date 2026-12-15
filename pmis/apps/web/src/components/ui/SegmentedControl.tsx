@@ -5,7 +5,7 @@ import { Badge } from './Badge';
  *  SegmentedControl). Controlled or uncontrolled; arrow keys follow the reading direction
  *  (RTL aware), Home/End jump to the ends, and only the selected segment is in the tab order.
  *  The caller owns what each segment shows; nothing is stored here. */
-export interface SegmentItem { id: string; label: ReactNode; badge?: ReactNode; disabled?: boolean }
+interface SegmentItem { id: string; label: ReactNode; badge?: ReactNode; disabled?: boolean }
 export interface SegmentedControlProps {
   label: string;
   items: SegmentItem[];

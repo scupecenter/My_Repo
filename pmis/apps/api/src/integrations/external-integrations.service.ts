@@ -13,7 +13,7 @@ import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
-export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 const reason = z.string().trim().min(3).max(1000);
@@ -103,7 +103,6 @@ const notifyBody = z.object({
   text: z.string().trim().max(2000).default(''),
   reason,
 }).strict();
-
 
 const PUBLIC_LIMIT = 120;
 

@@ -11,7 +11,7 @@
  * `/ai/ask` surface delegates back to this module's `AskService.answerQuestion`.
  */
 
-export interface AiAskSettingsLike {
+interface AiAskSettingsLike {
   // AI-side model tuning only. Citations, answer language and the Ask caps live once in
   // ask.features (3210/3240) and are read from there, never from ai.config.ask.
   max_records: number;
@@ -29,7 +29,7 @@ export interface AiRecordLike {
   fields: { code: string; value: string | number | boolean | null }[];
 }
 
-export type AiAskFeature = 'ask' | 'writing' | 'summarize';
+type AiAskFeature = 'ask' | 'writing' | 'summarize';
 
 export interface AiInterface {
   askSettings(): Promise<AiAskSettingsLike>;

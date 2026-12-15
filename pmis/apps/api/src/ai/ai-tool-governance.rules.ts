@@ -11,7 +11,6 @@ export const AI_TOOL_GOVERNANCE_DEFAULTS = {
   single_action_path: { enabled: false },
   backup_restore: { enabled: false },
 } as const;
-export type AiToolGovernanceSwitch = keyof typeof AI_TOOL_GOVERNANCE_DEFAULTS;
 
 export type ContentSource = 'user' | 'system' | 'document' | 'email' | 'tool_output' | 'web';
 export interface WrappedContent {
@@ -34,7 +33,7 @@ export function wrapContent(source: ContentSource, text: string): WrappedContent
 }
 
 /** SYS-03: one registered tool per capability, strict contract. */
-export type ToolEffect = 'read' | 'draft' | 'write' | 'external';
+type ToolEffect = 'read' | 'draft' | 'write' | 'external';
 export interface ToolContract {
   key: string; capability: string; effect: ToolEffect; reversible: boolean;
   input_fields: string[]; output_fields: string[];
@@ -62,7 +61,7 @@ export function registerTool(registry: readonly ToolContract[], c: ToolContract)
 /** INT-05 + AI-01.05: Ask button, automation, operations manager and voice all
  * pass the same gate; a call whose instruction origin is retrieved content is
  * refused on every channel identically. */
-export type ActionChannel = 'ask' | 'automation' | 'operations_manager' | 'voice' | 'ui_button';
+type ActionChannel = 'ask' | 'automation' | 'operations_manager' | 'voice' | 'ui_button';
 export interface ToolCallRequest {
   channel: ActionChannel; tool_key: string; origin: ContentSource;
   actor_permissions: string[]; required_permission: string;
@@ -86,7 +85,7 @@ export interface BackupManifest {
   encrypted: boolean; scheduled: boolean; created_at: string;
   includes: string[]; rebuildable_indexes: string[]; last_restore_test_at: string | null;
 }
-export const BACKUP_REQUIRED_INCLUDES = ['settings', 'audit', 'drafts', 'knowledge'] as const;
+const BACKUP_REQUIRED_INCLUDES = ['settings', 'audit', 'drafts', 'knowledge'] as const;
 export function validateBackup(m: BackupManifest, nowIso: string, restoreTestMaxDays = 90): string[] {
   const errs: string[] = [];
   if (!m.encrypted) errs.push('backup_not_encrypted');

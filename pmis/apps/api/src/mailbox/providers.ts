@@ -39,7 +39,7 @@ export interface ProviderMessage {
   has_attachments?: boolean;
 }
 
-export interface ProviderFetch {
+interface ProviderFetch {
   messages: ProviderMessage[];
   cursor: string | null;
 }
@@ -57,7 +57,7 @@ const MAX_RESPONSE_BYTES = 10_000_000;
 const MAIL_TIMEOUT_MS = 15_000;
 
 /** Exact hosts a System Admin allowlisted for legitimate on-prem mail servers (env MAIL_HOST_ALLOWLIST, comma-separated). */
-export function mailHostAllowlisted(host: string): boolean {
+function mailHostAllowlisted(host: string): boolean {
   return (process.env.MAIL_HOST_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(host.toLowerCase());
 }
 
@@ -66,14 +66,14 @@ export function isPrivateAddress(address: string): boolean {
   return isBlockedAddress(address);
 }
 
-export interface ResolvedMailHost { address: string; family: number }
+interface ResolvedMailHost { address: string; family: number }
 
 /**
  * SSRF guard: a mail.self user supplies ews_url/host/smtp_host. Resolve once, refuse loopback/private/link-local/
  * metadata/reserved targets unless the exact host is admin-allowlisted, and return the validated addresses so the
  * connection can be pinned to them (no DNS-rebinding window between check and connect).
  */
-export async function resolveMailHost(host: string): Promise<ResolvedMailHost[]> {
+async function resolveMailHost(host: string): Promise<ResolvedMailHost[]> {
   const { lookup } = await import('node:dns/promises');
   const addrs: ResolvedMailHost[] = isIP(host)
     ? [{ address: host, family: isIP(host) }]

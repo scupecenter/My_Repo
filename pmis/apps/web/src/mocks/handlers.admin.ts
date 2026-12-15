@@ -25,7 +25,7 @@ const now = () => new Date().toISOString();
 const prof = (u: MockUser) => (u.local ? { name_en: u.local.display_name, name_ar: u.local.display_name, email: u.local.email, phone: u.local.phone } : byId(u.employee_id));
 export const uref = (u: MockUser) => (u.local ? { id: u.local.id, display_name: u.local.display_name, ...(u.employee_id ? { employee_id: u.employee_id } : {}) } : ref(u.employee_id));
 /** Direct manager and department of a user (0.4.0). */
-export const orgOf = (u: MockUser) => {
+const orgOf = (u: MockUser) => {
   const id = uref(u).id, o = O(), mgr = o.managers[id] ? A().users.find((x) => uref(x).id === o.managers[id]) : undefined, d = o.departments.find((x) => x.id === o.deptOf[id]);
   return { manager: mgr ? uref(mgr) : null, department: d ? { id: d.id, code: d.code, name_en: d.name_en, name_ar: d.name_ar } : null };
 };

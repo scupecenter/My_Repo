@@ -11,9 +11,8 @@ import { createWorker } from 'tesseract.js';
  * and shared by the batch's files.
  */
 export const OCR_MAX_BYTES = 15 * 1024 * 1024;
-export const OCR_TIMEOUT_MS = 90_000;
 /** A scanned PDF is read for its first pages only, so one huge scan cannot hold the batch. */
-export const OCR_PDF_MAX_PAGES = 20;
+const OCR_PDF_MAX_PAGES = 20;
 
 export const OCR_LANGS = ['eng', 'ara'];
 
@@ -36,7 +35,7 @@ export function ocrWorkerOptions(): { langPath: string; cacheMethod: 'none'; gzi
 
 export type OcrWorker = { recognize: (bytes: Buffer) => Promise<string>; terminate: () => Promise<void> };
 
-export async function ocrWorkerCreate(): Promise<OcrWorker> {
+async function ocrWorkerCreate(): Promise<OcrWorker> {
   const worker = await createWorker(OCR_LANGS, undefined, ocrWorkerOptions());
   return {
     recognize: async (bytes: Buffer): Promise<string> => {

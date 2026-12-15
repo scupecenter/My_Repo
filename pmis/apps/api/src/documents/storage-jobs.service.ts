@@ -8,9 +8,6 @@ import { jobHour, onJobHoursChange, type JobHourKey } from '../common/job-hours'
 import { purgeExpiredExports, rescanPending } from './storage-maintenance';
 import { StorageService } from './storage.service';
 
-export const PURGE_HOUR = 3;
-export const RESCAN_HOUR = 4;
-
 /**
  * The nightly storage jobs (owner answer Q134): `storage_purge` deletes the stored objects of zip exports past expires_at (03:00 Africa/Tripoli),
  * `malware_rescan` scans the files stored while clamd was down (04:00). Each run is a job_runs row. Runs only when JOBS_ENABLED is on.

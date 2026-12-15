@@ -7,7 +7,7 @@
 import { Prisma } from '../generated/prisma/client';
 import { ragColour, type RagDirection, type RagTone } from './rag';
 
-export interface SiteHealthTimingRow {
+interface SiteHealthTimingRow {
   id: string; worst: number | null; at_l1: bigint; at_l2: bigint; late: bigint; open_total: bigint; due_late: bigint; slots_required: bigint; slots_filled: bigint;
 }
 interface SiteCtx { green: number; amber: number; direction: RagDirection }

@@ -11,14 +11,14 @@ import {
   templateSaveSchema,
 } from "./dashboard-user-widgets.schema";
 
-export interface UserLayout {
+interface UserLayout {
   order: string[];
   hidden: string[];
   half: string[];
   sections: Record<string, string>;
   version: number;
 }
-export interface UserTemplate {
+interface UserTemplate {
   id: string;
   name: string;
   layouts: Record<string, { order: string[]; hidden: string[] }>;

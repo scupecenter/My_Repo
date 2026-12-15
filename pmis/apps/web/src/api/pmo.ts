@@ -295,7 +295,7 @@ interface PmoExceptionSettings {
   updated_by?: { id: string; display_name: string; employee_id: string | null } | null;
 }
 
-export const PMO_EXCEPTION_DEFAULTS: PmoExceptionSettings = {
+const PMO_EXCEPTION_DEFAULTS: PmoExceptionSettings = {
   enabled: false,
   spi_threshold: 0.9,
   lag_pp_threshold: 10,
@@ -409,7 +409,7 @@ export interface PmoException {
 
 const dayMs = 86_400_000;
 const parseDay = (iso: string): number => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
-export const addDays = (iso: string, days: number): string =>
+const addDays = (iso: string, days: number): string =>
   new Date(parseDay(iso) + days * dayMs).toISOString().slice(0, 10);
 const diffDays = (fromIso: string, toIso: string): number =>
   Math.round((parseDay(toIso) - parseDay(fromIso)) / dayMs);

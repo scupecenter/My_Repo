@@ -14,12 +14,12 @@ import { customModuleKeys } from '../permissions/custom-modules';
 
 const reason = z.string().trim().min(3).max(1000);
 /** Role capabilities (migration 0055, Q165): who reads the whole Audit Log, and who reads it as a Team Lead (their modules and regions). */
-export const ROLE_CAPABILITIES = ['audit_full_reader', 'team_lead'] as const;
+const ROLE_CAPABILITIES = ['audit_full_reader', 'team_lead'] as const;
 const regionId = z.number().int().min(1).max(99);
 const regionScope = z.union([z.literal('all'), z.array(regionId).max(99)]);
 const moduleScope = z.union([z.literal('all'), z.array(z.string().min(1).max(60)).max(100)]);
 
-export const DASHBOARD_TABS = ['pmo', 'cw', 'te'] as const;
+const DASHBOARD_TABS = ['pmo', 'cw', 'te'] as const;
 
 const inputSchema = z.object({
   code: z.string().regex(/^[A-Z][A-Z0-9_]{1,40}$/),
@@ -56,7 +56,7 @@ const patchSchema = z.object({
   reason,
 }).strict();
 
-export interface RoleRefDto {
+interface RoleRefDto {
   id: string;
   code: string;
   name_en: string;

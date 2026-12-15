@@ -2,7 +2,7 @@
  * What a personal API token (migration 0890) may call. Deny by default: a token only reads (GET and HEAD) on the scopes it carries. The token runs as its owner,
  * so the database still decides what the owner may see; this list only narrows. Exports, downloads, files, people lists, messages and every write stay closed.
  */
-export const TOKEN_SCOPE_PREFIXES: Record<string, readonly string[]> = {
+const TOKEN_SCOPE_PREFIXES: Record<string, readonly string[]> = {
   'sites:read': ['/sites', '/site-master', '/site360'],
   'registers:read': ['/registers', '/custom-registers'],
   'dashboard:read': ['/dashboard', '/project-status'],
@@ -19,7 +19,7 @@ export const TOKEN_SCOPE_PREFIXES: Record<string, readonly string[]> = {
 const READ_DENY = /\/(download|downloads|export|exports|zip|files|documents\/[^/]+\/(download|content))(\/|$)/;
 
 /** The complete write allowlist of the Connect Mobile bearer scope (9732): briefcase sync and push registration only. */
-export const CONNECT_MOBILE_WRITE_PATHS: readonly string[] = [
+const CONNECT_MOBILE_WRITE_PATHS: readonly string[] = [
   '/connect-mobile/sync/actions',
   '/connect-mobile/push/register',
   '/connect-mobile/push/unregister',

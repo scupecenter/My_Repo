@@ -19,7 +19,7 @@ import { guardXlsx } from './xlsx-guard';
  * own database door, undo (optional) says how an applied import is reverted.
  */
 export interface ImportError { path: string; code: string; message: string }
-export interface TemplateColumn { code?: string; header: string }
+interface TemplateColumn { code?: string; header: string }
 
 export interface ImportProfile<Row, Out, Ctx = undefined> {
   /** The syslog source, for example `holidays-import`. */
@@ -62,7 +62,7 @@ export interface ImportRunDeps { db: Pick<DbService, 'tx'>; syslog: Pick<SyslogS
 export interface ImportRunInput<Ctx> { file: UploadedFile | undefined; userId: string; requestId: string | undefined; ctx: Ctx }
 export interface ImportRunResult<Out> { out: Out; templateId: string; version: number; fileName: string; counts: { rows: number; create: number; update: number; unchanged: number } }
 
-export const cellText = (cell: ExcelJS.Cell, dates: boolean): string => {
+const cellText = (cell: ExcelJS.Cell, dates: boolean): string => {
   if (dates) {
     const v = cell.value;
     if (v instanceof Date) return v.toISOString().slice(0, 10);
@@ -182,8 +182,8 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
  * while the profile keeps its own database door, rights, audit rows and entity rules. Nothing here widens a right:
  * a profile's apply still runs through the door that enforced the caller's rights before.
  */
-export type ImportSourceKind = 'template' | 'file' | 'staging' | 'inbox' | 'paste';
-export type ImportRowAction = 'create' | 'update' | 'skip' | 'unchanged' | 'error';
+type ImportSourceKind = 'template' | 'file' | 'staging' | 'inbox' | 'paste';
+type ImportRowAction = 'create' | 'update' | 'skip' | 'unchanged' | 'error';
 
 export interface ImportProfileDescriptor {
   /** Stable registry key, for example `holidays`. */

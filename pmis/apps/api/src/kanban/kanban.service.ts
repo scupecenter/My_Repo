@@ -33,11 +33,11 @@ import { TaskSummaryDto, TaskViewService, taskSelect } from '../documents/task-v
  * GET /tasks/{id}); the board itself only reads.
  */
 
-export const SITE_SWIMLANES = ['none', 'region', 'contractor'] as const;
-export type SiteSwimlane = (typeof SITE_SWIMLANES)[number];
-export const CLOSED_COLUMN = 'closed';
-export const TASK_COLUMNS = ['entry', 'review', 'rejected', 'approved'] as const;
-export type TaskColumn = (typeof TASK_COLUMNS)[number];
+const SITE_SWIMLANES = ['none', 'region', 'contractor'] as const;
+type SiteSwimlane = (typeof SITE_SWIMLANES)[number];
+const CLOSED_COLUMN = 'closed';
+const TASK_COLUMNS = ['entry', 'review', 'rejected', 'approved'] as const;
+type TaskColumn = (typeof TASK_COLUMNS)[number];
 
 const wipSchema = z.object({
   reason: z.string().trim().min(3).max(1000),

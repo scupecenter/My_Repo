@@ -12,7 +12,7 @@ const opt = (values: string[]) => values.map((value) => ({ value, label_en: valu
 const F = (code: string, label_en: string, label_ar: string, type: FT, section: string, o: { required?: boolean; in_list?: boolean; read_only?: boolean; options?: string[]; prefill_from_last?: boolean } = {}): RegisterField => ({
   code, label_en, label_ar, type, section, required: !!o.required, read_only: !!o.read_only, in_list: !!o.in_list, is_custom: false, ...(o.options ? { options: opt(o.options) } : {}), ...(o.prefill_from_last ? { prefill_from_last: true } : {}),
 });
-export const PERMIT_TYPES = ['City Council Permit', 'Civil Aviation Authority Permit', 'Security Clearance', 'Other Permit', 'Access - Survey', 'Access - CW', 'Access - TE', 'Access - Dismantle', 'Access - QC / Maintenance', 'PTW - CW', 'PTW - TE', 'PTW - Dismantle'];
+const PERMIT_TYPES = ['City Council Permit', 'Civil Aviation Authority Permit', 'Security Clearance', 'Other Permit', 'Access - Survey', 'Access - CW', 'Access - TE', 'Access - Dismantle', 'Access - QC / Maintenance', 'PTW - CW', 'PTW - TE', 'PTW - Dismantle'];
 
 const procurement: RegisterDefinition = {
   register_key: 'procurement', name_en: 'Procurement (PR / PO / WO)', name_ar: 'المشتريات (PR / PO / WO)', module_key: 'procurement', site_scoped: true, multiple_per_site: true, record_types: ['pr', 'po', 'wo'], approval_levels: 2,
@@ -179,7 +179,7 @@ export const contractors: RegisterDefinition = {
     F('contractor', 'Contractor (of the team)', 'مقاول الفريق', 'text', 'Teams', { in_list: true }), F('specialization', 'Specialization', 'التخصص', 'text', 'Teams', { in_list: true }),
   ],
 };
-export const financialAdvances: RegisterDefinition = {
+const financialAdvances: RegisterDefinition = {
   register_key: 'financial_advances' as RegisterDefinition['register_key'], name_en: 'Financial Advances', name_ar: 'العهد المالية', module_key: 'financial_advances', site_scoped: true, multiple_per_site: true, record_types: ['advance', 'expense', 'settlement'], approval_levels: 2,
   fields: [
     F('advance_scope', 'Scope', 'نوع العهدة', 'list', 'Advance', { in_list: true, options: ['individual', 'group'] }),
@@ -193,7 +193,7 @@ export const financialAdvances: RegisterDefinition = {
   ],
 };
 // Owner approval 2026-11-26 (C3, migration 0184): Lessons Learned, one register for the lessons of the project.
-export const lessonsLearned: RegisterDefinition = {
+const lessonsLearned: RegisterDefinition = {
   register_key: 'lessons_learned', name_en: 'Lessons Learned', name_ar: 'الدروس المستفادة', module_key: 'lessons_learned', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('lesson_date', 'Lesson Date', 'تاريخ الدرس', 'date', 'Lesson', { required: true, in_list: true }),
@@ -209,7 +209,7 @@ export const lessonsLearned: RegisterDefinition = {
   ],
 };
 // C4 (migration 0597): Tools & Equipment, with the custodian and the next calibration or inspection due date.
-export const toolsEquipment: RegisterDefinition = {
+const toolsEquipment: RegisterDefinition = {
   register_key: 'tools_equipment', name_en: 'Tools & Equipment', name_ar: 'الأدوات والمعدات', module_key: 'tools_equipment', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('equipment_no', 'Equipment No.', 'رقم المعدة', 'text', 'Equipment', { required: true, in_list: true }),
@@ -236,7 +236,7 @@ export const toolsEquipment: RegisterDefinition = {
   ],
 };
 // N-094 (migration 3830): SMS gateway connectors.
-export const smsConnectors: RegisterDefinition = {
+const smsConnectors: RegisterDefinition = {
   register_key: 'sms_connectors', name_en: 'SMS Connectors', name_ar: 'موصلات الرسائل النصية', module_key: 'sms_connectors', site_scoped: false, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('provider', 'Provider', 'المزود', 'list', 'Gateway', { required: true, in_list: true, options: ['twilio', 'infobip', 'generic_http'] }),
@@ -249,7 +249,7 @@ export const smsConnectors: RegisterDefinition = {
   ],
 };
 // N-094 (migration 3830): Google/Outlook calendar connectors.
-export const calendarConnectors: RegisterDefinition = {
+const calendarConnectors: RegisterDefinition = {
   register_key: 'calendar_connectors', name_en: 'Calendar Connectors', name_ar: 'موصلات التقويم', module_key: 'calendar_connectors', site_scoped: false, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('provider', 'Provider', 'المزود', 'list', 'Calendar', { required: true, in_list: true, options: ['google', 'outlook'] }),
@@ -263,7 +263,7 @@ export const calendarConnectors: RegisterDefinition = {
   ],
 };
 // G-1 (migration 1130): Contract Quantities (BOQ).
-export const contractBoq: RegisterDefinition = {
+const contractBoq: RegisterDefinition = {
   register_key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', name_ar: 'كميات العقد (BOQ)', module_key: 'contract_boq', site_scoped: false, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('boq_no', 'BOQ Line No.', 'رقم بند الكميات', 'text', 'Line', { required: true, in_list: true }),
@@ -282,7 +282,7 @@ export const contractBoq: RegisterDefinition = {
 };
 
 // FT2-06 (migration 8260): Bids & Tenders.
-export const tenders: RegisterDefinition = {
+const tenders: RegisterDefinition = {
   register_key: 'tenders', name_en: 'Bids & Tenders', name_ar: 'العطاءات والمناقصات', module_key: 'tenders', site_scoped: false, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('tender_no', 'Tender No.', 'رقم العطاء', 'text', 'Tender', { required: true, in_list: true }),
@@ -306,7 +306,7 @@ export const tenders: RegisterDefinition = {
 };
 
 // GR-4 (migration 1137): Warranty / DLP Tracker.
-export const warrantyDlp: RegisterDefinition = {
+const warrantyDlp: RegisterDefinition = {
   register_key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', name_ar: 'متابعة الضمان وفترة العيوب', module_key: 'warranty_dlp', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('warranty_kind', 'Kind', 'النوع', 'list', 'Period', { required: true, in_list: true, options: ['SiteDlp', 'Equipment'] }),
@@ -327,7 +327,7 @@ export const warrantyDlp: RegisterDefinition = {
 };
 
 // G-2 (migration 1131): Acceptance Tests & Commissioning.
-export const acceptanceTests: RegisterDefinition = {
+const acceptanceTests: RegisterDefinition = {
   register_key: 'acceptance_tests', name_en: 'Acceptance Tests & Commissioning', name_ar: 'اختبارات القبول والتشغيل', module_key: 'acceptance_tests', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('test_no', 'Test No.', 'رقم الاختبار', 'text', 'Test', { required: true, in_list: true }),
@@ -348,7 +348,7 @@ export const acceptanceTests: RegisterDefinition = {
   ],
 };
 // GR-1 (migration 1770): Site Daily Report.
-export const siteDailyReports: RegisterDefinition = {
+const siteDailyReports: RegisterDefinition = {
   register_key: 'site_daily_reports', name_en: 'Site Daily Report', name_ar: 'التقرير اليومي للموقع', module_key: 'site_daily_reports', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('report_date', 'Report Date', 'تاريخ التقرير', 'date', 'Report', { required: true, in_list: true }),
@@ -367,7 +367,7 @@ export const siteDailyReports: RegisterDefinition = {
   ],
 };
 // Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
-export const incidents: RegisterDefinition = {
+const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('incident_date', 'Incident Date', 'تاريخ الحادث', 'date', 'Incident', { required: true, in_list: true }),
@@ -384,7 +384,7 @@ export const incidents: RegisterDefinition = {
   ],
 };
 // Migration 0326 (Q71): Deliverables, the manual log behind the Project Status items; linked to a task and a gate of the site.
-export const deliverables: RegisterDefinition = {
+const deliverables: RegisterDefinition = {
   register_key: 'deliverables', name_en: 'Deliverables', name_ar: 'المخرجات', module_key: 'deliverables', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('deliverable_no', 'Deliverable No.', 'رقم المخرج', 'text', 'Deliverable', { required: true, in_list: true }),
@@ -401,7 +401,7 @@ export const deliverables: RegisterDefinition = {
   ],
 };
 // Owner approval 2026-11-27 (migration 0185): Invoices, the supplier and contractor invoices from receipt to payment.
-export const invoices: RegisterDefinition = {
+const invoices: RegisterDefinition = {
   register_key: 'invoices', name_en: 'Invoices', name_ar: 'الفواتير', module_key: 'invoices', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('invoice_no', 'Invoice No.', 'رقم الفاتورة', 'text', 'Invoice', { required: true, in_list: true }),

@@ -16,7 +16,7 @@ export interface Layout { headings: NavHead[] }
 /** The default headings, in order (the groups of navItems.ts). */
 /** The names the Site Register heading had before it was called Site Master (stored in layouts saved at the time). */
 const LEGACY_SITE_NAME = /^\s*(site\s?360|سايت\s?360|الموقع\s?360|ماستر المواقع)\s*$/i;
-export const DEFAULT_GROUPS = ['home', 'work', 'site_register', 'registers', 'data', 'library', 'admin', 'logs'] as const;
+const DEFAULT_GROUPS = ['home', 'work', 'site_register', 'registers', 'data', 'library', 'admin', 'logs'] as const;
 /** Groups that are only a label over their screens (no /menu/:id page of their own): Site Master, Registers & Logs, Logs & monitoring. */
 export const NO_PAGE_GROUPS: readonly string[] = ['site_register', 'registers', 'logs'];
 export const OTHER_ID = 'other';
@@ -136,10 +136,10 @@ function moveDismantle(out: NavHead[]) {
   if (!inTarget) target.children.push('dismantle');
 }
 
-export const otherHeading = (): NavHead => ({ id: OTHER_ID, name_en: en.navEdit.other, name_ar: ar.navEdit.other, icon: null, children: [] });
+const otherHeading = (): NavHead => ({ id: OTHER_ID, name_en: en.navEdit.other, name_ar: ar.navEdit.other, icon: null, children: [] });
 
 /** A main or a sub-heading by id. */
-export function findHeading(l: Layout, id: string): NavHead | NavSub | undefined {
+function findHeading(l: Layout, id: string): NavHead | NavSub | undefined {
   for (const h of l.headings) {
     if (h.id === id) return h;
     for (const c of h.children) if (isSub(c) && c.id === id) return c;
@@ -148,7 +148,7 @@ export function findHeading(l: Layout, id: string): NavHead | NavSub | undefined
 }
 
 /** All heading ids (main and sub). */
-export const headingIds = (l: Layout) => l.headings.flatMap((h) => [h.id, ...h.children.filter(isSub).map((s) => s.id)]);
+const headingIds = (l: Layout) => l.headings.flatMap((h) => [h.id, ...h.children.filter(isSub).map((s) => s.id)]);
 export const headingCount = (l: Layout) => headingIds(l).length;
 /** Every screen key of a heading, sub-headings included. */
 export const keysOf = (h: NavHead | NavSub): string[] => h.children.flatMap((c) => (isSub(c) ? c.children : [c]));
@@ -171,7 +171,7 @@ type Loc =
 const clone = (l: Layout): Layout => JSON.parse(JSON.stringify(l)) as Layout;
 const refOf = (c: string | NavSub): Ref => (isSub(c) ? headRef(c.id) : itemRef(c));
 
-export function locate(l: Layout, ref: Ref): Loc | null {
+function locate(l: Layout, ref: Ref): Loc | null {
   for (let m = 0; m < l.headings.length; m++) {
     const h = l.headings[m]!;
     if (headRef(h.id) === ref) return { kind: 'main', main: m };
@@ -285,7 +285,7 @@ export function dropOn(src: Layout, active: Ref, over: Ref): Layout | null {
 }
 
 /** A new heading id that is not used yet. */
-export function newHeadingId(l: Layout): string {
+function newHeadingId(l: Layout): string {
   const used = new Set(headingIds(l));
   let n = l.headings.length + 1;
   while (used.has(`h${n}`)) n++;

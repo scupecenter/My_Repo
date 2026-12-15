@@ -23,7 +23,7 @@ const RECENT_MAX = 5;
 const loadList = (key: string): string[] => { const v = loadPref<unknown>(key, []); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; };
 
 /** What the Site Register URL selects: a stream (`?stream=`), a work view (`?view=`) or everything. */
-export function siteSelection(pathname: string, search: string): { stream: string; view: string; section: string } {
+function siteSelection(pathname: string, search: string): { stream: string; view: string; section: string } {
   if (!pathname.startsWith('/sites')) return { stream: '', view: '', section: '' };
   const p = new URLSearchParams(search);
   return { stream: p.get('stream') ?? '', view: p.get('view') ?? '', section: p.get('section') ?? '' };

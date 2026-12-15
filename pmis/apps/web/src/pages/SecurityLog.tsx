@@ -18,7 +18,7 @@ import { useVirtualRows } from '@/components/useVirtual';
 
 import { ExportMenu } from '@/components/RecordTools';
 
-export const EVENTS: SecurityEvent[] = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mismatch', 'sign_in_failed', 'signed_out', 'session_expired', 'session_revoked_by_admin', 'mfa_exemption_granted', 'mfa_exemption_revoked', 'step_up_passed', 'step_up_failed', 'break_glass_used'];
+const EVENTS: SecurityEvent[] = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mismatch', 'sign_in_failed', 'signed_out', 'session_expired', 'session_revoked_by_admin', 'mfa_exemption_granted', 'mfa_exemption_revoked', 'step_up_passed', 'step_up_failed', 'break_glass_used'];
 /** The server may send a parsed `device`; otherwise the raw user agent is shown as the tooltip text. */
 const deviceOf = (e: SecurityLogEntryX): DeviceInfo | null => e.device ?? (e.user_agent ? { browser: e.user_agent, os: '', type: /mobile|android|iphone/i.test(e.user_agent) ? 'mobile' : 'desktop' } : null);
 type SecurityLogEntryX = import('@/api/types').SecurityLogEntry & { device?: DeviceInfo | null };

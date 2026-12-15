@@ -24,12 +24,12 @@ import { DepartmentRef, UserRef, UsersRepo } from './users.repo';
  * list in 0058 (D156): it is a sign-in identifier and changes through a request an admin approves (POST /me/phone-change). 0130: `ui_brand`, the personal
  * UI design (null = the organization default), refused while the admin does not allow a personal choice.
  */
-export const SELF_EDITABLE = ['display_name', 'locale', 'theme', 'ui_brand', 'ui_prefs'] as const;
+const SELF_EDITABLE = ['display_name', 'locale', 'theme', 'ui_brand', 'ui_prefs'] as const;
 /**
  * Admin-owned fields a client might try to send: refused with 403 field_read_only (email has its own approval flow). Any other unknown
  * key is a plain 422.
  */
-export const ADMIN_OWNED = [
+const ADMIN_OWNED = [
   'email', 'employee_id', 'status', 'team', 'teams', 'region', 'region_id', 'region_ids', 'regions', 'role', 'roles', 'role_ids', 'assignments',
   'department', 'department_id', 'manager', 'manager_id', 'position', 'title', 'groups', 'is_system_admin', 'local_sign_in', 'two_factor',
 ] as const;
@@ -65,12 +65,12 @@ const disableSchema = z.object({ password: z.string().min(1).max(128), ...codeFi
   .refine((b) => (b.code === undefined) !== (b.recovery_code === undefined), { message: 'Send code or recovery_code, not both.', path: ['code'] });
 const confirmSchema = z.object({ code: z.string().trim().min(1).max(16) }).strict();
 
-export const EMAIL_CHANGE_LIMIT = 5;
-export const PHONE_CHANGE_LIMIT = 5;
+const EMAIL_CHANGE_LIMIT = 5;
+const PHONE_CHANGE_LIMIT = 5;
 /** Codes sent again for one user (per rate window). */
-export const EMAIL_VERIFY_RESEND_LIMIT = 3;
-export const EMAIL_VERIFY_LIMIT = 10;
-export const SELF_TWO_FACTOR_LIMIT = 10;
+const EMAIL_VERIFY_RESEND_LIMIT = 3;
+const EMAIL_VERIFY_LIMIT = 10;
+const SELF_TWO_FACTOR_LIMIT = 10;
 
 export interface EmailChangeDto {
   id: string;

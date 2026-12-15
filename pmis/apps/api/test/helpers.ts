@@ -11,10 +11,9 @@ import { BOOTSTRAP_ADMIN, TEST_CONTEXT_KEY } from './global-setup';
 import { beginContext, parseContextKey, type ContextInput } from '../src/common/session-context';
 import { parseMasterKeys } from '../src/config/file-crypto';
 
-
 export const API = '/api/v1';
 /** Local-disk document storage of the test run (one directory per process; the object keys are random). */
-export const TEST_STORAGE_DIR = join(tmpdir(), `sham-test-storage-${process.pid}`);
+const TEST_STORAGE_DIR = join(tmpdir(), `sham-test-storage-${process.pid}`);
 /** 32 bytes, test only. */
 export const TEST_TOTP_ENC_KEY = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 /** 32 bytes, test only (the envelope master key of stored files). */
@@ -330,7 +329,7 @@ export interface MakeUserOptions {
   name?: string;
 }
 
-export async function hashFast(password: string): Promise<string> {
+async function hashFast(password: string): Promise<string> {
   return argon2.hash(password, { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });
 }
 
@@ -533,7 +532,7 @@ export function setCookies(res: request.Response): string[] {
   return Array.isArray(h) ? (h as string[]) : h ? [String(h)] : [];
 }
 
-export function tokenFromSetCookie(res: request.Response): string | undefined {
+function tokenFromSetCookie(res: request.Response): string | undefined {
   const c = setCookies(res).find((x) => x.startsWith('sham_session='));
   return c ? c.split(';')[0]!.slice('sham_session='.length) : undefined;
 }

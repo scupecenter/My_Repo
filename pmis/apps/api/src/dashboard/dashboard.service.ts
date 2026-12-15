@@ -418,7 +418,7 @@ export class DashboardService {
   }
 }
 
-export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 type Cell = string | number | null;
 
 /** The rows `section,item,metric,value` of the view (the same rows in both formats). */
@@ -481,7 +481,7 @@ export function exportRows(d: Json): Cell[][] {
   return rows;
 }
 
-export const DETAIL_SHEETS = ['Late tasks', 'Delay attribution', 'Project Status items', 'Regions'] as const;
+const DETAIL_SHEETS = ['Late tasks', 'Delay attribution', 'Project Status items', 'Regions'] as const;
 const CONTRACT_VERSION = '0.12.7';
 
 /** Writes the rows of a sheet: text is always a text cell (number format @), never a formula, so "=..." stays text (no formula injection). */

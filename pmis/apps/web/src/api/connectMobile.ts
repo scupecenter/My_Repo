@@ -252,7 +252,7 @@ export interface ConnectMobileSettings {
   };
 }
 
-export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
+const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
   enabled: false,
   killSwitch: false,
   installPrompt: true,
@@ -695,9 +695,6 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   };
 }
 
-/** A client may sign in and sync only when installed/enabled and the kill switch is off. */
-export const connectMobileAccessAllowed = (s: ConnectMobileSettings): boolean => s.enabled && !s.killSwitch;
-
 /** The stored `mobile.features` value: mirror keys plus the full contract. */
 export interface ConnectMobileFeatures {
   enabled: boolean;
@@ -764,36 +761,6 @@ export const useSaveConnectMobileFeatures = () => {
     onSuccess: (r) => qc.setQueryData(['connect-mobile-features'], r),
   });
 };
-/** The admin-entered APNs/FCM provider keys (9732): write-only, the state carries booleans only. */
-export interface ConnectMobilePushKeys {
-  apns_configured: boolean;
-  fcm_configured: boolean;
-  apns_env_configured: boolean;
-  fcm_env_configured: boolean;
-  updated_at: string | null;
-  can_edit: boolean;
-}
-
-export const useConnectMobilePushKeys = () =>
-  useQuery({ queryKey: ['connect-mobile-push-keys'], queryFn: () => api.get<ConnectMobilePushKeys>('/settings/connect-mobile-push-keys') });
-
-export const useSaveConnectMobilePushKey = () => {
-  const qc = useQueryClient();
-  return useMutation<ConnectMobilePushKeys, ApiError, { provider: 'apns' | 'fcm'; key: string | null; reason: string }>({
-    mutationFn: (v) => api.put<ConnectMobilePushKeys>('/settings/connect-mobile-push-keys', { body: v }),
-    onSuccess: (r) => qc.setQueryData(['connect-mobile-push-keys'], r),
-  });
-};
-
-export interface ConnectMobileDevice {
-  id: string;
-  device_id: string;
-  platform: 'ios' | 'android';
-  app_version: string | null;
-  locale: string | null;
-  last_seen_at: string;
-  last_pushed_at: string | null;
-}
 
 /** Register this device's APNs/FCM token with the server registry (own device only). */
 export const registerConnectMobileDevice = (body: {
@@ -802,22 +769,6 @@ export const registerConnectMobileDevice = (body: {
 
 export const unregisterConnectMobileDevice = (device_id: string) =>
   api.post<{ removed: number; count: number }>('/connect-mobile/push/unregister', { body: { device_id } });
-
-export const listConnectMobileDevices = () =>
-  api.get<{ items: ConnectMobileDevice[] }>('/connect-mobile/devices');
-
-export interface ConnectMobileSyncAnswer {
-  id: string;
-  kind: string;
-  state: 'done' | 'attention';
-  reason: string | null;
-  replayed: boolean;
-}
-
-/** Send queued offline actions; the server ledger answers per action and a replay returns the first answer. */
-export const sendConnectMobileSyncActions = (actions: Array<{
-  id: string; kind: string; group_id?: string; payload?: Record<string, unknown>;
-}>) => api.post<{ items: ConnectMobileSyncAnswer[] }>('/connect-mobile/sync/actions', { body: { actions } });
 
 /** A signing keystore file handed to the browser as a download, with its certificate fingerprint. */
 export interface ConnectMobileSigningKey {

@@ -9,10 +9,9 @@ import { Ai48Store, ai48Module, rejectForgedScope } from '../ai-design48/persist
 import { HUB_OPS, runHub } from './hub.dispatch';
 import { HUB_DEFAULTS } from './hub.rules';
 
-export const HUB_ITEMS = ['APPROVED-12','PLATREV-26'] as const;
-export const HUB_SETTINGS_KEY = 'engines.hub';
-export const HUB_SETTINGS_DEFAULTS = HUB_DEFAULTS;
-export const HUB_OUT_OF_SCOPE = ['no second calendar/comments/data-quality engine','connectors stay off by default and are never enabled by monitoring','dead-letter replay is never automatic and needs idempotency + human decision','silence or timeout is never approval'] as const;
+const HUB_ITEMS = ['APPROVED-12','PLATREV-26'] as const;
+const HUB_SETTINGS_KEY = 'engines.hub';
+const HUB_OUT_OF_SCOPE = ['no second calendar/comments/data-quality engine','connectors stay off by default and are never enabled by monitoring','dead-letter replay is never automatic and needs idempotency + human decision','silence or timeout is never approval'] as const;
 
 const runBody = z.object({ op: z.string().trim().min(1).max(64), body: z.record(z.string(), z.unknown()).default({}) }).strict();
 const settingsSave = z.object({ scope: z.enum(['global','tenant','project','role','user']), scopeId: z.string().max(128).default(''),

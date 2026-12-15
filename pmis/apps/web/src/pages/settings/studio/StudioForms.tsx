@@ -42,7 +42,7 @@ function SuccessorDialog({ task, all, onClose, onSubmit, busy, error }: { task: 
   );
 }
 
-export function slaProps(it: SlaWeightItem | undefined) {
+function slaProps(it: SlaWeightItem | undefined) {
   return {
     sla: it?.sla ? { min: it.sla.min_working_days, max: it.sla.max_working_days, rule_id: it.sla.id, unit: it.sla.unit, start_event: it.sla.start_event, calendar_code: it.sla.calendar_code, warning_pct: it.sla.warning_pct,
       breach_owner_role: it.sla.breach_owner_role, escalation_role: it.sla.escalation_role, pause_on_client_wait: it.sla.pause_on_client_wait } : undefined,
@@ -50,7 +50,7 @@ export function slaProps(it: SlaWeightItem | undefined) {
     estimate: { man_days: it?.est_man_days != null ? Number(it.est_man_days) : null, duration: it?.planned_duration_days ?? null, suggested: it?.suggested_weight != null ? Number(it.suggested_weight) : null },
   };
 }
-export function baseOf(it: SlaWeightItem | undefined) {
+function baseOf(it: SlaWeightItem | undefined) {
   return it ? { min: it.sla?.min_working_days, max: it.sla?.max_working_days, start_event: it.sla?.start_event, weight: it.counts_in_weight ? Number(it.weight_value) : undefined } : null;
 }
 

@@ -47,7 +47,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 /* PLC-069: tolerance limits, narrowest cap wins                       */
 /* ------------------------------------------------------------------ */
 
-export const PLC_TOLERANCE_DIMENSIONS = [
+const PLC_TOLERANCE_DIMENSIONS = [
   'time',
   'cost',
   'scope',
@@ -58,7 +58,7 @@ export const PLC_TOLERANCE_DIMENSIONS = [
 export type PlcToleranceDimension = (typeof PLC_TOLERANCE_DIMENSIONS)[number];
 
 /** Hierarchy, highest first; project/stage/package sit within higher caps. */
-export const PLC_TOLERANCE_LEVELS = [
+const PLC_TOLERANCE_LEVELS = [
   'system',
   'organisation',
   'portfolio',
@@ -67,7 +67,7 @@ export const PLC_TOLERANCE_LEVELS = [
   'stage',
   'wbs_package',
 ] as const;
-export type PlcToleranceLevel = (typeof PLC_TOLERANCE_LEVELS)[number];
+type PlcToleranceLevel = (typeof PLC_TOLERANCE_LEVELS)[number];
 
 export interface PlcToleranceCap {
   level: PlcToleranceLevel;
@@ -180,7 +180,7 @@ export function plcToleranceLooseningRefusal(
 /* PLC-070 / PLC-T39: forecast escalates, actual stops                 */
 /* ------------------------------------------------------------------ */
 
-export type PlcCommitmentVerdict =
+type PlcCommitmentVerdict =
   | 'within_tolerance_pm_manages_and_reports'
   | 'forecast_breach_escalate_before_commitment'
   | 'actual_breach_stop_increasing_until_decision';
@@ -569,7 +569,7 @@ export function assertPlcFinanceWriteAllowed(input: {
 /* ------------------------------------------------------------------ */
 
 /** One cap as stored in the pmo.plc.tolerance settings (snake_case). */
-export interface PlcStoredToleranceCap {
+interface PlcStoredToleranceCap {
   level: PlcToleranceLevel;
   dimension: PlcToleranceDimension;
   source: string;
@@ -586,15 +586,8 @@ export interface PlcToleranceSettings {
   caps: PlcStoredToleranceCap[];
 }
 
-export const PLC_TOLERANCE_SETTINGS_DEFAULT: PlcToleranceSettings = {
-  enabled: false,
-  escalate_to: 'portfolio_owner',
-  splitting_window_days: 30,
-  caps: [],
-};
-
 /** Stored caps only: a caller never supplies caps in the request body. */
-export function plcStoredCaps(settings: PlcToleranceSettings): PlcToleranceCap[] {
+function plcStoredCaps(settings: PlcToleranceSettings): PlcToleranceCap[] {
   return (settings.caps ?? []).map((c) => ({
     level: c.level,
     dimension: c.dimension,

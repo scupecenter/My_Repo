@@ -15,7 +15,7 @@ import { beginContext } from '../../common/session-context';
  * carrying scope/permissions/tenant/user fields is rejected by strict schemas
  * in the dispatch layer and never trusted here.
  */
-export interface Perf57Scope { user_id: string; roles: string[]; regions: number[] | null; is_admin: boolean }
+interface Perf57Scope { user_id: string; roles: string[]; regions: number[] | null; is_admin: boolean }
 export interface Perf57Record {
   id: string; item_code: string; kind: string; owner_id: string; project_code: string | null;
   region_id: number | null; status: string; title: string; payload: Record<string, unknown>;
@@ -26,7 +26,7 @@ export interface Perf57Field { name: string; label_en: string; label_ar: string;
 export interface Perf57Op { op: string; item: string; write: boolean; fields: Perf57Field[] }
 export interface Perf57Ctx { auth: AuthContext; scope: Perf57Scope; grants: string[] }
 
-export const PERF57_ITEM_MODULE: Record<string,string> = {
+const PERF57_ITEM_MODULE: Record<string,string> = {
   "PERF-05": "admin.settings",
   "PERF-07": "admin.settings"
 };

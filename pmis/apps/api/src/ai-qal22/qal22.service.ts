@@ -8,10 +8,10 @@ import { DbService } from '../db/db.service';
 import { Ai48Store, ai48Module, rejectForgedScope } from '../ai-design48/persisted';
 import { QAL22_OPS, runQal22 } from './qal22.dispatch';
 
-export const QAL22_ITEMS = ["QAL-01", "QAL-02", "QAL-03", "QAL-04", "QAL-05", "QAL-06", "QAL-07", "QAL-09", "QAL-10", "QAL-11", "QAL-12", "QAL-13", "QAL-14", "QAL-15", "QAL-16", "QAL-17", "QAL-18", "QAL-20", "QAL-21", "QAL-23", "QAL-26", "QAL-27"] as const;
-export const QAL22_SETTINGS_KEY = 'ai48.qal22';
-export const QAL22_DEFAULTS: Record<string, unknown> = { appearanceMode: 'full', headerLabel: 'label', floatingAllowed: true, panelWidthPx: 400, suggestionDensity: 4, maxSelection: 50, contextTtlSeconds: 300, shortcutSearch: 'ctrl+k', shortcutAsk: 'ctrl+shift+k', transitionMs: 200, reducedMotionMs: 80, channels: { web: true, connect: true, mobile: true, voice: true }, excludedSurfaces: ['form', 'map-edit'] };
-export const QAL22_OUT_OF_SCOPE = ['no marketing suggestions in work screens','no hidden context affects an answer','no floating Ask over forms, map editing or a primary floating action','the panel never auto-opens','button visibility never grants a right; no new permission','sensitive fields never enter the context envelope'] as const;
+const QAL22_ITEMS = ["QAL-01", "QAL-02", "QAL-03", "QAL-04", "QAL-05", "QAL-06", "QAL-07", "QAL-09", "QAL-10", "QAL-11", "QAL-12", "QAL-13", "QAL-14", "QAL-15", "QAL-16", "QAL-17", "QAL-18", "QAL-20", "QAL-21", "QAL-23", "QAL-26", "QAL-27"] as const;
+const QAL22_SETTINGS_KEY = 'ai48.qal22';
+const QAL22_DEFAULTS: Record<string, unknown> = { appearanceMode: 'full', headerLabel: 'label', floatingAllowed: true, panelWidthPx: 400, suggestionDensity: 4, maxSelection: 50, contextTtlSeconds: 300, shortcutSearch: 'ctrl+k', shortcutAsk: 'ctrl+shift+k', transitionMs: 200, reducedMotionMs: 80, channels: { web: true, connect: true, mobile: true, voice: true }, excludedSurfaces: ['form', 'map-edit'] };
+const QAL22_OUT_OF_SCOPE = ['no marketing suggestions in work screens','no hidden context affects an answer','no floating Ask over forms, map editing or a primary floating action','the panel never auto-opens','button visibility never grants a right; no new permission','sensitive fields never enter the context envelope'] as const;
 
 const runBody = z.object({ op: z.string().trim().min(1).max(64), body: z.record(z.string(), z.unknown()).default({}) }).strict();
 const settingsSave = z.object({ scope: z.enum(['global','tenant','project','role','user']), scopeId: z.string().max(128).default(''),

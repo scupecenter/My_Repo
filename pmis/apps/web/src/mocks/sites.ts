@@ -50,14 +50,14 @@ const inView = (t: { stage_code: string; task_code: string }, view?: string) => 
   const v = VIEWS.find((x) => x.code === view);
   return !view || (!!v && (v.stage_codes.includes(t.stage_code) || v.task_codes.includes(t.task_code)));
 };
-export const streamOfStage = (code: string) => STREAM_OF[STAGE_CODES.indexOf(code as never)] ?? null;
+const streamOfStage = (code: string) => STREAM_OF[STAGE_CODES.indexOf(code as never)] ?? null;
 
 const pad = (n: number, w = 12) => String(n).padStart(w, '0');
 export const taskIdOf = (i: number, k: number) => `60000000-0000-4000-8000-${pad((i + 1) * 100 + k)}`;
-export const slotIdOf = (i: number, k: number, s: number) => `70000000-0000-4000-8000-${pad(((i + 1) * 100 + k) * 10 + s)}`;
+const slotIdOf = (i: number, k: number, s: number) => `70000000-0000-4000-8000-${pad(((i + 1) * 100 + k) * 10 + s)}`;
 const tail = (id: string) => Number(id.slice(-12));
 export const siteIndex = (siteId: string) => (siteId.startsWith('50000000') ? tail(siteId) - 1 : -1);
-export const isGenTask = (id: string) => id.startsWith('60000000');
+const isGenTask = (id: string) => id.startsWith('60000000');
 
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 function genTask(i: number, k: number): MockTask {
@@ -94,7 +94,7 @@ function genTask(i: number, k: number): MockTask {
 }
 
 /** Generated task merged with the user's changes. Read-only; use `touch` before mutating. */
-export const taskOf = (id: string): MockTask | undefined => {
+const taskOf = (id: string): MockTask | undefined => {
   if (!isGenTask(id)) return undefined;
   const n = tail(id), i = Math.floor(n / 100) - 1, k = n % 100;
   if (i < 0 || i >= SITE_COUNT || k >= DEFS.length) return undefined;
@@ -103,7 +103,7 @@ export const taskOf = (id: string): MockTask | undefined => {
 export const touch = (id: string) => { const t = taskOf(id); if (t) db().ov[id] = t; return t; };
 export const siteTasks = (i: number) => DEFS.map((_, k) => taskOf(taskIdOf(i, k))!);
 
-export function pipelineOf(i: number): PipelineNode[] {
+function pipelineOf(i: number): PipelineNode[] {
   const tasks = siteTasks(i);
   return STAGE_CODES.map((code, s) => {
     const own = tasks.filter((t) => t.stage_code === code && t.state !== 'na');
@@ -123,7 +123,7 @@ export function pipelineOf(i: number): PipelineNode[] {
 const bad = (p: PipelineNode[]) => p.map((n) => ({ code: n.code, state: n.state === 'locked' || n.state === 'awaiting_confirmation' ? 'planned' : n.state }));
 
 /** The status of one site in each stream, with the real shape of `StreamStatus` (stages and counting tasks of the stream only). */
-export function streamStatuses(i: number, view?: string): StreamStatus[] {
+function streamStatuses(i: number, view?: string): StreamStatus[] {
   const tasks = siteTasks(i).filter((t) => inView(t, view));
   return STREAMS.map((s) => {
     const stages = STAGE_CODES.filter((c) => streamOfStage(c) === s.code);
@@ -189,7 +189,7 @@ const SPREAD: [number, number][] = [[0.35, 0.6], [0.9, 1.6], [0.5, 1.0], [0.25, 
 const OWNERS = ['TowerCo Alpha (synthetic)', 'TowerCo Beta (synthetic)', 'Own tower'];
 const jit = (i: number, k: number) => (((i * 9301 + k * 49297) % 233280) / 233280) * 2 - 1;
 /** Every 17th site has no coordinates and every 29th a point outside the country: both are counted as "without valid coordinates". */
-export function mapGeo(i: number): { latitude: number | null; longitude: number | null; tower_owner: string | null } {
+function mapGeo(i: number): { latitude: number | null; longitude: number | null; tower_owner: string | null } {
   const r = siteMeta(i).region_id - 1;
   const owner = i % 5 === 4 ? null : OWNERS[i % OWNERS.length]!;
   if (i % 17 === 16) return { latitude: null, longitude: null, tower_owner: owner };

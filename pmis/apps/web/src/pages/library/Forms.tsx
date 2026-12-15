@@ -11,7 +11,7 @@ import { useToast } from '@/components/Toast';
 import { LibraryTabs } from './LibraryTabs';
 import { GenerateDialog, errText } from '@/components/GenerateDialog';
 
-export { GenerateDialog, SitePicker } from '@/components/GenerateDialog';
+export { SitePicker } from '@/components/GenerateDialog';
 
 /** Library > Forms (W5): every approved form, with the document type it produces, its triggering task, numbering and version. */
 export function LibraryForms() {

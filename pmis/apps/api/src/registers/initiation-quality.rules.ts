@@ -41,7 +41,7 @@ export interface InitiationQualitySettings {
   ai_draft_enabled: boolean;
   notify_on_blocked: boolean;
 }
-export const INITIATION_QUALITY_SETTINGS_DEFAULTS: InitiationQualitySettings = {
+const INITIATION_QUALITY_SETTINGS_DEFAULTS: InitiationQualitySettings = {
   enabled: true,
   plan_required: true,
   min_acceptance_criteria: 1,
@@ -74,7 +74,7 @@ export function effectiveInitiationQualitySettings(stored: unknown): InitiationQ
   return out;
 }
 
-export interface InitiationAcceptanceCriterion {
+interface InitiationAcceptanceCriterion {
   ref: string;
   statement: string;
   /** Measurable target, e.g. "VSWR <= 1.5 on 100% of feeders". */
@@ -84,7 +84,7 @@ export interface InitiationAcceptanceCriterion {
   gate_ref: string | null;
   requirement_ref: string | null;
 }
-export interface InitiationQcCheckpoint {
+interface InitiationQcCheckpoint {
   ref: string;
   title: string;
   record_type: 'qc' | 'itp' | 'snag';
@@ -209,7 +209,7 @@ export function assessInitiationQualityPlan(
 }
 
 /* --- Governed AI draft: plan or quality/acceptance record ------------ */
-export type InitiationQualityDraftStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
+type InitiationQualityDraftStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
 export interface InitiationQualityAiDraft {
   status: InitiationQualityDraftStatus;
   official: false; // a draft is never the official record or acceptance

@@ -26,7 +26,7 @@ export interface PmiCommunicationsSettings {
   mobile_enabled: boolean;
 }
 export type EngagementQuadrant = 'manage_closely' | 'keep_satisfied' | 'keep_informed' | 'monitor';
-export const PMI_COMMUNICATIONS_DEFAULTS: PmiCommunicationsSettings = {
+const PMI_COMMUNICATIONS_DEFAULTS: PmiCommunicationsSettings = {
   enabled: false,
   channels: ['in_app'],
   cadence_days: { manage_closely: 7, keep_satisfied: 14, keep_informed: 14, monitor: 30 },

@@ -40,7 +40,7 @@ import {
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;
 
-export const ASK_MAX_QUESTION_CHARS = 2000;
+const ASK_MAX_QUESTION_CHARS = 2000;
 const askContextSchema = z.object({
   surface: z.string().min(1).max(40).optional(),
   screen: z.string().min(1).max(120).optional(),
@@ -212,7 +212,6 @@ export class AskService {
       throw new ProblemException(422, 'validation_failed', { detail: `The question is at most ${cap} characters.` });
     }
   }
-
 
   /**
    * The caller-scoped record reader behind the one AiInterface: global search

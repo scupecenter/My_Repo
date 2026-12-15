@@ -10,7 +10,7 @@ import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
 import { useProductNameText } from '@/lib/useProductName';
 
 /** The language and theme switches of the signed-out pages (same keys and functions as the signed-in shell). */
-export function AuthToolbar() {
+function AuthToolbar() {
   const { t } = useTranslation();
   const [theme, setTheme] = useState(currentTheme());
   const lang = currentLocale();

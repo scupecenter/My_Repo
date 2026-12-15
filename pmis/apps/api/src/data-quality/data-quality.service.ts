@@ -10,11 +10,11 @@ import { oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
-export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness'] as const;
+const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'intake_waiting', 'pmo_data_freshness'] as const;
 type Check = (typeof DQ_CHECKS)[number];
 /** Every check the trend series knows, including the freshness check (C5-8, migration 10521). */
-export const DQ_ALL_CHECKS = [...DQ_CHECKS, 'register_stale'] as const;
-export type TrendCheck = (typeof DQ_ALL_CHECKS)[number];
+const DQ_ALL_CHECKS = [...DQ_CHECKS, 'register_stale'] as const;
+type TrendCheck = (typeof DQ_ALL_CHECKS)[number];
 /** Site columns an admin may require (the closed list of migration 0476). Never user input in the SQL: only the list entries are used. */
 const SITE_FIELDS = ['name_ar', 'latitude', 'longitude', 'address', 'site_type', 'site_scenario', 'sub_region', 'cluster_id', 'rf_survey_date', 'acquisition_date', 'project_phase'] as const;
 /** A register key is only a-z, digits and _ (the same shape migration 10521 enforces in the setting). Never user input in the SQL. */
@@ -30,7 +30,7 @@ export interface DataQualityTrendsDto {
   pmo_register_keys: string[]; maintenance_mute_until: string | null;
   updated_at: string | null; updated_by: unknown; version: number; can_edit: boolean;
 }
-export interface DataQualityTrendPoint { date: string; count: number }
+interface DataQualityTrendPoint { date: string; count: number }
 export interface DataQualityTrendSeries { check: TrendCheck; scope: string; register_key: string; points: DataQualityTrendPoint[]; delta: number | null }
 export interface DataQualityAlertItem {
   id: string; check_key: string; counted_at: string; count: number; threshold: number; severity: string;

@@ -3,7 +3,7 @@ export type DiffLine = { path: string; kind: 'added' | 'removed' | 'changed'; fr
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** Short text of a leaf; long text is cut so a row stays readable. */
-export const show = (v: unknown): string => {
+const show = (v: unknown): string => {
   const s = typeof v === 'string' ? v : JSON.stringify(v);
   return s.length > 160 ? `${s.slice(0, 157)}...` : s;
 };

@@ -19,7 +19,7 @@ import { plcExternalAssess, PLC_EXTERNAL_SETTINGS_DEFAULT, PLC_EXTERNAL_STORAGE,
 import { meetingTranscriptionGate } from "./meeting-mail-guard";
 import { APPROVED_TONE_PROFILES } from "./writing-translation-tone";
 
-export const WRITE_SCOPES = ["draft_records", "comments", "status_moves", "documents"] as const;
+const WRITE_SCOPES = ["draft_records", "comments", "status_moves", "documents"] as const;
 export type WriteScope = (typeof WRITE_SCOPES)[number];
 
 const scopeBody = z.object({

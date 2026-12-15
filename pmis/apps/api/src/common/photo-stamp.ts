@@ -8,7 +8,7 @@ import { loadSharp } from './thumbs';
  */
 const text = (n: number) => z.string().trim().max(n).optional();
 const coord = (min: number, max: number) => z.number().min(min).max(max).nullable().optional();
-export const stampSchema = z
+const stampSchema = z
   .object({
     site_id: text(64), site_name: text(200), address: text(300),
     site_lat: coord(-90, 90), site_lon: coord(-180, 180), device_lat: coord(-90, 90), device_lon: coord(-180, 180),

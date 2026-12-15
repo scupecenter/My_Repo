@@ -101,7 +101,7 @@ export function assertPlcWbsBaselineChange(input: {
  * package is refused, and an explicit override that disagrees with
  * the origin stops the save naming both values — context is never
  * moved silently and no second task editor is created. */
-export type PlcTaskOriginKind =
+type PlcTaskOriginKind =
   | 'stage' | 'wbs_package' | 'template' | 'milestone' | 'gate_condition';
 export interface PlcTaskOrigin {
   kind: PlcTaskOriginKind;
@@ -204,7 +204,7 @@ export function reopenPlcTask(input: {
 }
 
 /* PLC-034: Sequence link types, lag/lead, calendar, timezone, stage. */
-export type PlcSequenceLinkType = 'FS' | 'SS' | 'FF' | 'SF';
+type PlcSequenceLinkType = 'FS' | 'SS' | 'FF' | 'SF';
 export interface PlcSequenceNode {
   id: string; stageCode: string; durationDays: number; ownerId: string;
 }
@@ -301,21 +301,6 @@ export function assertPlcSequencePublishable(
   if (report.ownerlessTransitions.length) fail(`ownerless Sequence transitions before approval/publishing: ${report.ownerlessTransitions.join(', ')} (PLC-035)`);
 }
 
-/* PLC-036: Baseline/Forecast/Actual separate; critical path + float. */
-export interface PlcScheduleDates {
-  baselineStart: string; baselineFinish: string;
-  forecastStart: string; forecastFinish: string;
-  actualStart: string | null; actualFinish: string | null;
-  baselineEditedSilently: boolean;
-}
-export function assertPlcScheduleDates(d: PlcScheduleDates): PlcScheduleDates {
-  iso(d.baselineStart, 'baseline start'); iso(d.baselineFinish, 'baseline finish');
-  iso(d.forecastStart, 'forecast start'); iso(d.forecastFinish, 'forecast finish');
-  if (d.actualStart) iso(d.actualStart, 'actual start');
-  if (d.actualFinish) iso(d.actualFinish, 'actual finish');
-  if (d.baselineEditedSilently) fail('Baseline is never edited silently; Forecast and Actual never overwrite it (PLC-036)');
-  return d;
-}
 export interface PlcCriticalPathEntry {
   id: string; earliestStart: number; earliestFinish: number;
   latestStart: number; latestFinish: number; totalFloat: number;
@@ -478,7 +463,7 @@ export interface PlcWorkflowGraph {
   endStates: string[];
   transitions: { fromState: string; toState: string; ownerRole: string | null }[];
 }
-export function validatePlcWorkflowGraph(graph: PlcWorkflowGraph): {
+function validatePlcWorkflowGraph(graph: PlcWorkflowGraph): {
   unreachable: string[]; ownerlessTransitions: string[]; loopsWithoutExit: string[];
 } {
   const reachable = new Set<string>([graph.startState]);
@@ -512,7 +497,7 @@ export function assertPlcWorkflowPublishable(graph: PlcWorkflowGraph): void {
   if (report.ownerlessTransitions.length) fail(`ownerless workflow transitions before publishing: ${report.ownerlessTransitions.join(', ')} (PLC-040)`);
   if (report.loopsWithoutExit.length) fail(`workflow states with no exit before publishing: ${report.loopsWithoutExit.join(', ')} (PLC-040)`);
 }
-export const PLC_WORKFLOW_AUTOMATION_ALLOWLIST = [
+const PLC_WORKFLOW_AUTOMATION_ALLOWLIST = [
   'create_follow_up_task', 'send_notification', 'record_audit', 'set_field_from_rule',
 ] as const;
 export function assertPlcWorkflowAutomation(input: {

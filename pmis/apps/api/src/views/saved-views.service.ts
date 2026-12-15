@@ -18,7 +18,7 @@ import { FilterCatalogService } from './filter-catalog.service';
  */
 
 /** Site 360 was renamed Site Master (0158): the old screen key `site360-<menu>` is read as `site-master-<menu>` for one release. */
-export const normScreen = (s: string): string => s.replace(/^site360-/, 'site-master-');
+const normScreen = (s: string): string => s.replace(/^site360-/, 'site-master-');
 const SCREEN = z.string().regex(/^[a-z][a-z0-9_-]{1,80}$/).transform(normScreen);
 const colId = z.string().max(100);
 const columnsSchema = z.object({

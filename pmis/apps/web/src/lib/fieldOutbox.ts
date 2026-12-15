@@ -18,7 +18,7 @@ export const SNAG_KINDS: readonly string[] = ['snag_photo', 'snag_submit'];
 /** FT-01: offline register-record entry + task completion. The senders live in lib/fieldOffline.ts and register through registerFieldSender. */
 export const OFFLINE_KINDS: readonly string[] = ['record_create', 'record_edit', 'task_complete'];
 /** waiting: queued, sent on the next sync; attention: the server refused or the world changed, the person decides; done: sent (kept briefly for the list). */
-export type FieldActionState = 'waiting' | 'attention' | 'done';
+type FieldActionState = 'waiting' | 'attention' | 'done';
 
 export interface FieldAction {
   /** Client id; also the Idempotency-Key of the request, so a replay after a lost answer returns the first answer. */
@@ -69,9 +69,6 @@ export interface FieldAction {
 export const groupOf = (a: Pick<FieldAction, 'groupId' | 'snagId' | 'id'>): string => a.groupId ?? a.snagId ?? a.id;
 /** The text shown for an action. */
 export const labelOf = (a: Pick<FieldAction, 'label' | 'snagLabel'>): string => a.label ?? a.snagLabel ?? '';
-
-/** Client side reasons of an action that needs attention. */
-export const CLIENT_REASONS = ['earlier_failed', 'already_changed', 'photos_missing', 'retries_exhausted', 'too_large'] as const;
 
 /** The last read of a list (my tasks, the snags of a site), kept so the screen still shows it without a connection. */
 export interface FieldSnapshot { at: string; data: unknown }

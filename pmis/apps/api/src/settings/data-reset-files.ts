@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
  * The quarantine directory is inside the store (`<STORAGE_DIR>/.pre-reset-<timestamp>`): the API may write only the store (systemd ReadWritePaths, the
  * data root is root 0755), the move stays a rename on one filesystem, and no storage key can name it (a key never starts with a dot).
  */
-export const STORAGE_KEY_RE = /^[a-z0-9]+(\/[a-z0-9-]+)+$/;
+const STORAGE_KEY_RE = /^[a-z0-9]+(\/[a-z0-9-]+)+$/;
 export const QUARANTINE_PREFIX = '.pre-reset-';
 
 export type FileOutcome = { storage_key: string; outcome: 'moved' | 'missing' | 'refused'; detail: string | null };
@@ -27,13 +27,13 @@ async function lstatOrNull(p: string) {
 }
 
 /** UTC timestamp of the quarantine name, as the script's date +%Y%m%d-%H%M%S. */
-export function quarantineStamp(now = new Date()): string {
+function quarantineStamp(now = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${now.getUTCFullYear()}${p(now.getUTCMonth() + 1)}${p(now.getUTCDate())}-${p(now.getUTCHours())}${p(now.getUTCMinutes())}${p(now.getUTCSeconds())}`;
 }
 
 /** The store as it must be: a real directory (not a symbolic link). Returns its resolved path. */
-export async function checkStore(store: string): Promise<string> {
+async function checkStore(store: string): Promise<string> {
   const st = await lstatOrNull(store);
   if (!st) throw new Error(`the document store ${store} does not exist`);
   if (st.isSymbolicLink()) throw new Error(`the document store ${store} is a symbolic link; set STORAGE_DIR to the real directory`);

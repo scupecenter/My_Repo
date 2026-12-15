@@ -16,7 +16,7 @@ const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map
 const TONE: Record<string, string> = { draft: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', retired: 'bg-lockBg text-lockInk' };
 
 /** "owner = site.tower_owner" lines to an object; null when a line does not read. */
-export function parseBindings(text: string): Record<string, string> | null {
+function parseBindings(text: string): Record<string, string> | null {
   const out: Record<string, string> = {};
   for (const line of text.split('\n').map((l) => l.trim()).filter(Boolean)) {
     const m = /^([a-z][a-z0-9_]{0,40})\s*=\s*([a-z_][a-z0-9_.]{0,120})$/.exec(line);
@@ -25,7 +25,6 @@ export function parseBindings(text: string): Record<string, string> | null {
   }
   return out;
 }
-
 
 type SiteHit = { id: string; site_code: string; name: string | null };
 

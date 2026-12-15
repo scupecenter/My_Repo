@@ -21,7 +21,7 @@ import { OverrideJson, overrideDtos } from '../workflow/override-dto';
  * The stage that holds the TE PAC milestone in the default workflow (stable code, ADR 0010). The cluster progress line
  * ("6 of 9 sites at TE PAC") counts the sites of the cluster whose milestone task of this stage is approved.
  */
-export const TE_PAC_STAGE_CODE = 'MS7';
+const TE_PAC_STAGE_CODE = 'MS7';
 const SORTS = ['site_code', '-site_code', 'region', '-region', 'stage', '-stage', 'due_date', '-due_date'] as const;
 export const BUCKETS = ['all', 'mine', 'late', 'waiting_approval', 'closed'] as const;
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
@@ -178,7 +178,7 @@ export const siteStageCtes = (stream?: string, view?: string): Prisma.Sql => Pri
 export interface SiteStageFilter { stageCode?: string; bucket: string; stream?: string; view?: string }
 
 /** The conditions of the stage and bucket filters on `vis` and `ss` (see siteStageCtes); empty when neither filter is set. `mine` is the caller's own open work. */
-export function siteStageConds(userId: string, f: SiteStageFilter): Prisma.Sql[] {
+function siteStageConds(userId: string, f: SiteStageFilter): Prisma.Sql[] {
   const { stageCode, bucket, stream, view } = f;
   const out: Prisma.Sql[] = [];
   if (stageCode) out.push(Prisma.sql`ss.cur_stage = ${stageCode}`);

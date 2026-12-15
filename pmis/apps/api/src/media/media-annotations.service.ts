@@ -8,8 +8,8 @@ import { problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
-export type AnnotationStatus = 'open' | 'resolved' | 'approved';
-export type AnnotationDecision = 'approve' | 'request_changes' | 'reject';
+type AnnotationStatus = 'open' | 'resolved' | 'approved';
+type AnnotationDecision = 'approve' | 'request_changes' | 'reject';
 
 export interface AnnotationDto {
   id: string; media_kind: 'document_file' | 'snag_photo'; media_id: string; page_no: number;

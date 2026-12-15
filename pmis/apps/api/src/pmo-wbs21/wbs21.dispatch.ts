@@ -154,7 +154,6 @@ export const WBS21_OPS: Ai48Op[] = [
     F('requestedBy', 'Requested by (original requester; actor is the signed-in user)', 'طلبها'),
     F('reason', 'Reason (reject)', 'السبب'), F('idempotencyKey', 'Idempotency key', 'مفتاح عدم التكرار')] },
 ];
-export const WBS21_KIND: Record<string, string> = Object.fromEntries(WBS21_OPS.map((o) => [o.op, o.op]));
 
 type Body = Record<string, unknown>;
 const str = (b: Body, k: string): string => {

@@ -177,11 +177,11 @@ export function RecoveryCodesView({ codes, onDone, doneLabel }: { codes: string[
 }
 
 /** The enrolment code as people type it: upper case, letters and digits only, the dash after the fourth character (XXXX-XXXX). */
-export const formatEnrolCode = (v: string) => {
+const formatEnrolCode = (v: string) => {
   const c = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
   return c.length > 4 ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
 };
-export const enrolCodeComplete = (v: string) => /^[A-Z0-9]{8}$/.test(v.replace('-', ''));
+const enrolCodeComplete = (v: string) => /^[A-Z0-9]{8}$/.test(v.replace('-', ''));
 
 /**
  * Forced enrolment (a user whose two-factor is on and not set up yet). Contract 0.6.0: the one-time code from the administrator comes first;

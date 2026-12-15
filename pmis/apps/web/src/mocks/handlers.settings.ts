@@ -291,7 +291,7 @@ function dateErrs(d: string | undefined, kind: 'sla' | 'weights', code?: string)
 /** The comparison form of a name (p4b_norm of migration 0061): lower case, spaces and punctuation removed. */
 let reminderDays = 14;
 const calEngine = { enabled: false, version: 1 };
-export const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
+const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
 type Cat = TeamSpecialization & { is_active?: boolean };
 /** A name (code, label or alias) as its catalogue code. */
 export function resolveSpec(catalogue: Cat[], name: string): string | null {
@@ -300,7 +300,7 @@ export function resolveSpec(catalogue: Cat[], name: string): string | null {
   return catalogue.find((c) => [c.code, c.label_en, c.label_ar ?? '', ...(c.aliases ?? [])].some((x) => x && specNorm(x) === n))?.code ?? null;
 }
 /** A new code from a new name (as admin_save_team_scope_match). */
-export const newSpecCode = (name: string) => name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30);
+const newSpecCode = (name: string) => name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30);
 
 /**
  * The field rules of PUT /settings/team-scope-match (admin_save_team_scope_match of migrations 0043 and 0061). Exported for unit tests.
@@ -358,7 +358,7 @@ export function validateScopeMatch(b: Partial<TeamScopeMatchInput> & Record<stri
 const matchRules = (m: { catalogue: Cat[]; scopes: unknown[] }) => JSON.stringify({ s: m.scopes, c: m.catalogue.filter((c) => c.is_active).map((c) => [c.code, c.group, c.aliases]).sort() });
 
 /** Closed-schema validation of SLA rule items; `min_exceeds_max` sits on the max_working_days path. Exported for unit tests. */
-export function validateSlaRules(rules: (SlaTaskRule & { __i?: number })[]) {
+function validateSlaRules(rules: (SlaTaskRule & { __i?: number })[]) {
   const errs: { path: string; code: string }[] = [], seen = new Set<string>();
   const KEYS = ['task_code', 'min_working_days', 'max_working_days', 'start_event', 'calendar_code', 'overrides'], OKEYS = ['scenario', 'region_id', 'min_working_days', 'max_working_days'];
   rules.forEach((r, n) => {
@@ -409,7 +409,7 @@ type WeightInput = { reason: string; activities: { code: string; name_en: string
 const w3 = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 100 && Math.abs(Math.round(n * 1000) - n * 1000) < 1e-6;
 const CODE = /^[A-Za-z0-9._-]{1,20}$/;
 /** Closed-schema checks of a weight set body (not the 100% rule, which the preview and publish apply). */
-export function validateWeightInput(b: WeightInput) {
+function validateWeightInput(b: WeightInput) {
   const errs: { path: string; code: string }[] = [];
   for (const k of Object.keys(b)) if (!['reason', 'activities'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
   if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
@@ -435,7 +435,7 @@ export function validateWeightInput(b: WeightInput) {
   return errs;
 }
 /** The 100% rule per level, with the paths of the contract. Reuses the screen's weightIssues. */
-export function weightErrors(set: Pick<WeightSet, 'activities'>) {
+function weightErrors(set: Pick<WeightSet, 'activities'>) {
   return weightIssues(set).map((i) => ({ path: i.level === 'activities' ? '/activities' : `/activities/${set.activities.findIndex((a) => a.code === i.activity)}/items`, code: 'weights_must_total_100', message: `Total is ${i.sum}, not 100` }));
 }
 const DONE: Record<string, number> = { a1: 100, a2: 90, a3: 70, a4: 55, a5: 40, a6: 20, a7: 10, a8: 0 };
@@ -523,7 +523,7 @@ const emailInDrafts: EmailInDraftMock[] = [
     review: { at: '2026-11-27T15:00:00.000Z', by: { id: uid('9999'), display_name: 'Admin', employee_id: '9999' }, note: 'Handled outside the workspace.', record_id: null } },
 ];
 /** 0.15.193: the download lock categories (templates, uploaded files, generated documents), in memory, all off by default. */
-export const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { templates: false, uploaded_files: false, generated_documents: false, version: 1, updated_at: null, updated_by: null };
 const dlocksView = () => ({ ...dlocks, can_edit: isAdmin() });
 
@@ -2587,7 +2587,6 @@ export const settingsHandlers = [
     return r?.signature ? HttpResponse.json({ signature: r.signature }) : problem(404, 'not_found', 'Not found');
   }),
 
-
   // ------------------------------------------------------------------ 0.15.97: Settings, Screens, Login page (the sign-in page settings); the public door answers only what the page renders
   http.get(`${B}/settings/login-page/public`, () => HttpResponse.json(loginPagePublic(), { headers: { 'Cache-Control': 'public, max-age=30' } })),
   http.get(`${B}/settings/login-page`, () => { const g = guard(); if (g) return g; const j = loginPageView(); return HttpResponse.json(j, tag(j.version)); }),
@@ -4225,7 +4224,6 @@ export const settingsHandlers = [
     return HttpResponse.json(C().idle, tag(C().idle.version));
   }),
 
-
   // ------------------------------------------------------------------ team / scope match of Procurement (0.9.1, Q97)
   // 0.12.9 (P4b): codes of the catalogue, groups, read-only for Procurement and Contractors (can_edit), step-up when eligibility changes
   http.get(`${B}/settings/team-scope-match`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...SM(), can_edit: isAdmin() }, tag(SM().version)); }),
@@ -4707,7 +4705,6 @@ export const settingsHandlers = [
     });
     return HttpResponse.json({ id: row.id, version: row.version });
   }),
-
 
   // ------------------------------------------------------------------ notification policy
   // sealed dormant SMTP/VAPID store (migration 12225): OFF by default, secret write-only, never activates

@@ -11,7 +11,7 @@ export interface PickerItem {
 }
 
 /** 8072: a presence snapshot attached to user refs in connect surfaces while the door is on (absent while it is off). */
-export interface PresenceRef { status: string; message: string | null; last_active_at?: string | null }
+interface PresenceRef { status: string; message: string | null; last_active_at?: string | null }
 
 export interface UserRef { id: string; display_name: string; employee_id: string | null; presence?: PresenceRef }
 export interface DepartmentRef { id: string; code: string; name_en: string; name_ar: string | null }
@@ -126,7 +126,7 @@ const USER_JOINS = Prisma.sql`LEFT JOIN LATERAL auth_local_lookup(u.email) l ON 
   LEFT JOIN users dby ON dby.id = u.deleted_by`;
 const USER_FROM = Prisma.sql`FROM users u ${USER_JOINS}`;
 
-export const toUserDto = (r: UserDbRow): UserDto => ({
+const toUserDto = (r: UserDbRow): UserDto => ({
   id: r.id,
   display_name: r.display_name,
   employee_id: r.employee_id,

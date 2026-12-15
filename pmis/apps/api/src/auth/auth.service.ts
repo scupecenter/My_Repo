@@ -25,7 +25,7 @@ const signInCtx = (ip: string | null, userAgent: string | undefined, requestId: 
   ip, userAgent: userAgent ? userAgent.slice(0, UA_MAX) : null, requestId: requestId || null, sessionId: sessionId ?? null, authMethod: 'local', via: 'manual',
 });
 
-export const loginSchema = z.object({ identifier: z.string().min(1).max(254), password: z.string().min(1).max(128) }).strict();
+const loginSchema = z.object({ identifier: z.string().min(1).max(254), password: z.string().min(1).max(128) }).strict();
 const codeFields = {
   code: z.string().trim().max(16).optional(),
   recovery_code: z.string().trim().max(32).optional(),
@@ -33,7 +33,7 @@ const codeFields = {
 const eitherCode = (b: { code?: string; recovery_code?: string }): boolean => (b.code === undefined) !== (b.recovery_code === undefined);
 const eitherMsg = { message: 'Send code or recovery_code, not both.', path: ['code'] };
 /** POST /auth/local/2fa: a TOTP code or one recovery code. */
-export const twoFactorSchema = z.object(codeFields).strict().refine(eitherCode, eitherMsg);
+const twoFactorSchema = z.object(codeFields).strict().refine(eitherCode, eitherMsg);
 const stepUpSchema = z.object({ password: z.string().max(128), ...codeFields }).strict();
 const confirmSchema = z.object({ code: z.string().trim().min(1).max(16) }).strict();
 /** The one-time enrolment code an admin handed over (XXXX-XXXX; spaces and a missing dash are fine). A missing one is a 422 and counts for nothing. */
@@ -51,7 +51,7 @@ const employeeIdSchema = z.object({ employee_id: z.string().regex(/^[0-9]{4}$/) 
 const changePasswordSchema =z.object({ current_password: z.string().max(128), new_password: z.string().max(1024) }).strict();
 
 /** Sign-in rate limits (Q168, progressive per address): the numbers are in Settings > Security > Limits (migration 0563); the defaults are 10 failures over 15 minutes, then a wait that doubles from 2 s up to 60 s, and 5 attempts per account. */
-export const PASSWORD_CHANGE_LIMIT = 10;
+const PASSWORD_CHANGE_LIMIT = 10;
 
 interface LookupRow {
   user_id: string;

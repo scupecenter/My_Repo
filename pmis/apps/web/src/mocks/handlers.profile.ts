@@ -84,7 +84,7 @@ function usedEmails(except: string): Set<string> {
   return out;
 }
 
-export function profileBody(): MyProfile {
+function profileBody(): MyProfile {
   const v = viewer()!, key = acct(), c = cred(key), o = over(key);
   const state = tfLabel(c), enforced = !!c?.tf?.on && !!c.tf.enforced, local = isLocal();
   const mine = changes().filter((x) => x.account === key).sort((a, b) => (a.requested_at < b.requested_at ? 1 : -1))[0];

@@ -11,7 +11,7 @@ import type { ChartHandle } from '@/lib/echarts';
 /** Colours of the active theme, read from the design tokens so a theme or brand change needs no chart code. */
 export interface Palette { ink: string; mute: string; line: string; card: string; done: string; open: string; wait: string; late: string; lock: string; accent: string; pipe: string }
 
-export function readPalette(): Palette {
+function readPalette(): Palette {
   const cs = getComputedStyle(document.documentElement);
   const g = (n: string, d: string) => cs.getPropertyValue(`--${n}`).trim() || d;
   return {

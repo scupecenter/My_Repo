@@ -26,7 +26,7 @@ const setBody = z.object({ status: STATUS, note: text(1000).nullable().optional(
 const bulkBody = z.object({ party_ids: z.array(z.string()).min(1).max(200), item: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), status: STATUS, note: text(1000).nullable().optional() }).strict();
 
 /** The template kinds of the Companies proposal K4 and the template each one is read from. */
-export const COMPANY_TEMPLATES: Record<string, string> = {
+const COMPANY_TEMPLATES: Record<string, string> = {
   'TPL-COMPANY-CONTACTS': 'company_contacts',
   'TPL-COMPANY-DOCUMENTS': 'company_documents',
   'TPL-COMPANY-ONBOARDING': 'company_onboarding',

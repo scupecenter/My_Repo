@@ -11,7 +11,7 @@ import { DbService } from "../db/db.service";
 import { regionAllows, type Regions } from "./entity-related.rules";
 
 /** PATCH /settings/link-types/{code}: only the name, the Arabic name, the active flag and the order. The types, their kinds and their source are code. */
-export const linkTypePatch = z
+const linkTypePatch = z
   .object({
     reason: z.string().trim().min(3).max(1000),
     name_en: z.string().trim().min(2).max(100).optional(),

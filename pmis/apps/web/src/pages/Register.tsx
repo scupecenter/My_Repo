@@ -190,7 +190,7 @@ const UnifiedFilter = lazy(() =>
   import("@/components/UnifiedFilter").then((m) => ({ default: m.UnifiedFilter })),
 );
 
-export function RegisterSoon({ name }: { name: string }) {
+function RegisterSoon({ name }: { name: string }) {
   const { t } = useTranslation();
   return (
     <div data-testid="page-register-soon">

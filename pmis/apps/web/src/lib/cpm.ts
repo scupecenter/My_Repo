@@ -19,7 +19,7 @@ export interface CpmTask {
   /** A fixed start day (a task that has started or is dated): the earliest start is never before it. */
   notBefore?: number;
 }
-export interface CpmRow { id: string; es: number; ef: number; ls: number; lf: number; totalFloat: number; freeFloat: number; critical: boolean }
+interface CpmRow { id: string; es: number; ef: number; ls: number; lf: number; totalFloat: number; freeFloat: number; critical: boolean }
 export interface CpmResult { ok: true; rows: Record<string, CpmRow>; order: string[]; finish: number; deadline: number; path: string[] }
 export interface CpmCycle { ok: false; cycle: string[] }
 

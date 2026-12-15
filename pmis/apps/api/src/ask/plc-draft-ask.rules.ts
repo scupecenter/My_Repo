@@ -58,9 +58,9 @@ export function plcContextProblems(ctx: Partial<PlcDraftContext> | null | undefi
 }
 
 /** PLC-109: what Ask may propose (proposal only, never a live record). */
-export const PLC_PROPOSAL_KINDS = ['template', 'template_alternative', 'stage', 'milestone', 'wbs', 'task', 'sequence', 'owner', 'date', 'risk', 'gap'] as const;
-export type PlcProposalKind = (typeof PLC_PROPOSAL_KINDS)[number];
-export interface PlcProposalSource { kind: 'internal' | 'external' | 'inference'; ref: string | null; retrieved_at?: string | null; fresh_until?: string | null }
+const PLC_PROPOSAL_KINDS = ['template', 'template_alternative', 'stage', 'milestone', 'wbs', 'task', 'sequence', 'owner', 'date', 'risk', 'gap'] as const;
+type PlcProposalKind = (typeof PLC_PROPOSAL_KINDS)[number];
+interface PlcProposalSource { kind: 'internal' | 'external' | 'inference'; ref: string | null; retrieved_at?: string | null; fresh_until?: string | null }
 export interface PlcProposal {
   id: string; kind: PlcProposalKind; target_field: string; before: unknown; after: unknown;
   reason: string; sources: PlcProposalSource[]; confidence: number; base_hash: string;
@@ -91,10 +91,6 @@ export function plcInputProblems(input: { mode: 'text' | 'voice' | 'image' | 'do
   if (input.embedded_instruction) out.push('embedded_instruction_untrusted');
   return out;
 }
-
-/** PLC-114: separate permissions; none implies another. */
-export const PLC_AI_PERMISSIONS = ['plc.ask.read', 'plc.ask.propose', 'plc.draft.edit', 'plc.approve', 'plc.activate'] as const;
-export function plcConnectorPermission(connector: string): string { return `plc.external.${connector}.read`; }
 
 /** PLC-115: tenant/project/version/WBS/sensitive-field scope; membership is a
  *  precondition, the model never sees above the user, revocation invalidates. */
@@ -154,7 +150,7 @@ export const INITIATION_TOPICS = [
   'wbs', 'sequence', 'risk', 'resource', 'quality', 'communications',
   'finance', 'contracts', 'stakeholder', 'steering_committee',
 ] as const;
-export type InitiationTopic = (typeof INITIATION_TOPICS)[number];
+type InitiationTopic = (typeof INITIATION_TOPICS)[number];
 export interface InitiationTopicDef {
   key: InitiationTopic; title_en: string; title_ar: string;
   /** The record owner whose door alone makes the official entry. */
@@ -180,7 +176,7 @@ export const INITIATION_TOPIC_DEFS: InitiationTopicDef[] = [
   { key: 'stakeholder', title_en: 'Stakeholders', title_ar: 'أصحاب المصلحة', owner_module: 'communications.stakeholders', required_attributes: ['name', 'group', 'influence', 'interest'] },
   { key: 'steering_committee', title_en: 'Steering committee', title_ar: 'لجنة التوجيه', owner_module: 'pmo.steering_committee', required_attributes: ['chair', 'members', 'cadence'] },
 ];
-export const initiationTopicDef = (key: string): InitiationTopicDef | undefined =>
+const initiationTopicDef = (key: string): InitiationTopicDef | undefined =>
   INITIATION_TOPIC_DEFS.find((t) => t.key === key);
 
 export interface InitiationAskSettings {
@@ -198,7 +194,7 @@ export interface InitiationAskSettings {
   audit_enabled: boolean;
   max_proposals: number;
 }
-export const INITIATION_ASK_DEFAULTS: InitiationAskSettings = {
+const INITIATION_ASK_DEFAULTS: InitiationAskSettings = {
   enabled: false, topics_enabled: [], require_evidence: true,
   require_diff_preview: true, separate_copied_inferred: true,
   review_required: true, approver_roles: ['pmo'], reviewer_roles: ['pmo'],
@@ -230,7 +226,7 @@ export function initiationAskSettings(raw: unknown): InitiationAskSettings {
 /** Role + permission matrix: no action implies another. Permissions are the
  *  server-derived grants of the caller (dashboard view/create/edit/approve);
  *  roles are the server-derived dashboard roles. */
-export const INITIATION_ROLE_MATRIX = {
+const INITIATION_ROLE_MATRIX = {
   propose: { roles: ['pmo', 'cw', 'te'], permission: 'dashboard.create' },
   review: { roles: [] as string[], permission: 'dashboard.edit' },
   edit: { roles: ['pmo', 'cw', 'te'], permission: 'dashboard.edit' },
@@ -245,8 +241,8 @@ export const INITIATION_ASK_FORBIDDEN = [
   'official_entry_without_approval', 'external_write', 'grant_permission',
 ] as const;
 
-export type InitiationProposalStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
-export interface InitiationClaim {
+type InitiationProposalStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
+interface InitiationClaim {
   text: string;
   /** copied = carried verbatim from a source; inferred = Ask's inference. */
   origin: 'copied' | 'inferred';

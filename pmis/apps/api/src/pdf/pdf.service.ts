@@ -17,7 +17,7 @@ export interface PdfOptions {
 const CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'];
 const TIMEOUT_MS = 30_000;
 const MAX_PARALLEL = 2;
-export const PDF_UNAVAILABLE_DETAIL = 'The PDF engine (Chromium on the server) is not installed. A System Admin can install it with tools/install/install-chromium.sh.';
+const PDF_UNAVAILABLE_DETAIL = 'The PDF engine (Chromium on the server) is not installed. A System Admin can install it with tools/install/install-chromium.sh.';
 
 export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 
@@ -33,7 +33,7 @@ export const escapeHtml = (v: unknown): string => String(v ?? '').replace(/[&<>"
 /** True only for the explicit opt-in value '1'; unset, '0' and every other value keep the sandbox on. */
 export const pdfChromiumNoSandbox = (env: NodeJS.ProcessEnv = process.env): boolean => env.PDF_CHROMIUM_NO_SANDBOX === '1';
 
-export const PDF_NO_SANDBOX_WARNING =
+const PDF_NO_SANDBOX_WARNING =
   'PDF_CHROMIUM_NO_SANDBOX=1: Chromium renders PDFs without its sandbox. Keep this only on a host that runs the API as root; remove it everywhere else.';
 
 @Injectable()

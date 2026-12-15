@@ -32,7 +32,7 @@ export const TEMPLATE_KINDS: readonly TemplateKind[] = [
   { key: 'mail', label_en: 'Mail templates', label_ar: 'قوالب البريد', module: 'mail', status: 'migrated', placeholders: ['app_url', 'recipient_name', 'site_code', 'site_name', 'record_code', 'due_date'] },
 ];
 
-export const TEMPLATE_KIND_MAP: ReadonlyMap<string, TemplateKind> = new Map(TEMPLATE_KINDS.map((k) => [k.key, k]));
+const TEMPLATE_KIND_MAP: ReadonlyMap<string, TemplateKind> = new Map(TEMPLATE_KINDS.map((k) => [k.key, k]));
 
 /** The one field-definition model. Every form-like consumer maps its stored field to this shape. */
 export type FieldType =
@@ -166,7 +166,7 @@ export function placeholderErrors(kind: TemplateKindKey, body: string): FieldErr
     .map((p) => ({ path: '/body', code: 'unknown_placeholder', message: `{{${p.path}}} is not available in this template. Allowed: ${def.placeholders.join(', ')}.` }));
 }
 
-export const escapeHtml = (v: unknown): string =>
+const escapeHtml = (v: unknown): string =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 
 function lookup(data: Record<string, unknown>, path: string): unknown {

@@ -17,7 +17,7 @@ const compact = (s: string) => s.replace(/[\s-]/g, '');
 const COMMON = new Set(['password1234', 'password12345', 'passw0rd1234', 'qwertyuiop12', 'qwerty123456', '123456789012', '1234567890123', 'changeme1234', 'welcome12345', 'letmein12345', 'administrator']);
 
 /** Account key for an employee ID, email or phone. Demo accounts, created local users and registry staff alike. */
-export function findAccount(identifier: string): string | null {
+function findAccount(identifier: string): string | null {
   const id = identifier.trim(), low = id.toLowerCase(), ph = compact(id);
   if (!id) return null;
   for (const u of db().admin.users) {
@@ -46,7 +46,7 @@ export function passwordRules(pw: string, current: string | null, who: { email?:
 const weak = (path: string, rules: string[]) => problem(422, 'weak_password', 'The password does not meet the policy', { errors: rules.map((code) => ({ path, code })) });
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-export function generatePassword(n = 16) {
+function generatePassword(n = 16) {
   const b = new Uint32Array(n);
   crypto.getRandomValues(b);
   return Array.from(b, (x) => ALPHABET[x % ALPHABET.length]).join('');
@@ -128,7 +128,7 @@ const whoOf = (key: string) => {
 const TF_NOT_ON = () => problem(409, 'invalid_transition', 'Two-factor is not on for this user: there is nothing to reset');
 const userByParam = (id: string | readonly string[] | undefined) => db().admin.users.find((x) => (x.local ? x.local.id : uid(x.employee_id)) === id);
 
-export { checkCode, codeProblem, recordFailure, GENERIC, whoOf, userByParam, needAdmin, isAdmin };
+export { checkCode, codeProblem, recordFailure, GENERIC, whoOf, userByParam, needAdmin };
 
 export const authHandlers = [
   http.post(`${B}/auth/local/login`, async ({ request }) => {

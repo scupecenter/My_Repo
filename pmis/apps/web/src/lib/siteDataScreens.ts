@@ -4,7 +4,7 @@
  * density, Display, Export and the # column). The guard test (tableStandard.test.tsx) renders every `done` screen and fails when one renders
  * without the toolbar or the count. Screens without site data (audit, system and security logs, Users & Roles, Settings tables) are out of scope.
  */
-export type ScreenState = 'done' | 'not_applicable';
+type ScreenState = 'done' | 'not_applicable';
 export interface SiteDataScreen {
   id: string;
   /** the route, as a user opens it */

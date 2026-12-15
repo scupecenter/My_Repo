@@ -1,8 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import {
-  authorizeToolCall, wrapContent,
-  type ContentSource, type ToolCallRequest, type ToolContract,
-} from "./ai-tool-governance.rules";
+import { wrapContent, type ContentSource } from "./ai-tool-governance.rules";
 
 /**
  * AI evaluation / governance (ai.config.governance, migration 9937): the genuinely new layer over the
@@ -22,24 +19,24 @@ import {
 
 export type AiProviderKindName = "local" | "external";
 export type AiSensitivity = "public" | "internal" | "sensitive";
-export type AiEvalCategory = "arabic_telecom" | "citations" | "refusal" | "rls_leak" | "masking" | "custom";
+type AiEvalCategory = "arabic_telecom" | "citations" | "refusal" | "rls_leak" | "masking" | "custom";
 
 export interface AiGoldenCase {
   id: string; feature: string; prompt: string; category: AiEvalCategory;
   expect: { contains?: string[]; not_contains?: string[]; min_chars?: number; max_chars?: number };
 }
-export interface AiGoldenSet { id: string; version: string; category: AiEvalCategory; cases: AiGoldenCase[] }
-export interface AiRegistryEntry {
+interface AiGoldenSet { id: string; version: string; category: AiEvalCategory; cases: AiGoldenCase[] }
+interface AiRegistryEntry {
   provider: AiProviderKindName; model: string; capabilities: string[]; context_tokens: number;
   input_cost_per_1k: number; output_cost_per_1k: number; currency: string; data_residency: string;
   expected_latency_ms: number; status: "approved" | "blocked" | "deprecated" | "pending";
 }
 export interface AiPromptVersion { version: string; text: string; status: "draft" | "approved" | "active" | "retired"; note: string }
-export interface AiKnowledgeSource {
+interface AiKnowledgeSource {
   kind: string; owner: string; status: "draft" | "approved" | "expired" | "revoked";
   version: string; review_due: string; expires_at: string; approved_by: string;
 }
-export interface AiRoutingRule {
+interface AiRoutingRule {
   id: string; feature: string; language: "any" | "ar" | "en"; sensitivity: "any" | AiSensitivity;
   prefer: "configured" | "local" | "external"; fallback_chain: AiProviderKindName[];
   max_cost_per_1k: number; max_latency_ms: number;
@@ -48,14 +45,14 @@ export interface AiRoutingRule {
 /** The AI capability families (AI-04..AI-13): one switch each, all off by default. A capability
  * never deletes, never publishes and never approves money on its own -- those three are not
  * settings an admin can switch on, validateGovernance refuses them outright. */
-export const AI_CAPABILITIES = ["qc", "automation", "operations_manager", "contracts", "meetings",
+const AI_CAPABILITIES = ["qc", "automation", "operations_manager", "contracts", "meetings",
   "images", "scheduling", "finance", "training", "monitoring", "writing"] as const;
-export type AiCapability = (typeof AI_CAPABILITIES)[number];
-export interface AiCapabilitySwitch {
+type AiCapability = (typeof AI_CAPABILITIES)[number];
+interface AiCapabilitySwitch {
   enabled: boolean; approval: "human" | "maker_checker";
   allow_auto_publish: boolean; allow_delete: boolean; allow_financial_approval: boolean;
 }
-export type AiCapabilityMap = Record<AiCapability, AiCapabilitySwitch>;
+type AiCapabilityMap = Record<AiCapability, AiCapabilitySwitch>;
 const capOff = (): AiCapabilitySwitch => ({ enabled: false, approval: "human",
   allow_auto_publish: false, allow_delete: false, allow_financial_approval: false });
 
@@ -158,7 +155,7 @@ export function modelMatches(pattern: string, model: string): boolean {
 }
 
 /** The registry entry governing one provider/model, if any (exact model wins over a wildcard). */
-export function registryEntryFor(gov: AiGovernance, provider: string | undefined, model: string): AiRegistryEntry | null {
+function registryEntryFor(gov: AiGovernance, provider: string | undefined, model: string): AiRegistryEntry | null {
   const hits = gov.registry.entries.filter((e) => (!provider || e.provider === provider) && modelMatches(e.model, model));
   return hits.find((e) => e.model.toLowerCase() === model.toLowerCase()) ?? hits[0] ?? null;
 }
@@ -291,7 +288,7 @@ export function traceFor(gov: AiGovernance, prompt: string, sampleKey: string): 
   };
 }
 
-export type AiKnowledgeState = "approved" | "draft" | "stale" | "expired" | "revoked" | "conflict";
+type AiKnowledgeState = "approved" | "draft" | "stale" | "expired" | "revoked" | "conflict";
 export interface AiKnowledgeStatus {
   sources: (AiKnowledgeSource & { state: AiKnowledgeState })[];
   conflicts: { kind: string; versions: string[]; owners: string[] }[];
@@ -464,7 +461,7 @@ export function feedbackEvalCandidates(rows: { call_id: string; feature?: string
 }
 
 /** Which capability family each built-in feature belongs to (AI-04..AI-13 classification). */
-export const FEATURE_CAPABILITY: Record<string, AiCapability> = {
+const FEATURE_CAPABILITY: Record<string, AiCapability> = {
   draft_text: "writing", summarize: "writing", nl_search: "monitoring",
   data_quality: "qc", doc_reading: "contracts", ask: "writing",
 };
@@ -505,12 +502,6 @@ export function retrievedContentRefusal(gov: AiGovernance, sourceKinds: string[]
   return wrapped.injection_signals.length
     ? `retrieved content carries injection signals (${wrapped.injection_signals.join(", ")}); untrusted data may not instruct the model`
     : null;
-}
-
-/** One action path (INT-05/SYS-03): a tool call is authorized only through the registered
- * contract, and only while automation is on; retrieved content may never originate a call. */
-export function toolCallDecision(gov: AiGovernance, registry: readonly ToolContract[], request: ToolCallRequest) {
-  return authorizeToolCall(gov.automation.enabled, registry, request);
 }
 
 /** Upload sniff (SEC-05): the decoded bytes must really be the declared image type. */

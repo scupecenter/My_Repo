@@ -142,7 +142,7 @@ export const INITIATION_TOPICS = [
   'wbs', 'sequence', 'risk', 'resource', 'quality', 'communications',
   'finance', 'contracts', 'stakeholder', 'steering_committee',
 ] as const;
-export type InitiationTopic = (typeof INITIATION_TOPICS)[number];
+type InitiationTopic = (typeof INITIATION_TOPICS)[number];
 export interface InitiationAskSettings {
   enabled: boolean; topics_enabled: InitiationTopic[];
   require_evidence: boolean; require_diff_preview: boolean;
@@ -151,7 +151,7 @@ export interface InitiationAskSettings {
   idempotency_required: boolean; undo_before_approval: boolean;
   audit_enabled: boolean; max_proposals: number;
 }
-export const INITIATION_ASK_DEFAULTS: InitiationAskSettings = {
+const INITIATION_ASK_DEFAULTS: InitiationAskSettings = {
   enabled: false, topics_enabled: [], require_evidence: true,
   require_diff_preview: true, separate_copied_inferred: true,
   review_required: true, approver_roles: ['pmo'], reviewer_roles: ['pmo'],
@@ -178,19 +178,6 @@ export function normalizeInitiationAsk(raw: Partial<InitiationAskSettings> | und
     max_proposals: typeof g.max_proposals === 'number'
       ? Math.min(500, Math.max(1, Math.trunc(g.max_proposals))) : INITIATION_ASK_DEFAULTS.max_proposals,
   };
-}
-export interface InitiationProposalResult {
-  ok: boolean; duplicate: boolean; next_status: string; mode: 'draft_only';
-  official: boolean;
-  official_entry: { via: 'record_owner'; owner_module: string; proposal_id: string } | null;
-  problems: string[];
-  preview: { diff: unknown[]; copied_claims: unknown[]; inferred_claims: unknown[];
-    sources: unknown[]; evidence: unknown[] };
-}
-export function useInitiationProposal() {
-  return useMutation<InitiationProposalResult, ApiError, Record<string, unknown>>({
-    mutationFn: (body) => api.post('/ask/initiation-proposal', { body }),
-  });
 }
 
 /** The visible context envelope (QAL-03): grants nothing; the server re-checks scope. */

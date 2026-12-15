@@ -21,7 +21,6 @@ import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { StatusChip } from '@/components/SiteLifecycle';
 
-export { SiteLifecycle, StatusChip, STATUS_TONE } from '@/components/SiteLifecycle';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import type { ColDef } from '@/lib/tablePrefs';
 

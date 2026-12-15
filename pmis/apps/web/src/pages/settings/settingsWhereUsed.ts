@@ -174,25 +174,3 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'connect/mobile': { en: 'The Connect Mobile app for every employee: distribution (APK/AAB and IPA), sign-in and device rules, offline work, GPS attendance, push notifications, the marketplace cards and the release settings. Off by default; nothing changes for anyone while it is off.', ar: 'تطبيق Connect Mobile لكل موظف: التوزيع (APK/AAB وIPA) وقواعد تسجيل الدخول والأجهزة والعمل دون اتصال وحضور GPS وإشعارات الدفع وبطاقات المتجر وإعدادات الإصدار. متوقف افتراضيًا؛ لا يتغير شيء لأي شخص ما دام متوقفًا.', to: '/admin/settings/connect/mobile' },
 };
 
-/** One generated where-used row of GET /settings/engine/where-used (9640). */
-interface RegistryWhereUsedRow {
-  key: string;
-  group: string;
-  section: string | null;
-  screen: string | null;
-  consumers: { surface: string; route: string | null; en: string | null; ar: string | null }[];
-}
-
-/** Build the section where-used map from the registry-generated rows, overriding the static seed per section. */
-export function whereUsedFromRegistry(rows: readonly RegistryWhereUsedRow[]): Readonly<Record<string, WhereUsed>> {
-  const out: Record<string, WhereUsed> = { ...WHERE_USED };
-  for (const row of rows) {
-    if (!row.section) continue;
-    const en = row.consumers.map((c) => c.en).filter(Boolean).join(' ');
-    const ar = row.consumers.map((c) => c.ar).filter(Boolean).join(' ');
-    if (!en && !ar) continue;
-    const to = row.consumers.find((c) => c.route)?.route ?? undefined;
-    out[row.section] = { en: en || out[row.section]?.en || '', ar: ar || out[row.section]?.ar || '', ...(to ? { to } : {}) };
-  }
-  return out;
-}

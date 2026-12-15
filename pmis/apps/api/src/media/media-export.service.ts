@@ -19,7 +19,7 @@ import { applyContext } from '../common/context';
 import { MediaService, type MediaRow } from './media.service';
 
 /** The hard ceiling of one export's selection. The limit an admin sets (Settings > Data > Files and exports limits, default 1000) is checked after the parse; the size cap in Settings > Documents > Media is the other limit. */
-export const MEDIA_EXPORT_MAX_ITEMS = 5000;
+const MEDIA_EXPORT_MAX_ITEMS = 5000;
 
 const body = z.object({
   items: z.array(z.object({ kind: z.enum(['document_file', 'snag_photo']), id: z.guid() }).strict()).min(1).max(MEDIA_EXPORT_MAX_ITEMS),

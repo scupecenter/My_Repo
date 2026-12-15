@@ -8,7 +8,7 @@ import { colIndex, colLetter, OoxmlError, OoxmlWorkbook, type SheetCell, type Sh
  * guardXlsx (no macros, no embedded objects, no external links, no zip bomb) before it is read, formulas are never evaluated (the cached result is read).
  */
 
-export interface FreeColumn {
+interface FreeColumn {
   col: string;
   header: string;
   /** The header as an object key: lower case, runs of other characters as one underscore, unique in the table. */
@@ -16,7 +16,7 @@ export interface FreeColumn {
   type: 'text' | 'number' | 'date' | 'boolean' | 'mixed' | 'empty';
   filled: number;
 }
-export interface FreeRow { row_no: number; values: Record<string, string | number | boolean | null> }
+interface FreeRow { row_no: number; values: Record<string, string | number | boolean | null> }
 export interface FreeTable {
   sheet: string;
   title: string | null;
@@ -30,7 +30,7 @@ export interface FreeTable {
   notes: string[];
 }
 export interface FreeLayoutLimits { maxTables: number; maxRows: number; headerLookAhead: number; maxGapRows: number }
-export const FREE_LAYOUT_LIMITS: FreeLayoutLimits = { maxTables: 20, maxRows: 5000, headerLookAhead: 3, maxGapRows: 2 };
+const FREE_LAYOUT_LIMITS: FreeLayoutLimits = { maxTables: 20, maxRows: 5000, headerLookAhead: 3, maxGapRows: 2 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TOTAL = /^\s*(grand\s+total|sub\s*total|total|sum|المجموع|الاجمالي|الإجمالي|إجمالي)\b/i;

@@ -7,7 +7,7 @@ import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
-export const LABEL_COLOURS = ['red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'] as const;
+const LABEL_COLOURS = ['red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'] as const;
 const KIND = z.enum(['site', 'register_record', 'task', 'document', 'snag', 'issue', 'warehouse_item']);
 const createSchema = z.object({ name: z.string().trim().min(1).max(40), colour: z.enum(LABEL_COLOURS) }).strict();
 const patchSchema = z.object({ name: z.string().trim().min(1).max(40).optional(), colour: z.enum(LABEL_COLOURS).optional() }).strict().refine((v) => Object.keys(v).length > 0, 'send at least one field');

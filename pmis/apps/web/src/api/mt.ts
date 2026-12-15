@@ -32,13 +32,6 @@ export function useCreateMeeting() {
   return useMutation<Meeting, ApiError, MeetingCreate>({ mutationFn: (body) => api.post('/meetings', { body }), onSettled: () => refreshMeetings(qc) });
 }
 
-export function useUpdateMeeting(id: string) {
-  const qc = useQueryClient();
-  return useMutation<Meeting, ApiError, { version: number; body: MeetingUpsert }>({
-    mutationFn: ({ version, body }) => api.patch(`/meetings/${id}`, { version, body }), onSettled: () => refreshMeetings(qc),
-  });
-}
-
 export function useCancelMeeting(id: string) {
   const qc = useQueryClient();
   return useMutation<Meeting, ApiError, { reason?: string }>({ mutationFn: (body) => api.post(`/meetings/${id}/cancel`, { body }), onSettled: () => refreshMeetings(qc) });

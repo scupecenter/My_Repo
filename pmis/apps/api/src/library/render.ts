@@ -12,7 +12,7 @@ const esc = (s: unknown): string => String(s).replace(/[&<>"']/g, (c) => ({ '&':
 
 type Ctx = Record<string, unknown>;
 
-export function getPath(c: unknown, p: string): unknown {
+function getPath(c: unknown, p: string): unknown {
   if (p === 'this') return c;
   return p.split('.').reduce<unknown>((o, k) => (o === null || o === undefined || typeof o !== 'object' ? undefined : (o as Record<string, unknown>)[k]), c);
 }
@@ -98,7 +98,7 @@ function makeBlockScanner(src: string, withElse: boolean): (from: number) => { i
   };
 }
 
-export const MAX_BLOCK_DEPTH = 32;
+const MAX_BLOCK_DEPTH = 32;
 
 export function renderForm(tpl: string, data: Ctx): RenderResult {
   const missing = new Set<string>();

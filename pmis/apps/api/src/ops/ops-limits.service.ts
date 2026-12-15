@@ -14,7 +14,7 @@ const putBody = z.object({
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
-export interface OpsLimitItem {
+interface OpsLimitItem {
   key: string;
   group: 'sessions' | 'rows' | 'exports' | 'media';
   unit: 'hours' | 'seconds' | 'rows' | 'sites' | 'entries' | 'attempts' | 'per_minute';

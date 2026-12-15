@@ -7,7 +7,7 @@ import { strFromU8, strToU8, zipSync } from 'fflate';
  * it must be a plain OOXML workbook (.xlsx), never a macro-enabled one (.xlsm, a renamed file with a VBA project), and it must not expand to
  * an unreasonable size (zip bomb). The zip directory is read by hand, so a hostile file never reaches the parser first.
  */
-export type GuardReject = 'not_xlsx' | 'macros_not_allowed' | 'size_or_rows_exceeded';
+type GuardReject = 'not_xlsx' | 'macros_not_allowed' | 'size_or_rows_exceeded';
 
 export interface GuardResult {
   ok: boolean;

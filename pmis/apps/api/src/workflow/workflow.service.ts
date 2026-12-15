@@ -76,7 +76,7 @@ export interface CommentThreadSettingsDto {
   can_edit: boolean;
 }
 
-export interface CommentReactionDto {
+interface CommentReactionDto {
   emoji: string;
   count: number;
   mine: boolean;

@@ -8,10 +8,10 @@ import { DbService } from '../../db/db.service';
 import { Perf57Store, perf57Module, rejectForgedScope } from './persisted';
 import { PERF57_OPS, runPerf57 } from './perf57.dispatch';
 
-export const PERF57_ITEMS = ['PERF-05', 'PERF-07'] as const;
-export const PERF57_SETTINGS_KEY = 'perf57.measure';
-export const PERF57_DEFAULTS: Record<string, unknown> = { minProjects: 1000, minSites: 1000, minSamples: 30, regressionRatioPercent: 150, regressionMinDeltaMs: 100, bundleRegressionRatioPercent: 110, bundleMinDeltaKb: 50, alertChannels: ['in_app'], nplus1Threshold: 5, maxQueriesPerRequest: 100, maxDbMsPerRequest: 2000, budgetMode: 'warn', logSensitiveValues: false, retentionDays: 365 };
-export const PERF57_OUT_OF_SCOPE = ['no general cache','no optimistic update','no AI streaming','no speculative index without proven slow-query evidence','sensitive parameter values are never logged or stored','budget enforcement only from stored settings after a measured baseline','a measurement below thousands-of-projects/sites scale never proves the large-data claim'] as const;
+const PERF57_ITEMS = ['PERF-05', 'PERF-07'] as const;
+const PERF57_SETTINGS_KEY = 'perf57.measure';
+const PERF57_DEFAULTS: Record<string, unknown> = { minProjects: 1000, minSites: 1000, minSamples: 30, regressionRatioPercent: 150, regressionMinDeltaMs: 100, bundleRegressionRatioPercent: 110, bundleMinDeltaKb: 50, alertChannels: ['in_app'], nplus1Threshold: 5, maxQueriesPerRequest: 100, maxDbMsPerRequest: 2000, budgetMode: 'warn', logSensitiveValues: false, retentionDays: 365 };
+const PERF57_OUT_OF_SCOPE = ['no general cache','no optimistic update','no AI streaming','no speculative index without proven slow-query evidence','sensitive parameter values are never logged or stored','budget enforcement only from stored settings after a measured baseline','a measurement below thousands-of-projects/sites scale never proves the large-data claim'] as const;
 
 const runBody = z.object({ op: z.string().trim().min(1).max(64), body: z.record(z.string(), z.unknown()).default({}) }).strict();
 const settingsSave = z.object({ scope: z.enum(['global','tenant','project','role','user']), scopeId: z.string().max(128).default(''),

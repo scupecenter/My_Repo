@@ -30,7 +30,7 @@ import { aiCostMeter, aiPlatformCallerContext, estimateCallCost } from "./ai-pla
 const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask", "ask_memory", "semantic_index", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
 
 /** The AI Ask settings defaults (9937): today's behaviour until an admin changes them in Settings > AI. */
-export const AI_ASK_DEFAULTS = {
+const AI_ASK_DEFAULTS = {
   // AI-side model tuning only. The Ask caps, citation requirement and answer language are the Ask
   // module's single settings set (ask.features, 3210/3240); they are not duplicated here.
   max_records: 0, max_answer_chars: 8000,
@@ -41,13 +41,13 @@ export const AI_ASK_DEFAULTS = {
   // one Ask entry, panel and shortcut.
 };
 /** The Ask memory settings defaults (9734): today's behaviour until an admin changes them in Settings > AI. */
-export const AI_MEMORY_DEFAULTS = {
+const AI_MEMORY_DEFAULTS = {
   session_ttl_hours: 24, max_turns: 50, max_sessions: 20,
   context_turns: 10, context_chars: 6000, emergency_stop: false,
   context_max_selection: 100, clarification_enabled: true, proposals_enabled: true,
 };
-export type AiMemorySettings = typeof AI_MEMORY_DEFAULTS;
-export { AI_GOVERNANCE_DEFAULTS, type AiGovernance };
+type AiMemorySettings = typeof AI_MEMORY_DEFAULTS;
+export { type AiGovernance };
 export type AiAskSettings = typeof AI_ASK_DEFAULTS;
 export type AiFeature = (typeof FEATURES)[number];
 

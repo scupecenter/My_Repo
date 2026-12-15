@@ -3,9 +3,9 @@ import { api, ApiError } from './client';
 
 /** K5 (migration 0878): the company score, computed on read; the settings and the bounded adjustment. */
 export const FACTORS = ['schedule', 'quality', 'snags', 'delays', 'cost_of_delay', 'completed_work', 'compliance', 'responsiveness'] as const;
-export type ScoreFactor = (typeof FACTORS)[number];
-export interface ScoreLine { factor: string; weight: number; value: number | null; source: 'computed' | 'custom' | 'none'; used_weight: number; label_en?: string; label_ar?: string }
-export interface ScoreFlow {
+type ScoreFactor = (typeof FACTORS)[number];
+interface ScoreLine { factor: string; weight: number; value: number | null; source: 'computed' | 'custom' | 'none'; used_weight: number; label_en?: string; label_ar?: string }
+interface ScoreFlow {
   tasks: number; late_tasks: number; late_days: number; sites: number; started_in_time: number;
   avg_days_access_to_start: number | null; avg_days_assigned_to_access: number | null;
   po_value: number | null; rate_per_day: number | null; currency: string | null; delay_cost: number | null;

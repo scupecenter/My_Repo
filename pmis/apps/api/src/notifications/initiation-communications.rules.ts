@@ -44,7 +44,7 @@ export interface InitiationCommunicationsSettings {
   ai_draft_enabled: boolean;
   notify_on_blocked: boolean;
 }
-export const INITIATION_COMMUNICATIONS_SETTINGS_DEFAULTS: InitiationCommunicationsSettings = {
+const INITIATION_COMMUNICATIONS_SETTINGS_DEFAULTS: InitiationCommunicationsSettings = {
   enabled: true,
   plan_required: true,
   min_stakeholders: 1,
@@ -85,7 +85,7 @@ export const INITIATION_COMMUNICATION_EVENTS = [
   'decision',
   'engagement_review',
 ] as const;
-export type InitiationCommunicationEventKind = (typeof INITIATION_COMMUNICATION_EVENTS)[number];
+type InitiationCommunicationEventKind = (typeof INITIATION_COMMUNICATION_EVENTS)[number];
 
 export interface InitiationCommunicationsPlan {
   project_ref: string;
@@ -235,7 +235,7 @@ export function assessInitiationCommunicationsPlan(
 }
 
 /* --- Governed AI draft: plan or stakeholder-notification record ------ */
-export type InitiationCommunicationsDraftStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
+type InitiationCommunicationsDraftStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'undone';
 export interface InitiationCommunicationsAiDraft {
   status: InitiationCommunicationsDraftStatus;
   official: false; // a draft is never the official plan and never sent

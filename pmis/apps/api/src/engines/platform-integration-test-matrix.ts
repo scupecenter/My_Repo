@@ -1,19 +1,3 @@
-/**
- * Platform integration test matrix: the one definition of what must be proven
- * for every platform integration area before it is called complete, and the
- * coverage decision over executed cases. The tests themselves stay in their
- * carriers (link-leak matrix, acceptance tests, per-engine tests); this is
- * NOT another test suite and runs nothing. What is new is only the matrix:
- * areas x scenarios, each cell one required case id, so a gap is a named
- * missing cell instead of an opinion. An admin chooses the required areas
- * and scenarios and the pass threshold in settings; the defaults below are
- * the complete platform set. While disabled the matrix requires nothing,
- * exactly as before.
- *
- * Complete settings (setting key `platform.integration_test_matrix`): an
- * admin only chooses, activates and adds data; no coding is ever needed.
- */
-export const PLATFORM_INTEGRATION_TEST_MATRIX_SETTINGS_KEY = 'platform.integration_test_matrix';
 
 /** Every integration area of the platform; an admin may narrow the required set. */
 export const PLATFORM_INTEGRATION_AREAS = [
@@ -64,7 +48,7 @@ export interface PlatformIntegrationTestMatrixSettings {
   passCoveragePercent: number;
 }
 
-export const PLATFORM_INTEGRATION_TEST_MATRIX_DEFAULTS: PlatformIntegrationTestMatrixSettings = {
+const PLATFORM_INTEGRATION_TEST_MATRIX_DEFAULTS: PlatformIntegrationTestMatrixSettings = {
   enabled: false,
   requiredAreas: [],
   requiredScenarios: [],
@@ -82,7 +66,7 @@ const pickKnown = (values: unknown, known: readonly string[]): string[] => {
   return known.filter((k) => wanted.has(k));
 };
 
-export function resolvePlatformIntegrationTestMatrixSettings(
+function resolvePlatformIntegrationTestMatrixSettings(
   stored: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined,
 ): PlatformIntegrationTestMatrixSettings {
   const s = stored ?? {};
@@ -100,7 +84,7 @@ export function resolvePlatformIntegrationTestMatrixSettings(
 }
 
 /** The case id of one matrix cell: `<area>.<scenario>`. */
-export const matrixCaseId = (area: string, scenario: string): string => `${area}.${scenario}`;
+const matrixCaseId = (area: string, scenario: string): string => `${area}.${scenario}`;
 
 /** Every required case id under the settings; empty while disabled. */
 export function requiredMatrixCases(

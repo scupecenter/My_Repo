@@ -15,7 +15,7 @@ import { beginContext } from '../common/session-context';
  * carrying scope/permissions/tenant/user fields is rejected by strict schemas
  * in the dispatch layer and never trusted here.
  */
-export interface Ai48Scope { user_id: string; roles: string[]; regions: number[] | null; is_admin: boolean }
+interface Ai48Scope { user_id: string; roles: string[]; regions: number[] | null; is_admin: boolean }
 export interface Ai48Record {
   id: string; item_code: string; kind: string; owner_id: string; project_code: string | null;
   region_id: number | null; status: string; title: string; payload: Record<string, unknown>;
@@ -26,7 +26,7 @@ export interface Ai48Field { name: string; label_en: string; label_ar: string; t
 export interface Ai48Op { op: string; item: string; write: boolean; fields: Ai48Field[] }
 export interface Ai48Ctx { auth: AuthContext; scope: Ai48Scope; grants: string[] }
 
-export const AI48_ITEM_MODULE: Record<string, string> = {
+const AI48_ITEM_MODULE: Record<string, string> = {
   'AI-04.04': 'quality', 'AI-08.02': 'quality', 'MOB-04': 'quality', 'MOB-18': 'quality',
   'AI-06.02': 'library', 'AI-06.03': 'library', 'AI-06.06': 'library', 'QAL-28': 'library',
   'AI-08.03': 'rf_design', 'AI-08.04': 'rf_design', 'AI-08.05': 'sites',

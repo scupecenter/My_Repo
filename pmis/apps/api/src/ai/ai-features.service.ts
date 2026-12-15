@@ -21,7 +21,7 @@ export interface AiSource {
 }
 
 /** Stamp citation freshness (source version/owner/review date) onto sources by entity kind. */
-export function enrichSources(sources: AiSource[], knowledge: ({ kind: string; source_version: string | null; owner: string | null; review_due: string | null; fresh: boolean } | null)[]): AiSource[] {
+function enrichSources(sources: AiSource[], knowledge: ({ kind: string; source_version: string | null; owner: string | null; review_due: string | null; fresh: boolean } | null)[]): AiSource[] {
   return sources.map((src) => {
     const k = knowledge.find((x) => x && x.kind === src.entity);
     return k ? { ...src, source_version: k.source_version, owner: k.owner, review_due: k.review_due, fresh: k.fresh } : src;

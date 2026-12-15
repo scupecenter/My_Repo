@@ -30,7 +30,7 @@ export const OPERATORS: Record<FilterFieldType, readonly FilterOperator[]> = {
   bool: ['is', 'empty', 'not_empty'],
 };
 
-export interface FilterOption { value: string; label_en: string; label_ar?: string | null }
+interface FilterOption { value: string; label_en: string; label_ar?: string | null }
 
 /** The group of a field in the builder's dropdown (0.15.45): a stable key and the two labels. */
 export interface FilterGroupInfo { key: string; label_en: string; label_ar: string }
@@ -67,12 +67,12 @@ const condition = z.object({
   value: z.union([scalar, z.array(scalar).max(FILTER_LIMITS.maxValues), z.null()]).optional(),
 }).strict();
 const subGroup = z.object({ op: z.enum(['and', 'or']), items: z.array(condition).max(FILTER_LIMITS.maxItemsPerGroup) }).strict();
-export const filterTreeSchema = z.object({
+const filterTreeSchema = z.object({
   op: z.enum(['and', 'or']),
   items: z.array(z.union([condition, subGroup])).max(FILTER_LIMITS.maxItemsPerGroup),
 }).strict();
 
-export type FilterCondition = z.infer<typeof condition>;
+type FilterCondition = z.infer<typeof condition>;
 export type FilterGroup = z.infer<typeof filterTreeSchema>;
 type Scalar = z.infer<typeof scalar>;
 

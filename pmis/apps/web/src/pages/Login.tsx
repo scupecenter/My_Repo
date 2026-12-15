@@ -15,10 +15,10 @@ import { useProductNameText } from '@/lib/useProductName';
 
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
 /** Microsoft 365 sign-in stays in the code but is hidden until IT registers the app (ADR 0012). */
-export const M365_ENABLED = import.meta.env.VITE_M365_ENABLED === 'true';
+const M365_ENABLED = import.meta.env.VITE_M365_ENABLED === 'true';
 
 /** One box. The browser is sent to the API, which resolves the identifier server-side and redirects to Microsoft 365. */
-export function loginUrl(identifier: string, returnTo = '/my-work') {
+function loginUrl(identifier: string, returnTo = '/my-work') {
   const q = new URLSearchParams({ return_to: returnTo });
   if (identifier.trim()) q.set('identifier', identifier.trim());
   return USE_MOCKS ? `/mock-m365?${q}` : `${API_BASE}/auth/login?${q}`;

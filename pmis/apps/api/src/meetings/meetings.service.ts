@@ -42,8 +42,8 @@ const featuresBody = z.object({
   value: z.record(z.string(), z.unknown()),
 }).strict();
 
-export interface MeetingParticipantDto { user: UserRef; role: string; rsvp: string; responded_at: Date | null }
-export interface MeetingDecisionDto { id: string; position: number; body: string; task_id: string | null; created_by: UserRef | null; created_at: Date; linked_by: UserRef | null; linked_at: Date | null }
+interface MeetingParticipantDto { user: UserRef; role: string; rsvp: string; responded_at: Date | null }
+interface MeetingDecisionDto { id: string; position: number; body: string; task_id: string | null; created_by: UserRef | null; created_at: Date; linked_by: UserRef | null; linked_at: Date | null }
 export interface MeetingDto {
   id: string; title: string; body: string; site_id: string | null; site_code: string | null;
   starts_at: Date; ends_at: Date; provider: string; join_url: string | null; location: string | null;
