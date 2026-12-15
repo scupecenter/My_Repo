@@ -18,6 +18,11 @@ import {
   assessInit03AiDraft, init03AiDraftSettingsFromStored,
   type Init03Action, type Init03Role,
 } from './init03-ai-draft.rules';
+import { assertSinglePlcBinding, validatePlcWbsAssignment } from './plc-wbs-assignment';
+import {
+  canPromote, LAUNCH_SCENARIO_LABELS, readinessBand, readinessPct, scenarioDeltas, scenarioScores,
+  type ScenarioMetrics,
+} from './launch-scenario.rules';
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const nodeSchema = z.object({
@@ -122,6 +127,22 @@ const init03DraftSchema = z.object({
     confidence: z.number().min(0).max(1),
     current: z.record(z.string(), init03Scalar).nullable().optional(),
   }).strict()).min(1).max(200),
+}).strict();
+const launchScenarioPreviewSchema = z.object({
+  material_lines: z.array(z.object({
+    required: z.number().min(0), delivered: z.number().min(0),
+  }).strict()).max(2000).optional(),
+  scenarios: z.array(z.object({
+    code: z.string().trim().min(1).max(80),
+    cost: z.number().nullable().optional(),
+    finish_date: dateSchema.nullable().optional(),
+    site_count: z.number().int().min(0).nullable().optional(),
+    risk_score: z.number().nullable().optional(),
+    benefit_score: z.number().nullable().optional(),
+    status: z.string().trim().min(1).max(40).optional(),
+  }).strict()).min(1).max(50),
+  baseline_code: z.string().trim().min(1).max(80).optional(),
+  can_approve: z.boolean().optional(),
 }).strict();
 const plcSequencePreviewSchema = z.object({
   nodes: z.array(z.object({
@@ -253,7 +274,26 @@ export class PmoWbsService {
         explicitStageCode: b.explicit_stage_code ?? null,
         explicitWbsPackageId: b.explicit_wbs_package_id ?? null,
       });
-      return { context: ctx, writes: false };
+      // PLC <-> WBS binding: one stage of the project copy and one WBS package of the
+      // same project; a package planned under another stage stops the save.
+      const assignment = ctx.wbsPackageId
+        ? validatePlcWbsAssignment({
+            projectId: b.project_id,
+            copyStageCodes: b.copy_stage_codes,
+            lifecycleVersion: 1,
+            assignment: {
+              projectId: b.project_id, stageCode: ctx.stageCode,
+              wbsPackageId: ctx.wbsPackageId, kind: 'task',
+            },
+            wbsPackage: {
+              id: ctx.wbsPackageId,
+              projectId: b.origin.wbs_package_project_id ?? b.project_id,
+              code: b.origin.origin_id, stageCode: b.origin.stage_code,
+            },
+          })
+        : null;
+      if (assignment) assertSinglePlcBinding([], assignment);
+      return { context: ctx, assignment, writes: false };
     } catch (e) {
       throw problems.validation([{ path: '/origin', code: 'plc_task_context', message: (e as Error).message }]);
     }
@@ -345,6 +385,36 @@ export class PmoWbsService {
     } catch (e) {
       throw problems.validation([{ path: '/links', code: 'plc_sequence', message: (e as Error).message }]);
     }
+  }
+
+  /**
+   * Launch waves, material readiness and scenario compare/promote (10946):
+   * compute only, mirroring the DB doors. The site tree read runs first, so
+   * the pmo_wbs switch and the caller's regions decide; nothing is written
+   * and promotion itself stays with the existing approved-plan save.
+   */
+  async launchScenarioPreview(auth: AuthContext, site: string, body: unknown): Promise<unknown> {
+    await this.limit(auth);
+    const b = parse(launchScenarioPreviewSchema, body ?? {});
+    await this.tree(site);
+    const metrics: ScenarioMetrics[] = b.scenarios.map((s) => ({
+      code: s.code, cost: s.cost ?? null, finishDate: s.finish_date ?? null,
+      siteCount: s.site_count ?? null, riskScore: s.risk_score ?? null,
+      benefitScore: s.benefit_score ?? null,
+    }));
+    const baseline = metrics.find((m) => m.code === b.baseline_code) ?? metrics[0]!;
+    const pct = readinessPct(b.material_lines ?? []);
+    return {
+      labels: LAUNCH_SCENARIO_LABELS,
+      readiness: { pct, band: readinessBand(pct) },
+      baseline: baseline.code,
+      deltas: metrics.map((m) => scenarioDeltas(baseline, m)),
+      scores: scenarioScores(metrics),
+      promote: b.scenarios.map((s) => ({
+        code: s.code, can_promote: canPromote(s.status ?? 'draft', b.can_approve === true),
+      })),
+      writes: false,
+    };
   }
 
   // --- WBS structures (9921): dictionary, coding, OBS/CBS/RBS/RACI, control accounts ---

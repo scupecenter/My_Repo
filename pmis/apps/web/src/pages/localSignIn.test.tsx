@@ -889,6 +889,7 @@ describe('hybrid mode list', () => {
       'POST /pmo-wbs/:site/wbs/nodes', 'PUT /pmo-wbs/:site/wbs/nodes/:id', 'DELETE /pmo-wbs/:site/wbs/nodes/:id',
       'POST /pmo-wbs/:site/wbs/dependencies', 'DELETE /pmo-wbs/:site/wbs/dependencies/:id', 'GET /pmo-wbs/:site/cpm',
       'POST /pmo-wbs/:site/simulate', 'POST /pmo-wbs/:site/level', 'POST /pmo-wbs/:site/plc/task-context-preview',
+      'POST /pmo-wbs/:site/plc/launch-scenario-preview',
       'POST /pmo-wbs/:site/plc/sequence-preview', 'GET /pmo/wbs21/records', 'GET /pmo/wbs21/settings',
       'GET /pmo/wbs21/settings/export', 'GET /pmo/wbs21/surface', 'POST /pmo/wbs21/records',
       'POST /pmo/wbs21/records/:x/transition', 'POST /pmo/wbs21/run', 'POST /pmo/wbs21/settings/rollback',

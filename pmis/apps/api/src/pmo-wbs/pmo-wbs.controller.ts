@@ -66,6 +66,13 @@ export class PmoWbsController {
     return this.svc.plcTaskContextPreview(auth, site, body);
   }
 
+  // Launch readiness and scenario compare/promote preview (10946, compute only).
+  @Post('plc/launch-scenario-preview')
+  @HttpCode(200)
+  launchScenarioPreview(@Auth() auth: AuthContext, @Param('site', new ParseUUIDPipe()) site: string, @Body() body: unknown) {
+    return this.svc.launchScenarioPreview(auth, site, body);
+  }
+
   @Post('plc/sequence-preview')
   @HttpCode(200)
   plcSequencePreview(@Auth() auth: AuthContext, @Param('site', new ParseUUIDPipe()) site: string, @Body() body: unknown) {
