@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { checkAnswers, checkPhotos, type FieldForm } from '../src/field-forms/field-forms.service';
+import {
+  evaluateQc, qcAiDraft, qcDecisionErrors, qcFormSettings, qcLinkErrors,
+  qcOverall, qcReport, qcTemplateErrors,
+} from '../src/field-forms/kcp-smart-qc.rules';
+
+/** ISDP-05: KCP and Smart QC control points on the field-form checklist carrier. */
+const FORM = {
+  code: 'kcp_tower', name_en: 'Tower KCP', name_ar: 'نقاط تحكم البرج', enabled: true, signature: false,
+  quality: { ...qcFormSettings(undefined), require_task: true, ai_draft_enabled: true },
+  fields: [
+    { key: 'anchor', label_en: 'Anchor torque', label_ar: '', type: 'check', required: true, options: [], photo: 'required',
+      qc: { kind: 'kcp', severity: 'critical', on_fail: 'snag_ncr', blocking: true } },
+    { key: 'paint', label_en: 'Paint finish', label_ar: '', type: 'check', required: true, options: [], photo: 'required',
+      qc: { kind: 'smart_qc', severity: 'minor', on_fail: 'snag', blocking: false } },
+  ],
+} as unknown as FieldForm;
+
+describe('KCP/Smart QC template', () => {
+  it('accepts control points and refuses a point without a mandatory photo or follow-up', () => {
+    expect(qcTemplateErrors(FORM.fields, qcFormSettings(FORM.quality))).toEqual([]);
+    const bad = FORM.fields.map((f) => ({ ...f, photo: 'optional' as const }));
+    expect(qcTemplateErrors(bad, qcFormSettings(FORM.quality))).toContain('qc_photo_not_required:anchor');
+    const noFollow = FORM.fields.map((f) => f.key === 'anchor' ? { ...f, qc: { ...f.qc!, on_fail: 'none' as const } } : f);
+    expect(qcTemplateErrors(noFollow, qcFormSettings(FORM.quality))).toContain('qc_critical_needs_followup:anchor');
+    expect(qcTemplateErrors([], qcFormSettings(undefined))).toContain('qc_no_control_points');
+  });
+});
+
+describe('KCP/Smart QC submission', () => {
+  it('a failed point is a valid answer but still needs its photo', () => {
+    expect(checkAnswers(FORM, { anchor: false, paint: true })).toEqual([]);
+    expect(checkPhotos(FORM, { anchor: false, paint: true }, { paint: 'x' }).map((e) => e.path)).toEqual(['/photos/anchor']);
+    expect(checkPhotos(FORM, { anchor: false, paint: true }, { anchor: 'x', paint: 'y' })).toEqual([]);
+  });
+
+  it('evaluates follow-ups: a critical failure opens Snag and NCR and blocks acceptance', () => {
+    const { errors, evaluation } = evaluateQc(FORM.fields, { anchor: false, paint: true }, ['anchor', 'paint']);
+    expect(errors).toEqual([]);
+    expect(evaluation?.failed).toEqual(['anchor']);
+    expect(evaluation?.followups).toEqual([{ key: 'anchor', action: 'snag' }, { key: 'anchor', action: 'ncr' }]);
+    expect(evaluation?.acceptance_blocked).toBe(true);
+    expect(evaluateQc(FORM.fields, { anchor: true }, ['anchor']).errors).toContain('qc_answer_required:paint');
+  });
+
+  it('enforces configured task/work-order/acceptance links', () => {
+    expect(qcLinkErrors(qcFormSettings(FORM.quality), {})).toEqual(['qc_task_required']);
+    expect(qcLinkErrors(qcFormSettings(FORM.quality), { task_id: 't' })).toEqual([]);
+  });
+});
+
+describe('KCP/Smart QC decision', () => {
+  const point = { key: 'anchor', result: 'pass' as const, severity: 'critical' as const, status: 'pending' };
+  it('separates executor and approver, never approves a failure, needs a rejection note', () => {
+    const s = qcFormSettings(undefined);
+    expect(qcDecisionErrors({ executor_id: 'u1', approver_id: 'u1', point, decision: 'approve', settings: s }))
+      .toContain('qc_self_approval_forbidden');
+    expect(qcDecisionErrors({ executor_id: 'u1', approver_id: 'u2', point: { ...point, result: 'fail' }, decision: 'approve', settings: s }))
+      .toContain('qc_failed_point_not_approvable');
+    expect(qcDecisionErrors({ executor_id: 'u1', approver_id: 'u2', point, decision: 'reject', settings: s }))
+      .toContain('qc_rejection_note_required');
+    expect(qcDecisionErrors({ executor_id: 'u1', approver_id: 'u2', point, decision: 'approve', settings: s })).toEqual([]);
+    expect(qcDecisionErrors({ executor_id: 'u1', approver_id: 'u2', point: { ...point, status: 'approved' }, decision: 'approve', settings: s }))
+      .toContain('qc_already_decided');
+  });
+
+  it('overall state, report aggregate and AI draft (never a decision)', () => {
+    const points = [
+      { key: 'anchor', kind: 'kcp' as const, severity: 'critical' as const, blocking: true, result: 'fail' as const, status: 'pending' as const, submitted_at: '2026-12-01T00:00:00Z' },
+      { key: 'paint', kind: 'smart_qc' as const, severity: 'minor' as const, blocking: false, result: 'pass' as const, status: 'approved' as const, submitted_at: '2026-12-01T00:00:00Z' },
+    ];
+    expect(qcOverall(points)).toEqual({ state: 'pending', acceptance_blocked: true });
+    const r = qcReport(points, '2026-12-15', 3);
+    expect(r).toMatchObject({ total: 2, kcp: 1, smart_qc: 1, fail: 1, critical_failed: 1, overdue_pending: 1, pass_rate: 50 });
+    expect(qcAiDraft(points, false)).toBeNull();
+    expect(qcAiDraft(points, true)?.text).toContain('not a decision');
+  });
+});

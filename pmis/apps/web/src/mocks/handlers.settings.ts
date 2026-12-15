@@ -124,10 +124,10 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
-type FieldFormsBody = { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: { key: string; label_en: string; label_ar: string; type: string; required: boolean; options: string[]; photo?: string }[] }[];
+type FieldFormsBody = { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; quality?: Record<string, unknown>; fields: { key: string; label_en: string; label_ar: string; type: string; required: boolean; options: string[]; photo?: string; qc?: { kind: string; severity: string; on_fail: string; blocking: boolean } }[] }[];
 const formKindOk = (f: FieldFormsBody[number]): boolean => /^[a-z0-9_]{2,30}$/.test(f.code) && !!f.name_en?.trim() && typeof f.enabled === 'boolean' && typeof f.signature === 'boolean' && Array.isArray(f.fields) && f.fields.length <= 30
   && new Set(f.fields.map((x) => x.key)).size === f.fields.length
-  && f.fields.every((x) => /^[a-z0-9_]{2,30}$/.test(x.key) && !!x.label_en?.trim() && ['text', 'longtext', 'number', 'yesno', 'choice', 'check'].includes(x.type) && typeof x.required === 'boolean' && (x.photo === undefined || (['none', 'optional', 'required'].includes(x.photo) && (x.photo === 'none' || x.type === 'check'))) && Array.isArray(x.options) && (x.type === 'choice' ? x.options.length >= 2 && x.options.length <= 20 : x.options.length === 0));
+  && f.fields.every((x) => /^[a-z0-9_]{2,30}$/.test(x.key) && !!x.label_en?.trim() && ['text', 'longtext', 'number', 'yesno', 'choice', 'check'].includes(x.type) && typeof x.required === 'boolean' && (x.photo === undefined || (['none', 'optional', 'required'].includes(x.photo) && (x.photo === 'none' || x.type === 'check'))) && (x.qc === undefined || (x.type === 'check' && x.required && x.photo === 'required' && ['kcp', 'smart_qc'].includes(x.qc.kind) && ['critical', 'major', 'minor'].includes(x.qc.severity) && ['none', 'snag', 'ncr', 'snag_ncr'].includes(x.qc.on_fail) && typeof x.qc.blocking === 'boolean')) && Array.isArray(x.options) && (x.type === 'choice' ? x.options.length >= 2 && x.options.length <= 20 : x.options.length === 0));
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -1601,13 +1601,14 @@ export const settingsHandlers = [
     for (const f of kind.fields) {
       const v = b.answers[f.key];
       const empty = v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
-      if (f.type === 'check') { if (v !== undefined && typeof v !== 'boolean') errs.push({ path: `/answers/${f.key}`, code: 'invalid' }); else if (f.required && v !== true) errs.push({ path: `/answers/${f.key}`, code: 'required' }); continue; }
+      if (f.type === 'check') { if (v !== undefined && typeof v !== 'boolean') errs.push({ path: `/answers/${f.key}`, code: 'invalid' }); else if (f.qc ? typeof v !== 'boolean' : f.required && v !== true) errs.push({ path: `/answers/${f.key}`, code: 'required' }); continue; }
       if (empty) { if (f.required) errs.push({ path: `/answers/${f.key}`, code: 'required' }); continue; }
       if ((f.type === 'number' && typeof v !== 'number') || (f.type === 'yesno' && typeof v !== 'boolean') || (f.type === 'choice' && !f.options.includes(String(v)))) errs.push({ path: `/answers/${f.key}`, code: 'invalid' });
     }
     const photos = b.photos ?? {};
     for (const k of Object.keys(photos)) { const it = kind.fields.find((f) => f.key === k && f.type === 'check' && (f.photo ?? 'none') !== 'none'); if (!it || !photos[k]!.startsWith('data:image/jpeg;base64,')) errs.push({ path: `/photos/${k}`, code: 'invalid' }); }
     for (const f of kind.fields) if (f.type === 'check' && f.photo === 'required' && b.answers[f.key] === true && !photos[f.key]) errs.push({ path: `/photos/${f.key}`, code: 'required' });
+    for (const f of kind.fields) if (f.qc && !photos[f.key] && !errs.some((e) => e.path === `/photos/${f.key}`)) errs.push({ path: `/photos/${f.key}`, code: 'required' });
     if (kind.signature && (!b.signature || !b.signer_name)) errs.push({ path: '/signature', code: 'required' });
     if (!kind.signature && b.signature) errs.push({ path: '/signature', code: 'invalid' });
     if (errs.length) return fields(...errs);
@@ -1628,6 +1629,43 @@ export const settingsHandlers = [
     const r = fieldFormRows().find((x) => x.id === params.id);
     const img = r?.photos?.[String(params.key)];
     return img ? HttpResponse.json({ photo: img }) : problem(404, 'not_found', 'Not found');
+  }),
+  http.get(`${B}/field-forms/:id/qc`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const r = fieldFormRows().find((x) => x.id === String(params.id));
+    if (!r) return problem(404, 'not_found', 'Not found');
+    const kind = fieldForms().forms.find((f) => f.code === r.form_code);
+    const points = (kind?.fields ?? []).filter((f) => f.qc).map((f) => ({ key: f.key, kind: f.qc!.kind, severity: f.qc!.severity, blocking: f.qc!.blocking,
+      result: r.answers[f.key] === true ? 'pass' : 'fail', status: 'pending', followup: r.answers[f.key] === true ? 'none' : f.qc!.on_fail, submitted_at: r.submitted_at }));
+    return HttpResponse.json({ id: r.id, form_code: r.form_code, site_id: r.site_id, executor_id: r.submitted_by.id, submitted_at: r.submitted_at, quality: kind?.quality ?? {}, points,
+      overall: { state: 'pending', acceptance_blocked: points.some((p) => p.blocking) } });
+  }),
+  http.post(`${B}/field-forms/:id/qc-decision`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ field_key?: string; decision?: string; note?: string | null }>(request);
+    const r = fieldFormRows().find((x) => x.id === String(params.id));
+    if (!r) return problem(404, 'not_found', 'Not found');
+    if (b.decision === 'reject' && !(b.note ?? '').trim()) return fields({ path: '/note', code: 'required' });
+    if (b.decision === 'approve' && r.answers[b.field_key ?? ''] !== true) return problem(409, 'invalid_transition', 'A failed control point is never approved');
+    const kind = fieldForms().forms.find((f) => f.code === r.form_code);
+    const points = (kind?.fields ?? []).filter((f) => f.qc).map((f) => ({ key: f.key, kind: f.qc!.kind, severity: f.qc!.severity, blocking: f.qc!.blocking,
+      result: r.answers[f.key] === true ? 'pass' : 'fail', status: f.key === b.field_key ? (b.decision === 'approve' ? 'approved' : 'rejected') : 'pending',
+      followup: r.answers[f.key] === true ? 'none' : f.qc!.on_fail, submitted_at: r.submitted_at }));
+    return HttpResponse.json({ id: r.id, form_code: r.form_code, site_id: r.site_id, executor_id: r.submitted_by.id, submitted_at: r.submitted_at, quality: kind?.quality ?? {}, points,
+      overall: { state: 'pending', acceptance_blocked: points.some((p) => p.blocking && p.status !== 'approved') } }, { status: 201 });
+  }),
+  http.get(`${B}/sites/:id/field-forms/qc-report`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const rows = fieldFormRows().filter((r) => r.site_id === String(params.id));
+    const points = rows.flatMap((r) => (fieldForms().forms.find((f) => f.code === r.form_code)?.fields ?? []).filter((f) => f.qc)
+      .map((f) => ({ key: f.key, kind: f.qc!.kind, severity: f.qc!.severity, blocking: f.qc!.blocking, result: r.answers[f.key] === true ? 'pass' : 'fail', status: 'pending', submitted_at: r.submitted_at })));
+    return HttpResponse.json({ site_id: String(params.id), total: points.length, fail: points.filter((p) => p.result === 'fail').length, points });
+  }),
+  http.post(`${B}/field-forms/:id/qc-ai-draft`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const r = fieldFormRows().find((x) => x.id === String(params.id));
+    if (!r) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json({ draft: true, text: 'Draft quality summary (not a decision).' }, { status: 201 });
   }),
   http.get(`${B}/field-forms/:id/signature`, ({ params }) => {
     const g = guard(); if (g) return g;

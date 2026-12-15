@@ -1,6 +1,6 @@
 import type { EvidenceDotData } from '@/components/EvidenceDot';
 
-type Item = { key: string; type: string; photo?: 'none' | 'optional' | 'required' };
+type Item = { key: string; type: string; photo?: 'none' | 'optional' | 'required'; qc?: { kind: string } };
 
 /**
  * The evidence dot of a filled checklist (N-075): every ticked item that takes a photo is one piece of evidence. Green when each has its photo,
@@ -8,7 +8,7 @@ type Item = { key: string; type: string; photo?: 'none' | 'optional' | 'required
  * No dot when no ticked item takes a photo. Same colours as the dots of the Site Master (components/EvidenceDot).
  */
 export function checklistEvidence(fields: Item[], answers: Record<string, unknown>, photoKeys: string[]): EvidenceDotData | undefined {
-  const items = fields.filter((f) => f.type === 'check' && f.photo && f.photo !== 'none' && answers[f.key] === true);
+  const items = fields.filter((f) => f.type === 'check' && f.photo && f.photo !== 'none' && (answers[f.key] === true || (!!f.qc && typeof answers[f.key] === 'boolean')));
   if (items.length === 0) return undefined;
   const have = items.filter((f) => photoKeys.includes(f.key));
   const missing = items.filter((f) => !photoKeys.includes(f.key));

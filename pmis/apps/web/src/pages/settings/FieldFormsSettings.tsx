@@ -11,9 +11,10 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const CODE = /^[a-z0-9_]{2,30}$/;
 const TYPES = ['text', 'longtext', 'number', 'yesno', 'choice', 'check'] as const;
+const QC_DEFAULT = { enabled: true, independent_approver: true, require_task: false, require_work_order: false, require_acceptance: false, decision_sla_days: 3, ai_draft_enabled: false, notify_on_submit: true, notify_on_decision: true };
 const clean = (forms: FieldFormKind[]): FieldFormKind[] => forms.map((f) => ({
-  ...f, name_en: f.name_en.trim(), name_ar: f.name_ar.trim(),
-  fields: f.fields.map((x) => ({ ...x, label_en: x.label_en.trim(), label_ar: x.label_ar.trim(), options: x.type === 'choice' ? x.options.map((o) => o.trim()) : [], ...(x.type === 'check' && x.photo && x.photo !== 'none' ? { photo: x.photo } : { photo: undefined }) })),
+  ...f, ...(f.fields.some((x) => x.qc) ? { quality: f.quality ?? QC_DEFAULT } : {}), name_en: f.name_en.trim(), name_ar: f.name_ar.trim(),
+  fields: f.fields.map((x) => ({ ...x, label_en: x.label_en.trim(), label_ar: x.label_ar.trim(), options: x.type === 'choice' ? x.options.map((o) => o.trim()) : [], ...(x.qc ? { photo: 'required' as const, required: true, qc: x.qc } : x.type === 'check' && x.photo && x.photo !== 'none' ? { photo: x.photo, qc: undefined } : { photo: undefined, qc: undefined }) })),
 }));
 
 /**
@@ -72,11 +73,34 @@ export function FieldFormsSettings() {
                     <button type="button" className="btn btn-danger" disabled={ro} aria-label={t('ffset.remove_field')} data-testid={`ffset-field-${i}-${k}-remove`} onClick={() => setForm(i, { fields: f.fields.filter((_, j) => j !== k) })}><Trash2 size={15} aria-hidden /></button>
                   </div>
                   {x.type === 'check' && (
+                    <div className="flex flex-wrap items-center gap-3">
+                    <label className="flex items-center gap-2 text-xs">{t('ffset.qc_kind')}
+                      <select className="input" aria-label={t('ffset.qc_kind')} data-testid={`ffset-field-${i}-${k}-qc`} disabled={ro} value={x.qc?.kind ?? 'none'}
+                        onChange={(e) => setField(i, k, e.target.value === 'none' ? { qc: undefined } : { required: true, photo: 'required', qc: { kind: e.target.value as 'kcp' | 'smart_qc', severity: x.qc?.severity ?? 'major', on_fail: x.qc?.on_fail ?? 'snag_ncr', blocking: x.qc?.blocking ?? true } })}>
+                        <option value="none">{t('ffset.qc_none')}</option><option value="kcp">{t('ffset.qc_kcp')}</option><option value="smart_qc">{t('ffset.qc_smart_qc')}</option>
+                      </select>
+                    </label>
+                    {x.qc && (<>
+                      <label className="flex items-center gap-2 text-xs">{t('ffset.qc_severity')}
+                        <select className="input" aria-label={t('ffset.qc_severity')} data-testid={`ffset-field-${i}-${k}-qc-severity`} disabled={ro} value={x.qc.severity}
+                          onChange={(e) => setField(i, k, { qc: { ...x.qc!, severity: e.target.value as 'critical' | 'major' | 'minor' } })}>
+                          {(['critical', 'major', 'minor'] as const).map((m) => <option key={m} value={m}>{m}</option>)}
+                        </select>
+                      </label>
+                      <label className="flex items-center gap-2 text-xs">{t('ffset.qc_on_fail')}
+                        <select className="input" aria-label={t('ffset.qc_on_fail')} data-testid={`ffset-field-${i}-${k}-qc-onfail`} disabled={ro} value={x.qc.on_fail}
+                          onChange={(e) => setField(i, k, { qc: { ...x.qc!, on_fail: e.target.value as 'none' | 'snag' | 'ncr' | 'snag_ncr' } })}>
+                          {(['snag_ncr', 'snag', 'ncr', 'none'] as const).map((m) => <option key={m} value={m}>{m}</option>)}
+                        </select>
+                      </label>
+                      <label className="flex items-center gap-1 text-xs"><input type="checkbox" data-testid={`ffset-field-${i}-${k}-qc-blocking`} disabled={ro} checked={x.qc.blocking} onChange={(e) => setField(i, k, { qc: { ...x.qc!, blocking: e.target.checked } })} />{t('ffset.qc_blocking')}</label>
+                    </>)}
                     <label className="flex items-center gap-2 text-xs" title={t('ffset.photo_tip')}>{t('ffset.photo')}
                       <select className="input" aria-label={t('ffset.photo')} data-testid={`ffset-field-${i}-${k}-photo`} disabled={ro} value={x.photo ?? 'none'} onChange={(e) => setField(i, k, { photo: e.target.value as 'none' | 'optional' | 'required' })}>
                         {(['none', 'optional', 'required'] as const).map((m) => <option key={m} value={m}>{t(`ffset.photo_${m}`)}</option>)}
                       </select>
                     </label>
+                    </div>
                   )}
                   {x.type === 'choice' && (
                     <input className="input w-full" dir={ar ? 'rtl' : 'ltr'} placeholder={t('ffset.options_hint')} aria-label={t('ffset.options')} data-testid={`ffset-field-${i}-${k}-options`} disabled={ro}

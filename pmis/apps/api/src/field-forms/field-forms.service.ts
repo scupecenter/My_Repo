@@ -8,15 +8,28 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { evaluateQc, isQcPoint, qcAiDraft, qcDecisionErrors, qcFormSettings, qcLinkErrors, qcOverall, qcReport, qcTemplateErrors, type QcFormSettings, type QcPointSetting } from './kcp-smart-qc.rules';
 
 const code = z.string().regex(/^[a-z0-9_]{2,30}$/);
+const qcDef = z.object({
+  kind: z.enum(['kcp', 'smart_qc']), severity: z.enum(['critical', 'major', 'minor']),
+  on_fail: z.enum(['none', 'snag', 'ncr', 'snag_ncr']), blocking: z.boolean(),
+}).strict();
+const qualityDef = z.object({
+  enabled: z.boolean(), independent_approver: z.boolean(), require_task: z.boolean(),
+  require_work_order: z.boolean(), require_acceptance: z.boolean(),
+  decision_sla_days: z.number().int().min(0).max(365), ai_draft_enabled: z.boolean(),
+  notify_on_submit: z.boolean(), notify_on_decision: z.boolean(),
+}).strict();
 const fieldDef = z.object({
   key: code, label_en: z.string().trim().min(1).max(80), label_ar: z.string().trim().max(80),
   type: z.enum(['text', 'longtext', 'number', 'yesno', 'choice', 'check']), required: z.boolean(), options: z.array(z.string().trim().min(1).max(60)).max(20),
   photo: z.enum(['none', 'optional', 'required']).optional(),
-}).strict().refine((f) => f.photo === undefined || f.photo === 'none' || f.type === 'check', { message: 'Only a check item takes a photo.', path: ['photo'] });
+  qc: qcDef.optional(),
+}).strict().refine((f) => f.photo === undefined || f.photo === 'none' || f.type === 'check', { message: 'Only a check item takes a photo.', path: ['photo'] })
+  .refine((f) => !f.qc || (f.type === 'check' && f.required && f.photo === 'required'), { message: 'A KCP/Smart QC control point is a required check item with a mandatory photo.', path: ['qc'] });
 const formDef = z.object({
-  code, name_en: z.string().trim().min(1).max(80), name_ar: z.string().trim().max(80), enabled: z.boolean(), signature: z.boolean(), fields: z.array(fieldDef).max(30),
+  code, name_en: z.string().trim().min(1).max(80), name_ar: z.string().trim().max(80), enabled: z.boolean(), signature: z.boolean(), fields: z.array(fieldDef).max(30), quality: qualityDef.optional(),
 }).strict();
 const putBody = z.object({ forms: z.array(formDef).max(20), reason: z.string().trim().min(3).max(1000) }).strict();
 
@@ -27,10 +40,14 @@ const submitBody = z.object({
   signer_name: z.string().trim().min(1).max(120).nullable().optional(),
   captured_at: z.string().datetime({ offset: true }),
   photos: z.record(code, z.string().max(400000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/)).optional(),
+  links: z.object({
+    task_id: uuid.nullable().optional(), work_order_ref: z.string().trim().min(1).max(80).nullable().optional(),
+    acceptance_record_id: uuid.nullable().optional(),
+  }).strict().optional(),
 }).strict();
 
-export interface FieldFormField { key: string; label_en: string; label_ar: string; type: 'text' | 'longtext' | 'number' | 'yesno' | 'choice' | 'check'; required: boolean; options: string[]; photo?: 'none' | 'optional' | 'required' }
-export interface FieldForm { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: FieldFormField[] }
+export interface FieldFormField { key: string; label_en: string; label_ar: string; type: 'text' | 'longtext' | 'number' | 'yesno' | 'choice' | 'check'; required: boolean; options: string[]; photo?: 'none' | 'optional' | 'required'; qc?: QcPointSetting }
+export interface FieldForm { code: string; name_en: string; name_ar: string; enabled: boolean; signature: boolean; fields: FieldFormField[]; quality?: QcFormSettings }
 export interface FieldFormsDto {
   forms: FieldForm[]; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null; version: number; can_edit: boolean;
 }
@@ -44,6 +61,7 @@ export function checkAnswers(form: FieldForm, answers: Record<string, unknown>):
     const v = answers[f.key];
     const empty = v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
     if (empty) { if (f.required) errs.push({ path: `/answers/${f.key}`, code: 'required', message: 'Required.' }); continue; }
+    if (f.type === 'check' && f.required && !f.qc && v !== true) { errs.push({ path: `/answers/${f.key}`, code: 'required', message: 'Required.' }); continue; }
     const bad = (m: string) => errs.push({ path: `/answers/${f.key}`, code: 'invalid', message: m });
     if (f.type === 'text') { if (typeof v !== 'string' || v.length > 200) bad('Text up to 200 characters.'); }
     else if (f.type === 'longtext') { if (typeof v !== 'string' || v.length > 4000) bad('Text up to 4000 characters.'); }
@@ -61,6 +79,8 @@ export function checkPhotos(form: FieldForm, answers: Record<string, unknown>, p
   const items = new Map(form.fields.filter((f) => f.type === 'check').map((f) => [f.key, f.photo ?? 'none'] as const));
   for (const k of Object.keys(photos)) if ((items.get(k) ?? 'none') === 'none') errs.push({ path: `/photos/${k}`, code: 'invalid', message: 'This item takes no photo.' });
   for (const [k, mode] of items) if (mode === 'required' && answers[k] === true && !photos[k]) errs.push({ path: `/photos/${k}`, code: 'required', message: 'This ticked item needs a photo.' });
+  // ISDP-05: a KCP/Smart QC control point needs its photo for every point, pass or fail.
+  for (const f of form.fields.filter(isQcPoint)) if (!photos[f.key] && answers[f.key] !== true) errs.push({ path: `/photos/${f.key}`, code: 'required', message: 'Every control point needs a photo.' });
   return errs;
 }
 
@@ -84,6 +104,13 @@ export class FieldFormsService {
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<FieldFormsDto> {
     const { reason, ...body } = parse(putBody, raw);
+    for (const form of body.forms) {
+      const settings = qcFormSettings(form.quality);
+      if (form.quality || form.fields.some((f) => f.qc)) {
+        const errs = qcTemplateErrors(form.fields, settings);
+        if (errs.length) throw problems.validation(errs.map((e) => ({ path: '/forms', code: e, message: e })));
+      }
+    }
     await this.access.requireAdmin('settings', 'edit');
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
@@ -98,11 +125,19 @@ export class FieldFormsService {
     if (!form || !form.enabled) throw problems.validation([{ path: '/form_code', code: 'unknown_form', message: 'This form is not available.' }]);
     const photos = b.photos ?? {};
     const errs = [...checkAnswers(form, b.answers), ...checkPhotos(form, b.answers, photos)];
+    const qcSettings = qcFormSettings(form.quality);
+    const hasQc = form.fields.some(isQcPoint);
+    if (hasQc) {
+      if (!qcSettings.enabled) errs.push({ path: '/form_code', code: 'qc_disabled', message: 'Quality control points are disabled for this form.' });
+      const ev = evaluateQc(form.fields, b.answers, Object.keys(photos));
+      for (const e of ev.errors) errs.push({ path: '/answers', code: e, message: e });
+      for (const e of qcLinkErrors(qcSettings, b.links ?? {})) errs.push({ path: '/links', code: e, message: e });
+    }
     if (form.signature && (!b.signature || !b.signer_name)) errs.push({ path: '/signature', code: 'required', message: 'This form needs the signer name and a signature.' });
     if (!form.signature && b.signature) errs.push({ path: '/signature', code: 'invalid', message: 'This form takes no signature.' });
     if (errs.length) throw problems.validation(errs);
     return this.one(Prisma.sql`SELECT field_form_submit(${siteId}::uuid, ${b.client_id}::uuid, ${b.form_code}::text, ${JSON.stringify(b.answers)}::jsonb, ${b.signature ?? null}::text,
-      ${b.signer_name ?? null}::text, ${b.captured_at}::timestamptz, ${JSON.stringify(photos)}::jsonb) AS r`);
+      ${b.signer_name ?? null}::text, ${b.captured_at}::timestamptz, ${JSON.stringify(photos)}::jsonb, ${JSON.stringify(b.links ?? {})}::jsonb) AS r`);
   }
 
   async ofSite(siteId: string): Promise<{ items: unknown[] }> {
@@ -113,6 +148,55 @@ export class FieldFormsService {
   async photo(id: string, key: string): Promise<{ photo: string }> {
     if (!uuid.safeParse(id).success || !code.safeParse(key).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'A form id and an item key.' }]);
     return { photo: await this.one<string>(Prisma.sql`SELECT field_form_photo(${id}::uuid, ${key}::text) AS r`) };
+  }
+
+  /** ISDP-05: the control points of one submission with their state, links and overall verdict. */
+  async qcState(id: string): Promise<Record<string, unknown>> {
+    if (!uuid.safeParse(id).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'A form id.' }]);
+    const state = await this.one<Record<string, unknown>>(Prisma.sql`SELECT field_form_qc_state(${id}::uuid) AS r`);
+    const points = (state.points ?? []) as Parameters<typeof qcOverall>[0];
+    return { ...state, overall: qcOverall(points) };
+  }
+
+  /** ISDP-05: approve/reject one control point. The database door re-checks
+   *  region, Quality approve right and executor/approver separation. */
+  async qcDecide(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {
+    if (!uuid.safeParse(id).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'A form id.' }]);
+    const b = parse(z.object({
+      field_key: code, decision: z.enum(['approve', 'reject']),
+      note: z.string().trim().min(1).max(1000).nullable().optional(),
+      snag_id: uuid.nullable().optional(), ncr_record_id: uuid.nullable().optional(),
+    }).strict(), raw);
+    const state = await this.qcState(id);
+    const points = (state.points ?? []) as { key: string; result: 'pass' | 'fail'; severity: 'critical' | 'major' | 'minor'; status: string }[];
+    const point = points.find((p) => p.key === b.field_key);
+    if (!point) throw problems.validation([{ path: '/field_key', code: 'unknown_field', message: 'Not a control point of this form.' }]);
+    const errs = qcDecisionErrors({
+      executor_id: String(state.executor_id ?? ''), approver_id: auth.user.id,
+      point, decision: b.decision, note: b.note ?? null,
+      settings: qcFormSettings(state.quality),
+    });
+    if (errs.length) throw problems.validation(errs.map((e) => ({ path: '/decision', code: e, message: e })));
+    await this.one(Prisma.sql`SELECT field_form_qc_decide(${id}::uuid, ${b.field_key}::text, ${b.decision}::text,
+      ${b.note ?? null}::text, ${b.snag_id ?? null}::uuid, ${b.ncr_record_id ?? null}::uuid) AS r`);
+    return this.qcState(id);
+  }
+
+  /** ISDP-05: live dashboard/report aggregate for a site's control points. */
+  async qcReport(siteId: string): Promise<Record<string, unknown>> {
+    if (!uuid.safeParse(siteId).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'A site id.' }]);
+    const rows = await this.one<{ points: Parameters<typeof qcReport>[0]; sla_days: number }>(
+      Prisma.sql`SELECT field_form_qc_report(${siteId}::uuid) AS r`);
+    return { site_id: siteId, ...qcReport(rows.points ?? [], new Date().toISOString(), rows.sla_days ?? 3), points: rows.points ?? [] };
+  }
+
+  /** ISDP-05: AI/Ask draft summary only; never a decision. */
+  async qcAiDraft(id: string): Promise<{ draft: boolean; text: string }> {
+    const state = await this.qcState(id);
+    const settings = qcFormSettings(state.quality);
+    const draft = qcAiDraft((state.points ?? []) as Parameters<typeof qcAiDraft>[0], settings.ai_draft_enabled);
+    if (!draft) throw problems.validation([{ path: '/ai', code: 'qc_ai_draft_disabled', message: 'The AI draft is disabled for this form.' }]);
+    return draft;
   }
 
   async signature(id: string): Promise<{ signature: string }> {

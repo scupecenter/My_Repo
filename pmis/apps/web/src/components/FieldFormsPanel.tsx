@@ -16,7 +16,11 @@ export function formProblems(form: FieldFormKind, answers: Record<string, unknow
   for (const f of form.fields) {
     const v = answers[f.key];
     if (f.type === 'check') {
-      if (f.required && v !== true) out.push(f.key);
+      // ISDP-05: a KCP/Smart QC point is answered pass/fail and always needs its photo.
+      if (f.qc) {
+        if (typeof v !== 'boolean') out.push(f.key);
+        else if (!photos[f.key]) out.push(`photo:${f.key}`);
+      } else if (f.required && v !== true) out.push(f.key);
       else if (v === true && f.photo === 'required' && !photos[f.key]) out.push(`photo:${f.key}`);
       continue;
     }
@@ -55,7 +59,7 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
     setTried(true);
     if (bad.length) return;
     const ok = await onQueue({ formCode: form.code, formLabel: name(form), answers, signature: form.signature ? sig : null, signerName: form.signature ? signer.trim() : null,
-      photos: Object.fromEntries(Object.entries(photos).filter(([k]) => answers[k] === true)) });
+      photos: Object.fromEntries(Object.entries(photos).filter(([k]) => answers[k] === true || form.fields.some((f) => f.key === k && f.qc))) });
     if (ok) { setPhotos({}); setAnswers({}); setSig(null); setSigner(''); setTried(false); setPadKey((k) => k + 1); }
   };
   return (
@@ -80,8 +84,14 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
                     <label className="block text-xs font-semibold text-mute" htmlFor={`ff-${f.key}`}>{label}</label>
                     {f.type === 'check' && (
                       <div className="mt-1 flex flex-wrap items-center gap-3" data-testid={`ffc-${f.key}`}>
-                        <label className="flex items-center gap-2 text-sm"><input {...common} type="checkbox" checked={answers[f.key] === true} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.checked })} />{t('field.check_done')}</label>
-                        {(f.photo === 'optional' || f.photo === 'required') && answers[f.key] === true && (
+                        {f.qc ? (
+                          <select {...common} className="input" aria-label={`${t('field.qc_point')}: ${label}`} value={answers[f.key] === undefined ? '' : String(answers[f.key])} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.value === '' ? undefined : e.target.value === 'true' })}>
+                            <option value="">-</option><option value="true">{t('field.qc_pass')}</option><option value="false">{t('field.qc_fail')}</option>
+                          </select>
+                        ) : (
+                          <label className="flex items-center gap-2 text-sm"><input {...common} type="checkbox" checked={answers[f.key] === true} onChange={(e) => setAnswers({ ...answers, [f.key]: e.target.checked })} />{t('field.check_done')}</label>
+                        )}
+                        {((f.photo === 'optional' || f.photo === 'required') && (answers[f.key] === true || !!f.qc)) && (
                           <>
                             <label className="btn cursor-pointer gap-1" title={t('field.check_photo_tip')}><Camera size={14} aria-hidden />{photos[f.key] ? t('field.check_retake') : t('field.check_photo')}{f.photo === 'required' ? ' *' : ''}
                               <input type="file" accept="image/*" capture="environment" className="sr-only" aria-label={`${t('field.check_photo')}: ${label}`} data-testid={`ffp-${f.key}`}

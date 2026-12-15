@@ -85,6 +85,7 @@ info:
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1876 (2026-12-03): DAY1-50 phase 1, the dependency report of a register column (migration 1876, mirror `db/sql/1876_column_delete_dependencies.sql`). Additive. `getRegisterColumnImpact` answers `dependencies`: the computed columns of the register whose formula names the column, the derive rules that read it (the target's link field or the named source value), the link triggers that watch it, and whether the current register template carries it. Shown in the delete dialog before the reason; a delete or a deactivation is unchanged.
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
+    - 0.15.1510 (2026-12-15): KCP and Smart QC control points (ISDP-05, migration 1510, mirror `db/sql/1510_kcp_smart_qc.sql`), on the visit checklists of 0.15.1507 and the existing Quality register. Additive. A `check` field may carry `qc` {kind kcp|smart_qc, severity, on_fail none|snag|ncr|snag_ncr, blocking} and the form `quality` settings; every control point is answered pass/fail with a mandatory photo, a failed point records its Snag and/or NCR/CAPA follow-up, approval is per point by somebody other than the executor (`POST /field-forms/{id}/qc-decision`, Quality approve right), `GET /field-forms/{id}/qc`, `GET /sites/{site_id}/field-forms/qc-report`, `POST /field-forms/{id}/qc-ai-draft` (draft only). `FieldFormSubmit.links` links task/work order/acceptance. Forms without a qc point are unchanged.
     - 0.15.1507 (2026-11-29): visit checklists with a photo per item (N-075, migration 1507, mirror `db/sql/1507_visit_checklists.sql`), on the field forms of 0.15.1496. Additive. `FieldFormField.type` takes `check` (ticked or not, answer boolean) and the optional `photo` (`none`, `optional`, `required`; check items only); `FieldFormSubmit.photos` (field key to JPEG data URL, check items that take a photo only; a ticked item whose photo is required needs one, else 422); `FieldFormSubmission.photo_keys`; new `GET /field-forms/{id}/photos/{key}`. Forms saved before are unchanged.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -14122,6 +14123,97 @@ paths:
                   photo: { type: string }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /field-forms/{id}/qc:
+    get:
+      tags: [sites]
+      operationId: getFieldFormQc
+      summary: The KCP/Smart QC control points of a filled field form (ISDP-05, 0.15.1510)
+      description: Needs the view right on `sites` in the region of the form (404 otherwise).
+      x-db-path: field_form_qc_state
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Points with result, status, follow-up, Snag/NCR links and the overall verdict.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldFormQcState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /field-forms/{id}/qc-decision:
+    post:
+      tags: [sites]
+      operationId: decideFieldFormQcPoint
+      summary: Approve or reject one KCP/Smart QC control point (ISDP-05, 0.15.1510)
+      description: Needs the Quality approve right in the region; the approver differs from the executor; a failed point is never approved; a rejection needs a note; an existing Snag or Quality NCR record may be linked.
+      x-db-path: field_form_qc_decide
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FieldFormQcDecision'}
+      responses:
+        '201':
+          description: The updated control-point state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FieldFormQcState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sites/{site_id}/field-forms/qc-report:
+    get:
+      tags: [sites]
+      operationId: getFieldFormQcReport
+      summary: Live KCP/Smart QC aggregate for a site (ISDP-05, 0.15.1510)
+      description: Needs the view right on `sites` in the region of the site.
+      x-db-path: field_form_qc_report
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Totals by kind/result/status, critical failures, blocking open, overdue pending and the points.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /field-forms/{id}/qc-ai-draft:
+    post:
+      tags: [sites]
+      operationId: draftFieldFormQcAi
+      summary: AI/Ask draft summary of the control points (ISDP-05, 0.15.1510)
+      description: Draft only when the form enables it; never approves, rejects or closes a Snag or NCR/CAPA.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The draft text.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [draft, text]
+                properties:
+                  draft: { type: boolean }
+                  text: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /field-forms/{id}/signature:
     get:
       tags: [sites]
@@ -37967,6 +38059,7 @@ components:
         type: { type: string, enum: [text, longtext, number, yesno, choice, check] }
         required: { type: boolean }
         photo: { type: string, enum: [none, optional, required], description: 'A `check` item only (0.15.1507): whether the item takes a photo. Absent means none.' }
+        qc: {$ref: '#/components/schemas/FieldFormQcPointSetting', description: 'A KCP/Smart QC control point (ISDP-05): a required check item with a mandatory photo, answered pass/fail.'}
         options: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 }, description: 'The choices of a `choice` field (2 to 20); empty for the other types.' }
     FieldFormKind:
       type: object
@@ -37978,6 +38071,7 @@ components:
         enabled: { type: boolean }
         signature: { type: boolean, description: 'The form is signed on the screen.' }
         fields: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/FieldFormField' } }
+        quality: {$ref: '#/components/schemas/FieldFormQualitySettings'}
     FieldForms:
       type: object
       description: '0.15.1496. Setting `field.forms` (migration 1496).'
@@ -38005,7 +38099,14 @@ components:
         signature: { type: [string, 'null'], maxLength: 300000, description: 'A PNG data URL (data:image/png;base64,...).' }
         signer_name: { type: [string, 'null'], minLength: 1, maxLength: 120 }
         captured_at: { type: string, format: date-time, description: The moment the form was signed or filled on the device. }
-        photos: { type: object, additionalProperties: { type: string, maxLength: 400000 }, description: 'Field key to a JPEG data URL (data:image/jpeg;base64,...), for the check items that take a photo (0.15.1507).' }
+        photos: { type: object, additionalProperties: { type: string, maxLength: 400000 }, description: 'Field key to a JPEG data URL (data:image/jpeg;base64,...), for the check items that take a photo (0.15.1507). Every KCP/Smart QC point needs its photo, pass or fail (ISDP-05).' }
+        links:
+          type: object
+          description: 'ISDP-05 relations of a quality submission: the task, work order and acceptance record it belongs to.'
+          properties:
+            task_id: { type: [string, 'null'], format: uuid }
+            work_order_ref: { type: [string, 'null'], maxLength: 80 }
+            acceptance_record_id: { type: [string, 'null'], format: uuid }
     FieldFormSubmission:
       type: object
       required: [id, form_code, answers, signed, captured_at, submitted_at]
@@ -38020,6 +38121,74 @@ components:
         submitted_at: { type: string, format: date-time }
         submitted_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         page: { type: object, required: [limit, next_cursor], properties: { limit: { type: integer }, next_cursor: { type: [string, 'null'] } } }
+    FieldFormQcPointSetting:
+      type: object
+      required: [kind, severity, on_fail, blocking]
+      properties:
+        kind: { type: string, enum: [kcp, smart_qc] }
+        severity: { type: string, enum: [critical, major, minor] }
+        on_fail: { type: string, enum: [none, snag, ncr, snag_ncr], description: 'The follow-up a failed point opens in the existing Quality register.' }
+        blocking: { type: boolean, description: 'A failed or pending blocking point blocks acceptance.' }
+    FieldFormQualitySettings:
+      type: object
+      required: [enabled, independent_approver, require_task, require_work_order, require_acceptance, decision_sla_days, ai_draft_enabled, notify_on_submit, notify_on_decision]
+      properties:
+        enabled: { type: boolean }
+        independent_approver: { type: boolean }
+        require_task: { type: boolean }
+        require_work_order: { type: boolean }
+        require_acceptance: { type: boolean }
+        decision_sla_days: { type: integer, minimum: 0, maximum: 365 }
+        ai_draft_enabled: { type: boolean }
+        notify_on_submit: { type: boolean }
+        notify_on_decision: { type: boolean }
+    FieldFormQcDecision:
+      type: object
+      required: [field_key, decision]
+      properties:
+        field_key: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
+        decision: { type: string, enum: [approve, reject] }
+        note: { type: [string, 'null'], maxLength: 1000, description: 'Required for a rejection.' }
+        snag_id: { type: [string, 'null'], format: uuid }
+        ncr_record_id: { type: [string, 'null'], format: uuid }
+    FieldFormQcState:
+      type: object
+      required: [id, form_code, site_id, executor_id, points]
+      properties:
+        id: { type: string, format: uuid }
+        form_code: { type: string }
+        site_id: { type: string, format: uuid }
+        region_id: { type: integer }
+        executor_id: { type: string, format: uuid }
+        submitted_at: { type: string, format: date-time }
+        quality: { type: object, additionalProperties: true }
+        points:
+          type: array
+          items:
+            type: object
+            required: [key, kind, severity, blocking, result, status, followup]
+            properties:
+              key: { type: string }
+              kind: { type: string, enum: [kcp, smart_qc] }
+              severity: { type: string, enum: [critical, major, minor] }
+              blocking: { type: boolean }
+              result: { type: string, enum: [pass, fail] }
+              status: { type: string, enum: [pending, approved, rejected] }
+              followup: { type: string, enum: [none, snag, ncr, snag_ncr] }
+              task_id: { type: [string, 'null'], format: uuid }
+              work_order_ref: { type: [string, 'null'] }
+              acceptance_record_id: { type: [string, 'null'], format: uuid }
+              snag_id: { type: [string, 'null'], format: uuid }
+              ncr_record_id: { type: [string, 'null'], format: uuid }
+              decided_by: { type: [string, 'null'], format: uuid }
+              decided_at: { type: [string, 'null'], format: date-time }
+              decision_note: { type: [string, 'null'] }
+              submitted_at: { type: string, format: date-time }
+        overall:
+          type: object
+          properties:
+            state: { type: string, enum: [pending, approved, rejected] }
+            acceptance_blocked: { type: boolean }
     CapacitySkill:
       type: object
       required: [code, name_en, name_ar]

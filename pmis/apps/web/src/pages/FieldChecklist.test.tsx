@@ -30,6 +30,19 @@ describe('formProblems for check items', () => {
   });
 });
 
+describe('formProblems for KCP/Smart QC points (ISDP-05)', () => {
+  const QC = { ...KIND, code: 'kcp', fields: [
+    { key: 'anchor', label_en: 'Anchor', label_ar: '', type: 'check' as const, required: true, options: [], photo: 'required' as const,
+      qc: { kind: 'kcp' as const, severity: 'critical' as const, on_fail: 'snag_ncr' as const, blocking: true } },
+  ] };
+  it('a failed point is answered but still needs its photo', () => {
+    expect(formProblems(QC, {}, null, '')).toEqual(['anchor']);
+    expect(formProblems(QC, { anchor: false }, null, '')).toEqual(['photo:anchor']);
+    expect(formProblems(QC, { anchor: false }, null, '', { anchor: JPG })).toEqual([]);
+    expect(formProblems(QC, { anchor: true }, null, '', { anchor: JPG })).toEqual([]);
+  });
+});
+
 describe('Checklist forms on the API', () => {
   it('saves a check item with a photo setting, and refuses a photo setting on another type', async () => {
     await signIn('pm');

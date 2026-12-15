@@ -28161,6 +28161,8 @@ export interface components {
              * @enum {string}
              */
             photo?: "none" | "optional" | "required";
+            /** @description A KCP/Smart QC control point (ISDP-05). */
+            qc?: components["schemas"]["FieldFormQcPointSetting"];
             /** @description The choices of a `choice` field (2 to 20); empty for the other types. */
             options: string[];
         };
@@ -28172,6 +28174,7 @@ export interface components {
             /** @description The form is signed on the screen. */
             signature: boolean;
             fields: components["schemas"]["FieldFormField"][];
+            quality?: components["schemas"]["FieldFormQualitySettings"];
         };
         /** @description 0.15.1496. Setting `field.forms` (migration 1496). */
         FieldForms: {
@@ -28205,6 +28208,14 @@ export interface components {
             photos?: {
                 [key: string]: string;
             };
+            /** @description ISDP-05 relations: task, work order, acceptance record. */
+            links?: {
+                /** Format: uuid */
+                task_id?: string | null;
+                work_order_ref?: string | null;
+                /** Format: uuid */
+                acceptance_record_id?: string | null;
+            };
         };
         FieldFormSubmission: {
             /** Format: uuid */
@@ -28225,6 +28236,84 @@ export interface components {
             page?: {
                 limit: number;
                 next_cursor: string | null;
+            };
+        };
+        FieldFormQcPointSetting: {
+            /** @enum {string} */
+            kind: "kcp" | "smart_qc";
+            /** @enum {string} */
+            severity: "critical" | "major" | "minor";
+            /** @enum {string} */
+            on_fail: "none" | "snag" | "ncr" | "snag_ncr";
+            blocking: boolean;
+        };
+        FieldFormQualitySettings: {
+            enabled: boolean;
+            independent_approver: boolean;
+            require_task: boolean;
+            require_work_order: boolean;
+            require_acceptance: boolean;
+            decision_sla_days: number;
+            ai_draft_enabled: boolean;
+            notify_on_submit: boolean;
+            notify_on_decision: boolean;
+        };
+        FieldFormQcDecision: {
+            field_key: string;
+            /** @enum {string} */
+            decision: "approve" | "reject";
+            note?: string | null;
+            /** Format: uuid */
+            snag_id?: string | null;
+            /** Format: uuid */
+            ncr_record_id?: string | null;
+        };
+        FieldFormQcState: {
+            /** Format: uuid */
+            id: string;
+            form_code: string;
+            /** Format: uuid */
+            site_id: string;
+            region_id?: number;
+            /** Format: uuid */
+            executor_id: string;
+            /** Format: date-time */
+            submitted_at?: string;
+            quality?: { [key: string]: unknown };
+            points: {
+                key: string;
+                /** @enum {string} */
+                kind: "kcp" | "smart_qc";
+                /** @enum {string} */
+                severity: "critical" | "major" | "minor";
+                blocking: boolean;
+                /** @enum {string} */
+                result: "pass" | "fail";
+                /** @enum {string} */
+                status: "pending" | "approved" | "rejected";
+                /** @enum {string} */
+                followup: "none" | "snag" | "ncr" | "snag_ncr";
+                /** Format: uuid */
+                task_id?: string | null;
+                work_order_ref?: string | null;
+                /** Format: uuid */
+                acceptance_record_id?: string | null;
+                /** Format: uuid */
+                snag_id?: string | null;
+                /** Format: uuid */
+                ncr_record_id?: string | null;
+                /** Format: uuid */
+                decided_by?: string | null;
+                /** Format: date-time */
+                decided_at?: string | null;
+                decision_note?: string | null;
+                /** Format: date-time */
+                submitted_at?: string;
+            }[];
+            overall?: {
+                /** @enum {string} */
+                state?: "pending" | "approved" | "rejected";
+                acceptance_blocked?: boolean;
             };
         };
         CapacitySkill: {
