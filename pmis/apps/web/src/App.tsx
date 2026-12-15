@@ -3,7 +3,7 @@ import { AiDesign48Foundation } from '@/pages/AiDesign48Foundation';
 import { AiDesign48Ask29 } from '@/pages/AiDesign48Ask29';
 import { DESIGN48_FOUNDATION_ROUTE } from '@/api/aiDesign48Foundation';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { setPasswordChangeHandler } from '@/api/client';
@@ -41,7 +41,7 @@ import { PmoRegionSites } from '@/pages/PmoRegionSites';
 import { Portfolio } from '@/pages/Portfolio';
 import { ProjectPicker } from '@/pages/ProjectPicker';
 import { PmoGates } from '@/pages/PmoGates';
-import { SharedDashboard } from '@/components/DashboardShare';
+import { SharedDashboard } from '@/pages/SharedDashboard';
 import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
@@ -165,6 +165,14 @@ function gated(session: Session) {
   return <GuestOrStaff />;
 }
 
+/**
+ * One definition for the two routes both trees carry. The guest and staff
+ * trees are mutually exclusive (GuestOrStaff renders exactly one), so the
+ * path is owned once here and reused, never declared twice.
+ */
+const changePasswordRoute = <Route path="change-password" element={<ChangePassword />} />;
+const wildcardRoute = (element: ReactNode) => <Route path="*" element={element} />;
+
 /** A guest account sees only the calm read-only portal (spec `docs/spec/client-readonly-portal.md`); the staff shell never renders for it. */
 function GuestOrStaff() {
   const me = useMe(true);
@@ -173,8 +181,8 @@ function GuestOrStaff() {
     return (
       <Routes>
         <Route path="portal" element={<Portal me={me.data} />} />
-        <Route path="change-password" element={<ChangePassword />} />
-        <Route path="*" element={<Navigate to="/portal" replace />} />
+        {changePasswordRoute}
+        {wildcardRoute(<Navigate to="/portal" replace />)}
       </Routes>
     );
   }
@@ -187,7 +195,7 @@ function staffRoutes() {
       <Route element={<Shell />}>
         <Route index element={<Home />} />
         <Route path="ai/design48/ask29" element={<AiDesign48Ask29 />} />
-        <Route path="change-password" element={<ChangePassword />} />
+        {changePasswordRoute}
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
           <Route path="ai" element={<AiPage />} />
@@ -304,7 +312,7 @@ function staffRoutes() {
         <Route path="admin/logs/system" element={<SystemLog />} />
         <Route path="admin/logs/integrity" element={<IntegrityRuns />} />
         <Route path="settings/*" element={<SettingsAlias />} />
-        <Route path="*" element={<Soon />} />
+        {wildcardRoute(<Soon />)}
       </Route>
     </Routes>
   );
