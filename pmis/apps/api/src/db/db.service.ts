@@ -4,8 +4,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import type { RequestContext } from '../auth/context';
-import { parseContextKey, setContextKey } from './session-context';
+import type { RequestContext } from '../common/context';
+import { parseContextKey, setContextKey } from '../common/session-context';
 import { instrumentTx } from '../common/api-perf';
 
 export type Tx = Prisma.TransactionClient;

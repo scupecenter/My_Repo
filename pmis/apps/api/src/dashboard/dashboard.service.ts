@@ -10,7 +10,7 @@ import { fetchSiteHealthInputs, siteHealthContexts, siteHealthOf } from '../comm
 import { siteStageCtes } from '../sites/sites.service';
 import { boolParam, oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
-import { applyContext } from '../auth/context';
+import { applyContext } from '../common/context';
 import { FilterCatalogService, phaseParam } from '../views/filter-catalog.service';
 import { DashboardCacheService } from './dashboard-cache.service';
 import { tabCodes, tabProjectStatus } from './dashboard-tab-activities.rules';

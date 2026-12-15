@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
-import { encryptSecret } from "../auth/totp";
+import { encryptSecret } from "../common/totp";
 import { parseIfMatch } from "../common/etag";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";

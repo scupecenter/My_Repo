@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { DbService } from '../db/db.service';
 import { LogHmacService } from './log-hmac.service';
-import { RequestContext, applyContext, secCtx } from './context';
+import { RequestContext, applyContext, secCtx } from '../common/context';
 
 /** The events of the sign-in and security log (migration 0045, contract `SecurityEvent`). */
 export type SecurityEvent =

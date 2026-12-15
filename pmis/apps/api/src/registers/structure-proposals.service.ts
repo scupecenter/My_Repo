@@ -12,10 +12,10 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { openWorkbook } from '../imports/import-runner';
-import { normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
 import { readStructureSheet, StructureSheetError, STRUCTURE_SHEET, writeDifferences } from '../templates/structure-sheet';
 import { TPL_SHEET } from '../templates/templates.service';
-import type { UploadedFile } from '../templates/upload.interceptor';
+import type { UploadedFile } from '../imports/upload.interceptor';
 
 type Json = Record<string, unknown>;
 

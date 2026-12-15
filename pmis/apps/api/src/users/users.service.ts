@@ -20,7 +20,7 @@ import { SecurityLogService } from '../auth/security-log.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { EffectiveDto, MeService } from '../me/me.service';
 import { notifyByMail, PROFILE_MAIL } from '../me/profile.service';
-import { AssignmentDto, GroupRef, PickerItem, PurgedUserDto, UserDto, UsersRepo } from './users.repo';
+import { AssignmentDto, GroupRef, PickerItem, PurgedUserDto, UserDto, UsersRepo } from '../me/users.repo';
 
 const reason = z.string().trim().min(3).max(1000);
 const employeeId = z.string().regex(/^[0-9]{4}$/);

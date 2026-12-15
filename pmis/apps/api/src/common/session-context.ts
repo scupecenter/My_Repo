@@ -1,5 +1,7 @@
 import { createHmac } from 'node:crypto';
-import type { Tx } from './db.service';
+import type { Prisma } from '../generated/prisma/client';
+
+type Tx = Prisma.TransactionClient;
 
 /**
  * The verified session context (migration 0069, ADR 0003 section 6).

@@ -2,19 +2,19 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { AuthContext } from '../auth/auth.types';
+import type { AuthContext } from '../common/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { ProblemException, problems } from '../common/problem';
 import { Query, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig, MailConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../auth/context';
+import { applyContext, jobContext } from '../common/context';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { SmtpError, smtpSend } from './smtp';
 import { renderTemplate } from '../template-engine/template-engine';
-import { getTransport, saveTransport } from '../common/transport-settings';
+import { getTransport, saveTransport } from '../db/transport-settings';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
 export interface MailMessage {

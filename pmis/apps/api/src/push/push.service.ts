@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { applyContext, jobContext } from '../auth/context';
+import { applyContext, jobContext } from '../common/context';
 import { Prisma } from '../generated/prisma/client';
 import webpush from 'web-push';
 import { z } from 'zod';
@@ -11,7 +11,7 @@ import { DbService } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
-import { getTransport, saveTransport } from '../common/transport-settings';
+import { getTransport, saveTransport } from '../db/transport-settings';
 
 export const PUSH_EVERY_MS = 30_000;
 export const PUSH_BATCH = 50;

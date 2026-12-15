@@ -13,7 +13,7 @@ import { parseCookie } from './session.service';
 import {
   base32Encode, decryptSecret, encryptSecret, generateEnrolCode, generateRecoveryCodes, generateSecret, hashEnrolCode, hashRecoveryCode, matchStep,
   normaliseEnrolCode, normaliseRecoveryCode, otpauthUri, parseEncKey, TOTP_DIGITS, TOTP_ISSUER, TOTP_PERIOD_S,
-} from './totp';
+} from '../common/totp';
 
 export type TwoFactorLabel = 'off' | 'pending_enrolment' | 'on';
 export type PendingKind = 'two_factor' | 'enrol';

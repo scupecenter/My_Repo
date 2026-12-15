@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { connect as http2Connect } from 'node:http2';
 import { Prisma } from '../generated/prisma/client';
-import { applyContext, jobContext } from '../auth/context';
+import { applyContext, jobContext } from '../common/context';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';

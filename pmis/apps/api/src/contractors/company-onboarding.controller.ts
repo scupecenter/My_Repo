@@ -4,8 +4,8 @@ import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
-import { UploadInterceptor, type UploadedFile } from '../templates/upload.interceptor';
+import { IdempotencyService } from '../db/idempotency.service';
+import { UploadInterceptor, type UploadedFile } from '../imports/upload.interceptor';
 import { CompanyOnboardingService } from './company-onboarding.service';
 
 /** Companies proposal K4 (migration 0746): the onboarding checklist, the bulk status change and the import of the company templates. */

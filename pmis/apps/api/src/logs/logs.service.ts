@@ -9,7 +9,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { SyslogService } from '../auth/syslog.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { parseIfMatch } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { FieldError, ProblemException, problems } from '../common/problem';
 import { Query, isCalendarDate, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
@@ -18,7 +18,7 @@ import { DbService } from '../db/db.service';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { attachmentHeader } from '../documents/naming';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { applyContext, jobContext, parseDevice } from '../auth/context';
+import { applyContext, jobContext, parseDevice } from '../common/context';
 import { WorkbookInput, activityWorkbook } from './activity-workbook';
 import { limit } from '../common/ops-limits';
 

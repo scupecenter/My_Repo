@@ -10,8 +10,8 @@ import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { BUCKETS, siteLocksGapsConds, siteStageIds } from '../sites/sites.service';
-import { COLUMNS_SQL } from './site-master-columns-sql';
-import { buildMenu, buildSiteMaster, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from './site-master-sections';
+import { COLUMNS_SQL } from '../views/site-master-columns-sql';
+import { buildMenu, buildSiteMaster, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from '../views/site-master-sections';
 
 const setSchema = z.object({
   sections: z.array(z.enum(SITE_MASTER_MOVABLE)).min(1).max(7),

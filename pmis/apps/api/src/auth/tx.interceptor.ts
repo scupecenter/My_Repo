@@ -1,10 +1,10 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import { Observable, from, lastValueFrom } from 'rxjs';
-import { DbService } from './db.service';
-import type { AuthContext } from '../auth/auth.types';
+import { DbService } from '../db/db.service';
+import type { AuthContext } from '../common/auth.types';
 import { ProblemException } from '../common/problem';
-import { StepUpService } from '../auth/step-up.service';
-import { applyContext, contextFromRequest } from '../auth/context';
+import { StepUpService } from './step-up.service';
+import { applyContext, contextFromRequest } from '../common/context';
 import type { Request } from 'express';
 
 type Outcome = { ok: true; value: unknown } | { ok: false; error: ProblemException };

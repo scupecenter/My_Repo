@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { parseEncKey } from '../auth/totp';
+import { parseEncKey } from '../common/totp';
 import { MasterKeys, parseMasterKeys } from './file-crypto';
-import { parseContextKey } from '../db/session-context';
-import { readEnvWithFallback } from './env-fallback';
+import { parseContextKey } from '../common/session-context';
+import { readEnvWithFallback } from '../common/env-fallback';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),

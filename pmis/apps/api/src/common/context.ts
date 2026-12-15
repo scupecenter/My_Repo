@@ -1,8 +1,10 @@
 import { isIP } from 'node:net';
 import type { Request } from 'express';
-import type { Tx } from '../db/db.service';
+import type { Prisma } from '../generated/prisma/client';
+
+type Tx = Prisma.TransactionClient;
 import type { AuthContext } from './auth.types';
-import { beginContext } from '../db/session-context';
+import { beginContext } from './session-context';
 
 /** What the database records about the device behind a request (migration 0045, `audit_log.device`, `security_log.device`). */
 export interface Device {

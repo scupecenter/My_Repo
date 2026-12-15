@@ -15,7 +15,7 @@ import { StorageService } from '../documents/storage.service';
 import { RateLimiter } from '../auth/rate-limiter';
 import { SyslogService } from '../auth/syslog.service';
 import { limit } from '../common/ops-limits';
-import { GeoService } from './geo.service';
+import { GeoService } from '../documents/geo.service';
 import { isThumbSource, loadSharp, makeThumb, thumbKey, thumbMime, ThumbFormat } from '../common/thumbs';
 
 /**

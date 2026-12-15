@@ -8,7 +8,7 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../auth/context';
+import { applyContext, jobContext } from '../common/context';
 import { MasterExportService } from './master-export.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';

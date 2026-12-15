@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { DocumentsService } from '../documents/documents.service';
-import { applyContext, jobContext } from '../auth/context';
+import { applyContext, jobContext } from '../common/context';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 

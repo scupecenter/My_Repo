@@ -9,7 +9,7 @@ import { SyslogService } from '../auth/syslog.service';
 import { DbService, Tx } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
-import { RegistersService } from '../registers/registers.service';
+import { DbCallService } from '../db/db-call.service';
 import { extractText } from './text-extract';
 import { OCR_MAX_BYTES, ocrWorkerFactory, pdfPageRenders } from './ocr-extract';
 import { StorageService } from './storage.service';
@@ -35,7 +35,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     private readonly storage: StorageService,
     private readonly db: DbService,
     private readonly runs: JobRunsService,
-    private readonly registers: RegistersService,
+    private readonly dbCall: DbCallService,
     private readonly syslog: SyslogService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -147,11 +147,11 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
   async setOcrEnabled(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<unknown> {
     const version = parseIfMatch(ifMatch);
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean() }).strict(), raw);
-    return this.registers.call<unknown>(auth, Prisma.sql`SELECT admin_save_document_ocr(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS r`);
+    return this.dbCall.call<unknown>(auth, Prisma.sql`SELECT admin_save_document_ocr(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS r`);
   }
 
   /** Settings > Documents > Search index (System Admin only; the SQL door checks). */
   status(auth: AuthContext): Promise<Record<string, unknown>> {
-    return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT document_text_status_json() AS r`);
+    return this.dbCall.call<Record<string, unknown>>(auth, Prisma.sql`SELECT document_text_status_json() AS r`);
   }
 }

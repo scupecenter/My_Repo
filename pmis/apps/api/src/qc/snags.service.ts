@@ -1,5 +1,5 @@
-import { GeoService } from '../media/geo.service';
-import { readMediaGeo } from '../media/geo';
+import { GeoService } from '../documents/geo.service';
+import { readMediaGeo } from '../documents/geo';
 import { burnStamp, parseStamp, serverStamp } from '../common/photo-stamp';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
@@ -19,7 +19,7 @@ import { DbService } from '../db/db.service';
 import { exifWallToInstant, readExifDate } from '../documents/exif';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
-import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../workflow/task-view.service';
+import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../documents/task-view.service';
 
 /**
  * QC snags and the photos of their fix (owner answers Q131 / Q132, owner-answers-2026-11-04.md "Documents and QC"), with the P6 follow-up of the owner answers of

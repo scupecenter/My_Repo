@@ -9,7 +9,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { applyContext } from '../auth/context';
+import { applyContext } from '../common/context';
 import { SecurityLocksService } from '../security/security-locks.service';
 import { columnToFieldDef, validateAnswers } from '../template-engine/template-engine';
 

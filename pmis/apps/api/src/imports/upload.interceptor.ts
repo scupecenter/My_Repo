@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
 import { ProblemException } from '../common/problem';
 import { limit } from '../common/ops-limits';
-import { readEnvWithFallback } from '../config/env-fallback';
+import { readEnvWithFallback } from '../common/env-fallback';
 
 export interface UploadedFile {
   originalname: string;

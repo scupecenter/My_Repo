@@ -9,13 +9,13 @@ import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
 import { StepUpService } from '../auth/step-up.service';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { attachmentHeader, safePart } from '../documents/naming';
 import { StorageService, newObjectKey } from '../documents/storage.service';
-import { applyContext } from '../auth/context';
+import { applyContext } from '../common/context';
 import { MediaService, type MediaRow } from './media.service';
 
 /** The hard ceiling of one export's selection. The limit an admin sets (Settings > Data > Files and exports limits, default 1000) is checked after the parse; the size cap in Settings > Documents > Media is the other limit. */

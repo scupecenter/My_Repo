@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { DbService } from '../db/db.service';
+import { DbService } from './db.service';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 

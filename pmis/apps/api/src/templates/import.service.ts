@@ -15,12 +15,12 @@ import { ProblemException, problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
+import { TaskViewService, UserRefDto } from '../documents/task-view.service';
 import { DocumentsService } from '../documents/documents.service';
 import { ImportJobsService } from './import-jobs.service';
 import { DATA_SHEET, LISTS_SHEET, MASTER_INFO_PREFILLED, STREAM_INFO_PREFILLED, TPL_SHEET, TemplatesService, TplColumn, TplCompat, TplPart } from './templates.service';
-import { UploadedFile, importMaxRows } from './upload.interceptor';
-import { explainUnreadable, normalizeSpreadsheetPrefixes } from './xlsx-guard';
+import { UploadedFile, importMaxRows } from '../imports/upload.interceptor';
+import { explainUnreadable, normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
 import { openWorkbook } from '../imports/import-runner';
 
 export type RejectReason =
