@@ -160,7 +160,8 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
     return this.cfg.run(this.store, ctx, op, body, settings);
   }
 
-  protected runError(): { status: number; code: ErrorCode } {
+  protected runError(message: string): { status: number; code: ErrorCode } {
+    void message;
     return { status: 422, code: 'validation_failed' };
   }
 

@@ -31,7 +31,7 @@ import {
   effectiveInitiationSettings, initiationPlanVerdict,
   transitionInitiationAiDraft, validateInitiationSettings,
   type InitiationAiDraft, type InitiationDraftConfig,
-  type InitiationDraftInput, type InitiationDraftStatus,
+  type InitiationDraftInput,
   type InitiationTrigger as CoreInitiationTrigger,
 } from '../common/initiation';
 
