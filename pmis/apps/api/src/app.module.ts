@@ -1,5 +1,7 @@
 import { Design48ConnectController } from './ai-design48/connect.controller';
 import { Design48ConnectService } from './ai-design48/connect.service';
+import { Design48DomainController } from './ai-design48/domain.controller';
+import { Design48DomainService } from './ai-design48/domain.service';
 import { ConnectMobileSettingsController } from './connect-mobile/connect-mobile-settings.controller';
 import { ConnectMobileController } from './connect-mobile/connect-mobile.controller';
 import { ConnectMobileService } from './connect-mobile/connect-mobile.service';
@@ -238,6 +240,11 @@ import { SystemValuesController } from './settings/system-values.controller';
 import { SystemValuesService } from './settings/system-values.service';
 import { PmoBaselineController } from './pmo-baseline/pmo-baseline.controller';
 import { PmoBaselineService } from './pmo-baseline/pmo-baseline.service';
+import { PmoFeaturesController } from './pmo-features/pmo-features.controller';
+import { PmoFeaturesSettingsController } from './pmo-features/pmo-features-settings.controller';
+import { PmoFeaturesService } from './pmo-features/pmo-features.service';
+import { Pmo14Controller as Pmo14FeaturesController } from './pmo-features/pmo14.controller';
+import { Pmo14Service as Pmo14FeaturesService } from './pmo-features/pmo14.service';
 import { ScopedSettingsController } from './settings/scoped-settings.controller';
 import { SettingsEngineController } from './settings/settings-engine.controller';
 import { SettingsEngineService } from './settings/settings-engine.service';
@@ -527,6 +534,7 @@ export function appModuleFor(config: AppConfig) {
     controllers: [
       Design48ConnectController, // ai-design48 connect wiring
       Design48FoundationController, // ai-design48 foundation wiring
+      Design48DomainController, // ai-design48 domain wiring
       ...BI_CONTROLLERS,
       AiController, AiFeaturesController, AiReaderController, AiAskController, AiAnswersController, Design48ReportQalController, AiQal22Controller, AiGovernance52Controller, AiSearch14Controller, AiPlcAsk11Controller, MaskedFieldsController, // 1661/1843/9586 (own line)
       ConnectMobileSettingsController, ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
@@ -600,6 +608,7 @@ GuestAccessController,
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
       PmoBaselineController, // PMO bundle J-3 (own line)
+      PmoFeaturesController, PmoFeaturesSettingsController, Pmo14FeaturesController, // PMO bundle J-4 + pmo14 completion (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
       PmoTypeController, // PMO-13 (own line)
@@ -654,6 +663,7 @@ GuestAccessController,
     ],
     providers: [
       Design48ConnectService, // ai-design48 connect wiring
+      Design48DomainService, // ai-design48 domain wiring
       AiService, AiFeaturesService, AiReaderService, AiAskService, AiAnswersService, Design48ReportQalService, AiQal22Service, AiGovernance52Service, AiSearch14Service, AiPlcAsk11Service, MaskedFieldsService, // 1661/1843/9586 (own line)
       Design48FoundationService, // ai-design48 foundation wiring
       ...BI_PROVIDERS,
@@ -719,6 +729,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
       PmoBaselineService, // PMO bundle J-3 (own line)
+      PmoFeaturesService, Pmo14FeaturesService, // PMO bundle J-4 + pmo14 completion (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
       SettingsEngineService, // 0.15.9640 (own line)
       PmoTypeService, // PMO-13 (own line)

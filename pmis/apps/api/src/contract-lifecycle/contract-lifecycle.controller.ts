@@ -120,6 +120,9 @@ export class ContractLifecycleController {
   @Get('construction/deadlines')
   constructionDeadlines(@Auth() auth: AuthContext) { return this.svc.constructionDeadlines(auth); }
   @HttpCode(200)
+  @Post('construction/assess')
+  constructionAssess(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.constructionAssess(auth, body); }
+  @HttpCode(200)
   @Post('construction/:kind')
   saveConstruction(@Auth() auth: AuthContext, @Param('kind') kind: string, @Body() body: unknown) { return this.svc.saveConstruction(auth, kind, body); }
 
@@ -136,6 +139,9 @@ export class ContractLifecycleController {
   siteEsg(@Auth() auth: AuthContext, @Query('period') period?: string) { return this.svc.siteEsg(auth, period); }
   @Get('site-esg-asset/assets')
   assetLifecycle(@Auth() auth: AuthContext) { return this.svc.assetLifecycle(auth); }
+  @HttpCode(200)
+  @Post('site-esg-asset/assess')
+  siteEsgAssetAssess(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.siteEsgAssetAssess(auth, body); }
   @HttpCode(200)
   @Post('site-esg-asset/:kind')
   saveSiteEsgAsset(@Auth() auth: AuthContext, @Param('kind') kind: string, @Body() body: unknown) { return this.svc.saveSiteEsgAsset(auth, kind, body); }
