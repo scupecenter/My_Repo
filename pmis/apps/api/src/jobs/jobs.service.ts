@@ -47,6 +47,8 @@ export interface DailyJobResult {
   templateNotices?: number;
   /** 1662: AI per-use audit rows deleted by the daily retention sweep (setting ai.config retention_days) */
   aiRetentionDeleted?: number;
+  /** PMO bundle J-2 (0.15.9673): PMO ticks run by this run (all ticks are OFF when seeded). */
+  pmoTicks?: number;
   /** 9734: expired ask sessions deleted by the daily ask-memory sweep (ITEM-ASK-MEMORY) */
   aiAskMemoryDeleted?: number;
 }
@@ -183,6 +185,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (changed > 0) result.templateNotices = changed;
         const aiRetained = await this.aiRetention();
         if (aiRetained > 0) result.aiRetentionDeleted = aiRetained;
+        const ticks = await this.pmoTicks();
+        if (ticks > 0) result.pmoTicks = ticks;
         const askMemory = await this.aiAskMemory();
         if (askMemory > 0) result.aiAskMemoryDeleted = askMemory;
       }
@@ -470,6 +474,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('automation rules failed');
       await this.syslog.write('error', 'automation rules failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** PMO bundle J-2 (0.15.9673): the six PMO ticks (risk snapshot, contract expiry, allocation expiry, financial overrun, benefit review due, gate due). All ticks are OFF when seeded, so nothing runs until a System Admin switches one on; runtime activation happens only in the isolated test environment later. A failure is logged and leaves the other steps alone. */
+  private async pmoTicks(): Promise<number> {
+    if (!(await this.jobEnabled('pmo_ticks'))) return 0;
+    const n = await this.runs.run('pmo_ticks', async (tx) => Number((await tx.$queryRaw<{ ran: number }[]>`SELECT (pmo_tick_run_all() ->> 'ran')::int AS ran`)[0]?.ran ?? 0));
+    if (n === null) {
+      this.log.warn('pmo ticks failed');
+      await this.syslog.write('error', 'pmo ticks failed', {});
       return 0;
     }
     return n;

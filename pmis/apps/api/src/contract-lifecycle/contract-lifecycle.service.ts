@@ -7,9 +7,9 @@ import { checkIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { isOverdue } from './construction-pack.rules';
+import { finalAccountBalance, isOverdue, ltifr, noticeDeadline, recoveryPct } from './construction-pack.rules';
 import type { ContractListItem, ContractState } from './contract-lifecycle.types';
-import { SITE_ESG_ASSET_LABELS, warrantyExpiring } from './site-esg-asset.rules';
+import { SITE_ESG_ASSET_LABELS, co2eKg, daysLeft, esgScore, nextMaintenance, warrantyExpiring } from './site-esg-asset.rules';
 
 export type { ContractListItem };
 
@@ -761,6 +761,53 @@ export class ContractLifecycleService {
     const b = parse(constructionSaveSchema, raw);
     return this.constructionOne(Prisma.sql`SELECT construction_pack_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
   }
+  /** Construction pack rules assess (9927, compute-only): notice deadline, overdue, LTIFR,
+   * final-account balance and delay recovery over caller-supplied figures; writes nothing. */
+  async constructionAssess(auth: AuthContext, raw: unknown) {
+    await this.requirePackView(auth);
+    const b = parse(z.object({
+      event_date: dateStr.optional(), notice_days: z.number().int().min(0).max(3650).optional(),
+      deadline: dateStr.nullable().optional(), done: z.boolean().optional(), today: dateStr.optional(),
+      lost_time_injuries: z.number().min(0).optional(), man_hours: z.number().min(0).optional(),
+      final_account: z.object({ original: money, variations: z.number().finite(), claims: z.number().finite(),
+        deductions: money, previouslyPaid: money }).strict().optional(),
+      delay_days: z.number().min(0).optional(), recovered_days: z.number().min(0).optional(),
+    }).strict(), raw);
+    const today = b.today ?? new Date().toISOString().slice(0, 10);
+    return {
+      ...(b.event_date && b.notice_days !== undefined ? { notice_deadline: noticeDeadline(b.event_date, b.notice_days) } : {}),
+      ...(b.deadline !== undefined ? { overdue: isOverdue(b.deadline, b.done ?? false, today) } : {}),
+      ...(b.lost_time_injuries !== undefined && b.man_hours !== undefined ? { ltifr: ltifr(b.lost_time_injuries, b.man_hours) } : {}),
+      ...(b.final_account ? { final_account_balance: finalAccountBalance(b.final_account) } : {}),
+      ...(b.delay_days !== undefined && b.recovered_days !== undefined ? { recovery_pct: recoveryPct(b.delay_days, b.recovered_days) } : {}),
+    };
+  }
+
+  /** Site ESG / asset rules assess (10948, compute-only): CO2e, ESG score, next maintenance,
+   * warranty days left and expiry flag over caller-supplied figures; writes nothing. */
+  async siteEsgAssetAssess(auth: AuthContext, raw: unknown) {
+    await this.requirePackView(auth);
+    const b = parse(z.object({
+      diesel_litres: z.number().min(0).optional(), grid_kwh: z.number().min(0).optional(),
+      solar_kwh: z.number().min(0).optional(), waste_kg: z.number().min(0).optional(),
+      recycled_kg: z.number().min(0).optional(), permit_status: z.string().max(60).nullable().optional(),
+      community_incidents: z.number().int().min(0).optional(),
+      last_maintenance: dateStr.nullable().optional(), maintenance_interval_days: z.number().int().min(1).max(3650).nullable().optional(),
+      warranty_end: dateStr.nullable().optional(), today: dateStr.optional(), alert_days: z.number().int().min(0).max(3650).optional(),
+    }).strict(), raw);
+    const today = b.today ?? new Date().toISOString().slice(0, 10);
+    return {
+      labels: SITE_ESG_ASSET_LABELS,
+      ...(b.diesel_litres !== undefined && b.grid_kwh !== undefined ? { co2e_kg: co2eKg(b.diesel_litres, b.grid_kwh) } : {}),
+      ...(b.grid_kwh !== undefined && b.solar_kwh !== undefined && b.waste_kg !== undefined && b.recycled_kg !== undefined
+        ? { esg_score: esgScore({ gridKwh: b.grid_kwh, solarKwh: b.solar_kwh, wasteKg: b.waste_kg, recycledKg: b.recycled_kg,
+            permitStatus: b.permit_status ?? null, communityIncidents: b.community_incidents ?? 0 }) } : {}),
+      ...(b.last_maintenance !== undefined ? { next_maintenance: nextMaintenance(b.last_maintenance, b.maintenance_interval_days ?? null) } : {}),
+      ...(b.warranty_end !== undefined ? { warranty_days_left: daysLeft(b.warranty_end, today),
+        warranty_expiring: warrantyExpiring(b.warranty_end, today, b.alert_days ?? 60) } : {}),
+    };
+  }
+
   async siteEsgAssetSettings(auth: AuthContext) {
     await this.requirePackView(auth);
     return this.constructionOne(Prisma.sql`SELECT site_esg_asset_settings_state() AS j`);

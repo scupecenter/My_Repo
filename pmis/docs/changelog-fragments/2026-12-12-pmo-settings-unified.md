@@ -7,3 +7,7 @@
   `maturity_version`); the identical text is carried in each carrier so every branch applies
   standalone, and `check-migration-reservations.mjs` fails if the copies ever diverge.
   Saves dispatch on payload shape and never drop stored keys (for example `min_total_score`).
+
+- Migration reservation registry (`docs/reference/migration-reservations.md`) plus the CI
+  check `check-migration-reservations.mjs`: one number, one owner; 9620 stays with #3885
+  (#3888 is 9628) and the task reminder kinds sit at notif ord 73/74.

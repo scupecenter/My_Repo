@@ -17,6 +17,7 @@ export type PmoMetricsComputed = S["PmoMetricsComputed"];
 export type PmoReconciliation = S["PmoReconciliation"];
 export type PmoAlerts = S["PmoAlerts"];
 export type PmoSettings = S["PmoSettings"];
+export type PmoPortfolioSites = S["PmoPortfolioSites"];
 
 export const usePmoPortfolios = () =>
   useQuery({
@@ -45,6 +46,13 @@ export const usePmoProject = (projectId: string) =>
     queryKey: ["pmoProject", projectId],
     queryFn: () => api.get<PmoProject>(`/pmo/projects/${projectId}`),
     enabled: !!projectId,
+  });
+
+export const usePmoPortfolioSites = (portfolioId: string) =>
+  useQuery({
+    queryKey: ["pmoPortfolioSites", portfolioId],
+    queryFn: () => api.get<PmoPortfolioSites>(`/pmo/portfolios/${portfolioId}/sites`),
+    enabled: !!portfolioId,
   });
 
 export const usePmoRegions = () =>
