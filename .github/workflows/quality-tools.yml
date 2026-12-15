@@ -82,6 +82,13 @@ jobs:
       - name: Architecture docs gate (ADR index, api folders, duplicates)
         run: node pmis/tools/quality/check-architecture-docs.mjs
 
+      # Medium architecture gate (C4-20261215-10..19): declared engine,
+      # report and notification folders, shrink-only fetch/mocks/migration
+      # baselines, mobile NodeNext imports, settings doors, the
+      # DashboardShare cycle, and Prisma/SQL object parity.
+      - name: Medium architecture gate (C4 medium items)
+        run: node pmis/tools/quality/check-medium-architecture.mjs
+
       - name: Install quality tools and app dependencies
         run: |
           (cd pmis/tools/quality && npm ci --ignore-scripts --no-audit --no-fund)
