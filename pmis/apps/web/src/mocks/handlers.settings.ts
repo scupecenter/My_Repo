@@ -1024,6 +1024,73 @@ const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, com
 const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
+/** PMO-15 (migration 9614): the connector registry mock. Same contract as the API: each
+ * connector carries a live probe; the effective state is probe-derived until an admin
+ * sets one explicitly (admin_set), and a capability absent from the database stays
+ * pending/unmerged_dependency even if an admin stored another state (the stored state
+ * takes effect once the capability is present). */
+type PmoMockConnector = { key: string; kind: string; display_name_en: string; display_name_ar: string; source_pr: number | null; source_ref: string | null; state: string; health: string; error_code: string | null; error_message: string | null; error_since: string | null; last_seen_at: string | null; sort_order: number; updated_at: string; probe_present: boolean; admin_set?: boolean };
+const pmoConnectors: PmoMockConnector[] = [
+  { key: 'erp', kind: 'erp', display_name_en: 'ERP', display_name_ar: 'نظام تخطيط الموارد', source_pr: 3862, source_ref: 'integration_links (#3862)', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The ERP integration capability is not present in this database yet.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 10, updated_at: '2026-12-15T00:00:00.000Z', probe_present: true },
+  { key: 'dashboard', kind: 'erp_screens', display_name_en: 'Dashboard (ERP screens)', display_name_ar: 'لوحة التحكم (شاشات النظام)', source_pr: 3784, source_ref: 'ERP screens (#3784), web-only; state set by a settings admin', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The ERP screens are not confirmed present yet; a settings admin confirms them here.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 20, updated_at: '2026-12-15T00:00:00.000Z', probe_present: false },
+  { key: 'connect', kind: 'connect', display_name_en: 'Connect', display_name_ar: 'الاتصال', source_pr: 3813, source_ref: 'Connect (#3812, #3813, #3814)', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The Connect capability is not present in this database yet.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 30, updated_at: '2026-12-15T00:00:00.000Z', probe_present: true },
+  { key: 'mobile', kind: 'mobile', display_name_en: 'Mobile', display_name_ar: 'الجوال', source_pr: 3856, source_ref: 'Mobile (#3856); connect-mobile devices/push/sync', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The mobile capability is not present in this database yet.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 40, updated_at: '2026-12-15T00:00:00.000Z', probe_present: true },
+  { key: 'odata_bi', kind: 'odata', display_name_en: 'OData / BI feed', display_name_ar: 'تغذية البيانات', source_pr: 3849, source_ref: 'OData/BI feed (#3849)', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'The OData/BI feed capability is not present in this database yet.', error_since: '2026-12-15T00:00:00.000Z', last_seen_at: null, sort_order: 50, updated_at: '2026-12-15T00:00:00.000Z', probe_present: false },
+];
+const pmoConnectorView = (c: PmoMockConnector) => {
+  const { admin_set, ...rest } = c;
+  if (c.key === 'dashboard') return rest;
+  if (!c.probe_present) return { ...rest, state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: `The ${c.display_name_en} capability is not present in this database yet.` };
+  if (admin_set) return rest;
+  if (c.key === 'erp') return { ...rest, state: 'not_configured', health: 'unknown', error_code: 'not_configured', error_message: 'ERP integration is present but no integration link is configured.' };
+  return { ...rest, state: 'active', health: 'ok', error_code: null, error_message: null, error_since: null, last_seen_at: new Date().toISOString() };
+};
+const pmoConnectorsView = () => pmoConnectors.map(pmoConnectorView);
+const PMO_WIRING_MODULES = [
+  { key: 'entry', title: 'PMO entry + portfolio dashboard', pr: 3870, migration: 11614, status: 'verified', detail: 'All 2 probes exist in this database.', evidence: 'portfolio_insight_json(), portfolio_exceptions_json()' },
+  { key: 'demand', title: 'Intake + scoring + funding + scenarios', pr: 3863, migration: 9612, status: 'pending', detail: 'None of its 3 probes exist in this database yet.', evidence: 'Missing: pmo_demands, pmo_demand_scores, pmo_funding_scenarios' },
+  { key: 'gates', title: 'Stage gates + decision rights + maturity ladder', pr: 3871, migration: 9795, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_stage_gate_definitions, pmo_stage_gate_decisions' },
+  { key: 'allocation', title: 'Allocation + skills + levelling + request-and-commit', pr: 3868, migration: 9647, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_allocations, pmo_allocation_simulations' },
+  { key: 'risk', title: 'Cross-project risk response + aggregation', pr: 3869, migration: 9794, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_risk_responses, pmo_risk_exposure_snapshots' },
+  { key: 'wbs', title: 'WBS + what-if + resource-levelled scheduling', pr: 3873, migration: 9648, status: 'pending', detail: 'None of its 3 probes exist in this database yet.', evidence: 'Missing: pmo_wbs_nodes, pmo_wbs_dependencies, pmo_schedule_runs' },
+  { key: 'finance', title: 'Finance (funding + currencies + CapEx/OpEx + ledger)', pr: 3872, migration: 9613, status: 'pending', detail: 'None of its 3 probes exist in this database yet.', evidence: 'Missing: pmo_funding_sources, pmo_ledger_entries, pmo_fx_rates' },
+  { key: 'reports', title: 'Reports (metrics dictionary + OData v4 + scheduled)', pr: 3874, migration: 9649, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_report_runs, pmo_reports_state()' },
+  { key: 'exports', title: 'Export (site PDF package + bulk export)', pr: 3866, migration: 9630, status: 'pending', detail: 'None of its 1 probes exist in this database yet.', evidence: 'Missing: pmo_export_settings_json()' },
+  { key: 'benefits', title: 'Benefits realization (BRM)', pr: 3864, migration: 9628, status: 'pending', detail: 'None of its 1 probes exist in this database yet.', evidence: 'Missing: benefits_realization_rules()' },
+  { key: 'contracts', title: 'Contract lifecycle', pr: 3867, migration: 9636, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_contracts, pmo_contract_events' },
+  { key: 'pmo_type', title: 'PMO type + admin settings', pr: 3865, migration: 9629, status: 'pending', detail: 'None of its 2 probes exist in this database yet.', evidence: 'Missing: pmo_type_get(), pmo_types_all()' },
+  { key: 'erp_silence', title: 'ERP verification fixes (alert muting)', pr: 3862, migration: 9793, status: 'verified', detail: 'All 2 probes exist in this database.', evidence: 'integration_links, integration_links_json()' },
+];
+const PMO_WIRING_LINKS = [
+  { key: 'entry->demand', from: 'entry', to: 'demand', via: 'The entry page opens the intake of the picked project/site.', status: 'pending', detail: 'Waiting on the unverified end (entry: verified, demand: pending).', evidence: 'entry: verified; demand: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'demand->gates', from: 'demand', to: 'gates', via: 'An approved demand enters the first stage gate (idea) of the same site.', status: 'pending', detail: 'Waiting on the unverified end (demand: pending, gates: pending).', evidence: 'demand: pending; gates: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'gates->allocation', from: 'gates', to: 'allocation', via: 'A gate decision to go releases the allocation request of the same site.', status: 'pending', detail: 'Waiting on the unverified end (gates: pending, allocation: pending).', evidence: 'gates: pending; allocation: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'allocation->wbs', from: 'allocation', to: 'wbs', via: 'Committed allocations feed the WBS effort and skill of the same site.', status: 'pending', detail: 'Waiting on the unverified end (allocation: pending, wbs: pending).', evidence: 'allocation: pending; wbs: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'wbs->finance', from: 'wbs', to: 'finance', via: 'WBS work packages carry the cost class the finance ledger reconciles.', status: 'pending', detail: 'Waiting on the unverified end (wbs: pending, finance: pending).', evidence: 'wbs: pending; finance: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'finance->risk', from: 'finance', to: 'risk', via: 'Funding and ledger gaps surface as cross-project risk exposure.', status: 'pending', detail: 'Waiting on the unverified end (finance: pending, risk: pending).', evidence: 'finance: pending; risk: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'risk->reports', from: 'risk', to: 'reports', via: 'Risk exposure snapshots feed the metrics dictionary and the scheduled reports.', status: 'pending', detail: 'Waiting on the unverified end (risk: pending, reports: pending).', evidence: 'risk: pending; reports: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'reports->exports', from: 'reports', to: 'exports', via: 'A scheduled report run is what the site PDF package exports.', status: 'pending', detail: 'Waiting on the unverified end (reports: pending, exports: pending).', evidence: 'reports: pending; exports: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'exports->contracts', from: 'exports', to: 'contracts', via: 'The exported package carries the contract state (expiry, renewal) of the site.', status: 'pending', detail: 'Waiting on the unverified end (exports: pending, contracts: pending).', evidence: 'exports: pending; contracts: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'contracts->benefits', from: 'contracts', to: 'benefits', via: 'A contract delivers the benefits registered against the same site.', status: 'pending', detail: 'Waiting on the unverified end (contracts: pending, benefits: pending).', evidence: 'contracts: pending; benefits: pending', flow_proven: false, flow_rows: null as number | null },
+  { key: 'benefits->pmo_type', from: 'benefits', to: 'pmo_type', via: 'Benefit reviews follow the governance of the current PMO type setting.', status: 'pending', detail: 'Waiting on the unverified end (benefits: pending, pmo_type: pending).', evidence: 'benefits: pending; pmo_type: pending', flow_proven: false, flow_rows: null as number | null },
+];
+const pmoGaps = () => PMO_WIRING_MODULES.filter((m) => m.status !== 'verified').length
+  + PMO_WIRING_LINKS.filter((l) => l.status !== 'verified').length
+  + pmoConnectorsView().filter((c) => c.error_code).length;
+const pmoWiringView = () => ({ checked_at: new Date().toISOString(), modules: PMO_WIRING_MODULES, links: PMO_WIRING_LINKS, connectors: pmoConnectorsView(), gaps: pmoGaps() });
+const pmoErrorStatesView = () => {
+  const errors = [
+    ...PMO_WIRING_MODULES.filter((m) => m.status !== 'verified').map((m) => ({ scope: 'module', key: m.key, title: m.title, code: m.status === 'pending' ? 'unmerged_dependency' : 'data_unavailable', message: m.detail, pr: m.pr })),
+    ...PMO_WIRING_LINKS.filter((l) => l.status !== 'verified').map((l) => ({ scope: 'link', key: l.key, title: l.key, code: l.status === 'pending' ? 'unmerged_dependency' : 'data_unavailable', message: l.detail, pr: null })),
+    ...pmoConnectorsView().filter((c) => c.error_code).map((c) => ({ scope: 'connector', key: c.key, title: c.display_name_en, code: c.error_code, message: c.error_message, pr: null })),
+  ];
+  return {
+    unavailable: errors.length > 0,
+    dashboard_rule: 'Show data-unavailable, never zero, for any module, link or connector that is not verified.',
+    gaps: pmoGaps(),
+    errors,
+  };
+};
 /** PMO bundle J-3 (contracts 0.15.9680-0.15.9686): the baseline and measurement mock state. */
 interface PmoBaselineEntry { site_id: string; milestone_code: string; baseline_date: string | null }
 interface PmoBaselineCostRow { site_id: string; currency: string; planned_cost: number }
@@ -5222,6 +5289,28 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
   }),
+  http.get(`${B}/pmo-integration/connectors`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoConnectorsView()); }),
+  http.patch(`${B}/pmo-integration/connectors/:key`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const c = pmoConnectors.find((x) => x.key === params.key); if (!c) return problem(404, 'not_found', 'Unknown connector');
+    const b = await body<{ state?: string; health?: string; error_code?: string | null; error_message?: string | null; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!['pending', 'active', 'paused', 'down', 'not_configured'].includes(b.state ?? '')) return problem(422, 'validation', 'Unknown connector state');
+    if (!['ok', 'degraded', 'down', 'unknown'].includes(b.health ?? '')) return problem(422, 'validation', 'Unknown connector health');
+    if (b.error_code != null && !['unmerged_dependency', 'connector_down', 'missing_erp_contract', 'data_unavailable', 'not_configured'].includes(b.error_code)) return problem(422, 'validation', 'Unknown connector error code');
+    if (b.state === 'active' && b.health === 'ok' && b.error_code) return problem(422, 'validation', 'An active and healthy connector carries no error');
+    if (b.error_code && !(b.error_message ?? '').trim()) return problem(422, 'validation', 'An error message is required with an error code');
+    c.state = b.state as PmoMockConnector['state']; c.health = b.health as PmoMockConnector['health'];
+    c.error_code = b.error_code ?? null; c.error_message = b.error_code ? (b.error_message ?? null) : null;
+    c.error_since = c.error_code ? (c.error_since ?? new Date().toISOString()) : null;
+    if (c.state === 'active') c.last_seen_at = new Date().toISOString();
+    c.updated_at = new Date().toISOString();
+    c.admin_set = true;
+    return HttpResponse.json(pmoConnectorView(c));
+  }),
+  http.get(`${B}/pmo-integration/wiring`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoWiringView()); }),
+  http.post(`${B}/pmo-integration/wiring/verify`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoWiringView()); }),
+  http.get(`${B}/pmo-integration/error-states`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoErrorStatesView()); }),
   // ------------------------------------------------------------------ pmo baseline (PMO bundle J-3, contracts 0.15.9680-0.15.9686)
   http.get(`${B}/pmo-baseline/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pbStatus()); }),
   http.get(`${B}/pmo-baseline/versions`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ versions: [...PB().versions].reverse() }); }),

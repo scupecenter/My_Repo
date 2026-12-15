@@ -3335,6 +3335,42 @@ model IntakeStaged {
   @@map("intake_staged")
 }
 
+
+model PmoConnector {
+  key             String    @id
+  kind            String
+  display_name_en String
+  display_name_ar String
+  source_pr       Int?
+  source_ref      String?
+  probe_kind      String
+  probe_name      String?
+  state           String    @default("pending")
+  health          String    @default("unknown")
+  error_code      String?
+  error_message   String?
+  error_since     DateTime? @db.Timestamptz(6)
+  last_seen_at    DateTime? @db.Timestamptz(6)
+  sort_order      Int
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_by      String?
+
+  @@map("pmo_connectors")
+}
+
+model PmoWiringCheck {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  checked_at DateTime @default(now()) @db.Timestamptz(6)
+  checked_by String?
+  kind       String
+  item_key   String
+  status     String
+  detail     String?
+  evidence   String?
+
+  @@map("pmo_wiring_checks")
+}
+
 model PmoBaselineCost {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   version_id   String   @db.Uuid
