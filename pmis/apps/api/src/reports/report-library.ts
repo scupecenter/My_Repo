@@ -1,8 +1,8 @@
 /**
  * Report library organisation (C1-1, migration 10260): pure helpers shared by the API service and the
  * web library. No database access here, so this module is unit-tested without a database.
- * Mirror: pmis/apps/web/src/reports/report-library.ts keeps the same three functions for the web; keep
- * the two copies identical.
+ * One owner (jscpd wave 2): the web module re-exports this file, so the
+ * validation/helpers exist once for API and web.
  */
 
 /** The canonical slug of a folder or tag name: lower case, runs of other characters become one dash. */

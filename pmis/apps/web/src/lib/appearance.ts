@@ -6,22 +6,11 @@
  */
 import { currentMotion } from './motion';
 
-export const APPEARANCE_OPTIONS = {
-  density: ['comfortable', 'standard', 'compact'],
-  font_scale: ['small', 'standard', 'large'],
-  radius: ['sharp', 'standard', 'rounded'],
-  motion: ['full', 'reduced'],
-  icon_style: ['light', 'regular', 'bold'],
-  menu_style: ['default', 'rail', 'autohide'],
-  accent: ['default', 'teal', 'blue', 'violet', 'green', 'orange', 'red', 'amber'],
-  contrast: ['standard', 'high'], // 0347 (item 19): the high-contrast mode
-  inbox_panel: ['overlay', 'floating', 'docked'], // 0526: the notification panel as an overlay, a movable floating window or docked at the edge
-  more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
-  settings_mode: ['basic', 'advanced'], // 0842: Settings hides the rarely used tabs (basic) or shows every tab (advanced, the default)
-  inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel (a drag snaps to the nearest)
-  show_confirmations: ['on', 'off'], // 9641: confirmation dialogs shown (on) or skipped for bulk actions (off)
-  confirm_countdown: ['0', '3', '5', '8', '10', '15', '30'], // 9641: seconds a destructive confirmation waits (0 = no delay)
-} as const;
+import { UI_PREF_OPTIONS } from '../../../api/src/settings/ui-pref-options';
+
+/** One owner with the API (jscpd wave 2): the dimension list lives in
+ * the API's settings/ui-pref-options.ts. */
+export const APPEARANCE_OPTIONS = UI_PREF_OPTIONS;
 
 export type AppearanceKey = keyof typeof APPEARANCE_OPTIONS;
 export type Appearance = Partial<{ [K in AppearanceKey]: (typeof APPEARANCE_OPTIONS)[K][number] }>;
@@ -41,7 +30,7 @@ export const APPEARANCE_PRESETS: Record<'classic' | 'comfortable' | 'night' | 'c
 
 const KEY = 'sham.appearance';
 
-const isAppearanceValue = (k: AppearanceKey, v: unknown): v is string =>
+export const isAppearanceValue = (k: AppearanceKey, v: unknown): v is string =>
   typeof v === 'string' && (APPEARANCE_OPTIONS[k] as readonly string[]).includes(v);
 
 /** Keeps only known keys with allowed values (server data is already sanitized; this guards the cache). */

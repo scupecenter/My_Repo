@@ -1,11 +1,11 @@
 import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
-import { AccessService } from '../access/access.service';
+import { AccessService, type DbAction } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { Ai48Store, ai48Module, rejectForgedScope } from './persisted';
+import { Ai48Store, rejectForgedScope, type PersistedStoreConfig } from './persisted';
 import type { Ai48Ctx, Ai48Op } from './persisted';
 
 /**
@@ -26,6 +26,20 @@ export interface Design48SurfaceConfig {
   operations: Ai48Op[];
   outOfScope: readonly string[];
   run: (store: Ai48Store, ctx: Ai48Ctx, op: string, body: Record<string, unknown>, settings: Record<string, unknown>) => Promise<unknown>;
+  /** Store doors/modules when they are not the ai48 ones (perf57). */
+  storeConfig?: PersistedStoreConfig;
+  /** Grant prefix always shown beside an item's own module; null for none. */
+  grantPrefix?: string | null;
+  tickGrant?: string;
+  tickDetail?: string;
+  /** Extra guard on settings save/rollback (engines-hub administer). */
+  settingsGuard?: (ctx: Ai48Ctx, action: 'save' | 'roll back') => void;
+  /** Label in the unknown-item error; defaults to the group. */
+  surfaceLabel?: string;
+  /** Longest item code the record door accepts (hub codes run longer). */
+  itemMax?: number;
+  /** Real grants resolved beside the item modules (wbs21 draft approval). */
+  extraGrants?: readonly (readonly [string, DbAction])[];
 }
 
 const runBody = z.object({ op: z.string().trim().min(1).max(64), body: z.record(z.string(), z.unknown()).default({}) }).strict();
@@ -33,7 +47,7 @@ const settingsSave = z.object({ scope: z.enum(['global','tenant','project','role
   value: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict();
 const settingsRollback = z.object({ scope: z.enum(['global','tenant','project','role','user']), scopeId: z.string().max(128).default(''),
   toVersion: z.number().int().min(1), reason: z.string().trim().min(3).max(1000) }).strict();
-const recordSave = z.object({ item: z.string().min(3).max(16), kind: z.string().trim().min(1).max(64),
+const recordSave = (itemMax: number) => z.object({ item: z.string().min(3).max(itemMax), kind: z.string().trim().min(1).max(64),
   id: z.string().uuid().optional(), title: z.string().max(300).default(''),
   payload: z.record(z.string(), z.unknown()).default({}),
   links: z.array(z.object({ type: z.string().min(1).max(64), id: z.string().min(1).max(128) }).strict()).max(50).default([]),
@@ -46,8 +60,8 @@ const transitionBody = z.object({ to: z.string().min(1).max(32), reason: z.strin
 export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDestroy {
   protected readonly store: Ai48Store;
   private timer: NodeJS.Timeout | undefined;
-  constructor(db: DbService, access: AccessService, private readonly cfg: Design48SurfaceConfig) {
-    this.store = new Ai48Store(db, access);
+  constructor(db: DbService, protected readonly access: AccessService, protected readonly cfg: Design48SurfaceConfig) {
+    this.store = new Ai48Store(db, access, cfg.storeConfig);
   }
   onModuleInit(): void {
     if (process.env.AI48_TICK_DISABLED === '1' || process.env.NODE_ENV === 'test') return;
@@ -56,10 +70,19 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
   }
   onModuleDestroy(): void { if (this.timer) clearInterval(this.timer); }
 
-  private ctx(auth: AuthContext) { return this.store.context(auth, [...this.cfg.items]); }
+  private async ctx(auth: AuthContext): Promise<Ai48Ctx> {
+    const ctx = await this.store.context(auth, [...this.cfg.items]);
+    for (const [module_, action] of this.cfg.extraGrants ?? []) {
+      const grant = `${module_}.${action}`;
+      if (!ctx.grants.includes(grant) && await this.access.hasGrant(auth, module_, action)) {
+        ctx.grants.push(grant);
+      }
+    }
+    return ctx;
+  }
   private item(item: string): string {
     if (!(this.cfg.items as readonly string[]).includes(item)) {
-      throw new ProblemException(422, 'validation_failed', { detail: `item ${item} is not part of the ${this.cfg.group} surface` });
+      throw new ProblemException(422, 'validation_failed', { detail: `item ${item} is not part of the ${this.cfg.surfaceLabel ?? this.cfg.group} surface` });
     }
     return item;
   }
@@ -70,8 +93,9 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
     const settings = await this.store.effectiveSettings(this.cfg.settingsKey, this.cfg.defaults, project ?? null);
     return {
       group: this.cfg.group, route: this.cfg.route, settingsKey: this.cfg.settingsKey,
-      items: this.cfg.items.map((item) => ({ item, module: ai48Module(item),
-        grants: ctx.grants.filter((x) => x.startsWith(`${ai48Module(item)}.`) || x.startsWith('ai.')) })),
+      items: this.cfg.items.map((item) => ({ item, module: this.store.moduleOf(item),
+        grants: ctx.grants.filter((x) => x.startsWith(`${this.store.moduleOf(item)}.`)
+          || (this.cfg.grantPrefix !== null && x.startsWith(`${this.cfg.grantPrefix ?? 'ai'}.`))) })),
       scope: { user_id: ctx.scope.user_id, roles: ctx.scope.roles, regions: ctx.scope.regions, is_admin: ctx.scope.is_admin },
       grants: ctx.grants, settings, settingsLayers: resolved.layers ?? [],
       settingsScopes: ['global', 'tenant', 'project', 'role', 'user'],
@@ -86,12 +110,14 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
       effective: await this.store.effectiveSettings(this.cfg.settingsKey, this.cfg.defaults, project ?? null) };
   }
   async saveSettings(auth: AuthContext, raw: unknown) {
-    await this.ctx(auth);
+    const ctx = await this.ctx(auth);
+    this.cfg.settingsGuard?.(ctx, 'save');
     const b = parse(settingsSave, raw);
     return this.store.saveSettings(b.scope, b.scopeId, this.cfg.settingsKey, b.value, b.reason);
   }
   async rollbackSettings(auth: AuthContext, raw: unknown) {
-    await this.ctx(auth);
+    const ctx = await this.ctx(auth);
+    this.cfg.settingsGuard?.(ctx, 'roll back');
     const b = parse(settingsRollback, raw);
     return this.store.rollbackSettings(b.scope, b.scopeId, this.cfg.settingsKey, b.toVersion, b.reason);
   }
@@ -107,7 +133,7 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
   }
   async createRecord(auth: AuthContext, raw: unknown) {
     const ctx = await this.ctx(auth);
-    const b = parse(recordSave, raw);
+    const b = parse(recordSave(this.cfg.itemMax ?? 16), raw);
     this.store.require(ctx, this.item(b.item), 'edit');
     return this.store.saveRecord({ item: b.item, kind: b.kind, id: b.id ?? null, title: b.title,
       payload: b.payload, links: b.links, project: b.project ?? null, region: b.region ?? null,
@@ -120,10 +146,22 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
   }
   async tick(auth: AuthContext) {
     const ctx = await this.ctx(auth);
-    if (!ctx.scope.is_admin && !ctx.grants.includes('ai.edit')) {
-      throw new ProblemException(403, 'action_forbidden', { detail: 'You need edit on ai to run the trigger tick.' });
+    if (!ctx.scope.is_admin && !ctx.grants.includes(this.cfg.tickGrant ?? 'ai.edit')) {
+      throw new ProblemException(403, 'action_forbidden', { detail: this.cfg.tickDetail ?? 'You need edit on ai to run the trigger tick.' });
     }
     return this.store.tick();
+  }
+
+  /** One operation dispatch; wbs21 intercepts its AI draft session here. */
+  protected async dispatchOp(
+    _auth: AuthContext, ctx: Ai48Ctx, op: string,
+    body: Record<string, unknown>, settings: Record<string, unknown>,
+  ): Promise<unknown> {
+    return this.cfg.run(this.store, ctx, op, body, settings);
+  }
+
+  protected runError(_message: string): { status: number; code: string } {
+    return { status: 422, code: 'validation_failed' };
   }
 
   async run(auth: AuthContext, raw: unknown) {
@@ -133,10 +171,12 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
     const settings = await this.store.effectiveSettings(this.cfg.settingsKey, this.cfg.defaults,
       typeof b.body.project === 'string' ? b.body.project : null);
     try {
-      return { op: b.op, result: await this.cfg.run(this.store, ctx, b.op, b.body, settings) };
+      return { op: b.op, result: await this.dispatchOp(auth, ctx, b.op, b.body, settings) };
     } catch (e) {
       if (e instanceof ProblemException) throw e;
-      throw new ProblemException(422, 'validation_failed', { detail: e instanceof Error ? e.message : 'The request is not valid.' });
+      const message = e instanceof Error ? e.message : 'The request is not valid.';
+      const { status, code } = this.runError(message);
+      throw new ProblemException(status, code, { detail: message });
     }
   }
 }

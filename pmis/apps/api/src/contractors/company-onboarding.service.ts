@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import { canReadCompanies, canWriteCompanies, companyId } from './company-access';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
-import { mapDbError } from '../common/db-errors';
+import { runDbDoor } from '../common/db-door';
 import { parseIfMatch } from '../common/etag';
-import { ProblemException, problems } from '../common/problem';
-import { parse, uuidSchema } from '../common/zod';
+import { problems } from '../common/problem';
+import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { runTemplateImport, type ImportProfile } from '../imports/import-runner';
 import { importMaxRows, type UploadedFile } from '../imports/upload.interceptor';
@@ -41,33 +42,13 @@ const COMPANY_TEMPLATES: Record<string, string> = {
 export class CompanyOnboardingService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly syslog: SyslogService) {}
 
-  private async door(sql: Prisma.Sql): Promise<unknown> {
-    await this.db.tx.$executeRaw`SAVEPOINT company_onb`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT company_onb`;
-      return rows[0]?.r ?? null;
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT company_onb`;
-      throw p;
-    }
+  private door(sql: Prisma.Sql): Promise<unknown> {
+    return runDbDoor(this.db, 'company_onb', sql, null);
   }
 
-  private async canRead(auth: AuthContext) { await this.access.requireAnyModuleView(auth, ['contractors', 'procurement']); }
-  private async canWrite() {
-    for (const m of ['contractors', 'procurement']) {
-      const r = await this.access.regions(m, 'edit');
-      if (r === null || r.length > 0) return;
-    }
-    throw new ProblemException(403, 'module_forbidden', { detail: 'You cannot edit companies.' });
-  }
-  private id(v: string) {
-    if (!uuidSchema.safeParse(v).success) throw problems.notFound();
-    return v;
-  }
+  private canRead(auth: AuthContext) { return canReadCompanies(this.access, auth); }
+  private canWrite() { return canWriteCompanies(this.access); }
+  private id(v: string) { return companyId(v); }
 
   // ----------------------------------------------------------------------------------------------------------------- settings
   async items(auth: AuthContext): Promise<Json> {

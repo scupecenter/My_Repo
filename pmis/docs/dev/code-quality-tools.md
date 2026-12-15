@@ -43,6 +43,22 @@ written next to it. Baselines only shrink.
   Remaining clones stay numbered in the Master item and are unified
   family by family in their owning carriers; the baseline only shrinks.
 
+- Wave 2 unified the next families, largest first: the report-library
+  and report-template helpers exist once in the API module and the web
+  re-exports them (the Vite dev server may read those pure modules, and
+  the link-url and ui-pref-options owners beside them); the initiation
+  resource/quality/communications slices share one core in
+  `common/initiation.ts` (settings, governed AI-draft lifecycle,
+  plan verdict, role authority); the dashboard versioned-setting
+  services and controllers share one base each, step-up settings
+  included; governance52, qal22, wbs21, engines-hub and perf57 extend
+  the same surface base over one configured persisted store, and their
+  web client and surface component are one shared owner; the relations
+  catalogues, register rows-settings, database-door call, company
+  access, settings rules controllers and the segmented/tabs choice
+  group each have one owner. No new exclusion: the count only shrinks,
+  and the remaining clones stay numbered for the next waves.
+
 ## Spectral repair (TOOLS4-FIND-20261215-03)
 
 Measured 2026-12-15 on `pmis/contracts/openapi.yaml`: 147 errors and 348

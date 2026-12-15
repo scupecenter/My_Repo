@@ -51,10 +51,46 @@ const AI48_ITEM_MODULE: Record<string, string> = {
 };
 export const ai48Module = (item: string): string => AI48_ITEM_MODULE[item] ?? 'ai';
 
+/**
+ * One persisted-store owner (jscpd wave 2): ai48 and perf57 keep their own
+ * database doors, item modules and grant fallbacks, named here as config;
+ * the store behaviour itself exists once. The prefix is an internal
+ * constant, never caller input, so it is safe as a SQL identifier.
+ */
+export interface PersistedStoreConfig {
+  prefix: 'ai48' | 'perf57';
+  itemModule: Record<string, string>;
+  defaultModule: string;
+  fallbackGrant?: string;
+  contextModules: string[];
+  jobName: string;
+}
+
+export const AI48_STORE_CONFIG: PersistedStoreConfig = {
+  prefix: 'ai48',
+  itemModule: AI48_ITEM_MODULE,
+  defaultModule: 'ai',
+  fallbackGrant: 'ai',
+  contextModules: ['ai', 'admin.settings'],
+  jobName: 'ai48_triggers',
+};
+
 const ACTIONS: DbAction[] = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer'];
 
 export class Ai48Store {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(
+    private readonly db: DbService,
+    private readonly access: AccessService,
+    protected readonly cfg: PersistedStoreConfig = AI48_STORE_CONFIG,
+  ) {}
+
+  moduleOf(item: string): string {
+    return this.cfg.itemModule[item] ?? this.cfg.defaultModule;
+  }
+
+  private fn(name: string): Prisma.Sql {
+    return Prisma.raw(`${this.cfg.prefix}_${name}`);
+  }
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
@@ -63,8 +99,8 @@ export class Ai48Store {
 
   /** Server scope + the caller's real grid grants for the modules of these items. */
   async context(auth: AuthContext, items: string[]): Promise<Ai48Ctx> {
-    const scope = await this.one<Ai48Scope>(Prisma.sql`SELECT ai48_scope() AS r`);
-    const modules = [...new Set(['ai', 'admin.settings', ...items.map(ai48Module)])];
+    const scope = await this.one<Ai48Scope>(Prisma.sql`SELECT ${this.fn('scope')}() AS r`);
+    const modules = [...new Set([...this.cfg.contextModules, ...items.map((i) => this.moduleOf(i))])];
     const grants: string[] = [];
     for (const m of modules) {
       for (const a of ACTIONS) {
@@ -75,13 +111,14 @@ export class Ai48Store {
   }
 
   require(ctx: Ai48Ctx, item: string, action: DbAction): void {
-    const module_ = ai48Module(item);
-    if (ctx.grants.includes(`${module_}.${action}`) || ctx.grants.includes(`ai.${action}`) || ctx.scope.is_admin) return;
-    throw new ProblemException(403, 'action_forbidden', { detail: `You need ${action} on ${module_} (or ai) for ${item}.` });
+    const module_ = this.moduleOf(item);
+    const fallback = this.cfg.fallbackGrant;
+    if (ctx.grants.includes(`${module_}.${action}`) || (fallback && ctx.grants.includes(`${fallback}.${action}`)) || ctx.scope.is_admin) return;
+    throw new ProblemException(403, 'action_forbidden', { detail: `You need ${action} on ${module_}${fallback ? ` (or ${fallback})` : ''} for ${item}.` });
   }
 
   async settings(key: string, project?: string | null): Promise<Record<string, unknown>> {
-    return this.one(Prisma.sql`SELECT ai48_settings_resolve(${key}::text, ${project ?? null}::text) AS r`);
+    return this.one(Prisma.sql`SELECT ${this.fn('settings_resolve')}(${key}::text, ${project ?? null}::text) AS r`);
   }
 
   /** Effective settings object: stored layers merged global -> user over the code defaults. */
@@ -94,11 +131,11 @@ export class Ai48Store {
   }
 
   async saveSettings(scope: string, scopeId: string, key: string, value: unknown, reason: string): Promise<unknown> {
-    return this.one(Prisma.sql`SELECT ai48_settings_save(${scope}::text, ${scopeId}::text, ${key}::text, ${JSON.stringify(value)}::jsonb, ${reason}::text) AS r`);
+    return this.one(Prisma.sql`SELECT ${this.fn('settings_save')}(${scope}::text, ${scopeId}::text, ${key}::text, ${JSON.stringify(value)}::jsonb, ${reason}::text) AS r`);
   }
 
   async rollbackSettings(scope: string, scopeId: string, key: string, toVersion: number, reason: string): Promise<unknown> {
-    return this.one(Prisma.sql`SELECT ai48_settings_rollback(${scope}::text, ${scopeId}::text, ${key}::text, ${toVersion}::int, ${reason}::text) AS r`);
+    return this.one(Prisma.sql`SELECT ${this.fn('settings_rollback')}(${scope}::text, ${scopeId}::text, ${key}::text, ${toVersion}::int, ${reason}::text) AS r`);
   }
 
   async saveRecord(input: {
@@ -106,37 +143,37 @@ export class Ai48Store {
     links?: Array<Record<string, unknown>>; project?: string | null; region?: number | null;
     status?: string; idempotencyKey?: string | null; dueAt?: string | null;
   }): Promise<Ai48Record> {
-    return this.one(Prisma.sql`SELECT ai48_record_save(${input.item}::text, ${input.kind}::text, ${input.id ?? null}::uuid,
+    return this.one(Prisma.sql`SELECT ${this.fn('record_save')}(${input.item}::text, ${input.kind}::text, ${input.id ?? null}::uuid,
       ${input.title ?? ''}::text, ${JSON.stringify(input.payload ?? {})}::jsonb, ${JSON.stringify(input.links ?? [])}::jsonb,
       ${input.project ?? null}::text, ${input.region ?? null}::int, ${input.status ?? 'open'}::text,
       ${input.idempotencyKey ?? null}::text, ${input.dueAt ?? null}::timestamptz) AS r`);
   }
 
   async listRecords(item: string, kind?: string | null, status?: string | null, limit = 50): Promise<Ai48Record[]> {
-    return this.one(Prisma.sql`SELECT ai48_record_list(${item}::text, ${kind ?? null}::text, ${status ?? null}::text, ${limit}::int) AS r`);
+    return this.one(Prisma.sql`SELECT ${this.fn('record_list')}(${item}::text, ${kind ?? null}::text, ${status ?? null}::text, ${limit}::int) AS r`);
   }
 
   async getRecord(id: string): Promise<Ai48Record> {
-    return this.one(Prisma.sql`SELECT ai48_record_get(${id}::uuid) AS r`);
+    return this.one(Prisma.sql`SELECT ${this.fn('record_get')}(${id}::uuid) AS r`);
   }
 
   async transition(id: string, to: string, reason: string, patch: Record<string, unknown> = {}): Promise<Ai48Record> {
-    return this.one(Prisma.sql`SELECT ai48_record_transition(${id}::uuid, ${to}::text, ${reason}::text, ${JSON.stringify(patch)}::jsonb) AS r`);
+    return this.one(Prisma.sql`SELECT ${this.fn('record_transition')}(${id}::uuid, ${to}::text, ${reason}::text, ${JSON.stringify(patch)}::jsonb) AS r`);
   }
 
   async notify(recordId: string, recipientId: string, title: string, body: string, link: string): Promise<unknown> {
-    return this.one(Prisma.sql`SELECT ai48_notify(${recordId}::uuid, ${recipientId}::uuid, ${title}::text, ${body}::text, ${link}::text) AS r`);
+    return this.one(Prisma.sql`SELECT ${this.fn('notify')}(${recordId}::uuid, ${recipientId}::uuid, ${title}::text, ${body}::text, ${link}::text) AS r`);
   }
 
   async tick(): Promise<unknown> {
-    return this.one(Prisma.sql`SELECT ai48_trigger_tick() AS r`);
+    return this.one(Prisma.sql`SELECT ${this.fn('trigger_tick')}() AS r`);
   }
 
   /** Background trigger pass (SYS-09): signed job context, no UI needed. */
   async backgroundTick(): Promise<void> {
     await this.db.client.$transaction(async (tx) => {
-      await beginContext(tx, { jobName: 'ai48_triggers', via: 'job' });
-      await tx.$queryRaw`SELECT ai48_trigger_tick() AS r`;
+      await beginContext(tx, { jobName: this.cfg.jobName, via: 'job' });
+      await tx.$queryRaw(Prisma.sql`SELECT ${this.fn('trigger_tick')}() AS r`);
     }, { maxWait: 10_000, timeout: 60_000 });
   }
 

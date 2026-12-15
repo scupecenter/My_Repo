@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { RateLimiter } from '../auth/rate-limiter';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
-import { mapDbError } from '../common/db-errors';
+import { runDbDoor } from '../common/db-door';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
@@ -58,33 +58,10 @@ export class GithubService {
     return k;
   }
 
-  private async door(sql: Prisma.Sql): Promise<Json> {
-    if (!this.db.inRequestTx) {
-      // The webhook is public (no session, no request transaction), so there is no savepoint to use: run the door in its own transaction.
-      try {
-        return await this.db.client.$transaction(async (tx) => {
-          const rows = await tx.$queryRaw<{ r: Json | null }[]>(sql);
-          return rows[0]?.r ?? {};
-        });
-      } catch (e) {
-        if (e instanceof ProblemException) throw e;
-        const p = mapDbError(e);
-        if (!p) throw e;
-        throw p;
-      }
-    }
-    await this.db.tx.$executeRaw`SAVEPOINT github`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT github`;
-      return rows[0]?.r ?? {};
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT github`;
-      throw p;
-    }
+  private door(sql: Prisma.Sql): Promise<Json> {
+    // Public endpoints run without a request transaction, so the door
+    // runs in its own transaction there (see common/db-door).
+    return runDbDoor(this.db, 'github', sql, {}, true);
   }
 
   /** GET /settings/integrations/github/repos (System Admin): every repository, with its link count. */
