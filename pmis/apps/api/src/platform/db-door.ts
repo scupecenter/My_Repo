@@ -25,12 +25,13 @@ export async function runDbDoor<T>(
   sql: Prisma.Sql,
   fallback: T,
   ownTransaction = false,
+  column: 'r' | 'j' = 'r',
 ): Promise<T> {
   if (ownTransaction && !db.inRequestTx) {
     try {
       return await db.client.$transaction(async (tx) => {
-        const rows = await tx.$queryRaw<{ r: T | null }[]>(sql);
-        return rows[0]?.r ?? fallback;
+        const rows = await tx.$queryRaw<Record<string, T | null>[]>(sql);
+        return rows[0]?.[column] ?? fallback;
       });
     } catch (e) {
       if (e instanceof ProblemException) throw e;
@@ -42,9 +43,9 @@ export async function runDbDoor<T>(
   const sp = Prisma.raw(savepoint);
   await db.tx.$executeRaw(Prisma.sql`SAVEPOINT ${sp}`);
   try {
-    const rows = await db.tx.$queryRaw<{ r: T | null }[]>(sql);
+    const rows = await db.tx.$queryRaw<Record<string, T | null>[]>(sql);
     await db.tx.$executeRaw(Prisma.sql`RELEASE SAVEPOINT ${sp}`);
-    return rows[0]?.r ?? fallback;
+    return rows[0]?.[column] ?? fallback;
   } catch (e) {
     if (e instanceof ProblemException) throw e;
     const p = mapDbError(e);
@@ -174,7 +175,7 @@ export class DbDoorService extends DoorService {
 
   /** The savepoint `AS j` door shape with the caller's savepoint name, answering null when no row answers. */
   callJSavepoint(savepoint: string, sql: Prisma.Sql): Promise<unknown> {
-    return runDbDoor(this.db, savepoint, sql, null);
+    return runDbDoor(this.db, savepoint, sql, null, false, 'j');
   }
 
   /** The raw `AS j` shape in the request transaction, no error mapping, null when no row answers. */
