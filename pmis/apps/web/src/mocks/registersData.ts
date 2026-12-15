@@ -419,7 +419,7 @@ export const invoices: RegisterDefinition = {
   ],
 };
 // ISDP-02/03 (migration 8102): Field Work Orders with subcontractor chain and ESAR acceptance.
-export const correctiveWorkOrders: RegisterDefinition = {
+const correctiveWorkOrders: RegisterDefinition = {
   register_key: 'corrective_work_orders', name_en: 'Field Work Orders', name_ar: 'أوامر العمل الميدانية', module_key: 'corrective_work_orders', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
     F('wo_no', 'Work Order No.', 'رقم أمر العمل', 'text', 'Report', { required: true, in_list: true }),
