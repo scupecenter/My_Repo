@@ -34,7 +34,7 @@ CREATE TABLE public.protection_events (
 CREATE INDEX protection_events_created_idx ON public.protection_events (created_at DESC, id DESC);
 ALTER TABLE public.protection_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.protection_events FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.protection_events FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.protection_events FOR SELECT TO pmis_definer, pmis_reset_owner USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.protection_events
   FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 
@@ -55,6 +55,9 @@ CREATE OR REPLACE FUNCTION public.sales_protection_settings_state() RETURNS json
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   RETURN jsonb_build_object('settings', public.sales_protection_settings(),
     'version', public.settings_etag('sales.protection'),
     'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'sales.protection'));
@@ -103,6 +106,7 @@ CREATE OR REPLACE FUNCTION public.sales_protection_notify(p_kind text, p_detail 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE st jsonb := public.sales_protection_settings(); rcpts uuid[]; nkind text; title text;
 BEGIN
+  IF public.app_actor() IS NULL THEN RETURN 0; END IF;
   IF p_kind = 'license_rejected' AND coalesce((st ->> 'notify_on_reject')::boolean, true) THEN
     nkind := 'sales_license_rejected'; title := 'Signed license rejected';
   ELSIF p_kind = 'license_imported' AND coalesce((st ->> 'notify_on_import')::boolean, true) THEN
@@ -273,6 +277,14 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE gate jsonb; detail text;
 BEGIN
   IF NEW.deleted_at IS NOT NULL OR NEW.status::text = 'disabled' THEN RETURN NEW; END IF;
+  -- Only NEW use is judged: an insert, or a reactivation (disabled/deleted -> active).
+  -- An already-active user being edited keeps their seat.
+  IF TG_OP = 'UPDATE' AND OLD.deleted_at IS NULL AND OLD.status::text <> 'disabled' THEN
+    RETURN NEW;
+  END IF;
+  -- Serialize seat-taking until commit, so two concurrent inserts cannot both see the
+  -- same free seat and overshoot the signed limit.
+  PERFORM pg_advisory_xact_lock(hashtext('sales_protection_seats'));
   gate := public.license_gate_check('seat', NULL);
   IF coalesce((gate ->> 'allowed')::boolean, true) THEN RETURN NEW; END IF;
   detail := CASE gate ->> 'reason'
@@ -286,7 +298,7 @@ DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_protection_seat_guard'
                    AND tgrelid = 'public.users'::regclass AND NOT tgisinternal) THEN
-    CREATE TRIGGER b_protection_seat_guard BEFORE INSERT ON public.users
+    CREATE TRIGGER b_protection_seat_guard BEFORE INSERT OR UPDATE OF status, deleted_at ON public.users
       FOR EACH ROW EXECUTE FUNCTION public.users_protection_seat_guard();
   END IF;
 END $$;
@@ -296,21 +308,47 @@ END $$;
 -- and both fingerprints in the same write). Status changes (revoke, supersede) stay allowed.
 CREATE OR REPLACE FUNCTION public.installation_licenses_signed_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE st jsonb := public.sales_protection_settings();
+DECLARE st jsonb := public.sales_protection_settings(); payload_ok boolean;
 BEGIN
   IF NOT coalesce((st ->> 'enabled')::boolean, true)
      OR NOT coalesce((st ->> 'require_signed_license')::boolean, true) THEN
     RETURN NEW;
   END IF;
-  IF TG_OP = 'UPDATE'
-     AND (NEW.seat_limit IS DISTINCT FROM OLD.seat_limit
+  -- Entitlements may only ever equal the signed payload carried in the same row. Changing
+  -- a fingerprint alongside forged entitlements no longer passes: the payload itself must
+  -- be present in the same write and every entitlement must match it exactly (the import door
+  -- is the only writer that can produce that, after Ed25519 verification in the API).
+  payload_ok := NEW.signed_payload IS NOT NULL
+    AND NEW.signature_fingerprint IS NOT NULL
+    AND NEW.signing_key_fingerprint IS NOT NULL
+    AND NEW.license_id IS NOT DISTINCT FROM nullif(btrim(coalesce(NEW.signed_payload ->> 'license_id', '')), '')
+    AND NEW.issued_to = btrim(coalesce(NEW.signed_payload ->> 'issued_to', ''))
+    AND NEW.seat_limit IS NOT DISTINCT FROM
+        (CASE WHEN NEW.signed_payload -> 'seat_limit' = 'null'::jsonb THEN NULL
+              ELSE (NEW.signed_payload ->> 'seat_limit')::int END)
+    AND NEW.modules = coalesce(NEW.signed_payload -> 'modules', '[]'::jsonb)
+    AND NEW.edition IS NOT DISTINCT FROM nullif(NEW.signed_payload ->> 'edition', '')
+    AND NEW.expires_at IS NOT DISTINCT FROM nullif(NEW.signed_payload ->> 'expires_at', '')::timestamptz
+    AND NEW.grace_days = coalesce(nullif(NEW.signed_payload ->> 'grace_days', '')::int, 30);
+  IF TG_OP = 'INSERT' THEN
+    -- A fresh row carrying entitlements (seats, modules, edition, non-default grace) must
+    -- carry its matching signed payload; the plain 9961 activation row stays allowed.
+    IF (NEW.seat_limit IS NOT NULL OR coalesce(jsonb_array_length(NEW.modules), 0) > 0
+        OR NEW.edition IS NOT NULL OR NEW.grace_days <> 30)
+       AND NOT payload_ok THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/license', 'invalid',
+          'License seats, modules, edition, expiry and grace change only by importing a vendor-signed license. Unsigned edits are refused.'),
+        'detail', 'License entitlements change only by importing a vendor-signed license.'));
+    END IF;
+  ELSIF (NEW.seat_limit IS DISTINCT FROM OLD.seat_limit
           OR NEW.modules IS DISTINCT FROM OLD.modules
           OR NEW.edition IS DISTINCT FROM OLD.edition
           OR NEW.expires_at IS DISTINCT FROM OLD.expires_at
-          OR NEW.grace_days IS DISTINCT FROM OLD.grace_days)
-     AND NOT (NEW.signed_payload IS NOT NULL AND NEW.signature_fingerprint IS NOT NULL
-              AND NEW.signing_key_fingerprint IS NOT NULL
-              AND NEW.signature_fingerprint IS DISTINCT FROM OLD.signature_fingerprint) THEN
+          OR NEW.grace_days IS DISTINCT FROM OLD.grace_days
+          OR NEW.license_id IS DISTINCT FROM OLD.license_id
+          OR NEW.issued_to IS DISTINCT FROM OLD.issued_to)
+     AND NOT payload_ok THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
       public.reg_err_item('/license', 'invalid',
         'License seats, modules, edition, expiry and grace change only by importing a vendor-signed license. Unsigned edits are refused.'),
@@ -363,15 +401,35 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
       public.reg_err_item('/license', 'invalid', detail), 'detail', detail));
   END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('sales_license_activation'));
   SELECT * INTO r FROM public.installation_licenses WHERE key_fingerprint = p_signature_fingerprint;
-  IF r.id IS NOT NULL AND r.status = 'active' THEN
+  IF r.id IS NOT NULL AND r.status = 'active'
+     AND r.signed_payload = p_payload
+     AND r.signature_fingerprint = p_signature_fingerprint
+     AND r.signing_key_fingerprint = p_signing_key_fingerprint THEN
     RETURN jsonb_build_object('license', public.license_signed_state(), 'already_imported', true);
   END IF;
-  UPDATE public.installation_licenses SET status = 'superseded' WHERE status = 'active';
+  UPDATE public.installation_licenses SET status = 'superseded' WHERE status = 'active' AND id IS DISTINCT FROM r.id;
   IF r.id IS NOT NULL THEN
+    -- Re-import rewrites the whole signed record (payload, both fingerprints and every
+    -- entitlement from the payload), never only the status: a tampered or stale row is
+    -- repaired to exactly what was signed.
     UPDATE public.installation_licenses SET status = 'active', activated_at = clock_timestamp(),
-      activated_by = public.app_actor(), revoked_at = NULL, revoke_reason = NULL
-     WHERE id = r.id RETURNING * INTO r;
+      activated_by = public.app_actor(), revoked_at = NULL, revoke_reason = NULL,
+      issued_to = btrim(p_payload ->> 'issued_to'),
+      expires_at = nullif(p_payload ->> 'expires_at', '')::timestamptz,
+      seat_limit = CASE WHEN p_payload -> 'seat_limit' = 'null'::jsonb THEN NULL
+                        ELSE (p_payload ->> 'seat_limit')::int END,
+      modules = coalesce(p_payload -> 'modules', '[]'::jsonb),
+      edition = nullif(p_payload ->> 'edition', ''),
+      activation_mode = 'offline',
+      grace_days = coalesce(nullif(p_payload ->> 'grace_days', '')::int, 30),
+      license_id = btrim(p_payload ->> 'license_id'),
+      signed_payload = p_payload,
+      signature_fingerprint = p_signature_fingerprint,
+      signing_key_fingerprint = p_signing_key_fingerprint,
+      verified_at = clock_timestamp()
+    WHERE id = r.id RETURNING * INTO r;
   ELSE
     INSERT INTO public.installation_licenses
       (key_fingerprint, issued_to, expires_at, activated_by, seat_limit, modules, edition,
@@ -407,6 +465,8 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE st jsonb := public.sales_protection_settings(); ls jsonb := public.license_signed_state();
         rcpts uuid[];
 BEGIN
+  IF public.app_actor() IS NOT NULL
+     AND NOT public.app_actor_is_admin('admin.settings', 'edit') THEN RETURN 0; END IF;
   IF NOT coalesce((st ->> 'enabled')::boolean, true)
      OR NOT coalesce((st ->> 'notify_license_expiry')::boolean, true)
      OR NOT coalesce((ls ->> 'signed')::boolean, false)
@@ -440,6 +500,9 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE st jsonb := public.sales_protection_settings();
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   RETURN jsonb_build_object(
     'settings', st,
     'installed_version', (SELECT i.installed_version FROM public.installation i WHERE i.id = 1),
@@ -472,18 +535,29 @@ DECLARE expiry_n integer := 0; sealed integer := 0; purged integer := 0; n integ
         first_id bigint; last_id bigint; h text; r public.installation_audit_seals%ROWTYPE;
         backup_days integer; export_days integer;
 BEGIN
+  -- Job door: the scheduler runs with no actor; a signed-in caller must be an
+  -- admin.settings editor. Any other actor is refused, never silently served.
+  IF public.app_actor() IS NOT NULL
+     AND NOT public.app_actor_is_admin('admin.settings', 'edit') THEN
+    RAISE EXCEPTION 'sales_readiness_tick: job context or admin.settings edit required'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
   expiry_n := public.sales_protection_expiry_notify() + public.sales_entitlements_expiry_notify();
   interval_h := greatest(coalesce((SELECT (value #>> '{}')::int FROM public.settings
     WHERE key = 'sales.audit.seal_interval_hours'), 24), 1);
-  SELECT max(sealed_at), max(sealed_to) INTO last_seal, from_at FROM public.installation_audit_seals;
+  SELECT max(sealed_at) INTO last_seal FROM public.installation_audit_seals;
   IF last_seal IS NULL OR last_seal + make_interval(hours => interval_h) <= now() THEN
-    from_at := coalesce(from_at, (SELECT min(at) FROM public.audit_log));
-    to_at := now();
-    IF from_at IS NOT NULL THEN
-      SELECT count(*), min(id), max(id) INTO n, first_id, last_id
-        FROM public.audit_log WHERE at >= from_at AND at < to_at;
+    -- Seal by id exactly like audit_log_seal (9964): start after the previous seal's last
+    -- id under the same advisory lock, so concurrent/late rows are sealed once, never
+    -- dropped by a time boundary and never double-sealed.
+    PERFORM pg_advisory_xact_lock(hashtext('sales_audit_seal'));
+    SELECT coalesce(max(last_id) + 1, (SELECT min(id) FROM public.audit_log)) INTO first_id
+    FROM public.installation_audit_seals;
+    SELECT max(id) INTO last_id FROM public.audit_log;
+    IF first_id IS NOT NULL AND last_id IS NOT NULL AND last_id >= first_id THEN
+      SELECT row_count, sha256 INTO n, h FROM public.audit_log_id_range_hash(first_id, last_id);
+      SELECT min(at), max(at) INTO from_at, to_at FROM public.audit_log WHERE id BETWEEN first_id AND last_id;
       IF n > 0 THEN
-        SELECT sha256 INTO h FROM public.audit_log_id_range_hash(first_id, last_id);
         INSERT INTO public.installation_audit_seals (sealed_from, sealed_to, first_id, last_id, row_count, sha256, sealed_by)
         VALUES (from_at, to_at, first_id, last_id, n, h, NULL) RETURNING * INTO r;
         BEGIN
@@ -583,35 +657,21 @@ BEGIN
   END LOOP;
 END $$;
 
--- Register the kinds in the notification catalogue (governed types), wrapping the catalogue that exists.
+-- Register the kinds in the notification catalogue by patching notif_catalogue() in place
+-- (the 9885 pattern, ord 181-183 after the 9966/9967 sales kinds at 176-180): the VALUES
+-- shape and its ) AS t(ord, ...) anchor stay intact for later catalogue patchers.
 DO $$
+DECLARE def text; anchor text := E'\n  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)';
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_base_9968' AND pronamespace = 'public'::regnamespace) THEN
-    ALTER FUNCTION public.notif_catalogue() RENAME TO notif_catalogue_base_9968;
+  def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
+  IF position('''sales_license_rejected''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_catalogue(): the end of the type list was not found'; END IF;
+    EXECUTE replace(def, anchor, E',\n    (181, ''sales_license_rejected'', ''system'', ''Signed license rejected'', ''رُفض ترخيص موقّع'', ''sales_license_rejected'', ARRAY[''system_admins''], true, false, false, false),\n    (182, ''sales_license_imported'', ''system'', ''Signed license imported'', ''استُورد ترخيص موقّع'', ''sales_license_imported'', ARRAY[''system_admins''], true, false, false, false),\n    (183, ''sales_protection_gate_refused'', ''system'', ''License gate refused new use'', ''رفضت بوابة الترخيص استخدامًا جديدًا'', ''sales_protection_gate_refused'', ARRAY[''system_admins''], true, false, false, false)' || anchor);
   END IF;
 END $$;
-CREATE OR REPLACE FUNCTION public.notif_catalogue() RETURNS jsonb
-LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT public.notif_catalogue_base_9968() || jsonb_build_array(
-    jsonb_build_object('ord', 78, 'code', 'sales_license_rejected', 'category', 'system', 'label_en', 'Signed license rejected',
-      'label_ar', 'رُفض ترخيص موقّع', 'kind', 'sales_license_rejected', 'default_recipients', '["system_admins"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)),
-    jsonb_build_object('ord', 79, 'code', 'sales_license_imported', 'category', 'system', 'label_en', 'Signed license imported',
-      'label_ar', 'استُورد ترخيص موقّع', 'kind', 'sales_license_imported', 'default_recipients', '["system_admins"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)),
-    jsonb_build_object('ord', 80, 'code', 'sales_protection_gate_refused', 'category', 'system', 'label_en', 'License gate refused new use',
-      'label_ar', 'رفضت بوابة الترخيص استخدامًا جديدًا', 'kind', 'sales_protection_gate_refused', 'default_recipients', '["system_admins"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)))
-$$;
-DO $$
-BEGIN
-  EXECUTE 'ALTER FUNCTION public.notif_catalogue() OWNER TO pmis_definer';
-  EXECUTE 'REVOKE ALL ON FUNCTION public.notif_catalogue() FROM PUBLIC';
-  EXECUTE 'GRANT EXECUTE ON FUNCTION public.notif_catalogue() TO pmis_definer';
-END $$;
+
+-- The bundle lands at 0.15.9968: move the installation row with this migration.
+UPDATE public.installation SET installed_version = '0.15.9968', updated_at = clock_timestamp() WHERE id = 1;
 
 -- Settings registry declarations (9968): the sales keys seeded by 9960-9968 (six catalogue
 -- scalars and the three settings objects) declared once in the central registry (9639), with the

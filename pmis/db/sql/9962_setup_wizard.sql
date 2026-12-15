@@ -41,7 +41,7 @@ CREATE TABLE public.installation_setup_steps (
 
 ALTER TABLE public.installation_setup_steps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.installation_setup_steps FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.installation_setup_steps FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.installation_setup_steps FOR SELECT TO pmis_definer, pmis_reset_owner USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.installation_setup_steps FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 
 INSERT INTO public.installation_setup_steps (step) VALUES

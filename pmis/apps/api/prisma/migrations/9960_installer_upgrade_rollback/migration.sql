@@ -52,11 +52,11 @@ CREATE TABLE public.installer_runs (
 
 ALTER TABLE public.installation ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.installation FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.installation FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.installation FOR SELECT TO pmis_definer, pmis_reset_owner USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.installation FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 ALTER TABLE public.installer_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.installer_runs FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.installer_runs FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.installer_runs FOR SELECT TO pmis_definer, pmis_reset_owner USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.installer_runs FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 
 INSERT INTO public.installation (id, installed_version)
@@ -103,13 +103,26 @@ BEGIN
   RETURNING * INTO r;
   IF p_kind = 'upgrade' AND p_status = 'ok' THEN
     UPDATE public.installation SET installed_version = btrim(p_to_version), updated_at = clock_timestamp() WHERE id = 1;
-  ELSIF p_kind = 'rollback' AND p_status = 'ok' THEN
-    UPDATE public.installation SET installed_version = btrim(p_from_version), updated_at = clock_timestamp() WHERE id = 1;
+  ELSIF p_kind = 'rollback' AND p_status IN ('ok', 'rolled_back') THEN
+    -- The version rolled back TO is the installed one now (never from_version).
+    UPDATE public.installation SET installed_version = btrim(p_to_version), updated_at = clock_timestamp() WHERE id = 1;
   END IF;
   PERFORM public.log_audit_write('installer_run_record', 'installation', r.id::text, NULL,
     jsonb_build_object('kind', r.kind, 'from_version', r.from_version, 'to_version', r.to_version,
       'status', r.status, 'backup_ref', r.backup_ref), btrim(p_reason));
   RETURN row_to_json(r)::jsonb;
+END $$;
+
+-- The run journal for the page (definer door; the table itself is closed to the app roles).
+CREATE OR REPLACE FUNCTION public.installer_runs_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN coalesce((SELECT jsonb_agg(row_to_json(r) ORDER BY r.recorded_at DESC, r.id DESC)
+    FROM (SELECT * FROM public.installer_runs ORDER BY recorded_at DESC, id DESC LIMIT 100) r), '[]'::jsonb);
 END $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.installation, public.installer_runs TO pmis_definer;
@@ -119,7 +132,7 @@ GRANT SELECT, DELETE ON public.installer_runs TO pmis_reset_owner;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['installer_status()', 'installer_record_run(text,text,text,text,text,text)'] LOOP
+  FOREACH f IN ARRAY ARRAY['installer_status()', 'installer_runs_json()', 'installer_record_run(text,text,text,text,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);

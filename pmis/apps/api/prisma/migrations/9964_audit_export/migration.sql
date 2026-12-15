@@ -72,11 +72,11 @@ CREATE TABLE public.installation_audit_seals (
 
 ALTER TABLE public.installation_audit_exports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.installation_audit_exports FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.installation_audit_exports FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.installation_audit_exports FOR SELECT TO pmis_definer, pmis_reset_owner USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.installation_audit_exports FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 ALTER TABLE public.installation_audit_seals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.installation_audit_seals FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.installation_audit_seals FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.installation_audit_seals FOR SELECT TO pmis_definer, pmis_reset_owner USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.installation_audit_seals FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 
 -- The canonical hash of the audit rows in an id range: one line per row (id, UTC time, actor, action,
@@ -115,15 +115,19 @@ BEGIN
     PERFORM public.wf_err('validation', jsonb_build_object('detail', 'A reason is needed.'));
   END IF;
   PERFORM public.calc_require_admin('admin.settings', true);
-  SELECT count(*), min(id), max(id) INTO n, first_id, last_id
+  -- One consistent selection: the time window only fixes the id range, then count, hash and rows
+  -- are ALL taken over that exact id range. Selecting by time and hashing by id dropped or
+  -- double-counted rows written concurrently inside the range, and verify (by id) could never
+  -- reproduce the checksum. Rows committed after max(id) is read carry higher ids and stay out.
+  SELECT min(id), max(id) INTO first_id, last_id
   FROM public.audit_log WHERE at >= p_since AND at < p_until;
-  IF n = 0 THEN
+  IF first_id IS NULL THEN
     PERFORM public.wf_err('validation', jsonb_build_object('detail', 'No audit rows in this range.'));
   END IF;
+  SELECT row_count, sha256 INTO n, h FROM public.audit_log_id_range_hash(first_id, last_id);
   IF n > 5000 THEN
     PERFORM public.wf_err('validation', jsonb_build_object('detail', 'Too many rows for one sealed export.', 'row_count', n, 'max_rows', 5000));
   END IF;
-  SELECT sha256 INTO h FROM public.audit_log_id_range_hash(first_id, last_id);
   SELECT jsonb_agg(jsonb_build_object('id', a.id, 'at', a.at, 'actor_id', a.actor_id, 'action', a.action,
       'entity_type', a.entity_type, 'entity_id', a.entity_id, 'reason', a.reason,
       'before', a.before, 'after', a.after) ORDER BY a.id)
@@ -152,11 +156,11 @@ BEGIN
   IF e.id IS NULL THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'Unknown audit export.'));
   END IF;
-  SELECT sha256 INTO h FROM public.audit_log_id_range_hash(e.first_id, e.last_id);
-  SELECT count(*) INTO n FROM public.audit_log WHERE id BETWEEN e.first_id AND e.last_id;
+  SELECT row_count, sha256 INTO n, h FROM public.audit_log_id_range_hash(e.first_id, e.last_id);
+  -- A match needs the checksum AND the row count: hash alone would pass a truncated range.
   PERFORM public.log_audit_write('audit_log_export_verify', 'installation_audit_export', p_export_id::text, NULL,
-    jsonb_build_object('matches', h = e.sha256, 'stored_row_count', e.row_count, 'row_count', n), btrim(p_reason));
-  RETURN jsonb_build_object('export_id', e.id, 'matches', h = e.sha256,
+    jsonb_build_object('matches', h = e.sha256 AND n = e.row_count, 'stored_row_count', e.row_count, 'row_count', n), btrim(p_reason));
+  RETURN jsonb_build_object('export_id', e.id, 'matches', h = e.sha256 AND n = e.row_count,
     'stored_sha256', e.sha256, 'recomputed_sha256', h,
     'stored_row_count', e.row_count, 'row_count', n);
 END $$;
@@ -172,18 +176,21 @@ BEGIN
     PERFORM public.wf_err('validation', jsonb_build_object('detail', 'A reason is needed.'));
   END IF;
   PERFORM public.calc_require_admin('admin.settings', true);
-  SELECT max(sealed_to) INTO from_at FROM public.installation_audit_seals;
-  from_at := coalesce(from_at, (SELECT min(at) FROM public.audit_log));
-  IF from_at IS NULL THEN
+  -- Seal by id, never by time: the next seal starts right after the previous seal's last id, so a
+  -- row committed late with an earlier timestamp is still sealed exactly once, and concurrent
+  -- seals serialize on the advisory lock instead of overlapping.
+  PERFORM pg_advisory_xact_lock(hashtext('sales_audit_seal'));
+  SELECT coalesce(max(last_id) + 1, (SELECT min(id) FROM public.audit_log)) INTO first_id
+  FROM public.installation_audit_seals;
+  IF first_id IS NULL THEN
     PERFORM public.wf_err('validation', jsonb_build_object('detail', 'There are no audit rows to seal yet.'));
   END IF;
-  to_at := now();
-  SELECT count(*), min(id), max(id) INTO n, first_id, last_id
-  FROM public.audit_log WHERE at >= from_at AND at < to_at;
-  IF n = 0 THEN
+  SELECT max(id) INTO last_id FROM public.audit_log;
+  IF last_id IS NULL OR last_id < first_id THEN
     PERFORM public.wf_err('validation', jsonb_build_object('detail', 'Nothing new to seal.'));
   END IF;
-  SELECT sha256 INTO h FROM public.audit_log_id_range_hash(first_id, last_id);
+  SELECT row_count, sha256 INTO n, h FROM public.audit_log_id_range_hash(first_id, last_id);
+  SELECT min(at), max(at) INTO from_at, to_at FROM public.audit_log WHERE id BETWEEN first_id AND last_id;
   INSERT INTO public.installation_audit_seals (sealed_from, sealed_to, first_id, last_id, row_count, sha256, sealed_by)
   VALUES (from_at, to_at, first_id, last_id, n::int, h, public.app_actor())
   RETURNING * INTO r;
@@ -220,6 +227,36 @@ BEGIN
   EXECUTE def;
 END $$;
 
+-- Journal counts for the status page (definer door; the tables are closed to the app roles).
+CREATE OR REPLACE FUNCTION public.audit_counts_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN jsonb_build_object(
+    'exports', (SELECT count(*) FROM public.installation_audit_exports),
+    'seals', (SELECT count(*) FROM public.installation_audit_seals),
+    'last_seal_at', (SELECT max(sealed_at) FROM public.installation_audit_seals));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.audit_exports_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN jsonb_build_object(
+    'exports', coalesce((SELECT jsonb_agg(row_to_json(e) ORDER BY e.exported_at DESC, e.id DESC)
+      FROM (SELECT id, since, until, format, first_id, last_id, row_count, sha256, exported_at, exported_by
+            FROM public.installation_audit_exports ORDER BY exported_at DESC, id DESC LIMIT 100) e), '[]'::jsonb),
+    'seals', coalesce((SELECT jsonb_agg(row_to_json(x) ORDER BY x.sealed_at DESC, x.id DESC)
+      FROM (SELECT id, sealed_from, sealed_to, first_id, last_id, row_count, sha256, sealed_at, sealed_by
+            FROM public.installation_audit_seals ORDER BY sealed_at DESC, id DESC LIMIT 100) x), '[]'::jsonb));
+END $$;
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.installation_audit_exports, public.installation_audit_seals TO pmis_definer;
 GRANT SELECT, UPDATE ON public.installation_audit_exports, public.installation_audit_seals TO pmis_reset_owner;
 GRANT SELECT ON public.audit_log TO pmis_definer;
@@ -227,7 +264,7 @@ GRANT SELECT ON public.audit_log TO pmis_definer;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['audit_log_id_range_hash(bigint,bigint)', 'audit_log_export(timestamptz,timestamptz,text,text)', 'audit_log_export_verify(uuid,text)', 'audit_log_seal(text)'] LOOP
+  FOREACH f IN ARRAY ARRAY['audit_log_id_range_hash(bigint,bigint)', 'audit_log_export(timestamptz,timestamptz,text,text)', 'audit_log_export_verify(uuid,text)', 'audit_log_seal(text)', 'audit_counts_json()', 'audit_exports_json()'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);

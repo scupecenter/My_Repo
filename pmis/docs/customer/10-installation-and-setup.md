@@ -57,9 +57,11 @@ the fingerprint stays recorded as revoked.
 
 Upgrades are done on your server (see the operator procedure in `docs/ops/install-upgrade-rollback.md`):
 
-- **Upgrade**: `sudo bash pmis/tools/install/update.sh` — pulls the new code, applies the new
-  database migrations, rebuilds and restarts. Your data and settings are kept. A backup is taken
-  automatically before anything changes.
+- **Upgrade**: `sudo SHAM_UPDATE_PACKAGE=<package dir> bash pmis/tools/install/update.sh` —
+  verifies the vendor-signed update package first (unsigned or tampered packages are refused;
+  there is no plain-pull update), then applies the new database migrations, rebuilds and
+  restarts. Your data and settings are kept. A backup is taken automatically before anything
+  changes.
 - **Rollback**: `sudo bash pmis/tools/install/rollback.sh` — back to the previous release; with
   `--with-db` also restores the database from the pre-update backup (everything entered after the
   backup is lost; the current database is renamed, never dropped, so it can be put back).

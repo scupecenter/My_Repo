@@ -48,7 +48,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save entitlements, a support contract, a diagnostics or offline package (audited) */
+        /** Save entitlements, a support contract, a diagnostics or offline package (audited, step-up) */
         post: operations["salesEntitlementsSave"];
         delete?: never;
         options?: never;
@@ -135,7 +135,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Import a vendor-signed license (Ed25519 verified offline, audited) */
+        /** Import a vendor-signed license (Ed25519 verified offline, audited, step-up) */
         post: operations["salesLicenseImportSigned"];
         delete?: never;
         options?: never;
@@ -64818,12 +64818,8 @@ export interface components {
                 entity_type: string;
                 entity_id: string | null;
                 reason: string | null;
-                before: {
-                    [key: string]: unknown;
-                } | null;
-                after: {
-                    [key: string]: unknown;
-                } | null;
+                before: unknown;
+                after: unknown;
             }[];
         };
         SalesReadinessAuditExportVerify: {
@@ -64913,6 +64909,307 @@ export interface components {
             status: "open" | "in_progress" | "waiting" | "resolved" | "closed";
             note?: string;
             reason: string;
+        };
+        SalesEntitlementsSettings: {
+            enabled: boolean;
+            enforce_seats: boolean;
+            enforce_modules: boolean;
+            grace_days: number;
+            offline_activation: boolean;
+            diagnostics_include: string[];
+            vendor_name: string;
+            vendor_support_email: string;
+            vendor_support_phone: string;
+            support_contract_ref: string;
+            support_contract_expires_at: string | null;
+            package_signing_key_fingerprint: string;
+            notify_license_expiry: boolean;
+            notify_support_contract_expiry: boolean;
+            notify_package: boolean;
+        };
+        /** @description 0.15.9966. Only enabled is required; omitted keys fall back to the defaults in admin_set_sales_entitlements_settings. */
+        SalesEntitlementsSettingsPatch: {
+            enabled: boolean;
+            enforce_seats?: boolean;
+            enforce_modules?: boolean;
+            grace_days?: number;
+            offline_activation?: boolean;
+            diagnostics_include?: string[];
+            vendor_name?: string;
+            vendor_support_email?: string;
+            vendor_support_phone?: string;
+            support_contract_ref?: string;
+            support_contract_expires_at?: string | null;
+            package_signing_key_fingerprint?: string;
+            notify_license_expiry?: boolean;
+            notify_support_contract_expiry?: boolean;
+            notify_package?: boolean;
+        };
+        SalesEntitlementsSettingsState: {
+            settings: components["schemas"]["SalesEntitlementsSettings"];
+            version: number;
+            updated_at: string | null;
+        };
+        SalesEntitlementsSettingsInput: {
+            settings: components["schemas"]["SalesEntitlementsSettingsPatch"];
+            reason: string;
+            version?: number;
+        };
+        SalesVendorSupportContract: {
+            id: string;
+            contract_ref: string;
+            vendor_name: string;
+            /** @enum {string} */
+            plan: "standard" | "premium";
+            support_email: string | null;
+            support_phone: string | null;
+            support_hours: string | null;
+            starts_at: string | null;
+            expires_at: string | null;
+            included_modules: string[];
+            /** @enum {string} */
+            status: "active" | "expired" | "terminated";
+            version: number;
+        };
+        SalesDiagnosticsPackage: {
+            id: string;
+            package_ref: string;
+            manifest_fingerprint: string;
+            includes: string[];
+            support_case_id: string | null;
+            created_by: string;
+            created_at: string;
+        };
+        SalesOfflinePackage: {
+            id: string;
+            package_ref: string;
+            /** @enum {string} */
+            kind: "install" | "upgrade" | "patch";
+            from_version: string | null;
+            to_version: string;
+            manifest_fingerprint: string;
+            signature_fingerprint: string | null;
+            signing_key_fingerprint: string | null;
+            compatibility: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status: "recorded" | "verified" | "applied" | "rejected" | "rolled_back";
+            verified_at: string | null;
+            applied_at: string | null;
+            created_at: string;
+            version: number;
+        };
+        SalesEntitlementsState: {
+            settings: components["schemas"]["SalesEntitlementsSettings"];
+            license: components["schemas"]["SalesReadinessLicense"];
+            edition: "standard" | "professional" | "enterprise" | null;
+            seat_limit: number | null;
+            seats_used: number;
+            seats_remaining: number | null;
+            seat_limit_exceeded: boolean;
+            enforce_seats: boolean;
+            modules: string[];
+            enforce_modules: boolean;
+            /** @enum {string} */
+            activation_mode: "online" | "offline";
+            offline_activation_enabled: boolean;
+            offline_request_fingerprint_prefix: string | null;
+            offline_response_fingerprint_prefix: string | null;
+            expires_at: string | null;
+            grace_days: number;
+            in_grace: boolean;
+            support_contracts: components["schemas"]["SalesVendorSupportContract"][];
+            diagnostics_packages: components["schemas"]["SalesDiagnosticsPackage"][];
+            offline_packages: components["schemas"]["SalesOfflinePackage"][];
+        };
+        SalesEntitlementsLicenseRecordInput: {
+            seat_limit?: number | null;
+            modules?: string[];
+            edition?: "standard" | "professional" | "enterprise" | null;
+            /** @enum {string} */
+            activation_mode?: "online" | "offline";
+            offline_request_fingerprint?: string | null;
+            offline_response_fingerprint?: string | null;
+            grace_days?: number;
+            expires_at?: string | null;
+        };
+        SalesEntitlementsSupportContractRecordInput: {
+            contract_ref: string;
+            vendor_name: string;
+            /** @enum {string} */
+            plan?: "standard" | "premium";
+            support_email?: string | null;
+            support_phone?: string | null;
+            support_hours?: string | null;
+            starts_at?: string | null;
+            expires_at?: string | null;
+            included_modules?: string[];
+            /** @enum {string} */
+            status?: "active" | "expired" | "terminated";
+        };
+        SalesEntitlementsDiagnosticsRecordInput: {
+            package_ref: string;
+            manifest?: {
+                [key: string]: unknown;
+            };
+            manifest_fingerprint: string;
+            includes?: string[];
+            support_case_id?: string | null;
+        };
+        SalesEntitlementsOfflinePackageRecordInput: {
+            package_ref: string;
+            /** @enum {string} */
+            kind: "install" | "upgrade" | "patch";
+            from_version?: string | null;
+            to_version: string;
+            manifest?: {
+                [key: string]: unknown;
+            };
+            manifest_fingerprint: string;
+            signature_fingerprint?: string | null;
+            signing_key_fingerprint?: string | null;
+            compatibility?: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            status?: "recorded" | "verified" | "applied" | "rejected" | "rolled_back";
+        };
+        SalesEntitlementsSupportCaseVendorRecordInput: {
+            support_case_id: string;
+            vendor_ticket_ref?: string | null;
+            escalate?: boolean;
+        };
+        /** @description 0.15.9966. The record shape follows the {kind} path value. */
+        SalesEntitlementsSaveInput: {
+            record: components["schemas"]["SalesEntitlementsLicenseRecordInput"] | components["schemas"]["SalesEntitlementsSupportContractRecordInput"] | components["schemas"]["SalesEntitlementsDiagnosticsRecordInput"] | components["schemas"]["SalesEntitlementsOfflinePackageRecordInput"] | components["schemas"]["SalesEntitlementsSupportCaseVendorRecordInput"];
+            reason: string;
+        };
+        SalesEntitlementsSaveResult: {
+            id: string;
+            version: number;
+        };
+        SalesModuleAllowed: {
+            module: string;
+            licensed: boolean;
+            enforce_modules: boolean;
+            allowed: boolean;
+            reason: string | null;
+            license_status: string;
+            signed: boolean;
+        };
+        SalesUpdateTrustSettings: {
+            require_signed_updates: boolean;
+            trusted_key_fingerprint: string;
+            allow_downgrade: boolean;
+            notify_on_reject: boolean;
+            key_rotation_note: string;
+        };
+        SalesUpdateTrustSettingsState: {
+            settings: components["schemas"]["SalesUpdateTrustSettings"];
+            version: number;
+            updated_at: string | null;
+        };
+        SalesUpdateTrustSettingsInput: {
+            settings: components["schemas"]["SalesUpdateTrustSettings"];
+            reason: string;
+            version?: number;
+        };
+        SalesProtectionSettings: {
+            enabled: boolean;
+            require_signed_license: boolean;
+            enforce_seats: boolean;
+            enforce_modules: boolean;
+            enforce_expiry: boolean;
+            warn_days: number;
+            notify_on_reject: boolean;
+            notify_on_gate: boolean;
+            notify_on_import: boolean;
+            notify_license_expiry: boolean;
+            /** @enum {string} */
+            integrity_status: "unknown" | "ok" | "mismatch" | "not_configured";
+            integrity_detail: string;
+            integrity_checked_at: string | null;
+        };
+        SalesProtectionSettingsState: {
+            settings: components["schemas"]["SalesProtectionSettings"];
+            version: number;
+            updated_at: string | null;
+        };
+        SalesProtectionSettingsInput: {
+            settings: components["schemas"]["SalesProtectionSettings"];
+            reason: string;
+            version?: number;
+        };
+        SalesSignedLicenseState: {
+            /** @enum {string} */
+            status: "not_activated" | "active" | "expired" | "revoked" | "superseded" | "unsigned" | "in_grace";
+            signed: boolean;
+            license_id: string | null;
+            issued_to: string | null;
+            edition: "standard" | "professional" | "enterprise" | null;
+            seat_limit: number | null;
+            seats_used: number;
+            seats_remaining: number | null;
+            modules: string[];
+            expires_at: string | null;
+            grace_days: number;
+            grace_ends_at: string | null;
+            verified_at: string | null;
+            signing_key_fingerprint: string | null;
+            signature_fingerprint_prefix: string | null;
+            warnings: ("unsigned_license" | "in_grace" | "expiry_approaching" | "seats_near_limit")[];
+        };
+        SalesProtectionEvent: {
+            id: string;
+            /** @enum {string} */
+            kind: "license_imported" | "license_rejected" | "gate_refused" | "update_rejected" | "integrity_mismatch" | "integrity_checked" | "settings_changed";
+            detail: string;
+            fingerprint_prefix: string | null;
+            actor_id: string | null;
+            created_at: string;
+        };
+        SalesProtectionStatus: {
+            settings: components["schemas"]["SalesProtectionSettings"];
+            installed_version: string | null;
+            installed_at: string | null;
+            update_trust: components["schemas"]["SalesUpdateTrustSettings"];
+            vendor_key_installed: boolean;
+            vendor_key_fingerprint: string | null;
+            license: components["schemas"]["SalesSignedLicenseState"];
+            integrity: {
+                /** @enum {string} */
+                status: "unknown" | "ok" | "mismatch" | "not_configured";
+                detail: string;
+                checked_at: string | null;
+                /** @enum {string} */
+                source: "settings" | "manifest";
+            };
+            events: components["schemas"]["SalesProtectionEvent"][];
+        };
+        /** @description 0.15.9968. Extra signed keys are preserved: the signature covers the whole payload. */
+        SalesSignedLicensePayload: {
+            license_id: string;
+            issued_to: string;
+            edition?: "standard" | "professional" | "enterprise" | null;
+            seat_limit?: number | null;
+            modules?: string[];
+            issued_at?: string | null;
+            expires_at?: string | null;
+            grace_days?: number;
+            [key: string]: unknown;
+        };
+        SalesImportSignedLicenseInput: {
+            document: {
+                payload: components["schemas"]["SalesSignedLicensePayload"];
+                signature: string;
+                [key: string]: unknown;
+            };
+            reason: string;
+        };
+        SalesImportSignedLicenseResult: {
+            license: components["schemas"]["SalesSignedLicenseState"];
+            already_imported: boolean;
         };
         PmoFeaturesSettings: {
             version: number;
@@ -66668,9 +66965,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SalesEntitlementsSettingsState"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66688,9 +66983,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["SalesEntitlementsSettingsInput"];
             };
         };
         responses: {
@@ -66700,9 +66993,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SalesEntitlementsSettingsState"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66726,9 +67017,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SalesEntitlementsState"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66748,9 +67037,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["SalesEntitlementsSaveInput"];
             };
         };
         responses: {
@@ -66760,9 +67047,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SalesEntitlementsSaveResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66788,9 +67073,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SalesModuleAllowed"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66814,9 +67097,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SalesUpdateTrustSettingsState"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66834,9 +67115,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["SalesUpdateTrustSettingsInput"];
             };
         };
         responses: {
@@ -66846,9 +67125,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SalesUpdateTrustSettingsState"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66872,9 +67149,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SalesProtectionStatus"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66898,9 +67173,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SalesProtectionSettingsState"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66918,9 +67191,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["SalesProtectionSettingsInput"];
             };
         };
         responses: {
@@ -66930,9 +67201,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SalesProtectionSettingsState"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -66950,9 +67219,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["SalesImportSignedLicenseInput"];
             };
         };
         responses: {
@@ -66962,9 +67229,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["SalesImportSignedLicenseResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];

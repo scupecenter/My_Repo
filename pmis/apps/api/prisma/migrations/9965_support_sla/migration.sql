@@ -83,15 +83,15 @@ CREATE TABLE public.support_case_events (
 
 ALTER TABLE public.support_sla_policies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.support_sla_policies FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.support_sla_policies FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.support_sla_policies FOR SELECT TO pmis_definer, pmis_reset_owner USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.support_sla_policies FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 ALTER TABLE public.support_cases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.support_cases FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.support_cases FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.support_cases FOR SELECT TO pmis_definer, pmis_reset_owner USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.support_cases FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 ALTER TABLE public.support_case_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.support_case_events FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.support_case_events FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.support_case_events FOR SELECT TO pmis_definer, pmis_reset_owner USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.support_case_events FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 
 INSERT INTO public.support_sla_policies (plan, response_hours_critical, response_hours_high, response_hours_medium, response_hours_low,
@@ -245,6 +245,36 @@ END $$;
 -- migrations 9960-9965 apply as one upgrade. Later upgrades move it through installer_record_run.
 UPDATE public.installation SET installed_version = '0.15.9965', updated_at = clock_timestamp() WHERE id = 1;
 
+-- Case counts for the status page (definer door; the tables are closed to the app roles).
+CREATE OR REPLACE FUNCTION public.support_case_counts_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object(
+    'open_cases', count(*) FILTER (WHERE status IN ('open', 'in_progress', 'waiting')),
+    'breached_cases', count(*) FILTER (WHERE breached
+      OR (status IN ('open', 'in_progress', 'waiting') AND resolution_due_at < now())))
+    FROM public.support_cases);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.support_cases_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN coalesce((SELECT jsonb_agg(row_to_json(c) ORDER BY c.opened_at DESC, c.id DESC)
+    FROM (SELECT id, title, severity, status, description, response_due_at, resolution_due_at,
+            opened_at, opened_by, resolved_at,
+            (breached OR (status IN ('open', 'in_progress', 'waiting')
+                          AND resolution_due_at < now())) AS breached
+          FROM public.support_cases ORDER BY opened_at DESC, id DESC LIMIT 100) c), '[]'::jsonb);
+END $$;
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.support_sla_policies, public.support_cases, public.support_case_events TO pmis_definer;
 GRANT SELECT, UPDATE ON public.support_sla_policies TO pmis_reset_owner;
 GRANT SELECT, DELETE ON public.support_cases, public.support_case_events TO pmis_reset_owner;
@@ -252,7 +282,7 @@ GRANT SELECT, DELETE ON public.support_cases, public.support_case_events TO pmis
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['support_sla_json()', 'support_sla_save(text,jsonb,jsonb,text,jsonb,boolean,text)', 'support_case_open(text,text,text,text)', 'support_case_set_status(uuid,text,text,text)'] LOOP
+  FOREACH f IN ARRAY ARRAY['support_sla_json()', 'support_sla_save(text,jsonb,jsonb,text,jsonb,boolean,text)', 'support_case_open(text,text,text,text)', 'support_case_set_status(uuid,text,text,text)', 'support_case_counts_json()', 'support_cases_json()'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);

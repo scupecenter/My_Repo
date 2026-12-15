@@ -34,6 +34,8 @@ import {
   useSaveSalesUpdateTrustSettings,
   useSetSalesCaseStatus,
   useVerifySalesAuditExport,
+  type SalesImportSignedLicenseInput,
+  type SalesProtectionSettings,
   type SalesReadinessAuditExportResult,
 } from "@/api/salesReadiness";
 
@@ -81,9 +83,74 @@ function download(name: string, text: string, type: string) {
 
 function toCsv(rows: SalesReadinessAuditExportResult["rows"]) {
   const head = ["id", "at", "actor_id", "action", "entity_type", "entity_id", "reason", "before", "after"];
-  const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  // Spreadsheet formula injection: a cell starting with = + - @ (or a tab/CR,
+  // which spreadsheets strip before evaluating, incl. after leading spaces)
+  // gets a leading apostrophe so it is read as text, never as a formula.
+  const cell = (v: unknown) => {
+    const raw = String(v ?? "");
+    const safe = /^\s*[=+\-@]/.test(raw) || /^[\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
   const json = (v: unknown) => (v === null || v === undefined ? "" : JSON.stringify(v));
   return [head.join(","), ...rows.map((r) => [r.id, r.at, r.actor_id, r.action, r.entity_type, r.entity_id, r.reason, json(r.before), json(r.after)].map(cell).join(","))].join("\r\n") + "\r\n";
+}
+
+/** Human detail from an API error (problem detail / field errors), else "". */
+function errorDetail(error: unknown): string {
+  if (!error || typeof error !== "object") return "";
+  const e = error as { detail?: unknown; message?: unknown; errors?: unknown };
+  const parts: string[] = [];
+  if (typeof e.detail === "string" && e.detail) parts.push(e.detail);
+  else if (typeof e.message === "string" && e.message) parts.push(e.message);
+  if (Array.isArray(e.errors)) {
+    for (const item of e.errors) {
+      if (item && typeof item === "object") {
+        const m = (item as { message?: unknown }).message;
+        if (typeof m === "string" && m && !parts.includes(m)) parts.push(m);
+      }
+    }
+  }
+  return parts.join(" ");
+}
+
+interface QueryLike {
+  isError: boolean;
+  error: unknown;
+  isFetching: boolean;
+  refetch: () => unknown;
+}
+
+/** A section query failure is shown in its section with a retry, never silent. */
+function QueryError({ query, testid }: { query: QueryLike; testid: string }) {
+  const { t } = useTranslation();
+  if (!query.isError) return null;
+  const detail = errorDetail(query.error);
+  return (
+    <div role="alert" className="space-y-1 rounded-md bg-dangerSoft p-2 text-sm text-dangerText" data-testid={testid}>
+      <p>{t("common.error")}{detail ? ` ${detail}` : ""}</p>
+      <button type="button" className="btn px-2 py-1 text-xs" disabled={query.isFetching} aria-busy={query.isFetching}
+        onClick={() => void query.refetch()}>
+        {t("states.retry")}
+      </button>
+    </div>
+  );
+}
+
+interface MutationLike {
+  isError: boolean;
+  error: unknown;
+}
+
+/** A mutation failure is shown next to its form, never silent. */
+function MutationError({ mutation, testid }: { mutation: MutationLike; testid: string }) {
+  const { t } = useTranslation();
+  if (!mutation.isError) return null;
+  const detail = errorDetail(mutation.error);
+  return (
+    <p role="alert" className="rounded-md bg-dangerSoft p-2 text-sm text-dangerText" data-testid={testid}>
+      {t("common.error")}{detail ? ` ${detail}` : ""}
+    </p>
+  );
 }
 
 /**
@@ -108,7 +175,14 @@ function EntitlementsSection() {
   const saveDiagnostics = useSaveSalesEntitlements("diagnostics_package");
   const savePackage = useSaveSalesEntitlements("offline_package");
   const saveVendorTicket = useSaveSalesEntitlements("support_case_vendor");
-  if (!st) return null;
+  if (!st) return (
+    <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-entitlements">
+      <h3 className="font-semibold">{t("salesReadiness.ent_title")}</h3>
+      {settingsQ.isError
+        ? <QueryError query={settingsQ} testid="sales-ent-settings-error" />
+        : <p className="text-sm text-mute" role="status">{t("common.loading")}</p>}
+    </div>
+  );
   const reason = (
     <label className={labelCls}>{t("salesReadiness.reason")}
       <input name="reason" required minLength={3} maxLength={500} className={inputCls} placeholder={t("salesReadiness.reason_ph")} />
@@ -123,8 +197,12 @@ function EntitlementsSection() {
     <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-entitlements">
       <h3 className="font-semibold">{t("salesReadiness.ent_title")}</h3>
       <p className="text-sm text-mute">{t("salesReadiness.ent_note")}</p>
+      <QueryError query={settingsQ} testid="sales-ent-settings-error" />
+      {st.enabled && <QueryError query={entQ} testid="sales-ent-state-error" />}
+      {st.enabled && entQ.isPending && !ent && <p className="text-sm text-mute" role="status">{t("common.loading")}</p>}
       <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
         const { values } = formValues(e);
+        if (saveSettings.isPending) return;
         saveSettings.mutate({ version: settingsQ.data?.version, reason: values.reason, settings: {
           enabled: values.enabled === "on", enforce_seats: values.enforce_seats === "on",
           enforce_modules: values.enforce_modules === "on", offline_activation: values.offline_activation === "on",
@@ -165,8 +243,9 @@ function EntitlementsSection() {
         <label className={labelCls}>{t("salesReadiness.ent_signing_fingerprint")}
           <input name="package_signing_key_fingerprint" maxLength={64} pattern="[0-9a-fA-F]{0,64}" defaultValue={st.package_signing_key_fingerprint} className={inputCls} dir="ltr" /></label>
         {reason}
-        <button type="submit" className="btn self-end" data-testid="sales-ent-save-settings">{t("salesReadiness.ent_save_settings")}</button>
+        <button type="submit" className="btn self-end" disabled={saveSettings.isPending} aria-busy={saveSettings.isPending} data-testid="sales-ent-save-settings">{t("salesReadiness.ent_save_settings")}</button>
       </form>
+      <MutationError mutation={saveSettings} testid="sales-ent-save-settings-error" />
       {st.enabled && ent && (
         <p className="text-sm" data-testid="sales-ent-state">
           {t("salesReadiness.ent_seats", { used: ent.seats_used, limit: ent.seat_limit ?? "—", remaining: ent.seats_remaining ?? "—" })}
@@ -181,12 +260,13 @@ function EntitlementsSection() {
         <p className="text-sm text-mute" data-testid="sales-ent-signed-only">{t("salesReadiness.prot_use_signed_import")}</p>
         <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
           const { values, form } = formValues(e);
+          if (saveContract.isPending) return;
           saveContract.mutate({ reason: values.reason, record: {
-            contract_ref: values.contract_ref, vendor_name: values.vendor_name, plan: values.plan,
+            contract_ref: values.contract_ref, vendor_name: values.vendor_name, plan: values.plan as "standard" | "premium",
             support_email: values.support_email || null, support_phone: values.support_phone || null,
             support_hours: values.support_hours || null, starts_at: values.starts_at || null,
             expires_at: values.expires_at || null, included_modules: csv(values.included_modules),
-            status: values.status,
+            status: values.status as "active" | "expired" | "terminated",
           } }, { onSuccess: () => form.reset() });
         }}>
           <label className={labelCls}>{t("salesReadiness.ent_contract_ref")}
@@ -217,10 +297,12 @@ function EntitlementsSection() {
               <option value="terminated">{t("salesReadiness.ent_terminated")}</option>
             </select></label>
           {reason}
-          <button type="submit" className="btn self-end" data-testid="sales-ent-save-contract">{t("salesReadiness.ent_save_contract")}</button>
+          <button type="submit" className="btn self-end" disabled={saveContract.isPending} aria-busy={saveContract.isPending} data-testid="sales-ent-save-contract">{t("salesReadiness.ent_save_contract")}</button>
         </form>
+        <MutationError mutation={saveContract} testid="sales-ent-save-contract-error" />
         <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
           const { values, form } = formValues(e);
+          if (saveVendorTicket.isPending) return;
           saveVendorTicket.mutate({ reason: values.reason, record: {
             support_case_id: values.support_case_id, vendor_ticket_ref: values.vendor_ticket_ref || null,
             escalate: values.escalate === "on",
@@ -232,10 +314,12 @@ function EntitlementsSection() {
             <input name="vendor_ticket_ref" maxLength={120} className={inputCls} dir="ltr" /></label>
           {check("escalate", t("salesReadiness.ent_escalate"), false)}
           {reason}
-          <button type="submit" className="btn self-end" data-testid="sales-ent-save-ticket">{t("salesReadiness.ent_save_ticket")}</button>
+          <button type="submit" className="btn self-end" disabled={saveVendorTicket.isPending} aria-busy={saveVendorTicket.isPending} data-testid="sales-ent-save-ticket">{t("salesReadiness.ent_save_ticket")}</button>
         </form>
+        <MutationError mutation={saveVendorTicket} testid="sales-ent-save-ticket-error" />
         <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
           const { values, form } = formValues(e);
+          if (saveDiagnostics.isPending) return;
           saveDiagnostics.mutate({ reason: values.reason, record: {
             package_ref: values.package_ref, manifest_fingerprint: values.manifest_fingerprint,
             includes: st.diagnostics_include, manifest: { note: values.note || "" },
@@ -251,18 +335,20 @@ function EntitlementsSection() {
           <label className={labelCls}>{t("salesReadiness.detail")}
             <input name="note" maxLength={500} className={inputCls} /></label>
           {reason}
-          <button type="submit" className="btn self-end" data-testid="sales-ent-save-diagnostics">{t("salesReadiness.ent_save_diagnostics")}</button>
+          <button type="submit" className="btn self-end" disabled={saveDiagnostics.isPending} aria-busy={saveDiagnostics.isPending} data-testid="sales-ent-save-diagnostics">{t("salesReadiness.ent_save_diagnostics")}</button>
         </form>
+        <MutationError mutation={saveDiagnostics} testid="sales-ent-save-diagnostics-error" />
         <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
           const { values, form } = formValues(e);
+          if (savePackage.isPending) return;
           savePackage.mutate({ reason: values.reason, record: {
-            package_ref: values.package_ref, kind: values.kind, from_version: values.from_version || null,
+            package_ref: values.package_ref, kind: values.kind as "install" | "upgrade" | "patch", from_version: values.from_version || null,
             to_version: values.to_version, manifest_fingerprint: values.manifest_fingerprint,
             signature_fingerprint: values.signature_fingerprint || null,
             signing_key_fingerprint: values.signing_key_fingerprint || st.package_signing_key_fingerprint || null,
             compatibility: { min_from_version: values.min_from_version || null, os: values.os || null,
               database: values.database || null, requires_backup: values.requires_backup === "on" },
-            status: values.status,
+            status: values.status as "recorded" | "verified" | "applied" | "rejected" | "rolled_back",
           } }, { onSuccess: () => form.reset() });
         }}>
           <label className={labelCls}>{t("salesReadiness.ent_package_ref")}
@@ -299,8 +385,9 @@ function EntitlementsSection() {
               <option value="rolled_back">{t("salesReadiness.st_rolled_back")}</option>
             </select></label>
           {reason}
-          <button type="submit" className="btn self-end" data-testid="sales-ent-save-package">{t("salesReadiness.ent_save_package")}</button>
+          <button type="submit" className="btn self-end" disabled={savePackage.isPending} aria-busy={savePackage.isPending} data-testid="sales-ent-save-package">{t("salesReadiness.ent_save_package")}</button>
         </form>
+        <MutationError mutation={savePackage} testid="sales-ent-save-package-error" />
       </>)}
     </div>
   );
@@ -314,7 +401,14 @@ function UpdateTrustSection() {
   const settingsQ = useSalesUpdateTrustSettings();
   const saveSettings = useSaveSalesUpdateTrustSettings();
   const st = settingsQ.data?.settings;
-  if (!st) return null;
+  if (!st) return (
+    <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-update-trust">
+      <h3 className="font-semibold">{t("salesReadiness.trust_title")}</h3>
+      {settingsQ.isError
+        ? <QueryError query={settingsQ} testid="sales-update-trust-settings-error" />
+        : <p className="text-sm text-mute" role="status">{t("common.loading")}</p>}
+    </div>
+  );
   const check = (name: string, label: string, checked: boolean) => (
     <label className="text-sm"><input type="checkbox" name={name} defaultChecked={checked} /> {label}</label>
   );
@@ -322,8 +416,10 @@ function UpdateTrustSection() {
     <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-update-trust">
       <h3 className="font-semibold">{t("salesReadiness.trust_title")}</h3>
       <p className="text-sm text-mute">{t("salesReadiness.trust_note")}</p>
+      <QueryError query={settingsQ} testid="sales-update-trust-settings-error" />
       <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
         const { values } = formValues(e);
+        if (saveSettings.isPending) return;
         saveSettings.mutate({ version: settingsQ.data?.version, reason: values.reason, settings: {
           require_signed_updates: values.require_signed_updates === "on",
           trusted_key_fingerprint: values.trusted_key_fingerprint,
@@ -341,8 +437,9 @@ function UpdateTrustSection() {
           <input name="key_rotation_note" maxLength={500} defaultValue={st.key_rotation_note} className={inputCls} /></label>
         <label className={labelCls}>{t("salesReadiness.reason")}
           <input name="reason" required minLength={3} maxLength={500} className={inputCls} placeholder={t("salesReadiness.reason_ph")} /></label>
-        <button type="submit" className="btn self-end" data-testid="sales-update-trust-save">{t("salesReadiness.trust_save")}</button>
+        <button type="submit" className="btn self-end" disabled={saveSettings.isPending} aria-busy={saveSettings.isPending} data-testid="sales-update-trust-save">{t("salesReadiness.trust_save")}</button>
       </form>
+      <MutationError mutation={saveSettings} testid="sales-update-trust-save-error" />
     </div>
   );
 }
@@ -362,7 +459,14 @@ function ProtectionSection() {
   const [importError, setImportError] = useState("");
   const st = settingsQ.data?.settings;
   const d = q.data;
-  if (!st || !d) return null;
+  if (!st || !d) return (
+    <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-protection">
+      <h3 className="font-semibold">{t("salesReadiness.prot_title")}</h3>
+      <QueryError query={q} testid="sales-protection-error" />
+      <QueryError query={settingsQ} testid="sales-protection-settings-error" />
+      {!q.isError && !settingsQ.isError && <p className="text-sm text-mute" role="status">{t("common.loading")}</p>}
+    </div>
+  );
   const check = (name: string, label: string, checked: boolean) => (
     <label className="text-sm"><input type="checkbox" name={name} defaultChecked={checked} /> {label}</label>
   );
@@ -376,6 +480,8 @@ function ProtectionSection() {
     <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-protection">
       <h3 className="font-semibold">{t("salesReadiness.prot_title")}</h3>
       <p className="text-sm text-mute">{t("salesReadiness.prot_note")}</p>
+      <QueryError query={q} testid="sales-protection-error" />
+      <QueryError query={settingsQ} testid="sales-protection-settings-error" />
       <div className="grid gap-1 text-sm" data-testid="sales-protection-status">
         <p>{t("salesReadiness.prot_version")}: <span className="font-mono text-xs" data-testid="sales-protection-version">{d.installed_version ?? "—"}</span></p>
         <p>{t("salesReadiness.prot_key_fingerprint")}:{" "}
@@ -413,13 +519,14 @@ function ProtectionSection() {
       </div>
       <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
         const { values } = formValues(e);
+        if (saveSettings.isPending) return;
         saveSettings.mutate({ version: settingsQ.data?.version, reason: values.reason, settings: {
           enabled: values.enabled === "on", require_signed_license: values.require_signed_license === "on",
           enforce_seats: values.enforce_seats === "on", enforce_modules: values.enforce_modules === "on",
           enforce_expiry: values.enforce_expiry === "on", warn_days: Number(values.warn_days || 30),
           notify_on_reject: values.notify_on_reject === "on", notify_on_gate: values.notify_on_gate === "on",
           notify_on_import: values.notify_on_import === "on", notify_license_expiry: values.notify_license_expiry === "on",
-          integrity_status: values.integrity_status, integrity_detail: values.integrity_detail,
+          integrity_status: values.integrity_status as SalesProtectionSettings["integrity_status"], integrity_detail: values.integrity_detail,
           integrity_checked_at: st.integrity_checked_at,
         } });
       }}>
@@ -443,10 +550,12 @@ function ProtectionSection() {
         <label className={labelCls}>{t("salesReadiness.prot_integrity_detail")}
           <input name="integrity_detail" maxLength={1000} defaultValue={st.integrity_detail} className={inputCls} /></label>
         {reason}
-        <button type="submit" className="btn self-end" data-testid="sales-protection-save">{t("salesReadiness.prot_save_settings")}</button>
+        <button type="submit" className="btn self-end" disabled={saveSettings.isPending} aria-busy={saveSettings.isPending} data-testid="sales-protection-save">{t("salesReadiness.prot_save_settings")}</button>
       </form>
+      <MutationError mutation={saveSettings} testid="sales-protection-save-error" />
       <form className="grid gap-2" onSubmit={(e) => {
         const { values, form } = formValues(e);
+        if (importLicense.isPending) return;
         let document: Record<string, unknown>;
         try {
           document = JSON.parse(values.document) as Record<string, unknown>;
@@ -455,7 +564,7 @@ function ProtectionSection() {
           return;
         }
         setImportError("");
-        importLicense.mutate({ document, reason: values.reason }, { onSuccess: () => form.reset() });
+        importLicense.mutate({ document: document as SalesImportSignedLicenseInput["document"], reason: values.reason }, { onSuccess: () => form.reset() });
       }}>
         <h4 className="font-semibold">{t("salesReadiness.prot_import_title")}</h4>
         <p className="text-sm text-mute">{t("salesReadiness.prot_import_note")}</p>
@@ -463,8 +572,9 @@ function ProtectionSection() {
           <textarea name="document" required rows={6} className={inputCls} dir="ltr" data-testid="sales-protection-import-document" /></label>
         {importError && <p className="text-sm text-dangerText">{importError}</p>}
         {reason}
-        <button type="submit" className="btn self-end" data-testid="sales-protection-import">{t("salesReadiness.prot_import")}</button>
+        <button type="submit" className="btn self-end" disabled={importLicense.isPending} aria-busy={importLicense.isPending} data-testid="sales-protection-import">{t("salesReadiness.prot_import")}</button>
       </form>
+      <MutationError mutation={importLicense} testid="sales-protection-import-error" />
       <div data-testid="sales-protection-log">
         <h4 className="font-semibold">{t("salesReadiness.prot_log_title")}</h4>
         {d.events.length === 0
@@ -526,6 +636,7 @@ export function SalesReadinessSettings() {
     void slaQ.refetch();
     void casesQ.refetch();
   };
+  const anyFetching = [q, runsQ, backupsQ, auditQ, slaQ, casesQ].some((x) => x.isFetching);
   const chip = (value: string) => (
     <span className={`chip ${TONE[value] ?? "bg-card2 text-mute"}`}>{t(`salesReadiness.st_${value}`, value)}</span>
   );
@@ -543,11 +654,13 @@ export function SalesReadinessSettings() {
           <h2 className="font-bold">{t("salesReadiness.title")}</h2>
           <p className="text-sm text-mute">{t("salesReadiness.note")}</p>
         </div>
-        <button type="button" className="btn gap-1" data-testid="sales-refresh" aria-label={t("salesReadiness.refresh")} onClick={refresh}>
+        <button type="button" className="btn gap-1" data-testid="sales-refresh" aria-label={t("salesReadiness.refresh")} disabled={anyFetching} aria-busy={anyFetching} onClick={refresh}>
           <RefreshCw size={15} aria-hidden />
           {t("salesReadiness.refresh")}
         </button>
       </div>
+
+      <QueryError query={q} testid="sales-status-error" />
 
       <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-installation">
         <h3 className="font-semibold">{t("salesReadiness.install_title")}</h3>
@@ -576,6 +689,7 @@ export function SalesReadinessSettings() {
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (recordRun.isPending) return;
             recordRun.mutate(
               {
                 kind: values.kind === "rollback" ? "rollback" : "upgrade",
@@ -606,8 +720,10 @@ export function SalesReadinessSettings() {
           </label>
           <label className={labelCls}>{t("salesReadiness.backup_ref")}<input name="backup_ref" maxLength={500} className={inputCls} /></label>
           {reasonField()}
-          <button type="submit" className="btn self-end" data-testid="sales-record-run">{t("salesReadiness.record_run")}</button>
+          <button type="submit" className="btn self-end" disabled={recordRun.isPending} aria-busy={recordRun.isPending} data-testid="sales-record-run">{t("salesReadiness.record_run")}</button>
         </form>
+        <MutationError mutation={recordRun} testid="sales-record-run-error" />
+        <QueryError query={runsQ} testid="sales-runs-error" />
         {runsQ.data && runsQ.data.length > 0 && (
           <ul className="space-y-1 text-sm">
             {runsQ.data.slice(0, 5).map((r) => (
@@ -634,6 +750,7 @@ export function SalesReadinessSettings() {
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (activate.isPending) return;
             activate.mutate(
               {
                 key: values.key,
@@ -649,18 +766,21 @@ export function SalesReadinessSettings() {
           <label className={labelCls}>{t("salesReadiness.issued_to")}<input name="issued_to" required maxLength={200} className={inputCls} /></label>
           <label className={labelCls}>{t("salesReadiness.expires_at")}<input name="expires_at" type="datetime-local" className={inputCls} /></label>
           {reasonField()}
-          <button type="submit" className="btn self-end" data-testid="sales-activate">{t("salesReadiness.activate")}</button>
+          <button type="submit" className="btn self-end" disabled={activate.isPending} aria-busy={activate.isPending} data-testid="sales-activate">{t("salesReadiness.activate")}</button>
         </form>
+        <MutationError mutation={activate} testid="sales-activate-error" />
         <form
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (revoke.isPending) return;
             revoke.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
           }}
         >
           {reasonField()}
-          <button type="submit" className="btn self-end" data-testid="sales-revoke">{t("salesReadiness.revoke")}</button>
+          <button type="submit" className="btn self-end" disabled={revoke.isPending} aria-busy={revoke.isPending} data-testid="sales-revoke">{t("salesReadiness.revoke")}</button>
         </form>
+        <MutationError mutation={revoke} testid="sales-revoke-error" />
         <p className="text-xs text-mute">{t("salesReadiness.revoke_note")}</p>
       </div>
 
@@ -685,6 +805,7 @@ export function SalesReadinessSettings() {
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (recordStep.isPending) return;
             recordStep.mutate(
               {
                 step: values.step as "domain" | "branding" | "identity" | "mfa" | "license" | "backup",
@@ -714,19 +835,22 @@ export function SalesReadinessSettings() {
           <label className={labelCls}>{t("salesReadiness.choice")}<input name="choice" maxLength={200} className={inputCls} /></label>
           <label className={labelCls}>{t("salesReadiness.detail")}<input name="detail" maxLength={1000} className={inputCls} /></label>
           {reasonField()}
-          <button type="submit" className="btn self-end" data-testid="sales-record-step">{t("salesReadiness.record_step")}</button>
+          <button type="submit" className="btn self-end" disabled={recordStep.isPending} aria-busy={recordStep.isPending} data-testid="sales-record-step">{t("salesReadiness.record_step")}</button>
         </form>
+        <MutationError mutation={recordStep} testid="sales-record-step-error" />
         <form
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (complete.isPending) return;
             complete.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
           }}
         >
           <div className="grid gap-2 sm:grid-cols-2">
             {reasonField()}
-            <button type="submit" className="btn self-end" data-testid="sales-complete-setup">{t("salesReadiness.complete")}</button>
+            <button type="submit" className="btn self-end" disabled={complete.isPending} aria-busy={complete.isPending} data-testid="sales-complete-setup">{t("salesReadiness.complete")}</button>
           </div>
         </form>
+        <MutationError mutation={complete} testid="sales-complete-setup-error" />
       </div>
 
       <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-backups">
@@ -746,6 +870,7 @@ export function SalesReadinessSettings() {
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (recordBackup.isPending) return;
             recordBackup.mutate(
               {
                 kind: values.kind === "incremental" ? "incremental" : "full",
@@ -776,8 +901,10 @@ export function SalesReadinessSettings() {
             </select>
           </label>
           {reasonField()}
-          <button type="submit" className="btn self-end" data-testid="sales-record-backup">{t("salesReadiness.record_backup")}</button>
+          <button type="submit" className="btn self-end" disabled={recordBackup.isPending} aria-busy={recordBackup.isPending} data-testid="sales-record-backup">{t("salesReadiness.record_backup")}</button>
         </form>
+        <MutationError mutation={recordBackup} testid="sales-record-backup-error" />
+        <QueryError query={backupsQ} testid="sales-backups-error" />
         {backupsQ.data && backupsQ.data.runs.length > 0 && (
           <ul className="space-y-1 text-sm">
             {backupsQ.data.runs.slice(0, 5).map((b) => (
@@ -791,6 +918,7 @@ export function SalesReadinessSettings() {
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (recordDrill.isPending) return;
             recordDrill.mutate({ result: values.result as "ok" | "failed", note: values.note || undefined, reason: values.reason }, { onSuccess: () => form.reset() });
           }}
         >
@@ -805,12 +933,14 @@ export function SalesReadinessSettings() {
           </label>
           <label className={labelCls}>{t("salesReadiness.detail")}<input name="note" maxLength={1000} className={inputCls} /></label>
           {reasonField()}
-          <button type="submit" className="btn self-end" data-testid="sales-record-drill">{t("salesReadiness.drill")}</button>
+          <button type="submit" className="btn self-end" disabled={recordDrill.isPending} aria-busy={recordDrill.isPending} data-testid="sales-record-drill">{t("salesReadiness.drill")}</button>
         </form>
+        <MutationError mutation={recordDrill} testid="sales-record-drill-error" />
         <form
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (requestRestore.isPending) return;
             requestRestore.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
           }}
         >
@@ -818,8 +948,9 @@ export function SalesReadinessSettings() {
             <input value={restoreBackupId} onChange={(e) => setRestoreBackupId(e.target.value)} required className={inputCls} dir="ltr" />
           </label>
           {reasonField()}
-          <button type="submit" className="btn self-end" data-testid="sales-request-restore">{t("salesReadiness.restore_request")}</button>
+          <button type="submit" className="btn self-end" disabled={requestRestore.isPending} aria-busy={requestRestore.isPending} data-testid="sales-request-restore">{t("salesReadiness.restore_request")}</button>
         </form>
+        <MutationError mutation={requestRestore} testid="sales-request-restore-error" />
         <p className="text-xs text-mute">{t("salesReadiness.restore_note")}</p>
       </div>
 
@@ -833,6 +964,7 @@ export function SalesReadinessSettings() {
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (exportAudit.isPending) return;
             exportAudit.mutate(
               {
                 since: new Date(values.since).toISOString(),
@@ -858,8 +990,9 @@ export function SalesReadinessSettings() {
             </select>
           </label>
           {reasonField()}
-          <button type="submit" className="btn self-end" data-testid="sales-export">{t("salesReadiness.export")}</button>
+          <button type="submit" className="btn self-end" disabled={exportAudit.isPending} aria-busy={exportAudit.isPending} data-testid="sales-export">{t("salesReadiness.export")}</button>
         </form>
+        <MutationError mutation={exportAudit} testid="sales-export-error" />
         {lastExport && (
           <div className="rounded-md bg-card2 p-3 text-sm" data-testid="sales-last-export">
             <p>{t("salesReadiness.rows", { count: lastExport.row_count })} · <span className="font-mono text-xs" dir="ltr">{lastExport.sha256}</span></p>
@@ -877,6 +1010,7 @@ export function SalesReadinessSettings() {
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (verifyExport.isPending) return;
             verifyExport.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
           }}
         >
@@ -884,8 +1018,9 @@ export function SalesReadinessSettings() {
             <input value={verifyExportId} onChange={(e) => setVerifyExportId(e.target.value)} required className={inputCls} dir="ltr" />
           </label>
           {reasonField()}
-          <button type="submit" className="btn self-end" data-testid="sales-verify-export">{t("salesReadiness.verify")}</button>
+          <button type="submit" className="btn self-end" disabled={verifyExport.isPending} aria-busy={verifyExport.isPending} data-testid="sales-verify-export">{t("salesReadiness.verify")}</button>
         </form>
+        <MutationError mutation={verifyExport} testid="sales-verify-export-error" />
         {verifyExport.data && (
           <p className="text-sm" data-testid="sales-verify-result">
             {verifyExport.data.matches ? t("salesReadiness.matches") : t("salesReadiness.mismatch")}
@@ -894,14 +1029,17 @@ export function SalesReadinessSettings() {
         <form
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (seal.isPending) return;
             seal.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
           }}
         >
           <div className="grid gap-2 sm:grid-cols-2">
             {reasonField()}
-            <button type="submit" className="btn self-end" data-testid="sales-seal">{t("salesReadiness.seal")}</button>
+            <button type="submit" className="btn self-end" disabled={seal.isPending} aria-busy={seal.isPending} data-testid="sales-seal">{t("salesReadiness.seal")}</button>
           </div>
         </form>
+        <MutationError mutation={seal} testid="sales-seal-error" />
+        <QueryError query={auditQ} testid="sales-audit-error" />
         {auditQ.data && auditQ.data.exports.length > 0 && (
           <ul className="space-y-1 text-sm">
             {auditQ.data.exports.slice(0, 5).map((x) => (
@@ -916,6 +1054,7 @@ export function SalesReadinessSettings() {
       <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-support">
         <h3 className="font-semibold">{t("salesReadiness.support_title")}</h3>
         <p className="text-sm text-mute">{t("salesReadiness.support_note")}</p>
+        <QueryError query={slaQ} testid="sales-sla-error" />
         {slaQ.data && (
           <div className="space-y-2">
             {slaQ.data.policies.map((p) => (
@@ -935,6 +1074,7 @@ export function SalesReadinessSettings() {
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (saveSla.isPending) return;
             const hours = (prefix: string) => ({
               critical: Number(values[`${prefix}_critical`]),
               high: Number(values[`${prefix}_high`]),
@@ -979,12 +1119,14 @@ export function SalesReadinessSettings() {
           </div>
           <label className="text-sm"><input type="checkbox" name="is_default" /> {t("salesReadiness.is_default")}</label>
           {reasonField()}
-          <button type="submit" className="btn self-end" data-testid="sales-save-sla">{t("salesReadiness.save_sla")}</button>
+          <button type="submit" className="btn self-end" disabled={saveSla.isPending} aria-busy={saveSla.isPending} data-testid="sales-save-sla">{t("salesReadiness.save_sla")}</button>
         </form>
+        <MutationError mutation={saveSla} testid="sales-save-sla-error" />
         <form
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (openCase.isPending) return;
             openCase.mutate(
               {
                 title: values.title,
@@ -1006,8 +1148,10 @@ export function SalesReadinessSettings() {
           </label>
           <label className={labelCls}>{t("salesReadiness.description")}<input name="description" maxLength={2000} className={inputCls} /></label>
           {reasonField()}
-          <button type="submit" className="btn self-end" data-testid="sales-open-case">{t("salesReadiness.open_case")}</button>
+          <button type="submit" className="btn self-end" disabled={openCase.isPending} aria-busy={openCase.isPending} data-testid="sales-open-case">{t("salesReadiness.open_case")}</button>
         </form>
+        <MutationError mutation={openCase} testid="sales-open-case-error" />
+        <QueryError query={casesQ} testid="sales-cases-error" />
         {casesQ.data && casesQ.data.length > 0 && (
           <ul className="space-y-1 text-sm">
             {casesQ.data.slice(0, 5).map((c) => (
@@ -1022,6 +1166,7 @@ export function SalesReadinessSettings() {
           className="grid gap-2 sm:grid-cols-2"
           onSubmit={(e) => {
             const { values, form } = formValues(e);
+            if (setCaseStatus.isPending) return;
             setCaseStatus.mutate(
               {
                 status: values.status as "open" | "in_progress" | "waiting" | "resolved" | "closed",
@@ -1044,8 +1189,9 @@ export function SalesReadinessSettings() {
           </label>
           <label className={labelCls}>{t("salesReadiness.detail")}<input name="note" maxLength={1000} className={inputCls} /></label>
           {reasonField()}
-          <button type="submit" className="btn self-end" data-testid="sales-set-case-status">{t("salesReadiness.set_status")}</button>
+          <button type="submit" className="btn self-end" disabled={setCaseStatus.isPending} aria-busy={setCaseStatus.isPending} data-testid="sales-set-case-status">{t("salesReadiness.set_status")}</button>
         </form>
+        <MutationError mutation={setCaseStatus} testid="sales-set-case-status-error" />
       </div>
       <ProtectionSection />
       <EntitlementsSection />

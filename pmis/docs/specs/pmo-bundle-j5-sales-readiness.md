@@ -1,4 +1,4 @@
-# PMO bundle J-5 — Sales readiness, on-prem (migrations 9960–9965, contracts 0.15.9960–0.15.9965)
+# PMO bundle J-5 — Sales readiness, on-prem (migrations 9960–9968, contracts 0.15.9960–0.15.9968)
 
 The last commercial item of the PMO proposal (§2.5, items 5.1–5.6): make the system sellable as an
 on-prem installation on the customer's own servers. The sale is on-prem — not cloud, not hosted — with
@@ -141,8 +141,8 @@ save with `is_default: true`.
 checked 2026-12-11 (newest 800, plus the 96xx/97xx scan of the following pages). The parallel
 bundles J-1..J-4 were told to use numbers ≥9640; 9960–9965 sit above the live claims 9640/9641
 (#3903, #3909) and 9650 (#3807). If a parallel bundle claims a number in 9960–9965 first, this
-bundle renumbers before merge — only one PR per number can keep it. The bundle lands at 0.15.9965
-(migration 9965 moves the installation row there).
+bundle renumbers before merge — only one PR per number can keep it. The bundle lands at 0.15.9968
+(each of migrations 9965–9968 moves the installation row to its contract version).
 
 ## 7. What was verified live before this PR
 

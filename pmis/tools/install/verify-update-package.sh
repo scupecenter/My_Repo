@@ -1,14 +1,32 @@
 #!/usr/bin/env bash
 # Sham PMIS: verify a vendor-signed update package before it is applied.
 #
-# Trust model
+# Trust model (fail-closed, no opt-out)
 #   * The vendor signs update packages OFFLINE with an Ed25519 private key.
 #   * Only the matching PUBLIC key ships to client installations, embedded at
-#     pmis/tools/install/trusted-update-key.pub (next to this script).
-#   * No private key ever exists on a client. This script needs only openssl.
+#     pmis/tools/install/trusted-update-key.pub (next to this script). That
+#     embedded file is the ONLY trust root on the install path: no
+#     environment variable and no command-line flag can replace it, and no
+#     setting can disable verification. SHAM_TRUSTED_UPDATE_KEY and
+#     SHAM_REQUIRE_SIGNED_UPDATES=0 (or any value other than 1) are refused
+#     outright instead of being honoured or silently ignored.
+#   * While the embedded key is missing or still the REPLACE placeholder,
+#     every package is refused. Release packaging must embed the real vendor
+#     public key before any signed update can be verified or installed.
+#   * No private key ever exists on a client. This script needs openssl and
+#     python3 (one strict JSON parser; there is no fallback parser that
+#     could disagree with it).
+#
+# Test mode (explicit, never reaches an install)
+#   --test-public-key K together with SHAM_VERIFY_TEST_MODE=1 verifies
+#   against a throwaway key for tests only. The result line is marked
+#   "TEST MODE — NOT FOR INSTALL", --verified-commit-out is refused in test
+#   mode, and update.sh refuses to run at all when SHAM_VERIFY_TEST_MODE,
+#   SHAM_TRUSTED_UPDATE_KEY or a disabling SHAM_REQUIRE_SIGNED_UPDATES is
+#   present in its environment.
 #
 # Package layout (a directory, or the three files passed individually):
-#   manifest.json       JSON object, exactly these fields are read:
+#   manifest.json       JSON object, exactly these string fields are read:
 #                         package_ref              artifact file name / release ref
 #                         from_version             optional; if present and non-empty
 #                                                  it must equal the installed version
@@ -18,12 +36,24 @@
 #                                                  update.sh refuses a pulled tree whose HEAD differs
 #                         signing_key_fingerprint  hex SHA-256 of the DER (SubjectPublicKeyInfo)
 #                                                  encoding of the vendor public key
-#   manifest.json.sig   raw Ed25519 signature over the exact bytes of manifest.json
+#                       Duplicate keys, unknown fields and non-string values
+#                       are refused: the manifest has one meaning only.
+#   manifest.json.sig   raw Ed25519 signature (64 bytes) over the exact bytes
+#                       of manifest.json
 #   <package_ref>       the artifact file (basename of package_ref, inside the package dir)
 #
-# Checks, in order, each with its own message and exit code:
+# Single-read pinning: the public key, manifest and signature are each read
+# exactly once into a private (mode 700) temporary snapshot, and every check
+# below — placeholder, fingerprint, field parsing, signature — runs on that
+# snapshot, never on the original paths again. Swapping a file after (or
+# during) the read therefore cannot make the parser see one manifest and
+# the signature check another. update.sh likewise never re-reads the
+# manifest: it takes the commit from --verified-commit-out, which this
+# script writes only after every check has passed on the snapshot.
+#
+# Checks, each with its own message and exit code:
 #   16 PLACEHOLDER_KEY / MISSING_KEY  embedded key missing or still the REPLACE
-#                                     placeholder while signed updates are required
+#                                     placeholder (always refused, no opt-out)
 #   10 UNSIGNED                       manifest or signature file missing/empty
 #   17 INVALID_MANIFEST               manifest is not parseable / a required field is absent
 #   12 WRONG_KEY                      manifest fingerprint != embedded key fingerprint
@@ -32,52 +62,82 @@
 #   14 CHECKSUM_MISMATCH              artifact SHA-256 != manifest artifact_sha256
 #   15 FROM_VERSION_MISMATCH          from_version present but != installed version
 #   13 DOWNGRADE                      to_version <= installed version
-#   19 MISSING_INSTALLED_VERSION      installed version unknown while signed updates required
-#    2 usage error
+#   19 MISSING_INSTALLED_VERSION      installed version unknown (always refused)
+#    2 usage error (including any attempt to override the trust root or to
+#      disable verification)
 #    0 verified
 #
 # Usage:
-#   verify-update-package.sh --package DIR --installed-version X.Y.Z
+#   verify-update-package.sh --package DIR --installed-version X.Y.Z \
+#                            [--verified-commit-out FILE]
 #   verify-update-package.sh --manifest M --signature S --artifact A \
-#                            --installed-version X.Y.Z [--public-key K]
+#                            --installed-version X.Y.Z
+#   SHAM_VERIFY_TEST_MODE=1 verify-update-package.sh --package DIR \
+#                            --installed-version X.Y.Z --test-public-key K
 #
 # Environment:
 #   SHAM_INSTALLED_VERSION        installed version if --installed-version is absent
-#   SHAM_REQUIRE_SIGNED_UPDATES   1 (default) = refuse placeholder/missing key and
-#                                 unknown installed version; 0 = explicit opt-out,
-#                                 warn loudly and skip those two refusals only.
-#                                 A presented package is still fully verified.
-#   SHAM_TRUSTED_UPDATE_KEY       override path of the embedded public key
-#                                 (release packaging / tests; default: next to this script)
+#   SHAM_VERIFY_TEST_MODE         must be exactly 1, and only together with
+#                                 --test-public-key; anything else is refused
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PUBLIC_KEY="${SHAM_TRUSTED_UPDATE_KEY:-$SCRIPT_DIR/trusted-update-key.pub}"
-REQUIRE_SIGNED="${SHAM_REQUIRE_SIGNED_UPDATES:-1}"
+EMBEDDED_PUBLIC_KEY="$SCRIPT_DIR/trusted-update-key.pub"
+PUBLIC_KEY="$EMBEDDED_PUBLIC_KEY"
+TEST_PUBLIC_KEY=""
 INSTALLED_VERSION="${SHAM_INSTALLED_VERSION:-}"
-PACKAGE_DIR="" MANIFEST="" SIGNATURE="" ARTIFACT=""
+PACKAGE_DIR="" MANIFEST="" SIGNATURE="" ARTIFACT="" VERIFIED_COMMIT_OUT=""
 
 usage() { sed -n 's/^# \{0,1\}//p' "$0" | sed -n '/^Usage:/,/^$/p' >&2; }
+fail_usage() { echo "ERROR USAGE: $1" >&2; exit 2; }
+
+# --- Trust-root / opt-out overrides are refused, never honoured -------------
+if [[ -n "${SHAM_TRUSTED_UPDATE_KEY:-}" ]]; then
+  fail_usage "SHAM_TRUSTED_UPDATE_KEY is not accepted: the embedded trusted-update-key.pub is the only trust root and cannot be replaced from the environment."
+fi
+case "${SHAM_REQUIRE_SIGNED_UPDATES:-1}" in
+  1) ;;
+  *) fail_usage "SHAM_REQUIRE_SIGNED_UPDATES=${SHAM_REQUIRE_SIGNED_UPDATES} is not accepted: signed-update verification is always required and cannot be disabled (fail-closed)." ;;
+esac
+case "${SHAM_VERIFY_TEST_MODE:-}" in
+  ""|1) ;;
+  *) fail_usage "SHAM_VERIFY_TEST_MODE must be exactly 1 when set (got: ${SHAM_VERIFY_TEST_MODE})." ;;
+esac
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --package)           PACKAGE_DIR="${2:-}"; shift 2 ;;
-    --manifest)          MANIFEST="${2:-}"; shift 2 ;;
-    --signature)         SIGNATURE="${2:-}"; shift 2 ;;
-    --artifact)          ARTIFACT="${2:-}"; shift 2 ;;
-    --installed-version) INSTALLED_VERSION="${2:-}"; shift 2 ;;
-    --public-key)        PUBLIC_KEY="${2:-}"; shift 2 ;;
-    --require-signed)    REQUIRE_SIGNED="${2:-}"; shift 2 ;;
-    -h|--help)           usage; exit 0 ;;
+    --package)             PACKAGE_DIR="${2:-}"; shift 2 ;;
+    --manifest)            MANIFEST="${2:-}"; shift 2 ;;
+    --signature)           SIGNATURE="${2:-}"; shift 2 ;;
+    --artifact)            ARTIFACT="${2:-}"; shift 2 ;;
+    --installed-version)   INSTALLED_VERSION="${2:-}"; shift 2 ;;
+    --verified-commit-out) VERIFIED_COMMIT_OUT="${2:-}"; shift 2 ;;
+    --test-public-key)     TEST_PUBLIC_KEY="${2:-}"; shift 2 ;;
+    --public-key|--require-signed)
+      fail_usage "$1 is not accepted: the embedded trusted-update-key.pub is the only trust root and verification cannot be disabled. For tests use SHAM_VERIFY_TEST_MODE=1 with --test-public-key; test results never reach an install." ;;
+    -h|--help)             usage; exit 0 ;;
     *) echo "ERROR USAGE: unknown argument: $1" >&2; usage; exit 2 ;;
   esac
 done
 
-case "$REQUIRE_SIGNED" in
-  0|1) ;;
-  *) echo "ERROR USAGE: SHAM_REQUIRE_SIGNED_UPDATES/--require-signed must be 0 or 1 (got: $REQUIRE_SIGNED)" >&2; exit 2 ;;
-esac
+TEST_MODE=0
+if [[ -n "$TEST_PUBLIC_KEY" ]]; then
+  [[ "${SHAM_VERIFY_TEST_MODE:-}" == "1" ]] \
+    || fail_usage "--test-public-key requires the explicit SHAM_VERIFY_TEST_MODE=1; a test key can never be substituted on the install path."
+  [[ -z "$VERIFIED_COMMIT_OUT" ]] \
+    || fail_usage "--verified-commit-out is refused in test mode: a test verification must never produce a commit an install could use."
+  TEST_MODE=1
+  PUBLIC_KEY="$TEST_PUBLIC_KEY"
+elif [[ "${SHAM_VERIFY_TEST_MODE:-}" == "1" ]]; then
+  # Test mode declared but no test key: still mark the run as test mode so
+  # its result can never be mistaken for an install-grade verification.
+  TEST_MODE=1
+  [[ -z "$VERIFIED_COMMIT_OUT" ]] \
+    || fail_usage "--verified-commit-out is refused in test mode: a test verification must never produce a commit an install could use."
+fi
+
 command -v openssl >/dev/null 2>&1 || { echo "ERROR MISSING_OPENSSL: openssl is required to verify update packages" >&2; exit 2; }
+command -v python3 >/dev/null 2>&1 || { echo "ERROR MISSING_PYTHON3: python3 is required to parse the update manifest with one strict parser; refusing to fall back to a second parser" >&2; exit 2; }
 
 if [[ -n "$PACKAGE_DIR" ]]; then
   [[ -d "$PACKAGE_DIR" ]] || { echo "ERROR UNSIGNED: update package directory not found: $PACKAGE_DIR" >&2; exit 10; }
@@ -86,77 +146,111 @@ if [[ -n "$PACKAGE_DIR" ]]; then
 fi
 [[ -n "$MANIFEST" && -n "$SIGNATURE" ]] || { echo "ERROR USAGE: pass --package DIR or both --manifest and --signature" >&2; usage; exit 2; }
 
-# --- 1. Embedded public key must be real when signed updates are required ---
-key_is_placeholder() {
-  [[ ! -f "$PUBLIC_KEY" ]] && return 0
-  grep -qi 'REPLACE' "$PUBLIC_KEY" 2>/dev/null && return 0
-  openssl pkey -pubin -in "$PUBLIC_KEY" -noout >/dev/null 2>&1 || return 0
-  return 1
+# --- Private snapshot: every input is read once, then only the copy is used -
+SNAP_DIR="$(mktemp -d)" || { echo "ERROR: cannot create a private snapshot directory" >&2; exit 2; }
+chmod 700 "$SNAP_DIR"
+trap 'rm -rf "$SNAP_DIR"' EXIT
+SNAP_KEY="$SNAP_DIR/trusted-key.pub"
+SNAP_MANIFEST="$SNAP_DIR/manifest.json"
+SNAP_SIGNATURE="$SNAP_DIR/manifest.json.sig"
+
+# snapshot <source> <dest>: one open, one read stream, into the snapshot.
+# Returns non-zero when the source cannot be read at all.
+snapshot() {
+  [[ -f "$1" ]] || return 1
+  cat -- "$1" > "$2" 2>/dev/null
 }
-if key_is_placeholder; then
-  if [[ "$REQUIRE_SIGNED" == "1" ]]; then
-    if [[ ! -f "$PUBLIC_KEY" ]]; then
-      echo "ERROR MISSING_KEY: trusted update public key not found: $PUBLIC_KEY" >&2
-      echo "Refusing update: signed updates are required (SHAM_REQUIRE_SIGNED_UPDATES=1) but no vendor public key is embedded." >&2
-    else
-      echo "ERROR PLACEHOLDER_KEY: $PUBLIC_KEY still contains the REPLACE placeholder (or is not a valid public key)." >&2
-      echo "Refusing update: release packaging must embed the real vendor public key before signed updates can be verified." >&2
-    fi
-    exit 16
-  fi
-  echo "WARNING: SHAM_REQUIRE_SIGNED_UPDATES=0 and no usable vendor public key at $PUBLIC_KEY — update package CANNOT be verified and is NOT trusted." >&2
-  exit 0
+
+# --- 1. Embedded public key must be real (always; there is no opt-out) ------
+if ! snapshot "$PUBLIC_KEY" "$SNAP_KEY"; then
+  echo "ERROR MISSING_KEY: trusted update public key not found: $PUBLIC_KEY" >&2
+  echo "Refusing update: no vendor public key is embedded, so no package can be verified (fail-closed)." >&2
+  exit 16
+fi
+if grep -qi 'REPLACE' "$SNAP_KEY" 2>/dev/null \
+   || ! openssl pkey -pubin -in "$SNAP_KEY" -noout >/dev/null 2>&1; then
+  echo "ERROR PLACEHOLDER_KEY: $PUBLIC_KEY still contains the REPLACE placeholder (or is not a valid public key)." >&2
+  echo "Refusing update: release packaging must embed the real vendor public key before signed updates can be verified (fail-closed, no opt-out)." >&2
+  exit 16
 fi
 
 # The embedded key must be Ed25519, the only algorithm this verifier accepts.
-key_alg="$(openssl pkey -pubin -in "$PUBLIC_KEY" -text -noout 2>/dev/null | head -1)"
+key_alg="$(openssl pkey -pubin -in "$SNAP_KEY" -text -noout 2>/dev/null | head -1)"
 case "$key_alg" in
   *ED25519*|*Ed25519*) ;;
   *) echo "ERROR WRONG_KEY: embedded key at $PUBLIC_KEY is not an Ed25519 public key ($key_alg)" >&2; exit 12 ;;
 esac
 
 # --- 2. Manifest and signature must both be present (unsigned = refused) ----
-if [[ ! -s "$MANIFEST" ]]; then
+if ! snapshot "$MANIFEST" "$SNAP_MANIFEST" || [[ ! -s "$SNAP_MANIFEST" ]]; then
   echo "ERROR UNSIGNED: update manifest missing or empty: $MANIFEST" >&2; exit 10
 fi
-if [[ ! -s "$SIGNATURE" ]]; then
+if ! snapshot "$SIGNATURE" "$SNAP_SIGNATURE" || [[ ! -s "$SNAP_SIGNATURE" ]]; then
   echo "ERROR UNSIGNED: update package has no signature file ($SIGNATURE); unsigned updates are refused." >&2; exit 10
 fi
+# A manifest is a small flat object and an Ed25519 signature is 64 bytes;
+# anything else is not a package this verifier will interpret.
+manifest_bytes="$(stat -c %s "$SNAP_MANIFEST")"
+[[ "$manifest_bytes" -le 65536 ]] \
+  || { echo "ERROR INVALID_MANIFEST: manifest is $manifest_bytes bytes; a signed update manifest is a small flat object (max 65536 bytes)" >&2; exit 17; }
+signature_bytes="$(stat -c %s "$SNAP_SIGNATURE")"
+[[ "$signature_bytes" -eq 64 ]] \
+  || { echo "ERROR TAMPERED_SIGNATURE: signature is $signature_bytes bytes; a raw Ed25519 signature is exactly 64 bytes" >&2; exit 11; }
 
-# --- 3. Parse manifest fields (flat string fields; python3 if present) ------
-manifest_field() {
-  local field="$1"
-  if command -v python3 >/dev/null 2>&1; then
-    python3 - "$MANIFEST" "$field" <<'PY'
+# --- 3. Parse the manifest snapshot once, with one strict parser ------------
+# python3 parses the snapshot a single time and emits the six fields
+# NUL-separated. Duplicate keys, unknown fields, missing required fields
+# and non-string values are all refused, so no second parser (here or in
+# update.sh) can ever read a different meaning from the same bytes.
+FIELDS_FILE="$SNAP_DIR/fields"
+if ! python3 - "$SNAP_MANIFEST" > "$FIELDS_FILE" <<'PY'
 import json, sys
+
+KNOWN = ("package_ref", "from_version", "to_version",
+         "artifact_sha256", "signing_key_fingerprint", "commit")
+REQUIRED = tuple(k for k in KNOWN if k != "from_version")
+
+def no_duplicates(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("duplicate key: %s" % key)
+        obj[key] = value
+    return obj
+
 try:
     with open(sys.argv[1], "rb") as fh:
-        data = json.load(fh)
+        data = json.load(fh, object_pairs_hook=no_duplicates)
 except Exception:
     sys.exit(3)
 if not isinstance(data, dict):
     sys.exit(3)
-value = data.get(sys.argv[2])
-if value is None:
-    print("")
-elif isinstance(value, str):
-    print(value)
-else:
+if set(data) - set(KNOWN):
     sys.exit(4)
+for key in REQUIRED:
+    if key not in data:
+        sys.exit(5)
+values = []
+for key in KNOWN:
+    value = data.get(key, "")
+    if not isinstance(value, str) or "\x00" in value:
+        sys.exit(6)
+    values.append(value)
+sys.stdout.buffer.write(b"\x00".join(v.encode("utf-8") for v in values) + b"\x00")
 PY
-  else
-    # Fallback for a flat JSON object with string values.
-    sed -n "s/.*\"$field\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$MANIFEST" | head -1
-  fi
-}
-
-PACKAGE_REF="$(manifest_field package_ref)";        rc=$?
-[[ $rc -eq 0 ]] || { echo "ERROR INVALID_MANIFEST: $MANIFEST is not a valid JSON object with string fields" >&2; exit 17; }
-FROM_VERSION="$(manifest_field from_version)"
-TO_VERSION="$(manifest_field to_version)"
-ARTIFACT_SHA256="$(manifest_field artifact_sha256)"
-MANIFEST_FINGERPRINT="$(manifest_field signing_key_fingerprint)"
-PACKAGE_COMMIT="$(manifest_field commit)"
+then
+  echo "ERROR INVALID_MANIFEST: $MANIFEST is not a valid JSON object with exactly the signed string fields (duplicate, unknown, missing or non-string fields are refused)" >&2
+  exit 17
+fi
+mapfile -d '' -t FIELDS < "$FIELDS_FILE"
+[[ "${#FIELDS[@]}" -eq 6 ]] \
+  || { echo "ERROR INVALID_MANIFEST: could not read the six manifest fields from $MANIFEST" >&2; exit 17; }
+PACKAGE_REF="${FIELDS[0]}"
+FROM_VERSION="${FIELDS[1]}"
+TO_VERSION="${FIELDS[2]}"
+ARTIFACT_SHA256="${FIELDS[3]}"
+MANIFEST_FINGERPRINT="${FIELDS[4]}"
+PACKAGE_COMMIT="${FIELDS[5]}"
 
 for pair in "package_ref:$PACKAGE_REF" "to_version:$TO_VERSION" \
             "artifact_sha256:$ARTIFACT_SHA256" "signing_key_fingerprint:$MANIFEST_FINGERPRINT" "commit:$PACKAGE_COMMIT"; do
@@ -164,6 +258,23 @@ for pair in "package_ref:$PACKAGE_REF" "to_version:$TO_VERSION" \
     echo "ERROR INVALID_MANIFEST: required field '${pair%%:*}' is missing or empty in $MANIFEST" >&2; exit 17
   fi
 done
+
+# package_ref names a file inside the package directory: no absolute path,
+# no "." or ".." component, and the same safe charset the signer enforces.
+if [[ ! "$PACKAGE_REF" =~ ^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$ ]]; then
+  echo "ERROR INVALID_MANIFEST: package_ref contains unsupported characters: $PACKAGE_REF" >&2; exit 17
+fi
+IFS='/' read -r -a REF_PARTS <<< "$PACKAGE_REF"
+for part in "${REF_PARTS[@]}"; do
+  if [[ -z "$part" || "$part" == "." || "$part" == ".." ]]; then
+    echo "ERROR INVALID_MANIFEST: package_ref contains an empty, '.' or '..' path component: $PACKAGE_REF" >&2; exit 17
+  fi
+done
+[[ "$TO_VERSION" =~ ^v?[0-9]+(\.[0-9]+)*(-[A-Za-z0-9.]+)?$ ]] \
+  || { echo "ERROR INVALID_MANIFEST: to_version is not a dotted numeric version: $TO_VERSION" >&2; exit 17; }
+if [[ -n "$FROM_VERSION" && ! "$FROM_VERSION" =~ ^v?[0-9]+(\.[0-9]+)*(-[A-Za-z0-9.]+)?$ ]]; then
+  echo "ERROR INVALID_MANIFEST: from_version is not a dotted numeric version: $FROM_VERSION" >&2; exit 17
+fi
 
 normalize_hex() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's/^sha256://; s/://g; s/[[:space:]]//g'; }
 ARTIFACT_SHA256="$(normalize_hex "$ARTIFACT_SHA256")"
@@ -174,16 +285,16 @@ PACKAGE_COMMIT="$(printf '%s' "$PACKAGE_COMMIT" | tr '[:upper:]' '[:lower:]')"
 [[ "$PACKAGE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "ERROR INVALID_MANIFEST: commit is not a full 40-hex git commit" >&2; exit 17; }
 
 # --- 4. The manifest must name the embedded key (wrong key = refused) -------
-KEY_FINGERPRINT="$(openssl pkey -pubin -in "$PUBLIC_KEY" -outform DER 2>/dev/null | sha256sum | awk '{print $1}')"
+KEY_FINGERPRINT="$(openssl pkey -pubin -in "$SNAP_KEY" -outform DER 2>/dev/null | sha256sum | awk '{print $1}')"
 if [[ "$MANIFEST_FINGERPRINT" != "$KEY_FINGERPRINT" ]]; then
   echo "ERROR WRONG_KEY: package was signed for key fingerprint $MANIFEST_FINGERPRINT but this installation trusts $KEY_FINGERPRINT." >&2
   echo "Refusing update: the package does not come from the trusted vendor key." >&2
   exit 12
 fi
 
-# --- 5. Ed25519 signature over the exact manifest bytes ----------------------
-if ! openssl pkeyutl -verify -pubin -inkey "$PUBLIC_KEY" -rawin \
-       -in "$MANIFEST" -sigfile "$SIGNATURE" >/dev/null 2>&1; then
+# --- 5. Ed25519 signature over the exact manifest snapshot bytes -------------
+if ! openssl pkeyutl -verify -pubin -inkey "$SNAP_KEY" -rawin \
+       -in "$SNAP_MANIFEST" -sigfile "$SNAP_SIGNATURE" >/dev/null 2>&1; then
   echo "ERROR TAMPERED_SIGNATURE: Ed25519 signature does not verify over $MANIFEST." >&2
   echo "Refusing update: the manifest was altered after signing, or signed by a different key." >&2
   exit 11
@@ -194,10 +305,11 @@ if [[ -z "$ARTIFACT" && -n "$PACKAGE_DIR" ]]; then
   ARTIFACT="$PACKAGE_DIR/$(basename "$PACKAGE_REF")"
 fi
 [[ -n "$ARTIFACT" ]] || { echo "ERROR USAGE: pass --artifact or --package" >&2; exit 2; }
-if [[ ! -f "$ARTIFACT" ]]; then
-  echo "ERROR MISSING_ARTIFACT: artifact file not found: $ARTIFACT (package_ref: $PACKAGE_REF)" >&2; exit 18
+if [[ ! -f "$ARTIFACT" || -L "$ARTIFACT" ]]; then
+  echo "ERROR MISSING_ARTIFACT: artifact file not found (or is a symbolic link): $ARTIFACT (package_ref: $PACKAGE_REF)" >&2; exit 18
 fi
-ACTUAL_SHA256="$(sha256sum "$ARTIFACT" | awk '{print $1}')"
+# One open, one read stream: the hash is over exactly the bytes read here.
+ACTUAL_SHA256="$(sha256sum -- "$ARTIFACT" | awk '{print $1}')"
 if [[ "$ACTUAL_SHA256" != "$ARTIFACT_SHA256" ]]; then
   echo "ERROR CHECKSUM_MISMATCH: artifact $ARTIFACT has SHA-256 $ACTUAL_SHA256 but the signed manifest says $ARTIFACT_SHA256." >&2
   echo "Refusing update: the artifact was altered or corrupted after signing." >&2
@@ -222,29 +334,40 @@ version_cmp() {
 }
 
 if [[ -z "$INSTALLED_VERSION" ]]; then
-  if [[ "$REQUIRE_SIGNED" == "1" ]]; then
-    echo "ERROR MISSING_INSTALLED_VERSION: installed version unknown; pass --installed-version or set SHAM_INSTALLED_VERSION so the downgrade guard can run." >&2
-    exit 19
-  fi
-  echo "WARNING: installed version unknown and SHAM_REQUIRE_SIGNED_UPDATES=0 — downgrade guard skipped." >&2
-else
-  if [[ -n "$FROM_VERSION" ]]; then
-    cmp="$(version_cmp "$FROM_VERSION" "$INSTALLED_VERSION")" \
-      || { echo "ERROR INVALID_MANIFEST: unparsable version (from_version=$FROM_VERSION installed=$INSTALLED_VERSION)" >&2; exit 17; }
-    if [[ "$cmp" != "0" ]]; then
-      echo "ERROR FROM_VERSION_MISMATCH: package upgrades from $FROM_VERSION but this installation is $INSTALLED_VERSION." >&2
-      echo "Refusing update: apply the package meant for the installed version." >&2
-      exit 15
-    fi
-  fi
-  cmp="$(version_cmp "$TO_VERSION" "$INSTALLED_VERSION")" \
-    || { echo "ERROR INVALID_MANIFEST: unparsable version (to_version=$TO_VERSION installed=$INSTALLED_VERSION)" >&2; exit 17; }
-  if [[ "$cmp" != "1" ]]; then
-    echo "ERROR DOWNGRADE: package version $TO_VERSION is not newer than installed version $INSTALLED_VERSION." >&2
-    echo "Refusing update: downgrades and same-version reinstalls via signed packages are not allowed." >&2
-    exit 13
+  echo "ERROR MISSING_INSTALLED_VERSION: installed version unknown; pass --installed-version or set SHAM_INSTALLED_VERSION so the downgrade guard can run. Refusing (fail-closed)." >&2
+  exit 19
+fi
+if [[ -n "$FROM_VERSION" ]]; then
+  cmp="$(version_cmp "$FROM_VERSION" "$INSTALLED_VERSION")" \
+    || { echo "ERROR INVALID_MANIFEST: unparsable version (from_version=$FROM_VERSION installed=$INSTALLED_VERSION)" >&2; exit 17; }
+  if [[ "$cmp" != "0" ]]; then
+    echo "ERROR FROM_VERSION_MISMATCH: package upgrades from $FROM_VERSION but this installation is $INSTALLED_VERSION." >&2
+    echo "Refusing update: apply the package meant for the installed version." >&2
+    exit 15
   fi
 fi
+cmp="$(version_cmp "$TO_VERSION" "$INSTALLED_VERSION")" \
+  || { echo "ERROR INVALID_MANIFEST: unparsable version (to_version=$TO_VERSION installed=$INSTALLED_VERSION)" >&2; exit 17; }
+if [[ "$cmp" != "1" ]]; then
+  echo "ERROR DOWNGRADE: package version $TO_VERSION is not newer than installed version $INSTALLED_VERSION." >&2
+  echo "Refusing update: downgrades and same-version reinstalls via signed packages are not allowed." >&2
+  exit 13
+fi
 
-echo "OK VERIFIED: $PACKAGE_REF $INSTALLED_VERSION -> $TO_VERSION (key $KEY_FINGERPRINT, artifact sha256 $ACTUAL_SHA256, commit $PACKAGE_COMMIT)"
+# Every check passed on the snapshot. Only now may the verified commit be
+# handed to the caller, so update.sh installs exactly the commit that was
+# verified here and never re-reads (or re-parses) the manifest itself.
+if [[ -n "$VERIFIED_COMMIT_OUT" ]]; then
+  if ! printf '%s\n' "$PACKAGE_COMMIT" > "$VERIFIED_COMMIT_OUT"; then
+    echo "ERROR: cannot write the verified commit to $VERIFIED_COMMIT_OUT; refusing to report success." >&2
+    exit 2
+  fi
+  chmod 600 "$VERIFIED_COMMIT_OUT" 2>/dev/null || true
+fi
+
+if [[ "$TEST_MODE" == "1" ]]; then
+  echo "OK VERIFIED (TEST MODE — NOT FOR INSTALL): $PACKAGE_REF $INSTALLED_VERSION -> $TO_VERSION (key $KEY_FINGERPRINT, artifact sha256 $ACTUAL_SHA256, commit $PACKAGE_COMMIT)"
+else
+  echo "OK VERIFIED: $PACKAGE_REF $INSTALLED_VERSION -> $TO_VERSION (key $KEY_FINGERPRINT, artifact sha256 $ACTUAL_SHA256, commit $PACKAGE_COMMIT)"
+fi
 exit 0

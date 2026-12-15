@@ -40,9 +40,12 @@
 #   rather than via a package signed by the compromised key. Treat any
 #   package signed after the suspected compromise time as untrusted.
 #
-# Safety built in: refuses to overwrite an existing key, refuses to write
-# the private key inside a git working tree (so it cannot be committed by
-# accident), and sets mode 600 on the private key.
+# Safety built in: refuses to overwrite an existing key (including through
+# a dangling symbolic link), refuses a --key-name containing any path
+# component, refuses to write the private key inside a git working tree
+# (so it cannot be committed by accident), and sets mode 600 on the
+# private key. Keys are created in temporary files inside --out-dir and
+# hard-linked into place, so an existing file is never truncated.
 set -euo pipefail
 
 OUT_DIR="" KEY_NAME="sham-update-signing-key"
@@ -57,10 +60,22 @@ done
 [[ -n "$OUT_DIR" ]] || { echo "ERROR USAGE: --out-dir DIR is required (a directory OUTSIDE any git repository, on the offline vendor machine)" >&2; exit 2; }
 command -v openssl >/dev/null 2>&1 || { echo "ERROR MISSING_OPENSSL: openssl is required" >&2; exit 2; }
 
+# --key-name is a bare file name, never a path: no slash or backslash, no
+# "." or "..", no leading dot or dash, no ".." anywhere. Without this,
+# --key-name ../../somewhere/else would write the private key outside
+# --out-dir (path traversal), possibly over an existing file.
+if [[ ! "$KEY_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ || "$KEY_NAME" == *".."* || ${#KEY_NAME} -gt 128 ]]; then
+  echo "ERROR USAGE: --key-name must be a bare file name (letters, digits, '.', '_' and '-', starting with a letter or digit, no path separators, no '..'): $KEY_NAME" >&2
+  exit 2
+fi
+
 mkdir -p "$OUT_DIR"
-OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
 PRIVATE_KEY="$OUT_DIR/$KEY_NAME.pem"
 PUBLIC_KEY="$OUT_DIR/$KEY_NAME.pub"
+# Defence in depth: the key files must sit directly inside --out-dir.
+[[ "$(dirname "$PRIVATE_KEY")" == "$OUT_DIR" && "$(dirname "$PUBLIC_KEY")" == "$OUT_DIR" ]] \
+  || { echo "ERROR REFUSED: key name escapes --out-dir: $KEY_NAME" >&2; exit 2; }
 
 if git -C "$OUT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "ERROR REFUSED: $OUT_DIR is inside a git working tree." >&2
@@ -68,7 +83,9 @@ if git -C "$OUT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   exit 1
 fi
 for f in "$PRIVATE_KEY" "$PUBLIC_KEY"; do
-  if [[ -e "$f" ]]; then
+  # -L as well as -e: a dangling symbolic link must not be followed onto
+  # whatever it points at.
+  if [[ -e "$f" || -L "$f" ]]; then
     echo "ERROR REFUSED: $f already exists; refusing to overwrite a signing key." >&2
     echo "Generate a rotation key under a different --key-name/--out-dir instead." >&2
     exit 1
@@ -76,10 +93,26 @@ for f in "$PRIVATE_KEY" "$PUBLIC_KEY"; do
 done
 
 umask 077
-openssl genpkey -algorithm ED25519 -out "$PRIVATE_KEY" >/dev/null 2>&1
-chmod 600 "$PRIVATE_KEY"
-openssl pkey -in "$PRIVATE_KEY" -pubout -out "$PUBLIC_KEY" >/dev/null 2>&1
-chmod 644 "$PUBLIC_KEY"
+TMP_PRIVATE="$(mktemp "$OUT_DIR/.tmp-private-key.XXXXXX")"
+TMP_PUBLIC="$(mktemp "$OUT_DIR/.tmp-public-key.XXXXXX")"
+trap 'rm -f "$TMP_PRIVATE" "$TMP_PUBLIC"' EXIT
+openssl genpkey -algorithm ED25519 -out "$TMP_PRIVATE" >/dev/null 2>&1
+chmod 600 "$TMP_PRIVATE"
+openssl pkey -in "$TMP_PRIVATE" -pubout -out "$TMP_PUBLIC" >/dev/null 2>&1
+chmod 644 "$TMP_PUBLIC"
+# Hard-link into place: link(2) fails if the target appeared meanwhile,
+# so an existing key can never be truncated or overwritten, even in a race.
+if ! ln -- "$TMP_PRIVATE" "$PRIVATE_KEY" 2>/dev/null; then
+  echo "ERROR REFUSED: $PRIVATE_KEY already exists; refusing to overwrite a signing key." >&2
+  exit 1
+fi
+if ! ln -- "$TMP_PUBLIC" "$PUBLIC_KEY" 2>/dev/null; then
+  rm -f -- "$PRIVATE_KEY"
+  echo "ERROR REFUSED: $PUBLIC_KEY already exists; refusing to overwrite a signing key (the new private key was removed again)." >&2
+  exit 1
+fi
+rm -f -- "$TMP_PRIVATE" "$TMP_PUBLIC"
+trap - EXIT
 
 FINGERPRINT="$(openssl pkey -pubin -in "$PUBLIC_KEY" -outform DER | sha256sum | awk '{print $1}')"
 

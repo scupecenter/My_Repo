@@ -1,7 +1,7 @@
 # Install, upgrade and rollback (on-prem)
 
 How one installation is put on the customer's server, moved to a newer release, and moved back.
-This is the operator procedure for PMO bundle J-5 (migrations 9960–9965, spec
+This is the operator procedure for PMO bundle J-5 (migrations 9960–9968, spec
 `docs/specs/pmo-bundle-j5-sales-readiness.md`). The database record of the installation lives in
 `installation` (the installed version) and `installer_runs` (the journal of runs), visible in
 Settings > Data > Sales readiness.
@@ -22,8 +22,8 @@ run when a recorded migration differs from the shipped file.
 
 After the install, the admin completes the setup wizard in Settings > Data > Sales readiness
 (domain, branding, identity, MFA; license and backup recommended), and activates the license key
-(see customer guide 10). The installation row records version `0.15.9965` once migrations
-9960–9965 have applied.
+(see customer guide 10). The installation row records version `0.15.9968` once migrations
+9960–9968 have applied (each of 9965–9968 moves the row to its own contract version).
 
 What the installer enforces, and what it does not claim: encryption at rest, RLS with
 definer-only writes, the append-only audit log with its hash chain, and step-up authentication
@@ -38,8 +38,12 @@ sudo bash pmis/tools/install/update.sh
 
 `update.sh` does, in order:
 
-1. Refuses when there is no previous installation (`/etc/sham/install.conf` missing).
-2. Pulls the branch with `git pull --ff-only` (a non-fast-forward pull is refused, never forced).
+1. Refuses when there is no previous installation. Both the current
+   `/etc/sham/install.conf` and the legacy `/etc/gsdn-pmis/install.conf` are accepted;
+   the legacy file is migrated by `migrate-layout.sh`, never refused before it runs.
+2. Requires a vendor-signed update package (`SHAM_UPDATE_PACKAGE=<dir>`) and verifies it
+   before anything is applied (see Signed updates below). A plain `git pull` is never an
+   update path for an installed copy, and there is no environment opt-out.
 3. Brings the installation to the current layout (`migrate-layout.sh`).
 4. Raises the nginx `proxy_read_timeout` to at least 300 s when it is lower.
 5. Gives the document store back to the service user when a folder inside it is owned by root.
@@ -80,4 +84,4 @@ longer shipped is skipped. Never edit an applied migration file: the installer w
 
 ## Signed updates (vendor key)
 
-Installed copies accept updates only as packages signed with the vendor private key, kept offline by the vendor and never shipped or stored on the client server. The installed system carries only the vendor public key (`pmis/tools/install/trusted-update-key.pub`, replaced with the real key at release packaging) and verifies, before anything is applied: Ed25519 signature over the manifest, artifact SHA-256, signing-key fingerprint, from-version compatibility, and to-version strictly newer than the installed version (downgrades refused; rollback stays the separate `rollback.sh` path). Unsigned, tampered, wrong-key or downgrade packages are refused. `update.sh` refuses a plain pull while signed updates are required (default) unless a verified package is supplied (`SHAM_UPDATE_PACKAGE=<dir>`); `SHAM_REQUIRE_SIGNED_UPDATES=0` is an explicit, warned opt-out. Policy and trusted fingerprint are in Settings > Data > Sales readiness (signed-update trust), require-signed on and allow-downgrade off by default; in-system settings and configuration are never blocked by this gate. Key rotation: a package signed by the old key ships the new public key, which then verifies the next update; a compromised key is revoked by shipping a revocation in a package signed by the replacement key and recording the new trusted fingerprint.
+Installed copies accept updates only as packages signed with the vendor private key, kept offline by the vendor and never shipped or stored on the client server. The installed system carries only the vendor public key (`pmis/tools/install/trusted-update-key.pub`, replaced with the real key at release packaging) and verifies, before anything is applied: Ed25519 signature over the manifest, artifact SHA-256, signing-key fingerprint, from-version compatibility, and to-version strictly newer than the installed version (downgrades refused; rollback stays the separate `rollback.sh` path). Unsigned, tampered, wrong-key or downgrade packages are refused. `update.sh` always requires a verified signed package (`SHAM_UPDATE_PACKAGE=<dir>`): there is no plain-pull path and no environment variable that disables verification or substitutes the trusted key — the trust root is the shipped `trusted-update-key.pub` only, and while that file still carries the release placeholder every package is refused (fail-closed) until release packaging installs the real vendor key. Policy and trusted fingerprint are in Settings > Data > Sales readiness (signed-update trust), require-signed on and allow-downgrade off by default; in-system settings and configuration are never blocked by this gate. Key rotation: a package signed by the old key ships the new public key, which then verifies the next update; a compromised key is revoked by shipping a revocation in a package signed by the replacement key and recording the new trusted fingerprint.

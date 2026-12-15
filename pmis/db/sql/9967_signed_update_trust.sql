@@ -24,7 +24,7 @@ DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
                    AND tablename = 'offline_packages' AND policyname = 'rls_select') THEN
-    CREATE POLICY rls_select ON public.offline_packages FOR SELECT USING (true);
+    CREATE POLICY rls_select ON public.offline_packages FOR SELECT TO pmis_definer, pmis_reset_owner USING (true);
   END IF;
 END $$;
 
@@ -45,6 +45,9 @@ CREATE OR REPLACE FUNCTION public.sales_update_trust_settings_state() RETURNS js
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   RETURN jsonb_build_object('settings', public.sales_update_trust_settings(),
     'version', public.settings_etag('sales.update_trust'),
     'updated_at', (SELECT s.updated_at FROM public.settings s WHERE s.key = 'sales.update_trust'));
@@ -117,6 +120,10 @@ CREATE OR REPLACE FUNCTION public.sales_update_trust_notify_reject(p_ref text, p
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE st jsonb := public.sales_update_trust_settings(); rcpts uuid[];
 BEGIN
+  -- Actor-checked door: the API re-emits after a refusal in the admin's transaction, and the
+  -- guard calls it inside the admin's write; nobody else may emit a rejection notice.
+  IF public.app_actor() IS NULL
+     OR NOT public.app_actor_is_admin('admin.settings', 'edit') THEN RETURN 0; END IF;
   IF NOT coalesce((st ->> 'notify_on_reject')::boolean, true) THEN RETURN 0; END IF;
   SELECT array_agg(u) INTO rcpts FROM public.notify_admin_ids() u;
   IF rcpts IS NULL THEN RETURN 0; END IF;
@@ -239,8 +246,8 @@ BEGIN
   RETURNING * INTO r;
   IF p_kind = 'upgrade' AND p_status = 'ok' THEN
     UPDATE public.installation SET installed_version = btrim(p_to_version), updated_at = clock_timestamp() WHERE id = 1;
-  ELSIF p_kind = 'rollback' AND p_status = 'ok' THEN
-    UPDATE public.installation SET installed_version = btrim(p_from_version), updated_at = clock_timestamp() WHERE id = 1;
+  ELSIF p_kind = 'rollback' AND p_status IN ('ok', 'rolled_back') THEN
+    UPDATE public.installation SET installed_version = btrim(p_to_version), updated_at = clock_timestamp() WHERE id = 1;
   END IF;
   PERFORM public.log_audit_write('installer_run_record', 'installation', r.id::text, NULL,
     jsonb_build_object('kind', r.kind, 'from_version', r.from_version, 'to_version', r.to_version,
@@ -269,25 +276,18 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('signed_update_trust_applied', 'workflow', NULL, jsonb_build_object('migration', 9967, 'note', 'Signed-update trust: require_signed_updates on and allow_downgrade off by default; verified/applied offline packages need trusted signature fingerprints and a forward version.'),
         'Signed-update trust (migration 9967): require_signed_updates on and allow_downgrade off by default; verified/applied offline packages need trusted signature fingerprints and a forward version.');
 
--- Register the kind in the notification catalogue (governed types), wrapping the catalogue that exists.
+-- Register the kind in the notification catalogue by patching notif_catalogue() in place
+-- (the 9885 pattern, ord 180 after the 9966 sales kinds at 176-179): the VALUES shape and
+-- its ) AS t(ord, ...) anchor stay intact for later catalogue patchers.
 DO $$
+DECLARE def text; anchor text := E'\n  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)';
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_base_9967' AND pronamespace = 'public'::regnamespace) THEN
-    ALTER FUNCTION public.notif_catalogue() RENAME TO notif_catalogue_base_9967;
+  def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
+  IF position('''sales_update_rejected''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_catalogue(): the end of the type list was not found'; END IF;
+    EXECUTE replace(def, anchor, E',\n    (180, ''sales_update_rejected'', ''system'', ''Signed update rejected'', ''رُفض تحديث موقّع'', ''sales_update_rejected'', ARRAY[''system_admins''], true, false, false, false)' || anchor);
   END IF;
 END $$;
-CREATE OR REPLACE FUNCTION public.notif_catalogue() RETURNS jsonb
-LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT public.notif_catalogue_base_9967() || jsonb_build_array(
-    jsonb_build_object('ord', 77, 'code', 'sales_update_rejected', 'category', 'system', 'label_en', 'Signed update rejected',
-      'label_ar', 'رُفض تحديث موقّع', 'kind', 'sales_update_rejected', 'default_recipients', '["system_admins"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
-      'default_channels', jsonb_build_object('in_app', true, 'email', false, 'sms', false, 'whatsapp', false, 'telegram', false, 'web_push', false, 'webhook', false, 'chat', false)))
-$$;
-DO $$
-BEGIN
-  EXECUTE 'ALTER FUNCTION public.notif_catalogue() OWNER TO pmis_definer';
-  EXECUTE 'REVOKE ALL ON FUNCTION public.notif_catalogue() FROM PUBLIC';
-  EXECUTE 'GRANT EXECUTE ON FUNCTION public.notif_catalogue() TO pmis_definer';
-END $$;
 
+-- The bundle lands at 0.15.9967: move the installation row with this migration.
+UPDATE public.installation SET installed_version = '0.15.9967', updated_at = clock_timestamp() WHERE id = 1;

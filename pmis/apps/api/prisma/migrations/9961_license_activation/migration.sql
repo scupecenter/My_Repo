@@ -45,7 +45,11 @@ CREATE TABLE public.installation_licenses (
 
 ALTER TABLE public.installation_licenses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.installation_licenses FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.installation_licenses FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.installation_licenses FOR SELECT TO pmis_definer, pmis_reset_owner USING (true);
+-- Exactly one active license, guaranteed by the database (not only by the supersede-then-insert
+-- order in the writers): a second active row can never commit.
+CREATE UNIQUE INDEX installation_licenses_one_active_idx
+  ON public.installation_licenses ((true)) WHERE status = 'active';
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.installation_licenses FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 
 -- The activation state: activated, the computed status (an active row past expires_at is expired),
@@ -86,6 +90,7 @@ BEGIN
     PERFORM public.wf_err('validation', jsonb_build_object('detail', 'A reason is needed.'));
   END IF;
   PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM pg_advisory_xact_lock(hashtext('sales_license_activation'));
   UPDATE public.installation_licenses SET status = 'superseded' WHERE status = 'active';
   INSERT INTO public.installation_licenses (key_fingerprint, issued_to, expires_at, activated_by)
   VALUES (p_key_fingerprint, btrim(p_issued_to), p_expires_at, public.app_actor())

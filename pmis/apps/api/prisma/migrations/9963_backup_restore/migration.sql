@@ -63,11 +63,11 @@ CREATE TABLE public.installation_restores (
 
 ALTER TABLE public.installation_backups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.installation_backups FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.installation_backups FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.installation_backups FOR SELECT TO pmis_definer, pmis_reset_owner USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.installation_backups FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 ALTER TABLE public.installation_restores ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.installation_restores FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON public.installation_restores FOR SELECT USING (true);
+CREATE POLICY rls_select ON public.installation_restores FOR SELECT TO pmis_definer, pmis_reset_owner USING (true);
 CREATE TRIGGER a_wf_backstop BEFORE INSERT OR UPDATE OR DELETE ON public.installation_restores FOR EACH ROW EXECUTE FUNCTION public.wf_backstop();
 
 -- The backup state: the last successful base backup (the same backup_ok predicate the backup page and
@@ -205,6 +205,32 @@ BEGIN
   EXECUTE def;
 END $$;
 
+-- Journal rows for the page (definer doors; the tables are closed to the app roles).
+CREATE OR REPLACE FUNCTION public.installation_backups_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN coalesce((SELECT jsonb_agg(row_to_json(b) ORDER BY b.recorded_at DESC, b.id DESC)
+    FROM (SELECT id, kind, location, size_bytes, checksum, status, started_at, finished_at,
+            recorded_at, recorded_by
+          FROM public.installation_backups ORDER BY recorded_at DESC, id DESC LIMIT 100) b), '[]'::jsonb);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.installation_restores_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN coalesce((SELECT jsonb_agg(row_to_json(r) ORDER BY r.requested_at DESC, r.id DESC)
+    FROM (SELECT id, backup_id, kind, status, requested_at, finished_at, note, requested_by
+          FROM public.installation_restores ORDER BY requested_at DESC, id DESC LIMIT 100) r), '[]'::jsonb);
+END $$;
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.installation_backups, public.installation_restores TO pmis_definer;
 GRANT SELECT, DELETE ON public.installation_backups, public.installation_restores TO pmis_reset_owner;
 GRANT SELECT ON public.settings TO pmis_definer;
@@ -213,7 +239,7 @@ GRANT SELECT ON public.system_log TO pmis_definer;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['backups_status()', 'backup_record_run(text,text,bigint,text,text,text)', 'backup_record_drill(uuid,text,text,text)', 'backup_request_restore(uuid,text)'] LOOP
+  FOREACH f IN ARRAY ARRAY['backups_status()', 'backup_record_run(text,text,bigint,text,text,text)', 'backup_record_drill(uuid,text,text,text)', 'backup_request_restore(uuid,text)', 'installation_backups_json()', 'installation_restores_json()'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);

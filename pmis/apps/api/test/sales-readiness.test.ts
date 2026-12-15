@@ -536,8 +536,10 @@ describe("sales readiness audit fixes (live database)", () => {
     const jobs = readFileSync(join(root, "apps", "api", "src", "jobs", "jobs.service.ts"), "utf8");
     expect(jobs).toContain("sales_readiness_tick()");
     expect(jobs).toContain("jobEnabled('sales_readiness')");
-    // open overdue support cases read as breached
-    expect(svc).toContain("resolution_due_at < now()");
+    // open overdue support cases read as breached (computed in the definer door;
+    // the service never reads the table directly)
+    expect(mig("9965_support_sla")).toContain("resolution_due_at < now()");
+    expect(svc).not.toContain("FROM support_cases");
     // audit export rows carry before/after for external checksum verification
     expect(mig("9964_audit_export")).toContain("'before', a.before, 'after', a.after");
     expect(schema).toContain("before: z.unknown().nullable()");
@@ -592,6 +594,51 @@ describe("sales readiness audit fixes (live database)", () => {
     }).success).toBe(false);
   });
 
+  it("audit blockers stay fixed: catalogue ords, seal by id, seat/signed guards, closed tables", () => {
+    const sql66 = mig("9966_license_entitlements_support");
+    const sql67 = mig("9967_signed_update_trust");
+    const sql68 = mig("9968_signed_license_protection");
+    // Catalogue kinds patch in place at ord 176-183; no wrapper, no ord collision
+    // with wbs_assignment (74) / pmo_allocation_decided (75) / pmo_rollout_plan (175).
+    for (const sql of [sql66, sql67, sql68]) {
+      expect(sql).not.toContain("notif_catalogue_base_");
+      expect(sql).toContain("AS t(ord, code, category");
+    }
+    expect(sql66).toContain("(176, ''sales_license_expiry''");
+    expect(sql66).toContain("(179, ''sales_offline_package_recorded''");
+    expect(sql67).toContain("(180, ''sales_update_rejected''");
+    expect(sql68).toContain("(183, ''sales_protection_gate_refused''");
+    // Rollback installs the version rolled back TO; every migration moves the row.
+    expect(mig("9960_installer_upgrade_rollback")).toContain("installed_version = btrim(p_to_version)");
+    expect(sql67).toContain("installed_version = btrim(p_to_version)");
+    expect(sql66).toContain("installed_version = '0.15.9966'");
+    expect(sql67).toContain("installed_version = '0.15.9967'");
+    expect(sql68).toContain("installed_version = '0.15.9968'");
+    // One active license guaranteed; seal/export select and hash the same id range.
+    expect(mig("9961_license_activation")).toContain("installation_licenses_one_active_idx");
+    expect(mig("9964_audit_export")).toContain("max(last_id) + 1");
+    expect(mig("9964_audit_export")).toContain("h = e.sha256 AND n = e.row_count");
+    expect(sql68).toContain("max(last_id) + 1");
+    // Seat gate judges reactivation under a lock; signed guard demands payload equality.
+    expect(sql68).toContain("BEFORE INSERT OR UPDATE OF status, deleted_at ON public.users");
+    expect(sql68).toContain("sales_protection_seats");
+    expect(sql68).toContain("NEW.seat_limit IS NOT DISTINCT FROM");
+    // Tick is a job/admin door; tables are closed to direct app reads.
+    expect(sql68).toContain("sales_readiness_tick: job context or admin.settings edit required");
+    const grants = readFileSync(join(root, "db", "sql", "app_grants.sql"), "utf8");
+    expect(grants).toContain("REVOKE ALL ON installation, installer_runs, installation_licenses");
+    for (const m of ["9960_installer_upgrade_rollback", "9961_license_activation",
+      "9964_audit_export", "9965_support_sla", "9966_license_entitlements_support",
+      "9968_signed_license_protection"]) {
+      expect(mig(m)).not.toContain("FOR SELECT USING (true)");
+    }
+    // Module gate refuses new use only: reads pass before any gate check.
+    const guard = src("license-module.guard.ts");
+    expect(guard).toContain("GET");
+    expect(guard).toContain("HEAD");
+    expect(guard).toContain("OPTIONS");
+  });
+
   it("the three sales settings saves require a fresh step-up, as the registry declares", () => {
     const sql = mig("9968_signed_license_protection");
     expect(sql.match(/"step_up":true/g)).toHaveLength(3);
@@ -600,8 +647,13 @@ describe("sales readiness audit fixes (live database)", () => {
       const body = svc.slice(svc.indexOf(`async ${fn}(`));
       expect(body.slice(0, body.indexOf("return this.call"))).toContain("await this.stepUp.require(auth);");
     }
-    // Revoke and restore keep theirs: five step-up doors in the service.
-    expect(svc.match(/await this\.stepUp\.require\(auth\);/g)).toHaveLength(5);
+    // Revoke, restore, signed-license import and the entitlements save keep theirs:
+    // seven step-up doors in the service.
+    expect(svc.match(/await this\.stepUp\.require\(auth\);/g)).toHaveLength(7);
+    for (const fn of ["importSignedLicense", "saveEntitlements"]) {
+      const body = svc.slice(svc.indexOf(`async ${fn}(`));
+      expect(body.slice(0, body.indexOf("return this.call"))).toContain("await this.stepUp.require(auth);");
+    }
     expect(openapi).toContain("Save entitlement settings (audited, step-up)");
     expect(openapi).toContain("Save signed-update trust settings (audited, step-up)");
     expect(openapi).toContain("Save signed-license protection settings (audited, step-up)");

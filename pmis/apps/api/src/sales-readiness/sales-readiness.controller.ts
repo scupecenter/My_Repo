@@ -5,10 +5,11 @@ import { SalesReadinessService } from "./sales-readiness.service";
 
 /**
  * PMO bundle J-5 (migrations 9960-9965): the sales-readiness surface (installer, license, setup
- * wizard, backup/restore, audit export, support/SLA). Reads need admin.settings view (enforced in the
- * service); writes go through the guarded database writers (admin.settings edit for all regions,
- * reason, audited). License revoke and restore request additionally require a fresh step-up
- * (401 step_up_required otherwise). The license key is hashed in the service; the key itself never
+ * wizard, backup/restore, audit export, support/SLA). Reads need admin.settings view and every
+ * write admin.settings edit (both enforced in the service, before the guarded database writers:
+ * admin.settings edit for all regions, reason, audited). License revoke, restore request,
+ * signed-license import, entitlement record saves and the three sales settings saves additionally
+ * require a fresh step-up (401 step_up_required otherwise). The license key is hashed in the service; the key itself never
  * reaches the database. Nothing here gates on the PMO type, and nothing here activates SMTP or
  * VAPID: the expiry/seal/retention tick is wired into the central hourly job step
  * (sales_readiness_tick, 9968) behind its registry switch, seeded OFF until an admin
@@ -154,7 +155,7 @@ export class SalesReadinessController {
 
   @Post("entitlements/:kind")
   @HttpCode(200)
-  saveEntitlements(@Param("kind") kind: string, @Body() body: unknown) { return this.svc.saveEntitlements(kind, body); }
+  saveEntitlements(@Auth() auth: AuthContext, @Param("kind") kind: string, @Body() body: unknown) { return this.svc.saveEntitlements(auth, kind, body); }
 
   @Get("entitlements/module/:module")
   moduleAllowed(@Param("module") module: string) { return this.svc.moduleAllowed(module); }
@@ -178,6 +179,6 @@ export class SalesReadinessController {
 
   @Post("license/import-signed")
   @HttpCode(200)
-  importSignedLicense(@Body() body: unknown) { return this.svc.importSignedLicense(body); }
+  importSignedLicense(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.importSignedLicense(auth, body); }
 
 }

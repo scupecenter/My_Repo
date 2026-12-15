@@ -20,7 +20,10 @@ export const LicenseModule = (module: string) => SetMetadata(LICENSE_MODULE_KEY,
  * undecorated side path; an explicit @LicenseModule decorator wins over the
  * map. Core, settings, admin and sales-readiness routes are not in the map
  * and pass untouched, so existing data, the settings screens and the license
- * import door keep working. The judgement is the same
+ * import door keep working. Reads are never refused either: GET, HEAD and
+ * OPTIONS pass untouched whatever the license says, because the gate refuses
+ * only new use (writes) of a licensed module — existing data stays readable
+ * after expiry past grace or for an unlisted module. The judgement is the same
  * judgement the seat trigger and license_module_allowed use. It refuses only
  * when a vendor-signed license is installed, protection enforcement is on
  * (sales.protection) and the module is not in the signed list (or the license
@@ -45,6 +48,10 @@ export class LicenseModuleGuard implements CanActivate {
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest<Request & { auth?: AuthContext }>();
+    // New use only: a read (GET/HEAD/OPTIONS) is never refused by the module
+    // gate, even for an unlisted module or after expiry past grace.
+    const method = (req.method ?? '').toUpperCase();
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return true;
     const module =
       this.reflector.getAllAndOverride<string>(LICENSE_MODULE_KEY, [ctx.getHandler(), ctx.getClass()]) ??
       licenseModuleForPath(req.path ?? req.url ?? '');

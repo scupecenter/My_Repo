@@ -36027,7 +36027,7 @@ paths:
           description: Done.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/SalesEntitlementsSettingsState'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -36041,13 +36041,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/SalesEntitlementsSettingsInput'}
       responses:
         '200':
           description: Done.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/SalesEntitlementsSettingsState'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -36063,7 +36063,7 @@ paths:
           description: Done.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/SalesEntitlementsState'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -36072,7 +36072,7 @@ paths:
     post:
       tags: [settings]
       operationId: salesEntitlementsSave
-      summary: Save entitlements, a support contract, a diagnostics or offline package (audited)
+      summary: Save entitlements, a support contract, a diagnostics or offline package (audited, step-up)
       x-db-path: sales_entitlements_save
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, enum: [license_entitlements, support_contract, diagnostics_package, offline_package, support_case_vendor]}}
@@ -36080,13 +36080,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/SalesEntitlementsSaveInput'}
       responses:
         '200':
           description: Done.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/SalesEntitlementsSaveResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -36104,7 +36104,7 @@ paths:
           description: Done.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/SalesModuleAllowed'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -36120,7 +36120,7 @@ paths:
           description: Done.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/SalesUpdateTrustSettingsState'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -36134,13 +36134,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/SalesUpdateTrustSettingsInput'}
       responses:
         '200':
           description: Done.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/SalesUpdateTrustSettingsState'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -36156,7 +36156,7 @@ paths:
           description: Done.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/SalesProtectionStatus'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -36172,7 +36172,7 @@ paths:
           description: Done.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/SalesProtectionSettingsState'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -36186,13 +36186,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/SalesProtectionSettingsInput'}
       responses:
         '200':
           description: Done.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/SalesProtectionSettingsState'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -36201,19 +36201,19 @@ paths:
     post:
       tags: [settings]
       operationId: salesLicenseImportSigned
-      summary: Import a vendor-signed license (Ed25519 verified offline, audited)
+      summary: Import a vendor-signed license (Ed25519 verified offline, audited, step-up)
       x-db-path: license_import_signed
       requestBody:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: true}
+            schema: {$ref: '#/components/schemas/SalesImportSignedLicenseInput'}
       responses:
         '200':
           description: Done.
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema: {$ref: '#/components/schemas/SalesImportSignedLicenseResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -83095,7 +83095,7 @@ components:
         completed_at: { type: [string, 'null'] }
         required_done: { type: boolean }
         required_steps: { type: array, items: { type: string } }
-        consumed_settings: { type: object, additionalProperties: true }
+        consumed_settings: { type: object, additionalProperties: {} }
         project_limit: { type: 'null' }
     SalesReadinessSetupStep:
       type: object
@@ -83193,6 +83193,7 @@ components:
     SalesReadinessAuditExports:
       description: '0.15.9964. The sealed audit exports and seals of one installation.'
       type: object
+      additionalProperties: false
       required: [exports, seals]
       properties:
         exports: {type: array, items: {$ref: '#/components/schemas/SalesReadinessAuditExport'}}
@@ -83237,8 +83238,8 @@ components:
               entity_type: { type: string }
               entity_id: { type: [string, 'null'] }
               reason: { type: [string, 'null'] }
-              before: { type: [object, 'null'], additionalProperties: true }
-              after: { type: [object, 'null'], additionalProperties: true }
+              before: {}
+              after: {}
     SalesReadinessAuditExportVerify:
       type: object
       additionalProperties: false
@@ -83282,6 +83283,7 @@ components:
         policies: { type: array, items: { $ref: '#/components/schemas/SalesReadinessSlaPolicy' } }
     SalesReadinessSlaHours:
       type: object
+      additionalProperties: false
       required: [critical, high, medium, low]
       properties:
         critical: {type: integer, minimum: 1, maximum: 720}
@@ -83349,6 +83351,377 @@ components:
         status: { type: string, enum: [open, in_progress, waiting, resolved, closed] }
         note: { type: string, maxLength: 1000 }
         reason: { type: string, minLength: 3, maxLength: 500 }
+    SalesEntitlementsSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, enforce_seats, enforce_modules, grace_days, offline_activation, diagnostics_include, vendor_name, vendor_support_email, vendor_support_phone, support_contract_ref, support_contract_expires_at, package_signing_key_fingerprint, notify_license_expiry, notify_support_contract_expiry, notify_package]
+      properties:
+        enabled: { type: boolean }
+        enforce_seats: { type: boolean }
+        enforce_modules: { type: boolean }
+        grace_days: { type: integer }
+        offline_activation: { type: boolean }
+        diagnostics_include: { type: array, items: { type: string } }
+        vendor_name: { type: string }
+        vendor_support_email: { type: string }
+        vendor_support_phone: { type: string }
+        support_contract_ref: { type: string }
+        support_contract_expires_at: { type: [string, 'null'] }
+        package_signing_key_fingerprint: { type: string }
+        notify_license_expiry: { type: boolean }
+        notify_support_contract_expiry: { type: boolean }
+        notify_package: { type: boolean }
+    SalesEntitlementsSettingsPatch:
+      description: '0.15.9966. Only enabled is required; omitted keys fall back to the defaults in admin_set_sales_entitlements_settings.'
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        enforce_seats: { type: boolean }
+        enforce_modules: { type: boolean }
+        grace_days: { type: integer }
+        offline_activation: { type: boolean }
+        diagnostics_include: { type: array, items: { type: string } }
+        vendor_name: { type: string }
+        vendor_support_email: { type: string }
+        vendor_support_phone: { type: string }
+        support_contract_ref: { type: string }
+        support_contract_expires_at: { type: [string, 'null'] }
+        package_signing_key_fingerprint: { type: string }
+        notify_license_expiry: { type: boolean }
+        notify_support_contract_expiry: { type: boolean }
+        notify_package: { type: boolean }
+    SalesEntitlementsSettingsState:
+      type: object
+      additionalProperties: false
+      required: [settings, version, updated_at]
+      properties:
+        settings: { $ref: '#/components/schemas/SalesEntitlementsSettings' }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'] }
+    SalesEntitlementsSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [settings, reason]
+      properties:
+        settings: { $ref: '#/components/schemas/SalesEntitlementsSettingsPatch' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        version: { type: integer }
+    SalesVendorSupportContract:
+      type: object
+      additionalProperties: false
+      required: [id, contract_ref, vendor_name, plan, support_email, support_phone, support_hours, starts_at, expires_at, included_modules, status, version]
+      properties:
+        id: { type: string }
+        contract_ref: { type: string }
+        vendor_name: { type: string }
+        plan: { type: string, enum: [standard, premium] }
+        support_email: { type: [string, 'null'] }
+        support_phone: { type: [string, 'null'] }
+        support_hours: { type: [string, 'null'] }
+        starts_at: { type: [string, 'null'] }
+        expires_at: { type: [string, 'null'] }
+        included_modules: { type: array, items: { type: string } }
+        status: { type: string, enum: [active, expired, terminated] }
+        version: { type: integer }
+    SalesDiagnosticsPackage:
+      type: object
+      additionalProperties: false
+      required: [id, package_ref, manifest_fingerprint, includes, support_case_id, created_by, created_at]
+      properties:
+        id: { type: string }
+        package_ref: { type: string }
+        manifest_fingerprint: { type: string }
+        includes: { type: array, items: { type: string } }
+        support_case_id: { type: [string, 'null'] }
+        created_by: { type: string }
+        created_at: { type: string }
+    SalesOfflinePackage:
+      type: object
+      additionalProperties: false
+      required: [id, package_ref, kind, from_version, to_version, manifest_fingerprint, signature_fingerprint, signing_key_fingerprint, compatibility, status, verified_at, applied_at, created_at, version]
+      properties:
+        id: { type: string }
+        package_ref: { type: string }
+        kind: { type: string, enum: [install, upgrade, patch] }
+        from_version: { type: [string, 'null'] }
+        to_version: { type: string }
+        manifest_fingerprint: { type: string }
+        signature_fingerprint: { type: [string, 'null'] }
+        signing_key_fingerprint: { type: [string, 'null'] }
+        compatibility: { type: object, additionalProperties: {} }
+        status: { type: string, enum: [recorded, verified, applied, rejected, rolled_back] }
+        verified_at: { type: [string, 'null'] }
+        applied_at: { type: [string, 'null'] }
+        created_at: { type: string }
+        version: { type: integer }
+    SalesEntitlementsState:
+      type: object
+      additionalProperties: false
+      required: [settings, license, edition, seat_limit, seats_used, seats_remaining, seat_limit_exceeded, enforce_seats, modules, enforce_modules, activation_mode, offline_activation_enabled, offline_request_fingerprint_prefix, offline_response_fingerprint_prefix, expires_at, grace_days, in_grace, support_contracts, diagnostics_packages, offline_packages]
+      properties:
+        settings: { $ref: '#/components/schemas/SalesEntitlementsSettings' }
+        license: { $ref: '#/components/schemas/SalesReadinessLicense' }
+        edition: { type: [string, 'null'], enum: [standard, professional, enterprise, null] }
+        seat_limit: { type: [integer, 'null'] }
+        seats_used: { type: integer }
+        seats_remaining: { type: [integer, 'null'] }
+        seat_limit_exceeded: { type: boolean }
+        enforce_seats: { type: boolean }
+        modules: { type: array, items: { type: string } }
+        enforce_modules: { type: boolean }
+        activation_mode: { type: string, enum: [online, offline] }
+        offline_activation_enabled: { type: boolean }
+        offline_request_fingerprint_prefix: { type: [string, 'null'] }
+        offline_response_fingerprint_prefix: { type: [string, 'null'] }
+        expires_at: { type: [string, 'null'] }
+        grace_days: { type: integer }
+        in_grace: { type: boolean }
+        support_contracts: { type: array, items: { $ref: '#/components/schemas/SalesVendorSupportContract' } }
+        diagnostics_packages: { type: array, items: { $ref: '#/components/schemas/SalesDiagnosticsPackage' } }
+        offline_packages: { type: array, items: { $ref: '#/components/schemas/SalesOfflinePackage' } }
+    SalesEntitlementsLicenseRecordInput:
+      type: object
+      additionalProperties: false
+      properties:
+        seat_limit: { type: [integer, 'null'], minimum: 0 }
+        modules: { type: array, items: { type: string } }
+        edition: { type: [string, 'null'], enum: [standard, professional, enterprise, null] }
+        activation_mode: { type: string, enum: [online, offline] }
+        offline_request_fingerprint: { type: [string, 'null'] }
+        offline_response_fingerprint: { type: [string, 'null'] }
+        grace_days: { type: integer, minimum: 0, maximum: 365 }
+        expires_at: { type: [string, 'null'] }
+    SalesEntitlementsSupportContractRecordInput:
+      type: object
+      additionalProperties: false
+      required: [contract_ref, vendor_name]
+      properties:
+        contract_ref: { type: string, minLength: 1, maxLength: 80 }
+        vendor_name: { type: string, minLength: 1, maxLength: 120 }
+        plan: { type: string, enum: [standard, premium] }
+        support_email: { type: [string, 'null'] }
+        support_phone: { type: [string, 'null'] }
+        support_hours: { type: [string, 'null'] }
+        starts_at: { type: [string, 'null'] }
+        expires_at: { type: [string, 'null'] }
+        included_modules: { type: array, items: { type: string } }
+        status: { type: string, enum: [active, expired, terminated] }
+    SalesEntitlementsDiagnosticsRecordInput:
+      type: object
+      additionalProperties: false
+      required: [package_ref, manifest_fingerprint]
+      properties:
+        package_ref: { type: string, minLength: 1, maxLength: 80 }
+        manifest: { type: object, additionalProperties: {} }
+        manifest_fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' }
+        includes: { type: array, items: { type: string } }
+        support_case_id: { type: [string, 'null'] }
+    SalesEntitlementsOfflinePackageRecordInput:
+      type: object
+      additionalProperties: false
+      required: [package_ref, kind, to_version, manifest_fingerprint]
+      properties:
+        package_ref: { type: string, minLength: 1, maxLength: 80 }
+        kind: { type: string, enum: [install, upgrade, patch] }
+        from_version: { type: [string, 'null'] }
+        to_version: { type: string }
+        manifest: { type: object, additionalProperties: {} }
+        manifest_fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' }
+        signature_fingerprint: { type: [string, 'null'] }
+        signing_key_fingerprint: { type: [string, 'null'] }
+        compatibility: { type: object, additionalProperties: {} }
+        status: { type: string, enum: [recorded, verified, applied, rejected, rolled_back] }
+    SalesEntitlementsSupportCaseVendorRecordInput:
+      type: object
+      additionalProperties: false
+      required: [support_case_id]
+      properties:
+        support_case_id: { type: string }
+        vendor_ticket_ref: { type: [string, 'null'] }
+        escalate: { type: boolean }
+    SalesEntitlementsSaveInput:
+      description: '0.15.9966. The record shape follows the {kind} path value.'
+      type: object
+      additionalProperties: false
+      required: [record, reason]
+      properties:
+        record:
+          oneOf:
+          - { $ref: '#/components/schemas/SalesEntitlementsLicenseRecordInput' }
+          - { $ref: '#/components/schemas/SalesEntitlementsSupportContractRecordInput' }
+          - { $ref: '#/components/schemas/SalesEntitlementsDiagnosticsRecordInput' }
+          - { $ref: '#/components/schemas/SalesEntitlementsOfflinePackageRecordInput' }
+          - { $ref: '#/components/schemas/SalesEntitlementsSupportCaseVendorRecordInput' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    SalesEntitlementsSaveResult:
+      type: object
+      additionalProperties: false
+      required: [id, version]
+      properties:
+        id: { type: string }
+        version: { type: integer }
+    SalesModuleAllowed:
+      type: object
+      additionalProperties: false
+      required: [module, licensed, enforce_modules, allowed, reason, license_status, signed]
+      properties:
+        module: { type: string }
+        licensed: { type: boolean }
+        enforce_modules: { type: boolean }
+        allowed: { type: boolean }
+        reason: { type: [string, 'null'] }
+        license_status: { type: string }
+        signed: { type: boolean }
+    SalesUpdateTrustSettings:
+      type: object
+      additionalProperties: false
+      required: [require_signed_updates, trusted_key_fingerprint, allow_downgrade, notify_on_reject, key_rotation_note]
+      properties:
+        require_signed_updates: { type: boolean }
+        trusted_key_fingerprint: { type: string, pattern: '^([0-9a-f]{64})?$' }
+        allow_downgrade: { type: boolean }
+        notify_on_reject: { type: boolean }
+        key_rotation_note: { type: string, maxLength: 500 }
+    SalesUpdateTrustSettingsState:
+      type: object
+      additionalProperties: false
+      required: [settings, version, updated_at]
+      properties:
+        settings: { $ref: '#/components/schemas/SalesUpdateTrustSettings' }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'] }
+    SalesUpdateTrustSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [settings, reason]
+      properties:
+        settings: { $ref: '#/components/schemas/SalesUpdateTrustSettings' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        version: { type: integer }
+    SalesProtectionSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, require_signed_license, enforce_seats, enforce_modules, enforce_expiry, warn_days, notify_on_reject, notify_on_gate, notify_on_import, notify_license_expiry, integrity_status, integrity_detail, integrity_checked_at]
+      properties:
+        enabled: { type: boolean }
+        require_signed_license: { type: boolean }
+        enforce_seats: { type: boolean }
+        enforce_modules: { type: boolean }
+        enforce_expiry: { type: boolean }
+        warn_days: { type: integer, minimum: 0, maximum: 365 }
+        notify_on_reject: { type: boolean }
+        notify_on_gate: { type: boolean }
+        notify_on_import: { type: boolean }
+        notify_license_expiry: { type: boolean }
+        integrity_status: { type: string, enum: [unknown, ok, mismatch, not_configured] }
+        integrity_detail: { type: string, maxLength: 1000 }
+        integrity_checked_at: { type: [string, 'null'] }
+    SalesProtectionSettingsState:
+      type: object
+      additionalProperties: false
+      required: [settings, version, updated_at]
+      properties:
+        settings: { $ref: '#/components/schemas/SalesProtectionSettings' }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'] }
+    SalesProtectionSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [settings, reason]
+      properties:
+        settings: { $ref: '#/components/schemas/SalesProtectionSettings' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        version: { type: integer }
+    SalesSignedLicenseState:
+      type: object
+      additionalProperties: false
+      required: [status, signed, license_id, issued_to, edition, seat_limit, seats_used, seats_remaining, modules, expires_at, grace_days, grace_ends_at, verified_at, signing_key_fingerprint, signature_fingerprint_prefix, warnings]
+      properties:
+        status: { type: string, enum: [not_activated, active, expired, revoked, superseded, unsigned, in_grace] }
+        signed: { type: boolean }
+        license_id: { type: [string, 'null'] }
+        issued_to: { type: [string, 'null'] }
+        edition: { type: [string, 'null'], enum: [standard, professional, enterprise, null] }
+        seat_limit: { type: [integer, 'null'] }
+        seats_used: { type: integer }
+        seats_remaining: { type: [integer, 'null'] }
+        modules: { type: array, items: { type: string } }
+        expires_at: { type: [string, 'null'] }
+        grace_days: { type: integer }
+        grace_ends_at: { type: [string, 'null'] }
+        verified_at: { type: [string, 'null'] }
+        signing_key_fingerprint: { type: [string, 'null'] }
+        signature_fingerprint_prefix: { type: [string, 'null'] }
+        warnings: { type: array, items: { type: string, enum: [unsigned_license, in_grace, expiry_approaching, seats_near_limit] } }
+    SalesProtectionEvent:
+      type: object
+      additionalProperties: false
+      required: [id, kind, detail, fingerprint_prefix, actor_id, created_at]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [license_imported, license_rejected, gate_refused, update_rejected, integrity_mismatch, integrity_checked, settings_changed] }
+        detail: { type: string }
+        fingerprint_prefix: { type: [string, 'null'] }
+        actor_id: { type: [string, 'null'] }
+        created_at: { type: string }
+    SalesProtectionStatus:
+      type: object
+      additionalProperties: false
+      required: [settings, installed_version, installed_at, update_trust, vendor_key_installed, vendor_key_fingerprint, license, integrity, events]
+      properties:
+        settings: { $ref: '#/components/schemas/SalesProtectionSettings' }
+        installed_version: { type: [string, 'null'] }
+        installed_at: { type: [string, 'null'] }
+        update_trust: { $ref: '#/components/schemas/SalesUpdateTrustSettings' }
+        vendor_key_installed: { type: boolean }
+        vendor_key_fingerprint: { type: [string, 'null'] }
+        license: { $ref: '#/components/schemas/SalesSignedLicenseState' }
+        integrity:
+          type: object
+          additionalProperties: false
+          required: [status, detail, checked_at, source]
+          properties:
+            status: { type: string, enum: [unknown, ok, mismatch, not_configured] }
+            detail: { type: string }
+            checked_at: { type: [string, 'null'] }
+            source: { type: string, enum: [settings, manifest] }
+        events: { type: array, items: { $ref: '#/components/schemas/SalesProtectionEvent' } }
+    SalesSignedLicensePayload:
+      description: '0.15.9968. Extra signed keys are preserved: the signature covers the whole payload.'
+      type: object
+      additionalProperties: {}
+      required: [license_id, issued_to]
+      properties:
+        license_id: { type: string, minLength: 1, maxLength: 120 }
+        issued_to: { type: string, minLength: 1, maxLength: 200 }
+        edition: { type: [string, 'null'], enum: [standard, professional, enterprise, null] }
+        seat_limit: { type: [integer, 'null'], minimum: 0 }
+        modules: { type: array, items: { type: string, maxLength: 80 } }
+        issued_at: { type: [string, 'null'] }
+        expires_at: { type: [string, 'null'] }
+        grace_days: { type: integer, minimum: 0, maximum: 365 }
+    SalesImportSignedLicenseInput:
+      type: object
+      additionalProperties: false
+      required: [document, reason]
+      properties:
+        document:
+          type: object
+          additionalProperties: {}
+          required: [payload, signature]
+          properties:
+            payload: { $ref: '#/components/schemas/SalesSignedLicensePayload' }
+            signature: { type: string }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    SalesImportSignedLicenseResult:
+      type: object
+      additionalProperties: false
+      required: [license, already_imported]
+      properties:
+        license: { $ref: '#/components/schemas/SalesSignedLicenseState' }
+        already_imported: { type: boolean }
 
     PlcRequirementTraceInput:
       type: object

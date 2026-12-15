@@ -13,12 +13,16 @@
 //     [--out license.json]
 //
 // Omit --seats for unlimited seats, --modules to license every module, --expires for a
-// perpetual license. Output: { payload, signature } JSON the customer admin pastes into the
+// perpetual license. --out is created exclusively: an existing file is never
+// overwritten, and --out naming the private key (directly, through a symbolic
+// link, or as a hard link to it) is refused, so signing can never destroy
+// the vendor key. Output: { payload, signature } JSON the customer admin pastes into the
 // protection screen. The signature is Ed25519 over the canonical JSON of payload (keys sorted
 // at every depth) — byte-identical to the API verifier in
 // apps/api/src/sales-readiness/signed-license.ts.
 import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 
 const args = {};
 for (let i = 2; i < process.argv.length; i += 2) {
@@ -62,7 +66,45 @@ if (!Number.isInteger(payload.grace_days) || payload.grace_days < 0 || payload.g
   process.exit(2);
 }
 
-const privateKey = createPrivateKey(readFileSync(args["private-key"], "utf8"));
+let privateKeyPath;
+try {
+  privateKeyPath = realpathSync(args["private-key"]);
+} catch {
+  console.error(`Private key not found: ${args["private-key"]}`);
+  process.exit(1);
+}
+// Refuse --out naming the private key before anything is written: same
+// resolved path (covers symbolic links and ".." spellings), or the same
+// file by device+inode (covers hard links under another name).
+if (args.out) {
+  let outPath;
+  try {
+    outPath = join(realpathSync(dirname(resolve(args.out))), basename(args.out));
+  } catch {
+    console.error(`--out directory does not exist: ${dirname(resolve(args.out))}`);
+    process.exit(2);
+  }
+  let sameFile = outPath === privateKeyPath;
+  if (!sameFile) {
+    try {
+      const outStat = statSync(outPath);
+      const keyStat = statSync(privateKeyPath);
+      sameFile = outStat.dev === keyStat.dev && outStat.ino === keyStat.ino;
+    } catch {
+      // --out does not exist yet: the exclusive create below still applies.
+    }
+  }
+  if (sameFile) {
+    console.error("Refusing: --out is the private signing key; signing must never overwrite the key.");
+    process.exit(1);
+  }
+}
+
+const privateKey = createPrivateKey(readFileSync(privateKeyPath, "utf8"));
+if (privateKey.asymmetricKeyType !== "ed25519") {
+  console.error(`Private key is not Ed25519 (${privateKey.asymmetricKeyType}); refusing to sign.`);
+  process.exit(1);
+}
 const message = Buffer.from(canonicalJson(payload), "utf8");
 const signature = sign(null, message, privateKey);
 // Self-verify with the derived public key before reporting success.
@@ -72,7 +114,19 @@ if (!verify(null, message, createPublicKey(privateKey), signature)) {
 }
 const document = JSON.stringify({ payload, signature: signature.toString("base64") }, null, 2) + "\n";
 if (args.out) {
-  writeFileSync(args.out, document);
+  try {
+    // Exclusive create ("wx"): fails if anything already exists at --out,
+    // including a symbolic link, so no existing file — above all the
+    // private key — can ever be truncated or overwritten by signing.
+    writeFileSync(args.out, document, { flag: "wx", mode: 0o600 });
+  } catch (err) {
+    if (err && err.code === "EEXIST") {
+      console.error(`Refusing: --out already exists and will not be overwritten: ${args.out}`);
+    } else {
+      console.error(`Cannot write --out ${args.out}: ${err && err.message ? err.message : err}`);
+    }
+    process.exit(1);
+  }
   console.error(`Signed license ${payload.license_id} written to ${args.out}`);
 } else {
   process.stdout.write(document);
