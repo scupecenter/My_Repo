@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 
 const LABEL_COLOURS = ['red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'] as const;
 const KIND = z.enum(['site', 'register_record', 'task', 'document', 'snag', 'issue', 'warehouse_item']);
@@ -21,19 +21,11 @@ export interface LabelLinkDto { ref_id: string; context: string | null; label_id
  * returns only the caller's own labels and links, so nothing about another person is ever visible and no permission is widened. Labels are hidden, never deleted.
  */
 @Injectable()
-export class LabelsService {
-  constructor(private readonly db: DbService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class LabelsService extends DoorService {
+  constructor(db: DbService) {
+    super(db);
   }
+
 
   private id(id: string): string {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();

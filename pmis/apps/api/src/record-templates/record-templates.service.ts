@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 import type { TemplateDef } from '../template-engine/template-engine';
 
 const KEY = z.string().regex(/^[a-z][a-z0-9_-]{0,80}$/);
@@ -32,19 +32,11 @@ const withTemplateDef = (t: RecordTemplateDto): RecordTemplateDto => ({
  * checks every right, field rule and value, so using one widens nothing. Hidden, never deleted.
  */
 @Injectable()
-export class RecordTemplatesService {
-  constructor(private readonly db: DbService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class RecordTemplatesService extends DoorService {
+  constructor(db: DbService) {
+    super(db);
   }
+
 
   async list(q: Record<string, unknown>): Promise<{ items: RecordTemplateDto[] }> {
     const key = parse(KEY, oneParam(q, 'register_key'));

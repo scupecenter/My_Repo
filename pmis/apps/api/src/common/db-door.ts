@@ -46,3 +46,42 @@ export async function runDbDoor<T>(
     throw p;
   }
 }
+
+/**
+ * The no-savepoint door call (jscpd wave 3): run one statement in the
+ * request transaction and return its `r`, mapping database errors the
+ * same way everywhere. Services that historically answered a
+ * precondition failure with their own detail keep it through
+ * `preconditionDetail`; `extra` maps service-specific messages before
+ * the shared mapping, exactly as those services did inline.
+ */
+export abstract class DoorService {
+  protected constructor(
+    protected readonly db: DbService,
+    private readonly doorOpts: {
+      preconditionDetail?: string;
+      extra?: (msg: string) => ProblemException | null;
+    } = {},
+  ) {}
+
+  protected async run<T>(sql: Prisma.Sql): Promise<T> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
+      return rows[0]?.r as T;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      if (this.doorOpts.preconditionDetail && /precondition_failed/.test(msg)) {
+        throw new ProblemException(412, 'precondition_failed', { detail: this.doorOpts.preconditionDetail });
+      }
+      const extra = this.doorOpts.extra?.(msg);
+      if (extra) throw extra;
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+  }
+
+  protected one<T>(sql: Prisma.Sql): Promise<T> {
+    return this.run<T>(sql);
+  }
+}

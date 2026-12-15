@@ -3,10 +3,10 @@ import { ModuleRef } from '@nestjs/core';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
-import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 import { AccessService } from '../access/access.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { DashboardAlertsStripService } from '../dashboard/dashboard-alerts-strip.service';
@@ -133,9 +133,9 @@ interface GroupLine { type: string; total: number; items: { title: string; subti
  * result counts is written to the system log while `audit_all` is on. Ask has no write door at all.
  */
 @Injectable()
-export class AskService {
+export class AskService extends DoorService {
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly extras: DashboardExtrasService,
     private readonly alertsStrip: DashboardAlertsStripService,
@@ -144,20 +144,10 @@ export class AskService {
     private readonly search: SearchService,
     private readonly syslog: SyslogService,
     @Optional() private readonly moduleRef?: ModuleRef,
-  ) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : '';
-      if (/precondition_failed/.test(msg)) throw new ProblemException(412, 'precondition_failed', { detail: 'The Ask settings changed since you read them. Reload and try again.' });
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+  ) {
+    super(db, { preconditionDetail: 'The Ask settings changed since you read them. Reload and try again.' });
   }
+
 
   /** The public feature flags any signed-in user may read (the tab gate). */
   async features(): Promise<Json> {

@@ -4,12 +4,12 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 
 type VerificationState = 'verified' | 'due_soon' | 'overdue' | 'unverified';
 
@@ -93,19 +93,11 @@ const COLS = Prisma.sql`w.id::text AS id, w.parent_id::text AS parent_id, w.team
  * section and sets the page size in Settings > Documents > Pages (reason, step-up, If-Match, audited).
  */
 @Injectable()
-export class WikiService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class WikiService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {
+    super(db);
   }
+
 
   /** The sites among ids the caller can see: region security of the Sites view applies (null regions = all). */
   private async visibleSites(ids: string[]): Promise<WikiSiteRef[]> {

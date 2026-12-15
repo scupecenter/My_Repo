@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 import { payrollCsv, type PayrollRow } from './attendance.csv';
 
 type Json = Record<string, unknown>;
@@ -77,21 +77,11 @@ const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
 /** M4 Attendance (migration 9416, contract 0.15.9416). The database decides every rule (site access, radius, accuracy, one open punch); this only carries the call. */
 @Injectable()
-export class AttendanceService {
-  constructor(private readonly db: DbService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : '';
-      if (/precondition_failed/.test(msg)) throw new ProblemException(412, 'precondition_failed', { detail: 'The settings changed since you read them. Reload and try again.' });
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class AttendanceService extends DoorService {
+  constructor(db: DbService) {
+    super(db, { preconditionDetail: 'The settings changed since you read them. Reload and try again.' });
   }
+
 
   today(): Promise<Json> {
     return this.run<Json>(Prisma.sql`SELECT attendance_today() AS r`);

@@ -3,10 +3,10 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 
 type AnnotationStatus = 'open' | 'resolved' | 'approved';
 type AnnotationDecision = 'approve' | 'request_changes' | 'reject';
@@ -58,19 +58,11 @@ interface RoundRow {
  * read scope; a pin linked to a task creates a checklist item on it. Video is not annotated (FT-44).
  */
 @Injectable()
-export class MediaAnnotationsService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class MediaAnnotationsService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService) {
+    super(db);
   }
+
 
   private static dto(r: Row): AnnotationDto {
     // Dates arrive as Date objects from a row read and as strings from a jsonb function result.

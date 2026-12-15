@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 
 export interface FollowDto {
   id: string;
@@ -19,8 +19,10 @@ export interface FollowDto {
 
 /** X2: follow a site or a register record. The database checks that the caller can read it; nothing here widens access. */
 @Injectable()
-export class FollowService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+export class FollowService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService) {
+    super(db);
+  }
 
   /** The module of the register (404 for an unknown register, 403 module_forbidden when the caller cannot use it). */
   private async registerModule(auth: AuthContext, key: string): Promise<void> {
@@ -30,16 +32,6 @@ export class FollowService {
     await this.access.requireModuleView(auth, mod);
   }
 
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
-  }
 
   async followSite(auth: AuthContext, id: string): Promise<FollowDto> {
     await this.access.requireRegions('sites', 'view');

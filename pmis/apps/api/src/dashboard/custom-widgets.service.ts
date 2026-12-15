@@ -7,6 +7,7 @@ import { parseIfMatch } from "../common/etag";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
+import { DoorService } from '../common/db-door';
 import { FilterCatalogService } from "../views/filter-catalog.service";
 import { parseFilterTree } from "../views/filter-compiler";
 import { customWidgetsPutSchema, type CustomWidget } from "./custom-widgets.schema";
@@ -18,23 +19,15 @@ import { customWidgetsPutSchema, type CustomWidget } from "./custom-widgets.sche
  * dashboard.custom_widgets (Settings > Dashboard, admin.settings, reason, If-Match); each one is a card of the dashboard catalogue.
  */
 @Injectable()
-export class CustomWidgetsService {
+export class CustomWidgetsService extends DoorService {
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly filters: FilterCatalogService,
-  ) {}
-
-  private async one<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+  ) {
+    super(db);
   }
+
 
   private async dto(j: Record<string, unknown>) {
     let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
