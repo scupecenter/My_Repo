@@ -422,6 +422,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ai_feedback | KEEP | AI governance (9937): one up/down rating per user per AI call, only while governance.feedback is on. |
 | ai_eval_runs | KEEP | AI governance (9937): recorded golden-set evaluation runs gating model/prompt activation. |
 | ai_eval_reviews | KEEP | AI governance (9937): borderline evaluation failures queued for human review. |
+| ai_saved_answers | KEEP | Saved AI answers (migration 9589): the title, question, answer and cited records a person chose to keep as a report. Definer-only, read and written through ai_answer_* doors for the owner; kept by a reset like ai_calls. |
 | ai_write_keys | KEEP | AI write (2020): the encrypted write token, one row per scope (draft_records, comments, status_moves, documents). |
 | ai_write_requests | KEEP | AI write (2020): the audit of every AI write proposal and its outcome (who, scope, kind, target, payload, dry-run, approval, result). Door table, written only by the ai_write_* doors. |
 | ai_governance_reviews | KEEP | AI write governance (9661): one row per monthly governance review (what was checked, by whom, the findings). Door table, written only by governance_review_mark(); never deleted by the product and exempt from the retention sweep. |
@@ -472,6 +473,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | nav_item_catalogue | KEEP | Menu keys. |
 | master_columns | KEEP | Master columns. |
 | master_header_aliases | KEEP | Accepted Master header aliases. |
+| import_column_mappings | KEEP | Learned import column mappings per profile (migration 10960, classified by 10961): header-to-field configuration with confirmation counts, no site or record data; kept like the accepted Master header aliases so imports keep mapping themselves after a reset. |
 | regions | KEEP | Regions (seed). |
 | projects | KEEP | Projects (2640 seed `program`): configuration, row-level security on and forced; the carrier of the project access scope. |
 | pmo_portfolios | KEEP | PMO portfolios (9643): portfolio configuration, kept with the projects. |
@@ -531,6 +533,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| pmo_financial_periods | KEEP | The financial periods (close freezes, never deletes). |
+| pmo_person_rates | KEEP | One hourly rate per person. |
 | search_corpora | KEEP | Search corpus registry (engine package H): configuration. |
 | score_profiles | KEEP | Score profiles and bands (engine package H): configuration. |
 | score_factors | KEEP | Score factors (engine package H): configuration. |
@@ -563,6 +567,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | message_participants | KEEP | Thread participants. |
 | message_attachments | KEEP | Message attachment records: name, type, size, uploader (2100, written only through the message doors). |
 | message_links | KEEP | Links from a message to a site, register or record (2100). |
+| message_task_proposals | KEEP | Task proposals made from a message thread (2895): conversation records, kept with the messages. |
 | message_versions | KEEP | Earlier versions of an edited message (2100). |
 | message_reads | KEEP | Per-user read marks of a message (2100). |
 | message_thread_prefs | KEEP | Per-user thread mute and mute-until (2110). |
@@ -594,6 +599,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_responses | KEEP | Answers (append-only). |
 | email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
+| portfolios | KEEP | FT-02 (migration 4253): named groupings of sites for leadership roll-up; owned by users, who are deactivated, never deleted. |
+| portfolio_sites | KEEP | FT-02 (migration 4253): the sites of a portfolio with their priority and owner; a row still goes with its site by the cascade. |
+| portfolio_status_updates | KEEP | FT-02 (migration 4253): weekly status updates posted on a portfolio (audit evidence). |
 | intake_forms | KEEP | Public intake forms (configuration, token stored as a hash; 0730). |
 | intake_submissions | KEEP | Public intake submissions log (sender hash, reporter name and contact; 0730). |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
@@ -689,6 +697,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| pmo_evm_control_accounts | Deleted with the sites part | The EVM control accounts (9923). |
+| pmo_evm_periods | Deleted with the sites part | The EVM periods per control account (9923). |
+| pmo_baseline_costs | Planned costs per baseline version, site and currency; deleted with the sites part. |
+| pmo_baseline_cost_matches | Matched actual costs per baseline version, site and currency; deleted with the sites part. |
+| pmo_scenarios | The shared scenario identities; deleted with the sites part. |
+| pmo_scenario_refs | The linked sources of the scenarios; deleted with the sites part. |
 | pmo_structure_nodes | Deleted with the sites part | The OBS/CBS/RBS/WPS structure trees per site (9921). |
 | pmo_wbs_raci | Deleted with the sites part | The RACI assignments of the WBS nodes (9921). |
 | pmo_control_accounts | Deleted with the sites part | The WBS control accounts per site (9921). |
@@ -850,3 +864,4 @@ The approval does not open the run at once. Settings > Data > Data reset has a s
 ## Custom registers (migration 0592)
 
 The records of the custom registers (keys `custom_...`) are one part, `custom_registers`. Their definitions and columns are settings and stay.
+- pmo_board_packs (11722) are records: DELETE with project data; reports.board_pack setting KEEP.

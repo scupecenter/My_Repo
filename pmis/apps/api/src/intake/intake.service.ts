@@ -11,6 +11,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext } from '../logs/context';
 import { SecurityLocksService } from '../security/security-locks.service';
+import { columnToFieldDef, validateAnswers } from '../template-engine/template-engine';
 
 type Json = Record<string, unknown>;
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
@@ -193,33 +194,42 @@ export class PublicIntakeService {
     return thanks;
   }
 
-  /** Only the asked fields count (a hidden or unknown key is dropped), each checked by its type; the form's own presets are laid over them. */
+  /**
+   * Only the asked fields count (a hidden or unknown key is dropped), each checked by its type through the one
+   * template/form engine (10900); the form's own presets are laid over them. Coercions the public page relies on
+   * (a number typed as text, yes/no words, list choice) and the plain-text rule stay exactly as before.
+   */
   private clean(f: PeekRow, values: Record<string, string | number | boolean | null>): Json {
-    const errors: { path: string; code: string; message: string }[] = [];
-    const out: Json = {};
+    const coerced: Record<string, unknown> = {};
+    const plainErrors: { path: string; code: string; message: string }[] = [];
     for (const fd of f.fields) {
       const v = values[fd.code];
-      const blank = v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
-      if (blank) {
-        if (fd.required) errors.push({ path: `/values/${fd.code}`, code: 'required', message: 'Required.' });
-        continue;
-      }
-      const path = `/values/${fd.code}`;
-      if (fd.type === 'number') {
-        const n = typeof v === 'number' ? v : Number(String(v).replace(',', '.'));
-        if (!Number.isFinite(n)) errors.push({ path, code: 'invalid', message: 'A number.' }); else out[fd.code] = n;
-      } else if (fd.type === 'yes_no') {
-        if (typeof v === 'boolean') out[fd.code] = v; else if (v === 'yes' || v === 'no') out[fd.code] = v === 'yes'; else errors.push({ path, code: 'invalid', message: 'Yes or no.' });
-      } else if (fd.type === 'date') {
-        if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))) out[fd.code] = v; else errors.push({ path, code: 'invalid', message: 'A date (YYYY-MM-DD).' });
-      } else {
-        const t = String(v).trim();
-        if (PLAIN.test(t)) errors.push({ path, code: 'markup_not_allowed', message: 'Write plain text.' });
-        else if (fd.type === 'list' && fd.options && !fd.options.includes(t)) errors.push({ path, code: 'not_in_list', message: 'Choose one of the options.' });
-        else out[fd.code] = t;
+      if (v === undefined || v === null || (typeof v === 'string' && v.trim() === '')) continue;
+      if (fd.type === 'number') coerced[fd.code] = typeof v === 'number' ? v : Number(String(v).replace(',', '.'));
+      else if (fd.type === 'yes_no') coerced[fd.code] = typeof v === 'boolean' ? v : v === 'yes' ? true : v === 'no' ? false : v;
+      else {
+        const text = String(v).trim();
+        if (PLAIN.test(text)) plainErrors.push({ path: `/values/${fd.code}`, code: 'markup_not_allowed', message: 'Write plain text.' });
+        coerced[fd.code] = text;
       }
     }
-    if (errors.length) throw new ProblemException(422, 'validation_failed', { detail: 'Check the form.', errors });
+    const defs = f.fields.map((fd) => columnToFieldDef({
+      code: fd.code, label_en: fd.label_en, label_ar: fd.label_ar ?? '',
+      type: fd.type === 'yes_no' ? 'yesno' : fd.type === 'list' ? 'choice' : fd.type,
+      required: fd.required, options: fd.options ?? [],
+    }));
+    const errors = validateAnswers(defs, coerced, { pathPrefix: '/values' })
+      .filter((e) => e.code !== 'unknown_field')
+      .map((e) => {
+        const fd = f.fields.find((x) => e.path === `/values/${x.code}`);
+        return fd?.type === 'list' && e.code === 'invalid'
+          ? { path: e.path, code: 'not_in_list', message: 'Choose one of the options.' }
+          : e;
+      })
+      .filter((e) => !plainErrors.some((p) => p.path === e.path));
+    const all = [...plainErrors, ...errors];
+    if (all.length) throw new ProblemException(422, 'validation_failed', { detail: 'Check the form.', errors: all });
+    const out: Json = { ...coerced };
     const today = new Date().toISOString().slice(0, 10);
     for (const [k, v] of Object.entries(f.fixed ?? {})) out[k] = v === '@today' ? today : v;
     return out;

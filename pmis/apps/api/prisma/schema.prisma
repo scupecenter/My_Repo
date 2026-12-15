@@ -452,6 +452,11 @@ model User {
   thread_links     MessageParticipant[]
   messages_written Message[]
   message_attachments MessageAttachment[]
+  portfolios_owned Portfolio[]        @relation("PortfolioOwner")
+  portfolios_created Portfolio[]      @relation("PortfolioCreatedBy")
+  portfolio_sites_owned PortfolioSite[] @relation("PortfolioSiteOwner")
+  portfolio_sites_added PortfolioSite[] @relation("PortfolioSiteAddedBy")
+  portfolio_status_posts PortfolioStatusUpdate[]
   announcements    Announcement[]
   announcements_in AnnouncementRecipient[]
   deleter          User?                   @relation("UserDeletedBy", fields: [deleted_by], references: [id], onDelete: SetNull)
@@ -776,9 +781,12 @@ model Site {
   workflow             WorkflowDefinition     @relation(fields: [workflow_version_id], references: [id])
   cluster              Cluster?               @relation(fields: [cluster_id], references: [id])
   tasks                TaskInstance[]
+  portfolio_sites      PortfolioSite[]
   Snag                 Snag[]
   DocumentSlot         DocumentSlot[]
   BaselineEntry        BaselineEntry[]
+  PmoBaselineCost PmoBaselineCost[]
+  PmoBaselineCostMatch PmoBaselineCostMatch[]
   ChangeRequest        ChangeRequest[]
   WarehouseSerial      WarehouseSerial[]
   WarehouseSiteQty     WarehouseSiteQty[]
@@ -983,6 +991,65 @@ model PmoBenefitGoalLink {
   @@index([benefit_id])
   @@index([goal_id])
   @@map("pmo_benefit_goal_links")
+}
+
+// FT-02 (0.15.4253): a portfolio — a named grouping of sites for leadership roll-up reporting. It holds no progress of
+// its own; the grid is computed from the Project Status engine. priority and owner on a membership are judgements of
+// that portfolio, not attributes of the site.
+// FT-02 operational site grouping only (grouping_kind operational_site_group); the project portfolio model is pmo_portfolios.
+model Portfolio {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  grouping_kind String @default("operational_site_group")
+  name        String
+  description String?
+  owner_id    String   @db.Uuid
+  created_by  String   @db.Uuid
+  version     Int      @default(1)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @updatedAt @db.Timestamptz(6)
+
+  owner  User                    @relation("PortfolioOwner", fields: [owner_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creator User                   @relation("PortfolioCreatedBy", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sites PortfolioSite[]
+  status_updates PortfolioStatusUpdate[]
+
+  @@map("portfolios")
+}
+
+model PortfolioSite {
+  portfolio_id String   @db.Uuid
+  site_id      String   @db.Uuid
+  priority     String   @default("medium")
+  owner_id     String?  @db.Uuid
+  added_by     String   @db.Uuid
+  added_at     DateTime @default(now()) @db.Timestamptz(6)
+
+  portfolio Portfolio @relation(fields: [portfolio_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  site      Site      @relation(fields: [site_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  owner     User?     @relation("PortfolioSiteOwner", fields: [owner_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  adder     User      @relation("PortfolioSiteAddedBy", fields: [added_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([portfolio_id, site_id])
+  @@index([site_id], map: "portfolio_sites_site_idx")
+  @@map("portfolio_sites")
+}
+
+model PortfolioStatusUpdate {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id String   @db.Uuid
+  week_start   DateTime @db.Date
+  health       String
+  summary      String
+  author_id    String   @db.Uuid
+  version      Int      @default(1)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @updatedAt @db.Timestamptz(6)
+
+  portfolio Portfolio @relation(fields: [portfolio_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  author    User      @relation(fields: [author_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([portfolio_id, week_start], map: "portfolio_status_updates_portfolio_idx")
+  @@map("portfolio_status_updates")
 }
 
 // ============================================================================
@@ -2218,9 +2285,13 @@ model BaselineVersion {
   status      String    @default("draft") // draft, approved, superseded
   approved_by String?   @db.Uuid
   approved_at DateTime? @db.Timestamptz(6)
+  cut_off_date DateTime? @db.Date
+  project_id String? @db.Uuid
   created_at  DateTime  @default(now()) @db.Timestamptz(6)
 
   entries BaselineEntry[]
+  costs PmoBaselineCost[]
+  matches PmoBaselineCostMatch[]
 
   @@map("baseline_versions")
 }
@@ -3262,6 +3333,100 @@ model IntakeStaged {
   @@index([status, kind, created_at])
   @@index([batch])
   @@map("intake_staged")
+}
+
+model PmoBaselineCost {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version_id   String   @db.Uuid
+  site_id      String   @db.Uuid
+  region_id    Int
+  currency     String   @db.Char(3)
+  planned_cost Decimal  @db.Decimal(18, 2)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  version BaselineVersion @relation(fields: [version_id], references: [id], onUpdate: Cascade)
+  site    Site            @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
+
+  @@unique([version_id, site_id, currency])
+  @@map("pmo_baseline_costs")
+}
+
+model PmoBaselineCostMatch {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version_id          String    @db.Uuid
+  site_id             String    @db.Uuid
+  region_id           Int
+  currency            String    @db.Char(3)
+  planned_cost        Decimal   @db.Decimal(18, 2)
+  actual_invoices     Decimal   @db.Decimal(18, 2)
+  actual_labour       Decimal?  @db.Decimal(18, 2)
+  labour_hours        Decimal   @db.Decimal(18, 4)
+  labour_cost_complete Boolean  @default(true)
+  actual_cost         Decimal?  @db.Decimal(18, 2)
+  variance            Decimal?  @db.Decimal(18, 2)
+  period_id           String?   @db.Uuid
+  computed_at         DateTime  @default(now()) @db.Timestamptz(6)
+
+  version BaselineVersion    @relation(fields: [version_id], references: [id], onUpdate: Cascade)
+  site    Site               @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
+  period  PmoFinancialPeriod? @relation(fields: [period_id], references: [id], onUpdate: Cascade)
+
+  @@unique([version_id, site_id, currency])
+  @@map("pmo_baseline_cost_matches")
+}
+
+model PmoFinancialPeriod {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code       String   @unique
+  label      String
+  start_date DateTime @db.Date
+  end_date   DateTime @db.Date
+  currency   String   @db.Char(3)
+  status     String   @default("open") // open, closed
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  matches PmoBaselineCostMatch[]
+
+  @@map("pmo_financial_periods")
+}
+
+model PmoPersonRate {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  person_id   String   @unique @db.Uuid
+  hourly_rate Decimal  @db.Decimal(18, 2)
+  currency    String   @db.Char(3)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_person_rates")
+}
+
+model PmoScenario {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code       String   @unique
+  kind       String // funding, capacity, schedule, combined
+  label      String
+  status     String   @default("draft") // draft, active, archived
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  refs PmoScenarioRef[]
+
+  @@map("pmo_scenarios")
+}
+
+model PmoScenarioRef {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scenario_id String   @db.Uuid
+  source_kind String // funding, capacity, schedule, simulation
+  source_id   String
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  scenario PmoScenario @relation(fields: [scenario_id], references: [id], onUpdate: Cascade)
+
+  @@unique([scenario_id, source_kind, source_id])
+  @@map("pmo_scenario_refs")
 }
 
 // Engine package H (migrations 9930-9934): search corpora/index, score profiles/factors/history,
