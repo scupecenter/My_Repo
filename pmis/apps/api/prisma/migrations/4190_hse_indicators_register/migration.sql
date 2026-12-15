@@ -95,3 +95,15 @@ BEGIN
     INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) SELECT cid, 'role', x FROM unnest(ids) AS x ON CONFLICT (cell_id, kind, ref_id) DO NOTHING;
   END LOOP;
 END $seed$;
+
+-- EHS completion (ISDP-06): the indicator fields for the Permit to Work / PPE / certificate work of migration 4136,
+-- so a period reports toolbox talks, PPE compliance, expired certificates, stop-work and the hazardous-work mix
+-- beside ptw_count. Additive fields only; the register, its Matrix row and its links are unchanged.
+INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
+  ('hse_indicators', 'toolbox_talk_count',      'Toolbox Talks',          'جلسات التوجيه',        'number', false, false, false, NULL, false, 'Indicators', 82, NULL),
+  ('hse_indicators', 'ppe_compliance_pct',      'PPE Compliance %',       'نسبة الالتزام بالوقاية','number', false, false, false, NULL, false, 'Indicators', 84, NULL),
+  ('hse_indicators', 'certificates_expired_count', 'Expired Certificates','الشهادات المنتهية',    'number', false, false, false, NULL, false, 'Indicators', 86, NULL),
+  ('hse_indicators', 'stop_work_count',         'Stop-Work Orders',       'أوامر إيقاف العمل',    'number', false, false, false, NULL, false, 'Indicators', 88, NULL),
+  ('hse_indicators', 'tower_climb_count',       'Tower Climbs',           'صعود الأبراج',         'number', false, false, false, NULL, false, 'Indicators', 89, NULL),
+  ('hse_indicators', 'electrical_work_count',   'Electrical Works',       'الأعمال الكهربائية',   'number', false, false, false, NULL, false, 'Indicators', 89, NULL)
+ON CONFLICT (register_key, code) DO NOTHING;
