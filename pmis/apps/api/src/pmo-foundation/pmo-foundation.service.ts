@@ -6,6 +6,7 @@ import { parseIfMatch } from "../common/etag";
 import { parse, uuidSchema } from "../common/zod";
 import { DashboardAlertsStripService } from "../dashboard/dashboard-alerts-strip.service";
 import { DbService } from "../db/db.service";
+import { PmoJsonDoorService } from "../platform/pmo-json-door.service";
 import {
   benefitGoalLinkSchema,
   benefitReviewSchema,
@@ -26,7 +27,6 @@ import {
 } from "./pmo-foundation.schema";
 import { TELECOM_METRICS, TELECOM_METRICS_SETTINGS } from "./telecom-metrics.rules";
 
-const dateStringSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const scopeKeySchema = z.string().trim().min(1).max(100);
 const regionIdSchema = z.number().int().min(1).max(99);
 
@@ -42,25 +42,13 @@ const regionIdSchema = z.number().int().min(1).max(99);
  * read-only and membership alone never grants editing a site record.
  */
 @Injectable()
-export class PmoFoundationService {
+export class PmoFoundationService extends PmoJsonDoorService {
   constructor(
-    private readonly db: DbService,
-    private readonly access: AccessService,
+    db: DbService,
+    access: AccessService,
     private readonly alertsStrip: DashboardAlertsStripService,
-  ) {}
-
-  private async one<T>(sql: Promise<{ j: T }[]>): Promise<T> {
-    const r = await sql;
-    return r[0]!.j;
-  }
-
-  private userId(auth: AuthContext): string {
-    return parse(uuidSchema, auth.user.id);
-  }
-
-  private refDate(raw: unknown): string | null {
-    if (raw === undefined || raw === null || raw === "") return null;
-    return parse(dateStringSchema, raw);
+  ) {
+    super(db, access);
   }
 
   /** GET /pmo/portfolios */

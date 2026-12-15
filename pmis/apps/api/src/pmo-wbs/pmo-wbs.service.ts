@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { problems } from '../common/problem';
-import { parse, uuidSchema } from '../common/zod';
+import { parse, roleAssignmentShape, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
 import type { AuthContext } from '../auth/auth.types';
@@ -79,13 +79,7 @@ const init03DraftSchema = z.object({
   schedule_shift_days: z.number().min(-3650).max(3650).optional(),
   existing_ids: z.array(z.string().trim().min(1).max(200)).max(2000).optional(),
   assignments: z.array(z.object({
-    user_id: z.string().trim().min(1).max(100),
-    role: z.string().trim().min(1).max(40),
-    project_id: z.string().trim().min(1).max(100),
-    stage_code: z.string().trim().min(1).max(80).nullable().optional(),
-    work_package_id: z.string().trim().min(1).max(100).nullable().optional(),
-    is_primary: z.boolean().optional(),
-    deputy_user_id: z.string().trim().min(1).max(100).nullable().optional(),
+    ...roleAssignmentShape,
     actions: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   }).strict()).max(200),
   items: z.array(z.object({

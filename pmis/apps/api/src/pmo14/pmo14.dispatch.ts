@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { csvText as csv, hash, lines, num, opt, str, type Body } from '../ai-design48/dispatch-helpers';
 import type { Ai48Ctx, Ai48Op, Ai48Store } from '../ai-design48/persisted';
 
 /**
@@ -63,22 +63,7 @@ export const PMO14_OPS: Ai48Op[] = [
     F('strengthenedApproval', 'Strengthened approval reference (financial edit)', 'مرجع الموافقة المشددة')] },
 ];
 
-type Body = Record<string, unknown>;
-const str = (b: Body, k: string): string => {
-  const v = b[k];
-  if (typeof v !== 'string' || !v.trim()) throw new Error(`missing field ${k}`);
-  return v.trim();
-};
-const opt = (b: Body, k: string): string => (typeof b[k] === 'string' ? (b[k] as string).trim() : '');
-const num = (b: Body, k: string): number => {
-  const v = Number(b[k]);
-  if (!Number.isFinite(v)) throw new Error(`field ${k} must be a number`);
-  return v;
-};
-const lines = (s: string): string[] => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-const csv = (s: string): string[] => s.split(',').map((x) => x.trim()).filter(Boolean);
 const rows = (s: string): string[][] => lines(s).map((l) => l.split('|').map((x) => x.trim()));
-const hash = (s: string): string => createHash('sha256').update(s).digest('hex');
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 const TELECOM_DICTIONARY = ['on-air', 'grid_power', 'optical_fiber', 'cw', 'te', 'hoto', 'cost-per-on-air', 'contractor'] as const;

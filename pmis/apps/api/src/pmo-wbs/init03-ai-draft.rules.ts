@@ -30,7 +30,7 @@
  * Pure module: it decides and computes, it writes nothing.
  * No completion claim.
  */
-import { makeRuleGuards } from './rules-helpers';
+import { assertPrimaryRoles, makeRuleGuards } from './rules-helpers';
 
 
 const { fail, req, iso } = makeRuleGuards('init03 ai draft');
@@ -113,25 +113,8 @@ export function assertInit03RoleAssignments(
       if (locked && !locked.includes(a.role)) fail(`${action} stays with ${locked.join('/')}`);
     }
   }
-  const primaries = (role: Init03Role) =>
-    assignments.filter((a) => a.role === role && a.isPrimary);
   // PRINCE2: exactly one Board Executive; several Sponsors, one primary.
-  if (primaries('executive').length > 1) fail('one Board Executive per project (PRINCE2)');
-  if (primaries('sponsor').length > 1) fail('several Sponsors, one primary');
-  if (primaries('committee_chair').length > 1) fail('one committee chair primary');
-  if (primaries('project_manager').length > 1) fail('one primary PM per project');
-  const executive = primaries('executive')[0];
-  const sponsor = primaries('sponsor')[0];
-  if (executive && sponsor && executive.userId !== sponsor.userId) {
-    fail('the primary Sponsor is the Executive');
-  }
-  const pm = primaries('project_manager')[0];
-  if (executive && pm && executive.userId === pm.userId) {
-    fail('the Executive delegates to the PM; they are never the same person');
-  }
-  if (sponsor && pm && sponsor.userId === pm.userId) {
-    fail('the Sponsor signs the Charter and delegates; the PM is another person');
-  }
+  assertPrimaryRoles(assignments, fail);
   return assignments;
 }
 

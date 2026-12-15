@@ -35,18 +35,12 @@
  * the existing wbs21/ai48 doors. No completion claim.
  */
 
-function fail(message: string): never {
-  throw new Error(`initiation scope/ai draft: ${message}`);
-}
-function req(value: string | null | undefined, label: string): string {
-  if (!value || !value.trim()) fail(`${label} is required`);
-  return value.trim();
-}
-function reqList(values: string[], label: string): string[] {
-  const clean = values.map((v) => v.trim()).filter(Boolean);
-  if (!clean.length) fail(`${label} needs at least one entry`);
-  return clean;
-}
+import { makeRuleGuards } from './rules-helpers';
+
+const guards = makeRuleGuards('initiation scope/ai draft');
+const fail: (message: string) => never = guards.fail;
+const req = guards.reqTrim;
+const reqList = guards.reqList;
 
 /* ------------------------------------------------------------------ */
 /* 1. Initiation scope statement + requirements traceability           */
