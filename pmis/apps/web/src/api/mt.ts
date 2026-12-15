@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { Meeting, MeetingFeatures, MeetingFeaturesState, MeetingSummary, Page, PresenceEntry } from './types';
-import type { SiteMeetingSummary, SiteMeetingView } from '../../../api/src/meetings/meetings.types';
+import type { SiteMeetingSummary, SiteMeetingView } from '../../../../packages/contracts/src/shared/meetings.types';
 
 export type MeetingUpsert = {
   title: string; body?: string; site_id?: string | null; starts_at: string; ends_at: string;

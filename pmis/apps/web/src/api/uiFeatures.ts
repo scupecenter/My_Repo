@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type { components } from './schema';
-import { QUALITY_CAPA_SEED } from '../../../api/src/registers/quality-capa.rules';
+import { QUALITY_CAPA_SEED } from '../../../../packages/contracts/src/shared/quality-capa.rules';
 
 /** Contract 0.15.185 (migration 0280): the interface features, a general setting (Administration > Settings > Screens > Interface). */
 export type UiFeaturesSetting = components['schemas']['UiFeaturesSetting'];

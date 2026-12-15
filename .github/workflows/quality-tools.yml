@@ -21,6 +21,8 @@ on:
       - 'pmis/apps/web/e2e/**'
       - 'pmis/contracts/openapi.yaml'
       - 'pmis/tools/quality/**'
+      - 'ARCHITECTURE.md'
+      - 'pmis/packages/**'
       - 'pmis/docs/architecture/c4/**'
       - 'ARCHITECTURE.md'
       - 'pmis/docs/adr/**'
@@ -38,6 +40,8 @@ on:
       - 'pmis/apps/web/e2e/**'
       - 'pmis/contracts/openapi.yaml'
       - 'pmis/tools/quality/**'
+      - 'ARCHITECTURE.md'
+      - 'pmis/packages/**'
       - 'pmis/docs/architecture/c4/**'
       - 'ARCHITECTURE.md'
       - 'pmis/docs/adr/**'
@@ -88,6 +92,13 @@ jobs:
       # DashboardShare cycle, and Prisma/SQL object parity.
       - name: Medium architecture gate (C4 medium items)
         run: node pmis/tools/quality/check-medium-architecture.mjs
+
+      # High architecture gate (C4-20261215-02/03/04/07/08/09): web->api
+      # imports, shared twins, ARCHITECTURE snapshot, app.module ceiling,
+      # raw-SQL and PMO->Db shrink-only baselines, unresolved imports,
+      # OpenAPI/schema path parity.
+      - name: High architecture gate (C4 high items)
+        run: node pmis/tools/quality/architecture/check-architecture.mjs
 
       - name: Install quality tools and app dependencies
         run: |

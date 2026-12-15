@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 import { useUiFeaturesSetting } from './uiFeatures';
-import type { ContractListItem } from '../../../api/src/contract-lifecycle/contract-lifecycle.types';
+import type { ContractListItem } from '../../../../packages/contracts/src/shared/contract-lifecycle.types';
 
 /**
  * PMO-12 (migration 9636): the contract lifecycle — draft -> award -> active -> amendments -> renewal -> closure.

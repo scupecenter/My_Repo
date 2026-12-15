@@ -4,7 +4,7 @@
  * matching msg_link_url_normalize (8074); the store door double-checks
  * the hash.
  */
-import { extractUrls, hostOf, normalizeUrl } from '../../../api/src/messages/link-url';
+import { extractUrls, hostOf, normalizeUrl } from '../../../../packages/contracts/src/shared/link-url';
 
 export const extractPreviewUrls = extractUrls;
 export const normalizePreviewUrl = normalizeUrl;

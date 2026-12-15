@@ -6,7 +6,7 @@
  */
 import { currentMotion } from './motion';
 
-import { UI_PREF_OPTIONS } from '../../../api/src/settings/ui-pref-options';
+import { UI_PREF_OPTIONS } from '../../../../packages/contracts/src/shared/ui-pref-options';
 
 /** One owner with the API (jscpd wave 2): the dimension list lives in
  * the API's settings/ui-pref-options.ts. */

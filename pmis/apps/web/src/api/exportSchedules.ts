@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 import type { components } from './schema';
-import type { CalendarSettings as CalendarSettingsBase } from '../../../api/src/exports/report-calendar.types';
+import type { CalendarSettings as CalendarSettingsBase } from '../../../../packages/contracts/src/shared/report-calendar.types';
 
 type S = components['schemas'];
 export type ExportSchedule = S['ExportSchedule'];

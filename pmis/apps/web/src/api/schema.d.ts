@@ -31274,6 +31274,191 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/pmo-business-case": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The business-case, value-economics, leakage and PIR settings (11624)
+         * @description 0.15.11624. Stored guarded setting `pmo.business_case`, off by default; never taken from a case
+         *     request. Reads need `admin.settings` or `benefits_realization` view. Read only.
+         */
+        get: operations["getPmoBusinessCaseSettings"];
+        /**
+         * Save the business-case settings (step-up, reason, If-Match, audited)
+         * @description 0.15.11624. System Admin, step-up, reason, If-Match; one audit row
+         *     `pmo_business_case_settings_update`.
+         */
+        put: operations["savePmoBusinessCaseSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-business-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List business cases with economics, leakage and PIR verdicts (11624)
+         * @description 0.15.11624. Optional `status` and `limit`. Economics, leakage and PIR are judged with the stored
+         *     settings only. Reads need `admin.settings` or `benefits_realization` view.
+         */
+        get: operations["listPmoBusinessCasesWithEconomics"];
+        put?: never;
+        /**
+         * Create a draft business case (step-up, reason, audited)
+         * @description 0.15.11624. System Admin, step-up, reason; refused while the stored setting is off.
+         */
+        post: operations["createPmoBusinessCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-business-cases/ai-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List AI drafts for business cases, plans and documents (proposal only)
+         * @description Lists AI drafts for business cases, plans and documents. A draft is a proposal only and commits, sends and approves nothing.
+         */
+        get: operations["listPmoAiDrafts"];
+        put?: never;
+        /**
+         * Create an AI draft (authorised context, place, values, attributes, relations, owner, dates, evidence, sources, diff; idempotent; no commitment, sending or approval)
+         * @description Creates an AI draft from authorised context only, naming its exact place, values, attributes, relations, owner, dates, evidence, sources and field-level diff. Creation is idempotent and commits, sends and approves nothing.
+         */
+        post: operations["createPmoAiDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-business-cases/ai-drafts/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review, approve (never the creator), reject, apply after approval, or undo an AI draft
+         * @description Reviews, approves, rejects, applies after approval, or undoes an AI draft. The approver is never the creator.
+         */
+        post: operations["decidePmoAiDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-business-cases/benefit-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PMO benefit dashboard (expected, realised and deviation per case and benefit)
+         * @description Returns the PMO benefit dashboard with expected, realised and deviation per business case and benefit.
+         */
+        get: operations["pmoBenefitDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-business-cases/leakage-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Benefits-register leakage per portfolio (11624)
+         * @description 0.15.11624. Planned (target) against realized from the one benefits register, per portfolio code,
+         *     with the stored warning threshold. Read only.
+         */
+        get: operations["getPmoBenefitsLeakageRegister"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-business-cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One business case with economics, leakage, PIR and completeness errors (11624)
+         * @description Returns one PMO business case with its benefits, economics and governance state.
+         */
+        get: operations["getPmoBusinessCase"];
+        /**
+         * Edit a draft or rejected business case (step-up, reason, If-Match, audited)
+         * @description Updates one PMO business case under optimistic concurrency, with the change assessed before it is stored.
+         */
+        put: operations["updatePmoBusinessCase"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-business-cases/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit, approve, reject or close the PIR (step-up, reason, If-Match, audited)
+         * @description 0.15.11624. Completeness is enforced in the database on submit/approve; the approver is never
+         *     the creator; PIR closure needs lessons and a benefits verdict.
+         */
+        post: operations["decidePmoBusinessCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo-demands": {
         parameters: {
             query?: never;
@@ -33598,6 +33783,174 @@ export interface paths {
          */
         put: operations["setBoardPackSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/pmo14/surface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PMO14 surface with stored settings, scope, grants and typed operations
+         * @description Returns the PMO14 surface with stored settings, server-derived scope, grants and typed operations.
+         */
+        get: operations["getPmo14Surface"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/pmo14/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resolve stored hierarchical pmo14 settings
+         * @description Resolves the stored hierarchical PMO14 settings layers for the caller.
+         */
+        get: operations["getPmo14Settings"];
+        /**
+         * Save a pmo14 settings layer with reason
+         * @description Saves one PMO14 settings layer with a recorded reason.
+         */
+        put: operations["savePmo14Settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/pmo14/settings/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Roll back a pmo14 settings layer
+         * @description Rolls back a PMO14 settings layer to a stored version.
+         */
+        post: operations["rollbackPmo14Settings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/pmo14/settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export pmo14 settings
+         * @description Exports the resolved PMO14 settings with their layers.
+         */
+        get: operations["exportPmo14Settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/pmo14/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List scoped pmo14 records for an item
+         * @description Lists scoped PMO14 records for an item, optionally filtered by kind and status.
+         */
+        get: operations["listPmo14Records"];
+        put?: never;
+        /**
+         * Create a scoped pmo14 record with links
+         * @description Creates a scoped PMO14 record with typed links, events and audit.
+         */
+        post: operations["createPmo14Record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/pmo14/records/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transition a pmo14 record with reason
+         * @description Transitions a PMO14 record to a new status with a recorded reason.
+         */
+        post: operations["transitionPmo14Record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/pmo14/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the pmo14 background trigger tick
+         * @description Runs the PMO14 trigger tick; administrators or ai.edit holders only.
+         */
+        post: operations["tickPmo14"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/pmo14/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run one typed pmo14 operation
+         * @description Runs one typed PMO14 operation over the stored settings; scope and permissions are server-derived.
+         */
+        post: operations["runPmo14Operation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -57655,24 +58008,51 @@ export interface components {
             hurdle_rate_pct: number;
             cost_of_delay_months: number;
             require_economics_clear_hurdle: boolean;
+            /** @description Sustainability gate: a case needs at least one sourced metric (unit, source, decision) before submit/approve. Off by default. */
             require_sustainability?: boolean;
-            require_ethics_review?: boolean;
+            /** @description Feasibility gate: every dimension assessed with evidence before submit/approve. Off by default. */
             require_feasibility?: boolean;
+            /** @description Funding gate: named, secured funding covering the recommended option. Off by default. */
             require_funding?: boolean;
+            /** @description Post-approval change materiality threshold; past it gate reaffirmation is required. */
             change_materiality_pct?: number;
+            /** @description Ethics gate: a cleared review (conflicts declared, reviewer, decision) is required; blocked stops approval. Off by default. */
+            require_ethics_review?: boolean;
+            /** @description INIT-02: lead Sponsor, Executive, Senior User, Senior Supplier, PM and a Sponsor-signed Charter/Mandate with tolerances and financial limits are required before submit/approve. Off by default. */
             require_charter_mandate?: boolean;
+            /** @description INIT-02: problem/opportunity and sourced assumptions are required. Off by default. */
             require_assumptions?: boolean;
             sensitivity_pct?: number;
             benefit_review_cadence_months?: number;
-            require_code_of_conduct?: boolean; require_declarations?: boolean;
-            require_supplier_criteria?: boolean; require_esg_classification?: boolean;
-            declaration_cadence_months?: number; declaration_overdue_grace_days?: number;
-            declaration_min_rate_pct?: number; supplier_min_coverage_pct?: number;
-            conflict_escalation_days?: number; esg_review_cadence_months?: number;
-            code_of_conduct_version?: string; ethics_notify_channels?: string[];
-            require_esg_categories?: string[]; conflict_escalation_severities?: string[];
-            labels?: { en?: string; ar?: string };
+            /** @description PMI-08: a versioned code of conduct with owner and document reference is required. Off by default. */
+            require_code_of_conduct?: boolean;
+            /** @description PMI-08: periodic per-person declarations against the code version, at the configured rate and cadence. Off by default. */
+            require_declarations?: boolean;
+            /** @description PMI-08: defined supplier criteria (weights total 100) assessed against existing suppliers at the configured coverage. Off by default. */
+            require_supplier_criteria?: boolean;
+            /** @description PMI-08: environmental/social metrics carry category, lifecycle stage, impact direction, measurement method and factor reference. Off by default. */
+            require_esg_classification?: boolean;
+            declaration_cadence_months?: number;
+            declaration_overdue_grace_days?: number;
+            declaration_min_rate_pct?: number;
+            supplier_min_coverage_pct?: number;
+            conflict_escalation_days?: number;
+            esg_review_cadence_months?: number;
+            /** @description Pinned code-of-conduct version; empty = the version on the case. */
+            code_of_conduct_version?: string;
+            /** @description Escalation notification rows this producer emits; sms/whatsapp follow the unified notification policy and personal preferences. */
+            ethics_notify_channels?: ("in_app" | "email")[];
+            /** @description PMI-08 indicator categories that must each carry a classified metric. Empty by default. */
+            require_esg_categories?: ("environmental" | "social" | "governance" | "supplier")[];
+            /** @description Open conflicts at these severities must be escalated. Default high and critical. */
+            conflict_escalation_severities?: ("low" | "medium" | "high" | "critical")[];
+            labels?: {
+                en?: string;
+                ar?: string;
+            };
+            /** Format: date-time */
             updated_at?: string | null;
+            /** Format: uuid */
             updated_by?: string | null;
             version: number;
             can_edit: boolean;
@@ -57696,31 +58076,87 @@ export interface components {
             require_assumptions?: boolean;
             sensitivity_pct?: number;
             benefit_review_cadence_months?: number;
-            require_code_of_conduct?: boolean; require_declarations?: boolean;
-            require_supplier_criteria?: boolean; require_esg_classification?: boolean;
-            declaration_cadence_months?: number; declaration_overdue_grace_days?: number;
-            declaration_min_rate_pct?: number; supplier_min_coverage_pct?: number;
-            conflict_escalation_days?: number; esg_review_cadence_months?: number;
-            code_of_conduct_version?: string; ethics_notify_channels?: string[];
-            require_esg_categories?: string[]; conflict_escalation_severities?: string[];
+            /** @description PMI-08: a versioned code of conduct with owner and document reference is required. Off by default. */
+            require_code_of_conduct?: boolean;
+            /** @description PMI-08: periodic per-person declarations against the code version, at the configured rate and cadence. Off by default. */
+            require_declarations?: boolean;
+            /** @description PMI-08: defined supplier criteria (weights total 100) assessed against existing suppliers at the configured coverage. Off by default. */
+            require_supplier_criteria?: boolean;
+            /** @description PMI-08: environmental/social metrics carry category, lifecycle stage, impact direction, measurement method and factor reference. Off by default. */
+            require_esg_classification?: boolean;
+            declaration_cadence_months?: number;
+            declaration_overdue_grace_days?: number;
+            declaration_min_rate_pct?: number;
+            supplier_min_coverage_pct?: number;
+            conflict_escalation_days?: number;
+            esg_review_cadence_months?: number;
+            /** @description Pinned code-of-conduct version; empty = the version on the case. */
+            code_of_conduct_version?: string;
+            /** @description Escalation notification rows this producer emits; sms/whatsapp follow the unified notification policy and personal preferences. */
+            ethics_notify_channels?: ("in_app" | "email")[];
+            /** @description PMI-08 indicator categories that must each carry a classified metric. Empty by default. */
+            require_esg_categories?: ("environmental" | "social" | "governance" | "supplier")[];
+            /** @description Open conflicts at these severities must be escalated. Default high and critical. */
+            conflict_escalation_severities?: ("low" | "medium" | "high" | "critical")[];
             reason: components["schemas"]["Reason"];
         };
+        /** @description INIT-02 initiation package on the one business case: problem/opportunity, sourced assumptions, Sponsors (exactly one lead, deputy and delegation allowed) and the Charter/Mandate. The Charter is a generated view of the case, never a parallel document. Executive is the one board chair and Business Case owner; Senior User owns benefits/acceptance; Senior Supplier owns feasibility/resources/quality; the lead Sponsor signs the Charter and delegates to the PM inside tolerances and financial limits. A Controlling PMO governs above the PM and never overrides Sponsor, board or independent acceptance. */
         PmoInitiation: {
             problem_statement?: string;
             opportunity?: string;
-            assumptions?: { key: string; text: string; source: string; owner_role: string }[];
-            sponsors?: { user_id: string; lead: boolean; deputy_id?: string | null }[];
+            assumptions?: {
+                key: string;
+                text: string;
+                source: string;
+                owner_role: string;
+            }[];
+            sponsors?: {
+                /** Format: uuid */
+                user_id: string;
+                lead: boolean;
+                /** Format: uuid */
+                deputy_id?: string | null;
+            }[];
             charter?: {
-                purpose: string; scope_in: string; scope_out?: string; governance?: string;
-                mandate: string; executive_id: string | null; senior_user_id: string | null;
-                senior_supplier_id: string | null; pm_id: string | null;
+                purpose: string;
+                scope_in: string;
+                scope_out?: string;
+                governance?: string;
+                mandate: string;
+                /** Format: uuid */
+                executive_id: string | null;
+                /** Format: uuid */
+                senior_user_id: string | null;
+                /** Format: uuid */
+                senior_supplier_id: string | null;
+                /** Format: uuid */
+                pm_id: string | null;
                 board_quorum?: number | null;
-                tolerances: { cost_pct: number; time_pct: number; benefit_pct: number; risk_pct: number };
-                financial: { budget_cap: number; contingency_pct: number; approval_limit: number; currency: string };
-                delegation?: { delegate_id: string; scope: string; expires_at?: string | null } | null;
-                signed_by_sponsor?: boolean; signed_at?: string | null;
+                tolerances: {
+                    cost_pct: number;
+                    time_pct: number;
+                    benefit_pct: number;
+                    risk_pct: number;
+                };
+                financial: {
+                    budget_cap: number;
+                    contingency_pct: number;
+                    approval_limit: number;
+                    currency: string;
+                };
+                delegation?: {
+                    /** Format: uuid */
+                    delegate_id: string;
+                    scope: string;
+                    /** Format: date */
+                    expires_at?: string | null;
+                } | null;
+                signed_by_sponsor?: boolean;
+                /** Format: date */
+                signed_at?: string | null;
             } | null;
         };
+        /** @description One measurable sustainability figure on the business case: no number without its unit, its source and the decision it informs (gate decision). Baseline and target are judged by the same source/decision rule. */
         PmoSustainabilityMetric: {
             key: string;
             value: number | null;
@@ -57729,33 +58165,122 @@ export interface components {
             decision: string;
             baseline?: number | null;
             target?: number | null;
+            /** Format: uuid */
             owner_id?: string | null;
+            /** Format: date */
             target_date?: string | null;
+            /** Format: date */
             review_date?: string | null;
             evidence_ref?: string | null;
+            /** @enum {string} */
             status?: "planned" | "on_track" | "at_risk" | "achieved" | "missed";
+            /** @enum {string} */
             category?: "environmental" | "social" | "governance" | "supplier";
             threshold?: number | null;
+            /** @enum {string} */
             direction?: "at_most" | "at_least";
             supplier_criterion?: string;
+            /** @enum {string} */
             lifecycle_stage?: "initiation" | "design" | "build" | "operate" | "decommission";
+            /** @enum {string} */
             impact_direction?: "positive" | "negative" | "neutral";
-            measurement_method?: string; factor_ref?: string | null; period?: string | null;
+            measurement_method?: string;
+            factor_ref?: string | null;
+            period?: string | null;
         };
+        /** @description Ethics review and PMI-08 register on the business case: versioned code of conduct, periodic per-person declarations (who, when, code version, due/next-due, overdue), conflict records with detection of undeclared conflicts and escalation owner/notification, defined supplier criteria and assessments of existing suppliers. Cleared needs conflicts declared, a named reviewer and a recorded decision; blocked stops submit/approve. Every save is audited (actor, reason, before/after). */
         PmoEthicsReview: {
+            /** @enum {string} */
             status: "not_started" | "in_review" | "cleared" | "blocked";
+            /** Format: uuid */
             reviewer_id: string | null;
             conflicts_declared: boolean;
             decision: string;
+            /** Format: date */
             declaration_due_date?: string | null;
             code_of_conduct_ack?: boolean;
-            code_of_conduct?: { version: string; effective_date?: string | null; owner_id?: string | null; document_ref?: string | null } | null;
-            declarations?: { person_id: string; role: string; code_version: string; declared_at?: string | null; due_date: string; next_due_date?: string | null; conflict_status: "none" | "declared"; evidence_ref?: string | null }[];
-            conflicts?: { id: string; person_id: string; related_party_type: "supplier" | "user" | "organisation"; related_party_id?: string | null; related_party_ref?: string | null; description: string; declared: boolean; discovered_via?: string | null; severity: "low" | "medium" | "high" | "critical"; owner_id?: string | null; status: "open" | "escalated" | "mitigated" | "closed"; escalated_to_id?: string | null; escalated_at?: string | null; due_date?: string | null; decision?: string | null }[];
-            supplier_criteria?: { key: string; label: string; category: "environmental" | "social" | "governance" | "supplier"; weight: number; threshold?: number | null; unit?: string | null; method: string; required?: boolean }[];
-            supplier_assessments?: { supplier_id: string; criterion_key: string; score?: number | null; verdict: "pass" | "conditional" | "fail" | "not_assessed"; assessed_by?: string | null; assessed_at?: string | null; evidence_ref?: string | null; valid_until?: string | null }[];
+            code_of_conduct?: {
+                version: string;
+                /** Format: date */
+                effective_date?: string | null;
+                /** Format: uuid */
+                owner_id?: string | null;
+                document_ref?: string | null;
+            } | null;
+            declarations?: {
+                /** Format: uuid */
+                person_id: string;
+                role: string;
+                code_version: string;
+                /** Format: date */
+                declared_at?: string | null;
+                /** Format: date */
+                due_date: string;
+                /** Format: date */
+                next_due_date?: string | null;
+                /** @enum {string} */
+                conflict_status: "none" | "declared";
+                evidence_ref?: string | null;
+            }[];
+            conflicts?: {
+                id: string;
+                /** Format: uuid */
+                person_id: string;
+                /** @enum {string} */
+                related_party_type: "supplier" | "user" | "organisation";
+                /** Format: uuid */
+                related_party_id?: string | null;
+                related_party_ref?: string | null;
+                description: string;
+                declared: boolean;
+                discovered_via?: string | null;
+                /** @enum {string} */
+                severity: "low" | "medium" | "high" | "critical";
+                /** Format: uuid */
+                owner_id?: string | null;
+                /** @enum {string} */
+                status: "open" | "escalated" | "mitigated" | "closed";
+                /** Format: uuid */
+                escalated_to_id?: string | null;
+                /** Format: date */
+                escalated_at?: string | null;
+                /** Format: date */
+                due_date?: string | null;
+                decision?: string | null;
+            }[];
+            supplier_criteria?: {
+                key: string;
+                label: string;
+                /** @enum {string} */
+                category: "environmental" | "social" | "governance" | "supplier";
+                weight: number;
+                threshold?: number | null;
+                unit?: string | null;
+                method: string;
+                required?: boolean;
+            }[];
+            supplier_assessments?: {
+                /**
+                 * Format: uuid
+                 * @description Existing supplier (external_parties).
+                 */
+                supplier_id: string;
+                criterion_key: string;
+                score?: number | null;
+                /** @enum {string} */
+                verdict: "pass" | "conditional" | "fail" | "not_assessed";
+                /** Format: uuid */
+                assessed_by?: string | null;
+                /** Format: date */
+                assessed_at?: string | null;
+                evidence_ref?: string | null;
+                /** Format: date */
+                valid_until?: string | null;
+            }[];
+            /** Format: uuid */
             escalation_owner_id?: string | null;
         };
+        /** @description Server verdict read by the case surface, reports and Ask: named errors, sourced-metric count and whether the sustainability/ethics gate allows approval. */
         PmoSustainabilityVerdict: {
             errors: string[];
             metrics: number;
@@ -57766,23 +58291,74 @@ export interface components {
             supplier_criteria?: number;
             declaration_overdue?: boolean;
             escalation_to?: string | null;
-            by_category?: Record<string, number>;
-            ethics_register?: { code_version: string | null; declarations_total: number; declarations_complete: number; declaration_rate: number | null; declarations_overdue: number; declarations_overdue_refs: string[]; conflicts_total: number; conflicts_undeclared: number; conflicts_undeclared_refs: string[]; conflicts_escalated: number; conflicts_open: number; supplier_criteria_defined: number; supplier_total: number; supplier_assessed: number; supplier_coverage: number | null; supplier_failed: number; escalation_required: boolean; escalation_owner_id: string | null; notify_channels: string[]; auditable: boolean };
+            by_category?: {
+                [key: string]: number;
+            };
+            /** @description Measured impact per metric: value with unit, source, factor, method, period and decision, deviation against baseline and target computed server-side (null when not computable). */
+            impact?: {
+                [key: string]: unknown;
+            }[];
+            /** @description Auditable PMI-08 aggregate computed from the register on the case; the sustainability report reads this, never re-entered counts. */
+            ethics_register?: {
+                code_version?: string | null;
+                declarations_total?: number;
+                declarations_complete?: number;
+                declaration_rate?: number | null;
+                declarations_overdue?: number;
+                declarations_overdue_refs?: string[];
+                conflicts_total?: number;
+                conflicts_undeclared?: number;
+                conflicts_undeclared_refs?: string[];
+                conflicts_escalated?: number;
+                conflicts_open?: number;
+                supplier_criteria_defined?: number;
+                supplier_total?: number;
+                supplier_assessed?: number;
+                supplier_coverage?: number | null;
+                supplier_failed?: number;
+                supplier_conditional?: number;
+                conflicts_escalation_due?: number;
+                conflicts_escalation_due_refs?: string[];
+                declarations_due?: {
+                    [key: string]: unknown;
+                }[];
+                escalation_required?: boolean;
+                escalation_owner_id?: string | null;
+                notify_channels?: string[];
+                auditable?: boolean;
+            };
         };
         PmoBusinessCaseOption: {
             key: string;
             is_do_nothing: boolean;
             cost: number;
             benefit: number;
-            cash_flows?: { year_offset: number; cost: number; benefit: number }[];
+            cash_flows?: {
+                year_offset: number;
+                cost: number;
+                benefit: number;
+            }[];
         };
         PmoBusinessCaseBenefitLine: {
             key: string;
             planned: number;
             realised: number;
+            /** @enum {string|null} */
             cause: "delay" | "scope_cut" | "adoption" | "measurement" | "other" | null;
+            measure?: string;
+            unit?: string;
+            baseline_value?: number | null;
+            /** Format: date */
+            baseline_date?: string | null;
+            target_value?: number | null;
+            /** Format: date */
+            target_date?: string | null;
+            /** Format: uuid */
+            owner_id?: string | null;
+            source?: string;
         };
         PmoBusinessCaseInput: {
+            /** Format: uuid */
             project_id?: string | null;
             portfolio_code?: string | null;
             title_en: string;
@@ -57795,14 +58371,19 @@ export interface components {
             sustainability_metrics?: components["schemas"]["PmoSustainabilityMetric"][];
             ethics_review?: components["schemas"]["PmoEthicsReview"] | null;
             initiation?: components["schemas"]["PmoInitiation"] | null;
+            /** Format: date */
             go_live_date?: string | null;
             reason: components["schemas"]["Reason"];
         };
         PmoBusinessCaseDecideInput: {
-            action: "submit" | "approve" | "reject" | "pir_close";
+            /** @enum {string} */
+            action: "submit" | "approve" | "reject" | "pir_close" | "change_request" | "gate_reaffirm";
+            /** Format: date */
             go_live_date?: string | null;
+            /** Format: date */
             pir_closed_at?: string | null;
             pir_lessons?: string | null;
+            /** @enum {string|null} */
             pir_verdict?: "realised" | "partially_realised" | "not_realised" | null;
             reason: components["schemas"]["Reason"];
         };
@@ -57822,7 +58403,9 @@ export interface components {
         };
         /** @description 0.15.11624. One unified business case with server-judged economics, leakage and PIR. */
         PmoBusinessCase: {
+            /** Format: uuid */
             id: string;
+            /** Format: uuid */
             project_id?: string | null;
             portfolio_code?: string | null;
             title_en: string;
@@ -57837,22 +58420,62 @@ export interface components {
             sustainability?: components["schemas"]["PmoSustainabilityVerdict"];
             initiation?: components["schemas"]["PmoInitiation"] | null;
             initiation_errors?: string[];
-            charter_mandate?: Record<string, unknown> | null;
-            sensitivity?: { pct: number; base_npv: number; downside_npv: number; upside_npv: number; break_even_benefit_scale: number | null } | null;
-            tolerance_financial?: { verdict: string; cost_deviation_pct: number | null; benefit_deviation_pct: number | null; escalate_to: string | null; reasons: string[] };
-            gate_review?: { verdict: string; reasons: string[]; escalate_to: string | null };
+            /** @description Generated Charter/Mandate view with roles, PM authority, delegation, PMO-controlling limits and escalation policy. */
+            charter_mandate?: {
+                [key: string]: unknown;
+            } | null;
+            sensitivity?: {
+                pct?: number;
+                base_npv?: number;
+                downside_npv?: number;
+                upside_npv?: number;
+                break_even_benefit_scale?: number | null;
+            } | null;
+            tolerance_financial?: {
+                /** @enum {string} */
+                verdict?: "within_tolerance" | "escalate_before_commitment" | "stop_until_decision" | "unavailable";
+                cost_deviation_pct?: number | null;
+                benefit_deviation_pct?: number | null;
+                escalate_to?: string | null;
+                reasons?: string[];
+            };
+            gate_review?: {
+                /** @enum {string} */
+                verdict?: "continue" | "conditional" | "stop" | "not_started";
+                reasons?: string[];
+                escalate_to?: string | null;
+            };
             benefit_review_cadence_months?: number;
-            ai_draft?: { draft_only: boolean; can_approve: boolean; can_submit: boolean; can_send: boolean; can_activate: boolean; review_roles: string[]; approve_roles: string[] };
+            /** @description AI/Ask Fully Supporting, draft only: never approve, submit, send or activate; Review/Approve by role. */
+            ai_draft?: {
+                draft_only?: boolean;
+                can_approve?: boolean;
+                can_submit?: boolean;
+                can_send?: boolean;
+                can_activate?: boolean;
+                review_roles?: string[];
+                approve_roles?: string[];
+            };
+            /** @enum {string} */
             status: "draft" | "submitted" | "approved" | "rejected";
+            /** Format: date */
             go_live_date?: string | null;
+            /** Format: date */
             pir_closed_at?: string | null;
             pir_lessons?: string | null;
+            /** @enum {string|null} */
             pir_verdict?: "realised" | "partially_realised" | "not_realised" | null;
+            /** Format: uuid */
             created_by?: string | null;
+            /** Format: date-time */
             created_at?: string;
+            /** Format: uuid */
             updated_by?: string | null;
+            /** Format: date-time */
             updated_at?: string;
+            /** Format: uuid */
             approved_by?: string | null;
+            /** Format: date-time */
             approved_at?: string | null;
             version: number;
             errors?: string[];
@@ -57868,23 +58491,32 @@ export interface components {
                 leakage: number;
                 leakage_pct: number | null;
                 warning: boolean;
-                by_cause: { cause: string; amount: number }[];
+                by_cause: {
+                    cause: string;
+                    amount: number;
+                }[];
             };
+            /** @description Benefit realisation dashboard always attached by enrich(): expected (target or planned), realised and deviation per benefit line and in total; deviation_pct is null when expected is zero. */
             benefit_dashboard?: {
                 items: {
                     key: string;
                     measure: string | null;
                     unit: string | null;
                     baseline_value: number | null;
+                    /** Format: date */
                     baseline_date: string | null;
                     expected: number;
+                    /** Format: date */
                     target_date: string | null;
                     realised: number;
                     deviation: number;
                     deviation_pct: number | null;
+                    /** @enum {string} */
                     status: "on_or_above_target" | "below_target";
+                    /** Format: uuid */
                     owner_id: string | null;
                     source: string | null;
+                    /** @enum {string|null} */
                     cause: "delay" | "scope_cut" | "adoption" | "measurement" | "other" | null;
                 }[];
                 totals: {
@@ -57895,11 +58527,25 @@ export interface components {
                     below_target: number;
                 };
             };
-            feasibility?: { errors: string[]; benefit_measure_errors: string[] };
-            assumptions?: { key: string; text: string }[];
-            funding?: { source: string; amount: number; currency: string; secured: boolean } | null;
+            /** @description Feasibility verdict always attached by enrich(): feasibilityErrors plus benefitMeasureErrors for the benefit lines. */
+            feasibility?: {
+                errors: string[];
+                benefit_measure_errors: string[];
+            };
+            assumptions?: {
+                key?: string;
+                text?: string;
+            }[];
+            funding?: {
+                source?: string;
+                amount?: number;
+                currency?: string;
+                secured?: boolean;
+            } | null;
             pir?: {
+                /** @enum {string} */
                 status: "not_due" | "due" | "overdue" | "closed";
+                /** Format: date */
                 due_date: string | null;
                 errors: string[];
             };
@@ -57908,7 +58554,10 @@ export interface components {
             enabled: boolean;
             settings: components["schemas"]["PmoBusinessCaseSettings"];
             items: components["schemas"]["PmoBusinessCase"][];
-            dashboard?: Record<string, unknown>;
+            /** @description PMO/Dashboard summary: status and gate counts, leakage warnings, sustainability breaches, overdue PIR, duplicate cases. */
+            dashboard?: {
+                [key: string]: unknown;
+            };
         };
         PmoBenefitsLeakageRegister: {
             enabled: boolean;
@@ -112146,6 +112795,347 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getPmoBusinessCaseSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBusinessCaseSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoBusinessCaseSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoBusinessCaseSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBusinessCaseSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoBusinessCasesWithEconomics: {
+        parameters: {
+            query?: {
+                status?: "draft" | "submitted" | "approved" | "rejected";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBusinessCaseList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPmoBusinessCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoBusinessCaseInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBusinessCase"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoAiDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPmoAiDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decidePmoAiDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoBenefitDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoBenefitsLeakageRegister: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The register leakage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBenefitsLeakageRegister"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoBusinessCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The case. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBusinessCase"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updatePmoBusinessCase: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoBusinessCaseInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBusinessCase"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decidePmoBusinessCase: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoBusinessCaseDecideInput"];
+            };
+        };
+        responses: {
+            /** @description Decided. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBusinessCase"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listPmoDemands: {
         parameters: {
             query?: {
@@ -115929,6 +116919,294 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmo14Surface: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmo14Settings: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmo14Settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rollbackPmo14Settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportPmo14Settings: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPmo14Records: {
+        parameters: {
+            query?: {
+                item?: string;
+                kind?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPmo14Record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    transitionPmo14Record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    tickPmo14: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    runPmo14Operation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     pmoWbs21Surface: {

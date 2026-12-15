@@ -8,7 +8,7 @@
  * its nodes/edges and its schedule rows are mapped back. Day numbers are
  * whole days. Nothing here is saved or sent anywhere.
  */
-import { scheduleGraph, topologicalOrder, type GraphEdge, type GraphNode } from '../../../api/src/engines/graph';
+import { scheduleGraph, topologicalOrder, type GraphEdge, type GraphNode } from '../../../../packages/contracts/src/shared/graph';
 
 export interface CpmTask {
   id: string;

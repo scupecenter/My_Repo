@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { AskMessage, AskQuestionResult, AskShareResult, AskThreadSummary, ConnectAsk, ConnectAskState } from './types';
 import type { components } from './schema';
-import { INITIATION_TOPICS, initiationAskSettings, type InitiationAskSettings } from '../../../api/src/ask/plc-draft-ask.rules';
-import type { AskContext as AskBundleContext, AskState, AskTurn, BundleChart, BundleTable, Clarification, QueryPlan, QuickAction } from '../../../api/src/ask/ask-bundle';
+import { INITIATION_TOPICS, initiationAskSettings, type InitiationAskSettings } from '../../../../packages/contracts/src/shared/plc-draft-ask.rules';
+import type { AskContext as AskBundleContext, AskState, AskTurn, BundleChart, BundleTable, Clarification, QueryPlan, QuickAction } from '../../../../packages/contracts/src/shared/ask-bundle';
 
 /** 8080 (design docs/spec/connect-ask.md): the Ask assistant surface. The top-bar button and panel, the conversation
  * list, the question composer, the per-conversation delete and the share-to-thread action. Everything reads the guarded

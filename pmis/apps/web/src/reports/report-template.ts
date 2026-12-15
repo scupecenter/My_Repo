@@ -3,4 +3,4 @@
  * once in the API module and the web re-exports them, instead of keeping a
  * second identical copy here. Pure functions only, no framework or I/O.
  */
-export * from '../../../api/src/reports/report-template';
+export * from '../../../../packages/contracts/src/shared/report-template';
