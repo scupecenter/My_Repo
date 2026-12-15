@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useSetAiSemantic, useTestAiConnection } from '@/api/ai';
-import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGovernance, type AiProviderKind, type AiSemanticSettings, type AiSemanticState } from '@/api/types';
+import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useSetAiSemantic, useSetAiVisual, useTestAiConnection } from '@/api/ai';
+import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGovernance, type AiProviderKind, type AiSemanticSettings, type AiSemanticState, type AiVisualScopeKind, type AiVisualSettings, type AiVisualState } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -9,7 +9,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { AiWriteSettings } from './AiWriteSettings';
 
-const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index'] as const;
+const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection'] as const;
 /** Ready-made connections: picking one fills only the endpoint; the admin adds model names and the sealed key.
  * Local servers and paid providers share this screen; Anthropic/Azure wire shapes are detected server-side. */
 const PRESETS: Record<AiProviderKind, { key: string; endpoint: string }[]> = {
@@ -347,6 +347,7 @@ export function AiSettings() {
         <GovJson label={t('aiset.gov_routing_rules')} testid="aiset-gov-routing-rules" value={cfg.governance.routing.rules} onChange={(v) => setGov('routing', { rules: v })} />
       </fieldset>
       <AiSemanticSection state={cur.semantic ?? null} enabled={cfg.features.semantic_index} />
+      <AiVisualSection state={cur.visual ?? null} enabled={cfg.features.visual_inspection} />
       <fieldset className="space-y-2 rounded border p-3" data-testid="aiset-platform">
         <legend className="px-1 text-sm font-medium">{t('aiset.platform_title')}</legend>
         <p className="text-xs text-mute">{t('aiset.platform_note')}</p>
@@ -504,6 +505,70 @@ function AiSemanticSection({ state, enabled }: { state: AiSemanticState | null; 
         <button type="button" className="btn btn-accent ms-auto" data-testid="aiset-sem-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>
       </div>
       <FormDialog open={open} onClose={() => setOpen(false)} title={t('aiset.sem_save_title')} testid="aiset-sem-dialog" onSubmit={save} busy={setSem.isPending} error={setSem.isError ? errText(setSem.error, t) : null} disabled={!ok} submitLabel={t('common.save')} />
+    </fieldset>
+  );
+}
+
+const VISUAL_SCOPES = ['quality_photo', 'site', 'task', 'kcp'] as const;
+
+/**
+ * 0.15.12226 (migration 12226, ISDP-09): the visual-inspection block of Settings > AI - scope, vision
+ * model, image limits, confidence, retention, cost cap, external lock, emergency stop and the human
+ * review rules. Shown only while the visual_inspection switch is on; saved through its own door.
+ */
+function AiVisualSection({ state, enabled }: { state: AiVisualState | null; enabled: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const setVis = useSetAiVisual();
+  const [draft, setDraft] = useState<AiVisualSettings | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!enabled || !state) return null;
+  const cur = state.settings;
+  const vis = draft ?? cur;
+  const dirty = draft !== null && JSON.stringify(vis) !== JSON.stringify(cur);
+  const ok = vis.scope_kinds.length >= 1 && vis.max_images >= 1 && vis.max_images <= 4 && vis.max_image_mb >= 1 && vis.max_image_mb <= 10
+    && vis.min_confidence >= 0 && vis.min_confidence <= 1 && vis.retention_days >= 7 && vis.draft_ttl_days >= 1
+    && vis.daily_cost_cap >= 0 && vis.cost_per_call >= 0 && vis.escalation_hours >= 1;
+  const save = (reason: string) => setVis.mutate({ version: state.version, settings: vis, reason }, {
+    onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); },
+  });
+  const num = (k: 'max_images' | 'max_image_mb' | 'min_confidence' | 'retention_days' | 'draft_ttl_days' | 'daily_cost_cap' | 'cost_per_call' | 'escalation_hours', step = 1) => (
+    <label key={k} className="space-y-1 text-sm"><span>{t(`aiset.vis_${k}`)}</span>
+      <input className="input" dir="ltr" type="number" step={step} data-testid={`aiset-vis-${k}`} value={vis[k]}
+        onChange={(e) => setDraft({ ...vis, [k]: Number(e.target.value) })} /></label>
+  );
+  const bool = (k: 'allow_external' | 'emergency_stop' | 'auto_request_on_photo' | 'notify_reviewers' | 'require_different_reviewer') => (
+    <label key={k} className="flex items-center gap-2 text-sm">
+      <input type="checkbox" data-testid={`aiset-vis-${k}`} checked={vis[k]} onChange={(e) => setDraft({ ...vis, [k]: e.target.checked })} />{t(`aiset.vis_${k}`)}
+    </label>
+  );
+  return (
+    <fieldset className="space-y-2 rounded border border-line p-3" data-testid="aiset-visual">
+      <legend className="px-1 text-sm font-medium">{t('aiset.vis_title')}</legend>
+      <p className="text-xs text-mute">{t('aiset.vis_note')}</p>
+      <div className="flex flex-wrap gap-4 text-sm">
+        {VISUAL_SCOPES.map((k) => (
+          <label key={k} className="flex items-center gap-2">
+            <input type="checkbox" data-testid={`aiset-vis-scope-${k}`} checked={vis.scope_kinds.includes(k)}
+              onChange={(e) => setDraft({ ...vis, scope_kinds: e.target.checked ? [...vis.scope_kinds, k] : vis.scope_kinds.filter((x: AiVisualScopeKind) => x !== k) })} />{t(`aiset.vis_scope_${k}`)}
+          </label>
+        ))}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-4">
+        <label className="space-y-1 text-sm"><span>{t('aiset.vis_model')}</span>
+          <input className="input" dir="ltr" data-testid="aiset-vis-model" value={vis.model} onChange={(e) => setDraft({ ...vis, model: e.target.value })} /></label>
+        {num('max_images')}{num('max_image_mb')}{num('min_confidence', 0.05)}{num('retention_days')}
+        {num('draft_ttl_days')}{num('daily_cost_cap')}{num('cost_per_call', 0.01)}{num('escalation_hours')}
+        <label className="space-y-1 text-sm"><span>{t('aiset.vis_cost_unit')}</span>
+          <input className="input" dir="ltr" data-testid="aiset-vis-cost-unit" value={vis.cost_unit} onChange={(e) => setDraft({ ...vis, cost_unit: e.target.value })} /></label>
+      </div>
+      <div className="flex flex-wrap gap-4">
+        {bool('allow_external')}{bool('emergency_stop')}{bool('auto_request_on_photo')}{bool('notify_reviewers')}{bool('require_different_reviewer')}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-accent ms-auto" data-testid="aiset-vis-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      </div>
+      <FormDialog open={open} onClose={() => setOpen(false)} title={t('aiset.vis_save_title')} testid="aiset-vis-dialog" onSubmit={save} busy={setVis.isPending} error={setVis.isError ? errText(setVis.error, t) : null} disabled={!ok} submitLabel={t('common.save')} />
     </fieldset>
   );
 }

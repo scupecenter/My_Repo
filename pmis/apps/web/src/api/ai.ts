@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { AiCallRow, AiConfig, AiSemanticSettings, AiSemanticState, AiState } from './types';
+import type { AiCallRow, AiConfig, AiSemanticSettings, AiSemanticState, AiState, AiVisualInspection, AiVisualSettings, AiVisualState, AiVisualStats } from './types';
 
 /** 0.15.1661 (migration 1661): the AI connection (Settings > AI), access off by default; a provider key is write-only; the calls page is the per-use audit. */
 export const useAiState = () => useQuery({ queryKey: ['ai-config'], queryFn: () => api.get<AiState>('/settings/ai') });
@@ -176,6 +176,34 @@ export const useSetAiSemantic = () => {
   const qc = useQueryClient();
   return useMutation<AiSemanticState, ApiError, { version: number; settings: AiSemanticSettings; reason: string }>({
     mutationFn: ({ version, settings, reason }) => api.put('/settings/ai/semantic', { version, body: { ...settings, reason } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+
+/** Contract 0.15.12226 (migration 12226, ISDP-09): AI visual inspection - drafts for human review, never auto-accepted. */
+export const useSetAiVisual = () => {
+  const qc = useQueryClient();
+  return useMutation<AiVisualState, ApiError, { version: number; settings: AiVisualSettings; reason: string }>({
+    mutationFn: ({ version, settings, reason }) => api.put('/settings/ai/visual', { version, body: { ...settings, reason } }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+export interface AiVisualImage { filename: string; mime: 'image/jpeg' | 'image/png' | 'image/webp'; content_base64: string }
+export const useAiVisualCreate = () => {
+  const qc = useQueryClient();
+  return useMutation<AiVisualInspection, ApiError, { site_id?: string; task_id?: string; slot_id?: string; document_file_id?: string; quality_ref?: string; kcp_code?: string; region_id?: number; checklist: { code: string; label: string; expected?: string }[]; instruction?: string; images: AiVisualImage[] }>({
+    mutationFn: (body) => api.post('/ai/visual-inspection', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-visual'] }); },
+  });
+};
+export const useAiVisualList = (enabled: boolean) => useQuery({
+  queryKey: ['ai-visual'], enabled, queryFn: () => api.get<{ items: AiVisualInspection[] }>('/ai/visual-inspection'),
+});
+export const useAiVisualStats = (enabled: boolean) => useQuery({
+  queryKey: ['ai-visual-stats'], enabled, queryFn: () => api.get<AiVisualStats>('/ai/visual-inspection/stats'),
+});
+export const useAiVisualDecide = () => {
+  const qc = useQueryClient();
+  return useMutation<AiVisualInspection, ApiError, { id: string; decision: 'approved' | 'rejected'; reason?: string }>({
+    mutationFn: ({ id, decision, reason }) => api.post(`/ai/visual-inspection/${id}/decision`, { body: { decision, reason } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-visual'] }); void qc.invalidateQueries({ queryKey: ['ai-visual-stats'] }); },
   });
 };
 

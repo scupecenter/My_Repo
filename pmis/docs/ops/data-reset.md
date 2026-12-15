@@ -430,6 +430,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ai_ask_turns | DELETE | Ask memory (9734): the turns of a session (question, answer, sources; redact[] applied before storage). Goes with its session (cascade). |
 | ai_semantic_chunks | DELETE | Semantic index (9735): the embeddings chunks (derived data; masked fields omitted and redact[] applied at ingest) - wiped on every reset, rebuilt by the ingestion ticks. Door table, no app grant. |
 | ai_semantic_state | DELETE | Semantic index (9735): the per-source ingestion watermarks and last-run state - wiped on every reset; the ticks re-seed the rows on their next run. |
+| ai_visual_inspections | DELETE | AI visual-inspection requests and drafts (12226, ISDP-09): working review data, wiped on every reset; the quality photos themselves are untouched. Door table, no app grant. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | initiation_ai_drafts | LOG | Saved initiation AI drafts (migration 12223); they follow their project/initiation card and are never official records. |

@@ -31,6 +31,13 @@ export class AiController {
     return r;
   }
 
+  @Put("settings/ai/visual")
+  async setVisual(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown>> {
+    const r = await this.svc.setVisual(auth, ifMatch, body);
+    if (typeof r.version === "number") res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
   @Put("settings/ai/key")
   async setKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
     return this.svc.setKey(auth, body);

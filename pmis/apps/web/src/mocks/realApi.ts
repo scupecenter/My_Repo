@@ -928,6 +928,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ai/key'],
   ['get', '/settings/ai/calls'],
   ['put', '/settings/ai/semantic'], // 0.15.9735: semantic index settings
+  ['put', '/settings/ai/visual'], ['post', '/ai/visual-inspection'], ['get', '/ai/visual-inspection'], ['get', '/ai/visual-inspection/stats'], ['get', '/ai/visual-inspection/:id'], ['post', '/ai/visual-inspection/:id/run'], ['post', '/ai/visual-inspection/:id/decision'],
   ['get', '/ai/write'],
   ['put', '/settings/ai/write'],
   ['put', '/settings/ai/write/key'],

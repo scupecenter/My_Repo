@@ -51,6 +51,7 @@ export interface DailyJobResult {
   aiRetentionDeleted?: number;
   /** 9734: expired ask sessions deleted by the daily ask-memory sweep (ITEM-ASK-MEMORY) */
   aiAskMemoryDeleted?: number;
+  aiVisualExpired?: number;
   /** 9735: index chunks the daily tombstone sweep removed because their source vanished */
   semanticTombstoned?: number;
 }
@@ -190,6 +191,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (aiRetained > 0) result.aiRetentionDeleted = aiRetained;
         const askMemory = await this.aiAskMemory();
         if (askMemory > 0) result.aiAskMemoryDeleted = askMemory;
+        const visual = await this.aiVisualRetention();
+        if (visual > 0) result.aiVisualExpired = visual;
         const tombstoned = await this.semanticTombstones();
         if (tombstoned > 0) result.semanticTombstoned = tombstoned;
       }
@@ -527,6 +530,21 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('ai ask memory sweep failed');
       await this.syslog.write('error', 'ai ask memory sweep failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 12226 (ISDP-09): daily visual-inspection tick - expire stale drafts, escalate pending once, purge by retention. Never decides a draft. */
+  private async aiVisualRetention(): Promise<number> {
+    if (!(await this.jobEnabled('ai_visual_retention'))) return 0;
+    const n = await this.runs.run('ai_visual_retention', async (tx) => {
+      const r = (await tx.$queryRaw<{ r: { expired?: number; escalated?: number; purged?: number } }[]>`SELECT ai_visual_tick() AS r`)[0]?.r;
+      return Number(r?.expired ?? 0) + Number(r?.escalated ?? 0) + Number(r?.purged ?? 0);
+    });
+    if (n === null) {
+      this.log.warn('ai visual retention sweep failed');
+      await this.syslog.write('error', 'ai visual retention sweep failed', {});
       return 0;
     }
     return n;

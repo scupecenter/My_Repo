@@ -10,7 +10,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, aiSemantic, aiSemanticState, type AiAskSessionRec } from './db';
+import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls, aiAskSessions, aiSemantic, aiSemanticState, aiVisual, aiVisualRows, type AiAskSessionRec } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -2123,7 +2123,7 @@ export const settingsHandlers = [
     const g = guard(); if (g) return g;
     const c = aiConfig();
     if (!isAdmin()) return HttpResponse.json({ enabled: c.access !== 'off', access: c.access, features: c.features, can_edit: false });
-    const j = { ...c, enabled: c.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length }, semantic: { settings: { sources: aiSemantic().sources, embedding_dim: aiSemantic().embedding_dim, chunk_chars: aiSemantic().chunk_chars, chunk_overlap: aiSemantic().chunk_overlap, max_candidates: aiSemantic().max_candidates }, version: aiSemantic().version, sources: aiSemanticState() } };
+    const j = { ...c, enabled: c.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length }, semantic: { settings: { sources: aiSemantic().sources, embedding_dim: aiSemantic().embedding_dim, chunk_chars: aiSemantic().chunk_chars, chunk_overlap: aiSemantic().chunk_overlap, max_candidates: aiSemantic().max_candidates }, version: aiSemantic().version, sources: aiSemanticState() }, visual: { settings: aiVisual().settings, version: aiVisual().version, counts: {} } };
     return HttpResponse.json(j, tag(c.version));
   }),
   http.put(`${B}/settings/ai`, async ({ request }) => {
@@ -2131,7 +2131,7 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown> & { reason?: string; features?: Record<string, unknown>; providers?: Record<string, Record<string, unknown>> }>(request);
     const known = ['access', 'provider', 'providers', 'external_allowed', 'fallback', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'retention_days', 'memory', 'ask', 'governance', 'reason'];
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !known.includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index'];
+    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection'];
     const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms', 'embeddings_model'].includes(k))
       || typeof p.endpoint_url !== 'string' || String(p.endpoint_url).length > 200
       || (String(p.endpoint_url) !== '' && !/^https?:\/\/\S+$/.test(String(p.endpoint_url)))
@@ -2187,6 +2187,49 @@ export const settingsHandlers = [
     Object.assign(cur, next, { version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? null } });
     save();
     return HttpResponse.json({ settings: { sources: cur.sources, embedding_dim: cur.embedding_dim, chunk_chars: cur.chunk_chars, chunk_overlap: cur.chunk_overlap, max_candidates: cur.max_candidates }, version: cur.version, sources: aiSemanticState(), reindex_required: reindex }, tag(cur.version));
+  }),
+  http.put(`${B}/settings/ai/visual`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown> & { reason?: string }>(request);
+    const { reason, ...settings } = b;
+    if (!Array.isArray(settings.scope_kinds) || !settings.scope_kinds.length || typeof settings.max_images !== 'number' || settings.max_images < 1 || settings.max_images > 4) return fields({ path: '/visual', code: 'invalid' });
+    if ((reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, aiVisual().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (JSON.stringify(settings) === JSON.stringify(aiVisual().settings)) return problem(409, 'invalid_transition', 'This is already the visual configuration.');
+    aiVisual().settings = settings; aiVisual().version += 1; save();
+    return HttpResponse.json({ settings: aiVisual().settings, version: aiVisual().version, counts: {} }, tag(aiVisual().version));
+  }),
+  http.post(`${B}/ai/visual-inspection`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !(c.features as Record<string, boolean>).visual_inspection) return problem(403, 'forbidden', 'Visual inspection is off.');
+    const b = await body<{ checklist?: { code: string; label: string; expected?: string }[]; images?: { filename: string }[]; site_id?: string; task_id?: string; document_file_id?: string; kcp_code?: string; quality_ref?: string; region_id?: number }>(request);
+    if (!b.checklist?.length || !b.images?.length) return problem(422, 'validation_failed', 'A checklist and at least one image are needed.');
+    const now = new Date().toISOString();
+    const row: Record<string, unknown> = { id: `b1000000-0000-4000-8000-${String(aiVisualRows().length + 1).padStart(12, '0')}`, status: 'draft', region_id: b.region_id ?? 5,
+      site_id: b.site_id ?? null, task_id: b.task_id ?? null, slot_id: null, document_file_id: b.document_file_id ?? null,
+      quality_ref: b.quality_ref ?? null, kcp_code: b.kcp_code ?? null, site_code: null, task_code: null, photo_name: null,
+      checklist: b.checklist, summary: 'Mock visual draft for human review.', overall_confidence: 0.8, low_confidence: [],
+      findings: b.checklist.map((x) => ({ code: x.code, status: 'unclear', confidence: 0.8, evidence: 'mock evidence', note: 'reviewer to confirm' })),
+      diff: b.checklist.map((x) => ({ code: x.code, label: x.label, expected: x.expected ?? null, observed: 'unclear', confidence: 0.8, evidence: 'mock evidence' })),
+      sources: b.images.map((i) => ({ entity: 'upload', id: i.filename, display: i.filename })),
+      human_decision_required: true, auto_accepted: false, created_at: now, expires_at: now };
+    aiVisualRows().push(row); save();
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/ai/visual-inspection`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [...aiVisualRows()].reverse() }); }),
+  http.get(`${B}/ai/visual-inspection/stats`, () => { const g = guard(); if (g) return g; const rows = aiVisualRows(); return HttpResponse.json({ counts: { draft: rows.filter((r) => r.status === 'draft').length }, pending: rows.filter((r) => r.status === 'draft' || r.status === 'requested').length, avg_confidence: rows.length ? 0.8 : null, cost_today: 0, by_site: [], auto_accepted: false }); }),
+  http.post(`${B}/ai/visual-inspection/:id/decision`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const b = await body<{ decision?: string; reason?: string }>(request);
+    const row = aiVisualRows().find((r) => r.id === params.id);
+    if (!row) return problem(404, 'not_found', 'Not found');
+    if (row.status !== 'draft') return problem(409, 'invalid_transition', 'Only a draft can be decided.');
+    if (b.decision === 'rejected' && (b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    row.status = b.decision; row.human_decision_required = false; save();
+    return HttpResponse.json(row);
   }),
   http.put(`${B}/settings/ai/key`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
