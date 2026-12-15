@@ -12,7 +12,8 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DocumentsService, SITE_DOCS } from '../documents/documents.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { TaskViewService, type UserRefDto } from '../workflow/task-view.service';
+import { TaskViewService } from '../workflow/task-view.service';
+import type { UserRefDto } from '../common/user-refs';
 import { formData, renderForm } from './render';
 import { checkTemplate, sanitizeHtml } from './sanitize';
 

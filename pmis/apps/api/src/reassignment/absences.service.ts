@@ -9,7 +9,8 @@ import { problems } from '../common/problem';
 import { isCalendarDate, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
+import { TaskViewService } from '../workflow/task-view.service';
+import type { UserRefDto } from '../common/user-refs';
 
 const KINDS = ['annual', 'sick', 'emergency', 'other'] as const;
 const dateSchema = z.string().refine(isCalendarDate, 'not a calendar date');

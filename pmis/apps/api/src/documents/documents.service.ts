@@ -11,7 +11,7 @@ import { ProblemException, problems } from '../common/problem';
 import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
+import { userRefs, type UserRefDto } from '../common/user-refs';
 import { readExifDate } from './exif';
 import { attachmentHeader, cleanOriginalName, displayName, NameParts } from './naming';
 import { evalRule } from './rules';
@@ -206,7 +206,6 @@ export class DocumentsService {
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,
-    private readonly view: TaskViewService,
     private readonly storage: StorageService,
     private readonly geo: GeoService,
   ) {}
@@ -346,7 +345,7 @@ export class DocumentsService {
       WHERE ${where} ORDER BY dt.code, ds.candidate_label NULLS FIRST, ds.id`);
     if (slots.length === 0) return [];
     const files = await this.fileRows(slots.map((s) => s.id));
-    const refs = await this.view.userRefs([...new Set(files.map((f) => f.uploaded_by))]);
+    const refs = await userRefs(this.db.tx, [...new Set(files.map((f) => f.uploaded_by))]);
     const can = owner.can_upload;
     const twins = new Map((await this.db.tx.$queryRaw<{ slot_id: string; twin: Record<string, unknown> | null }[]>(Prisma.sql`
       SELECT slot_id::text AS slot_id, twin FROM doc_slot_twins(${slots.map((x) => x.id)}::uuid[])`)).map((t) => [t.slot_id, t.twin]));
@@ -962,7 +961,7 @@ export class DocumentsService {
       ${DocumentsService.LIST_FROM}
       WHERE ${Prisma.join(conds, ' AND ')} ORDER BY f.uploaded_at DESC, f.id DESC LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
-    const refs = await this.view.userRefs([...new Set(page.map((r) => r.uploaded_by))]);
+    const refs = await userRefs(this.db.tx, [...new Set(page.map((r) => r.uploaded_by))]);
     const last = page[page.length - 1];
     return {
       items: page.map((r) => ({

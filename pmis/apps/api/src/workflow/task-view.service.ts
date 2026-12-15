@@ -4,12 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { boolParam } from '../common/query';
 import { DbService } from '../db/db.service';
-
-export interface UserRefDto {
-  id: string;
-  display_name: string;
-  employee_id: string | null;
-}
+import { userRefs, usersByIds, type UserLite, type UserRefDto } from '../common/user-refs';
 
 export interface MatrixAssigneeDto {
   kind: 'user' | 'role' | 'group';
@@ -230,14 +225,6 @@ interface AssigneeRow {
   employee_id: string | null;
   status: string | null;
   deleted: boolean | null;
-}
-
-interface UserLite {
-  id: string;
-  display_name: string;
-  employee_id: string | null;
-  status: string;
-  deleted_at: Date | null;
 }
 
 const ACTIVE_STATES = ['open', 'entry', 'in_review', 'in_approval'];
@@ -526,19 +513,11 @@ export class TaskViewService {
   }
 
   async usersByIds(ids: string[]): Promise<Map<string, UserLite>> {
-    const map = new Map<string, UserLite>();
-    if (ids.length === 0) return map;
-    const rows = await this.db.tx.$queryRaw<UserLite[]>(Prisma.sql`
-      SELECT id::text AS id, display_name, employee_id, status::text AS status, deleted_at FROM users WHERE id = ANY(${ids}::uuid[])`);
-    for (const r of rows) map.set(r.id, r);
-    return map;
+    return usersByIds(this.db.tx, ids);
   }
 
   async userRefs(ids: string[]): Promise<Map<string, UserRefDto>> {
-    const m = await this.usersByIds(ids);
-    const out = new Map<string, UserRefDto>();
-    for (const [id, u] of m) out.set(id, { id, display_name: u.display_name, employee_id: u.employee_id?.trim() ?? null });
-    return out;
+    return userRefs(this.db.tx, ids);
   }
 
   isActiveState(state: string): boolean {

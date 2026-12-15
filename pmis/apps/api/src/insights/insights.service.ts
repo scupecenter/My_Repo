@@ -7,7 +7,8 @@ import { problems } from "../common/problem";
 import { isCalendarDate, oneParam } from "../common/query";
 import { DbService } from "../db/db.service";
 import { TaskDetailService } from "../workflow/task-detail.service";
-import { TaskViewService, UserRefDto } from "../workflow/task-view.service";
+import { TaskViewService } from "../workflow/task-view.service";
+import type { UserRefDto } from "../common/user-refs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS = ["entry", "review", "approve"] as const;

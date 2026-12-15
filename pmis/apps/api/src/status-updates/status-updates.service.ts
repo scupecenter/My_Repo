@@ -10,7 +10,8 @@ import { problems } from '../common/problem';
 import { isCalendarDate, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
+import { TaskViewService } from '../workflow/task-view.service';
+import type { UserRefDto } from '../common/user-refs';
 
 const health = z.enum(['on_track', 'at_risk', 'off_track']);
 const postSchema = z

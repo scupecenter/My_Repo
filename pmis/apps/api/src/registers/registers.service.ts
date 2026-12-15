@@ -22,7 +22,9 @@ import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
 import { DocumentsService } from '../documents/documents.service';
 import { FinanceControlsService } from '../finance-hub/finance-controls.service';
 import { WorkflowService } from '../workflow/workflow.service';
-import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCode } from '../workflow/task-view.service';
+import { MatrixAssigneeDto, TaskViewService, accountStatus, levelCode } from '../workflow/task-view.service';
+import { callDbFunction } from '../common/db-call';
+import type { UserRefDto } from '../common/user-refs';
 
 export type RegisterTransition = 'submit' | 'review' | 'approve' | 'reject';
 
@@ -924,31 +926,7 @@ export class RegistersService {
   // ------------------------------------------------------------------ writes
   /** The database decides every transition; a savepoint keeps the request transaction usable after a refusal. */
   async call<T>(auth: AuthContext, sql: Prisma.Sql): Promise<T> {
-    await this.db.tx.$executeRaw`SAVEPOINT reg_call`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      const r = rows[0]?.r;
-      if (r === undefined || r === null) throw new ProblemException(500, 'internal_error', {});
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT reg_call`;
-      return r;
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT reg_call`;
-      if (p.code === 'step_up_required') {
-        throw new ProblemException(401, 'step_up_required', {
-          detail: 'Confirm your password to continue.',
-          step_up_method: auth.session.authMethod === 'local' ? 'password' : 'm365',
-        });
-      }
-      if (p.code === 'already_claimed') {
-        const id = (p.opts.extra?.claimed_by as { id?: string } | undefined)?.id;
-        const ref: UserRefDto | undefined = id ? (await this.view.userRefs([id])).get(id) : undefined;
-        if (ref) throw new ProblemException(409, 'already_claimed', { ...p.opts, extra: { claimed_by: ref } });
-      }
-      throw p;
-    }
+    return callDbFunction<T>(this.db, auth, sql);
   }
 
   async create(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {

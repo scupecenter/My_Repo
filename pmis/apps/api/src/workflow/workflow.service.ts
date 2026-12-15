@@ -16,7 +16,8 @@ import { resolveMentions } from '../common/mentions';
 import { DocumentsService } from '../documents/documents.service';
 import { assertListParents } from './list-parent';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
-import { TaskViewService, UserRefDto } from './task-view.service';
+import { TaskViewService } from './task-view.service';
+import type { UserRefDto } from '../common/user-refs';
 
 export type TransitionAction = 'submit' | 'review' | 'approve';
 

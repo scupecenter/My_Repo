@@ -11,7 +11,7 @@ import { ProblemException, problems } from '../common/problem';
 import { boolParam, oneParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskViewService } from '../workflow/task-view.service';
+import { userRefs } from '../common/user-refs';
 import { createHash } from 'node:crypto';
 import { cleanOriginalName } from './naming';
 import { sniff } from './sniff';
@@ -88,7 +88,6 @@ export class LibraryService {
     private readonly db: DbService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
-    private readonly view: TaskViewService,
     private readonly storage: StorageService,
   ) {}
 
@@ -264,7 +263,7 @@ export class LibraryService {
       { version_no: number; published_at: Date; published_by: string | null; effective_from: string; apply_to: string; reason: string; affected_open_tasks: number; spec: Record<string, unknown> }[]
     >(Prisma.sql`SELECT version_no, published_at, published_by::text AS published_by, effective_from::text AS effective_from, apply_to, reason, affected_open_tasks, spec
       FROM document_type_versions WHERE doc_type_id = ${rawId}::uuid ORDER BY version_no DESC`);
-    const refs = await this.view.userRefs([...new Set(rows.map((r) => r.published_by).filter((x): x is string => x !== null))]);
+    const refs = await userRefs(this.db.tx, [...new Set(rows.map((r) => r.published_by).filter((x): x is string => x !== null))]);
     return {
       items: rows.map((r) => ({
         version_no: r.version_no,
