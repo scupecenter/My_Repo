@@ -313,7 +313,7 @@ describe("milestone weight, display only (10030)", () => {
     expect(r.status).toBe(201);
     const draft = r.body.version as number;
     const v1 = await admin.api.call("get", `${BASE}/1`);
-    const ms = (v1.body.milestones as { code: string }[])[0].code;
+    const ms = (v1.body.milestones as { code: string }[])[0]!.code;
     const body = {
       counts_in_weight: true,
       weight_value: 20,
@@ -364,7 +364,7 @@ describe("milestone weight, display only (10030)", () => {
     expect(r.status).toBe(201);
     const draft = r.body.version as number;
     const v1 = await admin.api.call("get", `${BASE}/1`);
-    const ms = (v1.body.milestones as { code: string }[])[0].code;
+    const ms = (v1.body.milestones as { code: string }[])[0]!.code;
     let t = await read(draft);
     const ok = await admin.api.call(
       "put",
