@@ -120,7 +120,6 @@ migrations are documented exceptions below, not renames.
 | 9686 | baseline_settings_counters | #3914 |
 | 9687 | pmo_settings_registry_keys | #3825 |
 | 9688 | notification_alert_dedupe | main |
-| 9669 | settings_registry_ai_reader | main (applied name kept; duplicate number with pmo_allocation is pre-existing on main, not renamed) |
 | 9690 | pmo_programmes | #3915 |
 | 9691 | pmo_project_dependencies | #3915 |
 | 9692 | pmo_change_control | #3915 |
@@ -181,11 +180,9 @@ migrations are documented exceptions below, not renames.
 | 9941 | ai_config_union | main |
 | 9942 | data_quality_trends_registry | main |
 | 9943 | report_calendar_registry_guard | main |
-| 9943 | report_governance_registry_guard | main (applied name kept; duplicate number is pre-existing on main, not renamed) |
 | 9945 | ai_write_config_keep | main |
 | 9946 | ai_qc_governed_write | main |
 | 9947 | ai_ops_automation_draft | main |
-| 9943 | observability_registry_guard | main (applied name kept; duplicate number is pre-existing on main, not renamed) |
 | 9949 | offline_conflict_inbox | main |
 | 10210 | data_quality_dq8 | main |
 | 10260 | report_folders_tags | main |

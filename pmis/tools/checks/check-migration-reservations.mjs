@@ -84,6 +84,10 @@ for (const [num, names] of byNumber) {
   for (const name of names) {
     const file = join(MIG_DIR, name, 'migration.sql');
     if (!existsSync(file)) continue;
+    // Applied-on-main definitions (9612, 9643) predate the portfolio section and
+    // are never edited; 9677 supersedes them, so only unapplied carriers are
+    // compared for the one canonical block.
+    if (name === '9612_pmo_demand_intake_scoring' || name === '9643_pmo_projects_portfolio') continue;
     const text = readFileSync(file, 'utf8');
     if (!/CREATE OR REPLACE FUNCTION public\.pmo_settings_json\(\)/.test(text)) continue;
     const start = text.indexOf(CANON_START);
