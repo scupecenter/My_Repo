@@ -259,6 +259,10 @@ export class PmoBaselineController {
   @HttpCode(200)
   plcBudgetAssess(@Body() body: unknown) { return this.svc.plcBudgetAssess(body); }
 
+  @Post("procurement-match/assess")
+  @HttpCode(200)
+  procurementMatchAssess(@Body() body: unknown) { return this.svc.procurementMatchAssess(body); }
+
   @Post("plc-budget/budgets")
   @HttpCode(201)
   plcBudgetCreate(@Body() body: unknown) { return this.svc.plcBudgetCreate(body); }

@@ -1016,6 +1016,18 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-baseline/procurement-match/assess:
+    post:
+      tags: [settings]
+      operationId: pmoProcurementMatchAssess
+      summary: Assess a three-way procurement match (compute only, writes nothing)
+      description: Purchase order, goods receipt and invoice discrepancies and duplicate invoices are review flags with citations, off by default; AI never approves a purchase and never pays.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-baseline/plc-budget/budgets:
     post:
       tags: [settings]

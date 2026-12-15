@@ -77,6 +77,9 @@ import {
 import {
   pmiUncertaintySettings, simulateUncertainty, type PmiUncertaintySettings,
 } from "./pmi-uncertainty.rules";
+import {
+  AI_PROCUREMENT_DEFAULTS, duplicateInvoices, threeWayMatch,
+} from "./ai-procurement-match.rules";
 
 const uuidSchema = z.string().uuid();
 
@@ -923,6 +926,34 @@ export class PmoBaselineService {
     await this.adminRead();
     const b = parse(plcBudgetCreateSchema, raw);
     return { assessment: assessPlcBudget(this.plcBudgetFrom(b.budget)) };
+  }
+  /** AI-10.02 three-way procurement match (compute only, off by default):
+   * purchase order / goods receipt / invoice discrepancies and duplicate
+   * invoices are review flags with citations; AI never approves or pays. */
+  async procurementMatchAssess(raw: unknown) {
+    await this.adminRead();
+    const doc = z.object({
+      kind: z.enum(["purchase_order", "goods_receipt", "invoice"]),
+      id: z.string().min(1).max(120),
+      supplier: z.string().min(1).max(200),
+      amount: z.number().finite().min(0),
+      quantity: z.number().finite().min(0),
+      po_ref: z.string().min(1).max(120).optional(),
+      invoice_no: z.string().min(1).max(120).optional(),
+      date: z.string().min(1).max(40),
+    }).strict();
+    const b = parse(z.object({
+      purchase_order: doc,
+      goods_receipt: doc.nullable().optional(),
+      invoice: doc,
+      invoices: z.array(doc).max(1000).optional(),
+      tolerance_percent: z.number().finite().min(0).max(100).optional(),
+    }).strict(), raw);
+    return {
+      defaults: AI_PROCUREMENT_DEFAULTS,
+      match: threeWayMatch(b.purchase_order, b.goods_receipt ?? null, b.invoice, b.tolerance_percent ?? 0),
+      duplicate_invoices: duplicateInvoices(b.invoices ?? [b.invoice]),
+    };
   }
   async plcBudgetCreate(raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");

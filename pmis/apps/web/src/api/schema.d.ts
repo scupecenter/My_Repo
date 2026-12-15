@@ -83,6 +83,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo-baseline/procurement-match/assess": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assess a three-way procurement match (compute only, writes nothing)
+         * @description Purchase order, goods receipt and invoice discrepancies and duplicate invoices are review flags with citations, off by default; AI never approves a purchase and never pays.
+         */
+        post: operations["pmoProcurementMatchAssess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo-baseline/plc-budget/budgets": {
         parameters: {
             query?: never;
@@ -57175,6 +57195,37 @@ export interface operations {
         };
     };
     pmoPlcBudgetAssess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoProcurementMatchAssess: {
         parameters: {
             query?: never;
             header?: never;

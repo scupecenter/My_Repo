@@ -943,6 +943,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/pmo-baseline/plc-budget/budgets'],
   ['get', '/pmo-baseline/plc-budget/budgets/:id'],
   ['post', '/pmo-baseline/plc-budget/assess'],
+  ['post', '/pmo-baseline/procurement-match/assess'],
   ['post', '/pmo-baseline/plc-budget/budgets'],
   ['post', '/pmo-baseline/plc-budget/budgets/:id/drawdown'],
   ['post', '/pmo-baseline/plc-business-case-finance/assess'],

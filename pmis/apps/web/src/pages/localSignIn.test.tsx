@@ -516,7 +516,7 @@ describe('hybrid mode list', () => {
       'POST /pmo-baseline/periods', 'POST /pmo-baseline/periods/:id/close', 'POST /pmo-baseline/person-rates',
       'GET /pmo-baseline/scenarios', 'GET /pmo-baseline/scenarios/:id', 'POST /pmo-baseline/scenarios',
       'POST /pmo-baseline/scenarios/:id/links', 'POST /pmo-baseline/scenarios/:id/status', 'GET /pmo-baseline/evm',
-      'GET /pmo-baseline/plc-budget/budgets', 'GET /pmo-baseline/plc-budget/budgets/:id', 'POST /pmo-baseline/plc-budget/assess',
+      'GET /pmo-baseline/plc-budget/budgets', 'GET /pmo-baseline/plc-budget/budgets/:id', 'POST /pmo-baseline/plc-budget/assess', 'POST /pmo-baseline/procurement-match/assess',
       'POST /pmo-baseline/plc-budget/budgets', 'POST /pmo-baseline/plc-budget/budgets/:id/drawdown', 'POST /pmo-baseline/plc-business-case-finance/assess',
       'POST /pmo-baseline/plc-governance/layer', 'GET /pmo-baseline/evm/settings', 'POST /pmo-baseline/evm/settings',
       'POST /pmo-baseline/evm-records/:kind', 'GET /pmo-baseline/plc-tolerance/settings', 'POST /pmo-baseline/plc-tolerance/settings',
