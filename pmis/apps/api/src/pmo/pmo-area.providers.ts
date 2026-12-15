@@ -25,6 +25,8 @@ import { PmoFeaturesSettingsController } from '../pmo-features/pmo-features-sett
 import { PmoFeaturesService } from '../pmo-features/pmo-features.service';
 import { Pmo14Controller as Pmo14FeaturesController } from '../pmo-features/pmo14.controller';
 import { Pmo14Service as Pmo14FeaturesService } from '../pmo-features/pmo14.service';
+import { SalesReadinessController } from '../sales-readiness/sales-readiness.controller';
+import { SalesReadinessService } from '../sales-readiness/sales-readiness.service';
 import { PmoExportsController } from '../pmo-exports/pmo-exports.controller';
 import { PmoExportsService } from '../pmo-exports/pmo-exports.service';
 import { PmoExportKinds } from '../pmo-exports/pmo-export.kind'; // 0.15.10900
@@ -32,18 +34,18 @@ import { PmoExportKinds } from '../pmo-exports/pmo-export.kind'; // 0.15.10900
 /** The PMO area wiring as lists, spread into app.module.ts at the positions
  * the individual controllers/providers held, so app.module stays under its
  * import ceiling. Foundation (integration + foundation + settings), the
- * PMO bundles (path/PLC surfaces, governance, rollout, baseline, features)
+ * PMO bundles (path/PLC surfaces, governance, rollout, baseline, sales readiness, features)
  * and PMO exports each keep their original registration order. */
 export const PMO_FOUNDATION_CONTROLLERS = [PmoIntegrationController, PmoSettingsController, PmoFoundationController];
 export const PMO_FOUNDATION_PROVIDERS = [PmoIntegrationService, PmoFoundationService];
 export const PMO_BUNDLE_CONTROLLERS = [
   PmoPathController, PmoPathSettingsController, PlcSurfaces15Controller, PlcCreation22Controller, PlcFoundation28Controller, Plc32Controller,
-  PmoGovernanceController, RolloutPlanController, PmoBaselineController,
+  PmoGovernanceController, RolloutPlanController, PmoBaselineController, SalesReadinessController,
   PmoFeaturesController, PmoFeaturesSettingsController, Pmo14FeaturesController,
 ];
 export const PMO_BUNDLE_PROVIDERS = [
   PmoPathService, PlcSurfaces15Service, PlcCreation22Service, PlcFoundation28Service, Plc32Service,
-  PmoGovernanceService, RolloutPlanService, PmoBaselineService,
+  PmoGovernanceService, RolloutPlanService, PmoBaselineService, SalesReadinessService,
   PmoFeaturesService, Pmo14FeaturesService,
 ];
 export const PMO_EXPORTS_CONTROLLERS = [PmoExportsController];

@@ -210,7 +210,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   /**
    * 0530 (B1): the hourly step of the notification policy (setting notifications.policy): approval reminders and escalations, the no-holder alert, the idle-task alert and the
    * retention of old notices (database function notif_policy_tick), then, once the policy digest hour has come in the policy time zone, the approval digest (0362) and the
-   * weekly digest (0166, Sundays only). All of it is idempotent: a later run of the same day writes nothing twice. Never throws; null when it failed.
+   * weekly digest (0166, Sundays only). All of it is idempotent: a later run of the same day writes nothing twice. Never throws.
+   * The sales-readiness tick (9968) rides this hourly step but is independent of the notification_policy switch:
+   * it is judged only by its own sales_readiness registry row, so switching notifications off (or a failed/locked
+   * policy tick) never blocks license-expiry notices, the audit seal or retention.
    */
   runPolicyTick(): Promise<PolicyTickResult | null> {
     if (this.policyInflight) return this.policyInflight;
@@ -221,14 +224,29 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return p;
   }
 
-  /** FR-8 (1097) + Report2 A2 (8040): the scheduler registry; a missing row means ON, so an existing loop is unchanged. */
+  /** FR-8 (1097) + Report2 A2 (8040): the scheduler registry; seeded-ON loops fail open on a missing row/read error, seeded-OFF loops (sales_readiness) fail closed. */
   private jobEnabled(code: Parameters<typeof jobEnabled>[1]): Promise<boolean> {
     return jobEnabled(this.db, code);
   }
 
   private async policyStep(): Promise<PolicyTickResult | null> {
+    const result: PolicyTickResult = {};
+    if (await this.jobEnabled('notification_policy')) {
+      const policy = await this.notificationPolicyStep();
+      if (policy) Object.assign(result, policy);
+    }
+    // 9968: sales-readiness expiry notices, audit seal and retention through
+    // the one central tick (sales_readiness_tick), independent of the
+    // notification_policy switch above; its own registry switch is seeded
+    // OFF, so this costs one gate read until an admin activates it.
+    const sales = await this.salesReadinessTick();
+    if (sales > 0) result.salesReadiness = sales;
+    return result;
+  }
 
-    if (!(await this.jobEnabled('notification_policy'))) return null;    let counts: Record<string, number> = {};
+  /** The notification-policy part of the hourly step; null when its tick failed or was locked. */
+  private async notificationPolicyStep(): Promise<PolicyTickResult | null> {
+    let counts: Record<string, number> = {};
     let due = false;
     const tick = await this.runs.run('notification_policy', async (tx) => {
       const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.notification_policy')) AS ok`;
@@ -272,6 +290,23 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // cheap call. Never throws.
     await this.askRetentionTick();
     return result;
+  }
+
+  /** 9968: one pass of the sales-readiness tick (license/support expiry notices, periodic audit seal,
+   * backup/export journal retention) through the central hourly step; no parallel engine. The
+   * sales_readiness registry switch is seeded OFF (declared activation lock). Never throws. */
+  private async salesReadinessTick(): Promise<number> {
+    if (!(await this.jobEnabled('sales_readiness'))) return 0;
+    const n = await this.runs.run('sales_readiness', async (tx) => {
+      const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT sales_readiness_tick() AS t`;
+      return Object.values(r[0]?.t ?? {}).reduce((x, y) => x + Number(y), 0);
+    });
+    if (n === null) {
+      this.log.warn('sales readiness tick failed');
+      await this.syslog.write('error', 'sales readiness tick failed', {});
+      return 0;
+    }
+    return n;
   }
 
   /** 8080: one pass of the Ask retention sweep: conversations idle past the setting's days leave (design

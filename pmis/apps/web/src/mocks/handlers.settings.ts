@@ -1297,6 +1297,54 @@ const apiPerfView = () => ({
     db_p95_ms: 150, app_p95_ms: 90, avg_queries: 6.5, max_queries: 21, nplus1_requests: 3, budget_breaches: 1 }],
   alerts: apiPerfState.alerts,
 });
+/** PMO bundle J-5 (contracts 0.15.9960-0.15.9965): the sales-readiness mock state (one on-prem installation). */
+interface SalesReadinessRun { id: string; kind: 'upgrade' | 'rollback'; from_version: string; to_version: string; status: 'ok' | 'failed' | 'rolled_back'; backup_ref: string | null; reason: string; recorded_at: string; recorded_by: string | null }
+interface SalesReadinessStep { step: 'domain' | 'branding' | 'identity' | 'mfa' | 'license' | 'backup'; status: 'pending' | 'done' | 'skipped'; choice: string | null; detail: string | null; updated_at: string; updated_by: string | null }
+interface SalesReadinessBackupRow { id: string; kind: 'full' | 'incremental'; location: string; size_bytes: number | null; checksum: string | null; status: 'ok' | 'failed' | 'running'; started_at: string; finished_at: string | null; recorded_at: string; recorded_by: string | null }
+interface SalesReadinessRestoreRow { id: string; backup_id: string; kind: 'drill' | 'restore'; status: 'requested' | 'ok' | 'failed'; requested_at: string; finished_at: string | null; note: string | null; requested_by: string | null }
+interface SalesReadinessSlaHours { critical: number; high: number; medium: number; low: number }
+interface SalesReadinessSlaPlan { plan: 'standard' | 'premium'; response_hours: SalesReadinessSlaHours; resolution_hours: SalesReadinessSlaHours; business_hours: string; channels: string[] }
+interface SalesReadinessCaseRow { id: string; title: string; severity: 'critical' | 'high' | 'medium' | 'low'; status: 'open' | 'in_progress' | 'waiting' | 'resolved' | 'closed'; description: string | null; response_due_at: string; resolution_due_at: string; opened_at: string; opened_by: string | null; resolved_at: string | null; breached: boolean }
+const SR = () => (C() as ReturnType<typeof C> & { salesReadiness?: {
+  installed_version: string; runs: SalesReadinessRun[];
+  license: { activated: boolean; status: string; issued_to: string | null; expires_at: string | null; activated_at: string | null; fingerprint_prefix: string | null; expiry_reminder_days: number };
+  steps: SalesReadinessStep[]; completed_at: string | null;
+  backups: SalesReadinessBackupRow[]; drills: SalesReadinessRestoreRow[]; restores: SalesReadinessRestoreRow[];
+  exports: { id: string; since: string; until: string; format: 'json' | 'csv'; first_id: number; last_id: number; row_count: number; sha256: string; exported_at: string; exported_by: string | null }[];
+  seals: { id: string; sealed_from: string; sealed_to: string; first_id: number; last_id: number; row_count: number; sha256: string; sealed_at: string; sealed_by: string | null }[];
+  sla_default: 'standard' | 'premium'; sla: SalesReadinessSlaPlan[]; cases: SalesReadinessCaseRow[];
+} }).salesReadiness ??= {
+  installed_version: '0.15.9965', runs: [],
+  license: { activated: false, status: 'not_activated', issued_to: null, expires_at: null, activated_at: null, fingerprint_prefix: null, expiry_reminder_days: 30 },
+  steps: (['domain', 'branding', 'identity', 'mfa', 'license', 'backup'] as const).map((s) => ({ step: s, status: 'pending' as const, choice: null, detail: null, updated_at: '2026-12-11T00:00:00.000Z', updated_by: null })),
+  completed_at: null, backups: [], drills: [], restores: [], exports: [], seals: [],
+  sla_default: 'standard',
+  sla: [
+    { plan: 'standard', response_hours: { critical: 4, high: 8, medium: 24, low: 72 }, resolution_hours: { critical: 24, high: 72, medium: 120, low: 240 }, business_hours: 'Sun-Thu 08:00-17:00', channels: ['in_app', 'email'] },
+    { plan: 'premium', response_hours: { critical: 1, high: 2, medium: 8, low: 24 }, resolution_hours: { critical: 8, high: 24, medium: 72, low: 120 }, business_hours: 'Sun-Sat 08:00-20:00', channels: ['in_app', 'email', 'phone'] },
+  ],
+  cases: [],
+};
+const srStatus = () => {
+  const s = SR();
+  const lastOk = [...s.backups].reverse().find((b) => b.status === 'ok');
+  const lastRun = s.runs[s.runs.length - 1];
+  return {
+    installation: { installed_version: s.installed_version, installed_at: '2026-12-11T00:00:00.000Z', runs: s.runs.length,
+      last_run: lastRun ? { kind: lastRun.kind, from_version: lastRun.from_version, to_version: lastRun.to_version, status: lastRun.status, backup_ref: lastRun.backup_ref, recorded_at: lastRun.recorded_at } : null,
+      upgrade_script: 'tools/install/update.sh', rollback_script: 'tools/install/rollback.sh', pre_update_backup_script: 'tools/install/backup.sh' },
+    license: s.license,
+    setup: { steps: s.steps.map(({ updated_by: _u, ...rest }) => rest), completed_at: s.completed_at,
+      required_done: (['domain', 'branding', 'identity', 'mfa'] as const).every((st) => s.steps.find((x) => x.step === st)?.status === 'done'),
+      required_steps: ['domain', 'branding', 'identity', 'mfa'], consumed_settings: {}, project_limit: null },
+    backups: { last_success: lastOk ? { at: lastOk.finished_at ?? lastOk.recorded_at, mode: lastOk.kind, type: lastOk.kind } : null,
+      runs: s.backups.length, restores: s.restores.length, drills: s.drills.length, retention_days: 365, require_before_restore: true },
+    audit: { exports: s.exports.length, seals: s.seals.length, last_seal_at: s.seals[s.seals.length - 1]?.sealed_at ?? null },
+    support: { default_plan: s.sla_default, open_cases: s.cases.filter((c) => c.status !== 'closed' && c.status !== 'resolved').length,
+      breached_cases: s.cases.filter((c) => c.breached).length },
+    sales_settings: { version: 1, items: [] },
+  };
+};
 
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
@@ -5669,6 +5717,256 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     };
     return HttpResponse.json(askView(), tag(askState.version));
   }),
+  // ------------------------------------------------------------------ sales readiness (PMO bundle J-5, contracts 0.15.9960-0.15.9965)
+  http.get(`${B}/sales-readiness/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json(srStatus()); }),
+  http.get(`${B}/sales-readiness/installation/runs`, () => { const g = guard(); if (g) return g; return HttpResponse.json([...SR().runs].reverse()); }),
+  http.post(`${B}/sales-readiness/installation/runs`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ kind?: string; from_version?: string; to_version?: string; status?: string; backup_ref?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const run: SalesReadinessRun = { id: crypto.randomUUID(), kind: (b.kind ?? 'upgrade') as 'upgrade' | 'rollback', from_version: b.from_version ?? s.installed_version, to_version: b.to_version ?? s.installed_version, status: (b.status ?? 'ok') as SalesReadinessRun['status'], backup_ref: b.backup_ref ?? null, reason: b.reason ?? '', recorded_at: new Date().toISOString(), recorded_by: null };
+    s.runs.push(run);
+    if (run.status === 'ok') s.installed_version = run.to_version;
+    return HttpResponse.json(run);
+  }),
+  http.get(`${B}/sales-readiness/license`, () => { const g = guard(); if (g) return g; return HttpResponse.json(SR().license); }),
+  http.post(`${B}/sales-readiness/license/activate`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ key?: string; issued_to?: string; expires_at?: string | null; reason?: string }>(request);
+    if (!/^SHAM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(b.key ?? '')) return problem(422, 'validation_failed', 'The license key must look like SHAM-XXXX-XXXX-XXXX-XXXX');
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    s.license = { activated: true, status: 'active', issued_to: b.issued_to ?? '', expires_at: b.expires_at ?? null, activated_at: new Date().toISOString(), fingerprint_prefix: '00000000', expiry_reminder_days: 30 };
+    return HttpResponse.json(s.license);
+  }),
+  http.post(`${B}/sales-readiness/license/revoke`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    s.license = { ...s.license, status: 'revoked' };
+    return HttpResponse.json(s.license);
+  }),
+  http.get(`${B}/sales-readiness/setup`, () => { const g = guard(); if (g) return g; const st = srStatus().setup; return HttpResponse.json(st); }),
+  http.post(`${B}/sales-readiness/setup/step`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ step?: string; status?: string; choice?: string | null; detail?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = s.steps.find((x) => x.step === b.step);
+    if (!row) return problem(422, 'validation_failed', 'Unknown setup step');
+    row.status = (b.status ?? 'done') as SalesReadinessStep['status']; row.choice = b.choice ?? null; row.detail = b.detail ?? null; row.updated_at = new Date().toISOString();
+    return HttpResponse.json(row);
+  }),
+  http.post(`${B}/sales-readiness/setup/complete`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const missing = (['domain', 'branding', 'identity', 'mfa'] as const).filter((st) => s.steps.find((x) => x.step === st)?.status !== 'done');
+    if (missing.length) return problem(422, 'validation_failed', `Required steps are still missing: ${missing.join(', ')}`);
+    s.completed_at = new Date().toISOString();
+    return HttpResponse.json(srStatus().setup);
+  }),
+  http.get(`${B}/sales-readiness/backups`, () => { const g = guard(); if (g) return g; const s = SR(); return HttpResponse.json({ status: srStatus().backups, runs: [...s.backups].reverse(), restores: [...s.restores].reverse() }); }),
+  http.post(`${B}/sales-readiness/backups/record`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ kind?: string; location?: string; size_bytes?: number | null; checksum?: string | null; status?: string; started_at?: string | null; finished_at?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row: SalesReadinessBackupRow = { id: crypto.randomUUID(), kind: (b.kind ?? 'full') as 'full' | 'incremental', location: b.location ?? '', size_bytes: b.size_bytes ?? null, checksum: b.checksum ?? null, status: (b.status ?? 'ok') as 'ok' | 'failed' | 'running', started_at: b.started_at ?? new Date().toISOString(), finished_at: b.finished_at ?? null, recorded_at: new Date().toISOString(), recorded_by: null };
+    s.backups.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.post(`${B}/sales-readiness/backups/:id/drill`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ result?: string; note?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    if (!s.backups.find((x) => x.id === params.id)) return problem(404, 'not_found', 'Backup not found');
+    const row: SalesReadinessRestoreRow = { id: crypto.randomUUID(), backup_id: String(params.id), kind: 'drill', status: (b.result ?? 'ok') as 'ok' | 'failed', requested_at: new Date().toISOString(), finished_at: new Date().toISOString(), note: b.note ?? null, requested_by: null };
+    s.drills.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.post(`${B}/sales-readiness/backups/:id/restore-request`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    if (!s.backups.find((x) => x.id === params.id)) return problem(404, 'not_found', 'Backup not found');
+    const row: SalesReadinessRestoreRow = { id: crypto.randomUUID(), backup_id: String(params.id), kind: 'restore', status: 'requested', requested_at: new Date().toISOString(), finished_at: null, note: null, requested_by: null };
+    s.restores.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/sales-readiness/audit/exports`, () => { const g = guard(); if (g) return g; const s = SR(); return HttpResponse.json({ exports: [...s.exports].reverse(), seals: [...s.seals].reverse() }); }),
+  http.post(`${B}/sales-readiness/audit/export`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ since?: string; until?: string; format?: string; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = { id: crypto.randomUUID(), since: b.since ?? '2026-12-01T00:00:00.000Z', until: b.until ?? '2026-12-11T00:00:00.000Z', format: (b.format ?? 'json') as 'json' | 'csv', first_id: 1, last_id: 0, row_count: 0, sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', exported_at: new Date().toISOString(), exported_by: null };
+    s.exports.push(row);
+    return HttpResponse.json({ export_id: row.id, since: row.since, until: row.until, format: row.format, row_count: row.row_count, sha256: row.sha256, rows: [] });
+  }),
+  http.post(`${B}/sales-readiness/audit/exports/:id/verify`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = s.exports.find((x) => x.id === params.id);
+    if (!row) return problem(404, 'not_found', 'Export not found');
+    return HttpResponse.json({ export_id: row.id, matches: true, stored_sha256: row.sha256, recomputed_sha256: row.sha256, stored_row_count: row.row_count, row_count: row.row_count });
+  }),
+  http.post(`${B}/sales-readiness/audit/seal`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = { id: crypto.randomUUID(), sealed_from: '2026-12-10T00:00:00.000Z', sealed_to: new Date().toISOString(), first_id: 1, last_id: 0, row_count: 0, sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', sealed_at: new Date().toISOString(), sealed_by: null };
+    s.seals.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/sales-readiness/support/sla`, () => { const g = guard(); if (g) return g; const s = SR(); return HttpResponse.json({ default_plan: s.sla_default, policies: s.sla.map((x) => ({ plan: x.plan, response_hours_critical: x.response_hours.critical, response_hours_high: x.response_hours.high, response_hours_medium: x.response_hours.medium, response_hours_low: x.response_hours.low, resolution_hours_critical: x.resolution_hours.critical, resolution_hours_high: x.resolution_hours.high, resolution_hours_medium: x.resolution_hours.medium, resolution_hours_low: x.resolution_hours.low, business_hours: x.business_hours, channels: x.channels, updated_at: '2026-12-11T00:00:00.000Z' })) }); }),
+  http.put(`${B}/sales-readiness/support/sla/:plan`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ response_hours?: SalesReadinessSlaHours; resolution_hours?: SalesReadinessSlaHours; business_hours?: string; channels?: string[]; is_default?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = s.sla.find((x) => x.plan === params.plan);
+    if (!row) return problem(404, 'not_found', 'Unknown SLA plan');
+    if (b.response_hours) row.response_hours = b.response_hours;
+    if (b.resolution_hours) row.resolution_hours = b.resolution_hours;
+    if (b.business_hours) row.business_hours = b.business_hours;
+    if (b.channels) row.channels = b.channels;
+    if (b.is_default) s.sla_default = row.plan;
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/sales-readiness/support/cases`, () => { const g = guard(); if (g) return g; return HttpResponse.json([...SR().cases].reverse()); }),
+  http.post(`${B}/sales-readiness/support/cases`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ title?: string; severity?: string; description?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    if ((b.title ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A title of at least 3 characters is required');
+    const s = SR();
+    const now = new Date();
+    const plan = s.sla.find((x) => x.plan === s.sla_default) ?? s.sla[0];
+    const row: SalesReadinessCaseRow = { id: crypto.randomUUID(), title: b.title ?? '', severity: (b.severity ?? 'medium') as SalesReadinessCaseRow['severity'], status: 'open', description: b.description ?? null, response_due_at: new Date(now.getTime() + plan.response_hours[b.severity as keyof SalesReadinessSlaHours ?? 'medium'] * 3600000).toISOString(), resolution_due_at: new Date(now.getTime() + plan.resolution_hours[b.severity as keyof SalesReadinessSlaHours ?? 'medium'] * 3600000).toISOString(), opened_at: now.toISOString(), opened_by: null, resolved_at: null, breached: false };
+    s.cases.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.patch(`${B}/sales-readiness/support/cases/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ status?: string; note?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR();
+    const row = s.cases.find((x) => x.id === params.id);
+    if (!row) return problem(404, 'not_found', 'Case not found');
+    const next = (b.status ?? row.status) as SalesReadinessCaseRow['status'];
+    const allowed: Record<string, string[]> = { open: ['in_progress', 'waiting', 'closed'], in_progress: ['waiting', 'resolved', 'closed'], waiting: ['in_progress', 'resolved', 'closed'], resolved: ['closed', 'in_progress'], closed: [] };
+    if (next !== row.status && !allowed[row.status].includes(next)) return problem(422, 'validation_failed', `Cannot move a case from ${row.status} to ${next}`);
+    row.status = next;
+    if (next === 'resolved' && !row.resolved_at) { row.resolved_at = new Date().toISOString(); row.breached = new Date(row.resolved_at) > new Date(row.resolution_due_at); }
+    return HttpResponse.json(row);
+  }),
+
+  http.get(`${B}/sales-readiness/entitlements/settings`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { entSettings?: Record<string, unknown>; entVersion?: number };
+    s.entSettings ??= { enabled: false, enforce_seats: false, enforce_modules: false, grace_days: 30, offline_activation: true,
+      diagnostics_include: ['version', 'license', 'settings_keys', 'open_cases', 'recent_errors'], vendor_name: '',
+      vendor_support_email: '', vendor_support_phone: '', support_contract_ref: '', support_contract_expires_at: null,
+      package_signing_key_fingerprint: '', notify_license_expiry: false, notify_support_contract_expiry: false, notify_package: false };
+    return HttpResponse.json({ settings: s.entSettings, version: s.entVersion ?? 1 }); }),
+  http.put(`${B}/sales-readiness/entitlements/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ settings?: Record<string, unknown>; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { entSettings?: Record<string, unknown>; entVersion?: number };
+    s.entSettings = b.settings ?? {}; s.entVersion = (s.entVersion ?? 1) + 1;
+    return HttpResponse.json({ settings: s.entSettings, version: s.entVersion }); }),
+  http.get(`${B}/sales-readiness/entitlements`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { entSettings?: { enabled?: boolean }; entRecords?: Record<string, unknown[]> };
+    if (!s.entSettings?.enabled) return problem(404, 'not_found', 'Not found');
+    const rec = s.entRecords ?? {};
+    return HttpResponse.json({ settings: s.entSettings, edition: null, seat_limit: null, seats_used: 1,
+      seats_remaining: null, seat_limit_exceeded: false, modules: [], activation_mode: 'offline',
+      expires_at: null, grace_days: 30, in_grace: false, support_contracts: rec.support_contract ?? [],
+      diagnostics_packages: rec.diagnostics_package ?? [], offline_packages: rec.offline_package ?? [] }); }),
+  http.post(`${B}/sales-readiness/entitlements/:kind`, async ({ request, params }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ record?: Record<string, unknown>; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { entRecords?: Record<string, unknown[]> };
+    s.entRecords ??= {}; (s.entRecords[String(params.kind)] ??= []).push(b.record ?? {});
+    return HttpResponse.json({ id: '00000000-0000-4000-8000-000000000992', version: 1 }); }),
+  http.get(`${B}/sales-readiness/entitlements/module/:module`, ({ params }) => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { protLicense?: Record<string, unknown>; protSettings?: Record<string, unknown> };
+    const module = String(params.module);
+    const modules = Array.isArray(s.protLicense?.modules) ? (s.protLicense.modules as string[]) : [];
+    const signed = s.protLicense?.signed === true;
+    const licensed = !signed || modules.length === 0 || modules.includes(module);
+    const enforce = s.protSettings?.enforce_modules !== false;
+    return HttpResponse.json({ module, licensed, enforce_modules: enforce,
+      allowed: licensed || !enforce, reason: licensed ? null : 'module_not_licensed',
+      license_status: s.protLicense?.status ?? 'not_activated', signed }); }),
+  http.get(`${B}/sales-readiness/update-trust/settings`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { trustSettings?: Record<string, unknown>; trustVersion?: number };
+    s.trustSettings ??= { require_signed_updates: true, trusted_key_fingerprint: '',
+      allow_downgrade: false, notify_on_reject: true, key_rotation_note: '' };
+    return HttpResponse.json({ settings: s.trustSettings, version: s.trustVersion ?? 1 }); }),
+  http.put(`${B}/sales-readiness/update-trust/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ settings?: Record<string, unknown>; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { trustSettings?: Record<string, unknown>; trustVersion?: number };
+    s.trustSettings = b.settings ?? {}; s.trustVersion = (s.trustVersion ?? 1) + 1;
+    return HttpResponse.json({ settings: s.trustSettings, version: s.trustVersion }); }),
+
+  http.get(`${B}/sales-readiness/protection`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protEvents?: Record<string, unknown>[]; protLicense?: Record<string, unknown> };
+    s.protSettings ??= { enabled: true, require_signed_license: true, enforce_seats: true, enforce_modules: true,
+      enforce_expiry: true, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
+      notify_license_expiry: true, integrity_status: 'unknown', integrity_detail: '', integrity_checked_at: null };
+    return HttpResponse.json({ settings: s.protSettings, installed_version: '0.15.9965', installed_at: '2026-12-11T00:00:00.000Z',
+      update_trust: { require_signed_updates: true, trusted_key_fingerprint: '', allow_downgrade: false, notify_on_reject: true, key_rotation_note: '' },
+      vendor_key_installed: false, vendor_key_fingerprint: null,
+      license: s.protLicense ?? { status: 'not_activated', signed: false, license_id: null, issued_to: null, edition: null,
+        seat_limit: null, seats_used: 1, seats_remaining: null, modules: [], expires_at: null, grace_days: 30,
+        grace_ends_at: null, verified_at: null, signing_key_fingerprint: null, signature_fingerprint_prefix: null, warnings: [] },
+      integrity: { status: String(s.protSettings.integrity_status ?? 'unknown'), detail: String(s.protSettings.integrity_detail ?? ''),
+        checked_at: null, source: 'settings' },
+      events: s.protEvents ?? [] }); }),
+  http.get(`${B}/sales-readiness/protection/settings`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protVersion?: number };
+    s.protSettings ??= { enabled: true, require_signed_license: true, enforce_seats: true, enforce_modules: true,
+      enforce_expiry: true, warn_days: 30, notify_on_reject: true, notify_on_gate: true, notify_on_import: true,
+      notify_license_expiry: true, integrity_status: 'unknown', integrity_detail: '', integrity_checked_at: null };
+    return HttpResponse.json({ settings: s.protSettings, version: s.protVersion ?? 1 }); }),
+  http.put(`${B}/sales-readiness/protection/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ settings?: Record<string, unknown>; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protVersion?: number; protEvents?: Record<string, unknown>[] };
+    s.protSettings = b.settings ?? {}; s.protVersion = (s.protVersion ?? 1) + 1;
+    (s.protEvents ??= []).unshift({ id: `prot-${s.protVersion}`, kind: 'settings_changed', detail: 'Protection settings changed',
+      fingerprint_prefix: null, actor_id: null, created_at: new Date().toISOString() });
+    return HttpResponse.json({ settings: s.protSettings, version: s.protVersion }); }),
+  http.post(`${B}/sales-readiness/license/import-signed`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ document?: { payload?: Record<string, unknown>; signature?: string }; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { protEvents?: Record<string, unknown>[]; protLicense?: Record<string, unknown> };
+    if (!b.document?.payload || !b.document?.signature) {
+      (s.protEvents ??= []).unshift({ id: `prot-rej-${Date.now()}`, kind: 'license_rejected',
+        detail: 'Unsigned licenses are refused', fingerprint_prefix: null, actor_id: null, created_at: new Date().toISOString() });
+      return problem(422, 'validation_failed', 'Unsigned licenses are refused');
+    }
+    const pl = b.document.payload;
+    s.protLicense = { status: 'active', signed: true, license_id: pl.license_id ?? null, issued_to: pl.issued_to ?? null,
+      edition: pl.edition ?? null, seat_limit: pl.seat_limit ?? null, seats_used: 1,
+      seats_remaining: typeof pl.seat_limit === 'number' ? Math.max(pl.seat_limit - 1, 0) : null,
+      modules: pl.modules ?? [], expires_at: pl.expires_at ?? null, grace_days: pl.grace_days ?? 30,
+      grace_ends_at: null, verified_at: new Date().toISOString(), signing_key_fingerprint: null,
+      signature_fingerprint_prefix: null, warnings: [] };
+    (s.protEvents ??= []).unshift({ id: `prot-imp-${Date.now()}`, kind: 'license_imported',
+      detail: `Signed license ${String(pl.license_id ?? '')} imported`, fingerprint_prefix: null, actor_id: null,
+      created_at: new Date().toISOString() });
+    return HttpResponse.json({ license: s.protLicense, already_imported: false }); }),
   // ------------------------------------------------------------------ PMO bundle J-2 (contracts 0.15.9670-0.15.9677): the path and automation
   http.get(`${B}/settings/pmo-path`, () => { const g = needAdmin(); if (g) return g; const j = PP().settings; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/pmo-path`, async ({ request }) => {
