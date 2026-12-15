@@ -1,16 +1,17 @@
 import { Injectable } from '@nestjs/common';
+import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
 import { Prisma } from '../generated/prisma/client';
 import ExcelJS from 'exceljs';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException, problems } from '../common/problem';
 import { boolParam, isCalendarDate, oneParam } from '../common/query';
-import { importMaxRows } from './upload.interceptor';
+import { importMaxRows } from '../imports/upload.interceptor';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { SitesService } from '../sites/sites.service';
 import { writeStructureSheet, type StructureField } from './structure-sheet';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 import { columnToFieldDef, type TemplateDef } from '../template-engine/template-engine';
 
 /** One column of a template (the JSON that tpl_columns() stores with every version). */
@@ -86,8 +87,6 @@ export const MASTER_INFO_PREFILLED = new Set(['m:A', 'm:D', 'm:E', 'm:X', 'm:Y',
 export const STREAM_INFO_PREFILLED = new Set(['site_name', 'region', 'scenario']);
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-export const DATA_SHEET = 'Data';
-export const TPL_SHEET = '_tpl';
 export const LISTS_SHEET = '_lists';
 /** Rows below the pre-filled ones that are formatted and validated for typing. */
 const BLANK_ROWS = 300;

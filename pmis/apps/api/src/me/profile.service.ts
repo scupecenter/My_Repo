@@ -17,7 +17,7 @@ import { MailMessage, MailPort } from '../mail/mail.port';
 import { sendQuietly } from '../mail/noop-mail';
 import { UI_BRANDS, UiBrand } from '../settings/ui-identity.service';
 import { profileUiPrefsSchema, ProfileUiPrefs, UiPrefs } from '../settings/ui-prefs';
-import { DepartmentRef, UserRef, UsersRepo } from '../users/users.repo';
+import { DepartmentRef, UserRef, UsersRepo } from './users.repo';
 
 /**
  * Fields a user changes on their own account (owner decision 2026-11-02). Everything else on the account is admin-owned. The phone left this
