@@ -5,7 +5,7 @@ import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { JobEngineService } from './job-engine.service';
-import { jobHour, onJobHoursChange } from '../schedules/job-hours';
+import { jobHour, onJobHoursChange } from '../common/job-hours';
 
 export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
