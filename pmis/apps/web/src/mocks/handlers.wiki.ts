@@ -3,8 +3,7 @@
 // pages are hidden and never deleted, and the section switches in Settings > Documents > Pages (reason, If-Match, step-up).
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { WikiHistoryRow, WikiPage, WikiPagesSettings } from '@/api/wiki';
-import type { DocBlock } from '@/components/RichDocEditor';
+import type { WikiHistoryRow, WikiPage, WikiPagesSettings, DocBlock } from '@/api/wiki';
 import { db, stepUpValid, viewer, type Db } from './db';
 import { guard, problem, stepUp } from './handlers';
 import { uid } from './ids';
