@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type JSX } from 'react';
 import { API_BASE } from '@/api/client';
 import { useUiPublicIdentity } from '@/api/settings';
 
