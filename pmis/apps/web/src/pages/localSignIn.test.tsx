@@ -875,7 +875,7 @@ describe('hybrid mode list', () => {
       'PUT /pmo-reports/settings', 'GET /pmo-reports/schedules', 'PUT /pmo-reports/schedules',
       'DELETE /pmo-reports/schedules/:x', 'POST /pmo-reports/schedules/:x/run', 'GET /pmo-reports/runs',
       'GET /pmo-reports/runs/:x', 'GET /bi/odata/$metadata', 'POST /project-portfolios',
-      'POST /project-portfolios/assign', 'DELETED picker',
+      'POST /project-portfolios/assign',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
