@@ -101,7 +101,7 @@ DECLARE
   eff_message text := c.error_message;
   eff_since timestamptz := c.error_since;
   eff_seen timestamptz := c.last_seen_at;
-  erp_links jsonb;
+  erp_count integer := 0;
 BEGIN
   probe_present := CASE c.probe_kind
     WHEN 'table' THEN to_regclass('public.' || c.probe_name) IS NOT NULL
@@ -116,8 +116,14 @@ BEGIN
       eff_message := 'The ' || c.display_name_en || ' capability is not present in this database yet.';
       eff_since := coalesce(c.error_since, c.updated_at);
     ELSIF c.key = 'erp' THEN
-      EXECUTE 'SELECT public.integration_links_json()' INTO erp_links;
-      IF erp_links IS NOT NULL AND jsonb_typeof(erp_links) = 'array' AND jsonb_array_length(erp_links) > 0 THEN
+      -- Count links directly: integration_links_json() requires admin.integrations
+      -- view, which a plain wiring reader does not hold.
+      BEGIN
+        SELECT count(*) INTO erp_count FROM public.integration_links;
+      EXCEPTION WHEN OTHERS THEN
+        erp_count := 0;
+      END;
+      IF erp_count > 0 THEN
         eff_state := 'active'; eff_health := 'ok'; eff_error := NULL; eff_message := NULL;
         eff_since := NULL; eff_seen := now();
       ELSE
