@@ -194,6 +194,9 @@ const regressed =
   totals.brokenInternalImports > BASELINE.brokenInternalImports;
 if (regressed) {
   console.error('Dependency graph regression above the shrink-only baseline; see summary.md');
+  // Surface the exact counts as a check annotation, so a red run names the
+  // regressed measure without opening the artifact.
+  console.log(`::error title=Dependency graph baseline::circular ${totals.circularChains}/${BASELINE.circularChains}, real orphans ${totals.realOrphans}/${BASELINE.realOrphans}, broken internal imports ${totals.brokenInternalImports}/${BASELINE.brokenInternalImports}`);
   process.exitCode = 1;
 }
 console.log(`Wrote dependency graph to ${outDir}`);
