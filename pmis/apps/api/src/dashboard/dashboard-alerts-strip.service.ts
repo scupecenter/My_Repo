@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 
 export interface StripExpiry { register_key: string; name_en: string; name_ar: string | null; field: string; expired: number; soon: number; lead_days: number }
 export interface AlertsStrip {

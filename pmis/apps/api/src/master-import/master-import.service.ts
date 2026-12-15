@@ -26,7 +26,7 @@ import { normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
 import { guardedWorkbookSource } from '../imports/import-runner';
 import { OoxmlError, OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
 import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, readRegisterSheets, registerSheetNames } from './register-sheets';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 
 /**
  * Q1 and Q211: the admin-only legacy import of the real Site Master (no `_tpl`) and the comparison report.

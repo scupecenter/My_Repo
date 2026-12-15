@@ -1,4 +1,4 @@
-import { burnStamp, parseStamp, serverStamp } from '../media/photo-stamp';
+import { burnStamp, parseStamp, serverStamp } from '../common/photo-stamp';
 import { GeoService } from '../media/geo.service';
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
@@ -18,7 +18,7 @@ import { attachmentHeader, cleanOriginalName, displayName, NameParts } from './n
 import { evalRule } from './rules';
 import { formatAllowed, sniff } from './sniff';
 import { StorageService, newObjectKey } from './storage.service';
-import { thumbKeysOf } from '../media/thumbs';
+import { thumbKeysOf } from '../common/thumbs';
 import { suggestSlots } from './suggest';
 import { photoMinCount, photosMissing } from './photo-missing.rules';
 

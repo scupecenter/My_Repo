@@ -1,6 +1,6 @@
 import { GeoService } from '../media/geo.service';
 import { readMediaGeo } from '../media/geo';
-import { burnStamp, parseStamp, serverStamp } from '../media/photo-stamp';
+import { burnStamp, parseStamp, serverStamp } from '../common/photo-stamp';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';

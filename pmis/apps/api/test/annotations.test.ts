@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { StorageService } from '../src/documents/storage.service';
-import { loadSharp } from '../src/media/thumbs';
+import { loadSharp } from '../src/common/thumbs';
 import { superDb, startApp } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';

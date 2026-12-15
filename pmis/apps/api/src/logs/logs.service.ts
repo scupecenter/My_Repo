@@ -18,9 +18,9 @@ import { DbService } from '../db/db.service';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { attachmentHeader } from '../documents/naming';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { applyContext, jobContext, parseDevice } from './context';
+import { applyContext, jobContext, parseDevice } from '../auth/context';
 import { WorkbookInput, activityWorkbook } from './activity-workbook';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:?\d{2})$/;

@@ -7,7 +7,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService, Tx } from '../db/db.service';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
 import { extractText } from './text-extract';

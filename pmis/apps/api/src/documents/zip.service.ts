@@ -11,7 +11,7 @@ import { IdempotencyService } from '../common/idempotency.service';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { applyContext } from '../logs/context';
+import { applyContext } from '../auth/context';
 import { SyslogService } from '../auth/syslog.service';
 import { DocumentsService, SITE_DOCS } from './documents.service';
 import { archiveName, attachmentHeader, displayName, safePart } from './naming';

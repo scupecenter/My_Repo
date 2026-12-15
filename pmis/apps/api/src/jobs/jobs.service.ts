@@ -3,11 +3,11 @@ import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { Prisma } from '../generated/prisma/client';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
-import { JobRunsService } from '../logs/job-runs.service';
+import { applyContext, jobContext } from '../auth/context';
+import { JobRunsService } from './job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { AutomationFlowsService } from '../settings/automation-flows.service';
-import { jobHour, onJobHoursChange } from '../schedules/job-hours';
+import { jobHour, onJobHoursChange } from '../common/job-hours';
 import { jobEnabled } from './job-gate';
 
 export const JOB_HOUR = 2;

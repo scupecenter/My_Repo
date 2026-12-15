@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { DbService } from '../db/db.service';
-import { limit } from '../ops/ops-limits';
+import { limit } from './ops-limits';
 import { ProblemException, problems } from './problem';
 
 /** A request that never finished (the API stopped in the middle of it) frees its key after this long. */

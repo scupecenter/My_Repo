@@ -17,7 +17,7 @@ import { DbService } from '../db/db.service';
 import { AccessService } from '../access/access.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { extractUrls, fetchPreview } from './link-previews';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../auth/context';
 import { attachmentHeader, cleanOriginalName } from '../documents/naming';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';

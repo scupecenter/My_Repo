@@ -9,7 +9,7 @@ import { createApp } from '../src/app.factory';
 import type { AppConfig } from '../src/config/config';
 import { BOOTSTRAP_ADMIN, TEST_CONTEXT_KEY } from './global-setup';
 import { beginContext, parseContextKey, type ContextInput } from '../src/db/session-context';
-import { parseMasterKeys } from '../src/documents/file-crypto';
+import { parseMasterKeys } from '../src/config/file-crypto';
 
 
 export const API = '/api/v1';

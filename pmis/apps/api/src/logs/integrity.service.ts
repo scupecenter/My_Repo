@@ -13,8 +13,8 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { nextRunAt } from '../jobs/jobs.service';
 import { gated } from '../jobs/job-gate';
-import { jobHour, onJobHoursChange } from '../schedules/job-hours';
-import { applyContext, jobContext } from './context';
+import { jobHour, onJobHoursChange } from '../common/job-hours';
+import { applyContext, jobContext } from '../auth/context';
 
 export type LogName = 'audit' | 'security';
 /** Positions checked per step (one transaction each), so a large chain never holds one long transaction. */

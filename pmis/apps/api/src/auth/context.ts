@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import type { Request } from 'express';
 import type { Tx } from '../db/db.service';
-import type { AuthContext } from '../auth/auth.types';
+import type { AuthContext } from './auth.types';
 import { beginContext } from '../db/session-context';
 
 /** What the database records about the device behind a request (migration 0045, `audit_log.device`, `security_log.device`). */

@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IdempotencyService } from '../src/common/idempotency.service';
 import { DbService } from '../src/db/db.service';
-import { applyLimits, limit, resetLimits } from '../src/ops/ops-limits';
+import { applyLimits, limit, resetLimits } from '../src/common/ops-limits';
 import { startApp, superDb } from './helpers';
 
 /** The Idempotency-Key store lives in PostgreSQL (migration 1405): a restart or a second process sees the same entries. */

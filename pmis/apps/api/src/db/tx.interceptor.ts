@@ -4,7 +4,7 @@ import { DbService } from './db.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
 import { StepUpService } from '../auth/step-up.service';
-import { applyContext, contextFromRequest } from '../logs/context';
+import { applyContext, contextFromRequest } from '../auth/context';
 import type { Request } from 'express';
 
 type Outcome = { ok: true; value: unknown } | { ok: false; error: ProblemException };

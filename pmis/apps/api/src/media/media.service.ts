@@ -14,9 +14,9 @@ import { DocumentsService, SITE_DOCS } from '../documents/documents.service';
 import { StorageService } from '../documents/storage.service';
 import { RateLimiter } from '../auth/rate-limiter';
 import { SyslogService } from '../auth/syslog.service';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 import { GeoService } from './geo.service';
-import { isThumbSource, loadSharp, makeThumb, thumbKey, thumbMime, ThumbFormat } from './thumbs';
+import { isThumbSource, loadSharp, makeThumb, thumbKey, thumbMime, ThumbFormat } from '../common/thumbs';
 
 /**
  * The central Media gallery (Library > Media, owner decision GAL-1 and LIB-1, 2026-11-27, migration 0396, contract 0.15.292).
