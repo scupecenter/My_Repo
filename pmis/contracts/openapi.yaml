@@ -10,6 +10,7 @@ info:
     - 0.15.11010 (2026-12-12): admin report catalogue (migration 11010, mirror `db/sql/11010_report_catalogue_admin.sql`). Additive, off by default. `GET/PUT /reports/catalogue` and `DELETE /reports/catalogue/{key}` manage admin-added ready reports over the same report_key (register, group, bilingual titles, grouping, default view, sort order); an entry appears only once an admin enables it, and a key may not shadow a built-in report. The bilingual settings screen (Settings > Data > Report catalogue) also carries saved-design sharing.
     - 0.15.10980 (2026-12-12): report/template from a saved view in one click (migration 10980). Additive, off by default. `POST /reports/designs/from-view` creates a design from a saved view and answers the run payload.
     - 0.15.10810 (2026-12-12): Report Center (DD-G1): the ready report library, run API, page, join, saved designs and ranking (migration 10810, mirror `db/sql/10810_report_designs.sql`). Additive. `GET /reports/ready` (`getReadyReports`): the ready reports the caller may run, grouped (a report whose register the caller cannot view in any region is left out); `GET /reports/library` stays the folder-and-tag organisation of the library. `POST /reports/ready/{key}/run` (`runReport`): body `{region_id?, from?, to?, company_id?, group_by?, join?}`; the answer holds `as_of`, `freshness` (`live`), the columns, the rows (voided records left out, at most 5000, `truncated` says when more exist), the groups with counts and sums of number columns, the totals and a bar series. It reads through the register list service, so the view grant, regions and row rules are the register screen's own; nothing is written and no permission changes. `join` `{source, left, right, type}` joins a second ready report that reads a register (not the ranking, not the same report): each side is read under the caller's own access and rows are matched in memory (equal text, ignoring case and spaces); right columns are added as `r_<code>`. The page `/reports/center` (table, cards, grouped with totals, chart; CSV download with the as-of line first; A4 print) honours the export lock. Saved designs: `GET/PUT /reports/designs`, `DELETE /reports/designs/{id}` (hides): options of one report (display, period, grouping, join), private or shared read only, 30 per owner, no figures stored. The site portfolio (`site_portfolio`, group Projects) reads the sites layer itself (dashboard view right and regions; phase, type, batch, status per site). The PMO metrics report (`pmo_metrics`, group Projects) consumes the one PMO metrics engine (the metrics dictionary): every figure is its value function with formula, inputs and coverage, and the report is offered only once that engine has landed. The contractor and company ranking (`contractor_ranking`, group Projects) reads the K5 score engine: rank, company, score, band, each factor with its weight and the bounded manual adjustment, grouped by band. No new permission, role or grant.
+    - 0.15.2895 (2026-12-02): MSG-1 GAP-3, propose a task from a message (migration 2895, mirror `db/sql/2895_msg_task_proposals.sql`). Additive: `POST /messages/actions/{message_id}/task-proposals`, `GET /messages/threads/{thread_id}/task-proposals`, `POST /messages/task-proposals/{proposal_id}/withdraw`, `POST /messages/task-proposals/{proposal_id}/link-task`, `GET /messages/task-proposals-for-task/{task_id}`; a proposal never creates a task, a member links it to an existing task.
     - PMI/PRINCE2 report Ask context (2026-12-14, topic 9, no migration): `POST /ask/pmi-report-context` builds a sourced, proposal-only context over an exception/checkpoint/highlight report assembled in the Report Center — dedupe key, lineage and decision/tolerance/stage references carried, mismatched decision or unsourced claim refused, gated by the one Ask switch and dashboard view scope, same context on wide/mobile/connect/field. Ask never issues, approves or re-sends the report. Additive, no new permission key.
     - 0.15.9940 (2026-12-14, migration 9940, mirror `db/sql/9940_settings_registry_ai_reader.sql`): the ONE Ask entry, panel and shortcut, unified with the Ask experience on main (9939), plus the ai.reader settings-registry declaration renumbered from the colliding 9659 (taken on main by the Connect registry keys). Wide screens: a fixed header entry with a contextual panel, never a floating button over tables, forms or maps; mobile, Connect and field: a restricted navigation entry (bottom tab bar, or the menu drawer while no tab bar shows) with a bottom panel. `ask.features.experience.visibility` (Settings > Ask, the single Ask settings set) holds show/hide, header position (header_start|header_end), panel size (sm|md|lg), the one shortcut (ctrl+shift+k|ctrl+.|ctrl+/|alt+a|none, default ctrl+shift+k) and excluded_surfaces (subset of tables|forms|maps|connect|field|reports|settings|records|centres), validated in admin_set_ask_features and governing the header entry, navigation entry, contextual bar, command palette, record entry, panel and shortcut alike; `ai.config.ask` holds model tuning only and refuses a visibility key. The entry also requires the caller's ai view role permission inside their membership (region) scope. `GET /ai/ask/availability` (`getAiAskAvailability`) answers 200 `{available}` whether or not the independent Ask module is present; while absent no Ask entry is shown. There is no parallel answer door: questions run through the one Ask panel and `POST /ask` with context, history and Connect threads. Additive.
     - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
@@ -4220,6 +4221,107 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
 
   # ------------------------------------------------------------------ messages (0.4.0)
+  /messages/actions/{message_id}/task-proposals:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: proposeTaskFromMessage
+      summary: Propose a task from this message
+      description: '0.15.2895. Any member of the thread. Never creates a task: the system has no ad-hoc task creation (a future owner decision); a member links the proposal to an existing task. The title defaults to the start of the message text.'
+      x-db-path: msg_task_propose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '201':
+          description: The proposal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageTaskProposal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/task-proposals:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: listTaskProposals
+      summary: The task proposals of a thread, newest first
+      description: '0.15.2895. Members only.'
+      x-db-path: msg_task_proposal_list
+      responses:
+        '200':
+          description: The proposals.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MessageTaskProposal' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /messages/task-proposals/{proposal_id}/withdraw:
+    parameters:
+      - { name: proposal_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: withdrawTaskProposal
+      summary: Withdraw a pending proposal (the proposer)
+      description: '0.15.2895.'
+      x-db-path: msg_task_proposal_withdraw
+      responses:
+        '204': { description: 'Withdrawn.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/task-proposals/{proposal_id}/link-task:
+    parameters:
+      - { name: proposal_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: linkTaskProposal
+      summary: Link a pending proposal to an existing task
+      description: '0.15.2895. Any member of the thread; the task must exist (the meeting_decision_link_task pattern of 0.15.2120).'
+      x-db-path: msg_task_proposal_link_task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [task_id]
+              properties:
+                task_id: { type: string, format: uuid }
+      responses:
+        '204': { description: 'Linked.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/task-proposals-for-task/{task_id}:
+    parameters:
+      - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: taskProposalSources
+      summary: The source messages of a task
+      description: '0.15.2895. The linked proposals that name the task, for the members of the source thread (the task view can show "from a message").'
+      x-db-path: msg_task_proposal_for_task
+      responses:
+        '200':
+          description: The linked proposals.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MessageTaskProposal' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /messages/contacts:
     get:
       tags: [messages]
@@ -52093,6 +52195,20 @@ components:
         hits: { type: array, items: { $ref: '#/components/schemas/MessageSearchHit' } }
         next_cursor: { type: [string, 'null'] }
         fuzzy: { type: boolean }
+    MessageTaskProposal:
+      type: object
+      required: [id, thread_id, message_id, title, status, task_id, proposed_by, linked_by, linked_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        thread_id: { type: string, format: uuid }
+        message_id: { type: string, format: uuid }
+        title: { type: string }
+        status: { type: string, enum: [pending, linked, withdrawn] }
+        task_id: { type: [string, 'null'], format: uuid }
+        proposed_by: { type: string, format: uuid }
+        linked_by: { type: [string, 'null'], format: uuid }
+        linked_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
     MessageThread:
       type: object
       required: [id, subject, participants, original, replies]
