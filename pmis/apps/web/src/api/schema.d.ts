@@ -4,194 +4,6 @@
  */
 
 export interface paths {
-    "/messages/actions/{message_id}/task-proposals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                message_id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Propose a task from this message
-         * @description 0.15.2895. Any member of the thread. Never creates a task: the system has no ad-hoc task creation (a future owner decision); a member links the proposal to an existing task. The title defaults to the start of the message text.
-         */
-        post: operations["proposeTaskFromMessage"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/messages/threads/{thread_id}/task-proposals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                thread_id: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * The task proposals of a thread, newest first
-         * @description 0.15.2895. Members only.
-         */
-        get: operations["listTaskProposals"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/messages/task-proposals/{proposal_id}/withdraw": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposal_id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Withdraw a pending proposal (the proposer)
-         * @description 0.15.2895.
-         */
-        post: operations["withdrawTaskProposal"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/messages/task-proposals/{proposal_id}/link-task": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposal_id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Link a pending proposal to an existing task
-         * @description 0.15.2895. Any member of the thread; the task must exist (the meeting_decision_link_task pattern of 0.15.2120).
-         */
-        post: operations["linkTaskProposal"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/messages/task-proposals-for-task/{task_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * The source messages of a task
-         * @description 0.15.2895. The linked proposals that name the task, for the members of the source thread (the task view can show "from a message").
-         */
-        get: operations["taskProposalSources"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/notification-intelligence": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Notification intelligence settings and scored inbox (0.15.11730)
-         * @description The settings (off by default) plus, while enabled, the caller own visible inbox scored, collapsed and explained, with the fatigue state. While off, items answer empty and fatigue null. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
-         */
-        get: operations["getNotificationIntelligence"];
-        /**
-         * Set notification intelligence (reason, step-up, If-Match, audited) (0.15.11730)
-         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `notification_intelligence_update`.
-         */
-        put: operations["setNotificationIntelligence"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/registers/quality/records/{record_id}/reinspect": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                record_id: components["parameters"]["RegisterRecordId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reinspectQualityRecord"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/registers/quality/records/{record_id}/ncr": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                record_id: components["parameters"]["RegisterRecordId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["raiseQualityNcr"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/registers/quality/records/{record_id}/capa-close": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                record_id: components["parameters"]["RegisterRecordId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["closeQualityCapa"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/pmo-wbs/{site_id}/structures/settings": {
         parameters: {
             query?: never;
@@ -488,6 +300,54 @@ export interface paths {
          *     user (429 `rate_limited`).
          */
         post: operations["pmoWbsLevel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/plc/task-context-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the PLC context a task inherits from its origin (PLC-031, computes only)
+         * @description PLC-031 on carrier #3873. 404 while the interface feature `pmo_wbs` is off, for an unknown site, or for a site outside the caller's
+         *     regions (the permission-filtered site tree read runs first). Resolves the project/stage/WBS-package context inherited from the task
+         *     origin (stage, WBS package, template, milestone or gate condition); a cross-project origin or package is refused and an explicit
+         *     stage/package that disagrees with the origin stops the save naming both values. Writes nothing. Rate limited per user
+         *     (429 `rate_limited`). No new permission key.
+         */
+        post: operations["pmoWbsPlcTaskContextPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-wbs/{site_id}/plc/sequence-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a PLC Sequence with critical path and float (PLC-034/035/036, computes only)
+         * @description PLC-034/035/036 on carrier #3873. 404 while the interface feature `pmo_wbs` is off (the permission-filtered site tree read runs
+         *     first). Validates FS/SS/FF/SF links with lag/lead, the work calendar and timezone, date constraints and per-node stage attribution
+         *     across stages; cycles are refused and isolated, unreachable and ownerless nodes are reported before approval/publishing. Returns
+         *     the critical path with total float and the stated critical reason. Writes nothing: the plan is written only through the existing
+         *     dependency save. Rate limited per user (429 `rate_limited`). No new permission key.
+         */
+        post: operations["pmoWbsPlcSequencePreview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2590,6 +2450,116 @@ export interface paths {
          *     `manager_loop`). The department must be active. `null` clears either one.
          */
         put: operations["setUserOrg"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/actions/{message_id}/task-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose a task from this message
+         * @description 0.15.2895. Any member of the thread. Never creates a task: the system has no ad-hoc task creation (a future owner decision); a member links the proposal to an existing task. The title defaults to the start of the message text.
+         */
+        post: operations["proposeTaskFromMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/task-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The task proposals of a thread, newest first
+         * @description 0.15.2895. Members only.
+         */
+        get: operations["listTaskProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/task-proposals/{proposal_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a pending proposal (the proposer)
+         * @description 0.15.2895.
+         */
+        post: operations["withdrawTaskProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/task-proposals/{proposal_id}/link-task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a pending proposal to an existing task
+         * @description 0.15.2895. Any member of the thread; the task must exist (the meeting_decision_link_task pattern of 0.15.2120).
+         */
+        post: operations["linkTaskProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/task-proposals-for-task/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The source messages of a task
+         * @description 0.15.2895. The linked proposals that name the task, for the members of the source thread (the task view can show "from a message").
+         */
+        get: operations["taskProposalSources"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -13192,6 +13162,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/notification-intelligence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notification intelligence settings and scored inbox (0.15.11730)
+         * @description The settings (off by default) plus, while enabled, the caller own visible inbox scored, collapsed and explained, with the fatigue state. While off, items answer empty and fatigue null. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getNotificationIntelligence"];
+        /**
+         * Set notification intelligence (reason, step-up, If-Match, audited) (0.15.11730)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `notification_intelligence_update`.
+         */
+        put: operations["setNotificationIntelligence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/notifications-module": {
         parameters: {
             query?: never;
@@ -22643,6 +22637,220 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/quality/records/{record_id}/reinspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-inspect a failed Quality inspection (0.15.11990)
+         * @description Creates a new Quality record for an approved QC or ITP record whose result is Fail or Rejected: same type, site and party; stage, activity, point type,
+         *     description, severity and team copied; result Pending; `linked_record` = the failed record code; code `<old>-R<n>`; `failure_event_key` names the event.
+         *     The normal create door applies (rights, region, field rules, L1/L2 route, notifications). 409 while an earlier re-inspection is Pending or after one passed; 422 otherwise.
+         */
+        post: operations["reinspectQualityRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/records/{record_id}/ncr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Raise the one non-conformance of a failed inspection (0.15.11990)
+         * @description Creates the Quality `ncr` record of a failed approved QC/ITP inspection when its severity opens an NCR under `ui.features.quality_capa`:
+         *     code `<code>-NCR`, `linked_record` and `failure_event_key` name the failure event, severity, description, stage, activity, contractor and the SLA due date are carried.
+         *     Idempotent: a repeat call answers the existing NCR of the same failure event instead of duplicating it. 422 when the record is not a failed approved
+         *     inspection or its severity does not open an NCR.
+         */
+        post: operations["raiseQualityNcr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/records/{record_id}/capa-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify and close the corrective action of an NCR (0.15.11990)
+         * @description The caller is the reviewer. Closure needs named evidence on the NCR record, a passed approved re-inspection of the failed record, an effectiveness
+         *     check whose due date has arrived, and a reviewer independent of the action owner and the raiser (settings may relax independence/recheck).
+         *     Sets `ncr_status` Verified with the closure date. A notification or an Ask answer never closes an NCR. 409 when already closed; 422 naming each missing piece.
+         */
+        post: operations["closeQualityCapa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/initiation-assessment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Initiation Quality/Acceptance assessment (INIT-05/PMI-02)
+         * @description Preview only under the caller quality view scope: measurable criteria, QC checkpoints, NCR/CAPA path, role holders 318-320, acceptance gate, PMO dashboard row and triggers.
+         */
+        post: operations["assessInitiationQuality"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/ncr-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * NCR open/overdue/repeat report (PMI-02)
+         * @description Region-scoped report with overdue and recurrence escalation per quality_capa settings.
+         */
+        get: operations["qualityNcrReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/initiation-ai-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Governed initiation quality AI draft (INIT-AI)
+         * @description Draft only under the caller own permission and scope, enabled by quality_capa ai_draft_enabled. AI never closes an NCR, accepts, approves, submits or sends.
+         */
+        post: operations["draftInitiationQualityAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/initiation-ai-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List saved initiation quality AI drafts (12223) */
+        get: operations["listInitiationQualityDrafts"];
+        put?: never;
+        /**
+         * Save a governed initiation quality AI draft (INIT-AI, 12223)
+         * @description Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.
+         */
+        post: operations["createInitiationQualityDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/initiation-ai-drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One saved initiation quality AI draft (12223) */
+        get: operations["getInitiationQualityDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/initiation-ai-drafts/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review, approve, reject or undo an initiation quality AI draft (12223)
+         * @description Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.
+         */
+        post: operations["transitionInitiationQualityDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/quality/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project role matrix and authority verdict (318-320)
+         * @description Senior User benefits/acceptance, Senior Supplier feasibility/resources/quality, independent Assurance and Acceptance, PMO Controlling without override.
+         */
+        post: operations["initiationQualityRoles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records/{record_id}/triage": {
         parameters: {
             query?: never;
@@ -26943,6 +27151,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/portfolios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolios (FT-02, 0.15.4253)
+         * @description Every portfolio, with its site count and its latest status update. No progress here — the roll-up is computed on the detail. Needs `dashboard.view`.
+         */
+        get: operations["listPortfolios"];
+        put?: never;
+        /**
+         * Create a portfolio (FT-02, 0.15.4253)
+         * @description A dashboard editor only (403 `action_forbidden` otherwise). The owner must be an active user.
+         */
+        post: operations["createPortfolio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolios/{portfolio_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The roll-up grid of a portfolio (FT-02, 0.15.4253)
+         * @description One row per member site in the caller's dashboard regions — rolled-up status, progress bar (progress % from the Project Status engine, group_by 'site'), planned %, SPI and its RAG colour from the saved progress-RAG thresholds, priority, owner, start/end dates from the site's tasks, and the open-task workload. The header carries the portfolio totals and the latest status update. Needs `dashboard.view`.
+         */
+        get: operations["getPortfolioGrid"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a portfolio (FT-02, 0.15.4253)
+         * @description A dashboard editor only. Its memberships and status updates go with it; the sites themselves are untouched.
+         */
+        delete: operations["deletePortfolio"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a portfolio or change its owner (FT-02, 0.15.4253)
+         * @description A dashboard editor only. If-Match carries the version last read (412 `precondition_failed` when stale).
+         */
+        patch: operations["updatePortfolio"];
+        trace?: never;
+    };
+    "/portfolios/{portfolio_id}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a site to a portfolio (FT-02, 0.15.4253)
+         * @description A dashboard editor only. Adding a site that is already a member changes nothing. Priority and owner are judgements of this portfolio, not attributes of the site.
+         */
+        post: operations["addPortfolioSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolios/{portfolio_id}/sites/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a site from a portfolio (FT-02, 0.15.4253)
+         * @description A dashboard editor only. The site itself is untouched.
+         */
+        delete: operations["removePortfolioSite"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a member site's priority or owner in a portfolio (FT-02, 0.15.4253)
+         * @description A dashboard editor only. A field not sent keeps its value; sending owner_id null clears the row owner (the portfolio owner is then shown).
+         */
+        patch: operations["setPortfolioSite"];
+        trace?: never;
+    };
+    "/portfolios/{portfolio_id}/status-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a portfolio-level status update (FT-02, 0.15.4253)
+         * @description A dashboard editor only. The update is for the current week (Sunday to Saturday); a new post for a week supersedes the earlier one, and updates are never removed. Health is on_track, at_risk or off_track.
+         */
+        post: operations["postPortfolioStatusUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/project-status": {
         parameters: {
             query?: never;
@@ -30845,6 +31178,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/wbs21/surface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** WBS21 surface (PLC-029..040, APPROVED38-26..32, AI-09.02, AI-09.04) */
+        get: operations["pmoWbs21Surface"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/wbs21/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve stored hierarchical wbs21 settings */
+        get: operations["pmoWbs21Settings"];
+        /** Save a wbs21 settings layer with reason */
+        put: operations["pmoWbs21SaveSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/wbs21/settings/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Roll back a wbs21 settings layer */
+        post: operations["pmoWbs21SettingsRollback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/wbs21/settings/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export wbs21 settings */
+        get: operations["pmoWbs21SettingsExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/wbs21/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List scoped wbs21 records for an item */
+        get: operations["pmoWbs21Records"];
+        put?: never;
+        /** Create a scoped wbs21 record with links */
+        post: operations["pmoWbs21CreateRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/wbs21/records/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transition a wbs21 record with reason */
+        post: operations["pmoWbs21RecordTransition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/wbs21/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the wbs21 background trigger tick */
+        post: operations["pmoWbs21Tick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/wbs21/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run one typed wbs21 operation
+         * @description Typed operations include `initiation-scope` (scope statement, requirements traced to a
+         *     WBS package/phase, approval freezes the version) and `ai-creation-draft` (AI drafts for
+         *     Task/Milestone/Workflow/WBS/Sequence with placement, values, attributes, relations,
+         *     owner, assignees, dates and dependencies). `ai-creation-draft` is a persisted
+         *     multi-step session: `propose` or `generate` opens one session record, later
+         *     `edit`/`undo`/`review`/`approve`/`reject`/`publish` steps name `sessionId` and
+         *     `expectedVersion` (optimistic concurrency, 409 on a moved version) with an
+         *     idempotency key per step. `generate` runs only through the one existing
+         *     AiInterface (the AI system's own switches, caps, redaction and audit) and cites
+         *     only supplied sources; while the AI system is absent or off it refuses plainly.
+         *     Review/Approve/Reject/Publish run under the role and permission matrix before
+         *     official entry; approval is the only official entry and the AI never approves,
+         *     sends or activates. The actor, role and approver are server-derived from the
+         *     signed-in user and their real grants; a request body never supplies them and no
+         *     reviewer/approver identity or grant is fabricated.
+         */
+        post: operations["pmoWbs21Run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -30888,443 +31376,6 @@ export interface components {
             sources: components["schemas"]["AiSource"][];
             /** Format: date-time */
             created_at: string;
-        };
-        VoiceNotes: {
-            enabled: boolean;
-            transcript: boolean;
-            max_seconds: number;
-            can_add: boolean;
-            items: components["schemas"]["VoiceNote"][];
-        };
-        MessageTaskProposal: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            thread_id: string;
-            /** Format: uuid */
-            message_id: string;
-            title: string;
-            /** @enum {string} */
-            status: "pending" | "linked" | "withdrawn";
-            /** Format: uuid */
-            task_id: string | null;
-            /** Format: uuid */
-            proposed_by: string;
-            /** Format: uuid */
-            linked_by: string | null;
-            /** Format: date-time */
-            linked_at: string | null;
-            /** Format: date-time */
-            created_at: string;
-        };
-        /** @description 0.15.3121 (ENG-27): the shared comment engine (Settings > Screens > Interface). Off by default; off, the two legacy comment doors run unchanged. */
-        UiCommentEngine: {
-            enabled?: boolean;
-        };
-        NotificationIntelligenceInput: components["schemas"]["WithReason"] & {
-            /** @description Notification intelligence on or off (off by default). */
-            enabled: boolean;
-            fatigue_cap_per_day: number;
-            collapse_window_minutes: number;
-            urgent_score_floor: number;
-            /** @description Per-kind priority weight; other kinds use the base weight. */
-            kind_weights: {
-                [key: string]: number;
-            };
-            role_weights?: {
-                [key: string]: number;
-            };
-            deadline_window_hours?: number;
-            deadline_boost?: number;
-            fatigue_cap_by_role?: {
-                [key: string]: number;
-            };
-            smart_send_time_enabled?: boolean;
-            quiet_start_hour?: number;
-            quiet_end_hour?: number;
-            send_step_minutes?: number;
-            max_defer_hours?: number;
-            conflict_notify_owner?: boolean;
-            conflict_dedupe_window_hours?: number;
-        };
-        NotificationIntelligenceItem: {
-            /** Format: uuid */
-            id: string;
-            kind: string;
-            title: string;
-            link?: string | null;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            read_at?: string | null;
-            priority_score: number;
-            urgent: boolean;
-            /** @description Why this score, in named parts. */
-            explain: string[];
-            /** @description Exact repeats collapsed into this row. */
-            collapsed_count: number;
-            /** Format: date-time */
-            deadline_at?: string | null;
-            recipient_role?: string | null;
-            /** Format: date-time */
-            suggested_send_at?: string | null;
-            send_explain?: string[];
-        };
-        /** @description 0.15.11730. Setting `notifications.intelligence` (migration 11730) with the scored inbox while enabled. */
-        NotificationIntelligenceState: {
-            enabled: boolean;
-            fatigue_cap_per_day: number;
-            collapse_window_minutes: number;
-            urgent_score_floor: number;
-            kind_weights: {
-                [key: string]: number;
-            };
-            role_weights: {
-                [key: string]: number;
-            };
-            deadline_window_hours: number;
-            deadline_boost: number;
-            fatigue_cap_by_role: {
-                [key: string]: number;
-            };
-            smart_send_time_enabled: boolean;
-            quiet_start_hour: number;
-            quiet_end_hour: number;
-            send_step_minutes: number;
-            max_defer_hours: number;
-            conflict_notify_owner: boolean;
-            conflict_dedupe_window_hours: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            can_edit: boolean;
-            items: components["schemas"]["NotificationIntelligenceItem"][];
-            fatigue?: {
-                unread_today: number;
-                cap: number;
-                over_cap: boolean;
-                role?: string | null;
-            } | null;
-        };
-        /** @description 0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice. */
-        UiQualityCapa: {
-            enabled?: boolean;
-            ncr_severities?: string[];
-            sla_days?: {
-                [key: string]: number;
-            };
-            critical_blocks_acceptance?: boolean;
-            independent_reviewer?: boolean;
-            effectiveness_days?: number;
-            recheck_required?: boolean;
-            overdue_escalation_days?: number;
-            recurrence_escalation_count?: number;
-            ai_draft_enabled?: boolean;
-            initiation?: {
-                [key: string]: unknown;
-            };
-        };
-        /** @description 0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404. */
-        UiPmoWbs: {
-            enabled?: boolean;
-            /** @description Suggest moves that level overloaded weeks (default true). */
-            levelling_enabled?: boolean;
-            /** @description A node with this many days of float or less is near critical (default 5). */
-            near_days?: number;
-            /** @description At most this many suggested moves per level run (default 20). */
-            max_moves?: number;
-            /** @description The weeks the level preview covers (default 12). */
-            horizon_weeks?: number;
-        };
-        /** @description 0.15.9648 (PMO-06): one work package of the WBS of a site. planned_finish is derived from planned_start plus duration_days working days on the default work calendar. */
-        PmoWbsNode: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            parent_id: string | null;
-            level: number;
-            code: string;
-            name: string;
-            name_ar?: string | null;
-            milestone_code: string | null;
-            /**
-             * Format: date
-             * @description The baseline date of the linked milestone in the approved baseline version in force.
-             */
-            baseline_date: string | null;
-            /** Format: date */
-            planned_start: string | null;
-            /** Format: date */
-            planned_finish: string | null;
-            /** @description Working days. */
-            duration_days: number;
-            /** @description Person-days. */
-            effort_days: number;
-            /** @description A skill code of the capacity plan. */
-            skill_code: string | null;
-            /** @enum {string} */
-            status: "planned" | "active" | "done" | "on_hold";
-            /** Format: date */
-            actual_start: string | null;
-            /** Format: date */
-            actual_finish: string | null;
-            version: number;
-        };
-        /** @description 0.15.9648 (PMO-06): the save body; version is required on update (the version read, 409 on a stale one). */
-        PmoWbsNodeWrite: {
-            /** Format: uuid */
-            parent_id?: string | null;
-            code: string;
-            name: string;
-            name_ar?: string | null;
-            milestone_code?: string | null;
-            /** Format: date */
-            planned_start?: string | null;
-            duration_days: number;
-            effort_days?: number;
-            skill_code?: string | null;
-            /** @enum {string} */
-            status?: "planned" | "active" | "done" | "on_hold";
-            /** Format: date */
-            actual_start?: string | null;
-            /** Format: date */
-            actual_finish?: string | null;
-            version?: number;
-        };
-        PmoWbsNodeSaved: {
-            /** Format: uuid */
-            id: string;
-            version: number;
-            level: number;
-        };
-        /** @description 0.15.9648 (PMO-06): one dependency between two WBS nodes. lag_days is working days. */
-        PmoWbsDependency: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            from_node_id: string;
-            /** Format: uuid */
-            to_node_id: string;
-            /** @enum {string} */
-            kind: "FS" | "SS" | "FF" | "SF";
-            lag_days: number;
-            version: number;
-        };
-        /** @description 0.15.9648 (PMO-06): the save body; saving the same from, to and kind updates the lag. */
-        PmoWbsDependencyWrite: {
-            /** Format: uuid */
-            from_node_id: string;
-            /** Format: uuid */
-            to_node_id: string;
-            /** @enum {string} */
-            kind?: "FS" | "SS" | "FF" | "SF";
-            lag_days?: number;
-        };
-        PmoWbsDependencySaved: {
-            /** Format: uuid */
-            id: string;
-            version: number;
-        };
-        /** @description 0.15.9648 (PMO-06): the WBS of one site. */
-        PmoWbsTree: {
-            /** Format: uuid */
-            site_id: string;
-            site_code: string;
-            region_id: number;
-            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
-            nodes: components["schemas"]["PmoWbsNode"][];
-            dependencies: components["schemas"]["PmoWbsDependency"][];
-            /** @description False while the caller lacks the grant that saves nodes. */
-            can_write: boolean;
-        };
-        /** @description 0.15.9648 (PMO-06): one baseline version (the writer of #3179/#2958). */
-        PmoWbsBaselineVersion: {
-            /** Format: uuid */
-            id: string;
-            version: number;
-            label: string | null;
-            status: string;
-        };
-        /** @description 0.15.9648 (PMO-06): one WBS node with its early and late dates, float and state. Done nodes carry no float. */
-        PmoWbsCpmNode: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            level: number;
-            /** @enum {string} */
-            status: "planned" | "active" | "done" | "on_hold";
-            done: boolean;
-            /** Format: date */
-            es: string | null;
-            /** Format: date */
-            ef: string | null;
-            /** Format: date */
-            ls: string | null;
-            /** Format: date */
-            lf: string | null;
-            /** @description Working days of float. */
-            float_days: number | null;
-            /** @enum {string} */
-            state: "critical" | "near" | "ok" | "done";
-            /** Format: date */
-            baseline_date: string | null;
-            duration_days: number;
-            effort_days: number;
-            skill_code: string | null;
-        };
-        /** @description 0.15.9648 (PMO-06): the critical path of one site WBS, in working days on the default work calendar. */
-        PmoWbsCpm: {
-            /** Format: date */
-            as_of: string;
-            /** Format: date */
-            finish: string | null;
-            /** Format: date */
-            baseline_finish: string | null;
-            /** @description Calendar days the finish sits after the baseline finish (negative: ahead). */
-            variance_days: number | null;
-            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
-            nodes: components["schemas"]["PmoWbsCpmNode"][];
-            /** @description The codes of the open nodes with no float, in early-start order. */
-            critical_path: string[];
-        };
-        /** @description 0.15.9648 (PMO-06): one adjustment of a WBS simulation, the same three kinds as the what-if engine (#1933) at WBS granularity. supply_delay: days 1 to 365, optionally from_node (a node code: that node and the ones starting on or after it). shift: node_id required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally skill_code. note at most 200 characters. Days are working days. */
-        PmoWbsAdjustment: {
-            /** @enum {string} */
-            kind: "supply_delay" | "shift" | "extra_crew";
-            days?: number;
-            crews_pct?: number;
-            /** Format: uuid */
-            node_id?: string;
-            from_node?: string;
-            skill_code?: string;
-            note?: string;
-        };
-        /** @description 0.15.9648 (PMO-06): the simulation input: a baseline version (or the approved one in force), the adjustments (at most 20), or a saved what-if scenario id whose adjustments are used instead. */
-        PmoWbsSimulateRequest: {
-            /** Format: uuid */
-            baseline_version_id?: string | null;
-            /** Format: uuid */
-            scenario_id?: string | null;
-            adjustments?: components["schemas"]["PmoWbsAdjustment"][];
-        };
-        /** @description 0.15.9648 (PMO-06): the simulation. cur is the current path, sim the adjusted one; the plan itself is never written. */
-        PmoWbsSimulateResult: {
-            /** Format: date */
-            as_of: string;
-            source: {
-                /** @enum {string} */
-                kind: "baseline";
-                /** Format: uuid */
-                baseline_version_id: string | null;
-                baseline_version: number | null;
-                label: string | null;
-                /** Format: uuid */
-                scenario_id: string | null;
-            };
-            adjustments: number;
-            totals: {
-                nodes?: number;
-                affected?: number;
-                later?: number;
-                earlier?: number;
-                unchanged?: number;
-                /** Format: date */
-                cur_finish?: string | null;
-                /** Format: date */
-                sim_finish?: string | null;
-                /** @description Calendar days. */
-                delta_days?: number | null;
-                vs_base_days?: number | null;
-            };
-            nodes: {
-                /** Format: uuid */
-                id?: string;
-                code?: string;
-                /** Format: date */
-                cur_start?: string | null;
-                /** Format: date */
-                cur_finish?: string | null;
-                /** Format: date */
-                sim_start?: string | null;
-                /** Format: date */
-                sim_finish?: string | null;
-                /** @description Calendar days the finish moves. */
-                delta_days?: number | null;
-                critical?: boolean;
-            }[];
-            critical_path: string[];
-            critical_path_cur: string[];
-        };
-        /** @description 0.15.9648 (PMO-06): the level input: a baseline version (or the approved one in force) and the horizon in weeks. */
-        PmoWbsLevelRequest: {
-            /** Format: uuid */
-            baseline_version_id?: string | null;
-            horizon_weeks?: number;
-        };
-        /** @description 0.15.9648 (PMO-06): the resource-levelled schedule preview. moves are suggestions only: nothing is applied. */
-        PmoWbsLevel: {
-            /** Format: uuid */
-            site_id: string;
-            site_code: string;
-            region_id: number;
-            /** Format: date */
-            as_of: string;
-            horizon_weeks: number;
-            /** @description The Mondays of the horizon. */
-            weeks: string[];
-            skills: {
-                skill?: string;
-                name_en?: string;
-                /** @description Days per week from the capacity plan. */
-                capacity_days?: number;
-                cells?: {
-                    /** Format: date */
-                    week?: string;
-                    demand_days?: number;
-                    /** @enum {string} */
-                    status?: "none" | "ok" | "tight" | "over";
-                }[];
-            }[];
-            nodes: {
-                /** Format: uuid */
-                id?: string;
-                code?: string;
-                skill?: string | null;
-                /** @description The index of the week the node starts in. */
-                week?: number;
-                /** @description Person-days in that week. */
-                days?: number;
-                /** Format: date */
-                planned_finish?: string | null;
-            }[];
-            unestimated: {
-                /** Format: date */
-                week?: string;
-                /** @description Nodes with no skill or no effort in that week. */
-                count?: number;
-            }[];
-            levelling_enabled: boolean;
-            /** @description At most this many suggested moves (the pmo_wbs setting). */
-            max_moves: number;
-            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
-            /** Format: date */
-            finish: string | null;
-            moves: {
-                /** Format: uuid */
-                node_id: string;
-                /** Format: uuid */
-                site_id: string;
-                site_code: string;
-                code: string;
-                skill: string;
-                from_week: number;
-                to_week: number;
-                days: number;
-            }[];
-            /** @description False while the levelling setting is off (the preview is still shown, with no moves). */
-            levelled: boolean;
         };
         AssetLifecyclePicture: {
             warranty_alert_days: number;
@@ -33087,6 +33138,93 @@ export interface components {
             applied_at?: string | null;
             version: number;
         };
+        NotificationIntelligenceInput: components["schemas"]["WithReason"] & {
+            /** @description Notification intelligence on or off (off by default). */
+            enabled: boolean;
+            fatigue_cap_per_day: number;
+            collapse_window_minutes: number;
+            urgent_score_floor: number;
+            /** @description Per-kind priority weight; other kinds use the base weight. */
+            kind_weights: {
+                [key: string]: number;
+            };
+            role_weights?: {
+                [key: string]: number;
+            };
+            deadline_window_hours?: number;
+            deadline_boost?: number;
+            fatigue_cap_by_role?: {
+                [key: string]: number;
+            };
+            smart_send_time_enabled?: boolean;
+            quiet_start_hour?: number;
+            quiet_end_hour?: number;
+            send_step_minutes?: number;
+            max_defer_hours?: number;
+            conflict_notify_owner?: boolean;
+            conflict_dedupe_window_hours?: number;
+        };
+        NotificationIntelligenceItem: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: string;
+            link?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            read_at?: string | null;
+            priority_score: number;
+            urgent: boolean;
+            /** @description Why this score, in named parts. */
+            explain: string[];
+            /** @description Exact repeats collapsed into this row. */
+            collapsed_count: number;
+            /** Format: date-time */
+            deadline_at?: string | null;
+            recipient_role?: string | null;
+            /** Format: date-time */
+            suggested_send_at?: string | null;
+            send_explain?: string[];
+        };
+        /** @description 0.15.11730. Setting `notifications.intelligence` (migration 11730) with the scored inbox while enabled. */
+        NotificationIntelligenceState: {
+            enabled: boolean;
+            fatigue_cap_per_day: number;
+            collapse_window_minutes: number;
+            urgent_score_floor: number;
+            kind_weights: {
+                [key: string]: number;
+            };
+            role_weights: {
+                [key: string]: number;
+            };
+            deadline_window_hours: number;
+            deadline_boost: number;
+            fatigue_cap_by_role: {
+                [key: string]: number;
+            };
+            smart_send_time_enabled: boolean;
+            quiet_start_hour: number;
+            quiet_end_hour: number;
+            send_step_minutes: number;
+            max_defer_hours: number;
+            conflict_notify_owner: boolean;
+            conflict_dedupe_window_hours: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+            items: components["schemas"]["NotificationIntelligenceItem"][];
+            fatigue?: {
+                unread_today: number;
+                cap: number;
+                over_cap: boolean;
+                role?: string | null;
+            } | null;
+        };
         NotificationPrefs: {
             version: number;
             /**
@@ -34632,6 +34770,10 @@ export interface components {
             equipment_interval_months?: number;
             template_tokens?: boolean;
         };
+        /** @description 0.15.3121 (ENG-27): the shared comment engine (Settings > Screens > Interface). Off by default; off, the two legacy comment doors run unchanged. */
+        UiCommentEngine: {
+            enabled?: boolean;
+        };
         /** @description 0.15.945 (UX-2): the Inbox triage (Settings > Screens > Interface). */
         UiTriage: {
             /** @description Triage keys on the Inbox (D, L, U, X, J, K). */
@@ -34691,6 +34833,18 @@ export interface components {
             deadline_offset_days?: number;
             /** @description No stage counts as shorter than this many days (default 0). */
             min_duration_days?: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the WBS with what-if and resource-levelled scheduling (Settings > Screens > Interface); while off every /pmo-wbs/* route answers 404. */
+        UiPmoWbs: {
+            enabled?: boolean;
+            /** @description Suggest moves that level overloaded weeks (default true). */
+            levelling_enabled?: boolean;
+            /** @description A node with this many days of float or less is near critical (default 5). */
+            near_days?: number;
+            /** @description At most this many suggested moves per level run (default 20). */
+            max_moves?: number;
+            /** @description The weeks the level preview covers (default 12). */
+            horizon_weeks?: number;
         };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
@@ -36863,6 +37017,450 @@ export interface components {
                 open: boolean;
             }[];
         };
+        /** @description 0.15.9648 (PMO-06): one work package of the WBS of a site. planned_finish is derived from planned_start plus duration_days working days on the default work calendar. */
+        PmoWbsNode: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parent_id: string | null;
+            level: number;
+            code: string;
+            name: string;
+            name_ar?: string | null;
+            milestone_code: string | null;
+            /**
+             * Format: date
+             * @description The baseline date of the linked milestone in the approved baseline version in force.
+             */
+            baseline_date: string | null;
+            /** Format: date */
+            planned_start: string | null;
+            /** Format: date */
+            planned_finish: string | null;
+            /** @description Working days. */
+            duration_days: number;
+            /** @description Person-days. */
+            effort_days: number;
+            /** @description A skill code of the capacity plan. */
+            skill_code: string | null;
+            /** @enum {string} */
+            status: "planned" | "active" | "done" | "on_hold";
+            /** Format: date */
+            actual_start: string | null;
+            /** Format: date */
+            actual_finish: string | null;
+            version: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the save body; version is required on update (the version read, 409 on a stale one). */
+        PmoWbsNodeWrite: {
+            /** Format: uuid */
+            parent_id?: string | null;
+            code: string;
+            name: string;
+            name_ar?: string | null;
+            milestone_code?: string | null;
+            /** Format: date */
+            planned_start?: string | null;
+            duration_days: number;
+            effort_days?: number;
+            skill_code?: string | null;
+            /** @enum {string} */
+            status?: "planned" | "active" | "done" | "on_hold";
+            /** Format: date */
+            actual_start?: string | null;
+            /** Format: date */
+            actual_finish?: string | null;
+            version?: number;
+        };
+        PmoWbsNodeSaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            level: number;
+        };
+        /** @description 0.15.9648 (PMO-06): one dependency between two WBS nodes. lag_days is working days. */
+        PmoWbsDependency: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            from_node_id: string;
+            /** Format: uuid */
+            to_node_id: string;
+            /** @enum {string} */
+            kind: "FS" | "SS" | "FF" | "SF";
+            lag_days: number;
+            version: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the save body; saving the same from, to and kind updates the lag. */
+        PmoWbsDependencyWrite: {
+            /** Format: uuid */
+            from_node_id: string;
+            /** Format: uuid */
+            to_node_id: string;
+            /** @enum {string} */
+            kind?: "FS" | "SS" | "FF" | "SF";
+            lag_days?: number;
+        };
+        PmoWbsDependencySaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the WBS of one site. */
+        PmoWbsTree: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            region_id: number;
+            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
+            nodes: components["schemas"]["PmoWbsNode"][];
+            dependencies: components["schemas"]["PmoWbsDependency"][];
+            /** @description False while the caller lacks the grant that saves nodes. */
+            can_write: boolean;
+        };
+        /** @description 0.15.9648 (PMO-06): one baseline version (the writer of #3179/#2958). */
+        PmoWbsBaselineVersion: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            label: string | null;
+            status: string;
+        };
+        /** @description 0.15.9648 (PMO-06): one WBS node with its early and late dates, float and state. Done nodes carry no float. */
+        PmoWbsCpmNode: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            level: number;
+            /** @enum {string} */
+            status: "planned" | "active" | "done" | "on_hold";
+            done: boolean;
+            /** Format: date */
+            es: string | null;
+            /** Format: date */
+            ef: string | null;
+            /** Format: date */
+            ls: string | null;
+            /** Format: date */
+            lf: string | null;
+            /** @description Working days of float. */
+            float_days: number | null;
+            /** @enum {string} */
+            state: "critical" | "near" | "ok" | "done";
+            /** Format: date */
+            baseline_date: string | null;
+            duration_days: number;
+            effort_days: number;
+            skill_code: string | null;
+        };
+        /** @description 0.15.9648 (PMO-06): the critical path of one site WBS, in working days on the default work calendar. */
+        PmoWbsCpm: {
+            /** Format: date */
+            as_of: string;
+            /** Format: date */
+            finish: string | null;
+            /** Format: date */
+            baseline_finish: string | null;
+            /** @description Calendar days the finish sits after the baseline finish (negative: ahead). */
+            variance_days: number | null;
+            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
+            nodes: components["schemas"]["PmoWbsCpmNode"][];
+            /** @description The codes of the open nodes with no float, in early-start order. */
+            critical_path: string[];
+        };
+        /** @description 0.15.9648 (PMO-06): one adjustment of a WBS simulation, the same three kinds as the what-if engine (#1933) at WBS granularity. supply_delay: days 1 to 365, optionally from_node (a node code: that node and the ones starting on or after it). shift: node_id required, days -365 to 365 and never 0. extra_crew: crews_pct 1 to 100, optionally skill_code. note at most 200 characters. Days are working days. */
+        PmoWbsAdjustment: {
+            /** @enum {string} */
+            kind: "supply_delay" | "shift" | "extra_crew";
+            days?: number;
+            crews_pct?: number;
+            /** Format: uuid */
+            node_id?: string;
+            from_node?: string;
+            skill_code?: string;
+            note?: string;
+        };
+        /** @description 0.15.9648 (PMO-06): the simulation input: a baseline version (or the approved one in force), the adjustments (at most 20), or a saved what-if scenario id whose adjustments are used instead. */
+        PmoWbsSimulateRequest: {
+            /** Format: uuid */
+            baseline_version_id?: string | null;
+            /** Format: uuid */
+            scenario_id?: string | null;
+            adjustments?: components["schemas"]["PmoWbsAdjustment"][];
+        };
+        /** @description 0.15.9648 (PMO-06): the simulation. cur is the current path, sim the adjusted one; the plan itself is never written. */
+        PmoWbsSimulateResult: {
+            /** Format: date */
+            as_of: string;
+            source: {
+                /** @enum {string} */
+                kind: "baseline";
+                /** Format: uuid */
+                baseline_version_id: string | null;
+                baseline_version: number | null;
+                label: string | null;
+                /** Format: uuid */
+                scenario_id: string | null;
+            };
+            adjustments: number;
+            totals: {
+                nodes?: number;
+                affected?: number;
+                later?: number;
+                earlier?: number;
+                unchanged?: number;
+                /** Format: date */
+                cur_finish?: string | null;
+                /** Format: date */
+                sim_finish?: string | null;
+                /** @description Calendar days. */
+                delta_days?: number | null;
+                vs_base_days?: number | null;
+            };
+            nodes: {
+                /** Format: uuid */
+                id?: string;
+                code?: string;
+                /** Format: date */
+                cur_start?: string | null;
+                /** Format: date */
+                cur_finish?: string | null;
+                /** Format: date */
+                sim_start?: string | null;
+                /** Format: date */
+                sim_finish?: string | null;
+                /** @description Calendar days the finish moves. */
+                delta_days?: number | null;
+                critical?: boolean;
+            }[];
+            critical_path: string[];
+            critical_path_cur: string[];
+        };
+        PlcTaskContextPreviewRequest: {
+            /** Format: uuid */
+            project_id: string;
+            copy_stage_codes: string[];
+            origin: {
+                /** @enum {string} */
+                kind: "stage" | "wbs_package" | "template" | "milestone" | "gate_condition";
+                origin_id: string;
+                /** Format: uuid */
+                project_id: string;
+                stage_code: string;
+                /** Format: uuid */
+                wbs_package_id?: string | null;
+                /** Format: uuid */
+                wbs_package_project_id?: string | null;
+            };
+            explicit_stage_code?: string | null;
+            /** Format: uuid */
+            explicit_wbs_package_id?: string | null;
+        };
+        PlcTaskContextPreview: {
+            context: {
+                /** Format: uuid */
+                projectId: string;
+                stageCode: string;
+                /** Format: uuid */
+                wbsPackageId: string | null;
+                /** @enum {string} */
+                originKind: "stage" | "wbs_package" | "template" | "milestone" | "gate_condition";
+                originId: string;
+                inherited: ("project" | "stage" | "wbs_package")[];
+            };
+            /** @enum {boolean} */
+            writes: false;
+        };
+        PlcSequencePreviewRequest: {
+            nodes: {
+                id: string;
+                stage_code: string;
+                duration_days: number;
+                owner_id: string;
+            }[];
+            links: {
+                from_id: string;
+                to_id: string;
+                /** @enum {string} */
+                type: "FS" | "SS" | "FF" | "SF";
+                lag_days: number;
+            }[];
+            calendar: {
+                timezone: string;
+                working_weekdays: number[];
+                holidays: string[];
+            };
+            /**
+             * @description INIT-03/INIT-AI optional AI creation draft assessed inside the preview (compute only,
+             *     writes nothing, never official entry). The actor is the authenticated user; AI inherits
+             *     that user's membership, permissions and scope and can never approve, send, publish or
+             *     activate. Review/Approve by role and permission happens before any official entry,
+             *     which goes through the existing WBS/dependency/workflow saves.
+             */
+            ai_draft?: {
+                project_id: string;
+                schedule_shift_days?: number;
+                existing_ids?: string[];
+                assignments: {
+                    user_id: string;
+                    role: string;
+                    project_id: string;
+                    stage_code?: string | null;
+                    work_package_id?: string | null;
+                    is_primary?: boolean;
+                    deputy_user_id?: string | null;
+                    actions?: string[];
+                }[];
+                items: {
+                    id: string;
+                    /** @enum {string} */
+                    kind: "task" | "milestone" | "wbs_node" | "sequence_link" | "workflow_transition";
+                    placement: {
+                        project_id: string;
+                        stage_code: string;
+                        wbs_package_id?: string | null;
+                        parent_id?: string | null;
+                    };
+                    values: {
+                        [key: string]: string | number | boolean | null;
+                    };
+                    attributes?: {
+                        [key: string]: string | number | boolean | null;
+                    };
+                    relations?: {
+                        type: string;
+                        target_id: string;
+                    }[];
+                    owner_id: string;
+                    assignee_ids?: string[];
+                    planned_start?: string | null;
+                    planned_finish?: string | null;
+                    dependencies?: {
+                        from_id: string;
+                        /** @enum {string} */
+                        type: "FS" | "SS" | "FF" | "SF";
+                        lag_days: number;
+                    }[];
+                    verification_criteria?: string[];
+                    verifier_id?: string | null;
+                    workflow_from?: string | null;
+                    workflow_to?: string | null;
+                    workflow_roles?: string[];
+                    touches_frozen_baseline?: boolean;
+                    change_request_id?: string | null;
+                    sources: {
+                        ref: string;
+                        title?: string;
+                        retrieved_at?: string;
+                    }[];
+                    confidence: number;
+                    current?: {
+                        [key: string]: string | number | boolean | null;
+                    } | null;
+                }[];
+            };
+            date_constraints?: {
+                node_id: string;
+                /** @enum {string} */
+                kind: "not_before" | "not_after";
+                date: string;
+            }[];
+        };
+        PlcSequencePreview: {
+            /** @enum {boolean} */
+            publishable: true;
+            report: {
+                isolated: string[];
+                unreachable: string[];
+                ownerlessTransitions: string[];
+            };
+            critical_path: {
+                id: string;
+                earliestStart: number;
+                earliestFinish: number;
+                latestStart: number;
+                latestFinish: number;
+                totalFloat: number;
+                critical: boolean;
+                criticalReason: string | null;
+            }[];
+            calendar: {
+                timezone: string;
+                workingWeekdays: number[];
+                holidays: string[];
+            };
+            /** @enum {boolean} */
+            writes: false;
+        };
+        /** @description 0.15.9648 (PMO-06): the level input: a baseline version (or the approved one in force) and the horizon in weeks. */
+        PmoWbsLevelRequest: {
+            /** Format: uuid */
+            baseline_version_id?: string | null;
+            horizon_weeks?: number;
+        };
+        /** @description 0.15.9648 (PMO-06): the resource-levelled schedule preview. moves are suggestions only: nothing is applied. */
+        PmoWbsLevel: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            region_id: number;
+            /** Format: date */
+            as_of: string;
+            horizon_weeks: number;
+            /** @description The Mondays of the horizon. */
+            weeks: string[];
+            skills: {
+                skill?: string;
+                name_en?: string;
+                /** @description Days per week from the capacity plan. */
+                capacity_days?: number;
+                cells?: {
+                    /** Format: date */
+                    week?: string;
+                    demand_days?: number;
+                    /** @enum {string} */
+                    status?: "none" | "ok" | "tight" | "over";
+                }[];
+            }[];
+            nodes: {
+                /** Format: uuid */
+                id?: string;
+                code?: string;
+                skill?: string | null;
+                /** @description The index of the week the node starts in. */
+                week?: number;
+                /** @description Person-days in that week. */
+                days?: number;
+                /** Format: date */
+                planned_finish?: string | null;
+            }[];
+            unestimated: {
+                /** Format: date */
+                week?: string;
+                /** @description Nodes with no skill or no effort in that week. */
+                count?: number;
+            }[];
+            levelling_enabled: boolean;
+            /** @description At most this many suggested moves (the pmo_wbs setting). */
+            max_moves: number;
+            baseline_version: components["schemas"]["PmoWbsBaselineVersion"] | null;
+            /** Format: date */
+            finish: string | null;
+            moves: {
+                /** Format: uuid */
+                node_id: string;
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                code: string;
+                skill: string;
+                from_week: number;
+                to_week: number;
+                days: number;
+            }[];
+            /** @description False while the levelling setting is off (the preview is still shown, with no moves). */
+            levelled: boolean;
+        };
         /** @description 0.15.833. The setting `comments.threads` (migration 0833). */
         CommentThreadSettings: {
             /** @description Replies and field comments are accepted. Off refuses new ones; existing comments read as before. */
@@ -38776,6 +39374,159 @@ export interface components {
             hits: components["schemas"]["MessageSearchHit"][];
             next_cursor: string | null;
             fuzzy: boolean;
+        };
+        MessageTaskProposal: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            thread_id: string;
+            /** Format: uuid */
+            message_id: string;
+            title: string;
+            /** @enum {string} */
+            status: "pending" | "linked" | "withdrawn";
+            /** Format: uuid */
+            task_id: string | null;
+            /** Format: uuid */
+            proposed_by: string;
+            /** Format: uuid */
+            linked_by: string | null;
+            /** Format: date-time */
+            linked_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        PortfolioSummary: {
+            /**
+             * @description Operational site grouping only; the project portfolio model is pmo_portfolios.
+             * @enum {string}
+             */
+            grouping_kind: "operational_site_group";
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            owner: components["schemas"]["UserRef"];
+            /** @description Every member site, including ones outside the caller’s dashboard regions. */
+            site_count: number;
+            latest_status: components["schemas"]["PortfolioStatusUpdate"] | null;
+            version: number;
+            /** @description The caller is a dashboard editor. */
+            can_edit: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PortfolioStatusUpdate: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date
+             * @description The Sunday that opens the working week.
+             */
+            week_start: string;
+            /** @enum {string} */
+            health: "on_track" | "at_risk" | "off_track";
+            summary: string;
+            author: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        PortfolioSiteRow: {
+            site: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name: string;
+                region_id: number;
+            };
+            /** @description The site overall_status: not_started, in_progress, on_hold, completed or cancelled. */
+            status: string;
+            /** @description The project phase, when set. */
+            phase: string | null;
+            /** @description Progress % from the Project Status engine; null when the site has nothing measured yet. */
+            progress_pct: number | null;
+            planned_pct: number | null;
+            /** @description Progress vs plan index (actual / planned). */
+            spi: number | null;
+            /**
+             * @description From the saved progress-RAG thresholds (the SPI item); null when the admin never turned the colouring on.
+             * @enum {string|null}
+             */
+            rag: "on_track" | "at_risk" | "off_track" | null;
+            /**
+             * @description The priority of this site in this portfolio.
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high" | "critical";
+            owner: components["schemas"]["UserRef"];
+            /**
+             * Format: date
+             * @description The earliest planned start of the site’s tasks.
+             */
+            start_date: string | null;
+            /**
+             * Format: date
+             * @description The latest due date of the site’s tasks.
+             */
+            end_date: string | null;
+            /** @description Tasks not yet decided (locked, open, entry, in review, in approval, suspended). */
+            open_tasks: number;
+            /** @description Open tasks whose due date has passed. */
+            overdue_tasks: number;
+        };
+        PortfolioDetail: WithRequired<components["schemas"]["PortfolioSummary"], "grouping_kind" | "id" | "name" | "description" | "owner" | "site_count" | "latest_status" | "version" | "can_edit" | "created_at" | "updated_at"> & {
+            /** @description Progress % of the whole portfolio (the engine over its visible sites). */
+            progress_pct: number | null;
+            planned_pct: number | null;
+            spi: number | null;
+            /** @enum {string|null} */
+            rag: "on_track" | "at_risk" | "off_track" | null;
+            /** @description One row per member site in the caller’s dashboard regions, by site code. */
+            rows: components["schemas"]["PortfolioSiteRow"][];
+            /** @description Newest first, at most 10. */
+            status_updates: components["schemas"]["PortfolioStatusUpdate"][];
+        };
+        PortfolioCreate: {
+            name: string;
+            description?: string;
+            /** Format: uuid */
+            owner_id: string;
+        };
+        PortfolioUpdate: {
+            name: string;
+            description?: string;
+            /** Format: uuid */
+            owner_id: string;
+        };
+        PortfolioAddSite: {
+            /** Format: uuid */
+            site_id: string;
+            /**
+             * @default medium
+             * @enum {string}
+             */
+            priority: "low" | "medium" | "high" | "critical";
+            /**
+             * Format: uuid
+             * @description The row owner; null clears it (the portfolio owner is then shown).
+             */
+            owner_id?: string | null;
+        };
+        PortfolioSetSite: {
+            /** @enum {string} */
+            priority?: "low" | "medium" | "high" | "critical";
+            /**
+             * Format: uuid
+             * @description Null clears the row owner.
+             */
+            owner_id?: string | null;
+        };
+        PortfolioStatusPost: {
+            /** @enum {string} */
+            health: "on_track" | "at_risk" | "off_track";
+            summary: string;
         };
         MessageThread: {
             /** Format: uuid */
@@ -41805,10 +42556,10 @@ export interface components {
             triage: components["schemas"]["UiTriage"];
             notify_bundle: components["schemas"]["UiNotifyBundle"];
             contractor_watch: components["schemas"]["UiContractorWatch"];
+            quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
             pmo_wbs: components["schemas"]["UiPmoWbs"];
-            quality_capa?: components["schemas"]["UiQualityCapa"];
             contract_lifecycle: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesPatch: {
@@ -41841,10 +42592,10 @@ export interface components {
             triage?: components["schemas"]["UiTriage"];
             notify_bundle?: components["schemas"]["UiNotifyBundle"];
             contractor_watch?: components["schemas"]["UiContractorWatch"];
+            quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
             pmo_wbs?: components["schemas"]["UiPmoWbs"];
-            quality_capa?: components["schemas"]["UiQualityCapa"];
             contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesSetting: {
@@ -54035,6 +54786,35 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @description 0.15.11990: quality failure, NCR and CAPA effectiveness settings (ui.features section quality_capa). */
+        UiQualityCapa: {
+            /** @description The NCR/CAPA chain switch (default true). */
+            enabled?: boolean;
+            /** @description Severities that open a non-conformance (default Critical, Major). */
+            ncr_severities?: string[];
+            /** @description CAPA due-date SLA in days per severity (default Critical 7, Major 14, Minor 30). */
+            sla_days?: {
+                [key: string]: number;
+            };
+            /** @description A critical open NCR blocks acceptance/readiness approval for its site (default true). */
+            critical_blocks_acceptance?: boolean;
+            /** @description The CAPA closure reviewer must differ from owner and raiser (default true). */
+            independent_reviewer?: boolean;
+            /** @description Effectiveness re-check delay in days (default 30). */
+            effectiveness_days?: number;
+            /** @description Closure needs a passed approved re-inspection (default true). */
+            recheck_required?: boolean;
+            /** @description CAPA overdue days before escalation (default 7). */
+            overdue_escalation_days?: number;
+            /** @description Repeat NCR count that escalates severity/CAPA (default 3). */
+            recurrence_escalation_count?: number;
+            /** @description Governed initiation quality AI drafts (default false; draft only, AI never closes or accepts). */
+            ai_draft_enabled?: boolean;
+            /** @description Stored initiation Quality settings (12223): enabled, plan_required, min_acceptance_criteria, min_qc_checkpoints, require_measurable_criteria, require_independent_effectiveness_reviewer, ai_draft_enabled, notify_on_blocked. */
+            initiation?: {
+                [key: string]: unknown;
+            };
+        };
         TaskSourceRulesInput: {
             reason: string;
             rows: {
@@ -54530,277 +55310,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    withdrawTaskProposal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposal_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Withdrawn. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    taskProposalSources: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The linked proposals. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MessageTaskProposal"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    proposeTaskFromMessage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                message_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    title?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The proposal. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MessageTaskProposal"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listTaskProposals: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                thread_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The proposals. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MessageTaskProposal"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    linkTaskProposal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                proposal_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: uuid */
-                    task_id: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Linked. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getNotificationIntelligence: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings and scored inbox. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationIntelligenceState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setNotificationIntelligence: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NotificationIntelligenceInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationIntelligenceState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    reinspectQualityRecord: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                record_id: components["parameters"]["RegisterRecordId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegisterRecord"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    raiseQualityNcr: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                record_id: components["parameters"]["RegisterRecordId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegisterRecord"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    closeQualityCapa: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                record_id: components["parameters"]["RegisterRecordId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RegisterRecord"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     pmoWbsStructuresSettings: {
         parameters: {
             query?: never;
@@ -55304,6 +55813,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PmoWbsLevel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            /** @description Rate limited. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pmoWbsPlcTaskContextPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlcTaskContextPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The inherited context. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlcTaskContextPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            /** @description Rate limited. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pmoWbsPlcSequencePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlcSequencePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The publishability report and critical path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlcSequencePreview"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -56117,319 +56700,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-        };
-    };
-    parameters: {
-        /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
-        SiteSearch: string;
-        /** @description 0.15.30 (F2). Only tasks whose SLA colour is one of these: green (within the minimum), amber (between the minimum and the maximum), red (past the maximum), none (no measured clock). Repeat the parameter or separate with commas. */
-        SlaColourFilter: ("green" | "amber" | "red" | "none")[];
-        /** @description 0.15.30 (F2). true = only stale tasks (idle for at least `stale_after_wd` working days); false = only tasks that are not stale. */
-        StaleFilter: boolean;
-        /** @description 0.15.31 (F3): a `FilterTree` as one JSON string (at most 8000 characters), compiled on the server against the whitelist of this list. 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller by a field rule), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. The caller's regions and row security still apply. */
-        FilterTree: string;
-        /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
-        DashboardFilterTree: string;
-        /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
-        DashboardProjectPhase: string;
-        Limit: number;
-        /** @description Opaque cursor from `page.next_cursor`. */
-        Cursor: string;
-        /** @description A register key (see `GET /registers`). */
-        RegisterKeyAny: string;
-        /** @description The ETag last read. */
-        IfMatch: string;
-        /** @description The Master column order (1 to 187 original, 188 and up added; A = 1). */
-        SiteMasterColumnOrd: number;
-        IdempotencyKey: string;
-        /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
-        LivePoll: "1";
-        SlaRuleSetId: string;
-        WeightSetId: string;
-        SessionId: string;
-        UserId: string;
-        GroupId: string;
-        /** @description 0.4.7. View code (for example `CW`, `TE`, `OM`). Shows only the tasks of that view: on `GET /sites`, rail, late and waiting counts, `stage_code` and `bucket` are computed over the view's tasks and sites with no task in the view are left out; on the task grid, only those tasks and their stages. Combined with `stream`, the tasks in both. 422 `validation_failed` for an unknown code (for the grid: a code the site's workflow version does not have). Region and module scope are unchanged. */
-        ViewCode: string;
-        SiteId: string;
-        SiteDraftId: string;
-        TaskId: string;
-        WorkflowVersionNo: number;
-        /** @description Stable milestone or gate code (for example MS4, G5). */
-        NodeCode: string;
-        /** @description Four-digit employee ID. */
-        EmployeeIdPath: components["schemas"]["EmployeeId"];
-        /** @description Absence record. */
-        AbsenceId: string;
-        /** @description Holiday. */
-        HolidayId: string;
-        /** @description Register key. */
-        RegisterKeyPath: components["schemas"]["RegisterKey"];
-        /** @description Register record. */
-        RegisterRecordId: string;
-        /** @description Comment. */
-        CommentId: string;
-        /** @description Document Library definition. */
-        DocTypeId: string;
-        /** @description Template ID such as TPL-SITE. */
-        TemplateId: string;
-        /** @description Import batch. */
-        BatchId: string;
-        /** @description Generated form. */
-        FormId: string;
-        /** @description Form kind. */
-        FormKindPath: components["schemas"]["FormKind"];
-        /** @description Numbering sequence key. */
-        SequenceKey: string;
-        /** @description Warehouse item. */
-        WarehouseItemId: string;
-        /** @description Stock movement. */
-        MovementId: string;
-        /** @description List catalogue code (for example `TeamSpecialization`). */
-        CatalogueCode: string;
-        /** @description List value. */
-        ListValueId: string;
-        /** @description As-Built item. */
-        AsBuiltItemId: string;
-        /** @description Snag type. */
-        SnagTypeId: string;
-        /** @description Snag. */
-        SnagId: string;
-        /** @description Custom field definition. */
-        FieldId: string;
-        /** @description Notification. */
-        NotificationId: string;
-    };
-    headers: {
-        /** @description Version of the resource, to send back as `If-Match`. */
-        ETag: string;
-    };
-    pathItems: never;
-}
-export type $defs = Record<string, never>;
-export interface operations {
-    renameAskSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    title: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The renamed session. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAskSessionSummary"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    postAiAsk: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    question: string;
-                    /**
-                     * Format: uuid
-                     * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
-                     */
-                    session_id?: string;
-                    /** @description AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language}; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state. */
-                    context?: {
-                        [key: string]: unknown;
-                    };
-                    /** @description ASK-03: the chosen clarification option id; recorded in the visible state. */
-                    clarification_answer?: string;
-                    /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
-                    records?: {
-                        /** @enum {string} */
-                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                        id: string;
-                    }[];
-                };
-            };
-        };
-        responses: {
-            /** @description The answer, the records it read and the unified INT-02 bundle (table, chart, openable citations, query plan, QC warnings, clarification, proposed actions, execution status, visible state). An ambiguous question answers needs_clarification with options and no model call (id null). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAskAnswer"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listAskSessions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The caller's live sessions. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAskSessionSummary"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getAskSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The session with its turns. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAskSession"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    deleteAskSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deleted. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        ok: boolean;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    createAskSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** @description Optional starting context envelope, validated and re-read as the caller, stored as the visible dialogue state. */
-                    context?: {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description The new session (untitled until its first turn). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAskSessionSummary"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    convertAiAsk: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: uuid */
-                    session_id: string;
-                    /** @enum {string} */
-                    kind: "task" | "report" | "decision";
-                    title: string;
-                    note?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The stored proposal and its execution status (proposed, never executed here). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        proposal: {
-                            [key: string]: unknown;
-                        };
-                        /** @enum {string} */
-                        execution_status: "proposed";
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     createEsignEnvelope: {
@@ -59195,6 +59465,140 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    withdrawTaskProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Withdrawn. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    taskProposalSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The linked proposals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTaskProposal"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    proposeTaskFromMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The proposal. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTaskProposal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listTaskProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proposals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTaskProposal"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    linkTaskProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    task_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Linked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     startMessageThread: {
@@ -77687,6 +78091,62 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getNotificationIntelligence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings and scored inbox. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationIntelligenceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setNotificationIntelligence: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationIntelligenceInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationIntelligenceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getNotificationsModule: {
         parameters: {
             query?: never;
@@ -94282,6 +94742,333 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    reinspectQualityRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new record, in entry. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    raiseQualityNcr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The non-conformance record (new or the existing one of this failure event). */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    closeQualityCapa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The closed non-conformance record. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assessInitiationQuality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    qualityNcrReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    draftInitiationQualityAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listInitiationQualityDrafts: {
+        parameters: {
+            query?: {
+                initiation_card_ref?: string;
+                status?: "draft" | "in_review" | "approved" | "rejected" | "undone";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Drafts visible to the caller (own, or review/approve scope). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createInitiationQualityDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved draft with its lifecycle status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getInitiationQualityDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    transitionInitiationQualityDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "submit_review" | "approve" | "reject" | "undo";
+                    current_version?: number;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft after the transition, with triggers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    initiationQualityRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Preview verdict or draft; writes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     triageRegisterRecord: {
         parameters: {
             query?: never;
@@ -101965,6 +102752,258 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listPortfolios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portfolios. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PortfolioSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioCreate"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPortfolioGrid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The portfolio with its grid. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deletePortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updatePortfolio: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    addPortfolioSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioAddSite"];
+            };
+        };
+        responses: {
+            /** @description The portfolio with its grid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removePortfolioSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setPortfolioSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioSetSite"];
+            };
+        };
+        responses: {
+            /** @description The portfolio with its grid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postPortfolioStatusUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortfolioStatusPost"];
+            };
+        };
+        responses: {
+            /** @description Posted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getProjectStatus: {
         parameters: {
             query?: {
@@ -108586,4 +109625,440 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    pmoWbs21Surface: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Surface with stored settings, scope, grants and typed operations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pmoWbs21Settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resolved layers and effective settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pmoWbs21SaveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved layer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbs21SettingsRollback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rolled-back layer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbs21SettingsExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exported settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pmoWbs21Records: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pmoWbs21CreateRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbs21RecordTransition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoWbs21Tick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tick result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pmoWbs21Run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result with persisted record id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    convertAiAsk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    session_id: string;
+                    /** @enum {string} */
+                    kind: "task" | "report" | "decision";
+                    title: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The stored proposal and its execution status (proposed, never executed here). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        proposal: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        execution_status: "proposed";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Optional starting context envelope, validated and re-read as the caller, stored as the visible dialogue state. */
+                    context?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The new session (untitled until its first turn). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSessionSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session with its turns. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAskSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's live sessions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSessionSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    postAiAsk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    question: string;
+                    /**
+                     * Format: uuid
+                     * @description 0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.
+                     */
+                    session_id?: string;
+                    /** @description AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language}; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state. */
+                    context?: {
+                        [key: string]: unknown;
+                    };
+                    /** @description ASK-03: the chosen clarification option id; recorded in the visible state. */
+                    clarification_answer?: string;
+                    /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
+                    records?: {
+                        /** @enum {string} */
+                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                        id: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer, the records it read and the unified INT-02 bundle (table, chart, openable citations, query plan, QC warnings, clarification, proposed actions, execution status, visible state). An ambiguous question answers needs_clarification with options and no model call (id null). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    renameAskSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The renamed session. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAskSessionSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
 }
+type WithRequired<T, K extends keyof T> = T & {
+    [P in K]-?: T[P];
+};
