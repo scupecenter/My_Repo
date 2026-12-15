@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { DbService } from '../common/db';
-import type { AuthContext } from '../common/auth-context';
+import { DbService } from '../db/db.service';
+import type { AuthContext } from '../auth/auth.types';
 import { AccessService } from '../access/access.service';
 import { problems } from '../common/problem';
 import { parseMailFooterQuery, parseSubscribeBody, parseSubscriptionAction, parseUnsubscribeBody } from './report-subscriptions.schema';
@@ -71,7 +71,7 @@ export class ReportSubscriptionsService {
     const mine = await this.ownSchedules(auth);
     const found = mine.find((s) => s.id === scheduleId);
     if (found) return found.name;
-    if (this.access.isSystemAdmin(auth)) return null;
+    if (await this.access.isSystemAdmin()) return null;
     throw problems.notFound('report_schedule');
   }
 

@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
 import { Auth } from '../auth/decorators';
-import type { AuthContext } from '../common/auth-context';
+import type { AuthContext } from '../auth/auth.types';
 import { ReportSubscriptionsService } from './report-subscriptions.service';
 
 /**
