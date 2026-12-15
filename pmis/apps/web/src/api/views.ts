@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { optimisticPatch } from '@/lib/optimistic';
+import { optimisticPatch } from './optimistic';
 import { api, ApiError } from './client';
 import type { components } from './schema';
 

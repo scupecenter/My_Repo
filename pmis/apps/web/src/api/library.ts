@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { api, ApiError, downloadFile, fetchText } from './client';
 import type { components } from './schema';
 import type { Job } from './types';
-import { trackRealJob } from '@/lib/hybrid';
+import { trackRealJob } from './hybrid';
 
 /**
  * W5 of plan 2026-11-23-next-ui-cleanup (contract 0.15.70): the Library menu. Forms lists the approved forms; a user with the right previews,

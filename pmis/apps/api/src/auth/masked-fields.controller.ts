@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import type { AuthContext } from '../auth/auth.types';
-import { Auth } from '../auth/decorators';
-import { etagHeader } from './etag';
+import type { AuthContext } from './auth.types';
+import { Auth } from './decorators';
+import { etagHeader } from '../common/etag';
 import { MaskedFieldsService, MaskedFieldsSettingDto } from './masked-fields.service';
 
 /** The masking list (migration 1843), System Admin only (the database door checks). */

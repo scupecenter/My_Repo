@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useTask } from '@/api/hooks';
-import { AttendanceClockCard } from '@/pages/Attendance';
+import { AttendanceClockCard } from './AttendanceClockCard';
 import { AiRecordPreview } from '@/components/AiRecordPreview';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { errText } from './FormDialog';

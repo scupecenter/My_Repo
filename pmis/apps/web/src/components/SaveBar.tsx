@@ -2,8 +2,9 @@ import { ListChecks } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RequiredMark } from './RequiredMark';
+import type { PendingChange } from '@/lib/pendingChange';
 
-export interface PendingChange { id: string; label: string; from?: string; to?: string }
+export type { PendingChange } from '@/lib/pendingChange';
 
 /**
  * Sticky save bar (Settings redesign): visible only while something is changed. Shows the count, Review changes, Discard and Save.

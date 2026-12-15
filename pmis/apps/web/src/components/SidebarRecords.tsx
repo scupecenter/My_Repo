@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { SiteDetail } from '@/api/types';
-import { usePinList } from '@/api/pins';
+import { usePinList } from '@/lib/pins';
 import { parseRecPin, recPinKey } from '@/lib/pinKeys';
 import { clearRecentRecords, recordChanged, setRecordPinned, siteSignature, useRecordMemory, type RecRef } from '@/lib/recordMemory';
 

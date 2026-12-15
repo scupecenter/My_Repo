@@ -1,6 +1,6 @@
 import { ApiError } from '@/api/client';
 import type { SiteMasterCellSave } from '@/api/siteMaster';
-import type { SiteMasterCellTarget } from '@/components/SiteMasterGrid';
+import type { SiteMasterCellTarget } from '@/lib/siteMasterCell';
 
 /**
  * Bulk edit of one Site Master column for the selected sites (owner request 2026-11-22, contract 0.15.50). No new right and no new endpoint: every eligible
