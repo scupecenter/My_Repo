@@ -77,15 +77,37 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main fb0b5
     }
 
     views {
-        systemContext product "Context" { include * autoLayout lr }
-        container product "Containers" { include * autoLayout lr }
-        component api "ApiComponents" { include * autoLayout lr }
-        component web "WebComponents" { include * autoLayout lr }
-        component connectMobile "ConnectMobileComponents" { include * autoLayout lr }
+        systemContext product "Context" {
+            include *
+            autoLayout lr
+        }
+        container product "Containers" {
+            include *
+            autoLayout lr
+        }
+        component api "ApiComponents" {
+            include *
+            autoLayout lr
+        }
+        component web "WebComponents" {
+            include *
+            autoLayout lr
+        }
+        component connectMobile "ConnectMobileComponents" {
+            include *
+            autoLayout lr
+        }
         styles {
-            element "External" { background #999999 color #ffffff }
-            element "Database" { shape cylinder }
-            element "Person" { shape person }
+            element "External" {
+                background #999999
+                color #ffffff
+            }
+            element "Database" {
+                shape Cylinder
+            }
+            element "Person" {
+                shape Person
+            }
         }
     }
 }
