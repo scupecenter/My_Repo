@@ -246,7 +246,7 @@ export class RegistersService {
     const rows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
       SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
     const errors = workOrderErrors(workOrderSettings(rows[0]?.rules), (rec.data ?? {}) as Record<string, unknown>);
-    if (errors.length) throw new ProblemException(422, 'work_order_gate', {
+    if (errors.length) throw new ProblemException(422, 'validation_failed', {
       detail: `This work order cannot be saved yet: ${errors.join(', ')}.`,
       errors: errors.map((code) => ({ path: '/data', code, message: code })),
     });
@@ -268,7 +268,7 @@ export class RegistersService {
     const rows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
       SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
     const settings = workOrderSettings(rows[0]?.rules);
-    if (!settings.ai_draft_enabled) throw new ProblemException(403, 'ai_draft_disabled', {
+    if (!settings.ai_draft_enabled) throw new ProblemException(403, 'action_forbidden', {
       detail: 'The work order AI draft is off in the register rules (work_orders.ai_draft_enabled).' });
     return workOrderAiDraft(settings, row.data ?? {}, new Date().toISOString().slice(0, 10));
   }
