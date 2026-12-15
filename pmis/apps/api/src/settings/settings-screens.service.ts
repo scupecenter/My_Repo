@@ -202,8 +202,8 @@ export class SettingsScreensService {
 
   // ------------------------------------------------------------------ due date escalation (migration 9886)
   /** GET /settings/due-date-escalation (view on admin.settings) */
-  async dueDateEscalation(): Promise<Record<string, unknown>> {
-    const r = await this.one<Record<string, unknown>>(Prisma.sql`SELECT due_date_escalation_json() AS j`);
+  async dueDateEscalation(): Promise<{ version: number } & Record<string, unknown>> {
+    const r = await this.one<{ version: number } & Record<string, unknown>>(Prisma.sql`SELECT due_date_escalation_json() AS j`);
     return { ...r, labels: DUE_DATE_LABELS, defaults: DUE_DATE_ESCALATION_DEFAULT };
   }
 
