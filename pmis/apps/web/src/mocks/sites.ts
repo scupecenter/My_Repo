@@ -2,12 +2,12 @@ import type { DocumentSlot, PipelineNode, SiteDetail, SiteListItem, SiteTasks, S
 import type { View } from '@/api/types';
 import { db, toSummary, viewer, type MockTask } from './db';
 import { STAGE_CODES } from './matrixData';
+import { NAMES, siteIdOf, siteMeta } from './siteMeta';
+
+export { siteIdOf, siteMeta };
 
 export const TODAY = '2026-10-25';
 export const SITE_COUNT = 150;
-const REG = ['TR', 'MI', 'WM', 'ZW', 'BG', 'GM', 'SB'];
-const NAMES = ['Souq Al Juma', 'Ain Zara', 'Tajoura', 'Janzour', 'Gargaresh', 'Hay Al Andalus', 'Abu Salim', 'Fashloum', 'Misurata Port', 'Zliten', 'Khoms', 'Gharyan', 'Yefren', 'Nalut', 'Zawia Center', 'Sabratha', 'Derna Road', 'Marj', 'Brak', 'Ubari'];
-const SCEN = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'] as const;
 const STAGE_AR = ['إطلاق الموقع', 'ما قبل الأعمال المدنية', 'الأعمال المدنية', 'جاهزية الموقع', 'تركيب TE', 'البث', 'استلام مبدئي TE', 'قبول مؤشرات الأداء', 'التسليم والتسلّم', 'الإغلاق النهائي'];
 const STAGE_EN = ['Site Release', 'PRE-CW', 'CW', 'Site RFI', 'TE Installation', 'On-Air', 'TE PAC', 'KPI Acceptance', 'HOTO', 'Final Closure'];
 
@@ -53,7 +53,6 @@ const inView = (t: { stage_code: string; task_code: string }, view?: string) => 
 export const streamOfStage = (code: string) => STREAM_OF[STAGE_CODES.indexOf(code as never)] ?? null;
 
 const pad = (n: number, w = 12) => String(n).padStart(w, '0');
-export const siteIdOf = (i: number) => `50000000-0000-4000-8000-${pad(i + 1)}`;
 export const taskIdOf = (i: number, k: number) => `60000000-0000-4000-8000-${pad((i + 1) * 100 + k)}`;
 export const slotIdOf = (i: number, k: number, s: number) => `70000000-0000-4000-8000-${pad(((i + 1) * 100 + k) * 10 + s)}`;
 const tail = (id: string) => Number(id.slice(-12));
@@ -61,16 +60,6 @@ export const siteIndex = (siteId: string) => (siteId.startsWith('50000000') ? ta
 export const isGenTask = (id: string) => id.startsWith('60000000');
 
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const progress = (i: number) => (i * 7) % 11; // stages complete
-
-export function siteMeta(i: number) {
-  const p = progress(i), region = i % 7;
-  const status = p === 10 ? 'completed' : p === 0 && i % 4 === 0 ? 'not_started' : i % 13 === 0 ? 'on_hold' : 'in_progress';
-  return {
-    i, p, id: siteIdOf(i), region_id: region + 1, code: `${REG[region]}${101 + i}`, name: `${NAMES[i % NAMES.length]} ${1 + Math.floor(i / NAMES.length)}`,
-    scenario: SCEN[i % 5], status: status as SiteListItem['overall_status'], cluster: `CL-${REG[region]}-${1 + (i % 3)}`,
-  };
-}
 
 function genTask(i: number, k: number): MockTask {
   const m = siteMeta(i), [s, code, en, ar, sla, doc, tpl] = DEFS[k];
