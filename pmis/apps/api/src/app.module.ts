@@ -115,7 +115,7 @@ import { SnagsService } from './qc/snags.service';
 import { JobsService } from './jobs/jobs.service';
 import { SchedulesController } from './schedules/schedules.controller';
 import { SchedulesService } from './schedules/schedules.service';
-import { TxInterceptor } from './db/tx.interceptor';
+import { TxInterceptor } from './common/tx.interceptor';
 import { PmSchedulesController } from './registers/pm-schedules.controller';
 import { PmSchedulesService } from './registers/pm-schedules.service';
 import { DashboardController } from './dashboard/dashboard.controller';
