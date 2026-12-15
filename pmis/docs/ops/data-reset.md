@@ -737,6 +737,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |
 | pmo_wbs_dependencies | WBS dependencies between work packages. |
 | pmo_wbs_nodes | WBS work packages per site. |
+| rollout_plans | Rollout plan versions per project (9799); deleted with the sites part. |
+| rollout_plan_lines | Staged network-planning lines with generated task/WBS links (9799); deleted with the sites part, before the plans. |
+| rollout_plan_events | Rollout transactional outbox (9799); deleted with the sites part, before the plans. |
+| rollout_setting_overrides | Scoped rollout settings layers (9799); configuration, kept. |
 | pmo_schedule_runs | WBS schedule simulation runs (journal only). |
 | pmo_allocations | Dated allocations (migration 9669); they follow their site. |
 | pmo_allocation_simulations | Saved allocation simulations (migration 9669); they follow their region. |

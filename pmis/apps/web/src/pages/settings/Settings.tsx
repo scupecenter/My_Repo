@@ -117,6 +117,7 @@ import { PmoType } from './PmoType';
 import { MeetingCarrySettings } from './MeetingCarrySettings';
 import { SystemValues } from './SystemValues';
 import { PmoPathSettings } from './PmoPathSettings';
+import { RolloutPlanSettings } from './RolloutPlanSettings';
 import { PmoBaselineSettings } from './PmoBaselineSettings';
 import { EnginesSettings } from './EnginesSettings';
 import { OpsLimits } from './OpsLimits';
@@ -599,6 +600,7 @@ export function SettingsRoutes() {
           <Route path="engines" element={<EnginesSettings />} />
           <Route path="registry" element={<SettingsRegistryScreen />} />
           <Route path="pmo-path" element={<PmoPathSettings />} />
+          <Route path="rollout-plan" element={<RolloutPlanSettings />} />
           <Route path="changes" element={<ConfigChanges />} />
                   <Route path="external-services" element={<ExternalServicesSettings />} />
                   <Route path="settings-health" element={<SettingsHealth />} />

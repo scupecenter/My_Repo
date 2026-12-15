@@ -993,6 +993,111 @@ model PmoBenefitGoalLink {
   @@map("pmo_benefit_goal_links")
 }
 
+// ISDP-01 (9799): Rollout Plan / One Plan. RLS-closed; reads and writes only through the
+// rollout_* SECURITY DEFINER doors. Lines link the generated task_instance and WBS node.
+model RolloutPlan {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id      String    @db.Uuid
+  code            String
+  name_en         String
+  name_ar         String?
+  version_no      Int
+  status          String    @default("draft") // draft | previewed | approved | applied | rejected | superseded
+  source_kind     String    @default("file") // file | api | manual | ai_draft
+  source_name     String?
+  source_hash     String?
+  document_id     String?   @db.Uuid
+  idempotency_key String    @unique
+  diff            Json      @default("{}") @db.JsonB
+  summary         Json      @default("{}") @db.JsonB
+  ai_rationale    Json?     @db.JsonB
+  created_by      String    @db.Uuid
+  approved_by     String?   @db.Uuid
+  approved_at     DateTime? @db.Timestamptz(6)
+  applied_by      String?   @db.Uuid
+  applied_at      DateTime? @db.Timestamptz(6)
+  row_version     Int       @default(1)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
+  lines           RolloutPlanLine[]
+  events          RolloutPlanEvent[]
+
+  @@unique([project_id, code, version_no])
+  @@index([project_id, status, created_at(sort: Desc)])
+  @@map("rollout_plans")
+}
+
+model RolloutPlanLine {
+  id                          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plan_id                     String    @db.Uuid
+  line_no                     Int
+  site_id                     String?   @db.Uuid
+  site_code                   String
+  activity_code               String
+  activity_name_en            String?
+  activity_name_ar            String?
+  wbs_code                    String?
+  parent_wbs_code             String?
+  milestone_code              String?
+  plc_stage_code              String?
+  planned_start               DateTime? @db.Date
+  planned_finish              DateTime? @db.Date
+  duration_days               Int       @default(1)
+  effort_days                 Int       @default(0)
+  skill_code                  String?
+  sequence_no                 Int?
+  predecessor_activity_codes  Json      @default("[]") @db.JsonB
+  resource_refs               Json      @default("[]") @db.JsonB
+  material_refs               Json      @default("[]") @db.JsonB
+  quality_refs                Json      @default("[]") @db.JsonB
+  safety_refs                 Json      @default("[]") @db.JsonB
+  contractor_id               String?   @db.Uuid
+  assignee_user_id            String?   @db.Uuid
+  match_status                String    @default("pending")
+  diff_action                 String    @default("pending")
+  errors                      Json      @default("[]") @db.JsonB
+  generated_task_id           String?   @db.Uuid
+  generated_wbs_node_id       String?   @db.Uuid
+  created_at                  DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime  @default(now()) @db.Timestamptz(6)
+  plan                        RolloutPlan @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+
+  @@unique([plan_id, line_no])
+  @@index([plan_id, diff_action])
+  @@index([site_id])
+  @@map("rollout_plan_lines")
+}
+
+model RolloutPlanEvent {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plan_id        String      @db.Uuid
+  event_kind     String
+  occurrence_key String      @unique
+  payload        Json        @default("{}") @db.JsonB
+  notified_at    DateTime?   @db.Timestamptz(6)
+  created_by     String?     @db.Uuid
+  created_at     DateTime    @default(now()) @db.Timestamptz(6)
+  plan           RolloutPlan @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+
+  @@index([plan_id, created_at])
+  @@map("rollout_plan_events")
+}
+
+model RolloutSettingOverride {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scope_kind  String // portfolio | project | site_type
+  scope_id    String?  @db.Uuid
+  site_type   String?
+  settings    Json     @default("{}") @db.JsonB
+  reason      String
+  updated_by  String   @db.Uuid
+  row_version Int      @default(1)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("rollout_setting_overrides")
+}
+
 // FT-02 (0.15.4253): a portfolio — a named grouping of sites for leadership roll-up reporting. It holds no progress of
 // its own; the grid is computed from the Project Status engine. priority and owner on a membership are judgements of
 // that portfolio, not attributes of the site.

@@ -28,6 +28,7 @@ import {
   type PmoType,
 } from '@/api/pmo';
 import { PageHeader } from '@/components/PageHeader';
+import { RolloutPlanPanel } from '@/components/RolloutPlanPanel';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
 import { RAG_CLASS } from '@/lib/progressRag';
 import { useDashPrefs } from '@/lib/dashPrefs';
@@ -304,6 +305,9 @@ export function Pmo() {
       )}
       {on && me.data && pmoTabAllowed(me.data.effective.dashboard_tabs) && !(settings.error instanceof ApiError && settings.error.status === 403) && (
         <PmoFoundationSection />
+      )}
+      {on && me.data && pmoTabAllowed(me.data.effective.dashboard_tabs) && (
+        <RolloutPlanPanel />
       )}
     </div>
   );

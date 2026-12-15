@@ -5361,6 +5361,28 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     return HttpResponse.json({ settings: next, version: next.version }, tag(next.version));
   }),
   http.get(`${B}/pmo/path/metrics`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PP().metrics); }),
+  // ISDP-01 rollout plan (9799): off by default in the mock, like the real settings document.
+  http.get(`${B}/settings/rollout-plan`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ settings: { enabled: false,
+      import: { max_lines: 5000, require_source_hash: true, allow_unmatched_sites: false, duplicate_policy: 'reject' },
+      generation: { create_task_instances: true, create_wbs_nodes: true, require_wbs_enabled: true,
+        update_planned_dates: true, never_touch_done: true, hide_removed_lines: false },
+      approval: { require_approval: true, separation_of_duties: true, ai_draft_requires_human: true },
+      notifications: { notify_on_preview: true, notify_on_approved: true, notify_on_applied: true,
+        notify_project_members: true, notify_system_admins: true },
+      ai: { enabled: false, draft_only: true }, dashboard: { show_in_pmo: true },
+      retention: { keep_versions: 20 } }, version: 1, updated_at: null }, tag(1)); }),
+  http.put(`${B}/settings/rollout-plan`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown> & { reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const { reason, ...patch } = b; void reason;
+    return HttpResponse.json({ settings: patch, version: 2 }, tag(2));
+  }),
+  http.get(`${B}/pmo/rollout-plans`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.get(`${B}/pmo/rollout-plans/metrics`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ plans_by_status: {}, lines: 0, generated_tasks: 0, generated_wbs_nodes: 0, error_lines: 0 }); }),
   http.get(`${B}/pmo/ticks`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ppTicks()); }),
   http.get(`${B}/pmo/portfolio-reviews`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ reviews: PP().reviews }); }),
   http.post(`${B}/pmo/portfolio-reviews/:id/decide`, async ({ request, params }) => {

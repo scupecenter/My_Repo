@@ -248,6 +248,8 @@ import { Plc32Controller } from './ai-design48/plc32.controller';
 import { Plc32Service } from './ai-design48/plc32.service';
 import { PmoGovernanceController } from './pmo-governance/pmo-governance.controller';
 import { PmoGovernanceService } from './pmo-governance/pmo-governance.service';
+import { RolloutPlanController } from './rollout-plan/rollout-plan.controller';
+import { RolloutPlanService } from './rollout-plan/rollout-plan.service';
 import { PmoBaselineController } from './pmo-baseline/pmo-baseline.controller';
 import { PmoBaselineService } from './pmo-baseline/pmo-baseline.service';
 import { ScopedSettingsController } from './settings/scoped-settings.controller';
@@ -609,6 +611,7 @@ GuestAccessController,
       SystemValuesController, // 0.15.2785 (own line)
       PmoPathController, PmoPathSettingsController, PlcSurfaces15Controller, PlcCreation22Controller, PlcFoundation28Controller, Plc32Controller, // PMO bundle J-2 (own line)
       PmoGovernanceController, // 0.15.11720 PMO governance wiring (own line)
+      RolloutPlanController, // 0.15.12227 ISDP-01 rollout plan (own line)
       PmoBaselineController, // PMO bundle J-3 (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
@@ -728,6 +731,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       SystemValuesService, // 0.15.2785 (own line)
       PmoPathService, PlcSurfaces15Service, PlcCreation22Service, PlcFoundation28Service, Plc32Service, // PMO bundle J-2 (own line)
       PmoGovernanceService, // 0.15.11720 PMO governance wiring (own line)
+      RolloutPlanService, // 0.15.12227 ISDP-01 rollout plan (own line)
       PmoBaselineService, // PMO bundle J-3 (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
       SettingsEngineService, // 0.15.9640 (own line)

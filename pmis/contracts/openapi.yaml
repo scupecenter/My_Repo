@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.12224
+  version: 0.15.12227
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12227 (2026-12-15, migration 9799, carrier #3916, ISDP-01): Rollout Plan / One Plan. A versioned network-planning document per project is imported with its source hash and idempotency key, previewed as a Diff against live sites, activity templates, task_instances and pmo_wbs_nodes, approved by a governance-route decider who is not its creator, then applied idempotently to generate each site's tasks and WBS nodes with sequence dependencies; approved work is never touched and re-import is a new version. Settings `pmo.rollout` (off by default) with portfolio/project/site-type overrides, central notifications and automation kinds rollout_plan_approved/rollout_plan_applied, AI/Ask draft only with human review. New `GET/PUT /settings/rollout-plan`, `POST /settings/rollout-plan/overrides`, `GET /pmo/rollout-plans`, `POST /pmo/rollout-plans/import`, `POST /pmo/rollout-plans/ai-draft`, `GET /pmo/rollout-plans/metrics`, `GET /pmo/rollout-plans/{id}`, `POST /pmo/rollout-plans/{id}/preview|decide|apply`. No new permission key.
     - 0.15.12085 (2026-12-14, migration 12085, carrier #3916): one activation contract, PLC relations and board reconciliation. Project creation is always a draft server-side and the general edit cannot activate; activation is the separate initiation decision alone, `is_active` is derived from it, and the switcher, PMO board, project list/detail and PMO metrics/reports read the same contract (approved-inactive never appears active; after activation the same id appears by membership). New `POST /pmo/plc-creation/relations/link` links a stage/WBS package/milestone record to its project through the one relations registry (cross-project and unauthorised refused, evidence version pinned, changed version returns `re_review_required`, a repeat creates no second link). New `POST /pmo/plc-creation/gate-decisions` saves a gate decision on the existing door and emits its event to the one automation intake in the same transaction through the transactional outbox under occurrence `gate-decision:<id>`; `POST /pmo/plc-creation/gate-decisions/{id}/redeliver` re-emits the same occurrence so nothing repeats, and a failing consumer never duplicates, hides or reverses the decision. `GET /portfolio/rollup` and `GET /project-portfolios/rollup` accept explicit `ref_date` and `definition_version`, pass the date as a value (never NULL), and answer with `ref_date`, `definition_version` and `reconciliation` (requested version, `difference_reason`, `excluded_projects` with reasons), so board and detail reconcile for the same user, membership, date and version or declare the difference.
     - 0.15.12113 (2026-12-14, migration 12113, mirror `db/sql/12113_pmi_uncertainty.sql`): PMI uncertainty simulation as a dry consumer of baseline/scenario identity and tolerance settings — three-point PERT, seeded Monte Carlo (triangular/beta-PERT, correlation groups), sensitivity ranking, contingency at confidence, probability within target; drivers reference owning task/stage/change/risk records, no parallel schedule store, baseline never changed. Off by default (`pmo.pmi_uncertainty`). New `GET/POST /pmo-baseline/pmi-uncertainty/settings`, `POST /pmo-baseline/pmi-uncertainty/simulate`. No new permission key.
     - 0.15.9923 (2026-12-12): EVM control accounts (migration 9923, mirror `db/sql/9923_pmo_evm_control_accounts.sql`): control accounts with period PV/EV/AC and variance analysis (CV/SV, CPI/SPI, EAC/ETC/VAC, TCPI), behind the `pmo.evm.control_accounts` settings (off by default). Additive.
@@ -44621,6 +44622,214 @@ paths:
       tags: [pmo]
       operationId: decidePmoGovernanceReprioritization
       summary: Human decision on a reprioritization proposal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/rollout-plan:
+    get:
+      tags: [pmo]
+      operationId: getRolloutPlanSettings
+      summary: Rollout plan settings
+      description: The pmo.rollout document with its version; dashboard view.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [pmo]
+      operationId: saveRolloutPlanSettings
+      summary: Save rollout plan settings
+      description: System Admin, reason and If-Match; deep merge, safety switches stay on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/rollout-plan/overrides:
+    post:
+      tags: [pmo]
+      operationId: saveRolloutPlanOverride
+      summary: Save a scoped rollout settings override
+      description: Portfolio, project or site-type layer over the system document; tighten-only safety switches.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/rollout-plans:
+    get:
+      tags: [pmo]
+      operationId: listRolloutPlans
+      summary: List rollout plan versions
+      description: Region-scoped plan versions, optionally for one project_id.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/rollout-plans/import:
+    post:
+      tags: [pmo]
+      operationId: importRolloutPlan
+      summary: Import a network-planning document
+      description: Stages one version with source hash and idempotency key; the same key replays the same plan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/rollout-plans/ai-draft:
+    post:
+      tags: [pmo]
+      operationId: aiDraftRolloutPlan
+      summary: Stage an AI/Ask rollout draft
+      description: Draft only with rationale and confidence; a human reviews the Diff, approves and applies.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/rollout-plans/metrics:
+    get:
+      tags: [pmo]
+      operationId: rolloutPlanMetrics
+      summary: Rollout plan metrics
+      description: Live counts for the PMO dashboard and Report Center.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/rollout-plans/{id}:
+    get:
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      tags: [pmo]
+      operationId: getRolloutPlan
+      summary: One rollout plan with lines and events
+      description: The staged document, its Diff, generated links and outbox events.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/rollout-plans/{id}/preview:
+    post:
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      tags: [pmo]
+      operationId: previewRolloutPlan
+      summary: Preview the rollout Diff
+      description: Matches sites and activity templates and classifies create/update/unchanged/skip_done/conflict/error; generates nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/rollout-plans/{id}/decide:
+    post:
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      tags: [pmo]
+      operationId: decideRolloutPlan
+      summary: Approve or reject a previewed rollout plan
+      description: Governance-route decider, never the creator while separation is on; reason required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/rollout-plans/{id}/apply:
+    post:
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      tags: [pmo]
+      operationId: applyRolloutPlan
+      summary: Apply an approved rollout plan
+      description: Idempotently ensures each site task and WBS node with sequence dependencies; approved work is never touched.
       requestBody:
         required: true
         content:

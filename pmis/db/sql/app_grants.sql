@@ -287,3 +287,4 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON report_source_stats, report_certifica
 REVOKE ALL ON report_definition_versions, report_definition_version_log, report_source_quality_history FROM sham_app, pmis_app;  -- 11711: report governance door tables only through the report_version_* / report_quality_* definer doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON portfolios, portfolio_sites, portfolio_status_updates FROM sham_app, pmis_app;  -- 4253: written only through the portfolio_* doors; reads stay row-scoped
 REVOKE ALL ON message_task_proposals FROM sham_app, pmis_app;  -- 2895: the task proposals of a message thread only through the msg_task_* doors (owner pmis_definer)
+REVOKE ALL ON rollout_plans, rollout_plan_lines, rollout_plan_events, rollout_setting_overrides FROM sham_app, pmis_app; -- 9799: ISDP-01 rollout plan only through the rollout_* definer doors (owner pmis_definer)
