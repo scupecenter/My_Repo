@@ -1,8 +1,7 @@
 import { Injectable, Logger, StreamableFile } from '@nestjs/common';
 import { fileLimit } from '../file-limits/file-limits';
 import { Prisma } from '../generated/prisma/client';
-import { Zip, ZipPassThrough } from 'fflate';
-import { createWriteStream, promises as fs } from 'node:fs';
+import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
@@ -16,6 +15,7 @@ import { DbService } from '../db/db.service';
 import { attachmentHeader, safePart } from '../documents/naming';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { applyContext } from '../common/context';
+import { addZipStream, addZipText, csvCell, openZipFile, scanPartition, uniqueZipPath } from '../common/zip-file';
 import { MediaService, type MediaRow } from './media.service';
 
 /** The hard ceiling of one export's selection. The limit an admin sets (Settings > Data > Files and exports limits, default 1000) is checked after the parse; the size cap in Settings > Documents > Media is the other limit. */
@@ -38,11 +38,6 @@ export interface MediaExportDto {
   created_at: Date; finished_at: Date | null;
 }
 
-const csvCell = (v: unknown): string => {
-  let s = v === null || v === undefined ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // a spreadsheet must not run a file name
-  return `"${s.replace(/"/g, '""')}"`;
-};
 const MIME_EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic', 'image/tiff': 'tif', 'application/pdf': 'pdf' };
 const extOf = (r: MediaRow): string => {
   const m = /\.([A-Za-z0-9]{1,8})$/.exec(r.name ?? '');
@@ -141,16 +136,10 @@ export class MediaExportService {
         const rows = (await this.media.resolve(job.scope.items)).sort((a, b) => (a.site_code ?? '').localeCompare(b.site_code ?? '') || a.uploaded_at.getTime() - b.uploaded_at.getTime() || a.id.localeCompare(b.id));
         if (rows.length === 0) throw new Error('no files');
         const states = this.storage.meta.scanStates ? await this.storage.meta.scanStates(rows.map((r) => r.storage_key ?? '')) : new Map<string, string>();
-        const skipped = rows.filter((r) => { const st = states.get(r.storage_key ?? ''); return st !== undefined && st !== 'clean' && st !== 'legacy'; });
-        const included = rows.filter((r) => !skipped.includes(r) && r.storage_key);
-        const out = createWriteStream(tmp as string, { mode: 0o600 });
-        const done = new Promise<void>((res, rej) => { out.on('finish', res); out.on('error', rej); });
-        let zipError: Error | null = null;
-        const zip = new Zip((err, chunk, final) => {
-          if (err) { zipError = err; return; }
-          out.write(Buffer.from(chunk));
-          if (final) out.end();
-        });
+        const part = scanPartition(rows, states, (r) => r.storage_key ?? '');
+        const skipped = part.skipped;
+        const included = part.included.filter((r) => r.storage_key);
+        const { zip, finish } = openZipFile(tmp as string);
         const used = new Set<string>();
         const head = ['path', 'kind', 'site_code', 'type_code', 'state', 'uploaded_at', 'size_bytes', 'original_name', 'note'];
         const index = [head.map(csvCell).join(',')];
@@ -159,25 +148,15 @@ export class MediaExportService {
           const day = r.uploaded_at.toISOString().slice(0, 10).replace(/-/g, '');
           const folder = safePart(r.site_code ?? 'NO_SITE');
           const name = `${safePart(r.type_code)}_${day}_${r.id.slice(0, 8)}.${extOf(r)}`;
-          let path = `${folder}/${name}`;
-          for (let n = 2; used.has(path.toLowerCase()); n++) path = `${folder}/${name.replace(/(\.[a-z0-9]+)$/, `_${n}$1`)}`;
-          used.add(path.toLowerCase());
-          const entry = new ZipPassThrough(path);
-          zip.add(entry);
-          const stream = await this.storage.store.get(r.storage_key as string);
-          for await (const chunk of stream) entry.push(new Uint8Array(chunk as Buffer));
-          entry.push(new Uint8Array(0), true);
+          const path = uniqueZipPath(used, folder, name);
+          await addZipStream(zip, path, await this.storage.store.get(r.storage_key as string));
           index.push([path, r.kind, r.site_code, r.type_code, r.state, r.uploaded_at.toISOString(), Number(r.size_bytes), r.name, ''].map(csvCell).join(','));
           i++;
           if (i % 20 === 0) await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'running', ${i / included.length}::numeric, NULL, NULL, NULL, NULL)`);
         }
         for (const r of skipped) index.push(['', r.kind, r.site_code, r.type_code, r.state, r.uploaded_at.toISOString(), Number(r.size_bytes), r.name, 'left out: waits for the virus scan'].map(csvCell).join(','));
-        const m = new ZipPassThrough('index.csv');
-        zip.add(m);
-        m.push(new Uint8Array(Buffer.from('\uFEFF' + index.join('\r\n') + '\r\n', 'utf8')), true);
-        zip.end();
-        await done;
-        if (zipError) throw zipError;
+        addZipText(zip, 'index.csv', index);
+        await finish();
         const size = (await fs.stat(tmp as string)).size;
         key = newObjectKey('exports');
         await this.storage.store.putFile(key, tmp as string, size);
