@@ -42,6 +42,8 @@ const PerfSettings = lazy(() => import('@/pages/PerfSettings').then((m) => ({ de
 const AiDesign48Mobile = lazy(() => import('@/pages/AiDesign48Mobile').then((m) => ({ default: m.AiDesign48Mobile })));
 const AiDesign48Foundation = lazy(() => import('@/pages/AiDesign48Foundation').then((m) => ({ default: m.AiDesign48Foundation })));
 const AiDesign48Ask29 = lazy(() => import('@/pages/AiDesign48Ask29').then((m) => ({ default: m.AiDesign48Ask29 })));
+const AiDesign48ReportQal = lazy(() => import('@/pages/AiDesign48ReportQal').then((m) => ({ default: m.AiDesign48ReportQal })));
+const AiQal22 = lazy(() => import('@/pages/AiQal22').then((m) => ({ default: m.AiQal22 })));
 const Attendance = lazy(() => import('@/pages/Attendance').then((m) => ({ default: m.Attendance })));
 const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox })));
 const LinkProposals = lazy(() => import('@/pages/LinkProposals').then((m) => ({ default: m.LinkProposals })));
@@ -233,6 +235,8 @@ function staffRoutes() {
         <Route path="ai/governance" element={<AiGovernance52 />} />
         <Route path="ai/search-knowledge" element={<AiSearch14 />} />
         <Route path="ai/plc-draft-ask" element={<AiPlcDraftAsk />} />
+        <Route path="ai/design48/report-qal" element={<AiDesign48ReportQal />} />
+        <Route path="ai/qal" element={<AiQal22 />} />
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
         <Route path="settings/engines-hub" element={<EnginesHubPage />} />

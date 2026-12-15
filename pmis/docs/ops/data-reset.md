@@ -422,6 +422,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ai_feedback | KEEP | AI governance (9937): one up/down rating per user per AI call, only while governance.feedback is on. |
 | ai_eval_runs | KEEP | AI governance (9937): recorded golden-set evaluation runs gating model/prompt activation. |
 | ai_eval_reviews | KEEP | AI governance (9937): borderline evaluation failures queued for human review. |
+| ai_saved_answers | KEEP | Saved AI answers (migration 9589): the title, question, answer and cited records a person chose to keep as a report. Definer-only, read and written through ai_answer_* doors for the owner; kept by a reset like ai_calls. |
 | ai_write_keys | KEEP | AI write (2020): the encrypted write token, one row per scope (draft_records, comments, status_moves, documents). |
 | ai_write_requests | KEEP | AI write (2020): the audit of every AI write proposal and its outcome (who, scope, kind, target, payload, dry-run, approval, result). Door table, written only by the ai_write_* doors. |
 | ai_governance_reviews | KEEP | AI write governance (9661): one row per monthly governance review (what was checked, by whom, the findings). Door table, written only by governance_review_mark(); never deleted by the product and exempt from the retention sweep. |
