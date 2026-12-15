@@ -277,7 +277,7 @@ CREATE OR REPLACE FUNCTION public.pmo_tick_param_int(p_path text, p_default int)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
-  IF to_regproc('public.pmo_path_setting(text)') IS NULL THEN RETURN p_default; END IF;
+  IF to_regprocedure('public.pmo_path_setting(text)') IS NULL THEN RETURN p_default; END IF;
   EXECUTE 'SELECT public.pmo_path_setting($1)' USING p_path INTO v;
   IF v IS NULL THEN RETURN p_default; END IF;
   RETURN coalesce((v)::text::int, p_default);
@@ -288,7 +288,7 @@ CREATE OR REPLACE FUNCTION public.pmo_tick_param_bool(p_path text, p_default boo
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
-  IF to_regproc('public.pmo_path_setting(text)') IS NULL THEN RETURN p_default; END IF;
+  IF to_regprocedure('public.pmo_path_setting(text)') IS NULL THEN RETURN p_default; END IF;
   EXECUTE 'SELECT public.pmo_path_setting($1)' USING p_path INTO v;
   IF v IS NULL THEN RETURN p_default; END IF;
   RETURN coalesce((v)::text::boolean, p_default);
@@ -330,7 +330,7 @@ CREATE OR REPLACE FUNCTION public.pmo_tick_risk_snapshot() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); s record; p record; now_ jsonb; n int := 0; pf int := 0;
 BEGIN
-  IF to_regproc('public.pmo_risk_exposure_now(uuid,uuid,integer[],integer)') IS NULL THEN
+  IF to_regprocedure('public.pmo_risk_exposure_now(uuid,uuid,integer[],integer)') IS NULL THEN
     RETURN jsonb_build_object('status', 'skipped', 'reason', 'risk_source_not_merged');
   END IF;
   FOR s IN SELECT id FROM public.sites LOOP
@@ -475,7 +475,7 @@ CREATE OR REPLACE FUNCTION public.pmo_tick_benefit_review_due() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE due_ jsonb; r jsonb; recips uuid[]; due_n int := 0; notified int := 0; n int;
 BEGIN
-  IF to_regproc('public.pmo_benefit_reviews_due(date)') IS NULL THEN
+  IF to_regprocedure('public.pmo_benefit_reviews_due(date)') IS NULL THEN
     RETURN jsonb_build_object('status', 'skipped', 'reason', 'benefit_source_not_merged');
   END IF;
   EXECUTE 'SELECT public.pmo_benefit_reviews_due($1)' USING public.cal_today() INTO due_;
@@ -536,7 +536,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE today date := public.cal_today(); due_ jsonb; n int; scope jsonb := '{}'::jsonb;
 BEGIN
   IF public.pmo_tick_param_bool('ticks.portfolio_review.include_benefits', true) THEN
-    IF to_regproc('public.pmo_benefit_reviews_due(date)') IS NULL THEN
+    IF to_regprocedure('public.pmo_benefit_reviews_due(date)') IS NULL THEN
       scope := scope || jsonb_build_object('benefits', jsonb_build_object('basis', 'unavailable_until_3864'));
     ELSE
       EXECUTE 'SELECT public.pmo_benefit_reviews_due($1)' INTO due_ USING today;

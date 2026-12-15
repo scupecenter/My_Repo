@@ -18,7 +18,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 DO $seam$
 BEGIN
-  IF to_regproc('public.pmo_benefit_reviews_due(date)') IS NULL THEN
+  IF to_regprocedure('public.pmo_benefit_reviews_due(date)') IS NULL THEN
     EXECUTE $fn$
       CREATE FUNCTION public.pmo_benefit_reviews_due(p_as_of date) RETURNS jsonb
       LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $body$
