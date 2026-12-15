@@ -211,7 +211,7 @@ END $$;
 
 -- Central settings registry declaration (9639): one row, global scope, owner door and screen.
 -- Guarded: migration folders run in name order, so 12230 replays before the registry (9639)
--- on a fresh install; 9960 declares the key there, and on an existing install this insert runs.
+-- on a fresh install; 9969 declares the key there, and on an existing install this insert runs.
 DO $$
 BEGIN
   IF to_regclass('public.settings_registry') IS NOT NULL THEN

@@ -3,7 +3,7 @@ import { HttpException } from '@nestjs/common';
 /** Error codes of contracts/openapi.yaml (ErrorCode). */
 export type ErrorCode =
   | 'validation_failed' | 'unauthenticated' | 'mfa_required' | 'step_up_required' | 'pending_assignment'
-  | 'module_forbidden' | 'action_forbidden' | 'field_read_only' | 'not_eligible_holder' | 'self_beneficiary'
+  | 'module_forbidden' | 'license_module_not_licensed' | 'action_forbidden' | 'field_read_only' | 'not_eligible_holder' | 'self_beneficiary'
   | 'delegate_forbidden' | 'guest_read_only' | 'last_admin' | 'not_found' | 'already_claimed' | 'already_assigned'
   | 'invalid_transition' | 'note_required' | 'role_in_use' | 'precondition_failed' | 'precondition_required' | 'duplicate' | 'rate_limited'
   | 'account_locked' | 'invalid_credentials' | 'invalid_code' | 'invalid_enrol_code' | 'enrol_code_expired' | 'password_change_required' | 'weak_password' | 'internal_error'
@@ -46,6 +46,7 @@ const TITLES: Record<string, string> = {
   mfa_required: 'Two-factor sign-in required',
   pending_assignment: 'Account is waiting for an assignment',
   module_forbidden: 'Module not available',
+  license_module_not_licensed: 'Module not in the signed license',
   action_forbidden: 'Action not allowed',
   self_beneficiary: 'You cannot do this to your own account',
   delegate_forbidden: 'Not allowed for a delegate',
@@ -180,3 +181,4 @@ export const problems = {
   rateLimited: (retryAfterSeconds: number) =>
     new ProblemException(429, 'rate_limited', { detail: 'Too many attempts. Try again later.', headers: { 'Retry-After': String(retryAfterSeconds) } }),
 };
+

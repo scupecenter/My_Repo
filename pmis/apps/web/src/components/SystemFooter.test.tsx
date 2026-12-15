@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { SYSTEM_FOOTER_LINK_KEYS } from '@/api/clientSetup';
@@ -31,7 +31,7 @@ describe('SystemFooter', () => {
     expect((await screen.findAllByText(/0\.15\.12230/)).length).toBeGreaterThan(0);
     first.unmount();
     const second = renderApp(<Routes><Route path="/legal/:key" element={<SystemFooterPage />} /></Routes>, { route: '/legal/status' });
-    expect(await screen.findByTestId('system-footer-live-status')).toHaveTextContent(/available/i);
+    await waitFor(() => expect(screen.getByTestId('system-footer-live-status')).toHaveTextContent(/available/i));
     second.unmount();
     renderApp(<Routes><Route path="/legal/:key" element={<SystemFooterPage />} /></Routes>, { route: '/legal/documentation' });
     expect(await screen.findByTestId('system-footer-guide')).toHaveAttribute('href', '/guide');

@@ -257,6 +257,9 @@ import { RolloutPlanController } from './rollout-plan/rollout-plan.controller';
 import { RolloutPlanService } from './rollout-plan/rollout-plan.service';
 import { PmoBaselineController } from './pmo-baseline/pmo-baseline.controller';
 import { PmoBaselineService } from './pmo-baseline/pmo-baseline.service';
+import { SalesReadinessController } from './sales-readiness/sales-readiness.controller';
+import { SalesReadinessService } from './sales-readiness/sales-readiness.service';
+import { LicenseModuleGuard } from './sales-readiness/license-module.guard';
 import { PmoFeaturesController } from './pmo-features/pmo-features.controller';
 import { PmoFeaturesSettingsController } from './pmo-features/pmo-features-settings.controller';
 import { PmoFeaturesService } from './pmo-features/pmo-features.service';
@@ -633,6 +636,7 @@ GuestAccessController,
       PmoGovernanceController, // 0.15.11720 PMO governance wiring (own line)
       RolloutPlanController, // 0.15.12227 ISDP-01 rollout plan (own line)
       PmoBaselineController, // PMO bundle J-3 (own line)
+      SalesReadinessController, // PMO bundle J-5 (own line)
       PmoFeaturesController, PmoFeaturesSettingsController, Pmo14FeaturesController, // PMO bundle J-4 + pmo14 completion (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
       SettingsEngineController, // 0.15.9640 (own line)
@@ -758,6 +762,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       PmoGovernanceService, // 0.15.11720 PMO governance wiring (own line)
       RolloutPlanService, // 0.15.12227 ISDP-01 rollout plan (own line)
       PmoBaselineService, // PMO bundle J-3 (own line)
+      SalesReadinessService, // PMO bundle J-5 (own line)
       PmoFeaturesService, Pmo14FeaturesService, // PMO bundle J-4 + pmo14 completion (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
       SettingsEngineService, // 0.15.9640 (own line)
@@ -809,6 +814,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       Perf57MeasureService, // PERF-05/PERF-07 persisted measurement surface
       { provide: APP_GUARD, useClass: SessionGuard },
       { provide: APP_INTERCEPTOR, useClass: ApiPerfInterceptor }, // 9612 outermost: measures the whole request including its transaction
+      { provide: APP_GUARD, useClass: LicenseModuleGuard }, // license module gate (9968): every PMO/Connect feature route is judged through the central route map; refuses only an enforced module missing from a signed license
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
