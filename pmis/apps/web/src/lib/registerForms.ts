@@ -6,7 +6,7 @@ import type { PermitEntryType, RegisterDefinition, RegisterField } from '@/api/t
  * `GET /registers`, and `RegisterField.section` (contract 0.4.6) gives the section of each base field. The checks below
  * mirror the rules the server repeats at submit (V1 to V6), so Submit stays off until they pass.
  */
-export const REGISTER_KEYS_LIVE = ['procurement', 'contractors', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders'] as const;
+export const REGISTER_KEYS_LIVE = ['procurement', 'contractors', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders'] as const;
 /** Migration 0592: a custom register key is `custom_` and letters; the register definition list says whether it exists and is enabled. */
 export const isCustomKey = (k: string): boolean => /^custom_[a-z_]{2,24}$/.test(k);
 export const isLive = (k: string): k is (typeof REGISTER_KEYS_LIVE)[number] => (REGISTER_KEYS_LIVE as readonly string[]).includes(k);
@@ -206,6 +206,7 @@ const ORDER: Record<string, [string, string][]> = {
   // 0042: the two blocking date rules of the HLC record (owner decision 2026-11-02); every other order only warns the reviewer (Q96, RegisterRecord.warnings)
   hlc: [['installation_date', 'tx_link_tested_date'], ['tx_link_tested_date', 'in_service_date']],
   permits_hse: [['valid_from', 'valid_to']],
+  permit_to_work: [['valid_from', 'valid_to']],
 };
 
 /** `message` is the server's own sentence: shown when the code has no translation (rules the client does not know). */

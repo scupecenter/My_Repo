@@ -1,1 +1,2 @@
 - Permits & HSE P1 fields (migration 4136): permit document, issuing authority/fee/receipt, renewal link + reminder, N/A approver as a user.
+- EHS / Permit to Work completion (migration 4136): permit_to_work, ehs_certificates and ppe_issues registers with separation of requester/approver, database guards, central notices and expiry radar.

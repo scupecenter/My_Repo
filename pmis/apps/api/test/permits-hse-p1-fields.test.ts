@@ -46,3 +46,67 @@ describe('permits & HSE P1 fields (4136)', () => {
     expect(c.rows).toEqual([{ list_catalogue: 'EHSCheck' }]);
   });
 });
+
+describe('EHS / Permit to Work completion (4136)', () => {
+  it('seeds the three registers with their lists, fields and matrix holders', async () => {
+    const regs = await db.query(
+      `SELECT register_key, approval_levels, site_scoped FROM register_definitions
+        WHERE register_key IN ('permit_to_work','ehs_certificates','ppe_issues') ORDER BY register_key`,
+    );
+    expect(regs.rows).toEqual([
+      { register_key: 'ehs_certificates', approval_levels: 2, site_scoped: true },
+      { register_key: 'permit_to_work', approval_levels: 2, site_scoped: true },
+      { register_key: 'ppe_issues', approval_levels: 2, site_scoped: true },
+    ]);
+    const lists = await db.query(
+      `SELECT catalogue_code, code FROM list_values WHERE catalogue_code = 'PTWWorkType' ORDER BY sort_order`,
+    );
+    expect(lists.rows.map((r) => r.code)).toContain('TowerClimb');
+    expect(lists.rows.map((r) => r.code)).toContain('Electrical');
+    const f = await db.query(
+      `SELECT code, field_type, list_catalogue FROM register_fields WHERE register_key = 'permit_to_work'
+        AND code IN ('work_type','requested_by','approver','toolbox_talk','ppe_verified','certificates_verified') ORDER BY code`,
+    );
+    const by = Object.fromEntries(f.rows.map((r) => [r.code, r]));
+    expect(by.work_type.list_catalogue).toBe('PTWWorkType');
+    expect(by.toolbox_talk.list_catalogue).toBe('EHSCheck');
+    expect(by.requested_by.field_type).toBe('user');
+    expect(by.approver.field_type).toBe('user');
+    const cells = await db.query(
+      `SELECT count(*)::int AS n FROM matrix_cells c JOIN matrix_cell_assignees a ON a.cell_id = c.id
+        WHERE c.register_key IN ('permit_to_work','ehs_certificates','ppe_issues') AND c.level IN (1, 3)`,
+    );
+    expect(cells.rows[0].n).toBeGreaterThanOrEqual(6);
+  });
+
+  it('declares the relations and the ehs.ptw setting with separation on', async () => {
+    const l = await db.query(
+      `SELECT field_code, target_register FROM register_links WHERE register_key = 'permit_to_work' ORDER BY field_code`,
+    );
+    expect(Object.fromEntries(l.rows.map((r) => [r.field_code, r.target_register]))).toEqual({
+      certificate_ref: 'ehs_certificates',
+      permit_ref: 'permits_hse',
+      ppe_ref: 'ppe_issues',
+      team_ref: 'contractors',
+      work_order_ref: 'procurement',
+    });
+    const s = await db.query(`SELECT value FROM settings WHERE key = 'ehs.ptw'`);
+    expect(s.rows[0].value.require_separation).toBe(true);
+    expect(s.rows[0].value.max_validity_days).toBe(7);
+    const radar = await db.query(`SELECT value -> 'registers' AS r FROM settings WHERE key = 'expiry.radar'`);
+    expect(radar.rows[0].r.permit_to_work.field).toBe('valid_to');
+    expect(radar.rows[0].r.ehs_certificates.field).toBe('expiry_date');
+    expect(radar.rows[0].r.ppe_issues.field).toBe('inspection_due');
+  });
+
+  it('installs the guard and notice triggers and the live dashboard reading', async () => {
+    const trg = await db.query(
+      `SELECT tgname FROM pg_trigger WHERE tgname IN ('b_ehs_ptw_guard','z_ehs_ptw_notify') AND NOT tgisinternal ORDER BY tgname`,
+    );
+    expect(trg.rows.map((r) => r.tgname)).toEqual(['b_ehs_ptw_guard', 'z_ehs_ptw_notify']);
+    const dash = await db.query(`SELECT ehs_ptw_dashboard() AS d`);
+    expect(dash.rows[0].d).toHaveProperty('ptw_active');
+    expect(dash.rows[0].d).toHaveProperty('certificates_expired');
+    expect(dash.rows[0].d).toHaveProperty('ppe_inspection_due_30d');
+  });
+});
