@@ -30647,6 +30647,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description 0.15.3121 (ENG-27): the shared comment engine (Settings > Screens > Interface). Off by default; off, the two legacy comment doors run unchanged. */
+        UiCommentEngine: {
+            enabled?: boolean;
+        };
         NotificationIntelligenceInput: components["schemas"]["WithReason"] & {
             /** @description Notification intelligence on or off (off by default). */
             enabled: boolean;
@@ -41515,6 +41519,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            comment_engine?: components["schemas"]["UiCommentEngine"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             due_dates?: components["schemas"]["UiDueDates"];
@@ -41550,6 +41555,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            comment_engine?: components["schemas"]["UiCommentEngine"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             due_dates?: components["schemas"]["UiDueDates"];

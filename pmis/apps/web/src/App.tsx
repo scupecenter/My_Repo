@@ -33,6 +33,7 @@ import { AiGovernance52 } from '@/pages/AiGovernance52';
 import { AiSearch14 } from '@/pages/AiSearch14';
 import { AiPlcDraftAsk } from '@/pages/AiPlcDraftAsk';
 import { Pmo } from '@/pages/Pmo';
+import { EnginesHubPage } from '@/pages/EnginesHubPage';
 import { PmoDashboard } from '@/pages/PmoDashboard';
 import { PmoProjectSites } from '@/pages/PmoProjectSites';
 import { PmoRegionSites } from '@/pages/PmoRegionSites';
@@ -221,6 +222,7 @@ function staffRoutes() {
         <Route path="ai/qal" element={<AiQal22 />} />
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
+        <Route path="settings/engines-hub" element={<EnginesHubPage />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
