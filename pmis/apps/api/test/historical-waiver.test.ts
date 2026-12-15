@@ -5,7 +5,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { Api, beginAs, delegate, loggedIn, makeUser, startApp, superDbHw } from './helpers';
-import { JobRunsService } from '../src/logs/job-runs.service';
+import { JobRunsService } from '../src/common/job-runs.service';
 import { G } from './reg-helpers';
 import { day, uploadFile } from './tpl-helpers';
 import { SITE_APPROVE_GRANTS, filled } from './tpl-stream-helpers';

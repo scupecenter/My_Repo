@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../common/job-runs.service';
 import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
 import { jobHour, onJobHoursChange, type JobHourKey } from '../schedules/job-hours';
 import { purgeExpiredExports, rescanPending } from './storage-maintenance';

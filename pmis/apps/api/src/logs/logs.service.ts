@@ -18,7 +18,7 @@ import { DbService } from '../db/db.service';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { attachmentHeader } from '../documents/naming';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { applyContext, jobContext, parseDevice } from './context';
+import { applyContext, jobContext, parseDevice } from '../common/context';
 import { WorkbookInput, activityWorkbook } from './activity-workbook';
 import { limit } from '../ops/ops-limits';
 

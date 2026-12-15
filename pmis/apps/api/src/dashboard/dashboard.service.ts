@@ -7,7 +7,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { boolParam, oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
-import { applyContext } from '../logs/context';
+import { applyContext } from '../common/context';
 import { FilterCatalogService, phaseParam } from '../views/filter-catalog.service';
 import { DashboardCacheService } from './dashboard-cache.service';
 import { tabCodes, tabProjectStatus } from './dashboard-tab-activities.rules';

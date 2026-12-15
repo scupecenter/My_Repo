@@ -5,8 +5,8 @@ import { Api, PASSWORD, adminApi, grantProfile, loggedIn, makeAdmin, makeUser, s
 import { GECOL, createRec, patch, team } from './reg-helpers';
 import { monthInZone } from './report-month';
 import { LogsService } from '../src/logs/logs.service';
-import { JobRunsService } from '../src/logs/job-runs.service';
-import { parseDevice } from '../src/logs/context';
+import { JobRunsService } from '../src/common/job-runs.service';
+import { parseDevice } from '../src/common/context';
 
 /**
  * Migration 0045 (logs core, contract 0.10.0). Runs on its own database (TEST_DATABASE_URL_LOGS): it breaks and restores a hash chain, changes the

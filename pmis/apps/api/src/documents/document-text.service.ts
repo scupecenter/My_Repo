@@ -7,7 +7,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService, Tx } from '../db/db.service';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../common/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
 import { extractText } from './text-extract';
 import { OCR_MAX_BYTES, ocrWorkerFactory, pdfPageRenders } from './ocr-extract';

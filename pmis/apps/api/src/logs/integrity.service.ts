@@ -13,7 +13,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { nextRunAt } from '../jobs/jobs.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
-import { applyContext, jobContext } from './context';
+import { applyContext, jobContext } from '../common/context';
 
 export type LogName = 'audit' | 'security';
 /** Positions checked per step (one transaction each), so a large chain never holds one long transaction. */

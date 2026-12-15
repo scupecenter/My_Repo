@@ -15,7 +15,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { attachmentHeader, safePart } from '../documents/naming';
 import { StorageService, newObjectKey } from '../documents/storage.service';
-import { applyContext } from '../logs/context';
+import { applyContext } from '../common/context';
 import { MediaService, type MediaRow } from './media.service';
 
 /** The hard ceiling of one export's selection. The limit an admin sets (Settings > Data > Files and exports limits, default 1000) is checked after the parse; the size cap in Settings > Documents > Media is the other limit. */

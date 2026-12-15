@@ -12,8 +12,8 @@ import { problems } from "../common/problem";
 import { parse, uuidSchema } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { applyContext, jobContext } from "../logs/context";
-import { JobRunsService } from "../logs/job-runs.service";
+import { applyContext, jobContext } from "../common/context";
+import { JobRunsService } from "../common/job-runs.service";
 import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;

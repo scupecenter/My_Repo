@@ -3,8 +3,8 @@ import { Prisma } from '../generated/prisma/client';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { DocumentsService } from '../documents/documents.service';
-import { applyContext, jobContext } from '../logs/context';
-import { JobRunsService } from '../logs/job-runs.service';
+import { applyContext, jobContext } from '../common/context';
+import { JobRunsService } from '../common/job-runs.service';
 
 /** The limit of one chunk transaction (a chunk normally takes a few seconds). */
 export const IMPORT_CHUNK_TIMEOUT_MS = 120_000;

@@ -8,7 +8,7 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 import { MasterExportService } from './master-export.service';
 
 const itemSchema = z.object({

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { applyContext, RequestContext, UA_MAX } from '../logs/context';
+import { applyContext, RequestContext, UA_MAX } from '../common/context';
 import { MailService } from '../mail/mail.service';
 import { LogHmacService } from './log-hmac.service';
 import { PasswordService } from './password.service';

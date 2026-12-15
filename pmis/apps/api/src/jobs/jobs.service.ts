@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../common/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 

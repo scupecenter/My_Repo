@@ -18,7 +18,7 @@ import { ProjectStatusService } from '../dashboard/project-status.service';
 import { DbService } from '../db/db.service';
 import { attachmentHeader } from '../documents/naming';
 import { StorageService, newObjectKey } from '../documents/storage.service';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 import { MailService } from '../mail/mail.service';
 import { loadRegisterMaps, type RegisterMap } from '../master-import/register-sheets';
 import { RegistersService } from '../registers/registers.service';
