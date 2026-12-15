@@ -22,11 +22,9 @@ const ROOT = process.cwd();
 const MIG_DIR = join(ROOT, 'pmis/apps/api/prisma/migrations');
 const REGISTRY = join(ROOT, 'pmis/docs/reference/migration-reservations.md');
 const FIRST_RESERVED = 9600;
-// Historical exceptions (2026-12-14): numbers claimed twice by migrations
-// already applied on main. Applied migrations are never renumbered; the
-// duplicate names are removed by the renumbered copies in #3916
-// (9669_settings_registry_ai_reader -> 9689, 9943_observability_registry_guard
-// -> 9948, 9943_report_governance_registry_guard -> 9944) when it merges.
+// Historical exceptions: numbers claimed twice by migrations already applied
+// on main. Applied migration names are never edited or renamed, so these
+// duplicates stay as shipped and are named here so the gate can run.
 // Until then these exact name sets are tolerated so the gate can run on any
 // tree; any other claimant of these numbers still fails. Delete this block
 // once no tree contains the duplicate names.

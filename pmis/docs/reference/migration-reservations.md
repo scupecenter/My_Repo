@@ -261,11 +261,10 @@ open carriers on 2026-12-14 that had no row above is registered here, with
 the renumbering of unapplied claimants to free numbers done in their own
 carriers the same day (mirror included). Applied-on-main collisions are
 not renumbered: 8040 (chain_rules_seed + worker_registry_complete, below
-the reserved range\), 9669 and 9943 (duplicate numbers already applied on main;
-applied migration names are never renamed, so the duplicates stay as shipped)
-in #3916). The check script carries those three as named historical
-exceptions so the gate can run on any tree; delete the exception entries
-once #3916 has merged and no tree contains the duplicate names.
+the reserved range), 9669 and 9943 (duplicate numbers already applied on
+main; applied migration names are never edited or renamed, so the
+duplicates stay as shipped). The check script carries those as named
+historical exceptions so the gate can run on any tree.
 
 | Number | Migration | Owner |
 | --- | --- | --- |
@@ -282,7 +281,7 @@ once #3916 has merged and no tree contains the duplicate names.
 | 9955 | pmo_predictive_registry | #3869 (renumbered from 9944) |
 | 9956 | quality_capa_ui_features_guard | #3719 (renumbered from 9951, settings_registry_ai_reader keeper) |
 | 9957 | attendance_field_link | #3030 |
-| 9958 | pmo_value_control_registry_guard | #3915 (renumbered from 9948 on 2026-12-15, observability_registry_guard #3916 keeper) |
+| 9958 | pmo_value_control_registry_guard | #3915 (renumbered from 9948 on 2026-12-15) |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
 | 10946 | launch_scenario_pack | #3873 |
