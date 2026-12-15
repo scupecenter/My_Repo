@@ -427,6 +427,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ai_write_requests | KEEP | AI write (2020): the audit of every AI write proposal and its outcome (who, scope, kind, target, payload, dry-run, approval, result). Door table, written only by the ai_write_* doors. |
 | ai_governance_reviews | KEEP | AI write governance (9661): one row per monthly governance review (what was checked, by whom, the findings). Door table, written only by governance_review_mark(); never deleted by the product and exempt from the retention sweep. |
 | audit_log_archive | KEEP | Audit log retention (1844): the exported prefix of the audit log past its retention window (compliance archive); append-only, written only by log_purge_audit_log, read through audit_archive_read (System Admin, audited). |
+| ai_ask_sessions | DELETE | Ask memory (9734): a short multi-turn ask session; personal working memory, never configuration - wiped with the notifications part (and on every full reset). The daily ai_ask_memory sweep removes the expired (24 hours after the last turn). Door table, no app grant. |
+| ai_ask_turns | DELETE | Ask memory (9734): the turns of a session (question, answer, sources; redact[] applied before storage). Goes with its session (cascade). |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | initiation_ai_drafts | LOG | Saved initiation AI drafts (migration 12223); they follow their project/initiation card and are never official records. |
@@ -489,6 +491,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_metric_inputs | KEEP | PMO metric inputs (9645): dictionary configuration, kept with pmo_metric_definitions. |
 | pmo_metric_values | DELETE | PMO computed metric values (9645): snapshots, removed with the sites part. |
 | pmo_benefit_goal_links | DELETE | PMO benefit-to-goal links (9646): operational records. |
+| pmo_business_cases | DELETE | PMO business cases and PIR records (11624): operational records. |
+| pmo_ai_drafts | DELETE | AI drafts for business cases, plans and documents (11624): operational records. |
 | pmo_workforce_plan | DELETE | PMO workforce plan rows by skill and period (11621): operational records. |
 | pmo_reprioritization_decision | DELETE | PMO dynamic reprioritization decisions (11621): operational records. |
 | pmo_stage_gate_definitions | KEEP | PMO stage gate definitions (9795): governance configuration. |
