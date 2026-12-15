@@ -115,13 +115,21 @@ for (const t of targets) {
   totals.brokenInternalImports += unresolvableByKind.internal;
   // Two-way relations between top-level folders under src/: a one-way flow
   // (pages -> components -> lib -> api) is the target shape; every two-way
-  // pair is a numbered finding to shrink.
+  // pair is a numbered finding to shrink. This measure covers production
+  // layering only: test files and the mocks/test folders import across every
+  // layer by design (a test renders the page it tests, a mock implements the
+  // api it stands in for, a test imports the App composition root), so their
+  // edges are excluded here and only here. They stay in the module, relation,
+  // circular-chain and orphan counts above, and every production two-way
+  // pair still shows.
   const topFolder = (f) => f.split('/')[3] ?? '(root)';
+  const isTestOrMock = (f) =>
+    /\.(test|spec)\.[tj]sx?$/.test(f) || /(^|\/)(mocks|test)\//.test(f);
   const directed = new Map();
   for (const m of modules) {
-    if (!m.source.startsWith('apps/')) continue;
+    if (!m.source.startsWith('apps/') || isTestOrMock(m.source)) continue;
     for (const d of m.dependencies ?? []) {
-      if (!d.resolved?.startsWith('apps/')) continue;
+      if (!d.resolved?.startsWith('apps/') || isTestOrMock(d.resolved)) continue;
       const a = topFolder(m.source); const b = topFolder(d.resolved);
       if (a !== b) directed.set(`${a} -> ${b}`, (directed.get(`${a} -> ${b}`) ?? 0) + 1);
     }
@@ -151,7 +159,7 @@ for (const t of targets) {
   summary.push(`- Real orphans (excluding tests and entry points): ${realOrphans.length}`);
   summary.push(`- Circular violations (dependency-cruiser): ${circularViolations}`);
   summary.push(`- Unresolvable imports: ${unresolvable} (external packages ${unresolvableByKind.external}, generated files ${unresolvableByKind.generated}, broken internal ${unresolvableByKind.internal})`);
-  summary.push(`- Two-way top-level folder pairs: ${twoWay.length}`);
+  summary.push(`- Two-way top-level folder pairs (production only, tests/mocks excluded): ${twoWay.length}`);
   summary.push('', 'Circular chains (numbered findings):', '');
   (madgeReport.circular ?? []).forEach((chain, i) => summary.push(`${i + 1}. ${chain.join(' -> ')}`));
   summary.push('', 'Real orphans (numbered findings):', '');
