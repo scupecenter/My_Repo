@@ -17,7 +17,7 @@ const knipIssues = Array.isArray(knip.issues) ? knip.issues : [];
 const knipCount = (key) => knipIssues.reduce((n, issue) => n + (Array.isArray(issue[key]) ? issue[key].length : 0), 0);
 const knipByWorkspace = {};
 for (const issue of knipIssues) {
-  const ws = issue.file?.startsWith('pmis/apps/api/') ? 'api' : issue.file?.startsWith('pmis/apps/web/') ? 'web' : 'other';
+  const ws = issue.file?.includes('apps/api/') ? 'api' : issue.file?.includes('apps/web/') ? 'web' : 'other';
   knipByWorkspace[ws] = (knipByWorkspace[ws] ?? 0) + ['files','dependencies','unlisted','unresolved','exports','types','duplicates'].reduce((n,k)=>n+(Array.isArray(issue[k])?issue[k].length:0),0);
 }
 
