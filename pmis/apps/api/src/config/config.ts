@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { parseEncKey } from '../auth/totp';
-import { MasterKeys, parseMasterKeys } from '../documents/file-crypto';
-import { parseContextKey } from '../db/session-context';
-import { readEnvWithFallback } from './env-fallback';
+import { parseEncKey } from '../common/totp';
+import { MasterKeys, parseMasterKeys } from './file-crypto';
+import { parseContextKey } from '../common/session-context';
+import { readEnvWithFallback } from '../common/env-fallback';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -16,11 +16,17 @@ const schema = z.object({
   // 32 bytes (64 hex characters or base64): AES-256-GCM key for the TOTP secrets and base of the recovery-code hash key. Generate: openssl rand -hex 32
   TOTP_ENC_KEY: z.string().refine((v) => parseEncKey(v) !== null, 'TOTP_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64'),
   // Session context key (migration 0069, ADR 0003 section 6): 32 bytes as 64 hex characters. The API signs every transaction's context with it; the database holds the
-  // same key in pmis_context_keys and verifies. Generate once: openssl rand -hex 32. Never log it.
+
+  // same key in sham_context_keys and verifies. Generate once: openssl rand -hex 32. Never log it.
   SHAM_CONTEXT_KEY: z.string().refine((v) => parseContextKey(v) !== null, 'SHAM_CONTEXT_KEY must be 32 bytes as 64 hex characters (openssl rand -hex 32)'),
   PMIS_CONTEXT_KEY: z.string().optional(),
+
   // Daily job (owner answer Q84). Absent = on, except when NODE_ENV=test.
   JOBS_ENABLED: z.enum(['true', 'false']).optional(),
+  // Report2 A1: which half of the system this process is. Absent = 'all' (the historical single process: HTTP + every background loop),
+  // so an existing deployment changes nothing until it opts in. 'api' serves HTTP only (no loop timers); 'worker' runs the loops and
+  // opens no HTTP port. An unknown value refuses to start instead of silently running the wrong half.
+  PROCESS_ROLE: z.enum(['api', 'worker', 'all']).default('all'),
   // Document storage (ADR 0008). S3-compatible object storage (MinIO on-prem) when all of S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY are set;
   // otherwise a directory on local disk (small installs and tests).
   S3_ENDPOINT: z.string().optional(),
@@ -45,6 +51,10 @@ const schema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
+  // Connect Mobile push (9732). The provider keys are normally entered by an admin in Settings (sealed in the
+  // database); these environment values are the fallback for installs that keep keys out of the database.
+  APNS_PRIVATE_KEY: z.string().optional(),
+  FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
   // Outbound mail (owner answer Q167, migration 0055). Off when SMTP_HOST is empty: the queue then records what it would have sent.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
@@ -97,12 +107,21 @@ export interface MailConfig {
   heloName: string;
 }
 
+export interface MobilePushConfig {
+  /** APNs .p8 private key (PEM), environment fallback only. */
+  apnsPrivateKey: string;
+  /** FCM service-account JSON, environment fallback only. */
+  fcmServiceAccountJson: string;
+}
+
 export interface WebPushConfig {
   enabled: boolean;
   publicKey: string;
   privateKey: string;
   subject: string;
 }
+
+export type ProcessRole = 'api' | 'worker' | 'all';
 
 export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
@@ -117,9 +136,13 @@ export interface AppConfig {
   totpEncKey: string;
   /** SHAM_CONTEXT_KEY (validated: 64 hex characters). Signs the session context of every transaction (migration 0069). */
   contextKey: string;
-  /** Runs the daily job (SLA versions due, tentative-holiday reminder) at start-up and at 02:00 Africa/Tripoli. */
+  /** Runs the daily job (SLA versions due, tentative-holiday reminder) at start-up and at 02:00 Africa/Tripoli. False in the api role. */
   jobsEnabled: boolean;
+  /** PROCESS_ROLE (default 'all'); loadConfig always sets it, test literals may omit it (treated as 'all'). */
+  processRole?: ProcessRole;
   webPush: WebPushConfig;
+  /** Connect Mobile push environment fallback keys (9732). Optional: test literals may omit it. */
+  mobilePush?: MobilePushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
   /** Master keys of the envelope encryption of stored files (FILE_ENC_KEY). */
@@ -235,12 +258,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     logHmacKey: v.LOG_HMAC_KEY,
     totpEncKey: v.TOTP_ENC_KEY,
     contextKey: v.SHAM_CONTEXT_KEY.trim(),
-    jobsEnabled: v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true',
+    processRole: v.PROCESS_ROLE,
+    jobsEnabled: v.PROCESS_ROLE !== 'api' && (v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true'),
     storage: storageFrom(v),
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
     mail: mailFrom(v),
     webPush: webPushFrom(v),
+    mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
     appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/\/+$/, '') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };

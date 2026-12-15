@@ -3,8 +3,7 @@
 // pages are hidden and never deleted, and the section switches in Settings > Documents > Pages (reason, If-Match, step-up).
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { WikiHistoryRow, WikiPage, WikiPagesSettings } from '@/api/wiki';
-import type { DocBlock } from '@/components/RichDocEditor';
+import type { WikiHistoryRow, WikiPage, WikiPagesSettings, DocBlock } from '@/api/wiki';
 import { db, stepUpValid, viewer, type Db } from './db';
 import { guard, problem, stepUp } from './handlers';
 import { uid } from './ids';
@@ -65,7 +64,6 @@ function check(b: Record<string, unknown>, rows: Row[], selfId: string | null) {
   const text = textOf(blocks);
   if (text.length > wikiCfg.max_body) return { err: bad('/body', 'too_long') };
   const sites = Array.isArray(b.site_ids) ? [...new Set(b.site_ids as string[])] : [];
-  if (sites.length > 200) return { err: bad('/site_ids') };
   if (sites.some((s) => !siteRef(s))) return { err: problem(404, 'not_found', 'The site does not exist.') };
   const parent = typeof b.parent_id === 'string' ? b.parent_id : null;
   if (parent) {

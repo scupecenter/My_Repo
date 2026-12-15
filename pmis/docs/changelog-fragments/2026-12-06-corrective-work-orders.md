@@ -1,5 +1,13 @@
-## 2026-12-06: سجل أوامر العمل التصحيحية (هجرة 8102)
-**إضافة.** سجل محكوم `corrective_work_orders` بمستويي موافقة وعلى مستوى الموقع، مع قالب `TPL-CORRECTIVE-WORK-ORDERS`. صف المصفوفة فارغ ولا صلاحية تُمنح. تنبيه الانتهاء على `sla_due_date` (7 و3 و1 أيام). القنوات الخارجية مطفأة. إعادة ضبط البيانات: جزء واحد.
+# أوامر العمل الميدانية ومقاول الباطن وقبول ESAR (8102)
 
-## 2026-12-06: Corrective Work Orders register (migration 8102)
-**Added.** Governed register `corrective_work_orders`, two approval levels, site-scoped, template `TPL-CORRECTIVE-WORK-ORDERS`. The Matrix row is empty and no grant is seeded. Expiry radar on `sla_due_date` (7, 3, 1 days). External channels off. Data reset: one part.
+- أوامر عمل ميدانية من الإسناد للإغلاق بالأدلة والتحقق المستقل وSLA، مرتبطة بالموقع والمهمة والجودة والمواد.
+- مقاول باطن صريح بسلسلة تعاقد واعتماد وشروط إحالة، وقبول ESAR لكل أمر عمل بقابل مستقل.
+- ربط العقد وPR/PO والميزانية والمطالبات والدفعات والفواتير؛ الدفع لا يتجاوز المطالبة ولا الميزانية.
+- ملخص لوحة/تقارير حي ومسودة AI/Ask فقط (معطلة افتراضيًا)، إشعارات مركزية عبر رادار SLA، ودعم جوال ميداني دون اتصال.
+
+# Field work orders, subcontractor chain and ESAR acceptance (8102)
+
+- Field work orders from assignment to evidence closure with independent verification and SLA, linked to site, task, quality and materials.
+- Explicit subcontractor with contract chain, approval and flow-down terms; ESAR acceptance per work order by an independent acceptor.
+- Contract, PR/PO, budget, claims, payments and invoice links; paid never exceeds claimed or budget.
+- Live dashboard/report summary and AI/Ask draft only (off by default), central SLA-radar notifications, field mobile offline support.
