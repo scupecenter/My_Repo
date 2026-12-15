@@ -42,6 +42,7 @@
     "pmis/apps/api/src/messages/channels-settings.controller.ts",
     "pmis/apps/api/src/messages/messaging-settings.controller.ts",
     "pmis/apps/api/src/platform/feature-settings.service.ts",
+    "pmis/apps/api/src/platform/settings-controller.ts",
     "pmis/apps/api/src/platform/settings-door.service.ts",
     "pmis/apps/api/src/pmo-features/pmo-features-settings.controller.ts",
     "pmis/apps/api/src/pmo-features/settings-defaults.rules.ts",
@@ -134,7 +135,9 @@
   ],
   "prismaEnumTypesWithoutSqlCreateType": [],
   "automationFireWriters": [
-    "pmis/db/sql/9672_pmo_automation_registry.sql",
-    "pmis/apps/api/prisma/migrations/9672_pmo_automation_registry/migration.sql"
+    "pmis/apps/api/prisma/migrations/4297_automation_flows/migration.sql",
+    "pmis/apps/api/prisma/migrations/9672_pmo_automation_registry/migration.sql",
+    "pmis/db/sql/4297_automation_flows.sql",
+    "pmis/db/sql/9672_pmo_automation_registry.sql"
   ]
 }
