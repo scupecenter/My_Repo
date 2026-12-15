@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.12232 (2026-12-15, migrations 12231 and 12232, carrier #2610): Connect Mobile persisted surface (migration 12231, mirror `db/sql/12231_ai48_mobile_persisted.sql`) and stored `perf.ui` settings (migration 12232, mirror `db/sql/12232_perf_ui_persisted.sql`), numbered above main's 12226 so neither replays before 12089 on an existing database; `ai48_item_module` carries the union of main's 12089 mapping and the mobile items. Additive; no operation shape changes.
+    - 0.15.8102 (2026-12-15, migration 8102, mirror `db/sql/8102_corrective_work_orders.sql`): field work orders (ISDP-02) with explicit subcontractor chain and per-work-order ESAR acceptance (ISDP-03) on the governed register `corrective_work_orders`; `corrective_work_orders` joins `RegisterKey` and `ExportPartKey`. New `GET /registers/corrective_work_orders/summary` (dashboard/report figures) and `POST /registers/corrective_work_orders/records/{id}/ai-draft` (draft only, off by default). New catalogue/Matrix unit `corrective_work_orders` (OPERATIONAL actions, module_key of the register); no grant seeded (the admin names the holders).
     - 0.15.12227 (2026-12-15, migration 9799, carrier #3916, ISDP-01): Rollout Plan / One Plan. A versioned network-planning document per project is imported with its source hash and idempotency key, previewed as a Diff against live sites, activity templates, task_instances and pmo_wbs_nodes, approved by a governance-route decider who is not its creator, then applied idempotently to generate each site's tasks and WBS nodes with sequence dependencies; approved work is never touched and re-import is a new version. Settings `pmo.rollout` (off by default) with portfolio/project/site-type overrides, central notifications and automation kinds rollout_plan_approved/rollout_plan_applied, AI/Ask draft only with human review. New `GET/PUT /settings/rollout-plan`, `POST /settings/rollout-plan/overrides`, `GET /pmo/rollout-plans`, `POST /pmo/rollout-plans/import`, `POST /pmo/rollout-plans/ai-draft`, `GET /pmo/rollout-plans/metrics`, `GET /pmo/rollout-plans/{id}`, `POST /pmo/rollout-plans/{id}/preview|decide|apply`. No new permission key.
     - 0.15.9614 (2026-12-11): PMO-15, the integration wiring (migration 9614, mirror `db/sql/9614_pmo_integration_wiring.sql`; spec `docs/specs/pmo-15-integration-wiring.md`). Additive. The connector registry `pmo_connectors` (ERP #3862, Dashboard #3784, Connect #3812/#3813/#3814, mobile #3856, OData/BI #3849), each with a live database probe: the effective state is probe-derived (absent capability pending with `unmerged_dependency`, present capability active, ERP not_configured until a link exists, the web-only dashboard state set by a settings admin) and changes only through the guarded, audited writer `pmo_connector_update_state`; `GET /pmo-integration/connectors`, `PATCH /pmo-integration/connectors/{key}`, `GET /pmo-integration/wiring`, `POST /pmo-integration/wiring/verify` (one journal row per module and link in `pmo_wiring_checks`, rate-limited 10/min/user) and `GET /pmo-integration/error-states`. A module is verified only when all of its live probes exist (tables and functions of PMO-01..PMO-13); a link only when both ends are verified and its flow query runs (flow_proven, with the flowing rows as flow_rows). Dashboard rule: show data-unavailable, never zero, for anything the error states flag. Renumbered 2026-12-12: 9612 stays with #3863 (#3868 is 9647, #3866 is 9630, #3864 is 9628, #3867 is 9636, #3865 is 9629), 9613 stays with #3872 (#3873 is 9648), 9794 stays with #3869 (#3874 is 9649). Reads need the global session guard only; a connector state change needs a settings admin and a reason. Audit `pmo_connector_update`. No new permission key. The PMO type is a setting owned by PMO-13; nothing here gates on it.
     - 0.15.9968 (2026-12-12): Signed-license protection and protection screen (migration 9968, mirror `db/sql/9968_signed_license_protection.sql`): vendor-signed license documents (Ed25519 over canonical payload JSON, verified offline against the signed-update vendor public key) imported through `POST /sales-readiness/license/import-signed` (`license_import_signed`; forged or unsigned documents refused, recorded in `protection_events`, audited and notified centrally), actual seat/module/expiry-plus-grace gates that refuse only new use (seat trigger on user insert, `license_module_gate`, `license_module_allowed` on the signed state; no kill-key), unsigned entitlement edits refused in the database, settings `sales.protection` behind `GET`/`PUT /sales-readiness/protection/settings`, and the protection screen state behind `GET /sales-readiness/protection` (installed version, vendor/update key fingerprint, license status and warnings, integrity status from the manifest file when present else the settings field, rejection/tamper log). Additive.
@@ -35858,6 +35859,29 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/corrective_work_orders/summary:
+    get:
+      tags: [registers]
+      operationId: workOrderSummary
+      summary: Field work order summary (ISDP-02/03)
+      description: 'Region-scoped live figures: open/closed, SLA breached, subcontractor, ESAR, budget/claimed/paid.'
+      responses:
+        '200': {description: Summary figures; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /registers/corrective_work_orders/records/{id}/ai-draft:
+    post:
+      tags: [registers]
+      operationId: workOrderAiDraft
+      summary: Field work order AI/Ask draft (ISDP-02/03)
+      description: 'Draft only under the caller own permission and scope, enabled by work_orders.ai_draft_enabled. AI never closes, verifies, accepts (ESAR), approves or pays.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /registers/quality/initiation-ai-draft:
     post:
       tags: [registers]
@@ -57155,7 +57179,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, tenders, sites, milestones, tasks, project_status, rf_design, acquisition]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, tenders, corrective_work_orders, sites, milestones, tasks, project_status, rf_design, acquisition]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]
@@ -65918,7 +65942,7 @@ components:
     # ---------------------------------------------------------- registers (B11) and Dismantle
     RegisterKey:
       type: string
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, tenders]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, tenders, corrective_work_orders]
     RegisterField:
       type: object
       required: [code, label_en, type]
