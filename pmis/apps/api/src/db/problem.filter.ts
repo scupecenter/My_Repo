@@ -1,9 +1,9 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger, Optional } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import type { Request, Response } from 'express';
-import { mapDbError } from './db-errors';
-import { ProblemException, problemTitle, ErrorCode } from './problem';
-import { redactPathForLog, redactString } from './redact';
+import { mapDbError } from '../common/db-errors';
+import { ProblemException, problemTitle, ErrorCode } from '../common/problem';
+import { redactPathForLog, redactString } from '../common/redact';
 import { SyslogService } from './syslog.service';
 
 const PROBLEM_BASE = 'https://pmis.aljeel.internal/problems/';

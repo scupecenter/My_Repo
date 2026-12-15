@@ -6,7 +6,7 @@ import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader, parseIfMatch } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { VoiceService } from './voice.service';
 import { downloadHeaders } from '../documents/naming';
 import { parseRange } from './voice-sniff';

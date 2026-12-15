@@ -19,6 +19,7 @@ info:
     - 0.15.11990 (2026-12-14, migration 11990, mirror `db/sql/11990_quality_ncr_capa.sql`): quality failure, NCR and CAPA effectiveness wired into the existing Quality register (record types qc/itp/snag/ncr; no parallel register or engine, PLC-022/078/132). Re-inspection of a failed approved QC/ITP record (`POST /registers/quality/records/{record_id}/reinspect`, 201, one open follow-up per failure event, 409 while pending or after a passed re-inspection) and bulk submit/approve/return through the per-record doors. New `POST /registers/quality/records/{record_id}/ncr` (201): the ONE non-conformance of a failed inspection (`<code>-NCR`, `linked_record` = failed code, `failure_event_key` idempotency key, severity/SLA due date/contractor carried; a repeat call answers the existing NCR). Root cause, corrective/preventive action, owner, evidence and effectiveness live on the NCR record (new Quality fields). New `POST /registers/quality/records/{record_id}/capa-close`: closure needs named evidence, a passed approved retest, an effectiveness check whose due date arrived and a reviewer independent of owner and raiser; a notification or an Ask answer never closes an NCR. A critical open NCR blocks acceptance/readiness approval for its site (409). Settings `ui.features.quality_capa` (`UiQualityCapa`: enabled, ncr_severities, sla_days, critical_blocks_acceptance, independent_reviewer, effectiveness_days, recheck_required). `RegisterRecord.allowed_actions` gains `reinspect`, `raise_ncr`, `close_capa`. Register transitions keep notifying holders; the same records read in reports, AI record reading and mobile through the register doors.
     - 0.15.9942 (2026-12-14): the Data quality trends settings key registered in the central registry (migration 9942, mirror `db/sql/9942_data_quality_trends_registry.sql`). Additive, no new path. `data_quality.trends` (seeded by migration 10521, which replays before 9639 creates `settings_registry`, so the declaration lives here after 9640) is declared once with its exact seed default (freshness off, 30 days, thresholds empty, warn at 80%, weekly summary, notify off, 365-day snapshot retention), global scope, owner door `admin_set_data_quality_trends`, its Data quality screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty. No default changes; admin-set values are untouched. No permission, role or grant change.
     - 0.15.10948 (2026-12-13): Site ESG and asset lifecycle (migration 10948, mirror `db/sql/10948_site_esg_asset_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`site.esg_asset`): site ESG assessments with CO2e and score, and asset lifecycle with warranty and maintenance due flags. New paths `GET`/`PUT /site-esg-asset/settings` (the pack settings; save needs `contract_lifecycle` edit plus `admin.settings` edit in SQL, a reason, and is audited), `GET /site-esg-asset` (settings plus assessments and assets; 404 `not_found` while the pack is off), `GET /site-esg-asset/esg` (the ESG picture, optional `period`), `GET /site-esg-asset/assets` (the warranty/maintenance picture) and `POST /site-esg-asset/{kind}` (kind `site_esg_assessment` or `asset_lifecycle`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships through its site; an unresolvable site reference is visible only to a System Admin. Settings are edited in Settings > Screens > Contract lifecycle > Site ESG and asset lifecycle, and the records are shown and added on the contract lifecycle page.
+    - 0.15.9932 (2026-12-10): ERP-FM-38 partial, the confirmed outbound delivery age on the integration health reads (migration 9788, mirror `db/sql/9788_integration_health_lag.sql`). Additive, optional. `IntegrationLinkHealth.outbound_lag_seconds`: whole seconds since the link's last confirmed outbound delivery (`sent_at`, set by the signed integration_send job on a recorded successful HTTP handoff to the ERP endpoint), computed at read time, null when the link has never delivered. A live authorized read carries the key on both `GET /integration/links/{id}/health` and `GET /integration/health`; the signed integration_health job's refresh omits it, so the persisted `integration_links.health` snapshot and both Links GET responses keep their exact 9575 shape. An instance without this change omits the key entirely: older clients must tolerate absence and newer clients must treat missing as 'not computed'. Inbound is not covered (no applied-level per-link inbound event today), so ERP-FM-38 stays partial. The overview and the JSON-bodied single-link 200 gain typed responses via the new schemas IntegrationLinkHealthRun, IntegrationLinkHealth, IntegrationHealthOverview, IntegrationCredentialsExpiring, IntegrationExpiringIdentity and IntegrationExpiringInboundKey. An unknown well-formed link UUID still returns HTTP 200 with an empty body and no Content-Type, not JSON null or 404. No route, permission, table or grant change.
     - 0.15.9927 (2026-12-12): Construction pack (migration 9927, mirror `db/sql/9927_construction_pack.sql`), on the contract lifecycle carrier. Additive, off by default (`construction.pack`): delay recovery, claims, extension-of-time notices with deadlines, HSE safety with LTIFR, and final account with handover checklist. New paths `GET`/`PUT /construction/settings` (the pack settings; save needs `admin.settings` edit, a reason, and is audited), `GET /construction` (settings plus delay recovery, claims, EOT notices, HSE events and final accounts; 404 `not_found` while the pack is off), `GET /construction/deadlines` (overdue notices, responses, recovery and HSE actions, final accounts due, LTIFR against target) and `POST /construction/{kind}` (kind `delay_recovery`, `claim`, `eot_notice`, `hse_event` or `final_account`; one bilingual record by code, reason, audited, admins notified centrally when `notify_admins` is on). Settings are edited in Settings > Screens > Contract lifecycle > Construction pack. Reads need the `contract_lifecycle` view grant (403 `module_forbidden` without it) and every record is filtered in SQL to the caller regions and project memberships; a record whose contract/project/site reference does not resolve into that scope is visible only to a System Admin.
     - 0.15.9636 (2026-12-11, PMO-12): the contract lifecycle (migration 9636, mirror `db/sql/9636_pmo_contract_lifecycle.sql`). Additive. `ui.features` gains the section `contract_lifecycle` (`UiContractLifecycle`: enabled, expiry and renewal warning days, the critical window, the default currency, the amendment approval levels, reason required; Settings > Screens > Contract lifecycle — while `enabled` is off every contract lifecycle door answers 403 `module_forbidden`) (PMO type owned solely by #3865; no copy here). A stored value without a section takes the seed.
     - 0.15.9586 (2026-12-14): the AI record reader, `GET /ai/records/{kind}/{id}` (`getAiRecord`, spec `docs/spec/ai-record-reader.md`). Additive, read only, no migration: one read path for the five record kinds an AI feature may quote (register-record, task, document, company, warehouse-item), answering `AiRecordView` (kind, id, display, fields of code/value). The door needs a mode that is not off, the `ai` view right and the kind's `ai_read.<scope>` scope through `ai_can_read(scope)` (migration 9592: registers, tasks, documents, companies, warehouse); a missing right or scope is 403. The read runs in the request transaction as the caller, so row security decides the row and a hidden or missing record answers the same 404; field codes in `privacy.masked_fields` (scope ai or both) are omitted, never placeholdered. No model call and no `ai_calls` row: the audit row comes with the feature call that uses the reader.
@@ -44602,9 +44603,13 @@ paths:
       tags: [integration]
       operationId: integrationHealth
       summary: The health of every live link, with the credential-expiry radar (0.15.9575)
-      description: 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window.
+      description: 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window. 0.15.9932 adds the optional `outbound_lag_seconds` per link on live authorized reads.
       responses:
-        '200': {description: OK.}
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntegrationHealthOverview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /integration/links/{id}/health:
@@ -44612,11 +44617,15 @@ paths:
       tags: [integration]
       operationId: integrationLinkHealth
       summary: The health of one link
-      description: 0.15.9575. `admin.integrations` view.
+      description: 0.15.9575. `admin.integrations` view. 0.15.9932 adds the optional `outbound_lag_seconds` on live authorized reads.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': {description: OK.}
+        '200':
+          description: Existing link returns the JSON health object. An unknown well-formed link UUID returns an empty body with no Content-Type. This is not a JSON null response.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntegrationLinkHealth'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /integration/runs/{id}/rollback-preview:
@@ -69386,3 +69395,71 @@ components:
           - text
           - html
           default: text
+
+    # 0.15.9932 (migration 9788): typed health responses. The doors are 9575's integration_link_health_json /
+    # integration_health_json; nullability mirrors the door's jsonb_build_object exactly. outbound_lag_seconds is
+    # additive and optional: present on live authorized reads (null = never delivered), omitted by the signed
+    # integration_health job's refresh and by instances without 9788.
+    IntegrationLinkHealthRun:
+      type: object
+      required: [id, kind, status, started_at, finished_at, counts, error]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [pull, push, reconciliation, health, rollback]}
+        status: {type: string, enum: [queued, running, ok, failed, rolled_back]}
+        started_at: {type: [string, 'null'], format: date-time}
+        finished_at: {type: [string, 'null'], format: date-time}
+        counts: {description: 'Existing run counts JSON, passed through unchanged.'}
+        error: {type: [string, 'null']}
+    IntegrationLinkHealth:
+      type: object
+      required: [link_id, code, enabled, mode, last_run, last_success_at, queue_depth, dead_count, deliveries_24h, errors_24h, error_rate_24h, health]
+      properties:
+        link_id: {type: string, format: uuid}
+        code: {type: string}
+        enabled: {type: boolean}
+        mode: {type: string, enum: [test, live]}
+        last_run:
+          oneOf: [{$ref: '#/components/schemas/IntegrationLinkHealthRun'}, {type: 'null'}]
+        last_success_at: {type: [string, 'null'], format: date-time}
+        queue_depth: {type: integer, format: int64}
+        dead_count: {type: integer, format: int64}
+        deliveries_24h: {type: integer, format: int64}
+        errors_24h: {type: integer, format: int64}
+        error_rate_24h: {type: number}
+        health: {description: 'Existing stored health JSON, passed through unchanged.'}
+        outbound_lag_seconds: {type: [integer, 'null'], format: int64, minimum: 0}
+    IntegrationExpiringIdentity:
+      type: object
+      required: [id, link_id, label, expires_at]
+      properties:
+        id: {type: string, format: uuid}
+        link_id: {type: string, format: uuid}
+        label: {type: string}
+        expires_at: {type: string, format: date-time}
+    IntegrationExpiringInboundKey:
+      type: object
+      required: [key_id, source_id, expires_at]
+      properties:
+        key_id: {type: string}
+        source_id: {type: string, format: uuid}
+        expires_at: {type: string, format: date-time}
+    IntegrationCredentialsExpiring:
+      type: object
+      required: [warn_days, identities, inbound_keys]
+      properties:
+        warn_days: {type: integer}
+        identities:
+          type: array
+          items: {$ref: '#/components/schemas/IntegrationExpiringIdentity'}
+        inbound_keys:
+          type: array
+          items: {$ref: '#/components/schemas/IntegrationExpiringInboundKey'}
+    IntegrationHealthOverview:
+      type: object
+      required: [links, expiring]
+      properties:
+        links:
+          type: array
+          items: {$ref: '#/components/schemas/IntegrationLinkHealth'}
+        expiring: {$ref: '#/components/schemas/IntegrationCredentialsExpiring'}

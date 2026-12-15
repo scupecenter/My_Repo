@@ -4,9 +4,9 @@ import ExcelJS from 'exceljs';
 import type { SyslogService } from '../auth/syslog.service';
 import { problems, ProblemException } from '../common/problem';
 import type { DbService } from '../db/db.service';
-import { DATA_SHEET, TPL_SHEET } from '../templates/templates.service';
-import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
-import { guardXlsx } from '../templates/xlsx-guard';
+import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
+import { importMaxRows, type UploadedFile } from './upload.interceptor';
+import { guardXlsx } from './xlsx-guard';
 
 /**
  * U-08: one runner for the importers that take one of the approved templates. Each importer is an ImportProfile (what is different about it); the runner

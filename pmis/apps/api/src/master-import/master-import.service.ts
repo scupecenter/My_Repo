@@ -17,17 +17,17 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { SiteLocksService } from '../sites/site-locks.service';
-import { TaskViewService } from '../workflow/task-view.service';
+import { TaskViewService } from '../documents/task-view.service';
 import { ImportJobsService } from '../templates/import-jobs.service';
 import { UPLOAD_ASYNC_FACTOR } from '../templates/import.service';
-import { TPL_SHEET } from '../templates/templates.service';
-import type { UploadedFile } from '../templates/upload.interceptor';
-import { normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { TPL_SHEET } from '../common/template-sheets';
+import type { UploadedFile } from '../imports/upload.interceptor';
+import { normalizeSpreadsheetPrefixes } from '../imports/xlsx-guard';
 import { guardedWorkbookSource } from '../imports/import-runner';
 import { OoxmlError, OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
 import { readFreeLayout } from './free-layout';
 import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, readRegisterSheets, registerSheetNames } from './register-sheets';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
 
 /**
  * Q1 and Q211: the admin-only legacy import of the real Site Master (no `_tpl`) and the comparison report.

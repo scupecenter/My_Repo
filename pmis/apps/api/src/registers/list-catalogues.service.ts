@@ -11,7 +11,7 @@ import { boolParam, Query } from "../common/query";
 import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { runTemplateImport, type ImportProfile } from "../imports/import-runner";
-import type { UploadedFile } from "../templates/upload.interceptor";
+import type { UploadedFile } from "../imports/upload.interceptor";
 
 const CODE = /^[A-Z][A-Za-z0-9]{1,40}$/;
 const reason = z.string().trim().min(3).max(1000);

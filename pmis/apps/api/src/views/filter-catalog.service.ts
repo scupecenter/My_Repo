@@ -4,8 +4,8 @@ import { AccessService } from '../access/access.service';
 import { ProblemException, problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
-import { COLUMNS_SQL } from '../site-master/site-master-columns-sql';
-import { buildMenu, SITE_MASTER_MENUS, type SiteMasterColumnRow, type SiteMasterMenu } from '../site-master/site-master-sections';
+import { COLUMNS_SQL } from './site-master-columns-sql';
+import { buildMenu, SITE_MASTER_MENUS, type SiteMasterColumnRow, type SiteMasterMenu } from './site-master-sections';
 import {
   compileFilter,
   FilterCatalog,

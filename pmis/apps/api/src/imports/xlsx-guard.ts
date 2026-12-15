@@ -1,4 +1,4 @@
-import { readEnvWithFallback } from '../config/env-fallback';
+import { readEnvWithFallback } from '../common/env-fallback';
 import { inflateRawSync } from 'node:zlib';
 import { strFromU8, strToU8, zipSync } from 'fflate';
 

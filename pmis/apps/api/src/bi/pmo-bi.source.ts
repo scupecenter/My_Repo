@@ -4,7 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
 import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
-import type { BiColumn, BiDatasetInfo, BiDatasetRead, BiDatasetSource, BiReadParams } from '../bi/bi-dataset-source';
+import type { BiColumn, BiDatasetInfo, BiDatasetRead, BiDatasetSource, BiReadParams } from './bi-dataset-source';
 
 const DATASETS: BiDatasetInfo[] = [
   { key: 'pmo_metrics', group: 'pmo', title_en: 'PMO metrics', title_ar: 'مقاييس PMO' },

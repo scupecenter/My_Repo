@@ -8,13 +8,13 @@ import { StepUpService } from '../auth/step-up.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond } from '../common/site-search';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, boolParam, oneParam } from '../common/query';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { setVia, viaSchema } from '../common/via';
-import { TaskViewService, UserRefDto, taskSelect, timingFilters } from './task-view.service';
+import { setVia, viaSchema } from '../db/via';
+import { TaskViewService, UserRefDto, taskSelect, timingFilters } from '../documents/task-view.service';
 import { WorkflowService } from './workflow.service';
 
 const bulkSchema = z
