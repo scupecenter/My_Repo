@@ -626,12 +626,20 @@ export const useProposeTask = (threadId: string) => {
 };
 
 export const useWithdrawTaskProposal = (threadId: string) => {
+  const qc = useQueryClient();
   return useMutation<void, ApiError, string>({
     mutationFn: (id) => api.post<void>(`/messages/task-proposals/${id}/withdraw`),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
 
 export const useLinkTaskProposal = (threadId: string) => {
+  const qc = useQueryClient();
   return useMutation<void, ApiError, { id: string; task_id: string }>({
     mutationFn: (b) => api.post<void>(`/messages/task-proposals/${b.id}/link-task`, { body: { task_id: b.task_id } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['task-proposals', threadId] }); },
+  });
+};
 
 /**
  * Connect advanced operational doors (PLATREV-20261213-12/13/15/16/18/19):
@@ -650,6 +658,7 @@ export const useConnectAdvancedFeatures = (enabled = true) =>
     queryFn: () => api.get<ConnectAdvancedResult>('/connect/advanced/features') });
 
 export function useConnectModeration() {
+  const qc = useQueryClient();
   const invalidate = () => { void qc.invalidateQueries({ queryKey: ['connect-advanced-reports'] }); };
   return {
     reports: (status = 'open') => api.get<ConnectAdvancedResult>('/connect/advanced/reports', { query: { status } }),
@@ -673,12 +682,14 @@ export const connectEdiscovery = {
   export: (scope: Record<string, unknown>, reason?: string) =>
     advPost('/connect/advanced/ediscovery/export')({ scope, reason }),
   dlpScan: (messageId: string) => advPost(`/connect/advanced/messages/${messageId}/dlp-scan`)({}),
+};
 
 export const connectProjectChannels = {
   ensure: (siteId: string, memberIds?: string[]) =>
     advPost('/connect/advanced/project-channels/ensure')({ site_id: siteId, member_ids: memberIds }),
   lifecycle: (siteId: string, action: 'sync_members' | 'rename' | 'archive' | 'reopen', extra?: { member_ids?: string[]; name?: string }) =>
     advPost('/connect/advanced/project-channels/lifecycle')({ site_id: siteId, action, ...extra }),
+};
 
 export const connectContext = {
   open: (body: Record<string, unknown>) => advPost('/connect/advanced/context/open')(body),
@@ -687,12 +698,15 @@ export const connectContext = {
   attach: (threadId: string, body: Record<string, unknown>) =>
     advPost(`/connect/advanced/threads/${threadId}/context`)(body),
   list: (threadId: string) => api.get<ConnectAdvancedResult>(`/connect/advanced/threads/${threadId}/context`),
+};
 
 export const connectAnalytics = {
   overview: (days?: number) => api.get<ConnectAdvancedResult>('/connect/advanced/analytics/overview', { query: { days } }),
   thread: (threadId: string, days?: number) =>
     api.get<ConnectAdvancedResult>(`/connect/advanced/threads/${threadId}/analytics`, { query: { days } }),
+};
 
 export const connectEditHistory = {
   of: (messageId: string) => api.get<ConnectAdvancedResult>(`/connect/advanced/messages/${messageId}/edit-history`),
   sweep: () => advPost('/connect/advanced/messages/edit-history/sweep')({}),
+};

@@ -14657,7 +14657,10 @@
     "panel_width_narrow": "Narrow",
     "panel_width_medium": "Medium",
     "panel_width_wide": "Wide",
-    "panel_tabs": "Show the tabs (All, Unread, Priority) in the panel"
+    "panel_tabs": "Show the tabs (All, Unread, Priority) in the panel",
+    "ce_title": "Shared comment engine",
+    "ce_note": "Task comments and register record comments are written by one shared code path. Off, the two original paths run exactly as before. Turn it on to use the shared path; nothing a person may see or do changes.",
+    "ce_enabled": "Use the shared comment engine"
   },
   "scan": {
     "button": "Scan",
