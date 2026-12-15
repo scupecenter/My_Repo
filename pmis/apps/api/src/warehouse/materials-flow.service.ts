@@ -1,4 +1,4 @@
-import { regionVisibility } from '../common/region-visibility';
+import { regionVisibility } from '../platform/region-visibility';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';

@@ -9,7 +9,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { SyslogService } from '../auth/syslog.service';
 import { sha256Hex } from '../common/sha256';
 import { ProblemException } from '../common/problem';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 import { DbService } from '../db/db.service';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { SiteLocksService } from '../sites/site-locks.service';

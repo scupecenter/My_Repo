@@ -4,7 +4,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
-import { runDbDoor } from '../common/db-door';
+import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
@@ -134,7 +134,7 @@ export class ExternalIntegrationsService {
 
   private door(sql: Prisma.Sql): Promise<Json> {
     // Public endpoints run without a request transaction, so the door
-    // runs in its own transaction there (see common/db-door).
+    // runs in its own transaction there (see platform/db-door).
     return runDbDoor(this.db, 'ext_int', sql, {}, true);
   }
 

@@ -10,7 +10,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { DbService } from '../db/db.service';
-import { FeatureSettingsService } from '../common/feature-settings.service';
+import { FeatureSettingsService } from '../platform/feature-settings.service';
 import type { UserRef } from '../me/users.repo';
 
 // M3 (migration 2120, contract 0.15.2120): meetings in Connect, behind meetings.features (off by default).

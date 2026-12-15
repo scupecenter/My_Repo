@@ -2,7 +2,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z, type ZodTypeAny } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
-import { runDbDoor } from '../common/db-door';
+import { runDbDoor } from '../platform/db-door';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';

@@ -1,4 +1,4 @@
-import { registrySaveTail } from '../settings/rules-setting.service';
+import { registrySaveTail } from '../platform/rules-setting.service';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -8,7 +8,7 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { StepUpService } from '../auth/step-up.service';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 import { settingsRegistryRegisterSchema, settingsRegistryUpdateSchema } from './settings-registry.schema';
 
 /** The loops that watch security: switching one off needs the step-up (9131). */

@@ -8,7 +8,7 @@ import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { FeatureSettingsService } from '../common/feature-settings.service';
+import { FeatureSettingsService } from '../platform/feature-settings.service';
 import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect-ask-bridge';
 
 /** 8080 (design docs/spec/connect-ask.md): the Connect Ask surface consumer. Read-only, per-person and private,

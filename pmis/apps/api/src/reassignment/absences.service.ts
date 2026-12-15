@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { decodeTypedCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { isCalendarDate, oneParam } from '../common/query';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 import { TaskViewService, UserRefDto } from '../documents/task-view.service';
 
 const KINDS = ['annual', 'sick', 'emergency', 'other'] as const;

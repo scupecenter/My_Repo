@@ -7,7 +7,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { parse } from "../common/zod";
 import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 import {
   actualsSummarySchema,
   approveSchema,

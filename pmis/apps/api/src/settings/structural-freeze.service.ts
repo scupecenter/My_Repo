@@ -8,7 +8,7 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'A date as YYYY-MM-DD.');
 const reason = z.string().trim().min(3).max(1000);

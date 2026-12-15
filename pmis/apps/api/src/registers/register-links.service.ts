@@ -1,4 +1,4 @@
-import { registrySaveTail } from '../settings/rules-setting.service';
+import { registrySaveTail } from '../platform/rules-setting.service';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -7,7 +7,7 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 
 type Json = Record<string, unknown>;
 const key = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);

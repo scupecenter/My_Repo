@@ -12,7 +12,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { matchRanges } from '../search/search-text';
 import { parseIfMatch } from '../common/etag';
-import { FeatureSettingsService, featuresBody } from '../common/feature-settings.service';
+import { FeatureSettingsService, featuresBody } from '../platform/feature-settings.service';
 import { sniffVoice } from './voice';
 import { DbService } from '../db/db.service';
 import { AccessService } from '../access/access.service';

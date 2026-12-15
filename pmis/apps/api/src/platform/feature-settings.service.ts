@@ -2,10 +2,10 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import type { StepUpService } from '../auth/step-up.service';
-import { mapDbError } from './db-errors';
+import { mapDbError } from '../common/db-errors';
 import { DoorService } from './db-door';
-import { parseIfMatch } from './etag';
-import { parse } from './zod';
+import { parseIfMatch } from '../common/etag';
+import { parse } from '../common/zod';
 import type { DbService } from '../db/db.service';
 
 /** The feature-switch write body every surface settings door takes. */

@@ -5,7 +5,7 @@ import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 import type { TemplateDef } from '../template-engine/template-engine';
 
 const KEY = z.string().regex(/^[a-z][a-z0-9_-]{0,80}$/);

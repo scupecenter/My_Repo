@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { parse, uuidSchema } from '../common/zod';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 import { validateTemplateDefinition, type TemplateDto } from './report-template';
 
 /**

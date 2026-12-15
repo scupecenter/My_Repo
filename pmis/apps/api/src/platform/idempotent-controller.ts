@@ -1,6 +1,6 @@
 import type { Response } from 'express';
-import { etagHeader } from './etag';
-import { fileFingerprint } from './sha256';
+import { etagHeader } from '../common/etag';
+import { fileFingerprint } from '../common/sha256';
 import type { IdempotencyService } from '../db/idempotency.service';
 
 /**

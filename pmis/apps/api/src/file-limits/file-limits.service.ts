@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
-import { RefreshingSettingService } from '../common/refreshing-setting.service';
+import { RefreshingSettingService } from '../platform/refreshing-setting.service';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { readEnvWithFallback } from '../common/env-fallback';

@@ -7,7 +7,7 @@ import { customModuleDefs } from '../permissions/custom-modules';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { RuleSaveService } from './rule-save.service';
+import { RuleSaveService } from '../platform/rule-save.service';
 
 /**
  * Item 13 of the improvement research of 2026-11-27 (migration 0342, contract 0.15.242): the generic if/then alert rules, NOTIFICATIONS ONLY.

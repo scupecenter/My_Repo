@@ -1,4 +1,4 @@
-import { regionVisibility } from '../common/region-visibility';
+import { regionVisibility } from '../platform/region-visibility';
 import { fileLimit } from '../file-limits/file-limits';
 import { problems } from '../common/problem';
 import { Injectable } from '@nestjs/common';

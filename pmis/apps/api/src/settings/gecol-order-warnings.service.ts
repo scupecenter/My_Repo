@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
-import { RulesSettingService, settingCode as code, settingReason } from './rules-setting.service';
+import { RulesSettingService, settingCode as code, settingReason } from '../platform/rules-setting.service';
 
 const putSchema = z.object({
   reason: settingReason,

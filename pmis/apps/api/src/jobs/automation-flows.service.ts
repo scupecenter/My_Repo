@@ -5,7 +5,7 @@ import { AccessService } from '../access/access.service';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService, type Tx } from '../db/db.service';
-import { RuleSaveService } from '../settings/rule-save.service';
+import { RuleSaveService } from '../platform/rule-save.service';
 import { MODULES } from '../permissions/catalogue';
 import { customModuleDefs } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';

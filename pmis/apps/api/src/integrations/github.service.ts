@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { RateLimiter } from '../auth/rate-limiter';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
-import { runDbDoor } from '../common/db-door';
+import { runDbDoor } from '../platform/db-door';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
@@ -61,7 +61,7 @@ export class GithubService {
 
   private door(sql: Prisma.Sql): Promise<Json> {
     // Public endpoints run without a request transaction, so the door
-    // runs in its own transaction there (see common/db-door).
+    // runs in its own transaction there (see platform/db-door).
     return runDbDoor(this.db, 'github', sql, {}, true);
   }
 

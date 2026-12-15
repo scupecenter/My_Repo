@@ -7,7 +7,7 @@ import { parseIfMatch } from "../common/etag";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 import { FilterCatalogService } from "../views/filter-catalog.service";
 import { parseFilterTree } from "../views/filter-compiler";
 import { customWidgetsPutSchema, type CustomWidget } from "./custom-widgets.schema";

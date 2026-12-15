@@ -7,7 +7,7 @@ import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { TickingJobService } from "../common/ticking-job.service";
+import { TickingJobService } from "../platform/ticking-job.service";
 import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { requestPinnedHttps, resolveWebhookUrl, signPayload } from "./outbound.service";

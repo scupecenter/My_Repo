@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 import { AccessService } from '../access/access.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { DashboardAlertsStripService } from '../dashboard/dashboard-alerts-strip.service';

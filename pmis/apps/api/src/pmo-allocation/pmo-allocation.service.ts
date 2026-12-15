@@ -7,7 +7,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { AccessService } from '../access/access.service';
 import { StepUpService } from '../auth/step-up.service';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
 import { evaluatePlan, rankCandidates, type ReallocationCandidate } from './reallocation';

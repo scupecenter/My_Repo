@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 
 type AnnotationStatus = 'open' | 'resolved' | 'approved';
 type AnnotationDecision = 'approve' | 'request_changes' | 'reject';

@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
-import { RulesSettingService, settingReason } from './rules-setting.service';
+import { RulesSettingService, settingReason } from '../platform/rules-setting.service';
 
 // The shape of the tree is checked by the database (admin_set_nav_layout, field errors under /layout); here only the envelope.
 const putSchema = z.object({

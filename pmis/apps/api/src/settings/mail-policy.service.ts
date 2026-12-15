@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { ProblemException } from '../common/problem';
 import { DbService } from '../db/db.service';
-import { RulesSettingService, settingReason } from './rules-setting.service';
+import { RulesSettingService, settingReason } from '../platform/rules-setting.service';
 
 const kindCfg = z.object({ enabled: z.boolean(), mode: z.enum(['inherit', 'internal_only', 'internal_external']) }).strict();
 // the shape is checked here; the kinds, the domains and the modes are checked again by the database (admin_save_mail_policy) with field errors

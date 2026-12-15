@@ -9,7 +9,7 @@ import { FieldError, problems, ProblemException } from '../common/problem';
 import { boolParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 import { DELEGABLE_RIGHTS, MODULE_KEYS, MODULES } from './catalogue';
 import { customModuleDefs, customModuleKeys } from './custom-modules';
 

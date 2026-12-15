@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { oneParam, Query } from '../common/query';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { SettingsDoorService } from '../common/settings-door.service';
+import { SettingsDoorService } from '../platform/settings-door.service';
 import { AccessService } from '../access/access.service';
 import { StepUpService } from '../auth/step-up.service';
 

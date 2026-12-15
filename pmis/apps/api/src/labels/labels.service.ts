@@ -5,7 +5,7 @@ import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 
 const LABEL_COLOURS = ['red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'] as const;
 const KIND = z.enum(['site', 'register_record', 'task', 'document', 'snag', 'issue', 'warehouse_item']);

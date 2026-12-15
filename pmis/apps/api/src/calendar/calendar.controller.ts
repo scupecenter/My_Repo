@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { IdempotencyService } from '../db/idempotency.service';
-import { IdempotentController } from '../common/idempotent-controller';
+import { IdempotentController } from '../platform/idempotent-controller';
 import { UploadInterceptor, type UploadedFile } from '../imports/upload.interceptor';
 import { CalendarService } from './calendar.service';
 

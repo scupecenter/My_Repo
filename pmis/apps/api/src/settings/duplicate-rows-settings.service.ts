@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
-import { RulesSettingService, settingReason } from './rules-setting.service';
+import { RulesSettingService, settingReason } from '../platform/rules-setting.service';
 
 const mode = z.enum(['first', 'last']);
 const putSchema = z.object({ reason: settingReason, default: mode, registers: z.record(z.string().min(1).max(60), mode) }).strict();

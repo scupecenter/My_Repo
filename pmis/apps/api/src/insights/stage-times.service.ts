@@ -3,7 +3,7 @@ import { Prisma } from "../generated/prisma/client";
 import { problems } from "../common/problem";
 import { oneParam } from "../common/query";
 import { DbService } from "../db/db.service";
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

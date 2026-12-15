@@ -8,7 +8,7 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { resolveUpdatedBy } from './rules-setting.service';
+import { resolveUpdatedBy } from '../platform/rules-setting.service';
 
 const putSchema = z.object({ reason: z.string().trim().min(3).max(1000), async_rows: z.number().int().min(10).max(500) }).strict();
 

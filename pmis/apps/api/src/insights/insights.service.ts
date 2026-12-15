@@ -5,7 +5,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { problems } from "../common/problem";
 import { isCalendarDate, oneParam } from "../common/query";
 import { DbService } from "../db/db.service";
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 import { TaskDetailService } from "../workflow/task-detail.service";
 import { TaskViewService, UserRefDto } from "../documents/task-view.service";
 

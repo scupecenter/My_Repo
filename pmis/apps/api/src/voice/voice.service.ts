@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { sniffAudio } from './voice-sniff';
 import { APPROVED_VOICES, generatedSpeechLabel } from './approved-voices';

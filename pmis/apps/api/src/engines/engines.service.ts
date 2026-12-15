@@ -4,7 +4,7 @@ import { problems } from '../common/problem';
 import { oneParam, type Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { DoorService } from '../common/db-door';
+import { DoorService } from '../platform/db-door';
 import {
   attachmentDownloadAuditSchema,
   attachmentProfileSaveSchema,

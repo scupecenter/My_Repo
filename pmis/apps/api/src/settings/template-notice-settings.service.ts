@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
-import { RulesSettingService, settingReason } from './rules-setting.service';
+import { RulesSettingService, settingReason } from '../platform/rules-setting.service';
 
 const putSchema = z.object({ reason: settingReason, enabled: z.boolean(), days: z.number().int().min(1).max(365) }).strict();
 

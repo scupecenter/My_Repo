@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { ProblemException } from '../common/problem';
 import { DbService } from '../db/db.service';
-import { RulesSettingService, settingReason as reason } from './rules-setting.service';
+import { RulesSettingService, settingReason as reason } from '../platform/rules-setting.service';
 
 // The shape is checked here; the catalogue, the reserved kinds and the duplicates are checked by the database (admin_save_mail_kinds), which answers field errors per index.
 const putSchema = z.object({ reason, kinds: z.array(z.string().max(60)).max(100) }).strict();
