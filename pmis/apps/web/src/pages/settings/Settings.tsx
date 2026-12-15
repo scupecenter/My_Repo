@@ -116,6 +116,7 @@ import { ScopedSettings } from './ScopedSettings';
 import { PmoType } from './PmoType';
 import { MeetingCarrySettings } from './MeetingCarrySettings';
 import { SystemValues } from './SystemValues';
+import { EnginesSettings } from './EnginesSettings';
 import { OpsLimits } from './OpsLimits';
 import { SchedulesSettings } from './SchedulesSettings';
 import { SupportAccess } from './SupportAccess';
@@ -196,7 +197,6 @@ import { ReportLibrarySettings } from './ReportLibrarySettings';
 import { ReportCatalogueSettings } from './ReportCatalogueSettings';
 import { PmoWbsSettings } from './PmoWbsSettings';
 import { PmoAllocationSettings } from './PmoAllocationSettings';
-import { EnginesSettings } from './EnginesSettings';
 import { PmoMetricsSettings } from './PmoMetricsSettings';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
@@ -623,6 +623,7 @@ export function SettingsRoutes() {
           <Route path="scoped" element={<ScopedSettings />} />
           <Route path="pmo-type" element={<PmoType />} />
           <Route path="values" element={<SystemValues />} />
+          <Route path="engines" element={<EnginesSettings />} />
           <Route path="registry" element={<SettingsRegistryScreen />} />
           <Route path="changes" element={<ConfigChanges />} />
                   <Route path="external-services" element={<ExternalServicesSettings />} />
