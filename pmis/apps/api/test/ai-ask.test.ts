@@ -152,7 +152,9 @@ describe('POST /ai/ask', () => {
     const noRight = await ask(viewer, { question: 'Anything?', records: [{ kind: 'company', id: f.company.id }] });
     expect(noRight.status).toBe(403);
     const bad = await ask(aiUser, { question: '' });
-describe('the one Ask answer path (no parallel door)', () => {
+});
+
+describe('the one Ask answer path (union with the memory/semantic carrier)', () => {
   it('availability answers 200 and matches the Ask module presence (no 503 entry is ever shown)', async () => {
     const r = await aiUser.api.call('get', '/ai/ask/availability');
     expect(r.status).toBe(200);
