@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
+import { TrialGateService } from '../auth/trial-gate.service';
 import { RateLimiter } from '../auth/rate-limiter';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
@@ -189,7 +190,7 @@ const PUBLIC_WINDOW_MS = 60_000;
 
 @Injectable()
 export class ClientSetupService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService, private readonly limiter: RateLimiter) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService, private readonly limiter: RateLimiter, private readonly trialGate: TrialGateService) {}
 
   private async one(sql: Prisma.Sql): Promise<ClientSetupDto> {
     const rows = await this.db.tx.$queryRaw<{ r: ClientSetupDto }[]>(sql);
@@ -218,7 +219,9 @@ export class ClientSetupService {
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     const { reason, ...value } = b;
-    return this.one(Prisma.sql`SELECT admin_set_client_trial(${JSON.stringify(value)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+    const r = await this.one(Prisma.sql`SELECT admin_set_client_trial(${JSON.stringify(value)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+    this.trialGate.invalidate(); // 10860: the new expiry behaviour applies at once, not after the cache window
+    return r;
   }
 
   /** GET /settings/client-setup/trial/status: the light read behind the trial banner. */

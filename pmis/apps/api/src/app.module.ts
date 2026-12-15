@@ -146,6 +146,7 @@ import { ApiPerfService } from './perf/api-perf.service';
 import { SettingsCoverageController } from './settings/settings-coverage.controller';
 import { RateLimiter } from './auth/rate-limiter';
 import { SessionGuard } from './auth/session.guard';
+import { TrialGateService } from './auth/trial-gate.service';
 import { SessionService } from './auth/session.service';
 import { StepUpService } from './auth/step-up.service';
 import { SyslogService } from './auth/syslog.service';
@@ -706,7 +707,7 @@ GuestAccessController,
       PublicIntakeService,
       { provide: APP_CONFIG, useValue: config },
       DbService,
-    DbCallService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
+    DbCallService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService, TrialGateService,
       InvitationsService, // 0091
       AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
 KnowledgeBaseService,       DepartmentsService, MessagesService, ConnectAskService, ConnectAdvancedService, MeetingsService, ConnectMobileService, MobilePushService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService, Design48Ask29Service,

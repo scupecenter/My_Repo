@@ -11,8 +11,7 @@ import { tokenMayCall } from './token-routes';
 import { SecurityLogService } from './security-log.service';
 import { contextFromRequest } from '../common/context';
 import { apiPath, guestMayCall } from './guest-routes';
-import { Prisma } from '../generated/prisma/client';
-import { DbService } from '../db/db.service';
+import { TrialGateService } from './trial-gate.service';
 
 /** The app route the screen reports in X-Sham-Screen (Online now, current screen). Anything else is ignored. */
 const SCREEN_RE = /^\/[A-Za-z0-9/_\-.?=&%]{0,199}$/;
@@ -26,11 +25,8 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  */
 @Injectable()
 export class SessionGuard implements CanActivate {
-  /** 10860: the expired-trial behaviour per user, re-read at most every 5 seconds. */
-  private readonly trialCache = new Map<string, { at: number; behaviour: string }>();
-
   constructor(
-    private readonly db: DbService,
+    private readonly trial: TrialGateService,
     private readonly reflector: Reflector,
     private readonly sessions: SessionService,
     private readonly states: UserStateService,
@@ -96,14 +92,7 @@ export class SessionGuard implements CanActivate {
    * so the trial setting stays reachable and can be extended or switched off.
    */
   private async trialGate(req: Request, userId: string, isAdmin: boolean): Promise<void> {
-    if (isAdmin) return;
-    const hit = this.trialCache.get(userId);
-    let behaviour = hit && Date.now() - hit.at < 5_000 ? hit.behaviour : undefined;
-    if (behaviour === undefined) {
-      const rows = await this.db.client.$queryRaw<{ b: string }[]>(Prisma.sql`SELECT client_trial_enforcement(${userId}::uuid) AS b`);
-      behaviour = rows[0]?.b ?? '';
-      this.trialCache.set(userId, { at: Date.now(), behaviour });
-    }
+    const behaviour = await this.trial.behaviour(userId, isAdmin);
     if (!behaviour) return;
     const path = apiPath(req.originalUrl);
     if (behaviour === 'block_signin') {
