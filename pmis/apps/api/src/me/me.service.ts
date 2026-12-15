@@ -6,22 +6,24 @@ import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
-import { AssignmentDto, GroupRef, UserDto, UsersRepo } from '../users/users.repo';
+import { AssignmentDto, GroupRef, UserDto, UsersRepo } from './users.repo';
 
 /** Module keys the web app knows (apps/web/src/components/Shell.tsx NAV). A System Admin sees all of them. */
 export const NAV_KEYS = [
   'my_work', 'approvals', 'sites', 'dashboard', 'templates', 'admin.users', 'admin.roles', 'admin.groups', 'admin.delegation',
   'absence', 'admin.matrix', 'admin.settings', 'admin.security_log', 'admin.online', 'audit', 'messages', 'announcements',
-  'inbox', 'workload', 'status_updates',
+  'inbox', 'workload', 'status_updates', 'ask',
   // Registers & Logs and the Dismantle sub-menu of Site Master: a System Admin (or a full delegate) sees every register.
   'procurement', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness',
-  'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'financial_advances', 'dismantle',
+  'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'financial_advances', 'contract_lifecycle', 'dismantle',
   // 0149 (W7): My Work > Daily Plan
   'daily_plan',
   // 0592: the hub of the custom registers (the menu entry opens the list of the enabled custom registers the caller may view)
   'registers.custom',
   // 0666: resource capacity planning (derived like the workload: Site Register and Reports view)
   'capacity',
+  // FT-02 (0.15.4253): the portfolio rollup (derived like the workload: Site Register and Reports view)
+  'portfolios',
 ] as const;
 
 /** Every action of the contract's PermissionAction (a System Admin holds all of them on every module). */
@@ -157,12 +159,14 @@ export class MeService {
     nav.add('messages');
     // Phase 4b: the inbox is for every active user; the status updates follow Sites; the workload and time-in-state view needs Reports as well as Sites.
     nav.add('inbox');
+    // N-140 (migration 3210): Ask is for every active user too; the menu entry itself appears only while ask.features is on (the web shell reads the public flags).
+    nav.add('ask');
     if (nav.has('sites')) nav.add('status_updates');
     // 0149 (W7): the Daily Plan lists sites; the Site Register right opens it as well as its own module (the region scope applies in the database)
     if (nav.has('sites')) nav.add('daily_plan');
     // 0592: view on any custom register opens its hub entry in the menu
     if ([...nav].some((k) => k.startsWith('custom_'))) nav.add('registers.custom');
-    if (nav.has('sites') && nav.has('reports')) { nav.add('workload'); nav.add('capacity'); }
+    if (nav.has('sites') && nav.has('reports')) { nav.add('workload'); nav.add('capacity'); nav.add('portfolios'); }
     if (await this.access.canSendAnnouncements()) nav.add('announcements');
     // 0163: a role can hide Messages and Inbox from the menu (menu only: the pages and the API are unchanged) and limit the Dashboard tabs.
     const access = await this.db.tx.$queryRaw<{ tabs: string[]; hidden: boolean }[]>(Prisma.sql`SELECT app_dashboard_tabs(${auth.user.id}::uuid) AS tabs, app_nav_hidden(${auth.user.id}::uuid) AS hidden`);

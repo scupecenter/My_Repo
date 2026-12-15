@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, viewFile } from './client';
 import type { Job, Page, TaskDetail } from './types';
 import type { components } from './schema';
-import { trackRealJob } from '@/lib/hybrid';
+import { trackRealJob } from './hybrid';
 
 type S = components['schemas'];
 export type DocumentSlot = S['DocumentSlot'];

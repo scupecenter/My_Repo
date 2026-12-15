@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { discardDraft, getDraft, saveDraft, type Draft } from '@/api/views';
 
-export const AUTOSAVE_MS = 1500;
+export { AUTOSAVE_MS } from '@/lib/formDraft';
+import { AUTOSAVE_MS } from '@/lib/formDraft';
 
 /**
  * Server-side draft of unsaved input (P10, owner answer Q115). Nothing goes to localStorage: while the form is dirty its content is saved on the

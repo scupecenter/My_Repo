@@ -14,7 +14,7 @@ import { DbService } from '../db/db.service';
 import { attachmentHeader } from '../documents/naming';
 import { newObjectKey, StorageService } from '../documents/storage.service';
 import { MasterExportService } from '../exports/master-export.service';
-import { applyContext, type RequestContext } from '../logs/context';
+import { applyContext, type RequestContext } from '../common/context';
 
 type Json = Record<string, unknown>;
 interface Sel { records: { id: string; entity_id: string; register_key: string }[]; files: { storage_key: string; name: string }[] }

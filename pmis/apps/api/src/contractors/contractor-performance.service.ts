@@ -18,7 +18,7 @@ const thresholdsSchema = z.object({
   }).strict(),
 }).strict();
 
-export type Level = 'ok' | 'amber' | 'red' | 'insufficient';
+export type Level = 'green' | 'amber' | 'red' | 'none';
 interface Pair { amber: number; red: number }
 export interface Thresholds {
   min_sample: number; snag_overdue_pct: Pair; snag_return_pct: Pair; quality_fail_pct: Pair; contract_expiry_days: Pair;
@@ -35,25 +35,25 @@ interface Row {
   acc_total: number; acc_passed: number;
 }
 
-const RANK: Record<Level, number> = { insufficient: 0, ok: 1, amber: 2, red: 3 };
+const RANK: Record<Level, number> = { none: 0, green: 1, amber: 2, red: 3 };
 
-/** A percentage measure: the share of `part` in `total`; "insufficient" below the least sample, else amber at or above amber and red at or above red. */
+/** A percentage measure: the share of `part` in `total`; "none" below the least sample, else amber at or above amber and red at or above red. */
 export function pctLevel(part: number, total: number, t: Pair, minSample: number): { pct: number | null; level: Level } {
-  if (total <= 0) return { pct: null, level: 'insufficient' };
+  if (total <= 0) return { pct: null, level: 'none' };
   const p = Math.round((part * 1000) / total) / 10;
-  if (total < minSample) return { pct: p, level: 'insufficient' };
-  return { pct: p, level: p >= t.red ? 'red' : p >= t.amber ? 'amber' : 'ok' };
+  if (total < minSample) return { pct: p, level: 'none' };
+  return { pct: p, level: p >= t.red ? 'red' : p >= t.amber ? 'amber' : 'green' };
 }
 
 /** Days left to the end of the nearest active contract: amber at or below amber, red at or below red (an ended contract is red). */
 export function expiryLevel(daysLeft: number | null, t: Pair): Level {
-  if (daysLeft === null) return 'insufficient';
-  return daysLeft <= t.red ? 'red' : daysLeft <= t.amber ? 'amber' : 'ok';
+  if (daysLeft === null) return 'none';
+  return daysLeft <= t.red ? 'red' : daysLeft <= t.amber ? 'amber' : 'green';
 }
 
 export function overall(levels: Level[]): Level {
-  const known = levels.filter((l) => l !== 'insufficient');
-  if (!known.length) return 'insufficient';
+  const known = levels.filter((l) => l !== 'none');
+  if (!known.length) return 'none';
   return known.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
 }
 
@@ -131,8 +131,10 @@ export class ContractorPerformanceService {
       : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`
       WITH ${accCte} cfg AS (SELECT closed_order_statuses AS cl FROM contractor_rules LIMIT 1),
-      iss AS (SELECT party_id, count(*)::int AS total, (count(*) FILTER (WHERE status::text <> 'closed'))::int AS open, coalesce(sum(delay_days), 0)::int AS delay
-              FROM issues WHERE party_id IS NOT NULL ${inPhase('site_id')} GROUP BY party_id),
+      iss AS (SELECT party_id, count(*)::int AS total, (count(*) FILTER (WHERE status <> 'closed'))::int AS open, 0::int AS delay
+              FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id, r.site_id, r.external_party_id AS party_id, (CASE WHEN lower(coalesce(r.data ->> 'issue_status', '')) ~ '^(closed|resolved|done|cancel)' THEN 'closed' WHEN lower(coalesce(r.data ->> 'issue_status', '')) ~ '^(in.?progress|ongoing|mitigat)' THEN 'in_progress' WHEN lower(coalesce(r.data ->> 'issue_status', '')) IN ('n/a', 'na') THEN 'na' ELSE 'open' END)::text AS status
+                    FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' AND r.site_id IS NOT NULL AND (CASE WHEN r.data ->> 'raised_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (r.data ->> 'raised_date')::date END) IS NOT NULL ORDER BY r.entity_id, r.version_no DESC) i
+              WHERE party_id IS NOT NULL ${inPhase('site_id')} GROUP BY party_id), -- no flow ever wrote issues.delay_days, so the sum was always 0; the register has no such field and the parity is a literal 0
       sn AS (SELECT responsible_party_id AS party_id, count(*)::int AS total,
                     (count(*) FILTER (WHERE status::text NOT IN ('closed', 'cancelled')))::int AS open,
                     (count(*) FILTER (WHERE target_date IS NOT NULL AND ((status::text NOT IN ('closed', 'cancelled') AND target_date < CURRENT_DATE)
