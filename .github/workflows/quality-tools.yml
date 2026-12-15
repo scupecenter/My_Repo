@@ -1,0 +1,211 @@
+# Code quality review tools beside the dependency graph: Knip (unused files,
+# exports and dependencies), jscpd (copy-paste clones) and Spectral (OpenAPI
+# contract) on every pull request and push to main; SonarQube Community
+# (bugs, vulnerabilities, code smells, complexity, duplication) weekly and on
+# manual dispatch as a temporary server inside the job, with no account and
+# no stored secret. First measurement is advisory: findings are counted on
+# the run page and uploaded as artifacts; a job fails only when a tool
+# crashes or a report is missing. Tighten to a shrink-only ratchet once the
+# baseline is recorded (pmis/tools/quality/README.md); never raise a baseline.
+name: Code quality tools
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'pmis/apps/api/src/**'
+      - 'pmis/apps/api/test/**'
+      - 'pmis/apps/web/src/**'
+      - 'pmis/apps/web/e2e/**'
+      - 'pmis/contracts/openapi.yaml'
+      - 'pmis/tools/quality/**'
+      - 'knip.json'
+      - '.jscpd.json'
+      - '.spectral.yaml'
+      - 'sonar-project.properties'
+      - '.github/workflows/quality-tools.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'pmis/apps/api/src/**'
+      - 'pmis/apps/api/test/**'
+      - 'pmis/apps/web/src/**'
+      - 'pmis/apps/web/e2e/**'
+      - 'pmis/contracts/openapi.yaml'
+      - 'pmis/tools/quality/**'
+      - 'knip.json'
+      - '.jscpd.json'
+      - '.spectral.yaml'
+      - 'sonar-project.properties'
+      - '.github/workflows/quality-tools.yml'
+  schedule:
+    - cron: '43 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-tools-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Knip + jscpd + Spectral (advisory)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4, pinned by commit (S-5)
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            pmis/tools/quality/package-lock.json
+            pmis/apps/api/package-lock.json
+            pmis/apps/web/package-lock.json
+
+      - name: Install quality tools and app dependencies
+        run: |
+          (cd pmis/tools/quality && npm ci --ignore-scripts --no-audit --no-fund)
+          (cd pmis/apps/api && npm ci --ignore-scripts --no-audit --no-fund)
+          (cd pmis/apps/web && npm ci --ignore-scripts --no-audit --no-fund)
+
+      - name: Knip (unused files, exports, dependencies)
+        working-directory: pmis/tools/quality
+        run: npm run knip
+
+      - name: jscpd (copy-paste clones)
+        working-directory: pmis/tools/quality
+        run: npm run jscpd
+
+      - name: Spectral (OpenAPI contract)
+        working-directory: pmis/tools/quality
+        run: |
+          set +e
+          npm run spectral
+          code=$?
+          set -e
+          echo "spectral exit code: $code (non-zero while contract errors exist; the count is the measurement)"
+          test -s quality-reports/spectral.json
+
+      - name: Publish the counts on the run page
+        if: always()
+        working-directory: pmis/tools/quality
+        run: npm run summary >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the full reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        with:
+          name: code-quality-reports
+          path: pmis/tools/quality/quality-reports/
+          if-no-files-found: error
+          retention-days: 30
+
+  sonar:
+    name: SonarQube Community (temporary in-job server, advisory)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Start a temporary SonarQube Community server
+        run: |
+          sudo sysctl -w vm.max_map_count=524288 fs.file-max=131072
+          db_password="$(openssl rand -hex 24)"
+          admin_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$db_password"
+          echo "::add-mask::$admin_password"
+          echo "SONAR_DB_PASSWORD=$db_password" >> "$GITHUB_ENV"
+          echo "SONAR_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
+          docker network create sonar-net
+          docker run -d --name sonar-db --network sonar-net \
+            -e POSTGRES_USER=sonar -e POSTGRES_PASSWORD="$db_password" -e POSTGRES_DB=sonar \
+            postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+          docker run -d --name sonarqube --network sonar-net -p 9000:9000 \
+            --ulimit nofile=131072:131072 --ulimit nproc=8192 \
+            -e SONAR_JDBC_URL=jdbc:postgresql://sonar-db:5432/sonar \
+            -e SONAR_JDBC_USERNAME=sonar -e SONAR_JDBC_PASSWORD="$db_password" \
+            sonarqube:26.12.0.136340-community@sha256:94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6
+
+      - name: Wait for SonarQube and create an ephemeral analysis token
+        run: |
+          for i in $(seq 1 60); do
+            status="$(curl -s http://localhost:9000/api/system/status | jq -r '.status // empty' || true)"
+            echo "attempt $i: ${status:-unreachable}"
+            [ "$status" = "UP" ] && break
+            sleep 10
+          done
+          test "$(curl -s http://localhost:9000/api/system/status | jq -r '.status')" = "UP"
+          curl -sf -u admin:admin -X POST http://localhost:9000/api/users/change_password \
+            -d login=admin -d previousPassword=admin -d password="$SONAR_ADMIN_PASSWORD"
+          token="$(curl -sf -u "admin:$SONAR_ADMIN_PASSWORD" -X POST http://localhost:9000/api/user_tokens/generate \
+            -d name=ci-ephemeral -d type=GLOBAL_ANALYSIS_TOKEN | jq -r '.token')"
+          test -n "$token" && test "$token" != "null"
+          echo "::add-mask::$token"
+          echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Scan with SonarScanner
+        run: |
+          docker run --rm --network host \
+            -v "$PWD:/usr/src" \
+            -e SONAR_HOST_URL=http://localhost:9000 \
+            -e SONAR_TOKEN="$SONAR_TOKEN" \
+            sonarsource/sonar-scanner-cli:12.0@sha256:97c145e4f8fe1786906c604272d17901e745051bc6c8173582f31aac8d0eb7fe
+
+      - name: Collect measures and issue counts
+        run: |
+          mkdir -p sonar-reports
+          for i in $(seq 1 60); do
+            pending="$(curl -s -u "admin:$SONAR_ADMIN_PASSWORD" 'http://localhost:9000/api/ce/component?component=pmis' | jq '[.queue[]?] | length' || echo 1)"
+            current="$(curl -s -u "admin:$SONAR_ADMIN_PASSWORD" 'http://localhost:9000/api/ce/component?component=pmis' | jq -r '.current.status // empty' || true)"
+            echo "attempt $i: queued=$pending current=${current:-none}"
+            if [ "$pending" = "0" ] && { [ "$current" = "SUCCESS" ] || [ -z "$current" ]; }; then break; fi
+            sleep 10
+          done
+          curl -sf -u "admin:$SONAR_ADMIN_PASSWORD" \
+            'http://localhost:9000/api/measures/component?component=pmis&metricKeys=bugs,vulnerabilities,code_smells,security_hotspots,duplicated_lines_density,coverage,complexity,cognitive_complexity,ncloc' \
+            > sonar-reports/measures.json
+          curl -sf -u "admin:$SONAR_ADMIN_PASSWORD" \
+            'http://localhost:9000/api/issues/search?componentKeys=pmis&ps=1&facets=types,severities' \
+            > sonar-reports/issues.json
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          measures = {m['metric']: m.get('value', '') for m in json.load(open('sonar-reports/measures.json'))['component'].get('measures', [])}
+          issues = json.load(open('sonar-reports/issues.json'))
+          print('## SonarQube Community (temporary server, whole-tree measurement)')
+          print()
+          print('| Measure | Count |')
+          print('|---|---:|')
+          for key in ['ncloc','bugs','vulnerabilities','code_smells','security_hotspots','duplicated_lines_density','coverage','complexity','cognitive_complexity']:
+              print(f"| {key} | {measures.get(key, 'n/a')} |")
+          print(f"| total issues | {issues.get('total', 0)} |")
+          for facet in issues.get('facets', []):
+              for value in facet.get('values', []):
+                  print(f"| {facet['property']}:{value['val']} | {value['count']} |")
+          PY
+
+      - name: Upload the SonarQube reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        with:
+          name: sonarqube-reports
+          path: sonar-reports/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Stop the temporary server
+        if: always()
+        run: |
+          docker logs --tail 50 sonarqube || true
+          docker rm -f sonarqube sonar-db || true
+          docker network rm sonar-net || true

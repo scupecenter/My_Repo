@@ -1,0 +1,20 @@
+{
+  "name": "@sham/quality-tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Code quality review tools (Knip, jscpd, Spectral) for the API, web and OpenAPI contract",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "knip": "mkdir -p quality-reports && knip --directory ../../.. --config knip.json --no-exit-code --reporter json --output-file pmis/tools/quality/quality-reports/knip.json",
+    "jscpd": "jscpd --config ../../../.jscpd.json --output quality-reports/jscpd --fail-on-empty ../../../pmis/apps/api/src ../../../pmis/apps/web/src",
+    "spectral": "mkdir -p quality-reports && spectral lint ../../../pmis/contracts/openapi.yaml --ruleset ../../../.spectral.yaml --fail-severity error --format json --output quality-reports/spectral.json",
+    "summary": "node summarize.mjs"
+  },
+  "devDependencies": {
+    "@stoplight/spectral-cli": "6.17.1",
+    "jscpd": "5.4.3",
+    "knip": "6.56.0"
+  }
+}

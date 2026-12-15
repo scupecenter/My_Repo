@@ -9,5 +9,7 @@ export default defineConfig({
   fullyParallel: false,
   reporter: [['list']],
   use: { baseURL: 'http://localhost:5174', viewport: { width: 1440, height: 900 }, launchOptions: { executablePath } },
-  webServer: { command: 'npx vite --port 5174 --strictPort', url: 'http://localhost:5174/login', reuseExistingServer: !process.env.CI, timeout: 60_000 },
+  webServer: { command: 'npx vite --port 5174 --strictPort', url: 'http://localhost:5174/login', // PERF_PREVIEW=1: the CI perf job serves the production build itself (vite preview) for Web Vitals measurement; reuse it instead of starting the dev server.
+    reuseExistingServer: !process.env.CI || process.env.PERF_PREVIEW === '1', timeout: 60_000 },
 });
+

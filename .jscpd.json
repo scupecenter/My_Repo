@@ -1,0 +1,24 @@
+{
+  "minTokens": 70,
+  "minLines": 8,
+  "format": [
+    "typescript",
+    "tsx"
+  ],
+  "ignore": [
+    "**/dist/**",
+    "**/generated/**",
+    "**/node_modules/**",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "pmis/apps/web/src/api/schema.d.ts"
+  ],
+  "reporters": [
+    "console",
+    "json",
+    "html"
+  ],
+  "output": "quality-reports/jscpd",
+  "threshold": 100
+}
