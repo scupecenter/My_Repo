@@ -1,0 +1,101 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import { AccessService } from '../access/access.service';
+import type { AuthContext } from '../auth/auth.types';
+import { StepUpService } from '../auth/step-up.service';
+import { parseIfMatch } from '../common/etag';
+import { ProblemException } from '../common/problem';
+import { parse } from '../common/zod';
+import { DbService } from '../db/db.service';
+import { askDraft } from './site-sign.rules';
+
+const settingsBody = z.object({
+  reason: z.string().trim().min(3).max(1000),
+  enabled: z.boolean().optional(), geofence_radius_m: z.number().int().min(50).max(5000).optional(),
+  require_signature: z.boolean().optional(), require_photo: z.boolean().optional(), require_gps: z.boolean().optional(),
+  allow_partial: z.boolean().optional(), allow_over_receipt: z.boolean().optional(),
+  notify_discrepancy: z.boolean().optional(), notify_outside_geofence: z.boolean().optional(),
+  packaging_required: z.boolean().optional(),
+}).strict();
+const line = z.object({
+  item_id: z.guid().optional(), barcode: z.string().trim().min(1).max(120).optional(),
+  received_qty: z.number().min(0), damaged_qty: z.number().min(0).optional(),
+  serials: z.array(z.string().trim().min(1).max(120)).max(500).optional(),
+  condition: z.enum(['good', 'damaged', 'faulty', 'missing']).optional(),
+}).strict().refine((l) => Boolean(l.item_id) !== Boolean(l.barcode), 'item_id or barcode');
+const createBody = z.object({
+  movement_id: z.guid(), signer_name: z.string().trim().min(1).max(200), signer_role: z.string().trim().max(120).optional(),
+  signature_hash: z.string().trim().max(128).optional(), signed_at: z.iso.datetime().optional(),
+  gps_lat: z.number().min(-90).max(90).optional(), gps_lon: z.number().min(-180).max(180).optional(),
+  packaging_condition: z.enum(['good', 'damaged', 'opened', 'wet', 'missing']).optional(),
+  packaging_note: z.string().trim().max(1000).optional(), vehicle: z.string().trim().max(80).optional(),
+  driver: z.string().trim().max(200).optional(), contract_ref: z.string().trim().max(120).optional(),
+  project_ref: z.string().trim().max(120).optional(), work_order_ref: z.string().trim().max(120).optional(),
+  photos: z.array(z.object({ name: z.string().trim().min(1).max(300), document_id: z.guid().optional(), hash: z.string().trim().max(128).optional() }).strict()).max(20).optional(),
+  note: z.string().trim().max(2000).optional(), client_op_id: z.string().trim().min(8).max(80).optional(),
+  offline_captured: z.boolean().optional(), lines: z.array(line).min(1).max(200),
+}).strict();
+const askBody = z.object({ text: z.string().trim().min(1).max(2000) }).strict();
+
+interface SettingJson { [k: string]: unknown; version: number; updated_at: string | null; updated_by: string | null }
+
+/** ISDP-04 (migration 12226, contract 0.15.12226): Site Sign POD of a DN at its site. The database door site_sign_create is the
+ * authority (grant, DN check, quantities, geofence, audit, central notifications); this service validates shape and passes through. */
+@Injectable()
+export class SiteSignService {
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+
+  private async setting(): Promise<SettingJson> {
+    const r = await this.db.tx.$queryRaw<{ j: SettingJson }[]>(Prisma.sql`SELECT site_sign_settings_json() AS j`);
+    return r[0]!.j;
+  }
+  async publicView() {
+    const { version: _v, updated_at: _a, updated_by: _b, ...pub } = await this.setting();
+    return pub;
+  }
+  private async dto(j: SettingJson) {
+    let updated_by: { id: string; display_name: string } | null = null;
+    if (j.updated_by) {
+      const u = await this.db.tx.$queryRaw<{ display_name: string }[]>(Prisma.sql`SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid`);
+      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? '' };
+    }
+    return { ...j, updated_by };
+  }
+  private async requireSystemAdmin(): Promise<void> {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin sets Site Sign.' });
+  }
+  async getSettings() { await this.requireSystemAdmin(); return this.dto(await this.setting()); }
+  async putSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.requireSystemAdmin();
+    await this.stepUp.require(auth);
+    const version = parseIfMatch(ifMatch);
+    const { reason, ...config } = parse(settingsBody, raw);
+    const r = await this.db.tx.$queryRaw<{ j: SettingJson }[]>(Prisma.sql`
+      SELECT admin_save_site_sign_settings(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+    return this.dto(r[0]!.j);
+  }
+  async list(q: Record<string, unknown>) {
+    const status = typeof q.status === 'string' && ['signed', 'partial', 'discrepancy'].includes(q.status) ? q.status : null;
+    const site = typeof q.site_id === 'string' && z.guid().safeParse(q.site_id).success ? q.site_id : null;
+    const r = await this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT site_sign_list(${status}::text, ${site}::uuid, 200) AS j`);
+    return { items: r[0]!.j };
+  }
+  async summary() {
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, number> }[]>(Prisma.sql`SELECT site_sign_summary() AS j`);
+    return r[0]!.j;
+  }
+  async dn(movementId: string) {
+    if (!z.guid().safeParse(movementId).success) throw new ProblemException(404, 'not_found', { detail: 'Not a DN you can see.' });
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT site_sign_dn(${movementId}::uuid) AS j`);
+    if (!r[0]?.j) throw new ProblemException(404, 'not_found', { detail: 'Not a DN you can see.' });
+    return r[0].j;
+  }
+  async create(raw: unknown) {
+    const b = parse(createBody, raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT site_sign_create(${JSON.stringify(b)}::jsonb) AS j`);
+    return r[0]!.j;
+  }
+  /** AI/Ask draft only: parses the request into a signing draft; writing stays the signed screen action. */
+  ask(raw: unknown) { return askDraft(parse(askBody, raw).text); }
+}
