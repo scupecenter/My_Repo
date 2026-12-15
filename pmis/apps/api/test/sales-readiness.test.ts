@@ -509,7 +509,8 @@ describe("sales readiness audit fixes (live database)", () => {
     const guard = src("license-module.guard.ts");
     expect(guard).toContain("protection_record_event('gate_refused'");
     expect(guard).toContain("applyContext");
-    expect(guard).toContain("no route carries @LicenseModule yet");
+    expect(guard).toContain("licenseModuleForPath");
+    expect(guard).toContain("no undecorated side path");
     const sql68 = mig("9968_signed_license_protection");
     expect(sql68).toContain("p_kind <> 'gate_refused'");
     expect(sql68).toContain("sales_readiness_tick()");

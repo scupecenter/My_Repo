@@ -12,8 +12,9 @@ import { SalesReadinessService } from "./sales-readiness.service";
  * reaches the database. Nothing here gates on the PMO type, and nothing here activates SMTP or
  * VAPID: the expiry/seal/retention tick is wired into the central hourly job step
  * (sales_readiness_tick, 9968) behind its registry switch, seeded OFF until an admin
- * activates it by the separate decision the spec declares. No route carries
- * @LicenseModule yet (declared decision, see license-module.guard.ts).
+ * activates it by the separate decision the spec declares. The module gate
+ * judges PMO/Connect feature routes through the central route map
+ * (license-module.guard.ts); these sales-readiness routes stay open.
  */
 @Controller("sales-readiness")
 export class SalesReadinessController {
