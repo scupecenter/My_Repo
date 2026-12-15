@@ -3,7 +3,7 @@ import { api, downloadFile, type ApiError } from './client';
 
 /** PMO-10 export: one site package per site (pdf, xlsx, docx or png), and many sites at once in a zip. */
 export type PmoExportFormat = 'pdf' | 'xlsx' | 'docx' | 'png';
-export type PmoExportKind = 'site_package' | 'bulk';
+type PmoExportKind = 'site_package' | 'bulk';
 
 export interface PmoExportSettings {
   default_format: PmoExportFormat;

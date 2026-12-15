@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ApiError } from "@/api/client";
+import { usePmoExportSettings, useSavePmoExportSettings, type PmoExportFormat } from "@/api/pmoExports";
 import { usePmoSettings, useSavePmoSettings } from "@/api/pmoFoundation";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
@@ -82,7 +81,6 @@ interface Values {
   include_cover: boolean;
   notify_on_done: boolean;
 }
-interface Doc { version?: number; can_edit?: boolean; settings?: Record<string, unknown>; [k: string]: unknown }
 
 /**
  * Complete settings screen (full-settings rule): every option is clear, simple and bilingual,
@@ -92,12 +90,8 @@ interface Doc { version?: number; can_edit?: boolean; settings?: Record<string, 
 function PmoExportRulesSection() {
   const { t } = useTranslation();
   const toast = useToast();
-  const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['pmoExportSet-settings'], queryFn: () => api.get<Doc>('/settings/pmo-exports') });
-  const save = useMutation<Doc, ApiError, { version: number; reason: string; v: Values }>({
-    mutationFn: ({ version, reason, v }) => api.put('/settings/pmo-exports', { version, body: { ...v, reason } }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ['pmoExportSet-settings'] }),
-  });
+  const q = usePmoExportSettings();
+  const save = useSavePmoExportSettings();
   const [draft, setDraft] = useState<Values | null>(null);
   const [open, setOpen] = useState(false);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="pmoExportSet-error">{errText(q.error, t)}</p>;
@@ -146,11 +140,11 @@ function PmoExportRulesSection() {
           <button type="button" className="btn" data-testid="pmoExportSet-discard" disabled={!draft} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="pmoExportSet-readonly">{t('tstd.settings_read_only')}</p>}
-      <UnsavedGuard scope="settings" dirty={draft !== null} needsReason label={t('ui.guard_settings')} onSave={(reason) => save.mutateAsync({ version: q.data.version ?? 0, reason, v }).then(() => { toast(t('settings.audited')); setDraft(null); return true; }).catch(() => false)} />
+      <UnsavedGuard scope="settings" dirty={draft !== null} needsReason label={t('ui.guard_settings')} onSave={(reason) => save.mutateAsync({ version: q.data.version ?? 0, body: { ...v, default_format: v.default_format as PmoExportFormat, pdf_orientation: v.pdf_orientation as 'portrait' | 'landscape', reason } }).then(() => { toast(t('settings.audited')); setDraft(null); return true; }).catch(() => false)} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="pmoExportSet-dialog" title={t('pmoExportSet.title')} busy={save.isPending}
           error={save.isError ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ version: q.data.version ?? 0, reason, v }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })} />
+          onSubmit={(reason) => save.mutate({ version: q.data.version ?? 0, body: { ...v, default_format: v.default_format as PmoExportFormat, pdf_orientation: v.pdf_orientation as 'portrait' | 'landscape', reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })} />
       )}
     </section>
   );
