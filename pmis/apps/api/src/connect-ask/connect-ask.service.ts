@@ -5,21 +5,16 @@ import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
 import type { AuthContext } from '../auth/auth.types';
 import { mapDbError } from '../common/db-errors';
-import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { FeatureSettingsService } from '../common/feature-settings.service';
 import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect-ask-bridge';
 
 /** 8080 (design docs/spec/connect-ask.md): the Connect Ask surface consumer. Read-only, per-person and private,
  * audited; asking itself belongs to the independent Ask module (its switch/settings/caps govern; the surface
  * settings here hold only retention, sharing and module scope, with enabled/daily as fallback while Ask is
  * absent). After ask_ask queues a question this surface calls AskService.answerConnectThread guarded. */
-
-const featuresBody = z.object({
-  reason: z.string().trim().min(3).max(500),
-  value: z.record(z.string(), z.unknown()),
-}).strict();
 
 const askBody = z.object({
   thread_id: uuidSchema.nullish(),
@@ -40,12 +35,18 @@ export interface AskMessageDto {
 }
 
 @Injectable()
-export class ConnectAskService {
+export class ConnectAskService extends FeatureSettingsService {
   constructor(
-    private readonly db: DbService,
-    private readonly stepUp: StepUpService,
+    db: DbService,
+    stepUp: StepUpService,
     @Optional() private readonly moduleRef?: ModuleRef,
-  ) {}
+  ) {
+    super(db, stepUp, {
+      stateSql: Prisma.sql`SELECT connect_ask_state() AS r`,
+      saveSql: (value, reason, etag) =>
+        Prisma.sql`SELECT admin_set_connect_ask(${JSON.stringify(value)}::jsonb, ${reason}::text, ${etag}::int) AS r`,
+    });
+  }
 
   /** The Ask module's bridge, when that carrier has merged: AskService is loaded by name so this
    * surface compiles and runs unchanged while Ask is absent (guarded written:false). The bridge
@@ -95,26 +96,8 @@ export class ConnectAskService {
   }
 
   /** Settings > Connect > Ask (8080): the whole shape with version, for admins. */
-  async settingsState(): Promise<Record<string, unknown>> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT connect_ask_state() AS r`;
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
-
-  async setSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(featuresBody, raw);
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
-        Prisma.sql`SELECT admin_set_connect_ask(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
+  settingsState(): Promise<Record<string, unknown>> {
+    return this.featureState();
   }
 
   /** Queue a question (8080): a NULL thread opens a new conversation. The door refuses while off, over the daily cap,

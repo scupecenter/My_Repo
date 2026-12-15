@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { AccessService } from '../access/access.service';
 import { StepUpService } from '../auth/step-up.service';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
 import { evaluatePlan, rankCandidates, type ReallocationCandidate } from './reallocation';
@@ -269,11 +269,13 @@ const metricJson = (m: ReturnType<typeof evaluatePlan>) => ({
  * database functions; this layer only shapes the call. A simulation is never applied before approval.
  */
 @Injectable()
-export class PmoAllocationService {
-  constructor(private readonly db: DbService, private readonly limiter: RateLimiter, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+export class PmoAllocationService extends DoorService {
+  constructor(db: DbService, private readonly limiter: RateLimiter, private readonly access: AccessService, private readonly stepUp: StepUpService) {
+    super(db);
+  }
 
   getSettings(): Promise<PmoAllocationSettingsDto> {
-    return this.call(Prisma.sql`SELECT pmo_allocation_state() AS j`) as Promise<PmoAllocationSettingsDto>;
+    return this.callJ(Prisma.sql`SELECT pmo_allocation_state() AS j`) as Promise<PmoAllocationSettingsDto>;
   }
 
   async setSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<PmoAllocationSettingsDto> {
@@ -310,7 +312,7 @@ export class PmoAllocationService {
         ?? initiation.ai_draft_enabled ?? cur.initiation_ai_draft_enabled ?? false };
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.call(Prisma.sql`SELECT admin_set_pmo_allocation(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS j`) as Promise<PmoAllocationSettingsDto>;
+    return this.callJ(Prisma.sql`SELECT admin_set_pmo_allocation(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS j`) as Promise<PmoAllocationSettingsDto>;
   }
 
   /** A simulation materialises the whole load table; cap it per user so it cannot be used to exhaust the database. */
@@ -329,45 +331,45 @@ export class PmoAllocationService {
     const to = typeof q.to === 'string' && dateRe.test(q.to) ? q.to : null;
     if (person !== null && !uuidSchema.safeParse(person).success) throw problems.notFound();
     if (site !== null && !uuidSchema.safeParse(site).success) throw problems.notFound();
-    return this.call(Prisma.sql`SELECT pmo_alloc_list(${region}::integer, ${status}::text, ${person}::uuid, ${site}::uuid, ${from}::date, ${to}::date) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_alloc_list(${region}::integer, ${status}::text, ${person}::uuid, ${site}::uuid, ${from}::date, ${to}::date) AS j`);
   }
 
   async exportCsv(q: Record<string, unknown>): Promise<string> {
     const region = q.region_id === undefined ? null : Number(q.region_id);
     if (region !== null && (!Number.isInteger(region) || region < 1)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'A region id.' }]);
     const status = typeof q.status === 'string' ? q.status : null;
-    return this.call(Prisma.sql`SELECT pmo_alloc_export(${region}::integer, ${status}::text) AS j`) as Promise<string>;
+    return this.callJ(Prisma.sql`SELECT pmo_alloc_export(${region}::integer, ${status}::text) AS j`) as Promise<string>;
   }
 
   async get(id: string): Promise<unknown> {
-    return this.call(Prisma.sql`SELECT pmo_alloc_get(${this.id(id)}::uuid) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_alloc_get(${this.id(id)}::uuid) AS j`);
   }
 
   async request(auth: AuthContext, body: unknown): Promise<unknown> {
     const b = parse(requestSchema, body ?? {});
-    return this.call(Prisma.sql`SELECT pmo_alloc_request(${b.site_id}::uuid, ${b.person_id ?? null}::uuid, ${b.person_name ?? null}::text,
+    return this.callJ(Prisma.sql`SELECT pmo_alloc_request(${b.site_id}::uuid, ${b.person_id ?? null}::uuid, ${b.person_name ?? null}::text,
       ${b.skill_code}::text, ${b.mode}::text, ${b.hours ?? null}::numeric, ${b.pct ?? null}::integer,
       ${b.start_date}::date, ${b.end_date}::date, ${b.note ?? null}::text) AS j`);
   }
 
   async commit(auth: AuthContext, id: string, body: unknown): Promise<unknown> {
     const b = parse(decisionSchema, body ?? {});
-    return this.call(Prisma.sql`SELECT pmo_alloc_commit(${this.id(id)}::uuid, ${b.version}::integer, ${b.reason}::text) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_alloc_commit(${this.id(id)}::uuid, ${b.version}::integer, ${b.reason}::text) AS j`);
   }
 
   async release(auth: AuthContext, id: string, body: unknown): Promise<unknown> {
     const b = parse(decisionSchema, body ?? {});
-    return this.call(Prisma.sql`SELECT pmo_alloc_release(${this.id(id)}::uuid, ${b.version}::integer, ${b.reason}::text) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_alloc_release(${this.id(id)}::uuid, ${b.version}::integer, ${b.reason}::text) AS j`);
   }
 
   async cancel(auth: AuthContext, id: string, body: unknown): Promise<unknown> {
     const b = parse(decisionSchema, body ?? {});
-    return this.call(Prisma.sql`SELECT pmo_alloc_cancel(${this.id(id)}::uuid, ${b.version}::integer, ${b.reason}::text) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_alloc_cancel(${this.id(id)}::uuid, ${b.version}::integer, ${b.reason}::text) AS j`);
   }
 
   async resolve(auth: AuthContext, id: string, body: unknown): Promise<unknown> {
     const b = parse(resolveSchema, body ?? {});
-    return this.call(Prisma.sql`SELECT pmo_alloc_resolve(${this.id(id)}::uuid, ${b.version}::integer, ${b.action}::text,
+    return this.callJ(Prisma.sql`SELECT pmo_alloc_resolve(${this.id(id)}::uuid, ${b.version}::integer, ${b.action}::text,
       ${b.start_date ?? null}::date, ${b.end_date ?? null}::date, ${b.hours ?? null}::numeric, ${b.pct ?? null}::integer,
       ${b.person_id ?? null}::uuid, ${b.person_name ?? null}::text, ${b.reason}::text) AS j`);
   }
@@ -377,7 +379,7 @@ export class PmoAllocationService {
     if (region !== null && (!Number.isInteger(region) || region < 1)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'A region id.' }]);
     const from = typeof q.from === 'string' && dateRe.test(q.from) ? q.from : null;
     const to = typeof q.to === 'string' && dateRe.test(q.to) ? q.to : null;
-    return this.call(Prisma.sql`SELECT pmo_alloc_conflicts(${region}::integer, ${from}::date, ${to}::date) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_alloc_conflicts(${region}::integer, ${from}::date, ${to}::date) AS j`);
   }
 
   async skills(personId: string, skill: string, endDate?: string, startDate?: string): Promise<unknown> {
@@ -385,12 +387,12 @@ export class PmoAllocationService {
     if (endDate !== undefined && !dateRe.test(endDate)) {
       throw problems.validation([{ path: '/end_date', code: 'invalid', message: 'A date the qualification must stay valid through.' }]);
     }
-    const r = await this.call(Prisma.sql`SELECT pmo_alloc_skills(${this.id(personId)}::uuid, ${skill}::text) AS j`) as Record<string, unknown>;
+    const r = await this.callJ(Prisma.sql`SELECT pmo_alloc_skills(${this.id(personId)}::uuid, ${skill}::text) AS j`) as Record<string, unknown>;
     const cfg = await this.getSettings();
     const today = new Date().toISOString().slice(0, 10);
     const end = endDate ?? today;
     const start = startDate && dateRe.test(startDate) ? startDate : today;
-    const exemptions = await this.call(Prisma.sql`SELECT pmo_qual_exemptions_list() AS j`) as { items?: QualificationExemption[] };
+    const exemptions = await this.callJ(Prisma.sql`SELECT pmo_qual_exemptions_list() AS j`) as { items?: QualificationExemption[] };
     const exemption = (exemptions.items ?? []).find((e) => e.person_id === personId
       && e.skill_code.toLowerCase() === skill.toLowerCase()) ?? null;
     const eligibility = qualificationEligibility({
@@ -422,7 +424,7 @@ export class PmoAllocationService {
     if (endDate !== undefined && !dateRe.test(endDate)) {
       throw problems.validation([{ path: '/end_date', code: 'invalid', message: 'A date the qualification must stay valid through.' }]);
     }
-    const r = await this.call(Prisma.sql`SELECT pmo_alloc_qualification_gaps(${endDate ?? null}::date) AS j`) as
+    const r = await this.callJ(Prisma.sql`SELECT pmo_alloc_qualification_gaps(${endDate ?? null}::date) AS j`) as
       { rows?: { person_id: string | null; person_name: string | null; skill_code: string; status: string; valid_until: string | null; critical: boolean; level: string | null; certificate_no: string | null; proof_ref: string | null }[] };
     const rows = r.rows ?? [];
     const cfg = await this.getSettings();
@@ -460,18 +462,18 @@ export class PmoAllocationService {
       valid_from: date, valid_until: date,
     }).strict(), body ?? {});
     await this.stepUp.require(auth);
-    return this.call(Prisma.sql`SELECT pmo_qual_exemption_grant(${b.person_id}::uuid, ${b.skill_code}::text,
+    return this.callJ(Prisma.sql`SELECT pmo_qual_exemption_grant(${b.person_id}::uuid, ${b.skill_code}::text,
       ${b.authority}::text, ${b.reason}::text, ${b.valid_from}::date, ${b.valid_until}::date) AS j`);
   }
 
   async revokeExemption(auth: AuthContext, id: string, body: unknown): Promise<unknown> {
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), body ?? {});
     await this.stepUp.require(auth);
-    return this.call(Prisma.sql`SELECT pmo_qual_exemption_revoke(${this.id(id)}::uuid, ${b.reason}::text) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_qual_exemption_revoke(${this.id(id)}::uuid, ${b.reason}::text) AS j`);
   }
 
   async listExemptions(): Promise<unknown> {
-    return this.call(Prisma.sql`SELECT pmo_qual_exemptions_list() AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_qual_exemptions_list() AS j`);
   }
   // Waiver is the same approved exemption under its other name; one door.
   listWaivers(): Promise<unknown> { return this.listExemptions(); }
@@ -485,7 +487,7 @@ export class PmoAllocationService {
 
   /** Stored reprioritization settings and the decision register (migration 11621). */
   async reprioritizationState(): Promise<PmoReprioritizationStateDto> {
-    return this.call(Prisma.sql`SELECT pmo_reprioritization_state() AS j`) as Promise<PmoReprioritizationStateDto>;
+    return this.callJ(Prisma.sql`SELECT pmo_reprioritization_state() AS j`) as Promise<PmoReprioritizationStateDto>;
   }
 
   async setReprioritizationSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<PmoReprioritizationStateDto> {
@@ -493,7 +495,7 @@ export class PmoAllocationService {
     await this.access.requireAdmin('settings', 'edit');
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.call(Prisma.sql`SELECT admin_set_pmo_reprioritization(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS j`) as Promise<PmoReprioritizationStateDto>;
+    return this.callJ(Prisma.sql`SELECT admin_set_pmo_reprioritization(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS j`) as Promise<PmoReprioritizationStateDto>;
   }
 
   /**
@@ -553,7 +555,7 @@ export class PmoAllocationService {
     } catch (e) {
       throw problems.validation([{ path: '/approved_ids', code: e instanceof Error ? e.message : 'reprioritization_decision_refused', message: 'Reprioritization decision refused.' }]);
     }
-    const recorded = (await this.call(Prisma.sql`SELECT pmo_reprioritization_decision_record(${JSON.stringify({
+    const recorded = (await this.callJ(Prisma.sql`SELECT pmo_reprioritization_decision_record(${JSON.stringify({
       proposer_id: b.proposer_id, status: decision.status,
       approved_ids: decision.approved_ids, rejected_ids: decision.rejected_ids, proposals,
     })}::jsonb, ${b.reason}::text) AS j`)) as PmoReprioritizationStateDto & { decision_id?: string };
@@ -563,7 +565,7 @@ export class PmoAllocationService {
   async simulate(auth: AuthContext, body: unknown): Promise<unknown> {
     await this.limit(auth);
     const b = parse(simulateSchema, body ?? {});
-    return this.call(Prisma.sql`SELECT pmo_alloc_simulate(${JSON.stringify(b.proposals)}::jsonb, ${b.region_id ?? null}::integer) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_alloc_simulate(${JSON.stringify(b.proposals)}::jsonb, ${b.region_id ?? null}::integer) AS j`);
   }
 
   /**
@@ -577,7 +579,7 @@ export class PmoAllocationService {
     const b = parse(previewSchema, body ?? {});
     const settings = await this.getSettings();
     const proposals = b.candidates.map((c) => { const { go_live_date, ...p } = c; void go_live_date; return p; });
-    const sim = (await this.call(
+    const sim = (await this.callJ(
       Prisma.sql`SELECT pmo_alloc_simulate(${JSON.stringify(proposals)}::jsonb, ${b.region_id ?? null}::integer) AS j`,
     )) as { as_of: string; totals: unknown; rows: { person_id: string | null; person_name: string | null; week: string; capacity_hours: number; load_pct: number; status: string }[] };
     if (!settings.reallocation_enabled) {
@@ -649,7 +651,7 @@ export class PmoAllocationService {
    * rules module, so the screen never re-derives them.
    */
   async workforceState(): Promise<unknown> {
-    const raw = (await this.call(Prisma.sql`SELECT pmo_workforce_state() AS j`)) as PmoWorkforceSettingsDto;
+    const raw = (await this.callJ(Prisma.sql`SELECT pmo_workforce_state() AS j`)) as PmoWorkforceSettingsDto;
     const cfg = {
       target_utilisation_pct: raw.target_utilisation_pct,
       overload_pct: raw.overload_pct,
@@ -677,7 +679,7 @@ export class PmoAllocationService {
     await this.access.requireAdmin('settings', 'edit');
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    await this.call(Prisma.sql`SELECT admin_set_pmo_workforce(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS j`);
+    await this.callJ(Prisma.sql`SELECT admin_set_pmo_workforce(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS j`);
     return this.workforceState();
   }
 
@@ -685,7 +687,7 @@ export class PmoAllocationService {
     const { reason, ...body } = parse(workforcePlanBody, raw ?? {});
     await this.access.requireAdmin('settings', 'edit');
     await this.stepUp.require(auth);
-    await this.call(Prisma.sql`SELECT pmo_workforce_plan_upsert(${JSON.stringify(body)}::jsonb, ${reason}::text) AS j`);
+    await this.callJ(Prisma.sql`SELECT pmo_workforce_plan_upsert(${JSON.stringify(body)}::jsonb, ${reason}::text) AS j`);
     return this.workforceState();
   }
 
@@ -693,16 +695,16 @@ export class PmoAllocationService {
     const { reason } = parse(workforceDeleteBody, raw ?? {});
     await this.access.requireAdmin('settings', 'edit');
     await this.stepUp.require(auth);
-    await this.call(Prisma.sql`SELECT pmo_workforce_plan_delete(${this.id(id)}::uuid, ${reason}::text) AS j`);
+    await this.callJ(Prisma.sql`SELECT pmo_workforce_plan_delete(${this.id(id)}::uuid, ${reason}::text) AS j`);
     return this.workforceState();
   }
 
   async listSimulations(): Promise<unknown> {
-    return this.call(Prisma.sql`SELECT pmo_alloc_simulations_json() AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_alloc_simulations_json() AS j`);
   }
 
   async getSimulation(id: string): Promise<unknown> {
-    return this.call(Prisma.sql`SELECT pmo_alloc_simulation_get(${this.id(id)}::uuid) AS j`);
+    return this.callJ(Prisma.sql`SELECT pmo_alloc_simulation_get(${this.id(id)}::uuid) AS j`);
   }
 
   async saveSimulation(auth: AuthContext, id: string | null, body: unknown): Promise<unknown> {
@@ -710,13 +712,13 @@ export class PmoAllocationService {
     const sid = id === null ? null : this.id(id);
     const b = parse(saveSchema, body ?? {});
     if (sid !== null && b.version === undefined) throw problems.validation([{ path: '/version', code: 'required', message: 'Send the version you read.' }]);
-    return this.call(Prisma.sql`SELECT pmo_alloc_simulation_save(${sid}::uuid, ${b.name}::text, ${b.note ?? null}::text, ${b.region_id ?? null}::integer,
+    return this.callJ(Prisma.sql`SELECT pmo_alloc_simulation_save(${sid}::uuid, ${b.name}::text, ${b.note ?? null}::text, ${b.region_id ?? null}::integer,
       ${JSON.stringify(b.proposals)}::jsonb, ${b.version ?? null}::integer) AS j`);
   }
 
   async hideSimulation(id: string): Promise<void> {
     const sid = this.id(id);
-    await this.call(Prisma.sql`SELECT pmo_alloc_simulation_hide(${sid}::uuid)::text AS j`);
+    await this.callJ(Prisma.sql`SELECT pmo_alloc_simulation_hide(${sid}::uuid)::text AS j`);
   }
 
   /** INIT-05/PMI-07: initiation Resource/Competence assessment, role
@@ -736,7 +738,7 @@ export class PmoAllocationService {
         if (role.critical && role.holder_id && role.skill_code
             && uuidSchema.safeParse(role.holder_id).success
             && !(role.holder_competencies?.length)) {
-          const door = await this.call(Prisma.sql`SELECT pmo_alloc_skills(${role.holder_id}::uuid, ${role.skill_code}::text) AS j`) as { competencies?: CompetencyRow[] };
+          const door = await this.callJ(Prisma.sql`SELECT pmo_alloc_skills(${role.holder_id}::uuid, ${role.skill_code}::text) AS j`) as { competencies?: CompetencyRow[] };
           role.holder_competencies = door.competencies ?? [];
         }
       }
@@ -796,21 +798,21 @@ export class PmoAllocationService {
     const preview = await this.initiationAiDraft(auth, body) as { draft: Record<string, unknown> };
     const payload = { ...preview.draft, surface_link: '/pmo/allocations' };
     return { preview_only: false, writes: true,
-      draft: await this.call(Prisma.sql`SELECT initiation_draft_save('resource', ${JSON.stringify(payload)}::jsonb) AS j`),
+      draft: await this.callJ(Prisma.sql`SELECT initiation_draft_save('resource', ${JSON.stringify(payload)}::jsonb) AS j`),
       permissions: INITIATION_RESOURCE_PERMISSIONS, caller_scope: { user_id: auth.user.id } };
   }
   async initiationDraftList(q: Record<string, unknown>): Promise<unknown> {
     const regions = await this.access.regions('sites', 'view');
     if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on sites for initiation drafts.');
-    return this.call(Prisma.sql`SELECT initiation_draft_list('resource',
+    return this.callJ(Prisma.sql`SELECT initiation_draft_list('resource',
       ${typeof q.initiation_card_ref === 'string' ? q.initiation_card_ref : null}::text,
       ${typeof q.status === 'string' ? q.status : null}::text) AS j`);
   }
   async initiationDraftGet(id: string): Promise<unknown> {
-    return this.call(Prisma.sql`SELECT initiation_draft_get(${this.id(id)}::uuid) AS j`);
+    return this.callJ(Prisma.sql`SELECT initiation_draft_get(${this.id(id)}::uuid) AS j`);
   }
   async initiationDraftTransition(id: string, body: Record<string, unknown>): Promise<unknown> {
-    return this.call(Prisma.sql`SELECT initiation_draft_transition(${this.id(id)}::uuid,
+    return this.callJ(Prisma.sql`SELECT initiation_draft_transition(${this.id(id)}::uuid,
       ${String(body.action ?? '')}::text,
       ${typeof body.current_version === 'number' ? body.current_version : null}::int,
       ${typeof body.reason === 'string' ? body.reason : null}::text) AS j`);
@@ -829,14 +831,4 @@ export class PmoAllocationService {
     return v;
   }
 
-  private async call(sql: Prisma.Sql): Promise<unknown> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
-      return rows[0]?.j ?? null;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
-  }
 }

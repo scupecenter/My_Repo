@@ -4,12 +4,12 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
-import { mapDbError } from '../common/db-errors';
 import { checkIfMatch, parseIfMatch } from '../common/etag';
 import { FieldError, problems, ProblemException } from '../common/problem';
 import { boolParam, Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 import { DELEGABLE_RIGHTS, MODULE_KEYS, MODULES } from './catalogue';
 import { customModuleDefs, customModuleKeys } from './custom-modules';
 
@@ -57,14 +57,16 @@ const PROFILE_VIEWERS = ['admin.roles', 'admin.users'];
 const WATCHED_MODULES = ['car_dispatcher', 'daily_plan', 'deliverables', 'financial_advances', 'incidents', 'invoices', 'lessons_learned', 'tools_equipment'];
 
 @Injectable()
-export class PermissionsService {
+export class PermissionsService extends DoorService {
   private dbActions: Set<string> | undefined;
 
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
-  ) {}
+  ) {
+    super(db);
+  }
 
   /** Actions the database can store, read once from the enum type. */
   private async supportedActions(): Promise<Set<string>> {
@@ -92,21 +94,11 @@ export class PermissionsService {
   }
 
   // ---- N-045 option B: access requests (migration 0873). The database decides; the grant itself is made through the profile editor path.
-  private async door<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
-  }
 
   /** POST /access-requests: any signed-in active person asks for access to the page they are on. */
   async requestAccess(_auth: AuthContext, raw: unknown): Promise<{ id: string }> {
     const b = parse(z.object({ area: z.string().min(1).max(200), module_key: z.string().max(80).optional(), note: z.string().max(300).optional() }).strict(), raw);
-    const id = await this.door<string>(Prisma.sql`SELECT me_request_access(${b.area}::text, ${b.module_key ?? null}::text, ${b.note ?? null}::text)::text AS r`);
+    const id = await this.run<string>(Prisma.sql`SELECT me_request_access(${b.area}::text, ${b.module_key ?? null}::text, ${b.note ?? null}::text)::text AS r`);
     return { id };
   }
 
@@ -140,7 +132,7 @@ export class PermissionsService {
     await this.access.requireAdmin('permission_profiles', 'edit');
     await this.stepUp.require(auth);
     const b = parse(z.object({ status: z.enum(['granted', 'declined']), profile_id: z.string().uuid().optional(), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
-    await this.door<unknown>(Prisma.sql`SELECT access_request_decide(${id}::uuid, ${b.status}::text, ${b.profile_id ?? null}::uuid, ${b.reason}::text)::text AS r`);
+    await this.run<unknown>(Prisma.sql`SELECT access_request_decide(${id}::uuid, ${b.status}::text, ${b.profile_id ?? null}::uuid, ${b.reason}::text)::text AS r`);
   }
 
   /**

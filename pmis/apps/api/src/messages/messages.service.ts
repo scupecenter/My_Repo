@@ -12,6 +12,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { matchRanges } from '../search/search-text';
 import { parseIfMatch } from '../common/etag';
+import { FeatureSettingsService, featuresBody } from '../common/feature-settings.service';
 import { sniffVoice } from './voice';
 import { DbService } from '../db/db.service';
 import { AccessService } from '../access/access.service';
@@ -156,11 +157,6 @@ interface SearchHitRow {
   has_voice: boolean;
 }
 
-const featuresBody = z.object({
-  reason: z.string().trim().min(3).max(500),
-  value: z.record(z.string(), z.unknown()),
-}).strict();
-
 export interface MessageContactsDto { manager: UserRef | null; reports: UserRef[]; can_message_anyone: boolean; open: boolean }
 export interface MessageAttachmentDto { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number }
 interface MessageLinkDto { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string }
@@ -298,16 +294,22 @@ export interface MessageTaskProposalDto {
 
 @Injectable()
 
-export class MessagesService {
+export class MessagesService extends FeatureSettingsService {
   constructor(
-    private readonly db: DbService,
+    db: DbService,
     private readonly storage: StorageService,
-    private readonly stepUp: StepUpService,
+    stepUp: StepUpService,
     private readonly access: AccessService,
     private readonly mail: MailService,
     private readonly passwords: PasswordService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-  ) {}
+  ) {
+    super(db, stepUp, {
+      stateSql: Prisma.sql`SELECT messaging_features_state() AS r`,
+      saveSql: (value, reason, etag) =>
+        Prisma.sql`SELECT admin_set_messaging_features(${JSON.stringify(value)}::jsonb, ${reason}::text, ${etag}::int) AS r`,
+    });
+  }
 
   async contacts(auth: AuthContext): Promise<MessageContactsDto> {
     const mgr = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
@@ -1494,25 +1496,7 @@ export class MessagesService {
   /** Settings > Messaging (8056). */
   async settingsState(): Promise<Record<string, unknown>> {
     await this.requireSystemAdmin();
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_features_state() AS r`;
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
-  }
-
-  async setSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(featuresBody, raw);
-    const etag = parseIfMatch(ifMatch);
-    await this.stepUp.require(auth);
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
-        Prisma.sql`SELECT admin_set_messaging_features(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
-      return rows[0]!.r;
-    } catch (e) {
-      throw mapDbError(e) ?? e;
-    }
+    return this.featureState();
   }
 
   /** Settings > Connect > Channels (2110): the whole channels shape with version, for admins. */

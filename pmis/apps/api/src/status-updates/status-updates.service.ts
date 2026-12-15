@@ -4,12 +4,12 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeTypedCursor, encodeCursor, parseLimit } from '../common/cursor';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { isCalendarDate, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 import { TaskViewService, UserRefDto } from '../documents/task-view.service';
 
 const health = z.enum(['on_track', 'at_risk', 'off_track']);
@@ -69,8 +69,10 @@ interface RegionHealthRow {
 
 /** X7: weekly status updates. Reads follow the Sites regions of the caller; writes go through x_status_post / x_status_edit (lead only, audited). */
 @Injectable()
-export class StatusUpdatesService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly view: TaskViewService) {}
+export class StatusUpdatesService extends DoorService {
+  constructor(db: DbService, private readonly access: AccessService, private readonly view: TaskViewService) {
+    super(db);
+  }
 
   private select(auth: AuthContext, where: Prisma.Sql, tail: Prisma.Sql = Prisma.empty): Promise<Row[]> {
     return this.db.tx.$queryRaw<Row[]>(Prisma.sql`
@@ -156,21 +158,11 @@ export class StatusUpdatesService {
     return dto;
   }
 
-  private async call<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
-  }
 
   async post(auth: AuthContext, raw: unknown): Promise<StatusUpdateDto> {
     const b = parse(postSchema, raw);
     await this.access.requireRegions('sites', 'view');
-    const id = await this.call<string>(
+    const id = await this.run<string>(
       Prisma.sql`SELECT x_status_post(${b.scope}::text, ${b.region_id ?? null}::int, ${b.team ?? null}::text, ${b.health}::text, ${b.summary}::text)::text AS r`);
     return this.one(auth, id);
   }
@@ -180,7 +172,7 @@ export class StatusUpdatesService {
     const b = parse(patchSchema, raw);
     await this.access.requireRegions('sites', 'view');
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    await this.call<unknown>(
+    await this.run<unknown>(
       Prisma.sql`SELECT true AS r FROM (SELECT x_status_edit(${id}::uuid, ${version}::int, ${b.health ?? null}::text, ${b.summary ?? null}::text)) v`);
     return this.one(auth, id);
   }

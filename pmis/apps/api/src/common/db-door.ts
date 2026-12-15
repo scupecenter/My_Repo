@@ -84,4 +84,16 @@ export abstract class DoorService {
   protected one<T>(sql: Prisma.Sql): Promise<T> {
     return this.run<T>(sql);
   }
+
+  /** The `AS j` door shape: the JSON value, or null when no row answers. */
+  protected async callJ(sql: Prisma.Sql): Promise<unknown> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
+      return rows[0]?.j ?? null;
+    } catch (e) {
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+  }
 }

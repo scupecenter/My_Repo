@@ -9,6 +9,7 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { SigninSettingService } from './signin-setting.service';
 
 /** The system version shown to signed-in users (the post-login splash and the settings screen). Keep in sync with contracts/openapi.yaml info.version. */
 const SYSTEM_VERSION = '0.15.97';
@@ -112,7 +113,6 @@ export interface LoginPagePublicDto extends LoginPageRenderFields {
 }
 
 const PUBLIC_LIMIT_PER_IP = 120;
-const PUBLIC_WINDOW_MS = 60_000;
 
 /**
  * Settings, Screens, Login page (owner request 2026-11-26, migration 0197, contract 0.15.97): the sign-in page announcement,
@@ -122,17 +122,14 @@ const PUBLIC_WINDOW_MS = 60_000;
  * (login_page_update, before and after). The public read answers only what the sign-in page shows, rate limited per address.
  */
 @Injectable()
-export class LoginPageService {
-  constructor(
-    private readonly db: DbService,
-    private readonly access: AccessService,
-    private readonly stepUp: StepUpService,
-    private readonly limiter: RateLimiter,
-  ) {}
+export class LoginPageService extends SigninSettingService {
+  constructor(db: DbService, access: AccessService, stepUp: StepUpService, limiter: RateLimiter) {
+    super(db, access, stepUp, limiter);
+  }
 
   private async one(sql: Prisma.Sql): Promise<LoginPageDto> {
-    const rows = await this.db.tx.$queryRaw<{ r: Omit<LoginPageDto, 'server_version'> }[]>(sql);
-    return { ...rows[0]!.r, server_version: SYSTEM_VERSION };
+    const r = await this.oneRaw<Omit<LoginPageDto, 'server_version'>>(sql);
+    return { ...r, server_version: SYSTEM_VERSION };
   }
 
   /** GET /settings/login-page */
@@ -151,10 +148,8 @@ export class LoginPageService {
 
   /** GET /settings/login-page/public (no session): only what the sign-in page renders. */
   async publicConfig(ip: string | null): Promise<LoginPagePublicDto> {
-    const wait = await this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
-    if (wait) throw problems.rateLimited(wait);
-    const rows = await this.db.tx.$queryRaw<{ r: LoginPagePublicDto }[]>(Prisma.sql`SELECT login_page_public() AS r`);
-    return rows[0]!.r;
+    await this.publicLimit('login-page', ip, PUBLIC_LIMIT_PER_IP);
+    return this.oneRaw(Prisma.sql`SELECT login_page_public() AS r`);
   }
 
   /** PUT /settings/login-page/background/:slot (0828): upload a background image (multipart `file` + `reason`) into slot 1 to 6; same types and size as the logo; an upload enables it. */
@@ -191,8 +186,7 @@ export class LoginPageService {
 
   /** GET /settings/login-page/background/:slot (no session): the bytes of an enabled background image, only while the images are the chosen background. */
   async publicBackground(slot: number, ip: string | null): Promise<{ mime: string; bytes: Buffer; version: number }> {
-    const wait = await this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
-    if (wait) throw problems.rateLimited(wait);
+    await this.publicLimit('login-page', ip, PUBLIC_LIMIT_PER_IP);
     this.checkSlot(slot);
     const rows = await this.db.tx.$queryRaw<{ mime: string; bytes: Buffer; version: number }[]>(Prisma.sql`SELECT mime, bytes, version FROM login_page_bg(${slot}::int)`);
     if (!rows[0]) throw problems.notFound();

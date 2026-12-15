@@ -3,12 +3,12 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeTypedCursor, encodeCursor, parseLimit } from '../common/cursor';
-import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { isCalendarDate, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../common/db-door';
 import { TaskViewService, UserRefDto } from '../documents/task-view.service';
 
 const KINDS = ['annual', 'sick', 'emergency', 'other'] as const;
@@ -59,19 +59,11 @@ const UNKNOWN: UserRefDto = { id: '00000000-0000-0000-0000-000000000000', displa
  * caller leads, all for a System Admin); writes through ops_save_absence / ops_delete_absence, which check who may record what and audit before and after.
  */
 @Injectable()
-export class AbsencesService {
-  constructor(private readonly db: DbService, private readonly view: TaskViewService) {}
-
-  private async call<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class AbsencesService extends DoorService {
+  constructor(db: DbService, private readonly view: TaskViewService) {
+    super(db);
   }
+
 
   private select(where: Prisma.Sql, tail: Prisma.Sql = Prisma.empty): Promise<AbsenceRow[]> {
     return this.db.tx.$queryRaw<AbsenceRow[]>(Prisma.sql`
@@ -141,7 +133,7 @@ export class AbsencesService {
 
   async create(auth: AuthContext, raw: unknown): Promise<AbsenceDto> {
     const b = parse(inputSchema, raw);
-    const id = await this.call<string>(Prisma.sql`SELECT ops_save_absence(NULL::uuid, NULL::int, ${JSON.stringify(b)}::jsonb)::text AS r`);
+    const id = await this.run<string>(Prisma.sql`SELECT ops_save_absence(NULL::uuid, NULL::int, ${JSON.stringify(b)}::jsonb)::text AS r`);
     return this.get(auth, id);
   }
 
@@ -149,13 +141,13 @@ export class AbsencesService {
     const version = parseIfMatch(ifMatch);
     const b = parse(patchSchema, raw);
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    await this.call<string>(Prisma.sql`SELECT ops_save_absence(${id}::uuid, ${version}::int, ${JSON.stringify(b)}::jsonb)::text AS r`);
+    await this.run<string>(Prisma.sql`SELECT ops_save_absence(${id}::uuid, ${version}::int, ${JSON.stringify(b)}::jsonb)::text AS r`);
     return this.get(auth, id);
   }
 
   async remove(_auth: AuthContext, id: string, ifMatch: string | undefined): Promise<void> {
     const version = parseIfMatch(ifMatch);
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    await this.call<unknown>(Prisma.sql`SELECT true AS r FROM (SELECT ops_delete_absence(${id}::uuid, ${version}::int)) x`);
+    await this.run<unknown>(Prisma.sql`SELECT true AS r FROM (SELECT ops_delete_absence(${id}::uuid, ${version}::int)) x`);
   }
 }
