@@ -75,7 +75,7 @@ export const layoutsOf = (def: RegisterDefinition): RegisterLayout[] => [
 
 /** A key that is safe in a test id and an id attribute, unique among the keys already given. */
 function keyOf(v: string, used: Set<string>): string {
-  const base = v ? v.replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'v' : '_none';
+  const base = v ? v.replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+/, '').replace(/([^_])_+$/, '$1') || 'v' : '_none';
   let k = base, n = 2;
   while (used.has(k)) k = `${base}_${n++}`;
   used.add(k);

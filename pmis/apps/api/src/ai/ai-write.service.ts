@@ -396,9 +396,10 @@ export class AiWriteService {
   }
 
   private parseProposal(scope: WriteScope, text: string): Proposal {
-    const m = /\{[\s\S]*\}/.exec(text);
+    const start = text.indexOf('{'), end = text.lastIndexOf('}');
+    const m = start >= 0 && end > start ? text.slice(start, end + 1) : null;
     let json: unknown;
-    try { json = m ? JSON.parse(m[0]) : null; } catch { json = null; }
+    try { json = m ? JSON.parse(m) : null; } catch { json = null; }
     const r = proposals[scope].safeParse(json);
     if (!r.success) throw problems.validation([{ path: "/instruction", code: "invalid", message: "The assistant could not turn this into a request it is allowed to make. Say what to do more exactly." }]);
     return r.data as Proposal;

@@ -300,7 +300,7 @@ export function resolveSpec(catalogue: Cat[], name: string): string | null {
   return catalogue.find((c) => [c.code, c.label_en, c.label_ar ?? '', ...(c.aliases ?? [])].some((x) => x && specNorm(x) === n))?.code ?? null;
 }
 /** A new code from a new name (as admin_save_team_scope_match). */
-const newSpecCode = (name: string) => name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30);
+const newSpecCode = (name: string) => name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+/, '').replace(/([^_])_+$/, '$1').slice(0, 30);
 
 /**
  * The field rules of PUT /settings/team-scope-match (admin_save_team_scope_match of migrations 0043 and 0061). Exported for unit tests.
@@ -2798,7 +2798,7 @@ export const settingsHandlers = [
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'token', 'allowlist', 'require_auth_results', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (b.token !== null && typeof b.token !== 'string') errs.push({ path: '/token', code: 'invalid' });
-    if (!Array.isArray(b.allowlist) || b.allowlist.some((x) => typeof x !== 'string' || !(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.trim().toLowerCase()) || /^@[^@\s]+\.[^@\s]+$/.test(x.trim().toLowerCase())))) errs.push({ path: '/allowlist', code: 'invalid' });
+    if (!Array.isArray(b.allowlist) || b.allowlist.some((x) => typeof x !== 'string' || !(/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(x.trim().toLowerCase()) || /^@[^@\s.]+(?:\.[^@\s.]+)+$/.test(x.trim().toLowerCase())))) errs.push({ path: '/allowlist', code: 'invalid' });
     if (typeof b.require_auth_results !== 'boolean') errs.push({ path: '/require_auth_results', code: 'required' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
@@ -3041,7 +3041,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<{ email?: unknown; display_name?: unknown; regions?: unknown; modules?: unknown; days?: unknown; note?: unknown; reason?: string } & Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['email', 'display_name', 'regions', 'modules', 'days', 'note', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    if (typeof b.email !== 'string' || !/^\S+@\S+\.\S+$/.test(b.email)) errs.push({ path: '/email', code: 'invalid' });
+    if (typeof b.email !== 'string' || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(b.email)) errs.push({ path: '/email', code: 'invalid' });
     if (typeof b.display_name !== 'string' || !b.display_name.trim()) errs.push({ path: '/display_name', code: 'required' });
     if (!Array.isArray(b.regions) || b.regions.length === 0) errs.push({ path: '/regions', code: 'invalid' });
     if (!Array.isArray(b.modules) || b.modules.length === 0 || !b.modules.every((m) => GUEST_MODULES.includes(m as string))) errs.push({ path: '/modules', code: 'not_allowed' });

@@ -968,7 +968,7 @@ export class MessagesService extends FeatureSettingsService {
     let own: URL;
     try { own = new URL(base); } catch { return; }
     const host = own.hostname.toLowerCase();
-    const basePath = own.pathname.replace(/\/+$/, '');
+    const basePath = own.pathname === '/' ? '' : own.pathname.replace(/([^/])\/+$/, '$1');
     type Slot = { msgId: string; idx: number; url: string; urlHash: string; path: string; kind: 'thread' | 'register-record' | 'dashboard' | 'shared-dashboard' | null; refId: string | null; regKey: string | null };
     const slots: Slot[] = [];
     for (const [msgId, cards] of Object.entries(out)) {

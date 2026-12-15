@@ -39,7 +39,7 @@ const textOf = (c: SheetCell | undefined): string | null => (c && !c.e && c.v !=
 const looksNumeric = (s: string): boolean => /^[-+]?[\d\s,.]+%?$/.test(s) && /\d/.test(s);
 
 export const headerKey = (h: string): string =>
-  h.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || 'column';
+  h.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+/, '').replace(/([^_])_+$/, '$1') || 'column';
 
 interface Line { row: number; cells: Map<number, SheetCell> }
 

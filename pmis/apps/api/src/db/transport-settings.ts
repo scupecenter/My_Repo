@@ -21,7 +21,7 @@ const smtpConfig = z
     host: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
     port: z.number().int().min(1).max(65535).optional(),
     tls: z.enum(['starttls', 'tls', 'none']).optional(),
-    from: z.string().regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/).max(320).optional(),
+    from: z.string().regex(/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/).max(320).optional(),
     username: z.string().max(320).optional(),
     verify_certificate: z.boolean().optional(),
     timeout_ms: z.number().int().min(1000).max(120000).optional(),

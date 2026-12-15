@@ -295,7 +295,7 @@ export const authHandlers = [
     const errors: { path: string; code: string }[] = [];
     const name = (b.display_name ?? '').trim(), email = (b.email ?? '').trim(), emp = b.employee_id ?? null, phone = b.phone ? compact(b.phone) : null;
     if (!name) errors.push({ path: '/display_name', code: 'required' });
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.push({ path: '/email', code: 'invalid' });
+    if (!/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(email)) errors.push({ path: '/email', code: 'invalid' });
     if (emp !== null && !/^[0-9]{4}$/.test(emp)) errors.push({ path: '/employee_id', code: 'invalid' });
     if (phone !== null && !/^\+[1-9][0-9]{7,14}$/.test(phone)) errors.push({ path: '/phone', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errors.push({ path: '/reason', code: 'required' });

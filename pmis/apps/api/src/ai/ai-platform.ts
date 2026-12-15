@@ -218,7 +218,7 @@ const SECRET_PATTERNS = [
   /\bAKIA[0-9A-Z]{16}\b/, /\bBearer\s+[A-Za-z0-9._-]{20,}\b/i, /\b(password|api[_-]?key|secret)\s*[:=]\s*\S+/i,
 ];
 const PII_PATTERNS = [
-  /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/, /\b(?:\+?\d[\s-]?){10,15}\b/,
+  /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/, /\b(?:\+?\d[\s-]?){10,15}\b/,
   /\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/, /\b\d{3}-\d{2}-\d{4}\b/,
 ];
 function containsSecret(text: string): boolean { return SECRET_PATTERNS.some((r) => r.test(text)); }
@@ -229,7 +229,7 @@ export function classifyText(p: AiPlatformSettings, text: string, fieldCodes: st
 }
 export function redactPii(text: string): string {
   return text
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]")
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, "[email]")
     .replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, "[card]")
     .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[id]")
     .replace(/\b(?:\+?\d[\s-]?){10,15}\b/g, "[phone]");

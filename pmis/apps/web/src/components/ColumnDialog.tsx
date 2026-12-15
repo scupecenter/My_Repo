@@ -22,7 +22,7 @@ const DATES: RegisterColumnType[] = ['date', 'datetime'];
 
 /** A code from the English label: lower case, digits and underscores, starting with a letter (the contract's pattern). */
 const codeFrom = (s: string) => {
-  const c = s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+  const c = s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+/, '').replace(/([^_])_+$/, '$1').slice(0, 40);
   return /^[a-z]/.test(c) ? c : c ? `c_${c}`.slice(0, 40) : '';
 };
 

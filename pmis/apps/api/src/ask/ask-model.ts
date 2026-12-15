@@ -140,7 +140,7 @@ function contractReply(raw: unknown): ModelReply {
 }
 
 export function parseModelReply(text: string): ModelReply {
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/([^`\s])\s*```$/, '$1');
   return contractReply(JSON.parse(cleaned));
 }
 

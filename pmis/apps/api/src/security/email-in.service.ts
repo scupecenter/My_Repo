@@ -10,7 +10,7 @@ import { inboxToStagedRows } from '../imports/import-runner';
 import { ProblemException } from '../common/problem';
 
 const reason = z.string().trim().min(3).max(900);
-const addressOrDomain = z.string().trim().max(320).refine((v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.toLowerCase()) || /^@[^@\s]+\.[^@\s]+$/.test(v.toLowerCase()), 'A full address or @domain.');
+const addressOrDomain = z.string().trim().max(320).refine((v) => /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(v.toLowerCase()) || /^@[^@\s.]+(?:\.[^@\s.]+)+$/.test(v.toLowerCase()), 'A full address or @domain.');
 const putBody = z
   .object({
     enabled: z.boolean(),

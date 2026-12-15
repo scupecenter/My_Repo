@@ -207,8 +207,8 @@ export function parseGlossaryImport(text: string): GlossaryTerm[] {
 /** Split a compound question into ordered steps on explicit separators; capped, never empty. */
 export function multiStepPlan(question: string, maxSteps: number): string[] {
   const parts = question
-    .split(/\s*(?:;|؛|\band then\b|\bthen\b|ثم|وبعدها|بعد ذلك)\s*/i)
-    .map((s) => s.trim().replace(/[?؟]+$/, "").trim())
+    .split(/(?:;|؛|\band then\b|\bthen\b|ثم|وبعدها|بعد ذلك)/i)
+    .map((s) => s.trim().replace(/^[?؟]+$/, "").replace(/([^?؟])[?؟]+$/, "$1").trim())
     .filter((s) => s.length >= 3);
   const steps = parts.length ? parts : [question.trim()];
   return steps.slice(0, Math.max(1, maxSteps));
@@ -216,7 +216,7 @@ export function multiStepPlan(question: string, maxSteps: number): string[] {
 
 /** Research mode: the question plus deterministic sub-questions a sourced answer must cover. */
 export function researchPlan(question: string, maxSubquestions: number, lang: "ar" | "en"): string[] {
-  const q = question.trim().replace(/[?؟]+$/, "");
+  const q = question.trim().replace(/^[?؟]+$/, "").replace(/([^?؟])[?؟]+$/, "$1");
   const subs = lang === "ar"
     ? [`ما الحقائق الموثقة عن: ${q}؟`, `ما الأرقام والحالة الحالية المرتبطة بـ: ${q}؟`, `ما المخاطر أو المشاكل المفتوحة في: ${q}؟`, `ما القرارات أو المهام التالية المتعلقة بـ: ${q}؟`]
     : [`What are the sourced facts about: ${q}?`, `What are the current numbers and status for: ${q}?`, `What open risks or issues relate to: ${q}?`, `What next decisions or tasks relate to: ${q}?`];
@@ -341,7 +341,7 @@ export function researchDossier(input: {
   const gaps = input.results.filter((r) => r.unsourced || !(r.sources?.length)).map((r) => r.step);
   const numbers = new Map<string, Set<string>>();
   for (const r of input.results) {
-    for (const m of (r.text ?? "").matchAll(/([A-Za-z\u0600-\u06FF_]{3,})[^0-9]{0,12}(\d+(?:\.\d+)?)/g)) {
+    for (const m of (r.text ?? "").matchAll(/([A-Za-z\u0600-\u06FF_]{3,})(?:[^0-9A-Za-z\u0600-\u06FF_][^0-9]{0,11})?(\d+(?:\.\d+)?)/g)) {
       const key = (m[1] ?? '').toLowerCase();
       const set = numbers.get(key) ?? new Set<string>();
       set.add(m[2] ?? ''); numbers.set(key, set);

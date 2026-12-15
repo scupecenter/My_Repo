@@ -161,7 +161,7 @@ export async function inspectKeystore(buffer: Buffer, password: string): Promise
     const pem = out.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/)?.[0];
     if (!pem) throw new Error('The keystore holds no signing certificate.');
     const cert = new X509Certificate(pem);
-    const friendly = out.match(/^\s*friendlyName:\s*(.+?)\s*$/m)?.[1] ?? null;
+    const friendly = out.split('\n').map((l) => l.trim()).find((l) => l.startsWith('friendlyName:'))?.slice('friendlyName:'.length).trim() || null;
     return {
       fingerprint: cert.fingerprint256,
       serialNumber: cert.serialNumber,

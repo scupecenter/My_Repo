@@ -7,7 +7,7 @@
 
 /** The canonical slug of a folder or tag name: lower case, runs of other characters become one dash. */
 export const normalizeTagSlug = (name: string): string =>
-  name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  name.toLowerCase().replace(/[^a-z0-9]+/g, '-').split('-').filter(Boolean).join('-');
 
 export const isValidFolderName = (name: string): boolean => {
   const t = name.trim();

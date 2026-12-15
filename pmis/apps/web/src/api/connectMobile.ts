@@ -477,7 +477,7 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
     try { const u = new URL(v.trim()); return u.protocol === 'https:' ? u.origin : ''; } catch { return ''; }
   };
   const apiPath = (v: unknown): string =>
-    typeof v === 'string' && /^\/[A-Za-z0-9._~/-]*$/.test(v.trim()) && !v.includes('..') ? v.trim().replace(/\/+$/, '') || '/api/v1' : '/api/v1';
+    typeof v === 'string' && /^\/[A-Za-z0-9._~/-]*$/.test(v.trim()) && !v.includes('..') ? v.trim().replace(/^\/{2,}$/, '').replace(/([^/])\/+$/, '$1') || '/api/v1' : '/api/v1';
   const cardState = (v: unknown, fallback: 'built' | 'test'): 'built' | 'test' =>
     v === 'built' || v === 'test' ? v : fallback;
 

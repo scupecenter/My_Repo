@@ -55,7 +55,7 @@ function richText(xml: string): string {
 const BUILTIN_DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 30, 36, 45, 46, 47, 50, 57]);
 
 function isDateFormat(code: string): boolean {
-  const s = code.replace(/"[^"]*"/g, '').replace(/\[[^\]]*\]/g, '').replace(/\\./g, '');
+  const s = code.replace(/"[^"]*"/g, '').replace(/\[[^\[\]]*\]/g, '').replace(/\\./g, '');
   return /[dmy]/i.test(s) && !/^[#0.,% ]*$/.test(s);
 }
 

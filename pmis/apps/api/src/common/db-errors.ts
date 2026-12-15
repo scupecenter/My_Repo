@@ -299,7 +299,7 @@ export function mapDbError(e: unknown): ProblemException | null {
         return new ProblemException(401, 'step_up_required', { detail: 'Confirm your password to continue.', step_up_method: 'password' });
       }
       // Delegation rules: only a System Admin delegates (a delegate may pass on only what the admin allowed, never wider).
-      if (/can create a delegation|re-delegation needs|cannot delegate (wider|more|%)|cannot delegate \S+\.\S+ ?:|cannot outlive the parent|only a System Admin or the delegator/i.test(msg)) {
+      if (/can create a delegation|re-delegation needs|cannot delegate (wider|more|%)|cannot outlive the parent|only a System Admin or the delegator/i.test(msg) || /cannot delegate [^\s.:]+(?:\.[^\s.:]+)+ ?:/i.test(msg)) {
         return new ProblemException(403, 'delegate_forbidden', { detail: 'A delegate cannot delegate or revoke beyond what the System Admin allowed.' });
       }
       // Nobody changes their own rights: assigning to oneself, a profile that gives the actor rights, field rules that apply to the actor.
@@ -388,7 +388,7 @@ export function mapDbError(e: unknown): ProblemException | null {
         return new ProblemException(422, 'validation_failed', { detail: 'A guest leaves through the external channel doors.' });
       }
       if (/an external channel stays external|a guest mark never changes|guests belong to external channels only|a guest carries the invited email|only a guest carries an invited email|the guest email is not an email address/.test(msg)) {
-        return new ProblemException(422, 'validation_failed', { detail: msg.trim().charAt(0).toUpperCase() + msg.trim().slice(1).replace(/[.!?]*$/, '') + '.' });
+        return new ProblemException(422, 'validation_failed', { detail: msg.trim().charAt(0).toUpperCase() + msg.trim().slice(1).replace(/^[.!?]+$/, '').replace(/([^.!?])[.!?]+$/, '$1') + '.' });
       }
       if (/a removed message cannot be pinned/.test(msg)) {
         return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot be pinned.' });

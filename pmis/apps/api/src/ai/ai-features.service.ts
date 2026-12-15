@@ -161,10 +161,12 @@ export class AiFeaturesService {
 
   /** The model's strict JSON, or the plain-text fallback: the question itself as the search text. */
   private parseFilter(text: string, question: string): SiteFilter {
-    const m = text.replace(/```[a-z]*|```/gi, "").match(/\{[\s\S]*\}/);
+    const cleaned = text.replace(/```[a-z]*|```/gi, "");
+    const start = cleaned.indexOf('{'), end = cleaned.lastIndexOf('}');
+    const m = start >= 0 && end > start ? cleaned.slice(start, end + 1) : null;
     if (m) {
       try {
-        const parsed = filterSchema.safeParse(JSON.parse(m[0]));
+        const parsed = filterSchema.safeParse(JSON.parse(m));
         if (parsed.success) return parsed.data;
       } catch {
         // malformed JSON: fall back to the plain text search

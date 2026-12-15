@@ -30,7 +30,7 @@ const bad = (path: string, code = 'invalid') => problem(422, 'validation_failed'
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
 const cfgView = (): WikiPagesSettings => ({ ...wikiCfg, can_edit: isAdmin(), can_write: isAdmin() });
 const siteRef = (id: string) => { const i = siteIndex(id); if (i < 0 || i >= SITE_COUNT) return null; const m = siteMeta(i); return { id, site_code: m.code, name: m.name } };
-const slugOf = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'page';
+const slugOf = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').split('-').filter(Boolean).join('-') || 'page';
 const textOf = (body: DocBlock[]): string => body.map((b) => ('items' in b ? (b.items as string[]).join('\n') : (b as { text: string }).text)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
 const stateOf = (r: Row): WikiPage['verification_state'] => {

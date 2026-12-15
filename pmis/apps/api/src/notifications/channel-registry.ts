@@ -199,12 +199,12 @@ export function renderMessage(
       ? payload.title
       : [payload.register_key, event].filter((x) => typeof x === "string" && x).join(": ");
   const raw = typeof payload.link === "string" ? payload.link : "";
-  const link = raw && raw.startsWith("/") && appBaseUrl ? appBaseUrl.replace(/\/+$/, "") + raw : raw;
+  const link = raw && raw.startsWith("/") && appBaseUrl ? appBaseUrl.replace(/([^/])\/+$/, "$1") + raw : raw;
   const at = typeof payload.at === "string" ? payload.at : "";
   const vals: Record<string, string> = { title, event, link, at };
   const text = tpl
     .replace(/\{(title|event|link|at)\}/g, (_m, k: string) => vals[k] ?? "")
-    .replace(/[ \t]+\n/g, "\n")
+    .split("\n").map((l) => l.trimEnd()).join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return text.length > maxLen ? text.slice(0, maxLen - 1) + "…" : text;

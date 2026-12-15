@@ -97,7 +97,7 @@ export function validateAnswers(fields: readonly FieldDef[], answers: Record<str
         break;
       case 'date': if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) bad('A date (YYYY-MM-DD).'); break;
       case 'datetime': if (typeof v !== 'string' || Number.isNaN(Date.parse(v))) bad('A date and time.'); break;
-      case 'email': if (typeof v !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) bad('An email address.'); break;
+      case 'email': if (typeof v !== 'string' || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(v)) bad('An email address.'); break;
       case 'phone': if (typeof v !== 'string' || !/^[+0-9][0-9 ()-]{5,24}$/.test(v)) bad('A phone number.'); break;
       case 'url': if (typeof v !== 'string' || !/^https?:\/\/[^\s]+$/i.test(v)) bad('A web address.'); break;
       case 'user': case 'site': case 'company':
@@ -246,7 +246,7 @@ export function sanitizeHtml(html: string): string {
     const allowed = ALLOWED_ATTRS[tag];
     const kept: string[] = [];
     if (allowed) {
-      for (const m of attrs.matchAll(/([A-Za-z-]+)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/g)) {
+      for (const m of attrs.matchAll(/([A-Za-z-]+)[ 	]*=[ 	]*("[^"]*"|'[^']*'|[^\s>"']+)/g)) {
         const name = m[1]!.toLowerCase();
         if (!allowed.has(name)) continue;
         const value = m[2]!.replace(/^["']|["']$/g, '');

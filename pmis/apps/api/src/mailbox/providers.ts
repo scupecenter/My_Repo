@@ -372,7 +372,9 @@ class ImapProvider implements MailProvider {
   async fetch(_cursor: string | null, limit: number): Promise<ProviderFetch> {
     return this.session(async (talk) => {
       const sel = await talk('SELECT INBOX');
-      const total = Number(/(\d+)\s+EXISTS/i.exec(sel)?.[1] ?? '0');
+      const selWords = sel.split(/\s+/);
+      const existsAt = selWords.findIndex((w) => w.toUpperCase() === 'EXISTS');
+      const total = existsAt > 0 && /^\d+$/.test(selWords[existsAt - 1]!) ? Number(selWords[existsAt - 1]) : 0;
       const messages: ProviderMessage[] = [];
       if (total === 0) return { messages, cursor: null };
       const n = Math.min(Math.max(limit, 1), 50);
@@ -395,7 +397,7 @@ class ImapProvider implements MailProvider {
           from: fields[2] ?? '',
           to: (fields[3] ?? '') === '' ? [] : [fields[3] ?? ''],
           cc: (fields[4] ?? '') === '' ? [] : [fields[4] ?? ''],
-          snippet: body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
+          snippet: body.replace(/<[^<>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500),
           body_text: body.slice(0, 100000),
           body_html: null,
           received_at: fields[0] ? new Date(fields[0]).toISOString() : undefined,

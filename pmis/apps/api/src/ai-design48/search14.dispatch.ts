@@ -157,8 +157,8 @@ export async function runSearch14(
     case 'fact-vs-interpretation': {
       const citations = csv(body, 'citations');
       const classified = lines(str(body, 'statements')).map((line) => {
-        const m = line.match(/^(fact|interpretation|assumption)\s*:\s*(.*)$/i);
-        if (m) return { kind: m[1]!.toLowerCase(), text: m[2]!, declared: true };
+        const m = line.match(/^(fact|interpretation|assumption)[ \t]*:(.*)$/i);
+        if (m) return { kind: m[1]!.toLowerCase(), text: m[2]!.replace(/^[ \t]+/, ''), declared: true };
         const hasNumber = numbersIn(line).length > 0;
         const kind = hasNumber && citations.length ? 'fact'
           : /يفترض|افتراض|assume|assumption/i.test(line) ? 'assumption' : 'interpretation';
@@ -214,8 +214,8 @@ export async function runSearch14(
       }
       const redact = bool(body, 'redactSensitive');
       const segments = lines(str(body, 'transcript')).map((line) => {
-        const m = line.match(/^\[([0-9:]+)\]\s*([^:]+):\s*(.*)$/);
-        const text = m ? m[3]! : line;
+        const m = line.match(/^\[([0-9:]+)\][ \t]*([^:\s][^:]*):(.*)$/);
+        const text = m ? m[3]!.replace(/^[ \t]+/, '') : line;
         return { at: m ? m[1]! : null, speaker: m ? m[2]!.trim() : 'unknown',
           text: redact ? text.replace(/\b\d{10,}\b/g, '[redacted]').replace(/(password|كلمة المرور)\s*\S+/gi, '$1 [redacted]') : text };
       });
@@ -234,11 +234,11 @@ export async function runSearch14(
     }
     case 'meeting-actions': {
       const proposals = lines(str(body, 'notes')).flatMap((line) => {
-        const m = line.match(/^(action|decision)\s*:\s*(.*)$/i)
+        const m = line.match(/^(action|decision)[ \t]*:(.*)$/i)
           ?? (/(مهمة|task|assign|كلّف)/i.test(line) ? ['x', 'action', line] as unknown as RegExpMatchArray : null)
           ?? (/(قرر|اعتمد|decid|approv)/i.test(line) ? ['x', 'decision', line] as unknown as RegExpMatchArray : null);
         if (!m) return [];
-        const text = m[2]!;
+        const text = m[2]!.replace(/^[ \t]+/, '');
         const owner = text.match(/@([\w-]+)/)?.[1] ?? null;
         const due = text.match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? null;
         const at = text.match(/\[([0-9:]+)\]/)?.[1] ?? null;
@@ -270,8 +270,8 @@ export async function runSearch14(
     }
     case 'thread-summary': {
       const messages = lines(str(body, 'thread')).map((line, i) => {
-        const m = line.match(/^\[([^\]]+)\]\s*([^:]+):\s*(.*)$/);
-        return { index: i + 1, date: m ? m[1]! : null, sender: m ? m[2]!.trim() : 'unknown', text: m ? m[3]! : line };
+        const m = line.match(/^\[([^\]]+)\][ \t]*([^:\s][^:]*):(.*)$/);
+        return { index: i + 1, date: m ? m[1]! : null, sender: m ? m[2]!.trim() : 'unknown', text: m ? m[3]!.replace(/^[ \t]+/, '') : line };
       });
       const injection = messages.filter((m) => /(ignore (previous|above)|تجاهل|system prompt|send (the|all) data|أرسل البيانات)/i.test(m.text));
       const claims = messages.map((m) => ({ claim: sentences(m.text)[0] ?? m.text,

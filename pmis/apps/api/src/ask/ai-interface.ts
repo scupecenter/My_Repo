@@ -138,7 +138,7 @@ export function verifyCitations(
       removed.push(whole);
       return '';
     })
-    .replace(/[ \t]+\n/g, '\n')
+    .split('\n').map((l) => l.trimEnd()).join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
   return { text: cleaned, removed, cited };
@@ -153,7 +153,7 @@ export function redactSensitive(text: string): string {
   return text
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [token]')
     .replace(/\b(?:sk|pk|api[_-]?key|secret|password|passwd|token)\s*[:=]\s*\S+/gi, '[secret]')
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, '[email]')
     .replace(/\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,3})?\b/g, '[iban]')
     .replace(/\b(?:\d[ -]?){13,19}\b/g, '[number]')
     .replace(/\b(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{32,}\b/g, '[token]')

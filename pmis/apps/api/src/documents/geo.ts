@@ -44,7 +44,7 @@ function entries(x: Tiff, ifd: number): Entry[] {
   return out;
 }
 const find = (es: Entry[], tag: number): Entry | undefined => es.find((e) => e.tag === tag);
-const ascii = (x: Tiff, e: Entry | undefined): string | null => (e && e.type === 2 ? x.b.toString('latin1', e.valueAt, e.valueAt + e.count).replace(/\0.*$/s, '').trim() || null : null);
+const ascii = (x: Tiff, e: Entry | undefined): string | null => (e && e.type === 2 ? x.b.toString('latin1', e.valueAt, e.valueAt + e.count).split('\0')[0]!.trim() || null : null);
 const rational = (x: Tiff, e: Entry, i: number): number | null => {
   if (e.type !== 5 && e.type !== 10) return null;
   const o = e.valueAt + i * 8;

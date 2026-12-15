@@ -108,7 +108,20 @@ export function trainingDataAllowed(mode: 'sandbox' | 'production', settings = F
 
 // AI-13.04 translation preserving numbers, names and glossary terms.
 function protectedTokens(text: string): string[] {
-  return text.match(/\b\d[\d.,:%/-]*\b|[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+|[A-Z]{2,}[A-Za-z0-9_]*/g) ?? [];
+  const shapes = [/\b\d+(?:[.,:/-]\d+)*%?/g, /[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+/g, /[A-Z]{2}[A-Za-z0-9_]*/g];
+  const found: { at: number; token: string; shape: number }[] = [];
+  shapes.forEach((re, shape) => {
+    for (const m of text.matchAll(re)) found.push({ at: m.index, token: m[0], shape });
+  });
+  found.sort((a, b) => a.at - b.at || a.shape - b.shape);
+  const out: string[] = [];
+  let covered = -1;
+  for (const x of found) {
+    if (x.at < covered) continue;
+    out.push(x.token);
+    covered = x.at + x.token.length;
+  }
+  return out;
 }
 export function translationPreserves(source: string, translated: string, glossary: Record<string, string> = {}): { ok: boolean; missing: string[] } {
   const missing = protectedTokens(source).filter((t) => !translated.includes(t));

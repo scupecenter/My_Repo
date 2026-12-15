@@ -931,7 +931,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
     const text = body.trim();
     if (!text) return; // a message still needs its text; files alone do not send
     // Ask in chat: "/ask <question>" never posts to the thread; it opens the private Ask panel with the question.
-    const askCmd = chatAskOn ? /^\/ask\s+([\s\S]+)$/.exec(text) : null;
+    const askCmd = chatAskOn ? /^\/ask[ \t]+(\S[\s\S]*)$/.exec(text) : null;
     if (askCmd) {
       setBody('');
       window.dispatchEvent(new CustomEvent('chat-ask:question', { detail: { threadId: id, question: askCmd[1]!.trim() } }));

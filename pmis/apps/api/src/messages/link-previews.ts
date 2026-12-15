@@ -75,7 +75,7 @@ async function robotsAllow(fetchImpl: typeof fetch, origin: string, path: string
     let applies = false;
     for (const rawLine of text.split(/\r?\n/)) {
       const line = rawLine.trim();
-      const um = /^user-agent:\s*(.+)$/i.exec(line);
+      const um = /^user-agent:[ \t]*(\S.*)$/i.exec(line);
       if (um) { applies = um[1]!.trim() === '*' || /pmis|sham/i.test(um[1]!); continue; }
       const dm = /^disallow:\s*(\S+)$/i.exec(line);
       if (dm && applies && dm[1] !== '' && path.startsWith(dm[1]!)) return false;

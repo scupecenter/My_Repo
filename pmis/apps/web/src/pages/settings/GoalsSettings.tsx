@@ -19,7 +19,7 @@ export function goalId(name: string, taken: string[]): string {
     name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
+      .split("-").filter(Boolean).join("-")
       .slice(0, 30) || "goal";
   let id = base.length >= 3 ? base : `${base}-goal`;
   for (let i = 2; taken.includes(id); i++) id = `${base}-${i}`.slice(0, 40);

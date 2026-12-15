@@ -41,5 +41,5 @@ export const TOKEN_RE = /^pmt_[A-Za-z0-9_-]{43}$/;
 /** The route path without the API prefix and the query string, for tokenMayCall. */
 export function apiPath(originalUrl: string): string {
   const noQuery = originalUrl.split('?')[0] ?? '';
-  return noQuery.replace(/^\/api\/v1(?=\/|$)/, '').replace(/\/+$/, '') || '/';
+  return noQuery.replace(/^\/api\/v1(?=\/|$)/, '').replace(/^\/{2,}$/, '/').replace(/([^/])\/+$/, '$1') || '/';
 }

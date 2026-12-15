@@ -18,7 +18,7 @@ export function extractUrls(body: string): string[] {
 
 /** The same normalization as msg_link_url_normalize: keep this in sync; the store door double-checks the hash. */
 export function normalizeUrl(raw: string): string {
-  let u = raw.trim().replace(/[.,!?;:]+$/, '');
+  let u = raw.trim().replace(/^[.,!?;:]+$/, '').replace(/([^.,!?;:])[.,!?;:]+$/, '$1');
   const opens = (u.match(/\(/g) ?? []).length;
   let closes = (u.match(/\)/g) ?? []).length;
   while (/[)\]]$/.test(u) && closes > opens) { u = u.slice(0, -1); closes -= 1; }
