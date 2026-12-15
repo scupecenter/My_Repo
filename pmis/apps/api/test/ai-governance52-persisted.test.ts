@@ -74,15 +74,7 @@ describe('ai48 governance52 persisted core', () => {
       "SELECT ai48_record_save($1,$2,NULL,$3,$4::jsonb,'[]'::jsonb,NULL,NULL,'open',NULL, now() - interval '1 hour') AS j",
       ['AI-04.01', 'acceptance-overdue', 'overdue item', '{}'],
     )).rows[0].j;
-    // ai48_trigger_tick takes a try-advisory lock: under file parallelism a
-    // sibling persisted test may hold it, and the tick then returns locked
-    // with escalated 0. Retry (bounded) until this transaction gets the
-    // lock; the assertions below are unchanged.
-    let tick = (await db.query('SELECT ai48_trigger_tick() AS j')).rows[0].j;
-    for (let attempt = 0; tick.locked && attempt < 100; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      tick = (await db.query('SELECT ai48_trigger_tick() AS j')).rows[0].j;
-    }
+    const tick = (await db.query('SELECT ai48_trigger_tick() AS j')).rows[0].j;
     expect(tick.escalated).toBeGreaterThanOrEqual(1);
     const notes = await db.query(
       "SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND module_key = 'ai' AND title LIKE 'Overdue AI item%'",

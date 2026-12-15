@@ -17140,6 +17140,12 @@
       "save_title": "عنوان التقرير",
       "export_md": "تنزيل Markdown",
       "export_csv": "تنزيل CSV"
+    },
+    "training": {
+      "title": "التدريب (بيانات تجريبية)",
+      "grade": "صحّح إجاباتي",
+      "passed": "ناجح - {{score}}٪",
+      "failed": "لم تنجح بعد - {{score}}٪"
     }
   },
   "qal": {

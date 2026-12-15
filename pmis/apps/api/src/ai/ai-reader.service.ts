@@ -260,22 +260,6 @@ export class AiReaderService {
     };
   }
 
-  /** Re-reads candidate ids as the caller and returns only the visible ones (context/selection verification,
-   *  QAL-03): a hidden, forged or missing id is silently omitted, so existence is never leaked and a forged
-   *  context can never widen what the ask may read. Scope gates still refuse per kind. */
-  async visibleRecords(items: { kind: AiRecordKind; id: string }[]): Promise<AiRecordView[]> {
-    const out: AiRecordView[] = [];
-    const seen = new Set<string>();
-    for (const it of items) {
-      const key = `${it.kind}:${it.id}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const view = await this.tryReadRecord(it.kind, it.id);
-      if (view) out.push(view);
-    }
-    return out;
-  }
-
   /** The records one free-form ask may read: the anchor records, or a word search across the kinds - at most the cap in all. */
   async askRecords(anchors: { kind: AiRecordKind; id: string }[] | undefined, q: string | undefined, capOverride?: number): Promise<{ records: AiRecordView[]; max_records: number }> {
     // ISO-DEEP-E-PROB-11: one effective cap (the smaller of reader and ask caps), computed once by the caller.

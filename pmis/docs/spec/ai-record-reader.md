@@ -69,11 +69,3 @@ audit `ai_platform_update`), read through `GET /settings/ai/platform` and dry-ru
 - SEC controls: prompt-injection guard, output sanitization, file-scan quarantine, cache
   invalidation on settings/permission change, deletion propagation to derived stores, consumption
   limits, supply-chain inventory, and the OWASP LLM01-10 control map in the status answer.
-
-## Ask memory sessions (contract 0.15.9734, migration 9734)
-`POST /ai/ask` is the memory carrier door next to the one Ask panel: with `session_id` it continues
-the caller's own session (owner-only; another owner's session is 404 and existence is never leaked),
-prepending the last turns within the configured budget after `redact[]`. Sessions expire 24 hours
-after the last turn (daily `ai_ask_memory` sweep; data reset wipes them), at most 20 live per caller
-and 50 turns each, behind the `ask` and `ask_memory` switches (both default off; `ask_memory`
-without `ask` is refused at the config door). Every turn is one `ai_calls` row, feature `ask`.

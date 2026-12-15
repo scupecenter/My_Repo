@@ -18,17 +18,14 @@ import { Actor, actor, makeSite, makeTask } from './wf-helpers';
  * shortcut. The suite puts every setting back at the end.
  */
 let app: NestExpressApplication;
-let regionId = 5;
 let db: PgClient;
 let aiUser: Actor;
 let viewer: Actor;
 let server: Server;
-
 let askPresent = false;
 
-const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false, semantic_index: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
+const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
 const ASK_ON = '{"enabled":true,"tier":"deterministic","audit_all":true,"confirm_query":true,"max_question_chars":2000,"daily_questions_per_user":0,"require_citations":true,"answer_language":"auto"}';
-const MISSING = '00000000-0000-4000-8000-000000000000';
 
 interface Row { id: string }
 
@@ -54,11 +51,9 @@ beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
   db = await superDbFor('AI');
   await db.query(`SELECT pg_advisory_lock(9734001)`);
-  const seedRegion = await db.query(`SELECT region_id FROM (SELECT region_id FROM register_records WHERE region_id IS NOT NULL UNION ALL SELECT region_id FROM task_instances WHERE region_id IS NOT NULL UNION ALL SELECT region_id FROM document_slots WHERE region_id IS NOT NULL) s GROUP BY region_id ORDER BY count(*) DESC LIMIT 1`);
-  if (seedRegion.rows[0]?.region_id) regionId = Number(seedRegion.rows[0].region_id);
   await seedAiFixtures('');
-  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [regionId], modules: null });
-  viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [regionId], modules: null });
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   server = createServer((req, res) => {
     req.resume();
     req.on('end', () => {
@@ -88,84 +83,16 @@ afterAll(async () => {
   await app.close();
 });
 
-const ask = (who: Actor, body: unknown) => who.api.call('post', '/ai/ask', body);
-
-async function fixtures() {
-  const company = await q<{ id: string; name: string }>(db, `SELECT id::text, name FROM external_parties ORDER BY name LIMIT 1`);
-  const regIn = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id = ${regionId} ORDER BY created_at LIMIT 1`);
-  const regOut = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id IS NOT NULL AND region_id <> ${regionId} ORDER BY created_at LIMIT 1`);
-  return { company: company[0]!, regIn: regIn[0]?.id, regOut: regOut[0]?.id ?? MISSING };
-}
-
-describe('POST /ai/ask', () => {
-  it('answers about the anchor records and cites them; the call is audited', async () => {
-    const f = await fixtures();
-    const r = await ask(aiUser, { question: 'What is this company?', records: [{ kind: 'company', id: f.company.id }] });
-    expect(r.status).toBe(200);
-    expect((r.body as { text: string }).text).toBe('generated answer');
-    expect((r.body as { sources: { entity: string; id: string }[] }).sources).toEqual([{ entity: 'company', id: f.company.id, display: f.company.name }]);
-    const calls = await q<{ feature: string; status: string }>(db, `SELECT feature, status FROM ai_calls WHERE feature = 'ask' ORDER BY created_at DESC LIMIT 1`);
-    expect(calls[0]).toMatchObject({ feature: 'ask', status: 'ok' });
-  });
-
-  it('without anchors the question is the text filter across the kinds and the matches are the sources', async () => {
-    const f = await fixtures();
-    const word = f.company.name.split(/\s+/).find((w) => w.length >= 4) ?? f.company.name;
-    const r = await ask(aiUser, { question: `Tell me about ${word}` });
-    expect(r.status).toBe(200);
-    const sources = (r.body as { sources: { entity: string; id: string }[] }).sources;
-    expect(sources.some((s) => s.entity === 'company' && s.id === f.company.id)).toBe(true);
-  });
-
-  it('an answer on no records says so through the prompt path and carries no sources', async () => {
-    const r = await ask(aiUser, { question: 'zz-no-such-record-zz anywhere?' });
-    expect(r.status).toBe(200);
-    expect((r.body as { sources: unknown[] }).sources).toEqual([]);
-  });
-
-  it('a hidden anchor is silently dropped, never revealed', async () => {
-    const f = await fixtures();
-    const r = await ask(aiUser, { question: 'Describe these.', records: [{ kind: 'register-record', id: f.regIn }, { kind: 'register-record', id: f.regOut }, { kind: 'register-record', id: MISSING }] });
-    expect(r.status).toBe(200);
-    const ids = (r.body as { sources: { id: string }[] }).sources.map((s) => s.id);
-    expect(ids).toEqual([f.regIn]);
-  });
-
-  it('more anchors than the record cap is a 422 naming the cap; the cap change needs no deploy', async () => {
-    const f = await fixtures();
-    await db.query(`UPDATE settings SET value = '{"max_records": 1}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.reader'`);
-    try {
-      const r = await ask(aiUser, { question: 'Two at once?', records: [{ kind: 'register-record', id: f.regIn }, { kind: 'company', id: f.company.id }] });
-      expect(r.status).toBe(422);
-      expect(JSON.stringify(r.body)).toContain('1');
-    } finally {
-      await db.query(`UPDATE settings SET value = '{"max_records": 20}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.reader'`);
-    }
-  });
-
-  it('a switched-off ask feature is refused; a user without the ai right is refused; the body is validated', async () => {
-    const f = await fixtures();
-    await db.query(`UPDATE settings SET value = jsonb_set(value, '{features,ask}', 'false'::jsonb) WHERE key = 'ai.config'`);
-    const off = await ask(aiUser, { question: 'Anything?', records: [{ kind: 'company', id: f.company.id }] });
-    expect(off.status).toBe(403);
-    await db.query(`UPDATE settings SET value = jsonb_set(value, '{features,ask}', 'true'::jsonb) WHERE key = 'ai.config'`);
-    const noRight = await ask(viewer, { question: 'Anything?', records: [{ kind: 'company', id: f.company.id }] });
-    expect(noRight.status).toBe(403);
-    const bad = await ask(aiUser, { question: '' });
-    expect(bad.status).toBe(422);
-  });
-});
-
-describe('the one Ask answer path (union with the memory carrier)', () => {
+describe('the one Ask answer path (no parallel door)', () => {
   it('availability answers 200 and matches the Ask module presence (no 503 entry is ever shown)', async () => {
     const r = await aiUser.api.call('get', '/ai/ask/availability');
     expect(r.status).toBe(200);
     expect((r.body as { available: boolean }).available).toBe(askPresent);
   });
 
-  it('POST /ai/ask is the memory carrier door (union): gated by the ask switch, never a 404', async () => {
+  it('POST /ai/ask does not exist: questions go through POST /ask with context and history', async () => {
     const r = await aiUser.api.call('post', '/ai/ask', { question: 'Anything?' });
-    expect(r.status).toBe(200);
+    expect(r.status).toBe(404);
   });
 
   it('ask.features carries the one visibility set with the unified defaults', async () => {

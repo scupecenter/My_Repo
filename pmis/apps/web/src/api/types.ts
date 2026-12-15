@@ -472,13 +472,12 @@ export interface AiConfig {
   providers: { local: AiProviderCfg; external: AiProviderCfg };
   external_allowed: boolean;
   fallback: boolean;
-  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean; ask_memory: boolean };
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; ask: boolean };
   per_user_daily: number;
   global_daily: number;
   keep_text: boolean;
   redact: string[];
   retention_days: number;
-  memory?: { session_ttl_hours: number; max_turns: number; max_sessions: number; context_turns: number; context_chars: number; emergency_stop: boolean; context_max_selection?: number; clarification_enabled?: boolean; proposals_enabled?: boolean };
   ask: AiAskSettings;
   governance: AiGovernance;
 }
