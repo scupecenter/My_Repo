@@ -99,6 +99,12 @@ export class ReportAiController {
     return this.reportAi.discard(auth, id, body);
   }
 
+  /** Contract/field AI + evidence rules assess (AI-06/AI-08, compute-only). */
+  @Post('field-evidence/assess') @HttpCode(200)
+  fieldEvidenceAssess(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.reportAi.fieldEvidenceAssess(auth, body);
+  }
+
   /** A5: the report-AI settings (kill switch, confirmation rule, summary length, anomaly bands). */
   @Get('settings')
   async settings(@Res({ passthrough: true }) res: Response) {
