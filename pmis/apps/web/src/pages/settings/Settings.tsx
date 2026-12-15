@@ -630,7 +630,6 @@ export function SettingsRoutes() {
                   <Route path="settings-health" element={<SettingsHealth />} />
                   <Route path="report-library" element={<ReportLibrarySettings />} />
                   <Route path="report-catalogue" element={<ReportCatalogueSettings />} />
-          <Route path="engines" element={<EnginesSettings />} />
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>
           <Route index element={<Navigate to="staff" replace />} />
