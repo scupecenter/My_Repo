@@ -83,12 +83,6 @@ function PmoSitePackageDialog({ open, sites, onClose }: { open: boolean; sites: 
     if (open && !touched.current && settings.data?.default_format) setFormat(settings.data.default_format);
   }, [open, settings.data?.default_format]);
   const [started, setStarted] = useState<PmoExportJob | null>(null);
-  // A new selection or a reopen starts clean: no stale job, and the format
-  // falls back to the settings default until the caller picks again.
-  const sitesKey = sites.map((s) => s.id).join(',');
-  useEffect(() => {
-    if (open) { setStarted(null); touched.current = false; }
-  }, [open, sitesKey]);
   const list = usePmoExports(open);
   const startOne = useStartSitePackage();
   const startBulk = useStartBulkExport();
@@ -150,6 +144,9 @@ function PmoSitePackageDialog({ open, sites, onClose }: { open: boolean; sites: 
  * (contract 0.15.9643). Neither mode replaces the other.
  */
 export function PmoExportDialog({ open, sites, onClose }: { open: boolean; sites?: { id: string; code: string }[]; onClose: () => void }) {
-  if (sites && sites.length > 0) return <PmoSitePackageDialog open={open} sites={sites} onClose={onClose} />;
+  // Keyed by open state and selection: a new selection or a reopen remounts
+  // the dialog, so no stale job survives and the format falls back to the
+  // settings default until the caller picks again.
+  if (sites && sites.length > 0) return <PmoSitePackageDialog key={`${open ? 'open' : 'closed'}:${sites.map((s) => s.id).join(',')}`} open={open} sites={sites} onClose={onClose} />;
   return <PmoExportOptionsDialog open={open} onClose={onClose} />;
 }
