@@ -4,9 +4,8 @@ import type { DailyPlanRow } from '@/api/dailyPlan';
 export type DailyPlanTab = 'progress' | 'tomorrow';
 
 /** Every column a tab may show (Settings > My Work > Daily Plan chooses which and in which order). */
-const DP_COLUMNS = ['no', 'site_code', 'site_name', 'tower_owner', 'owner_id', 'latitude', 'longitude', 'region', 'site_type', 'sow', 'contractor', 'aat_se',
-  'access_valid', 'planned_work', 'actual_work', 'reason', 'remark', 'plan_type', 'assignee', 'company', 'overall_status', 'delivery_scenario'] as const;
-export type DpColumn = (typeof DP_COLUMNS)[number];
+export type DpColumn = 'no' | 'site_code' | 'site_name' | 'tower_owner' | 'owner_id' | 'latitude' | 'longitude' | 'region' | 'site_type' | 'sow' | 'contractor' | 'aat_se'
+  | 'access_valid' | 'planned_work' | 'actual_work' | 'reason' | 'remark' | 'plan_type' | 'assignee' | 'company' | 'overall_status' | 'delivery_scenario';
 
 /** The columns of the owner's Excel sheet, in its exact order. Export and Copy for email always keep this order. */
 export const OWNER_COLUMNS: Record<DailyPlanTab, DpColumn[]> = {
