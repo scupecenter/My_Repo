@@ -172,7 +172,7 @@ export class DashboardService {
     // and the site set of the filter tree. The rights checks above run on every request, before the cache is asked.
     const issueRegions = await this.access.regions('issues', 'view');
     const siteIds = await this.filterCatalog.siteSet(q);
-    const key = createHash('sha256').update(JSON.stringify([regions, issueRegions, p.ref_date ?? null, p.region_id ?? null, p.cluster_code ?? null, p.scenario ?? null, p.stream ?? null, p.view ?? null, p.project_phase ?? null, excl, siteIds === null ? null : [...siteIds].sort()])).digest('hex');
+    const key = createHash('sha256').update(JSON.stringify([regions, issueRegions, p.ref_date ?? null, p.region_id ?? null, p.cluster_code ?? null, p.scenario ?? null, p.stream ?? null, p.view ?? null, p.project_phase ?? null, excl, siteIds === null ? null : [...siteIds].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))])).digest('hex');
     const { value: r, computedAt } = await this.cache.getOrLoad(key, async () => {
       const rows = await this.withSiteSet(q, () => this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`
       SELECT dash_overview(${p.ref_date ?? null}::date, ${p.region_id ?? null}::int, ${p.cluster_code ?? null}::text, ${p.scenario ?? null}::text, ${p.stream ?? null}::text, ${excl}::boolean, ${p.view ?? null}::text) AS r`));

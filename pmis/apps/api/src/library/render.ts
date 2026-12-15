@@ -166,7 +166,7 @@ export function renderForm(tpl: string, data: Ctx): RenderResult {
     }
     return out + src.slice(i);
   };
-  return { html: block(tpl, data, 0), missing: [...missing].sort() };
+  return { html: block(tpl, data, 0), missing: [...missing].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) };
 }
 
 /** The data of a form plus its bindings (`fields.<name>` = the value at the bound path) and the CSS-safe copies the CW templates use in their page margins. */

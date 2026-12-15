@@ -208,7 +208,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
   const values: { v: string; name: string }[] = field
     ? [
       ...(field.options ?? []).map((o) => ({ v: o.value, name: (lang === 'ar' && o.label_ar) || o.label_en })),
-      ...[...new Set(records.map(raw).filter((v) => v && !(field.options ?? []).some((o) => o.value === v)))].sort().map((v) => ({ v, name: v })),
+      ...[...new Set(records.map(raw).filter((v) => v && !(field.options ?? []).some((o) => o.value === v)))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).map((v) => ({ v, name: v })),
       ...(records.some((r) => !raw(r)) ? [{ v: '', name: t('regviews.not_set') }] : []),
     ]
     : RECORD_STATES.map((s) => ({ v: s, name: t(`regState.${s}`) }));
@@ -295,7 +295,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
  */
 export function RegisterMap({ records, regionId, partial }: { records: RegisterRecord[]; regionId: string; partial: { shown: number; total: number } | null }) {
   const { t } = useTranslation();
-  const codes = [...new Set(records.map((r) => r.site_code).filter((c): c is string => !!c))].sort();
+  const codes = [...new Set(records.map((r) => r.site_code).filter((c): c is string => !!c))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   const noSite = records.filter((r) => !r.site_code).length;
   return (
     <div className="space-y-2" data-testid="register-map-wrap" data-sites={codes.length}>

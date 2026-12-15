@@ -217,10 +217,10 @@ export class RolesService {
     const access = new Map((await this.db.tx.$queryRaw<{ id: string; dashboard_tabs: string[]; hide_messages_inbox: boolean }[]>(Prisma.sql`
       SELECT id::text AS id, dashboard_tabs, hide_messages_inbox FROM roles WHERE id = ANY(${rows.map((r) => r.id)}::uuid[])`)).map((c) => [c.id, c]));
     const caps = new Map((await this.db.tx.$queryRaw<{ id: string; capabilities: string[] }[]>(Prisma.sql`
-      SELECT id::text AS id, capabilities FROM roles WHERE id = ANY(${rows.map((r) => r.id)}::uuid[])`)).map((c) => [c.id, [...c.capabilities].sort()]));
+      SELECT id::text AS id, capabilities FROM roles WHERE id = ANY(${rows.map((r) => r.id)}::uuid[])`)).map((c) => [c.id, [...c.capabilities].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))]));
     return rows.map((r) => {
       const regions = r.default_regions.map((x) => x.region_id).sort((a, b) => a - b);
-      const modules = r.default_modules.map((x) => x.module_key).sort();
+      const modules = r.default_modules.map((x) => x.module_key).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
       return {
         ...ref(r),
         description_en: r.description_en,
@@ -230,7 +230,7 @@ export class RolesService {
         default_module_keys: r.default_all_modules ? 'all' : modules,
         can_hold_matrix_levels: r.can_hold_matrix_levels,
         capabilities: caps.get(r.id) ?? [],
-        dashboard_tabs: [...(access.get(r.id)?.dashboard_tabs ?? ['cw', 'pmo', 'te'])].sort(),
+        dashboard_tabs: [...(access.get(r.id)?.dashboard_tabs ?? ['cw', 'pmo', 'te'])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)),
         hide_messages_inbox: access.get(r.id)?.hide_messages_inbox ?? false,
         is_active: r.is_active,
         active_assignment_count: count.get(r.id) ?? 0,

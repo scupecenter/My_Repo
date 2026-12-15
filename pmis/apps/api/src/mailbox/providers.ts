@@ -14,6 +14,7 @@
  */
 
 import { request as httpsRequest } from 'node:https';
+import { randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
 import { isBlockedAddress } from '../integrations/outbound.service';
 
@@ -422,7 +423,7 @@ class ImapProvider implements MailProvider {
     const pass = this.smtpSecret ?? this.secret;
     const from = this.acc.email_address;
     const esc = (v: string): string => v.replace(/[\r\n]+/g, ' ').trim();
-    const id = `<${Date.now()}.${Math.random().toString(36).slice(2, 10)}@pmis-mailbox>`;
+    const id = `<${Date.now()}.${randomUUID()}@pmis-mailbox>`;
     const data = [
       `From: ${esc(from)}`, `To: ${esc(to)}`, `Subject: ${esc(subject)}`, `Date: ${new Date().toUTCString()}`, `Message-ID: ${id}`,
       'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit', '', bodyText,

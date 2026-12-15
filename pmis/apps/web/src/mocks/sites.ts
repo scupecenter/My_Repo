@@ -108,13 +108,13 @@ function pipelineOf(i: number): PipelineNode[] {
   return STAGE_CODES.map((code, s) => {
     const own = tasks.filter((t) => t.stage_code === code && t.state !== 'na');
     const done = own.filter((t) => t.state === 'approved').length;
-    const planned = own.map((t) => t.planned_date ?? '').sort().pop() || null;
+    const planned = own.map((t) => t.planned_date ?? '').sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).pop() || null;
     const complete = own.length > 0 && done === own.length;
     const late = !complete && own.some((t) => t.sla?.colour === 'red');
     const started = own.some((t) => t.state !== 'locked');
     return {
       code, kind: 'milestone', name_en: STAGE_EN[s], name_ar: STAGE_AR[s], progress: own.length ? done / own.length : 0, planned_date: planned,
-      actual_date: complete ? own.map((t) => t.actual_date ?? '').sort().pop() : null, variance_wd: complete ? (i + s) % 4 : null,
+      actual_date: complete ? own.map((t) => t.actual_date ?? '').sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).pop() : null, variance_wd: complete ? (i + s) % 4 : null,
       state: !own.length ? 'na' : complete ? 'done' : late ? 'late' : started ? 'current' : 'planned',
     } as PipelineNode;
   });
@@ -134,7 +134,7 @@ function streamStatuses(i: number, view?: string): StreamStatus[] {
     return {
       ...s, state, current_stage: state === 'done' || state === 'na' ? null : cur ?? null, done_tasks: done, total_tasks: own.length,
       late_count: own.filter((t) => t.state !== 'approved' && t.sla?.colour === 'red').length,
-      milestone_date: state === 'done' ? own.map((t) => t.actual_date ?? '').sort().pop() || null : null,
+      milestone_date: state === 'done' ? own.map((t) => t.actual_date ?? '').sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).pop() || null : null,
     };
   });
 }

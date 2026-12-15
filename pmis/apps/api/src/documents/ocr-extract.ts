@@ -47,9 +47,10 @@ async function ocrWorkerCreate(): Promise<OcrWorker> {
 }
 
 /** The worker factory, replaceable in tests (a real worker loads the language data and is far too heavy for a suite). */
-export let ocrWorkerFactory: () => Promise<OcrWorker> = ocrWorkerCreate;
-export function ocrWorkerFactorySet(f: () => Promise<OcrWorker>): void { ocrWorkerFactory = f; }
-export function ocrWorkerFactoryReset(): void { ocrWorkerFactory = ocrWorkerCreate; }
+let ocrWorkerFactoryImpl: () => Promise<OcrWorker> = ocrWorkerCreate;
+export const ocrWorkerFactory = (): Promise<OcrWorker> => ocrWorkerFactoryImpl();
+export function ocrWorkerFactorySet(f: () => Promise<OcrWorker>): void { ocrWorkerFactoryImpl = f; }
+export function ocrWorkerFactoryReset(): void { ocrWorkerFactoryImpl = ocrWorkerCreate; }
 
 /**
  * Renders the first pages of a scanned PDF to PNG images for the OCR worker. Uses pdf-parse (already the text reader of

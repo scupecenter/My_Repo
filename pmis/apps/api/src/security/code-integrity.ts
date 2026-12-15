@@ -178,7 +178,7 @@ function isExcluded(path: string, exclusions: string[]): boolean {
 function collectCodeFiles(root: string, exclusions: string[] = []): Record<string, string> {
   const out: Record<string, string> = {};
   const walk = (dir: string): void => {
-    for (const name of readdirSync(dir).sort()) {
+    for (const name of readdirSync(dir).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) {
       if (SKIP_DIRS.has(name)) continue;
       const full = join(dir, name);
       const rel = relative(root, full).split(sep).join('/');
@@ -197,7 +197,7 @@ function collectCodeFiles(root: string, exclusions: string[] = []): Record<strin
 
 function canonical(m: Omit<IntegrityManifest, 'signature'>): string {
   const files: Record<string, string> = {};
-  for (const k of Object.keys(m.files).sort()) files[k] = m.files[k] as string;
+  for (const k of Object.keys(m.files).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) files[k] = m.files[k] as string;
   return JSON.stringify({ format: m.format, generated_at: m.generated_at, algorithm: m.algorithm, files });
 }
 

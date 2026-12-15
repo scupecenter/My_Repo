@@ -128,7 +128,7 @@ export function FormTemplates() {
   const [uploading, setUploading] = useState(false);
   const [previewing, setPreviewing] = useState<LibraryFormTemplate | null>(null);
   const arch = useArchive();
-  const docCodes = [...new Set((arch.data?.groups ?? []).flatMap((g) => g.cards.map((c) => c.doc_code)))].sort();
+  const docCodes = [...new Set((arch.data?.groups ?? []).flatMap((g) => g.cards.map((c) => c.doc_code)))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   const bind = parseBindings(f.bindings);
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const ready = f.code && f.name_en && f.doc_code && f.trigger_task_code && f.numbering_pattern && file && bind;

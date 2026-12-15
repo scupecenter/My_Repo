@@ -10,7 +10,7 @@ const show = (v: unknown): string => {
 
 function walk(a: unknown, b: unknown, path: string, out: DiffLine[]): void {
   if (isObj(a) && isObj(b)) {
-    for (const k of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    for (const k of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) {
       const p = path ? `${path}.${k}` : k;
       if (!(k in a)) walk(undefined, b[k], p, out);
       else if (!(k in b)) walk(a[k], undefined, p, out);
@@ -19,8 +19,8 @@ function walk(a: unknown, b: unknown, path: string, out: DiffLine[]): void {
     return;
   }
   if (a === undefined && b === undefined) return;
-  if (a === undefined) { if (isObj(b)) { for (const k of Object.keys(b).sort()) walk(undefined, b[k], path ? `${path}.${k}` : k, out); if (!Object.keys(b).length) out.push({ path, kind: 'added', from: null, to: '{}' }); } else out.push({ path, kind: 'added', from: null, to: show(b) }); return; }
-  if (b === undefined) { if (isObj(a)) { for (const k of Object.keys(a).sort()) walk(a[k], undefined, path ? `${path}.${k}` : k, out); if (!Object.keys(a).length) out.push({ path, kind: 'removed', from: '{}', to: null }); } else out.push({ path, kind: 'removed', from: show(a), to: null }); return; }
+  if (a === undefined) { if (isObj(b)) { for (const k of Object.keys(b).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) walk(undefined, b[k], path ? `${path}.${k}` : k, out); if (!Object.keys(b).length) out.push({ path, kind: 'added', from: null, to: '{}' }); } else out.push({ path, kind: 'added', from: null, to: show(b) }); return; }
+  if (b === undefined) { if (isObj(a)) { for (const k of Object.keys(a).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) walk(a[k], undefined, path ? `${path}.${k}` : k, out); if (!Object.keys(a).length) out.push({ path, kind: 'removed', from: '{}', to: null }); } else out.push({ path, kind: 'removed', from: show(a), to: null }); return; }
   if (JSON.stringify(a) !== JSON.stringify(b)) out.push({ path, kind: 'changed', from: show(a), to: show(b) });
 }
 

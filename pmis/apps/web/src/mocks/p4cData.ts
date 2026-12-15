@@ -36,7 +36,7 @@ export function hlcPrView(r: MockRecord, all: MockRecord[]): HlcPurchaseRequests
   const complete = items.length > 0 && dated.length === items.length;
   return {
     linked_explicitly: links.length > 0, complete, required: items.length, approved_by_hlc: dated.length,
-    hlc_approval_date: complete ? dated.map((i) => i.hlc_approval_date!).sort().pop()! : null,
+    hlc_approval_date: complete ? dated.map((i) => i.hlc_approval_date!).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).pop()! : null,
     items,
     candidates: ents.map((e) => { const l = latest(e); return { entity_id: e, record_id: l.id, pr_no: l.data.pr_no as string | undefined, pr_date: l.data.pr_date as string | undefined, state: l.state, cancelled: cancelled(currentOf(all, e)), linked: links.includes(e) }; }),
   };

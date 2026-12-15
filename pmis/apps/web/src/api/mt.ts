@@ -65,7 +65,7 @@ export function useLinkDecisionTask() {
 export const useSetMyPresence = () => useMutation<void, ApiError, PresenceInput>({ mutationFn: (body) => api.put<void>('/me/presence', { body }) });
 
 export const usePresenceOf = (ids: string[]) =>
-  useQuery({ queryKey: ['presence', ids.slice().sort().join(',')], enabled: ids.length > 0, staleTime: 30_000, queryFn: () => api.get<Record<string, PresenceEntry>>('/meetings/presence', { query: { users: ids.join(',') } }) });
+  useQuery({ queryKey: ['presence', ids.slice().sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(',')], enabled: ids.length > 0, staleTime: 30_000, queryFn: () => api.get<Record<string, PresenceEntry>>('/meetings/presence', { query: { users: ids.join(',') } }) });
 
 // Settings > Connect > Meetings.
 export const useMeetingsSettings = (enabled = true) => useQuery({ queryKey: ['meetings-settings'], enabled, queryFn: () => api.get<MeetingFeaturesState>('/settings/meetings-features'), staleTime: 30_000 });

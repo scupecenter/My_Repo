@@ -79,7 +79,7 @@ export function effectiveQualificationSettings(
   for (const [code, cert] of Object.entries(cfg.qualification_certificate_codes ?? {})) put({ skill_code: code, certificate_code: cert });
   const requirements = [...reqs.values()].sort((a, b) => a.skill_code.localeCompare(b.skill_code));
   const codes = [...new Set([...(cfg.critical_skill_codes ?? []).map((c) => c.toLowerCase()),
-    ...requirements.map((r) => r.skill_code)])].sort();
+    ...requirements.map((r) => r.skill_code)])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   return { ...cfg, qualification_mode: mode,
     qualification_guard_enabled: mode !== "off", qualification_warn_only: mode === "warn",
     critical_skill_codes: codes, critical_skill_requirements: requirements,
@@ -235,7 +235,7 @@ export function qualificationEligibility(input: {
       return refuse(proofRequired ? "proof_no_expiry" : "expiry_missing",
         `qualification_${proofRequired ? "proof_no_expiry" : "expiry_missing"}:${input.skill_code}`, null);
     }
-    const latest = direct.map((c) => day(c.expiry_date)).filter(Boolean).sort().at(-1) ?? null;
+    const latest = direct.map((c) => day(c.expiry_date)).filter(Boolean).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).at(-1) ?? null;
     return refuse("expired", `qualification_expired:${input.skill_code}`, latest);
   }
   const warnUntil = new Date(Date.parse(`${input.end_date}T00:00:00Z`) + cfg.qualification_warn_days * 86_400_000)

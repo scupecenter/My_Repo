@@ -46,7 +46,7 @@ export function closureOf(chosen: readonly string[], catalogue: readonly Pick<Da
     grew = false;
     for (const p of catalogue) if (!s.has(p.code) && p.depends_on.some((d) => s.has(d))) { s.add(p.code); grew = true; }
   }
-  return [...s].sort();
+  return [...s].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
 }
 
 /** The dry run of a chosen scope (null = everything): counts per part and per table. */

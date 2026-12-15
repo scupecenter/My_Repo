@@ -117,7 +117,7 @@ export function planOfflineConflictRecovery(
   server: FieldValues,
 ): OfflineRecoveryPlan {
   const settings = resolveOfflineConflictRecoverySettings(stored);
-  const fields = [...new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(server)])].sort();
+  const fields = [...new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(server)])].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   const conflicts: ConflictField[] = [];
   const recoveredFields: string[] = [];
   const merged: FieldValues = {};

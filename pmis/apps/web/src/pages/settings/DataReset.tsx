@@ -57,7 +57,7 @@ export function DataReset() {
   const [requireBackup, setRequireBackup] = useState(true);
   const [noBackupTyped, setNoBackupTyped] = useState('');
   const [narrow, setNarrow] = useState<DataResetNarrow>({});
-  const requested = mode === 'custom' ? [...chosen].sort() : null;
+  const requested = mode === 'custom' ? [...chosen].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)) : null;
   const narrowable = new Set((s?.plan.parts ?? []).filter((p) => p.narrowable).map((p) => p.code));
   // a narrowing is offered only when every chosen part can follow one record; it is dropped when the choice changes to something else
   const canNarrow = mode === 'custom' && chosen.length > 0 && chosen.every((c) => narrowable.has(c));

@@ -182,7 +182,7 @@ export async function runPlcExternal9(store: Ai48Store, ctx: Ai48Ctx, op: string
       // PLC-123: cache isolated by tenant/project/permission/source/version,
       // TTL by freshness, invalidated on permission revocation or key rotation.
       const key = plcCacheKey({ tenant_id: ctx.scope.user_id, project_id: str(body, 'project'),
-        permission_fingerprint: ctx.grants.slice().sort().join(','), source: str(body, 'source'), version: str(body, 'version') });
+        permission_fingerprint: ctx.grants.slice().sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).join(','), source: str(body, 'source'), version: str(body, 'version') });
       const ttl = Number(body.ttlHours ?? 24);
       const fresh = plcCacheFresh({ stored_at: new Date().toISOString(), ttl_hours: ttl, revoked: body.revoked === true }, new Date());
       const record = await store.saveRecord({ item: 'PLC-123', kind: 'cache-entry',

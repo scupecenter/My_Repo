@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -124,7 +125,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   async testSend(auth: AuthContext, raw: unknown, onStarted: (go: () => void) => void): Promise<{ job_id: string | null }> {
     const b = parse(itemSchema.omit({ id: true }), raw);
     if (b.recipients?.length) await this.checkRecipients(b.recipients);
-    const r = await this.exports.start(auth, bodyOf(b.spec), `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, onStarted, b.mail ? { name: `Test: ${b.name}` } : undefined);
+    const r = await this.exports.start(auth, bodyOf(b.spec), `test-${Date.now()}-${randomUUID().slice(0, 8)}`, onStarted, b.mail ? { name: `Test: ${b.name}` } : undefined);
     return { job_id: r?.id ? String(r.id) : null };
   }
 

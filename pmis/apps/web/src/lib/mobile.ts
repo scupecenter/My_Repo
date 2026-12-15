@@ -126,7 +126,9 @@ async function deviceIdOnce(): Promise<string> {
   if (existing) return existing;
   const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
-    : `device-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    : typeof crypto !== 'undefined' && 'getRandomValues' in crypto
+      ? `device-${[...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('')}`
+      : `device-${Date.now().toString(36)}`;
   await storeValue(DEVICE_ID_KEY, id);
   return id;
 }

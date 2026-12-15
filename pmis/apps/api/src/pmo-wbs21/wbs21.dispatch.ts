@@ -404,7 +404,7 @@ export function wbs21Decide(kind: string, body: Body, settings: Record<string, u
     case 'launch-waves': {
       const sites = rows(str(body, 'sites')).map((r) => ({ site: r[0]!, wave: r[1]!, readiness: Number(r[2] ?? 0) }));
       const min = Number(cfg.waveGateMinReadiness ?? 90);
-      const waves = [...new Set(sites.map((s) => s.wave))].sort().map((wave) => {
+      const waves = [...new Set(sites.map((s) => s.wave))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)).map((wave) => {
         const inWave = sites.filter((s) => s.wave === wave);
         const ready = inWave.filter((s) => s.readiness >= min).length;
         return { wave, sites: inWave.length, ready, gate: ready === inWave.length ? 'pass' : 'hold',

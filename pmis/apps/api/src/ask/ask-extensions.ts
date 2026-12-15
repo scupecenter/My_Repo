@@ -239,7 +239,7 @@ export function compareItems(items: CompareItem[], deltaThresholdPct = 0): {
   citations: (ChatSource[])[];
   rows: { field: string; values: (string | null)[]; differs: boolean; delta: (number | null)[]; delta_pct: (number | null)[]; significant: boolean; reason: string }[];
 } {
-  const fields = [...new Set(items.flatMap((i) => Object.keys(i.fields)))].sort();
+  const fields = [...new Set(items.flatMap((i) => Object.keys(i.fields)))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   return {
     labels: items.map((i) => i.label),
     citations: items.map((i) => i.sources ?? (i.entity && i.id ? [{ entity: i.entity, id: i.id, display: i.label, href: i.href }] : [])),

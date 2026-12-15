@@ -221,7 +221,7 @@ export class ProfileService {
     if (!user) throw problems.unauthenticated();
     const assignments = (await this.repo.assignmentsOf(auth.user.id)).filter((a) => a.is_active_now);
     const roles = [...new Map(assignments.map((a) => [a.role.id, a.role])).values()].sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
-    const teams = [...new Set(assignments.map((a) => a.team).filter((t) => t !== 'none'))].sort();
+    const teams = [...new Set(assignments.map((a) => a.team).filter((t) => t !== 'none'))].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     let regionIds: 'all' | number[] = [];
     if (assignments.some((a) => a.region_ids === 'all')) regionIds = 'all';
     else regionIds = [...new Set(assignments.flatMap((a) => a.region_ids as number[]))].sort((a, b) => a - b);
@@ -271,7 +271,7 @@ export class ProfileService {
   async patch(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<ProfileDto> {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'type', message: 'Send an object.' }]);
     const keys = Object.keys(raw as Record<string, unknown>);
-    const adminOwned = keys.filter((k) => (ADMIN_OWNED as readonly string[]).includes(k) || k === 'phone').sort();
+    const adminOwned = keys.filter((k) => (ADMIN_OWNED as readonly string[]).includes(k) || k === 'phone').sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     if (adminOwned.length > 0) {
       const errors: FieldError[] = adminOwned.map((k) => ({
         path: `/${k}`, code: 'read_only',

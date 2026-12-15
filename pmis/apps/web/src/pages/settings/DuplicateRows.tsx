@@ -27,7 +27,7 @@ export function DuplicateRowsCard() {
   const cur = q.data;
   const mode = def ?? cur.default;
   const over = regs ?? (cur.registers as Record<string, Mode>);
-  const dirty = mode !== cur.default || JSON.stringify(Object.entries(over).sort()) !== JSON.stringify(Object.entries(cur.registers).sort());
+  const dirty = mode !== cur.default || JSON.stringify(Object.entries(over).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) !== JSON.stringify(Object.entries(cur.registers).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)));
   const ar = i18n.language === 'ar';
   const setReg = (key: string, v: string) => {
     const next = { ...over };

@@ -525,7 +525,16 @@ export async function wipeFieldDatabases(): Promise<void> {
   })));
 }
 
-export const newActionId = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `fa-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+let actionIdCounter = 0;
+export const newActionId = (): string => {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  if (typeof crypto !== 'undefined' && 'getRandomValues' in crypto) {
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    return `fa-${[...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+  }
+  actionIdCounter += 1;
+  return `fa-${Date.now().toString(36)}-${actionIdCounter.toString(36)}`;
+};
 
 export type EnqueueResult = { ok: true; action: FieldAction } | { ok: false; reason: 'queue_full' | 'too_large' };
 

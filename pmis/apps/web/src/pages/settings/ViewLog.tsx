@@ -27,10 +27,10 @@ export function ViewLogSettingsPage() {
   if (!q.data) return <QueryFallback queries={[q]} testid="viewlog-loading" />;
   const cur = q.data;
   const v = draft ?? cur.entity_types;
-  const dirty = JSON.stringify([...v].sort()) !== JSON.stringify([...cur.entity_types].sort());
+  const dirty = JSON.stringify([...v].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))) !== JSON.stringify([...cur.entity_types].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)));
   const toggle = (k: string) => setDraft(v.includes(k) ? v.filter((x) => x !== k) : [...v, k]);
   const save = (reason: string, done?: (ok: boolean) => void) => {
-    set.mutate({ version: cur.version, entity_types: [...v].sort(), reason },
+    set.mutate({ version: cur.version, entity_types: [...v].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0)), reason },
       { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); done?.(true); }, onError: () => done?.(false) });
   };
   const ar = i18n.language === 'ar';

@@ -120,7 +120,7 @@ export function matrixCoverage(
   const requiredSet = new Set(required);
   const executedSet = new Set(executedCaseIds);
   const missing = required.filter((id) => !executedSet.has(id));
-  const unknown = [...executedSet].filter((id) => !requiredSet.has(id)).sort();
+  const unknown = [...executedSet].filter((id) => !requiredSet.has(id)).sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
   const executed = required.length - missing.length;
   const coveragePercent = required.length === 0 ? 100 : Math.round((executed / required.length) * 1000) / 10;
   return {

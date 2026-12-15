@@ -262,7 +262,7 @@ export function buildInitiationQualityAiDraft(input: {
   if (!input.initiation_card_ref?.trim() || !input.project_ref?.trim()) throw new Error('draft_relation_required');
   const diff = Object.keys(input.proposed)
     .filter((f) => JSON.stringify(input.current[f] ?? null) !== JSON.stringify(input.proposed[f] ?? null))
-    .sort()
+    .sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))
     .map((field) => {
       const source = input.sources[field];
       if (!source?.trim()) throw new Error(`draft_source_required:${field}`);

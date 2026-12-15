@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import path from 'node:path';
 import { login } from './helpers';
 
@@ -27,6 +27,7 @@ for (const locale of ['en', 'ar'] as const) {
       await page.evaluate(() => document.documentElement.setAttribute('data-brand', 'primer'));
       await page.waitForTimeout(400);
       await page.screenshot({ path: `${OUT}/primer-pmo-${locale}-${theme}.png` });
+      await expect(page.locator('body')).toBeVisible();
     });
   }
 }
