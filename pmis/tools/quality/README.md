@@ -39,3 +39,16 @@ Structurizr image validates `pmis/docs/architecture/c4/workspace.dsl` and
 exports Mermaid and JSON as an artifact, then `npm run check:c4` fails on
 any drift from `structurizr/inventory.json` or growth of a ratchet count.
 See `pmis/docs/architecture/c4/README.md` for the update rules.
+
+## Medium architecture gate (C4-20261215-10..19)
+
+`check-medium-architecture.mjs` with `medium-architecture-baseline.json`
+declares the one-engine-per-concern folders (AI/Ask interfaces over the AI
+engine, engines-hub over engines/), the Report Center facade and its data
+sources, and the central notification unit with its channel adapters. It
+fails on an undeclared matching folder, a direct `fetch(` in a page beyond
+the declared baseline, growing mocks, an undeclared settings file outside
+`settings/`, a DashboardShare/Dashboard import cycle, a new duplicate
+migration number, a mobile `.js` import without its `.ts` source, and a new
+Prisma table/enum without its SQL `CREATE TABLE`/`CREATE TYPE`. Baselines
+only shrink; declare a new folder in the same pull request that adds it.
