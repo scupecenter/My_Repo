@@ -49,7 +49,6 @@ const AI48_ITEM_MODULE: Record<string, string> = {
   'APPROVED38-32': 'contractors', 'AI-09.02': 'risks', 'AI-09.04': 'risks',
   'AI-13.06': 'templates', 'AI-13.09': 'approvals', 'AI-13.10': 'messages', 'PLATREV-08': 'my_work',
 };
-export const ai48Module = (item: string): string => AI48_ITEM_MODULE[item] ?? 'ai';
 
 /**
  * One persisted-store owner (jscpd wave 2): ai48 and perf57 keep their own
@@ -66,7 +65,7 @@ export interface PersistedStoreConfig {
   jobName: string;
 }
 
-export const AI48_STORE_CONFIG: PersistedStoreConfig = {
+const AI48_STORE_CONFIG: PersistedStoreConfig = {
   prefix: 'ai48',
   itemModule: AI48_ITEM_MODULE,
   defaultModule: 'ai',

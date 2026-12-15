@@ -767,9 +767,6 @@ export const registerConnectMobileDevice = (body: {
   device_id: string; platform: 'ios' | 'android'; push_token: string; app_version?: string; locale?: string;
 }) => api.post<{ id: string; device_id: string; platform: string; count: number }>('/connect-mobile/push/register', { body });
 
-export const unregisterConnectMobileDevice = (device_id: string) =>
-  api.post<{ removed: number; count: number }>('/connect-mobile/push/unregister', { body: { device_id } });
-
 /** A signing keystore file handed to the browser as a download, with its certificate fingerprint. */
 export interface ConnectMobileSigningKey {
   filename: string;

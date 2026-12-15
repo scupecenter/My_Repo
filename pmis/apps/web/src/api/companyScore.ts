@@ -22,8 +22,6 @@ export type ScoreSettingsInput = Omit<ScoreSettings, 'version' | 'can_edit'>;
 
 export const useCompanyScoreRanking = () =>
   useQuery({ queryKey: ['companyScore', 'ranking'], retry: false, queryFn: () => api.get<ScoreRanking>('/reports/company-score') });
-export const useCompanyScore = (id: string | undefined) =>
-  useQuery({ queryKey: ['companyScore', 'one', id], enabled: !!id, retry: false, queryFn: () => api.get<CompanyScore & { adjust_bound: number }>(`/companies/${id}/score`) });
 export const useCompanyScoreSettings = () =>
   useQuery({ queryKey: ['companyScoreSettings'], retry: false, queryFn: () => api.get<ScoreSettings>('/settings/company-score') });
 export const useSetCompanyScoreSettings = () => {

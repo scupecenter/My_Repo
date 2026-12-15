@@ -30,7 +30,7 @@ export const APPEARANCE_PRESETS: Record<'classic' | 'comfortable' | 'night' | 'c
 
 const KEY = 'sham.appearance';
 
-export const isAppearanceValue = (k: AppearanceKey, v: unknown): v is string =>
+const isAppearanceValue = (k: AppearanceKey, v: unknown): v is string =>
   typeof v === 'string' && (APPEARANCE_OPTIONS[k] as readonly string[]).includes(v);
 
 /** Keeps only known keys with allowed values (server data is already sanitized; this guards the cache). */

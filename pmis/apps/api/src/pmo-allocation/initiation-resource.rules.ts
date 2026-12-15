@@ -19,15 +19,7 @@ import {
   type CompetencyRow,
   type QualificationSettings,
 } from './qualification.rules';
-import {
-  assertInitiationDraftApproved, assessInitiationRoleHolders, buildInitiationAiDraft,
-  effectiveInitiationSettings, initiationAuthority, initiationPlanVerdict,
-  transitionInitiationAiDraft, validateInitiationSettings,
-  INITIATION_ROLE_MATRIX,
-  type InitiationAction, type InitiationAiDraft, type InitiationDraftConfig,
-  type InitiationDraftInput, type InitiationDraftStatus, type InitiationRole as InitiationAuthorityRole,
-  type InitiationTrigger as CoreInitiationTrigger,
-} from '../common/initiation';
+import { assertInitiationDraftApproved, assessInitiationRoleHolders, buildInitiationAiDraft, effectiveInitiationSettings, initiationAuthority, initiationPlanVerdict, transitionInitiationAiDraft, validateInitiationSettings, INITIATION_ROLE_MATRIX, type InitiationAiDraft, type InitiationDraftConfig, type InitiationDraftInput, type InitiationTrigger as CoreInitiationTrigger } from '../common/initiation';
 
 export const INITIATION_RESOURCE_PERMISSIONS = {
   view: 'pmo.allocation.initiation.view',
@@ -185,8 +177,6 @@ export function assessInitiationResourcePlan(
   });
 }
 
-/* --- Governed AI draft: plan or team/competence record --------------- */
-type InitiationResourceDraftStatus = InitiationDraftStatus;
 export type InitiationResourceAiDraft = InitiationAiDraft;
 
 const DRAFT_CFG: InitiationDraftConfig = {
@@ -221,10 +211,6 @@ export function assertInitiationResourceDraftApproved(draft: InitiationResourceA
   assertInitiationDraftApproved(DRAFT_CFG, draft);
 }
 
-/* --- Role authority (decisions 318-320): one model, owned in
- * common/initiation; these names keep this slice's public surface. --- */
-export type InitiationResourceRole = InitiationAuthorityRole;
-export type InitiationResourceAction = InitiationAction;
 export const INITIATION_RESOURCE_ROLE_MATRIX = INITIATION_ROLE_MATRIX;
 export const initiationResourceAuthority = initiationAuthority;
 export const assessInitiationResourceRoleHolders = assessInitiationRoleHolders;

@@ -22,15 +22,7 @@ import {
   severityOpensNcr,
   type QualityCapaSettings,
 } from './quality-capa.rules';
-import {
-  assertInitiationDraftApproved, assessInitiationRoleHolders, buildInitiationAiDraft,
-  effectiveInitiationSettings, initiationAuthority, initiationPlanVerdict,
-  transitionInitiationAiDraft, validateInitiationSettings,
-  INITIATION_ROLE_MATRIX,
-  type InitiationAction, type InitiationAiDraft, type InitiationDraftConfig,
-  type InitiationDraftInput, type InitiationDraftStatus, type InitiationRole,
-  type InitiationTrigger as CoreInitiationTrigger,
-} from '../common/initiation';
+import { assertInitiationDraftApproved, assessInitiationRoleHolders, buildInitiationAiDraft, effectiveInitiationSettings, initiationAuthority, initiationPlanVerdict, transitionInitiationAiDraft, validateInitiationSettings, INITIATION_ROLE_MATRIX, type InitiationAiDraft, type InitiationDraftConfig, type InitiationDraftInput, type InitiationTrigger as CoreInitiationTrigger } from '../common/initiation';
 
 export const INITIATION_QUALITY_PERMISSIONS = {
   view: 'quality.initiation.view',
@@ -187,8 +179,6 @@ export function assessInitiationQualityPlan(
   });
 }
 
-/* --- Governed AI draft: plan or quality/acceptance record ------------ */
-type InitiationQualityDraftStatus = InitiationDraftStatus;
 export type InitiationQualityAiDraft = InitiationAiDraft;
 
 const DRAFT_CFG: InitiationDraftConfig = {
@@ -223,10 +213,6 @@ export function assertInitiationQualityDraftApproved(draft: InitiationQualityAiD
   assertInitiationDraftApproved(DRAFT_CFG, draft);
 }
 
-/* --- Role authority (decisions 318-320): one model, owned in
- * common/initiation; these names keep this slice's public surface. --- */
-export type InitiationQualityRole = InitiationRole;
-export type InitiationQualityAction = InitiationAction;
 export const INITIATION_QUALITY_ROLE_MATRIX = INITIATION_ROLE_MATRIX;
 export const initiationQualityAuthority = initiationAuthority;
 export const assessInitiationQualityRoleHolders = assessInitiationRoleHolders;

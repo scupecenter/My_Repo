@@ -63,7 +63,7 @@ interface LoginBgSlot { slot: number; version: number; mime: string; enabled: bo
 const BG_MAX_BYTES = 262144;
 
 /** Fields both the signed-in state and the public door render; one owner (jscpd TOOLS4-FIND-20261215-02). */
-export interface LoginPageRenderFields {
+interface LoginPageRenderFields {
   animation: boolean;
   default_locale: 'en' | 'ar' | null;
   support_links: SupportLink[];
