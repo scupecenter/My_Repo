@@ -1,5 +1,7 @@
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import type { DbService } from '../db/db.service';
+import { DbService } from '../db/db.service';
+import type { Tx } from '../db/tx';
 import { mapDbError } from '../common/db-errors';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { oneParam, type Query } from '../common/query';
@@ -154,5 +156,57 @@ export abstract class DoorService {
       if (p) throw p;
       throw e;
     }
+  }
+}
+
+/**
+ * The injectable database door: the one provider through which a service or
+ * guard that only runs door statements reaches the database, instead of
+ * injecting DbService itself (the C4 dbServiceFiles ratchet only shrinks;
+ * sales-readiness is the first consumer). It owns no behaviour of its own:
+ * every method is the shared door shape above, with the caller's SQL.
+ */
+@Injectable()
+export class DbDoorService extends DoorService {
+  constructor(db: DbService) {
+    super(db);
+  }
+
+  /** The savepoint `AS j` door shape with the caller's savepoint name, answering null when no row answers. */
+  callJSavepoint(savepoint: string, sql: Prisma.Sql): Promise<unknown> {
+    return runDbDoor(this.db, savepoint, sql, null);
+  }
+
+  /** The raw `AS j` shape in the request transaction, no error mapping, null when no row answers. */
+  async rawDoorJ(sql: Prisma.Sql): Promise<unknown> {
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
+    return rows[0]?.j ?? null;
+  }
+
+  /**
+   * A gate check that must commit its refusal record even though the caller
+   * then refuses: prepare (the verified context) and the `AS j` check run in
+   * their own short transaction, and when the check answers allowed=false the
+   * record statement the caller builds from that answer runs best-effort in
+   * the same transaction before it commits.
+   */
+  async gateJInOwnTransaction(
+    prepare: (tx: Tx) => Promise<void>,
+    checkSql: Prisma.Sql,
+    recordSql: (gate: { allowed?: boolean; reason?: string | null }) => Prisma.Sql,
+  ): Promise<{ allowed?: boolean; reason?: string | null } | undefined> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx);
+      const rows = await tx.$queryRaw<{ j: { allowed?: boolean; reason?: string | null } }[]>(checkSql);
+      const gate = rows[0]?.j;
+      if (gate?.allowed === false) {
+        try {
+          await tx.$queryRaw(recordSql(gate));
+        } catch {
+          /* the refusal stands even if recording fails */
+        }
+      }
+      return gate;
+    });
   }
 }

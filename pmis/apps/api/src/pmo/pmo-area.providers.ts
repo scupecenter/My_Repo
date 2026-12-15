@@ -27,6 +27,7 @@ import { Pmo14Controller as Pmo14FeaturesController } from '../pmo-features/pmo1
 import { Pmo14Service as Pmo14FeaturesService } from '../pmo-features/pmo14.service';
 import { SalesReadinessController } from '../sales-readiness/sales-readiness.controller';
 import { SalesReadinessService } from '../sales-readiness/sales-readiness.service';
+import { DbDoorService } from '../platform/db-door';
 import { PmoExportsController } from '../pmo-exports/pmo-exports.controller';
 import { PmoExportsService } from '../pmo-exports/pmo-exports.service';
 import { PmoExportKinds } from '../pmo-exports/pmo-export.kind'; // 0.15.10900
@@ -45,7 +46,7 @@ export const PMO_BUNDLE_CONTROLLERS = [
 ];
 export const PMO_BUNDLE_PROVIDERS = [
   PmoPathService, PlcSurfaces15Service, PlcCreation22Service, PlcFoundation28Service, Plc32Service,
-  PmoGovernanceService, RolloutPlanService, PmoBaselineService, SalesReadinessService,
+  PmoGovernanceService, RolloutPlanService, PmoBaselineService, DbDoorService, SalesReadinessService,
   PmoFeaturesService, Pmo14FeaturesService,
 ];
 export const PMO_EXPORTS_CONTROLLERS = [PmoExportsController];

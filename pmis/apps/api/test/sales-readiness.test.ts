@@ -297,8 +297,12 @@ describe("sales readiness (PMO bundle J-5)", () => {
   });
 
   it("the wiring is complete: module, contract, schema, settings page, handover, data reset", () => {
+    // Wired through the PMO area provider list (app.module import ceiling),
+    // spread into app.module at the bundle position.
     expect(pmoArea).toContain("SalesReadinessController");
     expect(pmoArea).toContain("SalesReadinessService");
+    expect(appModule).toContain("...PMO_BUNDLE_CONTROLLERS");
+    expect(appModule).toContain("...PMO_BUNDLE_PROVIDERS");
     for (const n of ["9960", "9961", "9962", "9963", "9964", "9965"]) {
       expect(openapi).toContain(`0.15.${n}`);
     }

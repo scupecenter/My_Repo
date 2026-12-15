@@ -18,6 +18,7 @@ import {
   useSalesBackups,
   useSalesCases,
   useSalesInstallerRuns,
+  useSalesReadinessReload,
   useSalesReadinessStatus,
   useSalesSla,
   useSaveSalesSla,
@@ -117,19 +118,19 @@ interface QueryLike {
   isError: boolean;
   error: unknown;
   isFetching: boolean;
-  refetch: () => unknown;
 }
 
 /** A section query failure is shown in its section with a retry, never silent. */
 function QueryError({ query, testid }: { query: QueryLike; testid: string }) {
   const { t } = useTranslation();
+  const reload = useSalesReadinessReload();
   if (!query.isError) return null;
   const detail = errorDetail(query.error);
   return (
     <div role="alert" className="space-y-1 rounded-md bg-dangerSoft p-2 text-sm text-dangerText" data-testid={testid}>
       <p>{t("common.error")}{detail ? ` ${detail}` : ""}</p>
       <button type="button" className="btn px-2 py-1 text-xs" disabled={query.isFetching} aria-busy={query.isFetching}
-        onClick={() => void query.refetch()}>
+        onClick={() => void reload()}>
         {t("states.retry")}
       </button>
     </div>
@@ -600,6 +601,7 @@ export function SalesReadinessSettings() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "ar" ? "ar" : "en";
   const q = useSalesReadinessStatus();
+  const reload = useSalesReadinessReload();
   const runsQ = useSalesInstallerRuns();
   const backupsQ = useSalesBackups();
   const auditQ = useSalesAuditExports();
@@ -629,12 +631,7 @@ export function SalesReadinessSettings() {
   if (!q.data) return <QueryFallback queries={[q]} testid="sales-readiness-loading" />;
   const s = q.data;
   const refresh = () => {
-    void q.refetch();
-    void runsQ.refetch();
-    void backupsQ.refetch();
-    void auditQ.refetch();
-    void slaQ.refetch();
-    void casesQ.refetch();
+    void reload();
   };
   const anyFetching = [q, runsQ, backupsQ, auditQ, slaQ, casesQ].some((x) => x.isFetching);
   const chip = (value: string) => (

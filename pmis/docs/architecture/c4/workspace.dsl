@@ -1,4 +1,4 @@
-workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 53d7c3e4a72bcddac8527d06bc419a7547f5b877 merged into the quality-tools carrier (2026-12-15); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target." {
+workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 8319e15cce27faca485573a34f9cccd7dc1f8c24 merged into the quality-tools carrier (2026-12-16); approved for continuous checking. Known problems C4-20261215-01..22 are tracked in the Master; this model describes the actual structure, not the target." {
 
     model {
         admin = person "System Administrator" "Configures settings, permissions, PMO type; activates features"
@@ -38,13 +38,13 @@ workspace "Telecom PMO over PMIS" "C4 model extracted statically from main 53d7c
                 documents = component "Documents & Media" "documents (27), library, media, file-limits" "NestJS"
                 integrations = component "Integrations" "integrations (15): ERP, GitHub, inbound/outbound, channels" "NestJS"
                 jobs = component "Jobs & Automation" "jobs (10): in-process timers, hourly policy tick; no Redis/BullMQ on main" "NestJS"
-                dbAccess = component "DB Access" "db (9): DbService used in 336 files, $queryRaw in 318 files, DbCallService gateway in 4 files" "Prisma, pg"
+                dbAccess = component "DB Access" "db (9): DbService ratchet baseline 334 files (sales-readiness goes through the platform DbDoorService), $queryRaw ratchet baseline 318 files, DbCallService gateway in 4 files" "Prisma, pg"
                 connectApi = component "Connect Mobile API" "connect-mobile (6), push, connect-advanced, connect-ask" "NestJS"
             }
             worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
-            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 168 Prisma models, 34 enums; 863 migrations + 863 db/sql mirrors (862 identical)" "PostgreSQL 16" "Database"
+            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 231 Prisma models, 35 enums; 909 migrations + 908 numbered db/sql mirrors" "PostgreSQL 16" "Database"
             objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
-            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1541 paths, 1953 operations, 4.24 MB" "OpenAPI 3.1"
+            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 1773 paths, 2234 operations, 4.72 MB" "OpenAPI 3.1"
             contractsPkg = container "Shared Contracts Package" "pmis/packages/contracts: 3 files, src/index.ts 11 KB" "TypeScript"
         }
 

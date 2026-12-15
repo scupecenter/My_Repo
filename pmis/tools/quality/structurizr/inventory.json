@@ -1,6 +1,6 @@
 {
-  "baselineNote": "Structural counts and ratchet baselines re-measured 2026-12-15 on this carrier merged with main 53d7c3e4a72b (the merge brought the sales-readiness module from main, PMO bundle J-5); ratchets only shrink after this recording, never raise.",
-  "totalFiles": 7882,
+  "baselineNote": "Structural counts and ratchet baselines re-measured 2026-12-16 on this carrier merged with main 8319e15cce27 (#3386 corrective work orders, migration 8102; the sales-readiness module that arrived with main 53d7c3e4a72b is declared in apiModules, api-folders.json and workspace.dsl); ratchets only shrink after this recording, never raise.",
+  "totalFiles": 7888,
   "apiModules": [
     "acceptance",
     "access",
@@ -130,12 +130,12 @@
   "webPageFiles": 844,
   "webApiClientFiles": 186,
   "connectMobileFiles": 25,
-  "docsFiles": 1785,
-  "prismaMigrations": 908,
-  "dbSqlFiles": 908,
+  "docsFiles": 1787,
+  "prismaMigrations": 909,
+  "dbSqlFiles": 909,
   "duplicateMigrationNumberGroups": 3,
-  "openapiPaths": 1771,
-  "openapiOperations": 2232,
+  "openapiPaths": 1773,
+  "openapiOperations": 2234,
   "settingsControllersOutsideSettings": [
     "pmis/apps/api/src/bi/bi-settings.controller.ts",
     "pmis/apps/api/src/connect-mobile/connect-mobile-settings.controller.ts",
@@ -150,7 +150,7 @@
   "ratchet": {
     "rawQueryFiles": 318,
     "rawExecuteFiles": 98,
-    "dbServiceFiles": 336,
-    "fetchInPageFiles": 58
+    "dbServiceFiles": 334,
+    "fetchInPageFiles": 57
   }
 }
