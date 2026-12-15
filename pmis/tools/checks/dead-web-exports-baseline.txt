@@ -5,6 +5,14 @@ apps/web/src/api/ai.ts:AiTestResult
 apps/web/src/api/auth.ts:LoginResult
 apps/web/src/api/calendarFeed.ts:CalendarFeedLink
 apps/web/src/api/calendarFeed.ts:MyCalendarFeed
+apps/web/src/api/channels.ts:ChannelKey
+apps/web/src/api/channels.ts:CustomChannelDefinition
+apps/web/src/api/channels.ts:OutboundChannel
+apps/web/src/api/channels.ts:OutboundChannelInput
+apps/web/src/api/channels.ts:useAddCustomChannel
+apps/web/src/api/channels.ts:useRequeueOutboundDelivery
+apps/web/src/api/channels.ts:useSaveOutboundChannel
+apps/web/src/api/channels.ts:useTestOutboundDestination
 apps/web/src/api/client.ts:ChangePreviewHandler
 apps/web/src/api/client.ts:StepUpHandler
 apps/web/src/api/companyScore.ts:CustomFactors
@@ -68,6 +76,7 @@ apps/web/src/api/qc.ts:SnagOp
 apps/web/src/api/registers.ts:BatchFilters
 apps/web/src/api/registers.ts:ContractorCompany
 apps/web/src/api/registers.ts:TemplateDownload
+apps/web/src/api/reports.ts:AskPresence
 apps/web/src/api/schema.d.ts:$defs
 apps/web/src/api/search.ts:SiteIdLookup
 apps/web/src/api/settings.ts:ApprovalLimitsDoc
@@ -109,6 +118,7 @@ apps/web/src/api/x.ts:InboxPage
 apps/web/src/api/x.ts:InsightFilter
 apps/web/src/api/x.ts:TeamCalendarItem
 apps/web/src/components/AssignTemplates.tsx:AssignBundle
+apps/web/src/components/Avatar.tsx:AvatarSize
 apps/web/src/components/Board.tsx:BoardCell
 apps/web/src/components/Board.tsx:BoardLane
 apps/web/src/components/CalendarGrid.tsx:CalView
@@ -117,6 +127,7 @@ apps/web/src/components/DocSlots.tsx:GenerateContext
 apps/web/src/components/DocumentReview.tsx:ReviewableFile
 apps/web/src/components/EntityPicker.tsx:EntityHit
 apps/web/src/components/HubWidget.tsx:HubIds
+apps/web/src/components/InfoBanner.tsx:BannerTone
 apps/web/src/components/InlineCell.tsx:InlineCellProps
 apps/web/src/components/PageHeader.tsx:MoreItem
 apps/web/src/components/RecordTools.tsx:DocumentsTarget
@@ -130,8 +141,10 @@ apps/web/src/components/SitesWideBatch.tsx:SiteCellSave
 apps/web/src/components/States.tsx:QueryLike
 apps/web/src/components/TableStandard.tsx:HeaderRun
 apps/web/src/components/fieldTypeLibrary.tsx:InputProps
+apps/web/src/components/logs/LogFilters.tsx:ENTITY_TYPES
 apps/web/src/content/whatsNew.ts:WhatsNewEntry
 apps/web/src/i18n/arOrphans.test.ts:arOrphans
+apps/web/src/i18n/index.ts:Locale
 apps/web/src/i18n/noDupKeys.test.ts:dupKeys
 apps/web/src/lib/accessExplain.ts:ExplainAssignment
 apps/web/src/lib/accessExplain.ts:ExplainProfile
@@ -154,8 +167,10 @@ apps/web/src/lib/columnFormula.ts:ExprNode
 apps/web/src/lib/columnFormula.ts:ParseResult
 apps/web/src/lib/commentRich.ts:LinkPart
 apps/web/src/lib/commentRich.ts:SlashCommand
+apps/web/src/lib/companyScoreGroups.ts:Scored
 apps/web/src/lib/condFormat.ts:RagResolver
 apps/web/src/lib/configDiff.ts:DiffLine
+apps/web/src/lib/confirmPrefs.ts:COUNTDOWN_MAX
 apps/web/src/lib/contractorWatch.ts:WatchRow
 apps/web/src/lib/contractorWatch.ts:WatchSettings
 apps/web/src/lib/cpm.ts:CpmCycle
@@ -176,6 +191,7 @@ apps/web/src/lib/findReplace.ts:FrRow
 apps/web/src/lib/gantt.ts:GanttRow
 apps/web/src/lib/gantt.ts:StageFloat
 apps/web/src/lib/gantt.ts:WhatIf
+apps/web/src/lib/gantt.ts:criticalPath
 apps/web/src/lib/geoDistance.ts:DistanceUnit
 apps/web/src/lib/inboxTriage.ts:TriageGroup
 apps/web/src/lib/matrixLevels.ts:CellLevel
@@ -187,6 +203,7 @@ apps/web/src/lib/mobile.ts:LocationResult
 apps/web/src/lib/mobile.ts:MobilePlatform
 apps/web/src/lib/mobile.ts:PhotoResult
 apps/web/src/lib/mobile.ts:PushResult
+apps/web/src/lib/mobile.ts:deviceId
 apps/web/src/lib/monthGrid.ts:MonthCell
 apps/web/src/lib/notifyBundle.ts:BundleSettings
 apps/web/src/lib/openRecordPref.ts:OpenRecordMode
@@ -223,6 +240,7 @@ apps/web/src/mocks/db.ts:FieldFormRow
 apps/web/src/mocks/p4cData.ts:GecolOrderCfg
 apps/web/src/mocks/waiverData.ts:WaiverState
 apps/web/src/pages/Absence.tsx:CoverTarget
+apps/web/src/pages/AiPlcExternal.tsx:AiPlcExternal
 apps/web/src/pages/Companies.tsx:CompanyTab
 apps/web/src/pages/Field.tsx:MyTasks
 apps/web/src/pages/dashboardDefaultFilter.tsx:DefaultFilter

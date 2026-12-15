@@ -205,11 +205,13 @@ import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
 import { ReportLibrarySettings } from './ReportLibrarySettings';
+import { ReportCatalogueSettings } from './ReportCatalogueSettings';
 import { SystemFooter } from '@/components/SystemFooter';
 import { PmoBenefitsSettings } from './PmoBenefitsSettings';
 import { PmoWbsSettings } from './PmoWbsSettings';
 import { PmoAllocationSettings } from './PmoAllocationSettings';
 import { PmoMetricsSettings } from './PmoMetricsSettings';
+import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
 
 /**
  * Old tab routes (before F19) and the new tab and section each one now opens. Old keys that are also new tab keys
@@ -624,6 +626,8 @@ export function SettingsRoutes() {
                   <Route path="external-services" element={<ExternalServicesSettings />} />
                   <Route path="settings-health" element={<SettingsHealth />} />
                   <Route path="report-library" element={<ReportLibrarySettings />} />
+                  <Route path="report-catalogue" element={<ReportCatalogueSettings />} />
+          <Route path="engines" element={<EnginesSettings />} />
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>
           <Route index element={<Navigate to="staff" replace />} />

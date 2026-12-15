@@ -470,6 +470,13 @@ import { MasterImportService } from './master-import/master-import.service';
 import { ContractorsController } from './contractors/contractors.controller';
 import { CompanyScoreController } from './contractors/company-score.controller';
 import { CompanyScoreService } from './contractors/company-score.service';
+import { ReportAdvancedService } from './reports/report-advanced.service';
+import { ReportDesignsService } from './reports/report-designs.service';
+import { ReportsController } from './reports/reports.controller';
+import { Design48Report22Controller } from './ai-design48/report22.controller';
+import { Design48Report22Service } from './ai-design48/report22.service';
+import { ReportsService } from './reports/reports.service';
+import { ReportCustomService } from './reports/report-custom.service';
 import { AdvancedOpsController } from './advanced-ops/advanced-ops.controller';
 import { AdvancedOpsService } from './advanced-ops/advanced-ops.service';
 import { PmoStageGatesController } from './pmo/pmo-stage-gates.controller';
@@ -624,6 +631,7 @@ GuestAccessController,
       MasterImportController, TemplateMappingController,
       ContractorsController,
       CompanyScoreController,
+      ReportsController, Design48Report22Controller, // 0.15.10810 (own line)
       AdvancedOpsController, // 9120 GAP2-06..09
       PmoStageGatesController, // 0.15.9795 (PMO-03 stage gates)
       CompanyRecordsController, CompanyOnboardingController,
@@ -746,6 +754,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       CompanyRecordsService, CompanyOnboardingService,
       ContractorPerformanceService,
       CompanyScoreService,
+      ReportsService, ReportDesignsService, ReportAdvancedService, ReportCustomService, Design48Report22Service, // 0.15.10810, 0.15.11710 (own line)
       AdvancedOpsService, // 9120 GAP2-06..09
       PmoStageGatesService, // 0.15.9795 (PMO-03 stage gates)
       SavedViewsService, FilterCatalogService, AskService,

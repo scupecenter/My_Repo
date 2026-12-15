@@ -35,6 +35,13 @@ const AI48_ITEM_MODULE: Record<string, string> = {
   'AI-07.01': 'meetings', 'AI-07.04': 'mail.self', 'AI-07.05': 'mail.self',
   'MOB-13': 'messages', 'MOB-11': 'messages',
   'SEC-06': 'admin.settings', 'MOB-16': 'admin.settings', 'SURF-09': 'admin.settings',
+  'AI-13.06': 'templates', 'AI-13.09': 'approvals', 'AI-13.10': 'messages', 'PLATREV-08': 'my_work',
+  'AI-03.01': 'reports', 'AI-03.02': 'reports', 'AI-03.03': 'reports', 'AI-03.04': 'reports',
+  'AI-03.05': 'reports', 'AI-03.06': 'reports', 'AI-03.07': 'reports', 'AI-03.08': 'reports',
+  'AI-03.09': 'reports', 'AI-03.10': 'reports', 'AI-03.11': 'reports', 'AI-03.12': 'reports',
+  'AI-03.13': 'reports', 'AI-03.14': 'reports', 'AI-03.15': 'reports', 'AI-03.16': 'reports',
+  'PLATREV-20': 'reports', 'PLATREV-21': 'reports', 'PLATREV-23': 'reports', 'PLATREV-24': 'reports',
+  'PLATREV-25': 'reports', 'PLATREV-30': 'reports',
   'APPROVED-04': 'risks', 'APPROVED-08': 'audit', 'APPROVED-16': 'risks', 'APPROVED-18': 'sites',
   'APPROVED-25': 'audit', 'APPROVED-33': 'rf_design', 'APPROVED-34': 'sites', 'APPROVED-35': 'sites',
   'AI-06.01': 'library', 'AI-06.04': 'library', 'AI-06.05': 'library', 'AI-08.01': 'quality',
@@ -80,7 +87,7 @@ const AI48_STORE_CONFIG: PersistedStoreConfig = {
   jobName: 'ai48_triggers',
 };
 
-const ACTIONS: DbAction[] = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer'];
+const ACTIONS: DbAction[] = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'view_audit', 'administer', 'draft', 'edit_definition', 'publish', 'propose_data', 'approve_data'];
 
 export class Ai48Store {
   constructor(
