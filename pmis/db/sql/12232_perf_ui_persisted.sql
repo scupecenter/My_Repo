@@ -78,6 +78,7 @@ BEGIN
     'public.perf_settings_save(text,text,jsonb,text)',
     'public.perf_settings_rollback(text,text,int,text)']
   LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
