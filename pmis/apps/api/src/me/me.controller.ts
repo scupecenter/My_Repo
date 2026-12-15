@@ -188,9 +188,9 @@ export class MeController {
   }
 }
 
-/** The one change-requests controller shape: list, then decide one by id. */
-abstract class ChangeRequestsController<S extends { list(query: Record<string, unknown>): unknown; decide(auth: AuthContext, id: string, body: unknown): unknown }> {
-  protected constructor(private readonly changes: S) {}
+@Controller('email-change-requests')
+export class EmailChangeRequestsController {
+  constructor(private readonly changes: EmailChangesService) {}
 
   @Get()
   list(@Query() query: Record<string, unknown>) {
@@ -204,16 +204,18 @@ abstract class ChangeRequestsController<S extends { list(query: Record<string, u
   }
 }
 
-@Controller('email-change-requests')
-export class EmailChangeRequestsController extends ChangeRequestsController<EmailChangesService> {
-  constructor(changes: EmailChangesService) {
-    super(changes);
-  }
-}
-
 @Controller('phone-change-requests')
-export class PhoneChangeRequestsController extends ChangeRequestsController<PhoneChangesService> {
-  constructor(changes: PhoneChangesService) {
-    super(changes);
+export class PhoneChangeRequestsController {
+  constructor(private readonly changes: PhoneChangesService) {}
+
+  @Get()
+  list(@Query() query: Record<string, unknown>) {
+    return this.changes.list(query);
+  }
+
+  @Post(':id/decide')
+  @HttpCode(200)
+  decide(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.changes.decide(auth, id, body);
   }
 }

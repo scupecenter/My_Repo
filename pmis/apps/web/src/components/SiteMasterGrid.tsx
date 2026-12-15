@@ -825,7 +825,7 @@ export function SiteMasterGrid({
                       {isEditing && target ? (
                         (() => {
                           const editProps = {
-                            ref: (el: HTMLInputElement | null) => { el?.focus(); },
+                            ref: (el: HTMLInputElement | null) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } },
                             "aria-label": col.header,
                             "data-testid": `${testid}-input-${row.site_code}-${ord}`,
                             className: "h-6 w-full bg-transparent text-xs outline-none",

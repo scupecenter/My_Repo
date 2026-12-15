@@ -33,25 +33,25 @@ Every Settings page that registers the unsaved-changes guard. Enforced by
 `pages/settings/settingsGuardInventory.test.ts`: the test fails if a page registers or
 unregisters without updating this table.
 
-### Registered with onSave (108)
+### Registered with onSave (102)
 
 AlertSettings.tsx, ApiTokens.tsx, ArchiveSettings.tsx, BiFeed.tsx, Calendar.tsx,
-CapacitySettings.tsx, CommentThreadsSettings.tsx, CompanyDocumentTypes.tsx,
-CompanyOnboardingItems.tsx, ContractorPerfThresholds.tsx, ContractorRules.tsx,
-CurveSource.tsx, DailyPlanSettings.tsx, DashboardSettings.tsx, DataQuality.tsx,
+CapacitySettings.tsx, CommentThreadsSettings.tsx, ContractorPerfThresholds.tsx, ContractorRules.tsx,
+DailyPlanSettings.tsx, DashboardSettings.tsx, DataQuality.tsx,
 DeriveRules.tsx, DisplaySettings.tsx, DocumentMarksSettings.tsx, EmailIn.tsx, EnginesSettings.tsx,
-FieldFormsSettings.tsx, FileLimitsSettings.tsx, FlowSettings.tsx, ForecastMethod.tsx,
-ForecastWindow.tsx, GecolOrderWarnings.tsx, GoalsSettings.tsx, GuestAccess.tsx,
+FieldFormsSettings.tsx, FileLimitsSettings.tsx, FlowSettings.tsx, GecolOrderWarnings.tsx, GoalsSettings.tsx, GuestAccess.tsx,
 HealthBands.tsx, Identity.tsx, Imports.tsx, InterfaceSettings.tsx, KanbanWip.tsx, KnowledgeBaseSettings.tsx,
 LinkFills.tsx, LoginPage.tsx, MailKinds.tsx, MailPolicy.tsx, MediaGeoSettings.tsx,
 MediaSettings.tsx, MeetingCarrySettings.tsx, NewDeviceCode.tsx, Notifications.tsx,
 OpsLimits.tsx, PartyTypeMap.tsx, Passkeys.tsx, PmSchedulesSettings.tsx,
-ProgressRag.tsx, ReadyNotifyRules.tsx, SchedulesSettings.tsx, ScopeFlags.tsx,
+ReadyNotifyRules.tsx, SchedulesSettings.tsx, ScopeFlags.tsx,
 SecurityLocks.tsx, SecurityPages.tsx, SigninBlock.tsx, SlaE2eBounds.tsx,
-SlaRules.tsx, SnapshotSchedule.tsx, StaffVisibility.tsx, SupportAccess.tsx,
+SlaRules.tsx, StaffVisibility.tsx, SupportAccess.tsx,
 SystemValues.tsx, TaskSourceRules.tsx, TeamScopeMatch.tsx, TrainingMode.tsx,
 ViewLog.tsx, WarrantyDefaultMonths.tsx, WeatherSettings.tsx, WikiPagesSettings.tsx,
-AiSettings.tsx, ApprovalLimits.tsx, CompanyScoreSettings.tsx, ConnectMobileSettings.tsx, DashDefaultFilterSettings.tsx, DashEmptyStateSettings.tsx, DashNumberFormatSettings.tsx, DataHubSettings.tsx, DuplicateRows.tsx, FieldPwaSettings.tsx, FinanceHubSettings.tsx, MapSettings.tsx, MaskedFields.tsx, MultiProjectSettings.tsx, PmoAdvancedSettings.tsx, PmoAllocationSettings.tsx, PmoExportSettings.tsx, PmoMetricsSettings.tsx, PmoReportsSettings.tsx, PmoType.tsx, PortfolioSettings.tsx, RagThresholds.tsx, RegistryKeyCards.tsx, Retention.tsx, StructurePolicyCard.tsx, ChannelsSettings.tsx, ConnectAdvancedSettings.tsx, ConnectAskSettings.tsx, ConnectChannelThreadsSettings.tsx, ConnectDraftsSettings.tsx, ConnectExternalSettings.tsx, ConnectLinkPreviewsSettings.tsx, ConnectPinsSettings.tsx, ConnectPresenceSettings.tsx, ConnectSearchSettings.tsx, MeetingsSettings.tsx, MessagingSettings.tsx, ReactionsSettings.tsx, StageGatesSettings.tsx, AskSettings.tsx, ReportCalendarPanel.tsx, PmoBenefitsSettings.tsx.
+AiSettings.tsx, ApprovalLimits.tsx, CompanyScoreSettings.tsx, ConnectMobileSettings.tsx, DataHubSettings.tsx, DuplicateRows.tsx, FieldPwaSettings.tsx, FinanceHubSettings.tsx, MapSettings.tsx, MaskedFields.tsx, MultiProjectSettings.tsx, PmoAdvancedSettings.tsx, PmoAllocationSettings.tsx, PmoExportSettings.tsx, PmoMetricsSettings.tsx, PmoReportsSettings.tsx, PmoType.tsx, PortfolioSettings.tsx, RegistryKeyCards.tsx, Retention.tsx, StructurePolicyCard.tsx, ChannelsSettings.tsx, ConnectAdvancedSettings.tsx, ConnectAskSettings.tsx, ConnectChannelThreadsSettings.tsx, ConnectDraftsSettings.tsx, ConnectExternalSettings.tsx, ConnectLinkPreviewsSettings.tsx, ConnectPinsSettings.tsx, ConnectPresenceSettings.tsx, ConnectSearchSettings.tsx, MeetingsSettings.tsx, MessagingSettings.tsx, ReactionsSettings.tsx, StageGatesSettings.tsx, AskSettings.tsx, ReportCalendarPanel.tsx, PmoBenefitsSettings.tsx, CompanyCodeList.tsx, DashSwitchSettings.tsx,
+RagSettingsShell.tsx, VersionedSelectSetting.tsx (shared shells registering the guard
+for the pages that use them).
 
 ### Registered without onSave — dirty-only (7)
 

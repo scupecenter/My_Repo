@@ -302,7 +302,7 @@ export class TemplatesService {
 
   /** The download_documents grant every template download needs, after its own gate. */
   private async requireDownloadGrant(auth: AuthContext): Promise<void> {
-    await this.requireDownloadGrant(auth);
+    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
   }
 
   /** Build, audit and name one template download; the audit payload and file name stay the caller's. */

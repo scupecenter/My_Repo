@@ -29,7 +29,7 @@ export function CodeField({ id, value, onChange, label, hint, error, autoFocus }
   return (
     <div>
       <label className="block text-sm font-semibold" htmlFor={id}>{label ?? t('twoFactor.code_label')}</label>
-      <input id={id} data-testid={id} className="input mono mt-1 tracking-widest" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={7} ref={(el) => { if (autoFocus) el?.focus(); }}
+      <input id={id} data-testid={id} className="input mono mt-1 tracking-widest" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={7} ref={(el) => { if (autoFocus && el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }}
         placeholder="123 456" value={value} onChange={(e) => onChange(e.target.value.replace(/[^0-9 ]/g, ''))} aria-invalid={!!error} />
       <p className="mt-1 text-xs text-mute">{hint ?? t('twoFactor.code_hint')}</p>
       {error && <p role="alert" data-testid={`${id}-error`} className="mt-1 text-sm text-lateInk">{error}</p>}
@@ -69,7 +69,7 @@ export function CodeStep({ onDone, onBack, onExpired }: { onDone: () => void; on
       {recovery
         ? <div>
             <label className="block text-sm font-semibold" htmlFor="two-factor-recovery">{t('twoFactor.recovery_label')}</label>
-            <input id="two-factor-recovery" data-testid="two-factor-recovery" className="input mono mt-1" dir="ltr" autoComplete="off" spellCheck={false} ref={(el) => { el?.focus(); }} placeholder="XXXXX-XXXXX" value={rc} onChange={(e) => setRc(e.target.value)} />
+            <input id="two-factor-recovery" data-testid="two-factor-recovery" className="input mono mt-1" dir="ltr" autoComplete="off" spellCheck={false} ref={(el) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }} placeholder="XXXXX-XXXXX" value={rc} onChange={(e) => setRc(e.target.value)} />
             <p className="mt-1 text-xs text-mute">{t('twoFactor.recovery_hint')}</p>
           </div>
         : <CodeField id="two-factor-code" value={code} onChange={setCode} autoFocus />}
@@ -234,7 +234,7 @@ export function EnrolFlow({ onDone, onExpired }: { onDone: () => void; onExpired
         <p className="text-sm">{t('twoFactor.enrol_code_body')}</p>
         <div>
           <label className="block text-sm font-semibold" htmlFor="enrol-admin-code">{t('twoFactor.enrol_code_label')}</label>
-          <input id="enrol-admin-code" data-testid="enrol-admin-code" className="input mono mt-1 text-center text-xl tracking-widest" dir="ltr" autoComplete="off" spellCheck={false} autoCapitalize="characters" ref={(el) => { el?.focus(); }}
+          <input id="enrol-admin-code" data-testid="enrol-admin-code" className="input mono mt-1 text-center text-xl tracking-widest" dir="ltr" autoComplete="off" spellCheck={false} autoCapitalize="characters" ref={(el) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }}
             placeholder="XXXX-XXXX" maxLength={9} value={enrolCode} onChange={(x) => setEnrolCode(formatEnrolCode(x.target.value))} aria-invalid={!!err} />
           <p className="mt-1 text-xs text-mute">{t('twoFactor.enrol_code_hint')}</p>
           {err && <p role="alert" data-testid="enrol-admin-code-error" className="mt-1 text-sm text-lateInk">{err}</p>}

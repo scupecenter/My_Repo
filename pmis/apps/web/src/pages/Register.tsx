@@ -1385,7 +1385,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   return (
                     <div
                       key={r.id}
-                      role="button"
+                      role="listitem"
                       tabIndex={0}
                       aria-current={on || cur ? 'true' : undefined}
                       onKeyDown={(e) => {

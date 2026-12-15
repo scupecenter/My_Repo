@@ -201,7 +201,7 @@ export function WideTable<R extends WideTableRow>({
                           <span className="flex items-center gap-1">
                             {(() => {
                               const kind = x.edit.input;
-                              const common = { ref: (el: HTMLElement | null) => { el?.focus(); }, 'aria-label': c.header, 'aria-invalid': editing.error ? true : undefined, disabled: editing.pending, 'data-testid': `wide-input-${k}-${c.key}`, 'data-input': kind } as const;
+                              const common = { ref: (el: HTMLElement | null) => { if (el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }, 'aria-label': c.header, 'aria-invalid': editing.error ? true : undefined, disabled: editing.pending, 'data-testid': `wide-input-${k}-${c.key}`, 'data-input': kind } as const;
                               const keys = (e: React.KeyboardEvent) => { if (e.key === 'Enter') void save(r, c, x); if (e.key === 'Escape') setEditing(null); };
                               if (kind === 'list') {
                                 const opts = x.edit.options ?? [];
