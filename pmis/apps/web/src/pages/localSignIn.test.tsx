@@ -876,7 +876,7 @@ describe('hybrid mode list', () => {
       'POST /ai/design48/mobile/records/:id/transition', 'POST /ai/design48/mobile/run', 'POST /ai/design48/mobile/settings/rollback',
       'POST /ai/design48/mobile/tick', 'PUT /ai/design48/mobile/settings', 'GET /perf/settings',
       'GET /perf/settings/export', 'PUT /perf/settings', 'POST /perf/settings/rollback',
-      'POST /perf/plan', 'DELETED picker',
+      'POST /perf/plan',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
