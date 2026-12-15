@@ -464,7 +464,7 @@ function oneString(q: Record<string, unknown>, key: string): string | undefined 
 function intParam(q: Record<string, unknown>, key: string, min: number, max: number, dflt: number): number {
   const v = oneString(q, key);
   if (v === undefined) return dflt;
-  const n = /^[0-9]+$/.test(v) ? Number(v) : NaN;
+  const n = /^[0-9]+$/.test(v) ? Number(v) : Number.NaN;
   if (!Number.isInteger(n) || n < min || n > max) throw new ProblemException(422, 'validation_failed', { detail: `${key} is out of range.`, errors: [{ path: `/${key}`, code: 'invalid' }] });
   return n;
 }

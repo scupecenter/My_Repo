@@ -225,7 +225,7 @@ export class SitesService {
     if (v === undefined) return [];
     const arr = Array.isArray(v) ? v : [v];
     return arr.map((x) => {
-      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : NaN;
+      const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : Number.NaN;
       if (!Number.isInteger(n) || n < min || n > max) throw problems.validation([{ path: `/${key}`, code: 'invalid', message: `${key} is an integer from ${min} to ${max}.` }]);
       return n;
     });

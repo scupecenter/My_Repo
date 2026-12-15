@@ -25,7 +25,7 @@ interface LimitsJson {
 function environment(): { key: string; value: number; source: 'env' | 'default' }[] {
   const num = (newName: string, oldName: string, fallback: number): { value: number; source: 'env' | 'default' } => {
     const raw = readEnvWithFallback(newName, oldName);
-    const v = raw === undefined ? NaN : Number(raw);
+    const v = raw === undefined ? Number.NaN : Number(raw);
     return Number.isFinite(v) && v > 0 ? { value: Math.floor(v), source: 'env' } : { value: fallback, source: 'default' };
   };
   return [

@@ -288,8 +288,8 @@ export function initiationProposalProblems(
     }
   }
   if (!p.owner_ref?.trim()) out.push('owner_required');
-  const start = p.dates?.start ? Date.parse(p.dates.start) : NaN;
-  const due = p.dates?.due ? Date.parse(p.dates.due) : NaN;
+  const start = p.dates?.start ? Date.parse(p.dates.start) : Number.NaN;
+  const due = p.dates?.due ? Date.parse(p.dates.due) : Number.NaN;
   if (p.dates?.start && Number.isNaN(start)) out.push('start_date_invalid');
   if (p.dates?.due && Number.isNaN(due)) out.push('due_date_invalid');
   if (!Number.isNaN(start) && !Number.isNaN(due) && due < start) out.push('due_before_start');

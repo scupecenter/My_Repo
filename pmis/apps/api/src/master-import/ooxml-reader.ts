@@ -33,7 +33,7 @@ const decodeXml = (s: string): string =>
       case 'amp': return '&';
       case 'quot': return '"';
       case 'apos': return "'";
-      default: return g.startsWith('#x') ? String.fromCodePoint(parseInt(g.slice(2), 16)) : String.fromCodePoint(parseInt(g.slice(1), 10));
+      default: return g.startsWith('#x') ? String.fromCodePoint(Number.parseInt(g.slice(2), 16)) : String.fromCodePoint(Number.parseInt(g.slice(1), 10));
     }
   });
 

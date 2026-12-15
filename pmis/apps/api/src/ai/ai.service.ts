@@ -52,7 +52,7 @@ export type AiAskSettings = typeof AI_ASK_DEFAULTS;
 export type AiFeature = (typeof FEATURES)[number];
 
 const providerBody = z.object({
-  endpoint_url: z.string().max(200).regex(/^(|https?:\/\/\S+)$/),
+  endpoint_url: z.string().max(200).regex(/^(https?:\/\/\S+)?$/),
   models: z.array(z.string().min(1).max(120)).max(20),
   default_model: z.string().max(120),
   timeout_ms: z.number().int().min(3000).max(120000),

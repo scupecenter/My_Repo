@@ -54,7 +54,7 @@ export function expiryLevel(daysLeft: number | null, t: Pair): Level {
 export function overall(levels: Level[]): Level {
   const known = levels.filter((l) => l !== 'none');
   if (!known.length) return 'none';
-  return known.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
+  return known.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), known[0]!);
 }
 
 /**

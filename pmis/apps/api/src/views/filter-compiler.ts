@@ -160,7 +160,7 @@ const str = (v: Scalar, path: string): string => {
   return fail(`${path}/value`, 'invalid_value', 'A text value is expected.');
 };
 const num = (v: Scalar, path: string): number => {
-  const n = typeof v === 'number' ? v : typeof v === 'string' && /^-?\d{1,15}(\.\d{1,10})?$/.test(v.trim()) ? Number(v) : NaN;
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^-?\d{1,15}(\.\d{1,10})?$/.test(v.trim()) ? Number(v) : Number.NaN;
   if (!Number.isFinite(n)) return fail(`${path}/value`, 'invalid_value', 'A number is expected.');
   return n;
 };

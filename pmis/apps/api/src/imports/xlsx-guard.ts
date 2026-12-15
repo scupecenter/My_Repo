@@ -28,7 +28,7 @@ const MAX_ENTRIES = 500;
 export const MAX_UNCOMPRESSED_BYTES = 40 * 1024 * 1024;
 export const maxUncompressedBytes = (): number => {
   const raw = readEnvWithFallback('SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES');
-  const v = raw === undefined ? NaN : Number(raw);
+  const v = raw === undefined ? Number.NaN : Number(raw);
   return Number.isFinite(v) && v > 0 ? Math.floor(v) : MAX_UNCOMPRESSED_BYTES;
 };
 const MAX_RATIO = 200;

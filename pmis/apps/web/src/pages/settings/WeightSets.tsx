@@ -301,7 +301,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
     })),
   });
   const serverErrs = fieldErrors(save.error);
-  const num = (v: string) => (v === "" ? NaN : Number(v));
+  const num = (v: string) => (v === "" ? Number.NaN : Number(v));
 
   return (
     <section className="card space-y-3 p-4" data-testid={`weights-${set.code}`}>

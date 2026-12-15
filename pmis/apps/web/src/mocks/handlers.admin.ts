@@ -725,9 +725,9 @@ function lastAdmin(u: MockUser) {
 const blocked = (d: ReturnType<typeof db>['admin']['deleted'][number]) =>
   A().users.some((u) => u.employee_id === d.employee_id) ? { path: '/employee_id', text: 'employee ID' } : A().users.some((u) => prof(u).email === d.email) ? { path: '/email', text: 'email' } : null;
 function deletedBody(d: ReturnType<typeof db>['admin']['deleted'][number]) {
-  const b = blocked(d), s = STAFF.find((x) => x.employee_id === d.employee_id);
+  const b = blocked(d);
   return { id: uid(d.employee_id), display_name: d.name_en, employee_id: d.employee_id, email: d.email, status: d.status, locale: 'en' as const, mfa_exempt: false, created_at: '2026-09-01T08:00:00Z', version: d.version,
-    deleted_at: d.deleted_at, deleted_by: ref(d.deleted_by), delete_reason: d.reason, can_restore: !b, restore_blocked_reason: b ? `The ${b.text} now belongs to another account.` : null, ...(s ? {} : {}) };
+    deleted_at: d.deleted_at, deleted_by: ref(d.deleted_by), delete_reason: d.reason, can_restore: !b, restore_blocked_reason: b ? `The ${b.text} now belongs to another account.` : null };
 }
 function delegationBody(d: ReturnType<typeof db>['admin']['delegations'][number]) {
   const t = Date.now(), from = Date.parse(d.valid_from), to = d.valid_to ? Date.parse(d.valid_to) : Infinity;

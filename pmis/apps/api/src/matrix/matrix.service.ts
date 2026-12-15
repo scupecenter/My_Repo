@@ -124,7 +124,7 @@ export class MatrixService {
     if (wv !== undefined && !/^[1-9][0-9]{0,8}$/.test(wv)) throw problems.validation([{ path: '/workflow_version', code: 'invalid', message: 'workflow_version is a positive integer.' }]);
     let region: number | undefined;
     if (rg !== undefined) {
-      region = /^[0-9]{1,3}$/.test(rg) ? Number(rg) : NaN;
+      region = /^[0-9]{1,3}$/.test(rg) ? Number(rg) : Number.NaN;
       const ok = Number.isInteger(region) && (await this.db.tx.$queryRaw<{ id: number }[]>(Prisma.sql`SELECT id FROM regions WHERE id = ${region}::int`)).length > 0;
       if (!ok) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'Unknown region.' }]);
     }

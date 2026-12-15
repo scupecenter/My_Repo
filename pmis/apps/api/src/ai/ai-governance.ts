@@ -277,7 +277,7 @@ export function traceFor(gov: AiGovernance, prompt: string, sampleKey: string): 
   if (!gov.observability.enabled) return null;
   const rate = Math.max(0, Math.min(1, gov.observability.sample_rate));
   if (rate < 1) {
-    const bucket = parseInt(createHash("sha256").update(sampleKey).digest("hex").slice(0, 8), 16) / 0xffffffff;
+    const bucket = Number.parseInt(createHash("sha256").update(sampleKey).digest("hex").slice(0, 8), 16) / 0xffffffff;
     if (bucket >= rate) return null;
   }
   return {

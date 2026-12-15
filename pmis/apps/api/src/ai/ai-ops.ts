@@ -63,9 +63,10 @@ export function detectLoops(existing: ExistingAutomation[], proposed: { trigger:
   for (const node of edges.keys()) visit(node);
   return [...new Set(loops)];
 }
+const DEFAULT_OPTS = { requester_id: "requester" };
 export function planOps(
   instruction: string,
-  opts: { requester_id: string; history?: OpsHistoryEvent[]; existing?: ExistingAutomation[]; max_records?: number } = { requester_id: "requester" },
+  opts: { requester_id: string; history?: OpsHistoryEvent[]; existing?: ExistingAutomation[]; max_records?: number } = DEFAULT_OPTS,
 ): OpsPlan {
   const text = instruction.toLowerCase();
   const trigger = TRIGGERS.find(([, words]) => words.some((w) => text.includes(w)))?.[0] ?? "manual";

@@ -61,7 +61,7 @@ function Group({ group }: { group: string }) {
                   onChange={(e) => { setText({ ...text, [it.key]: e.target.value }); setDraft({ ...draft, [it.key]: parseList(e.target.value) }); }} />
               ) : (
                 <input type="number" dir="ltr" className="input mt-1 w-32" min={it.min} max={it.max} step={1} aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
-                  value={typeof cur === "number" && Number.isFinite(cur) ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value === "" ? NaN : Number(e.target.value) })} />
+                  value={typeof cur === "number" && Number.isFinite(cur) ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value === "" ? Number.NaN : Number(e.target.value) })} />
               )}
               <span className="block max-w-xs text-xs text-mute">{t(`systemValues.hint_${k}`, { min: it.min, max: it.max, def: Array.isArray(it.default) ? it.default.join(", ") : String(it.default), min_items: it.min_items, max_items: it.max_items })}</span>
               <FieldErr errs={errs} path={`/values/${it.key}`} />

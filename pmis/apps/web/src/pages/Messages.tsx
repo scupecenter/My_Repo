@@ -972,7 +972,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const seenAt = myLast && features?.show_read_state !== false ? myLast.read_by?.find((r) => r.user.id !== author.id)?.read_at : undefined;
   return (
     <div className="space-y-3 p-4" data-testid="thread-detail">
-      <UnsavedGuard scope="composers" dirty={!!body.trim()} label={t('ui.guard_message')} onSave={() => { send(); return true; }} />
+      <UnsavedGuard scope="composers" dirty={!!body.trim()} label={t('ui.guard_message')} onSave={() => { void send(); return true; }} />
       <Link to="/connect/chat" className="btn md:hidden" data-testid="thread-back"><ArrowLeft size={14} className="rtl:rotate-180" />{t('messages.back')}</Link>
       <div>
         <div className="flex items-center gap-2">

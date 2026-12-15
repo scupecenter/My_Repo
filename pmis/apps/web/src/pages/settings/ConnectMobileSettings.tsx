@@ -924,7 +924,7 @@ function SigningKeyGeneratePanel({ settings }: { settings: ConnectMobileSettings
       const keystoreBase64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result ?? '').split(',')[1] ?? '');
-        reader.onerror = () => reject(reader.error);
+        reader.onerror = () => reject(reader.error instanceof Error ? reader.error : new Error(reader.error?.message ?? 'File read failed'));
         reader.readAsDataURL(importFile);
       });
       const res = await importConnectMobileSigningKey({

@@ -82,7 +82,7 @@ export function EChart({ build, height = 220, label, testid, renderer = 'svg', o
     let dead = false;
     let ro: ResizeObserver | undefined;
     // Wait for the fonts, so text is measured with Cairo and not with the fallback (legends and labels would overlap in Arabic otherwise).
-    const fonts = typeof document !== 'undefined' && document.fonts?.ready ? document.fonts.ready.catch(() => undefined) : Promise.resolve();
+    const fonts = typeof document !== 'undefined' && document.fonts ? document.fonts.ready.catch(() => undefined) : Promise.resolve();
     void Promise.all([import('@/lib/echarts'), fonts]).then(([{ init }]) => {
       if (dead || !el.current) return;
       if (renderer === 'canvas' && !canPaintCanvas()) return;

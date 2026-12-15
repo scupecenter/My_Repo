@@ -93,7 +93,7 @@ export function DashboardSettings() {
     value: string,
   ) => {
     const prev = cur.thresholds[code] ?? { green: 0, amber: 0 };
-    const n = value === "" ? NaN : Number(value);
+    const n = value === "" ? Number.NaN : Number(value);
     setDraft({
       ...cur,
       thresholds: { ...cur.thresholds, [code]: { ...prev, [edge]: n } },

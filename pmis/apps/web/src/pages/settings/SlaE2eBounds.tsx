@@ -23,7 +23,7 @@ export function SlaE2eBounds() {
   const d = q.data;
   const rows: Record<string, Row> = Object.fromEntries((d?.items ?? []).map((i) => [i.sla_code, edits[i.sla_code] ?? { min: String(i.min_working_days), max: String(i.max_working_days) }]));
   if (!d) return <section className="card p-4" data-testid="sla-e2e"><QueryFallback queries={[q]} testid="sla-e2e-loading" /></section>;
-  const num = (v: string) => (/^\d{1,3}$/.test(v) ? Number(v) : NaN);
+  const num = (v: string) => (/^\d{1,3}$/.test(v) ? Number(v) : Number.NaN);
   const bad = d.items.some((i) => { const r = rows[i.sla_code]; return !r || Number.isNaN(num(r.min)) || Number.isNaN(num(r.max)) || num(r.min) > num(r.max); });
   const submit = () => {
     save.mutate({

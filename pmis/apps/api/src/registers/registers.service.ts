@@ -957,7 +957,6 @@ export class RegistersService {
     void def;
     const made = await this.get(auth, key, id);
     await this.paymentGuard(key, made);
-    return made;
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
@@ -974,7 +973,6 @@ export class RegistersService {
     );
     const saved = await this.get(auth, key, id);
     await this.paymentGuard(key, saved);
-    return saved;
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
@@ -1436,7 +1434,7 @@ export class RegistersService {
 
 /** A2 (0780): the derived risk score (probability x impact) and its band, added on read to the data of a risk; never stored, never typed. ENG-19 (0.15.4918): the band edges come from the risk_matrix context of the shared thresholds store. */
 export function withRiskScore(data: Record<string, unknown>, th: RiskThresholds = RISK_DEFAULT): Record<string, unknown> {
-  const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+  const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : Number.NaN);
   const score = riskScore(num(data.probability), num(data.impact));
   if (score === null) return data;
   const band = riskBand(score, th);

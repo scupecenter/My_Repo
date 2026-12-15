@@ -84,7 +84,7 @@ function MatchSettings() {
   if (!q.data) return <QueryFallback queries={[q]} testid="match-loading" />;
   const cur = q.data;
   const v = draft ?? { auto: String(cur.auto), review: String(cur.review), gap: String(cur.gap) };
-  const num = (s: string) => (/^[0-9]+$/.test(s.trim()) ? Number(s) : NaN);
+  const num = (s: string) => (/^[0-9]+$/.test(s.trim()) ? Number(s) : Number.NaN);
   const a = num(v.auto), r = num(v.review), g = num(v.gap);
   const invalid = !(a >= 50 && a <= 100) || !(r >= 10 && r <= a) || !(g >= 0 && g <= 50);
   const dirty = draft !== null && !invalid && (a !== cur.auto || r !== cur.review || g !== cur.gap);

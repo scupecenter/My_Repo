@@ -60,7 +60,7 @@ const blank = (v: unknown) => v === undefined || v === null || v === '' || (Arra
 /** The tone a 'rag' rule gives a value, or null when it does not colour (no resolver, no context, context off, value not numeric). */
 function ragRuleTone(rule: FormatRule, v: unknown, resolve?: RagResolver): RuleTone | null {
   if (rule.op !== 'rag' || !rule.ctx || !resolve) return null;
-  const x = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  const x = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : Number.NaN;
   if (!Number.isFinite(x)) return null;
   const tone = rag(x, resolve(rule.ctx));
   return tone === 'none' ? null : tone;

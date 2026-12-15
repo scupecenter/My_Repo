@@ -70,6 +70,8 @@ export async function burnStamp(input: Buffer, mime: string, s: Stamp): Promise<
   }
 }
 
+const NO_TASK = { taskId: null, fallback: null };
+
 /**
  * The stamp the server trusts: the site fields and the engineer come from the database (the site by its code, the engineer from the signed-in person), never from the
  * client, so a device cannot forge them. The device GPS, the capture time and the task text stay as the client sent them. A client field that the database cannot fill
@@ -79,7 +81,7 @@ export async function serverStamp(
   tx: { $queryRaw: <T>(q: Prisma.Sql) => Promise<T> },
   stamp: Stamp,
   siteCode: string,
-  task: { taskId: string | null; fallback: string | null } = { taskId: null, fallback: null },
+  task: { taskId: string | null; fallback: string | null } = NO_TASK,
 ): Promise<Stamp> {
   const rows = await tx.$queryRaw<{ site_code: string; name: string | null; address: string | null; lat: number | null; lon: number | null; engineer: string | null; task: string | null }[]>(Prisma.sql`
     SELECT si.site_code, si.name, si.address, si.latitude::float8 AS lat, si.longitude::float8 AS lon,
