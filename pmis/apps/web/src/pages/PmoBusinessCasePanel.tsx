@@ -258,9 +258,9 @@ export function PmoBusinessCasePanel() {
     esg_review_cadence_months: s.esg_review_cadence_months ?? 3,
     code_of_conduct_version: s.code_of_conduct_version ?? '',
     ethics_notify_channels: s.ethics_notify_channels ?? ['in_app'],
-    require_esg_categories: (s as { require_esg_categories?: string[] }).require_esg_categories ?? [],
+    require_esg_categories: (s as { require_esg_categories?: ('supplier' | 'governance' | 'environmental' | 'social')[] }).require_esg_categories ?? [],
     conflict_escalation_severities:
-      (s as { conflict_escalation_severities?: string[] }).conflict_escalation_severities
+      (s as { conflict_escalation_severities?: ('medium' | 'high' | 'low' | 'critical')[] }).conflict_escalation_severities
       ?? ['high', 'critical'],
     ...patch,
   });
@@ -345,10 +345,10 @@ export function PmoBusinessCasePanel() {
           {(['environmental', 'social'] as const).map((cat) => (
             <label key={cat}>{t(`pmoBusinessCase.require_category_${cat}`)}
               <input type="checkbox" className="ms-2" data-testid={`pmo-business-case-category-${cat}`}
-                checked={((s as { require_esg_categories?: string[] }).require_esg_categories ?? []).includes(cat)}
+                checked={((s as { require_esg_categories?: ('supplier' | 'governance' | 'environmental' | 'social')[] }).require_esg_categories ?? []).includes(cat)}
                 disabled={busy || reason.trim().length < 3}
                 onChange={(e) => {
-                  const cur = (s as { require_esg_categories?: string[] }).require_esg_categories ?? [];
+                  const cur = (s as { require_esg_categories?: ('supplier' | 'governance' | 'environmental' | 'social')[] }).require_esg_categories ?? [];
                   saveSettings({ require_esg_categories: e.target.checked
                     ? [...cur, cat] : cur.filter((x) => x !== cat) } as Partial<typeof s>);
                 }} />
