@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useAttendanceSites, useAttendanceToday, useClockIn, useClockOut, type AttendancePosition } from '@/api/attendance';
 import { errText } from './FormDialog';
 
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
 /** Reads the position once, on the press. No watch, no background tracking: the reading is used for this punch only. */
 export function readPosition(): Promise<Omit<AttendancePosition, 'site_id'>> {
   return new Promise((resolve, reject) => {
