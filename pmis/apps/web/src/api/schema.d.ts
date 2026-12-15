@@ -42101,6 +42101,7 @@ export interface components {
             quality_capa?: components["schemas"]["UiQualityCapa"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            pmo_wbs?: components["schemas"]["UiPmoWbs"];
             contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
         };
         UiFeaturesSetting: {

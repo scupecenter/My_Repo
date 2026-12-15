@@ -54365,6 +54365,7 @@ components:
         quality_capa: { $ref: '#/components/schemas/UiQualityCapa' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        pmo_wbs: { $ref: '#/components/schemas/UiPmoWbs' }
         contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
     UiFeaturesSetting:
       type: object
