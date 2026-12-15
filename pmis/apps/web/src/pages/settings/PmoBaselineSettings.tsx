@@ -755,7 +755,7 @@ export function PmoBaselineSettings() {
                 reason: values.reason,
                 cut_off_date: values.cut_off_date || null,
                 project_id: values.project_id || null,
-                seed: values.seed === "proposal" ? "proposal" : "latest_approved",
+                seed: (values.seed === "proposal" ? "proposal" : "latest_approved") as const,
               }))}
         >
           <label className={labelCls}>{t("pmoBaseline.label")}<input name="label" required maxLength={200} className={inputCls} placeholder={t("pmoBaseline.label_ph")} /></label>

@@ -8,10 +8,12 @@ import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { isOverdue } from './construction-pack.rules';
+import type { ContractListItem, ContractState } from './contract-lifecycle.types';
 import { SITE_ESG_ASSET_LABELS, warrantyExpiring } from './site-esg-asset.rules';
 
+export type { ContractListItem };
+
 const CONTRACT_STATES = ['draft', 'awarded', 'active', 'suspended', 'expired', 'renewal_pending', 'closed', 'terminated'] as const;
-type ContractState = (typeof CONTRACT_STATES)[number];
 const constructionSettingsSchema = z.object({ settings: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000), version: z.number().int().nullable().optional() }).strict();
 const constructionSaveSchema = z.object({ record: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict();
 // Site ESG / asset lifecycle (10948) shares the construction pack's settings/record door shape.
@@ -120,17 +122,6 @@ const SETTINGS_SEED: ContractLifecycleSettings = {
   enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14,
   default_currency: 'LYD', amendment_approval_levels: 1, require_reason: true, pmo_type: null,
 };
-
-export interface ContractListItem {
-  id: string; contract_ref: string; title_en: string; title_ar: string | null; project_label: string | null;
-  site_id: string | null; site_code: string | null; site_name: string | null;
-  contractor_record_id: string | null; contractor_name: string | null;
-  contract_value: number; currency: string; advance_amount: number;
-  start_date: string | null; end_date: string | null; state: ContractState; version: number;
-  current_amendment_no: number; renewal_due_date: string | null; auto_renewal: boolean;
-  days_to_expiry: number | null; days_to_renewal: number | null;
-  created_at: string; updated_at: string;
-}
 
 interface ContractRow {
   id: string; contract_ref: string; title_en: string; title_ar: string | null; project_label: string | null;

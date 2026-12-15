@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
-export interface PmoSiteRow {
+interface PmoSiteRow {
   site_id: string;
   site_code: string;
-  name: string;
+  name: string | null;
   overall_status: string;
   project: string;
 }

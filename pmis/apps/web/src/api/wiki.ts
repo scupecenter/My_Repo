@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { WikiHistoryRow, WikiPageDto } from '../../../api/src/wiki/wiki.service';
+import type { WikiHistoryRow, WikiPageDto } from '../../../api/src/wiki/wiki.types';
 
 /**
  * One rich-doc block (heading, paragraph, quote, list, checklist): the shape

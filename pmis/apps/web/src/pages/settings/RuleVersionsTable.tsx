@@ -1,15 +1,15 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-export interface RuleVersionRow {
+interface RuleVersionRow {
   id: string;
   version: number;
   status: string;
-  is_active: boolean;
+  is_active?: boolean;
   effective: ReactNode;
   who: ReactNode;
   when: string;
-  reason: string;
+  reason: ReactNode;
   applied?: ReactNode;
   rowTestid: string;
   viewTestid: string;

@@ -527,9 +527,10 @@ export async function wipeFieldDatabases(): Promise<void> {
 
 let actionIdCounter = 0;
 export const newActionId = (): string => {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
-  if (typeof crypto !== 'undefined' && 'getRandomValues' in crypto) {
-    const bytes = crypto.getRandomValues(new Uint8Array(8));
+  const webCrypto: Crypto | undefined = globalThis.crypto;
+  if (webCrypto && typeof webCrypto.randomUUID === 'function') return webCrypto.randomUUID();
+  if (webCrypto && typeof webCrypto.getRandomValues === 'function') {
+    const bytes = webCrypto.getRandomValues(new Uint8Array(8));
     return `fa-${[...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
   }
   actionIdCounter += 1;

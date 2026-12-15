@@ -124,10 +124,11 @@ export function deviceId(): Promise<string> {
 async function deviceIdOnce(): Promise<string> {
   const existing = await readValue(DEVICE_ID_KEY);
   if (existing) return existing;
-  const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : typeof crypto !== 'undefined' && 'getRandomValues' in crypto
-      ? `device-${[...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('')}`
+  const webCrypto: Crypto | undefined = globalThis.crypto;
+  const id = webCrypto && typeof webCrypto.randomUUID === 'function'
+    ? webCrypto.randomUUID()
+    : webCrypto && typeof webCrypto.getRandomValues === 'function'
+      ? `device-${[...webCrypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('')}`
       : `device-${Date.now().toString(36)}`;
   await storeValue(DEVICE_ID_KEY, id);
   return id;

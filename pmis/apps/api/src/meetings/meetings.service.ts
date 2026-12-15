@@ -12,6 +12,9 @@ import { parseIfMatch } from '../common/etag';
 import { DbService } from '../db/db.service';
 import { FeatureSettingsService } from '../platform/feature-settings.service';
 import type { UserRef } from '../me/users.repo';
+import type { SiteMeetingSummary, SiteMeetingView } from './meetings.types';
+
+export type { SiteMeetingSummary, SiteMeetingView };
 
 // M3 (migration 2120, contract 0.15.2120): meetings in Connect, behind meetings.features (off by default).
 
@@ -55,12 +58,6 @@ export interface MeetingSummaryDto {
 export type PresenceMap = Record<string, { status: string; message: string | null; last_active_at?: string | null }>;
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
-
-/** 2121: one row of the site-level meetings list (the Site page section). `mine` = the caller organizes or attends it. */
-export interface SiteMeetingSummary { id: string; title: string; starts_at: string; ends_at: string; status: string; has_minutes: boolean; minutes_at: string | null; mine: boolean }
-
-/** 2121: the site-level minutes read: the meeting header and the minutes, no participants or decisions (those stay participant-only). */
-export interface SiteMeetingView { id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string; status: string; minutes: string | null; minutes_at: string | null; minutes_by: { id: string; name: string } | null }
 
 @Injectable()
 export class MeetingsService extends FeatureSettingsService {

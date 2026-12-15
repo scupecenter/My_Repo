@@ -44,7 +44,7 @@ export function DashSwitchSettings<T extends Record<string, boolean>>(props: {
       {props.fields.map((field) => (
         <SwitchRow
           key={field.key}
-          label={t(`${props.prefix}.${field.key}`)}
+          label={t(`${props.prefix}.${String(field.key)}`)}
           checked={v[field.key]}
           disabled={!can}
           testid={`${props.prefix}-${field.testidSuffix}`}

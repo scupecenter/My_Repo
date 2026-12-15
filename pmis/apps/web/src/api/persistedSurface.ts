@@ -8,7 +8,7 @@ export interface PersistedSurfaceRecord {
   payload: Record<string, unknown>; links: Array<Record<string, unknown>>; version: number;
   due_at: string | null; created_at: string; updated_at: string;
 }
-export interface PersistedSurfaceSurfaceData {
+export interface PersistedSurfaceData {
   group: string; route: string; settingsKey: string;
   items: Array<{ item: string; module: string; grants: string[] }>;
   scope: { user_id: string; roles: string[]; regions: number[] | null; is_admin: boolean };
@@ -23,7 +23,7 @@ export interface PersistedSurfaceSurfaceData {
  */
 export function persistedSurfaceClient(base: string, key: string[]) {
   return {
-    useSurface: () => useQuery({ queryKey: [...key, 'surface'], queryFn: () => api.get<PersistedSurfaceSurfaceData>(`${base}/surface`) }),
+    useSurface: () => useQuery({ queryKey: [...key, 'surface'], queryFn: () => api.get<PersistedSurfaceData>(`${base}/surface`) }),
     useRecords: (item: string) => useQuery({
       queryKey: [...key, 'records', item],
       queryFn: () => api.get<{ items: PersistedSurfaceRecord[] }>(`${base}/records?item=${encodeURIComponent(item)}`),

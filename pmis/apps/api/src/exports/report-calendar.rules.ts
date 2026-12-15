@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import type { CalendarSettings } from './report-calendar.types';
+
+export type { CalendarSettings };
 
 /**
  * Scheduling calendar and delivery subscriptions (migration 11712).
@@ -11,21 +14,6 @@ import { z } from 'zod';
  * pack. Delivery still runs through the existing schedule/export engine and
  * re-checks grants at send time; a subscription never widens access.
  */
-export interface CalendarSettings {
-  calendar_enabled: boolean;
-  subscriptions_enabled: boolean;
-  max_subscriptions_per_user: number;
-  conflict_threshold: number;
-  weekend_days: number[];
-  digest_enabled: boolean;
-  default_send_time: number;
-  allowed_formats: string[];
-  allowed_channels: string[];
-  holidays: string[];
-  holiday_policy: 'flag' | 'skip' | 'next_working_day';
-  missed_alert_hours: number;
-  schedule_version_mode: 'follow' | 'pin';
-}
 export const CALENDAR_DEFAULTS: CalendarSettings = {
   calendar_enabled: true,
   subscriptions_enabled: false,

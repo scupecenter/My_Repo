@@ -508,7 +508,7 @@ export const useNotificationsModule = () => useQuery({ queryKey: ['notifications
 export const useNotificationIntelligence = () => useQuery({ queryKey: ['notification-intelligence'], queryFn: () => api.get<NotificationIntelligenceState>('/settings/notification-intelligence') });
 export const useSetNotificationIntelligence = () => {
   const qc = useQueryClient();
-  return useMutation<NotificationIntelligenceState, ApiError, { version: number; reason: string } & NotificationIntelligenceSettings>({
+  return useMutation<NotificationIntelligenceState, ApiError, { version: number; enabled: boolean; fatigue_cap_per_day: number; collapse_window_minutes: number; urgent_score_floor: number; kind_weights: Record<string, number>; role_weights: Record<string, number>; deadline_window_hours: number; deadline_boost: number; fatigue_cap_by_role: Record<string, number>; smart_send_time_enabled: boolean; quiet_start_hour: number; quiet_end_hour: number; send_step_minutes: number; max_defer_hours: number; conflict_notify_owner: boolean; conflict_dedupe_window_hours: number; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/notification-intelligence', { version, body }), onSettled: () => refresh(qc, 'notification-intelligence'),
   });
 };
