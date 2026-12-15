@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, X509Certificat
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseEncKey } from '../auth/totp';
+import { parseEncKey } from '../common/totp';
 
 // Android release signing key (Connect Mobile, 9732): the admin enters the signing key ONCE from
 // Settings > Connect > Mobile — generated here, or an existing PKCS#12 keystore imported — and it persists

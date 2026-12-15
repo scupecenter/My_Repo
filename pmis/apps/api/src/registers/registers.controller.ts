@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { RegisterTransition, RegistersService } from './registers.service';
 
 /** The register framework: Procurement, GECOL, HLC and Permits & HSE through the generic contract paths (tag registers). */

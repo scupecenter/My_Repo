@@ -11,13 +11,13 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { TS_TEXT, oneParam } from '../common/query';
 import { DbService } from '../db/db.service';
-import { setVia, viaSchema } from '../common/via';
-import { resolveMentions } from '../common/mentions';
+import { setVia, viaSchema } from '../db/via';
+import { resolveMentions } from '../db/mentions';
 import { adminSetCommentThreadsSql, commentRowById, commentSchema, commentThreadActionSql, commentThreadsStateSql, listCommentRows, postComment } from '../comments/comment-engine';
 import { DocumentsService } from '../documents/documents.service';
 import { assertListParents } from './list-parent';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
-import { TaskViewService, UserRefDto } from './task-view.service';
+import { TaskViewService, UserRefDto } from '../documents/task-view.service';
 
 export type TransitionAction = 'submit' | 'review' | 'approve';
 

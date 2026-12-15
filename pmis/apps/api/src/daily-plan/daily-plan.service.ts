@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { SyslogService } from '../auth/syslog.service';
 import { runTemplateImport, type ImportProfile } from '../imports/import-runner';
-import type { UploadedFile } from '../templates/upload.interceptor';
+import type { UploadedFile } from '../imports/upload.interceptor';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';

@@ -16,7 +16,7 @@ import { ProblemException, problems } from "../common/problem";
 import { TS_TEXT, boolParam, oneParam, Query } from "../common/query";
 import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
-import { TaskViewService } from "../workflow/task-view.service";
+import { TaskViewService } from "../documents/task-view.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
 
 const reason = z.string().trim().min(3).max(1000);
