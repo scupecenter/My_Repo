@@ -25,6 +25,7 @@ import type { UploadedFile } from '../templates/upload.interceptor';
 import { normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
 import { guardedWorkbookSource } from '../imports/import-runner';
 import { OoxmlError, OoxmlWorkbook, SheetCell, masterHeaders } from './ooxml-reader';
+import { readFreeLayout } from './free-layout';
 import { RegisterSheets, RegisterTemplate, loadRegisterMaps, withHeaderAliases, readRegisterSheets, registerSheetNames } from './register-sheets';
 import { limit } from '../ops/ops-limits';
 
@@ -143,6 +144,19 @@ export class MasterImportService {
     }
     if (wb.sheetNames.includes(TPL_SHEET)) {
       return this.reject(auth, requestId, 'is_pmis_template', 'This file is a template issued by Sham PMIS (it has the _tpl sheet): upload it on the Templates page. The legacy path is for the real Master only.', ctx);
+    }
+    if (!wb.sheetNames.includes('Master')) {
+      // DI-6 free-layout reader: name the tables this file actually holds, so
+      // the refusal tells the sender what was found instead of a bare no.
+      const free = readFreeLayout(file.originalname, file.buffer);
+      const found = free.ok
+        ? free.sheets.flatMap((s) => s.tables.map((tb) => `${s.name} row ${tb.header_row} (${tb.columns.length} columns, ${tb.rows.length} rows)`))
+        : [];
+      return this.reject(auth, requestId, 'not_a_master',
+        found.length > 0
+          ? `The file has no Master sheet. Free-layout tables found: ${found.join('; ')}. Upload it through the free-layout intake, or send the Site Master.`
+          : 'The file has no Master sheet and no readable free-layout table. Send the Site Master.',
+        ctx);
     }
     const master = wb.sheet('Master', limit('master_import.max_rows') + 10);
     const headers = master ? masterHeaders(master) : [];
