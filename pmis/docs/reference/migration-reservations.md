@@ -283,6 +283,7 @@ once #3916 has merged and no tree contains the duplicate names.
 | 9954 | pmi_communications_registry_guard | #3889 (renumbered from 9944) |
 | 9955 | pmo_predictive_registry | #3869 (renumbered from 9944) |
 | 9956 | quality_capa_ui_features_guard | #3719 (renumbered from 9951, settings_registry_ai_reader keeper) |
+| 9957 | attendance_field_link | #3030 |
 | 9958 | pmo_value_control_registry_guard | #3915 (renumbered from 9948 on 2026-12-15, observability_registry_guard #3916 keeper) |
 | 10810 | report_designs | #3962/#4015 |
 | 10900 | engine_unification_g | #2145 |
