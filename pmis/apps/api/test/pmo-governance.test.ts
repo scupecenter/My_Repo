@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { appraise, businessCaseHealth, goalAlignmentScore, irrPct, npv, paybackPeriods, readinessGate, reprioritize, roiPct, workforceGaps } from "../src/pmo-governance/pmo-governance.rules";
 import { PmoGovernanceService } from "../src/pmo-governance/pmo-governance.service";
+import { delegationDecision, irr, npv as npvFeatures, paybackPeriods as paybackPeriodsFeatures, redNarrativeErrors, withinTolerance } from '../src/pmo-features/pmo-governance.rules';
 
 describe("PMO governance wiring (11720)", () => {
   const flows = [{ period: 0, amount: -100 }, { period: 1, amount: 60 }, { period: 2, amount: 60 }];
@@ -46,5 +47,29 @@ describe("PMO governance wiring (11720)", () => {
     const auth = { user: { id: "00000000-0000-4000-8000-000000000001" } } as never;
     await expect(svc.listBusinessCases(auth)).rejects.toMatchObject({ status: 404 });
     await expect(svc.goalsAlignment(auth)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('PMO governance (9922)', () => {
+  const flows = [{ period: 0, amount: -1000 }, { period: 1, amount: 400 }, { period: 2, amount: 400 }, { period: 3, amount: 400 }];
+  it('computes NPV, IRR and payback', () => {
+    expect(npvFeatures(flows, 0)).toBe(200);
+    expect(npvFeatures(flows, 10)).toBeCloseTo(-5.26, 1);
+    expect(irr(flows)).toBeGreaterThan(9);
+    expect(irr(flows)).toBeLessThan(10);
+    expect(irr([{ period: 0, amount: 100 }])).toBeNull();
+    expect(paybackPeriodsFeatures(flows)).toBe(3);
+  });
+  it('decides delegation and tolerance by exception', () => {
+    expect(delegationDecision(null, 10).allowed).toBe(false);
+    expect(delegationDecision({ limit_amount: 500, requires_second_approval_above: 200 }, 300))
+      .toEqual({ allowed: true, second_approval_required: true, reason: 'within_limit' });
+    expect(withinTolerance(12, 10, null, null)).toBe(false);
+    expect(withinTolerance(-8, 10, 5, 10)).toBe(true);
+  });
+  it('requires the red narrative, recovery plan and decision', () => {
+    expect(redNarrativeErrors({ overall: 'green' }, '', '', '', 80)).toEqual([]);
+    expect(redNarrativeErrors({ overall: 'red' }, 'short', '', '', 80))
+      .toEqual(['narrative_too_short', 'recovery_plan_required', 'decision_needed_required']);
   });
 });

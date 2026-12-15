@@ -120,6 +120,7 @@ import { PmoPathSettings } from './PmoPathSettings';
 import { RolloutPlanSettings } from './RolloutPlanSettings';
 import { PmoBaselineSettings } from './PmoBaselineSettings';
 import { EnginesSettings } from './EnginesSettings';
+import { PmoFeaturesSettings } from './PmoFeaturesSettings';
 import { OpsLimits } from './OpsLimits';
 import { SchedulesSettings } from './SchedulesSettings';
 import { SupportAccess } from './SupportAccess';
@@ -603,6 +604,7 @@ export function SettingsRoutes() {
           <Route path="registry" element={<SettingsRegistryScreen />} />
           <Route path="pmo-path" element={<PmoPathSettings />} />
           <Route path="rollout-plan" element={<RolloutPlanSettings />} />
+          <Route path="features" element={<PmoFeaturesSettings />} />
           <Route path="changes" element={<ConfigChanges />} />
                   <Route path="external-services" element={<ExternalServicesSettings />} />
                   <Route path="settings-health" element={<SettingsHealth />} />

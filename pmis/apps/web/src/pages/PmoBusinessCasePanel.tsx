@@ -343,10 +343,10 @@ export function PmoBusinessCasePanel() {
           {(['environmental', 'social'] as const).map((cat) => (
             <label key={cat}>{t(`pmoBusinessCase.require_category_${cat}`)}
               <input type="checkbox" className="ms-2" data-testid={`pmo-business-case-category-${cat}`}
-                checked={((s as { require_esg_categories?: string[] }).require_esg_categories ?? []).includes(cat)}
+                checked={((s as { require_esg_categories?: ('supplier' | 'governance' | 'environmental' | 'social')[] }).require_esg_categories ?? []).includes(cat)}
                 disabled={busy || reason.trim().length < 3}
                 onChange={(e) => {
-                  const cur = (s as { require_esg_categories?: string[] }).require_esg_categories ?? [];
+                  const cur = (s as { require_esg_categories?: ('supplier' | 'governance' | 'environmental' | 'social')[] }).require_esg_categories ?? [];
                   saveSettings({ require_esg_categories: e.target.checked
                     ? [...cur, cat] : cur.filter((x) => x !== cat) } as Partial<typeof s>);
                 }} />

@@ -299,6 +299,7 @@ export function Pmo() {
           ) : undefined
         }
       />
+      <p><Link to="/pmo/initiation">{t('pmo_initiation.title')}</Link></p>
       {body()}
       {insightOn && me.data && pmoTabAllowed(me.data.effective.dashboard_tabs) && (
         <PmoInsightSection insight={insight} compact={compact} />
