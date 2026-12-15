@@ -6,8 +6,9 @@ import { useTranslation } from 'react-i18next';
  * A block is a heading, a paragraph, a quote, a bulleted or numbered list, or a checklist. The same block shape is what the
  * API stores (body) and what the read-only view renders, so a page written in the wiki reads the same in a doc.
  */
-export type { DocBlock } from '@/api/wiki';
 import type { DocBlock } from '@/api/wiki';
+
+export type { DocBlock };
 
 export const EMPTY_BLOCKS: DocBlock[] = [{ type: 'p', text: '' }];
 
