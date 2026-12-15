@@ -18,8 +18,8 @@ import { MailMessage, MailPort } from '../mail/mail.port';
 import { MailService } from '../mail/mail.service';
 import { SecurityLogService } from '../logs/security-log.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { EffectiveDto, MeService } from '../me/me.service';
-import { notifyByMail, PROFILE_MAIL } from '../me/profile.service';
+import { EffectiveAccessService, type EffectiveDto } from './effective-access.service';
+import { notifyByMail, PROFILE_MAIL } from '../mail/profile-mail';
 import { AssignmentDto, GroupRef, PickerItem, PurgedUserDto, UserDto, UsersRepo } from './users.repo';
 
 const reason = z.string().trim().min(3).max(1000);
@@ -126,7 +126,7 @@ export class UsersService {
     private readonly securityLog: SecurityLogService,
     private readonly mailer: MailService,
     private readonly filters: FilterCatalogService,
-    private readonly meService: MeService,
+    private readonly effectiveAccess: EffectiveAccessService,
   ) {}
 
   async list(auth: AuthContext, q: Query): Promise<{ items: UserDto[]; page: { limit: number; next_cursor: string | null; total: number } }> {
@@ -193,7 +193,7 @@ export class UsersService {
 
   /**
    * N-040: the final result for one person, read-only: what role + profile + regions + modules + delegations give today. It reuses the
-   * same union the person's own session uses (MeService.effective), so the two can never disagree. Nothing is stored or changed.
+   * same union the person's own session uses (EffectiveAccessService.effective), so the two can never disagree. Nothing is stored or changed.
    */
   async effectiveAccess(auth: AuthContext, id: string): Promise<{ user_id: string; effective: EffectiveDto; assignments: AssignmentDto[] }> {
     await this.access.requireModuleView(auth, 'admin.users');
@@ -202,7 +202,7 @@ export class UsersService {
     const assignments = await this.repo.assignmentsOf(id);
     const state = await this.states.get(id, user.email, user.status);
     const target = { ...auth, user: { ...auth.user, id: user.id, email: user.email, status: user.status }, state } as AuthContext;
-    return { user_id: id, effective: await this.meService.effective(target, assignments), assignments };
+    return { user_id: id, effective: await this.effectiveAccess.effective(target, assignments), assignments };
   }
 
   async create(raw: unknown): Promise<{ user: UserDto; temporary_password: string }> {

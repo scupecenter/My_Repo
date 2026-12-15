@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UserStateService } from '../src/auth/user-state.service';
-import { NAV_KEYS } from '../src/me/me.service';
+import { NAV_KEYS } from '../src/users/effective-access.service';
 import { API, Api, delegate, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb } from './helpers';
 
 let app: NestExpressApplication;
