@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { joinRuns } from '../src/reports/report-join';
+import { joinRuns, type JoinRun } from '../src/reports/report-join';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
 /** Contract 0.15.10810: join between two sources, matched in memory over rows each side read under the caller's own access. */
@@ -13,7 +13,7 @@ afterAll(async () => { await db.end(); });
 const run = (title: string, cols: string[], rows: Record<string, unknown>[], truncated = false) => ({
   key: 'k', title_en: title, title_ar: title, as_of: '2026-11-28T10:00:00.000Z', freshness: 'live', params: { region_id: null, from: null, to: null, company_id: null, group_by: 'state' },
   columns: cols.map((c) => ({ code: c, label_en: c, label_ar: c, kind: c === 'n' ? 'number' : 'text' })), rows, truncated, groups: [], totals: { count: rows.length, sums: {} }, chart: { type: 'bar', series: [] },
-}) as never;
+}) as unknown as JoinRun;
 
 describe('report join', () => {
   const left = run('L', ['site_code', 'state'], [{ site_code: 'A1', state: 'open' }, { site_code: 'b2', state: 'open' }, { site_code: 'C3', state: 'done' }]);
