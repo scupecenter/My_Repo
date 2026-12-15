@@ -10,10 +10,10 @@
  * and an applied draft can be undone back to the snapshot it replaced.
  * Creation is idempotent on the caller's key plus a content fingerprint.
  */
-export type AiDraftKind = "business_case" | "plan" | "document";
+type AiDraftKind = "business_case" | "plan" | "document";
 export type AiDraftStatus =
   "draft" | "in_review" | "approved" | "rejected" | "applied" | "undone";
-export interface AiDraftSource { ref: string; title?: string; read_at?: string }
+interface AiDraftSource { ref: string; title?: string; read_at?: string }
 export interface AiDraft {
   kind: AiDraftKind;
   /** Exact place the draft would land, e.g. pmo_business_cases/{id} or a document path. */
@@ -56,7 +56,7 @@ export function aiDraftErrors(d: AiDraft): string[] {
 
 /** Deterministic content fingerprint (FNV-1a over canonical JSON). */
 export function aiDraftFingerprint(d: AiDraft): string {
-  const canonical = JSON.stringify(d, Object.keys(d).sort());
+  const canonical = JSON.stringify(d, Object.keys(d).sort((a, b) => a.localeCompare(b)));
   let h = 0x811c9dc5;
   for (let i = 0; i < canonical.length; i += 1) {
     h ^= canonical.charCodeAt(i);
@@ -74,7 +74,7 @@ export function aiDraftDiff(
   current: Record<string, unknown>, proposed: Record<string, unknown>,
 ): AiDraftDiffEntry[] {
   const out: AiDraftDiffEntry[] = [];
-  for (const field of [...new Set([...Object.keys(current), ...Object.keys(proposed)])].sort()) {
+  for (const field of [...new Set([...Object.keys(current), ...Object.keys(proposed)])].sort((a, b) => a.localeCompare(b))) {
     const before = current[field];
     const after = proposed[field];
     if (JSON.stringify(before) === JSON.stringify(after)) continue;

@@ -43415,6 +43415,7 @@ paths:
     get:
       tags: [pmo]
       operationId: listPmoAiDrafts
+      description: Lists AI drafts for business cases, plans and documents. A draft is a proposal only and commits, sends and approves nothing.
       summary: List AI drafts for business cases, plans and documents (proposal only)
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -43423,6 +43424,7 @@ paths:
     post:
       tags: [pmo]
       operationId: createPmoAiDraft
+      description: Creates an AI draft from authorised context only, naming its exact place, values, attributes, relations, owner, dates, evidence, sources and field-level diff. Creation is idempotent and commits, sends and approves nothing.
       summary: Create an AI draft (authorised context, place, values, attributes, relations, owner, dates, evidence, sources, diff; idempotent; no commitment, sending or approval)
       x-db-path: pmo_ai_draft_create
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -43435,6 +43437,7 @@ paths:
     post:
       tags: [pmo]
       operationId: decidePmoAiDraft
+      description: Reviews, approves, rejects, applies after approval, or undoes an AI draft. The approver is never the creator.
       summary: Review, approve (never the creator), reject, apply after approval, or undo an AI draft
       x-db-path: pmo_ai_draft_decide
       parameters:
@@ -43450,6 +43453,7 @@ paths:
     get:
       tags: [pmo]
       operationId: pmoBenefitDashboard
+      description: Returns the PMO benefit dashboard: expected, realised and deviation per business case and benefit.
       summary: PMO benefit dashboard (expected, realised and deviation per case and benefit)
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -43478,6 +43482,7 @@ paths:
     get:
       tags: [pmo]
       operationId: getPmoBusinessCase
+      description: Returns one PMO business case with its benefits, economics and governance state.
       summary: One business case with economics, leakage, PIR and completeness errors (11624)
       responses:
         '200':
@@ -43493,6 +43498,7 @@ paths:
     put:
       tags: [pmo]
       operationId: updatePmoBusinessCase
+      description: Updates one PMO business case under optimistic concurrency, with the change assessed before it is stored.
       summary: Edit a draft or rejected business case (step-up, reason, If-Match, audited)
       x-step-up: true
       x-db-path: pmo_business_case_save
@@ -45869,6 +45875,7 @@ paths:
     get:
       tags: [pmo]
       operationId: getPmo14Surface
+      description: Returns the PMO14 surface: stored settings, server-derived scope, grants and typed operations.
       summary: PMO14 surface with stored settings, scope, grants and typed operations
       parameters:
         - { name: project, in: query, required: false, schema: { type: string } }
@@ -45880,6 +45887,7 @@ paths:
     get:
       tags: [pmo]
       operationId: getPmo14Settings
+      description: Resolves the stored hierarchical PMO14 settings layers for the caller.
       summary: Resolve stored hierarchical pmo14 settings
       parameters:
         - { name: project, in: query, required: false, schema: { type: string } }
@@ -45890,6 +45898,7 @@ paths:
     put:
       tags: [pmo]
       operationId: savePmo14Settings
+      description: Saves one PMO14 settings layer with a recorded reason.
       summary: Save a pmo14 settings layer with reason
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
@@ -45901,6 +45910,7 @@ paths:
     post:
       tags: [pmo]
       operationId: rollbackPmo14Settings
+      description: Rolls back a PMO14 settings layer to a stored version.
       summary: Roll back a pmo14 settings layer
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
@@ -45912,6 +45922,7 @@ paths:
     get:
       tags: [pmo]
       operationId: exportPmo14Settings
+      description: Exports the resolved PMO14 settings with their layers.
       summary: Export pmo14 settings
       parameters:
         - { name: project, in: query, required: false, schema: { type: string } }
@@ -45923,6 +45934,7 @@ paths:
     get:
       tags: [pmo]
       operationId: listPmo14Records
+      description: Lists scoped PMO14 records for an item, optionally filtered by kind and status.
       summary: List scoped pmo14 records for an item
       parameters:
         - { name: item, in: query, required: false, schema: { type: string } }
@@ -45935,6 +45947,7 @@ paths:
     post:
       tags: [pmo]
       operationId: createPmo14Record
+      description: Creates a scoped PMO14 record with typed links, events and audit.
       summary: Create a scoped pmo14 record with links
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:
@@ -45946,6 +45959,7 @@ paths:
     post:
       tags: [pmo]
       operationId: transitionPmo14Record
+      description: Transitions a PMO14 record to a new status with a recorded reason.
       summary: Transition a pmo14 record with reason
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -45960,6 +45974,7 @@ paths:
     post:
       tags: [pmo]
       operationId: tickPmo14
+      description: Runs the PMO14 trigger tick; administrators or ai.edit holders only.
       summary: Run the pmo14 background trigger tick
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -45969,6 +45984,7 @@ paths:
     post:
       tags: [pmo]
       operationId: runPmo14Operation
+      description: Runs one typed PMO14 operation over the stored settings; scope and permissions are server-derived.
       summary: Run one typed pmo14 operation
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses:

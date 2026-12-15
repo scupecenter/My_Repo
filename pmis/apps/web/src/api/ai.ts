@@ -136,7 +136,7 @@ export interface AiAskContext {
   language?: 'ar' | 'en';
 }
 /** INT-02: the one unified result bundle every surface renders without re-computing anything. */
-export interface AiAskBundle {
+interface AiAskBundle {
   version: 1;
   request_id: string | null;
   execution_status: 'answered' | 'needs_clarification' | 'no_evidence';
@@ -159,8 +159,6 @@ export const useAiAsk = () => useMutation<AiAskAnswer, ApiError, { question: str
  *  its owner alone, lives 24 hours from its last turn (the daily sweep and any data reset wipe it) and needs the
  *  ask_memory feature switch (default off) next to ask. */
 export interface AiAskSessionSummary { id: string; title: string; created_at: string; updated_at: string; expires_at: string; state?: Record<string, unknown> }
-export interface AiAskTurn { seq: number; question: string; answer: string; sources: AiSource[]; created_at: string }
-export interface AiAskSession extends AiAskSessionSummary { turns: AiAskTurn[] }
 export const useAiAskSessions = (enabled: boolean) => useQuery({
   queryKey: ['ai-ask-sessions'], enabled, queryFn: () => api.get<AiAskSessionSummary[]>('/ai/ask/sessions'),
 });

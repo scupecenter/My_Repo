@@ -81,7 +81,7 @@ const rows = (s: string): string[][] => lines(s).map((l) => l.split('|').map((x)
 const hash = (s: string): string => createHash('sha256').update(s).digest('hex');
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
-export const TELECOM_DICTIONARY = ['on-air', 'grid_power', 'optical_fiber', 'cw', 'te', 'hoto', 'cost-per-on-air', 'contractor'] as const;
+const TELECOM_DICTIONARY = ['on-air', 'grid_power', 'optical_fiber', 'cw', 'te', 'hoto', 'cost-per-on-air', 'contractor'] as const;
 
 /** Pure decision logic per operation; exported for unit tests. */
 export function pmo14Decide(kind: string, body: Body, settings: Record<string, unknown>, grants: string[]): Record<string, unknown> {
