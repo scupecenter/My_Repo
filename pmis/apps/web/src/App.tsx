@@ -12,6 +12,7 @@ import { Shell } from '@/components/Shell';
 import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
 import { Portal, guestAssignment } from '@/pages/Portal';
+import { EnginesHubPage } from '@/pages/EnginesHubPage';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
 import { ConnectExternalAccept } from '@/pages/ConnectExternalAccept';
@@ -232,6 +233,7 @@ function staffRoutes() {
         <Route path="ai/plc-draft-ask" element={<AiPlcDraftAsk />} />
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
+        <Route path="settings/engines-hub" element={<EnginesHubPage />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
