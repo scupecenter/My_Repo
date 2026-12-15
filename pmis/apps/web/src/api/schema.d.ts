@@ -32695,6 +32695,11 @@ export interface components {
             equipment_interval_months?: number;
             template_tokens?: boolean;
         };
+        /** @description 0.15.3121 (ENG-27): the shared comment engine (Settings > Screens > Interface). Off by default; off, the two legacy comment doors run unchanged. */
+        UiCommentEngine: {
+            enabled?: boolean;
+        };
+        /** @description 0.15.945 (UX-2): the Inbox triage (Settings > Screens > Interface). */
         UiTriage: {
             /** @description Triage keys on the Inbox (D, L, U, X, J, K). */
             keys?: boolean;
@@ -39274,6 +39279,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            comment_engine?: components["schemas"]["UiCommentEngine"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             due_dates?: components["schemas"]["UiDueDates"];
@@ -39309,6 +39315,7 @@ export interface components {
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
+            comment_engine?: components["schemas"]["UiCommentEngine"];
             acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             due_dates?: components["schemas"]["UiDueDates"];

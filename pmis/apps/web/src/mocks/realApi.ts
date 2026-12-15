@@ -8,6 +8,16 @@ import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  ['get', '/settings/engines-hub/surface'], // ENG-27 engines hub (12085)
+  ['get', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
+  ['put', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/settings/rollback'], // ENG-27 engines hub (12085)
+  ['get', '/settings/engines-hub/settings/export'], // ENG-27 engines hub (12085)
+  ['get', '/settings/engines-hub/records'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/records'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/records/:id/transition'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/tick'], // ENG-27 engines hub (12085)
+  ['post', '/settings/engines-hub/run'], // ENG-27 engines hub (12085)
   // Engine package I: relations catalogue door (incl. the admin orchestration registry screen) and graph validation.
   ['get', '/engines/catalogue'],
   ['post', '/engines/graph/validate'],
