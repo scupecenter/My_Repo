@@ -7,7 +7,7 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { AskService } from '../ask/ask.service';
 import { RegistersService } from '../registers/registers.service';
 import { ReportsService } from './reports.service';
@@ -82,11 +82,11 @@ const proposeBody = z.object({ register_key: z.string().regex(/^[a-z][a-z0-9_]{1
  */
 @Injectable()
 export class ReportCustomService {
-  constructor(private readonly db: DbService, private readonly access: AccessService,
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService,
     private readonly reports: ReportsService, private readonly registers: RegistersService,
     @Optional() private readonly ask?: AskService) {}
   private async one<T>(sql: Prisma.Sql): Promise<T> {
-    const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql); return rows[0]!.r;
+    const rows = await this.door.queryRows<{ r: T }[]>(sql); return rows[0]!.r;
   }
   async settings(): Promise<CustomSettings & { version?: number; can_edit?: boolean }> {
     try { const s = await this.one<Record<string, unknown>>(Prisma.sql`SELECT reports_custom_state() AS r`);
@@ -352,7 +352,7 @@ export class ReportCustomService {
   }
   async remove(auth: AuthContext, id: string): Promise<void> {
     await this.require(auth, 'edit_definition');
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT report_custom_remove(${id}::uuid)`);
+    await this.door.execute(Prisma.sql`SELECT report_custom_remove(${id}::uuid)`);
   }
   async proposeDataChange(auth: AuthContext, raw: unknown) {
     await this.require(auth, 'propose_data'); const b = parse(proposeBody, raw); const cfg = await this.settings();

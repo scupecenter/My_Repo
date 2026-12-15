@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import type { ReportRun } from './reports.service';
+import type { ReportBy } from './report-catalogue';
+import type { BoardPackSettings } from './board-pack.rules';
+import type { RunQuality } from './report-advanced.rules';
 
 /**
  * Join between two sources (Report Center). The run reads the left source and the right source each through its own register list service, under the
@@ -20,6 +22,28 @@ export const joinSchema = z.object({
   type: z.enum(['inner', 'left']).default('left'),
 }).strict();
 export type JoinSpec = z.infer<typeof joinSchema>;
+
+type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
+export interface ReportRun {
+  key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live' | 'cached';
+  params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; group_by: ReportBy };
+  columns: Col[]; rows: Record<string, unknown>[]; truncated: boolean;
+  groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
+  totals: { count: number; sums: Record<string, number> };
+  chart: { type: 'bar'; series: { label: string; value: number }[] };
+  warnings?: string[];
+  layout: ReturnType<typeof import('./report-advanced.rules').layoutDescriptor>;
+  consistency: { screen: string; print: string; pdf: string; xlsx: string; csv: string; export: string; schedule: string };
+  definition_version?: number | null;
+  board_pack?: {
+    settings: BoardPackSettings; complete: boolean; missing_required: string[];
+    sections: { key: string; report_key: string | null; title_en: string; title_ar: string;
+      required: boolean; present: boolean; narrative?: string; error?: string;
+      run?: { key: string; title_en: string; title_ar: string; as_of: string; totals: { count: number; sums: Record<string, number> }; truncated: boolean } }[];
+  };
+  cache?: { hit: boolean; key: string; expires_at: string | null; budget_exceeded: boolean };
+  quality?: RunQuality;
+}
 
 const norm = (v: unknown): string => (v === null || v === undefined ? '' : String(v)).trim().toLowerCase();
 const num = (v: unknown): number | null => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);

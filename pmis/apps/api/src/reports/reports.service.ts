@@ -6,11 +6,11 @@ import type { AuthContext } from '../auth/auth.types';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { parseIfMatch } from '../common/etag';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { CompanyScoreService } from '../contractors/company-score.service';
 import { RegistersService } from '../registers/registers.service';
 import { REPORT_GROUPS, REPORTS, reportByKey, sourceKindOf, type ReportBy, type ReportDef } from './report-catalogue';
-import { joinRuns, joinSchema } from './report-join';
+import { joinRuns, joinSchema, type ReportRun } from './report-join';
 import { assembleBoardPack, boardPackSections, boardPackSettings, type BoardPackSettings } from './board-pack.rules';
 import { assembleOfficialReport, officialTemplate, pmiReportingSettings, OFFICIAL_TEMPLATES, type BusinessCaseEthicsSource, type LiveSectionRun, type PmiReportingSettings } from './pmi-reporting.rules';
 import { ADVANCED_DEFAULTS, applyCalculatedFields, applyLayout, cacheKey, calculatedFieldProblem, calculatedFieldsSchema, reportLayoutSchema, runQuality, type AdvancedSettings, type RunQuality } from './report-advanced.rules';
@@ -56,26 +56,7 @@ const runBody = z.object({
 
 type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
 type Item = Record<string, unknown>;
-export interface ReportRun {
-  key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live' | 'cached';
-  params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; group_by: ReportBy };
-  columns: Col[]; rows: Record<string, unknown>[]; truncated: boolean;
-  groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
-  totals: { count: number; sums: Record<string, number> };
-  chart: { type: 'bar'; series: { label: string; value: number }[] };
-  warnings?: string[];
-  layout: ReturnType<typeof import('./report-advanced.rules').layoutDescriptor>;
-  consistency: { screen: string; print: string; pdf: string; xlsx: string; csv: string; export: string; schedule: string };
-  definition_version?: number | null;
-  board_pack?: {
-    settings: BoardPackSettings; complete: boolean; missing_required: string[];
-    sections: { key: string; report_key: string | null; title_en: string; title_ar: string;
-      required: boolean; present: boolean; narrative?: string; error?: string;
-      run?: { key: string; title_en: string; title_ar: string; as_of: string; totals: { count: number; sums: Record<string, number> }; truncated: boolean } }[];
-  };
-  cache?: { hit: boolean; key: string; expires_at: string | null; budget_exceeded: boolean };
-  quality?: RunQuality;
-}
+export type { ReportRun } from './report-join';
 
 const BUILT_IN: Col[] = [
   { code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' },
@@ -92,7 +73,7 @@ const BUILT_IN: Col[] = [
  */
 @Injectable()
 export class ReportsService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly score: CompanyScoreService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly score: CompanyScoreService) {}
 
   /** The ready reports the caller may run: the register must be one the caller can view in at least one region. */
   async library(): Promise<{ groups: { key: string; label_en: string; label_ar: string }[]; items: (Omit<ReportDef, 'register' | 'source'> & { definition_kind: 'ready'; source_kind: string; definition_version: number })[] }> {
@@ -150,19 +131,19 @@ export class ReportsService {
   /** Board pack settings (11619): off by default, read on every use. */
   async boardPackCfg(): Promise<BoardPackSettings> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT reports_board_pack_state() AS r`);
+      const rows = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`SELECT reports_board_pack_state() AS r`);
       return boardPackSettings(rows[0]?.r);
     } catch { return boardPackSettings(null); }
   }
   /** PMI/PRINCE2 reporting settings (12111): off by default, read on every use. */
   async pmiCfg(): Promise<PmiReportingSettings> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT reports_pmi_state() AS r`);
+      const rows = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`SELECT reports_pmi_state() AS r`);
       return pmiReportingSettings(rows[0]?.r);
     } catch { return pmiReportingSettings(null); }
   }
   async pmiSettingsState() {
-    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT reports_pmi_state() AS r`);
+    const rows = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`SELECT reports_pmi_state() AS r`);
     const cfg = pmiReportingSettings(rows[0]?.r);
     return { ...(rows[0]?.r as Record<string, unknown>), templates: OFFICIAL_TEMPLATES.map((t) => ({
       key: t.key, topic: t.topic, title_en: t.title_en, title_ar: t.title_ar,
@@ -194,7 +175,7 @@ export class ReportsService {
     }
     const { reason, ...cfg } = b;
     const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
-    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+    const rows = await this.door.queryRows<{ r: unknown }[]>(
       Prisma.sql`SELECT admin_set_reports_pmi(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${version}::int) AS r`);
     return rows[0]!.r;
   }
@@ -302,12 +283,12 @@ export class ReportsService {
         || await this.access.hasGrant(auth, 'benefits_realization', 'view');
       if (!mayRead) businessCaseUnavailable = true;
       else try {
-        const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+        const rows = await this.door.queryRows<{ r: unknown }[]>(
           Prisma.sql`SELECT pmo_business_case_get(${b.business_case_ref}::uuid) AS r`);
         if (rows[0]?.r) {
           businessCase = rows[0].r as BusinessCaseEthicsSource;
           try {
-            const cfgRows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+            const cfgRows = await this.door.queryRows<{ r: unknown }[]>(
               Prisma.sql`SELECT pmo_business_case_settings_json() AS r`);
             if (cfgRows[0]?.r) {
               businessCase = { ...businessCase,
@@ -322,7 +303,7 @@ export class ReportsService {
   }
 
   async boardPackSettingsState() {
-    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT reports_board_pack_state() AS r`);
+    const rows = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`SELECT reports_board_pack_state() AS r`);
     return rows[0]!.r;
   }
   async saveBoardPackSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
@@ -334,7 +315,7 @@ export class ReportsService {
     }).strict(), raw);
     const { reason, ...cfg } = b;
     const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
-    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+    const rows = await this.door.queryRows<{ r: unknown }[]>(
       Prisma.sql`SELECT admin_set_reports_board_pack(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${version}::int) AS r`);
     return rows[0]!.r;
   }
@@ -451,7 +432,7 @@ export class ReportsService {
   /** A materialized snapshot for this exact key, or null. Never breaks a run. */
   private async cacheGet(keyHash: string): Promise<ReportRun | null> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: (ReportRun & { cache_expires_at: string }) | null }[]>(
+      const rows = await this.door.queryRows<{ r: (ReportRun & { cache_expires_at: string }) | null }[]>(
         Prisma.sql`SELECT report_cache_get(${keyHash}::text) AS r`);
       const hit = rows[0]?.r;
       if (!hit) return null;
@@ -466,7 +447,7 @@ export class ReportsService {
   private async cachePut(keyHash: string, key: string, version: number | null, out: ReportRun, ttlSeconds: number): Promise<string | null> {
     try {
       const snapshot = { ...out, cache: undefined, quality: undefined };
-      const rows = await this.db.tx.$queryRaw<{ r: { expires_at: string } }[]>(
+      const rows = await this.door.queryRows<{ r: { expires_at: string } }[]>(
         Prisma.sql`SELECT report_cache_put(${keyHash}::text, ${key}::text, ${version}::int, ${JSON.stringify(snapshot)}::jsonb, ${ttlSeconds}::int) AS r`);
       return rows[0]?.r.expires_at ?? null;
     } catch { return null; }
@@ -475,7 +456,7 @@ export class ReportsService {
   /** Recent average row count of this report: the anomaly baseline (8425). */
   private async qualityBaseline(key: string): Promise<number | null> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: number | null }[]>(
+      const rows = await this.door.queryRows<{ r: number | null }[]>(
         Prisma.sql`SELECT report_quality_baseline(${key}::text) AS r`);
       return rows[0]?.r ?? null;
     } catch { return null; }
@@ -484,7 +465,7 @@ export class ReportsService {
   /** Keep the run quality as history and alert the owner once a day (8425). Never breaks a run. */
   private async recordQuality(key: string, quality: RunQuality): Promise<void> {
     try {
-      await this.db.tx.$executeRaw(Prisma.sql`
+      await this.door.execute(Prisma.sql`
         SELECT report_quality_record(${key}::text, ${quality.score}::int, ${JSON.stringify(quality.alerts)}::jsonb,
           ${quality.row_count}::int, ${quality.baseline_rows}::int, ${JSON.stringify(quality.null_columns)}::jsonb)`);
     } catch { /* quality monitoring never breaks a report run */ }
@@ -493,7 +474,7 @@ export class ReportsService {
   /** Advanced settings (11710); defaults stand until the migration has landed. */
   async advancedCfg(): Promise<AdvancedSettings> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: AdvancedSettings }[]>(Prisma.sql`SELECT reports_advanced_state() AS r`);
+      const rows = await this.door.queryRows<{ r: AdvancedSettings }[]>(Prisma.sql`SELECT reports_advanced_state() AS r`);
       return { ...ADVANCED_DEFAULTS, ...rows[0]!.r };
     } catch { return ADVANCED_DEFAULTS; }
   }
@@ -501,7 +482,7 @@ export class ReportsService {
   /** Performance telemetry: counts and durations only, never row values; never breaks a run. */
   private async recordTelemetry(key: string, ms: number, rows: number, truncated: boolean, status: 'ok' | 'failed', cacheHit = false, budgetExceeded = false): Promise<void> {
     try {
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT report_run_telemetry_record(${key}::text, ${ms}::int, ${rows}::int, ${truncated}::boolean, ${status}::text, ${cacheHit}::boolean, ${budgetExceeded}::boolean)`);
+      await this.door.execute(Prisma.sql`SELECT report_run_telemetry_record(${key}::text, ${ms}::int, ${rows}::int, ${truncated}::boolean, ${status}::text, ${cacheHit}::boolean, ${budgetExceeded}::boolean)`);
     } catch { /* analytics never break a report run */ }
   }
 
@@ -598,7 +579,7 @@ export class ReportsService {
 
   /** True once the PMO metrics engine (metrics dictionary, PMO-09) has landed; until then the PMO report is not offered. */
   private async pmoEngineReady(): Promise<boolean> {
-    const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>`
+    const r = await this.door.queryRows<{ ok: boolean }[]>`
       SELECT (to_regprocedure('public.pmo_metrics_json()') IS NOT NULL
         AND to_regprocedure('public.pmo_metric_value(text,integer,date)') IS NOT NULL) AS ok`;
     return r[0]?.ok === true;
@@ -644,7 +625,7 @@ export class ReportsService {
       { code: 'delivery_batch', label_en: 'Delivery batch', label_ar: 'دفعة التسليم', kind: 'text' },
       { code: 'created_at', label_en: 'Updated', label_ar: 'آخر تحديث', kind: 'date' },
     ];
-    const rows = await this.db.tx.$queryRaw<Item[]>(Prisma.sql`
+    const rows = await this.door.queryRows<Item[]>(Prisma.sql`
       SELECT s.site_code, s.name, s.region_id::text AS region, s.overall_status::text AS state,
         s.project_phase, s.site_type, s.delivery_batch, s.updated_at::text AS created_at
       FROM sites s
@@ -678,7 +659,7 @@ export class ReportsService {
     if (!(await this.pmoEngineReady())) {
       throw problems.validation([{ path: '/key', code: 'invalid', message: 'The PMO metrics engine is not installed yet.' }]);
     }
-    const dict = await this.db.tx.$queryRaw<{ r: { items?: Item[] } }[]>`SELECT pmo_metrics_json() AS r`;
+    const dict = await this.door.queryRows<{ r: { items?: Item[] } }[]>`SELECT pmo_metrics_json() AS r`;
     const items = (dict[0]?.r.items ?? []).filter((i) => i.active !== false);
     const columns: Col[] = [
       { code: 'metric', label_en: 'Metric', label_ar: 'المقياس', kind: 'text' },
@@ -692,7 +673,7 @@ export class ReportsService {
     ];
     const rows: Item[] = [];
     for (const i of items.slice(0, MAX_ROWS)) {
-      const v = await this.db.tx.$queryRaw<{ r: Item }[]>(Prisma.sql`
+      const v = await this.door.queryRows<{ r: Item }[]>(Prisma.sql`
         SELECT pmo_metric_value(${String(i.key)}::text, ${p.region_id ?? null}::int, coalesce(${p.to ?? null}::date, current_date)) AS r`);
       const val = (v[0]?.r ?? {}) as Item;
       rows.push({
@@ -790,7 +771,7 @@ export class ReportsService {
    */
   private async rankingRun(auth: AuthContext, def: ReportDef, by: ReportBy): Promise<ReportRun> {
     const r = await this.score.ranking(auth);
-    const rag = await this.db.tx.$queryRaw<{ v: Record<string, unknown> | null }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'rag.thresholds'`);
+    const rag = await this.door.queryRows<{ v: Record<string, unknown> | null }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'rag.thresholds'`);
     const ctx = ((rag[0]?.v ?? {}) as Record<string, unknown>).contractor_ranking as { enabled?: boolean; green?: number; amber?: number } | undefined;
     const green = ctx?.enabled && typeof ctx.green === 'number' && typeof ctx.amber === 'number' && ctx.green > ctx.amber ? ctx.green : 80;
     const amber = ctx?.enabled && typeof ctx.green === 'number' && typeof ctx.amber === 'number' && ctx.green > ctx.amber ? ctx.amber : 60;
@@ -826,7 +807,7 @@ export class ReportsService {
 
   /** Built-in columns, then the register's list columns (active, shown in the list), numbers marked so they total. */
   private async columnsOf(register: string): Promise<Col[]> {
-    const rf = await this.db.tx.$queryRaw<{ code: string; label_en: string; label_ar: string | null; field_type: string }[]>(Prisma.sql`
+    const rf = await this.door.queryRows<{ code: string; label_en: string; label_ar: string | null; field_type: string }[]>(Prisma.sql`
       SELECT code, label_en, label_ar, field_type FROM register_fields
       WHERE register_key = ${register} AND is_active AND in_list AND NOT derived ORDER BY sort_order, code LIMIT 12`);
     const extra = rf.map((f): Col => ({
@@ -853,7 +834,7 @@ export class ReportsService {
   }
 
   private async moduleOf(keys: string[]): Promise<Map<string, string>> {
-    const rows = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ register_key: string; module_key: string }[]>(Prisma.sql`
       SELECT register_key, module_key FROM register_definitions WHERE register_key = ANY(${keys}::text[])`);
     return new Map(rows.map((r) => [r.register_key, r.module_key]));
   }
@@ -861,7 +842,7 @@ export class ReportsService {
   /** Admin catalogue (11010): entries over the same report_key, off by default. */
   async catalogueEntries(): Promise<CatalogueEntry[]> {
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: { items: CatalogueEntry[] } }[]>(Prisma.sql`SELECT report_catalogue_list() AS r`);
+      const rows = await this.door.queryRows<{ r: { items: CatalogueEntry[] } }[]>(Prisma.sql`SELECT report_catalogue_list() AS r`);
       return rows[0]?.r.items ?? [];
     } catch { return []; }
   }
@@ -870,12 +851,12 @@ export class ReportsService {
     await this.access.requireAdmin('settings', 'edit');
     const { reason, ...item } = parse(catalogueBody, raw);
     if (reportByKey(item.key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'That key is a built-in report.' }]);
-    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT admin_save_report_catalogue_entry(${JSON.stringify(item)}::jsonb, ${reason}::text) AS r`);
+    const rows = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`SELECT admin_save_report_catalogue_entry(${JSON.stringify(item)}::jsonb, ${reason}::text) AS r`);
     return rows[0]!.r;
   }
   async catalogueRemove(auth: AuthContext, key: string, raw: unknown) {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw ?? {});
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT admin_remove_report_catalogue_entry(${key}::text, ${b.reason}::text)`);
+    await this.door.execute(Prisma.sql`SELECT admin_remove_report_catalogue_entry(${key}::text, ${b.reason}::text)`);
   }
 }

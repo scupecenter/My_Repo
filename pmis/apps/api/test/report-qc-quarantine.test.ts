@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   REPORT_QC_DEFAULTS, classifyCorrectionRequest, correctionRoute, decideQuarantine,
   entersOfficialReport, officialReportRows, quarantineQueue, type QuarantineItem,
-} from '../src/reports/report-qc-quarantine.rules';
+} from '../src/reports/report-custom.rules';
 
 const item: QuarantineItem = { record_id: 'r1', reason: 'duplicate_suspect', owner: 'qc-lead', state: 'quarantined', quarantined_at: '2026-12-10T00:00:00Z', sla_hours: 24 };
 describe('AI-03.17/AI-04.04 (off by default)', () => {

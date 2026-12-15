@@ -27,6 +27,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/ask-presence": {
         parameters: {
             query?: never;
@@ -46,6 +47,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/board-pack/settings": {
         parameters: {
             query?: never;
@@ -66,6 +68,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/cache/invalidate": {
         parameters: {
             query?: never;
@@ -85,6 +88,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/catalogue": {
         parameters: {
             query?: never;
@@ -108,6 +112,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/catalogue/{key}": {
         parameters: {
             query?: never;
@@ -127,6 +132,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom": {
         parameters: {
             query?: never;
@@ -144,6 +150,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom/ask-draft": {
         parameters: {
             query?: never;
@@ -163,6 +170,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom/drill": {
         parameters: {
             query?: never;
@@ -179,6 +187,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom/export": {
         parameters: {
             query?: never;
@@ -195,6 +204,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom/plan": {
         parameters: {
             query?: never;
@@ -211,6 +221,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom/preview": {
         parameters: {
             query?: never;
@@ -227,6 +238,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom/settings": {
         parameters: {
             query?: never;
@@ -244,6 +256,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom/{id}": {
         parameters: {
             query?: never;
@@ -260,6 +273,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom/{id}/diff": {
         parameters: {
             query?: never;
@@ -276,6 +290,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom/{id}/publish": {
         parameters: {
             query?: never;
@@ -292,6 +307,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom/{id}/rollback": {
         parameters: {
             query?: never;
@@ -308,6 +324,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom/{id}/schedule": {
         parameters: {
             query?: never;
@@ -324,6 +341,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom/{id}/snapshot": {
         parameters: {
             query?: never;
@@ -340,6 +358,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/custom/{id}/versions": {
         parameters: {
             query?: never;
@@ -356,6 +375,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/data-changes": {
         parameters: {
             query?: never;
@@ -373,6 +393,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/data-changes/{id}/decide": {
         parameters: {
             query?: never;
@@ -389,6 +410,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/designs": {
         parameters: {
             query?: never;
@@ -412,6 +434,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/designs/from-view": {
         parameters: {
             query?: never;
@@ -431,6 +454,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/designs/{id}": {
         parameters: {
             query?: never;
@@ -450,6 +474,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/packs": {
         parameters: {
             query?: never;
@@ -473,6 +498,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/packs/{id}": {
         parameters: {
             query?: never;
@@ -492,6 +518,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/packs/{id}/run": {
         parameters: {
             query?: never;
@@ -511,6 +538,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/performance": {
         parameters: {
             query?: never;
@@ -530,6 +558,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/pmi/assemble": {
         parameters: {
             query?: never;
@@ -549,6 +578,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/pmi/settings": {
         parameters: {
             query?: never;
@@ -569,6 +599,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/quality": {
         parameters: {
             query?: never;
@@ -588,6 +619,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/ready": {
         parameters: {
             query?: never;
@@ -607,6 +639,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/ready/{key}/compare": {
         parameters: {
             query?: never;
@@ -626,6 +659,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/ready/{key}/consistency-check": {
         parameters: {
             query?: never;
@@ -645,6 +679,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/reports/ready/{key}/run": {
         parameters: {
             query?: never;
@@ -664,6 +699,7 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
     "/sales-readiness/entitlements/settings": {
         parameters: {
             query?: never;
@@ -41002,6 +41038,7 @@ export interface components {
                 source_kind?: "register" | "company_score" | "sites" | "pmo_metrics" | "board_pack";
                 definition_version?: number;
             }[];
+        };
         ReportAskPresence: {
             visible?: boolean;
             reason?: string;
@@ -41009,6 +41046,9 @@ export interface components {
             non_blocking?: boolean;
             label_en?: string;
             label_ar?: string;
+        } & {
+            [key: string]: unknown;
+        };
         ReportCatalogueEntry: {
             key: string;
             register: string;
@@ -41022,6 +41062,7 @@ export interface components {
             default_view: "table" | "grouped" | "chart" | "cards";
             enabled: boolean;
             sort_order: number;
+        };
         ReportCatalogueEntryInput: {
             key: string;
             register: string;
@@ -41044,6 +41085,7 @@ export interface components {
             /** @default 100 */
             sort_order: number;
             reason: string;
+        };
         ReportCitation: {
             id?: string;
             value?: number;
@@ -41052,6 +41094,9 @@ export interface components {
             as_of?: string;
             record_count?: number;
             query_id?: string;
+        } & {
+            [key: string]: unknown;
+        };
         ReportCustomPreview: {
             narrative?: string;
             citations?: components["schemas"]["ReportCitation"][];
@@ -41061,6 +41106,9 @@ export interface components {
             qc?: {
                 [key: string]: unknown;
             };
+        } & {
+            [key: string]: unknown;
+        };
         ReportDesign: {
             /** Format: uuid */
             id: string;
@@ -41072,6 +41120,7 @@ export interface components {
             owner_name: string | null;
             /** Format: date-time */
             updated_at: string;
+        };
         ReportDesignInput: {
             /**
              * Format: uuid
@@ -41082,6 +41131,7 @@ export interface components {
             name: string;
             options?: components["schemas"]["ReportDesignOptions"];
             shared?: boolean;
+        };
         ReportDesignOptions: {
             /** @enum {string} */
             view?: "table" | "cards" | "grouped" | "chart";
@@ -41093,8 +41143,10 @@ export interface components {
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
             join?: components["schemas"]["ReportJoin"];
+        };
         ReportDesigns: {
             items: components["schemas"]["ReportDesign"][];
+        };
         ReportJoin: {
             /** @description Another ready report that reads a register; not the ranking, not this report. */
             source: string;
@@ -41107,6 +41159,7 @@ export interface components {
              * @enum {string}
              */
             type: "inner" | "left";
+        };
         ReportRun: {
             key: string;
             title_en: string;
@@ -41173,6 +41226,7 @@ export interface components {
                 [key: string]: unknown;
             };
             warnings?: string[];
+        };
         ReportRunInput: {
             region_id?: number;
             /** Format: date */
@@ -41191,6 +41245,7 @@ export interface components {
             narratives?: {
                 [key: string]: string;
             };
+        };
         SiteEsgAssessment: {
             /** Format: uuid */
             id: string;
@@ -69346,6 +69401,7 @@ export interface operations {
                 content?: never;
             };
         };
+    };
     assembleReportPmi: {
         parameters: {
             query?: never;
@@ -69442,6 +69498,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     checkReportConsistency: {
         parameters: {
             query?: never;
@@ -69473,6 +69530,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     compareReport: {
         parameters: {
             query?: never;
@@ -69506,6 +69564,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     createReportDesignFromView: {
         parameters: {
             query?: never;
@@ -69536,6 +69595,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     decideReportDataChange: {
         parameters: {
             query?: never;
@@ -69567,6 +69627,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     diffCustomReportVersions: {
         parameters: {
             query?: {
@@ -69594,6 +69655,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     drillCustomReport: {
         parameters: {
             query?: never;
@@ -69623,6 +69685,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     exportCustomReport: {
         parameters: {
             query?: never;
@@ -69652,6 +69715,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     getReadyReports: {
         parameters: {
             query?: never;
@@ -69672,6 +69736,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     getReportAdvancedSettings: {
         parameters: {
             query?: never;
@@ -69694,6 +69759,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     getReportAskPresence: {
         parameters: {
             query?: {
@@ -69719,6 +69785,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     getReportBoardPackSettings: {
         parameters: {
             query?: never;
@@ -69741,6 +69808,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     getReportCatalogue: {
         parameters: {
             query?: never;
@@ -69764,6 +69832,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     getReportCustomSettings: {
         parameters: {
             query?: never;
@@ -69786,6 +69855,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     getReportPerformance: {
         parameters: {
             query?: {
@@ -69811,6 +69881,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     getReportPmiSettings: {
         parameters: {
             query?: never;
@@ -69833,6 +69904,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     getReportQuality: {
         parameters: {
             query?: {
@@ -69858,6 +69930,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     invalidateReportCache: {
         parameters: {
             query?: never;
@@ -69888,6 +69961,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     listCustomReportVersions: {
         parameters: {
             query?: never;
@@ -69912,6 +69986,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     listCustomReports: {
         parameters: {
             query?: never;
@@ -69934,6 +70009,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     listReportDataChanges: {
         parameters: {
             query?: never;
@@ -69956,6 +70032,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     listReportDesigns: {
         parameters: {
             query?: {
@@ -69979,6 +70056,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     listReportPacks: {
         parameters: {
             query?: never;
@@ -70001,6 +70079,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
         };
+    };
     planCustomReport: {
         parameters: {
             query?: never;
@@ -70030,6 +70109,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     previewCustomReport: {
         parameters: {
             query?: never;
@@ -70059,6 +70139,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     proposeReportDataChange: {
         parameters: {
             query?: never;
@@ -70088,6 +70169,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     publishCustomReport: {
         parameters: {
             query?: never;
@@ -70119,6 +70201,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     putReportBoardPackSettings: {
         parameters: {
             query?: never;
@@ -70150,6 +70233,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     putReportCustomSettings: {
         parameters: {
             query?: never;
@@ -70181,6 +70265,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     putReportPmiSettings: {
         parameters: {
             query?: never;
@@ -70229,6 +70314,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     removeCustomReport: {
         parameters: {
             query?: never;
@@ -70250,6 +70336,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     removeReportCatalogueEntry: {
         parameters: {
             query?: never;
@@ -70276,6 +70363,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     removeReportDesign: {
         parameters: {
             query?: never;
@@ -70297,6 +70385,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     removeReportPack: {
         parameters: {
             query?: never;
@@ -70318,6 +70407,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     rollbackCustomReport: {
         parameters: {
             query?: never;
@@ -70349,6 +70439,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     runReport: {
         parameters: {
             query?: never;
@@ -70378,6 +70469,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     runReportPack: {
         parameters: {
             query?: never;
@@ -70403,6 +70495,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
     salesEntitlementsSettings: {
         parameters: {
             query?: never;
@@ -71101,6 +71194,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     saveReportAdvancedSettings: {
         parameters: {
             query?: never;
@@ -71131,6 +71225,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     saveReportCatalogueEntry: {
         parameters: {
             query?: never;
@@ -71157,6 +71252,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     saveReportDesign: {
         parameters: {
             query?: never;
@@ -71183,6 +71279,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     saveReportPack: {
         parameters: {
             query?: never;
@@ -71213,6 +71310,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
+    };
     scheduleCustomReport: {
         parameters: {
             query?: never;
@@ -71244,6 +71342,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     snapshotCustomReport: {
         parameters: {
             query?: never;
@@ -71269,6 +71368,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
+    };
     verifySalesAuditExport: {
         parameters: {
             query?: never;

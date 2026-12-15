@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { ReportsService } from './reports.service';
 import { joinSchema } from './report-join';
 import { calculatedFieldsSchema, reportLayoutSchema } from './report-advanced.rules';
@@ -41,12 +41,12 @@ const itemSchema = z.object({
  */
 @Injectable()
 export class ReportDesignsService {
-  constructor(private readonly db: DbService, private readonly reports: ReportsService) {}
+  constructor(private readonly door: DbDoorService, private readonly reports: ReportsService) {}
 
   async list(key?: string) {
     // Built-in and enabled admin catalogue keys alike (11010).
     if (key !== undefined && !(await this.reports.resolveReportDef(key))) throw problems.notFound();
-    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT report_design_list(${key ?? null}::text) AS r`);
+    const rows = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`SELECT report_design_list(${key ?? null}::text) AS r`);
     return rows[0]!.r;
   }
 
@@ -54,7 +54,7 @@ export class ReportDesignsService {
     const b = parse(itemSchema, raw);
     if (!(await this.reports.resolveReportDef(b.report_key))) throw problems.notFound();
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT report_design_save(${JSON.stringify(b)}::jsonb) AS r`);
+      const rows = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`SELECT report_design_save(${JSON.stringify(b)}::jsonb) AS r`);
       return rows[0]!.r;
     } catch (e) {
       const p = mapDbError(e);
@@ -68,7 +68,7 @@ export class ReportDesignsService {
     const b = parse(fromViewSchema, raw);
     if (!(await this.reports.resolveReportDef(b.report_key))) throw problems.notFound();
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT report_design_from_view(${b.view_id}::uuid, ${b.report_key}::text, ${b.name ?? null}::text, ${b.shared ?? false}::boolean) AS r`);
+      const rows = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`SELECT report_design_from_view(${b.view_id}::uuid, ${b.report_key}::text, ${b.name ?? null}::text, ${b.shared ?? false}::boolean) AS r`);
       return rows[0]!.r;
     } catch (e) {
       const p = mapDbError(e);
@@ -80,7 +80,7 @@ export class ReportDesignsService {
   async remove(id: string): Promise<void> {
     if (!z.string().uuid().safeParse(id).success) throw problems.notFound();
     try {
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT report_design_remove(${id}::uuid)`);
+      await this.door.execute(Prisma.sql`SELECT report_design_remove(${id}::uuid)`);
     } catch (e) {
       const p = mapDbError(e);
       if (p) throw p;

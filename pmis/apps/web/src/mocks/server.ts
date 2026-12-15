@@ -1,6 +1,6 @@
 import { voiceHandlers } from './handlers.voice';
 import { setupServer } from 'msw/node';
-import { handlers } from './handlers';
+import { handlers, reportsHandlers } from './handlers';
 import { advancedOpsHandlers } from './handlers.advancedOps';
 import { documentHandlers } from './handlers.documents';
 import { docsGridHandlers } from './handlers.docsGrid';
@@ -53,7 +53,6 @@ import { timeTrackingHandlers } from './handlers.timeTracking';
 import { libraryHandlers } from './handlers.library';
 import { pmoHandlers } from './handlers.pmo';
 import { wikiHandlers } from './handlers.wiki';
-import { reportsHandlers } from './handlers.reports';
 import { aiHandlers } from './handlers.ai';
 import { constructionPackHandlers } from './handlers.constructionPack';
 import { siteEsgAssetHandlers } from './handlers.siteEsgAsset';

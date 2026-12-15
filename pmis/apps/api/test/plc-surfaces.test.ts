@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLC_SURFACES, plcExportAllowed, plcGateApprovalAllowed, plcOfflineProblems, plcReportVersionProblems, plcRetentionDecision, plcShareLinkUsable, plcSurfaceVisible, plcSyncPlan, plcWebhookPayload } from '../src/reports/plc-surfaces.rules';
+import { PLC_SURFACES, plcExportAllowed, plcGateApprovalAllowed, plcOfflineProblems, plcReportVersionProblems, plcRetentionDecision, plcShareLinkUsable, plcSurfaceVisible, plcSyncPlan, plcWebhookPayload } from '../src/reports/report-custom.rules';
 
 const now = new Date('2026-12-14T10:00:00Z');
 describe('PLC-126..140 surfaces/retention/permissions/offline/reports (off by default)', () => {

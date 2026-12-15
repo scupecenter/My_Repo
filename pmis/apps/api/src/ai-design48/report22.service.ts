@@ -4,8 +4,8 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
-import { Ai48Store, ai48Module, rejectForgedScope } from './persisted';
+import { DbDoorService } from '../platform/db-door';
+import { Ai48Store, rejectForgedScope } from './persisted';
 import { REPORT22_OPS, runReport22 } from './report22.dispatch';
 
 export const REPORT22_ITEMS = ['PLATREV-08','AI-11.02','AI-13.01','AI-13.02','AI-13.03','AI-13.06','AI-13.07','AI-13.08','AI-13.09','AI-13.10','ASK-01','ASK-02','ASK-03','ASK-04','ASK-05','ASK-06','ASK-07','ASK-08','ASK-09','ASK-10','ASK-11','ASK-12','INT-01','INT-02','INT-03','INT-04','INT-06','INT-07','INT-08'] as const;
@@ -38,8 +38,8 @@ const transitionBody = z.object({ to: z.string().min(1).max(32), reason: z.strin
 export class Design48Report22Service implements OnModuleInit, OnModuleDestroy {
   private readonly store: Ai48Store;
   private timer: NodeJS.Timeout | undefined;
-  constructor(private readonly db: DbService, private readonly access: AccessService) {
-    this.store = new Ai48Store(db, access);
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService) {
+    this.store = new Ai48Store(door.database(), access);
   }
   onModuleInit(): void {
     if (process.env.AI48_TICK_DISABLED === '1' || process.env.NODE_ENV === 'test') return;
@@ -62,8 +62,8 @@ export class Design48Report22Service implements OnModuleInit, OnModuleDestroy {
     const settings = await this.store.effectiveSettings(REPORT22_SETTINGS_KEY, REPORT22_DEFAULTS, project ?? null);
     return {
       group: 'report22', route: 'ai/design48/report22', settingsKey: REPORT22_SETTINGS_KEY,
-      items: REPORT22_ITEMS.map((item) => ({ item, module: ai48Module(item),
-        grants: ctx.grants.filter((x) => x.startsWith(`${ai48Module(item)}.`) || x.startsWith('ai.')) })),
+      items: REPORT22_ITEMS.map((item) => ({ item, module: this.store.moduleOf(item),
+        grants: ctx.grants.filter((x) => x.startsWith(`${this.store.moduleOf(item)}.`) || x.startsWith('ai.')) })),
       scope: { user_id: ctx.scope.user_id, roles: ctx.scope.roles, regions: ctx.scope.regions, is_admin: ctx.scope.is_admin },
       grants: ctx.grants, settings, settingsLayers: resolved.layers ?? [],
       settingsScopes: ['global', 'tenant', 'project', 'role', 'user'],
