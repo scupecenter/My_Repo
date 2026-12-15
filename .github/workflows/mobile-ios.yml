@@ -30,7 +30,7 @@ concurrency:
 jobs:
   ios:
     name: Connect Mobile iOS unsigned build
-    runs-on: macos-15
+    runs-on: xcode-27 # Capacitor 9 requires Xcode 27; macos-15/26 images stop at Xcode 16/26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
