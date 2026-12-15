@@ -2406,6 +2406,18 @@ BEGIN
     'outbox', public.plc22_outbox_dispatch(100));
 END $$;
 
+-- plc22_initiation_decide seats project_members through this definer door:
+-- pmis_definer (BYPASSRLS) needs SELECT and INSERT on it, nothing more, and
+-- the app roles keep no write right. Guarded: in lexicographic migration
+-- order this file runs before 7226 creates project_members, and 9643 (which
+-- sorts after 7226) grants the same rights then; in numeric order this block
+-- grants them here. Idempotent either way.
+DO $$ BEGIN
+  IF to_regclass('public.project_members') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON public.project_members TO pmis_definer';
+  END IF;
+END $$;
+
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'public.plc22_initiation_actor(text)','public.plc22_initiation_visible(uuid,uuid)',

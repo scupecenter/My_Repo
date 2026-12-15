@@ -123,7 +123,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.pmo_automation_emit(p_kind text, p_subject jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE kind_row jsonb; f public.automation_flows%ROWTYPE;
-  period_key text; target text; notify_kind text; flows_n int := 0; fired_n int := 0; notified_n int := 0;
+  claim_key text; claim_target text; notify_kind text; flows_n int := 0; fired_n int := 0; notified_n int := 0;
   errs jsonb := '[]'::jsonb; act jsonb; recips uuid[]; n int;
   t_en text; t_ar text; b_en text; b_ar text; link text;
 BEGIN
@@ -136,19 +136,22 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/kind', 'code', 'invalid', 'message', 'kind is gate_decided or demand_accepted.'))));
   END IF;
   notify_kind := kind_row ->> 'notify_kind';
-  target := coalesce(p_subject ->> 'decision_id', p_subject ->> 'demand_id', p_subject ->> 'subject_id', p_subject ->> 'target', '');
-  -- Canonical root-event claim (ARCHPLAN-06/AUTO-01): the same period_key the one intake
+  claim_target := coalesce(p_subject ->> 'decision_id', p_subject ->> 'demand_id', p_subject ->> 'subject_id', p_subject ->> 'target', '');
+  -- Canonical root-event claim (ARCHPLAN-06/AUTO-01): the same period_key value the one intake
   -- automation_emit_event uses ('event:' || occurrence_key), so whichever door emits a root
   -- event first claims the fire row and the other door is a no-op — one channel per event.
-  period_key := 'event:' || coalesce(nullif(btrim(p_subject ->> 'occurrence_key'), ''),
-    CASE p_kind WHEN 'gate_decided' THEN 'gate-decision:' || target
-                WHEN 'demand_accepted' THEN 'demand-accepted:' || target
-                ELSE p_kind || ':' || target END);
+  -- claim_key/claim_target, never period_key/target: those are column names of
+  -- automation_flow_fires, and a PL/pgSQL variable sharing a column name makes
+  -- the INSERT ... ON CONFLICT reference ambiguous at runtime.
+  claim_key := 'event:' || coalesce(nullif(btrim(p_subject ->> 'occurrence_key'), ''),
+    CASE p_kind WHEN 'gate_decided' THEN 'gate-decision:' || claim_target
+                WHEN 'demand_accepted' THEN 'demand-accepted:' || claim_target
+                ELSE p_kind || ':' || claim_target END);
   FOR f IN SELECT * FROM public.automation_flows x
            WHERE x.enabled AND x.trigger ->> 'kind' = 'pmo_event' AND x.trigger ->> 'event' = p_kind ORDER BY x.code LOOP
     flows_n := flows_n + 1;
     INSERT INTO public.automation_flow_fires (rule_id, period_key, target)
-    VALUES (f.id, period_key, target) ON CONFLICT (rule_id, period_key, target) DO NOTHING;
+    VALUES (f.id, claim_key, claim_target) ON CONFLICT (rule_id, period_key, target) DO NOTHING;
     IF NOT FOUND THEN CONTINUE; END IF;
     fired_n := fired_n + 1;
     BEGIN
@@ -179,8 +182,8 @@ BEGIN
       END LOOP;
     EXCEPTION WHEN OTHERS THEN
       DELETE FROM public.automation_flow_fires
-        WHERE rule_id = f.id AND automation_flow_fires.period_key = pmo_automation_emit.period_key
-          AND automation_flow_fires.target = pmo_automation_emit.target;
+        WHERE rule_id = f.id AND automation_flow_fires.period_key = claim_key
+          AND automation_flow_fires.target = claim_target;
       errs := errs || jsonb_build_object('flow', f.code, 'error', left(SQLERRM, 500));
     END;
   END LOOP;

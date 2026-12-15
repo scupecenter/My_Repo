@@ -829,6 +829,14 @@ BEGIN
   -- projects stays the 2640 table: member-scoped SELECT for the app role (9183), writes only
   -- through the definer doors; the definer gets the write rights pmo_project_save needs.
   EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.projects TO pmis_definer';
+  -- project_members (7226) stays member-scoped for the app roles (no app write
+  -- right, repeated in app_grants.sql); the initiation definer door (12083,
+  -- plc22_initiation_decide) seats the approved package's assignments and
+  -- steering members, so pmis_definer -- BYPASSRLS owner of that door -- gets
+  -- SELECT and INSERT only: no UPDATE, no DELETE, no app-role change.
+  IF to_regclass('public.project_members') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT, INSERT ON public.project_members TO pmis_definer';
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
     EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.projects FROM %s',
       (SELECT string_agg(rolname, ', ' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));

@@ -874,11 +874,27 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
     END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-      EXECUTE format('GRANT SELECT, DELETE ON public.%I TO pmis_reset_owner', t);
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
-      EXECUTE format('GRANT SELECT, DELETE ON public.%I TO sham_reset_owner', t);
+    -- Reset rights follow the classification below: plans/lines/events are
+    -- delete tables (SELECT+DELETE); rollout_setting_overrides is keep
+    -- configuration, and the reset check requires SELECT+UPDATE on a keep
+    -- table (to lock it during a reset) -- SELECT+DELETE there refuses
+    -- every reset. The keep table gets no DELETE right.
+    IF t = 'rollout_setting_overrides' THEN
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+        EXECUTE format('REVOKE DELETE ON public.%I FROM pmis_reset_owner', t);
+        EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+      END IF;
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+        EXECUTE format('REVOKE DELETE ON public.%I FROM sham_reset_owner', t);
+        EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO sham_reset_owner', t);
+      END IF;
+    ELSE
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+        EXECUTE format('GRANT SELECT, DELETE ON public.%I TO pmis_reset_owner', t);
+      END IF;
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+        EXECUTE format('GRANT SELECT, DELETE ON public.%I TO sham_reset_owner', t);
+      END IF;
     END IF;
   END LOOP;
   EXECUTE 'GRANT SELECT, INSERT, UPDATE ON public.task_instances, public.pmo_wbs_nodes, public.pmo_wbs_dependencies TO pmis_definer';

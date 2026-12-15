@@ -321,7 +321,7 @@ CREATE OR REPLACE FUNCTION public.pmo_gate_execution_complete(p_decision_id uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); why text := nullif(btrim(coalesce(p_reason, '')), '');
   q public.pmo_gate_execution_queue%ROWTYPE;
-  before_status text; after_status text; set_sql text;
+  before_status text; after_status text; set_sql text; status_type text;
 BEGIN
   IF a IS NULL OR NOT public.app_actor_is_system_admin() THEN
     RAISE EXCEPTION 'pmo gate execution: System Admin only' USING ERRCODE = 'insufficient_privilege';
@@ -336,9 +336,9 @@ BEGIN
   END IF;
   IF q.subject_kind = 'site' THEN
     after_status := CASE WHEN q.requested_action = 'kill' THEN 'cancelled' ELSE 'on_hold' END;
-    IF to_regclass('public.sites') IS NULL OR NOT EXISTS (
-      SELECT 1 FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'overall_status') THEN
+    SELECT udt_name INTO status_type FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'overall_status';
+    IF to_regclass('public.sites') IS NULL OR status_type IS NULL THEN
       PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The site execution state is not available yet; the decision stays pending.'));
     END IF;
     EXECUTE 'SELECT overall_status::text FROM public.sites WHERE id = $1 FOR UPDATE'
@@ -346,7 +346,9 @@ BEGIN
     IF before_status IS NULL THEN
       PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such site; the decision stays pending.'));
     END IF;
-    EXECUTE 'UPDATE public.sites SET overall_status = $1 WHERE id = $2'
+    -- overall_status is the "OverallStatus" enum, not text: cast the bound
+    -- parameter to the column's own type (udt_name), never assign text to it.
+    EXECUTE format('UPDATE public.sites SET overall_status = $1::%I WHERE id = $2', status_type)
       USING after_status, q.subject_id;
   ELSE
     after_status := CASE WHEN q.requested_action = 'kill' THEN 'terminated' ELSE 'on_hold' END;

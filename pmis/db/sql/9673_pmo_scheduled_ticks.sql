@@ -714,7 +714,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.pmo_tick_run(p_code text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); t public.pmo_ticks%ROWTYPE; run_id uuid;
-  result jsonb; run_status text;
+  tick_result jsonb; run_status text;
 BEGIN
   IF a IS NULL AND public.app_ctx_get('job_name') IS NULL THEN
     RAISE EXCEPTION 'pmo tick run: a signed-in actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
@@ -730,7 +730,7 @@ BEGIN
   END IF;
   INSERT INTO public.pmo_tick_runs (tick_code, run_by) VALUES (p_code, a) RETURNING id INTO run_id;
   BEGIN
-    result := CASE p_code
+    tick_result := CASE p_code
       WHEN 'risk_snapshot' THEN public.pmo_tick_risk_snapshot()
       WHEN 'contract_expiry' THEN public.pmo_tick_contract_expiry()
       WHEN 'allocation_expiry' THEN public.pmo_tick_allocation_expiry()
@@ -739,11 +739,13 @@ BEGIN
       WHEN 'gate_due' THEN public.pmo_tick_gate_due()
       WHEN 'portfolio_review' THEN public.pmo_tick_portfolio_review()
     END;
-    IF result IS NULL THEN RAISE EXCEPTION 'pmo tick run: no implementation for tick %', p_code; END IF;
-    run_status := CASE WHEN result ->> 'status' = 'skipped' THEN 'skipped' ELSE 'done' END;
-    UPDATE public.pmo_tick_runs SET status = run_status, finished_at = now(), result = result WHERE id = run_id;
-    UPDATE public.pmo_ticks SET last_run_at = now(), last_result = result, updated_at = now() WHERE code = p_code;
-    RETURN jsonb_build_object('tick', p_code, 'status', run_status, 'result', result);
+    IF tick_result IS NULL THEN RAISE EXCEPTION 'pmo tick run: no implementation for tick %', p_code; END IF;
+    run_status := CASE WHEN tick_result ->> 'status' = 'skipped' THEN 'skipped' ELSE 'done' END;
+    -- tick_result, never a variable named result: pmo_tick_runs.result is a
+    -- column, and result = result is an ambiguous reference at runtime.
+    UPDATE public.pmo_tick_runs SET status = run_status, finished_at = now(), result = tick_result WHERE id = run_id;
+    UPDATE public.pmo_ticks SET last_run_at = now(), last_result = tick_result, updated_at = now() WHERE code = p_code;
+    RETURN jsonb_build_object('tick', p_code, 'status', run_status, 'result', tick_result);
   EXCEPTION WHEN OTHERS THEN
     UPDATE public.pmo_tick_runs SET status = 'error', finished_at = now(), error = left(SQLERRM, 1000) WHERE id = run_id;
     UPDATE public.pmo_ticks SET last_run_at = now(),
