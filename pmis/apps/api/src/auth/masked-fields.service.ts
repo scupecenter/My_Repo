@@ -2,10 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { DbService } from '../db/db.service';
-import type { AuthContext } from '../auth/auth.types';
-import { StepUpService } from '../auth/step-up.service';
-import { parseIfMatch } from './etag';
-import { parse } from './zod';
+import type { AuthContext } from './auth.types';
+import { StepUpService } from './step-up.service';
+import { parseIfMatch } from '../common/etag';
+import { parse } from '../common/zod';
 
 /** Where a masked field is omitted: the AI context, the BI feed, or both (migration 1843). */
 export type MaskScope = 'ai' | 'feed';
