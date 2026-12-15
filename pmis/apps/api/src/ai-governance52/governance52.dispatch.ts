@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import type { Ai48Ctx, Ai48Op, Ai48Store } from '../ai-design48/persisted';
+import { type Body, str, opt, num, hash, lines } from '../ai-design48/dispatch-helpers';
 
 /**
  * Governance-52 operations (PLATREV-01/02/03/05, AI-01, AI-04, AI-12, SYS,
@@ -67,20 +67,6 @@ export const GOV52_OPS: Ai48Op[] = [
 ];
 const GOV52_KIND: Record<string, string> = {"eval-gate": "gate", "model-register": "registry", "usage-observe": "observe", "policy-route": "route", "provider-switch": "route", "settings-resolve": "settings", "capability-toggle": "toggle", "classify-mask": "classify", "kill-switch": "kill", "budget-check": "budget", "audit-append": "audit", "retention-apply": "retention", "degrade-mode": "degrade", "qc-input": "qc", "qc-output": "qc", "qc-severity": "severity", "qc-correction-draft": "correction", "quality-dashboard": "quality", "qc-rule-version": "qcrule", "golden-run": "gate", "live-metrics": "observe", "drift-check": "drift", "incident-open": "incident", "periodic-review": "review", "gateway-route": "route", "orchestrator-plan": "plan", "metric-define": "metric", "query-plan": "queryplan", "retrieval-search": "retrieval", "policy-evaluate": "policy", "qc-engine-run": "qc", "domain-service": "registry", "lineage-record": "audit", "central-settings": "settings", "memory-state": "memory", "encryption-posture": "encryption", "residency-route": "residency", "deletion-propagate": "deletion", "cache-invalidate": "cache", "file-scan": "filescan", "query-limits": "queryplan", "supply-chain": "supply", "output-sanitise": "sanitise", "secrets-scan": "secrets", "abuse-limits": "budget", "incident-drill": "incident", "monitoring-surface": "surface", "audit-surface": "surface", "knowledge-surface": "surface", "settings-surface": "surface", "approvals-surface": "approvals", "models-surface": "surface"};
 
-type Body = Record<string, unknown>;
-const str = (b: Body, k: string): string => {
-  const v = b[k];
-  if (typeof v !== 'string' || !v.trim()) throw new Error(`missing field ${k}`);
-  return v.trim();
-};
-const opt = (b: Body, k: string): string => (typeof b[k] === 'string' ? (b[k] as string).trim() : '');
-const num = (b: Body, k: string): number => {
-  const v = Number(b[k]);
-  if (!Number.isFinite(v)) throw new Error(`field ${k} must be a number`);
-  return v;
-};
-const hash = (s: string): string => createHash('sha256').update(s).digest('hex');
-const lines = (s: string): string[] => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 
 /** Pure decision logic per operation kind; exported for unit tests. */
 export function gov52Decide(kind: string, body: Body, settings: Record<string, unknown>, grants: string[]): Record<string, unknown> {

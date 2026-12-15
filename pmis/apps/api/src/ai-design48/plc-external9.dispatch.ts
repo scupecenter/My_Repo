@@ -4,6 +4,7 @@ import {
   PLC_EXTERNAL_STORAGE, type PlcConnector, type PlcDataClass, type PlcExternalFact,
 } from '../ai/plc-external-read.rules';
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
+import { type Body, str, optStr } from './dispatch-helpers';
 
 const f = (name: string, label_en: string, label_ar: string, type: Ai48Field['type'] = 'text', options?: string[]): Ai48Field =>
   ({ name, label_en, label_ar, type, options });
@@ -19,9 +20,6 @@ export const PLCEXTERNAL9_OPS: Ai48Op[] = [
   { op: 'storage-policy', item: 'PLC-124', write: true, fields: [f('retentionHours', 'Content retention hours', 'ساعات احتفاظ المحتوى', 'number'), f('trainingRequested', 'Request training use', 'طلب استخدام للتدريب', 'boolean')] },
   { op: 'kill-switch', item: 'PLC-125', write: true, fields: [f('level', 'Kill-switch level', 'مستوى مفتاح الإيقاف', 'select', ['global', 'tenant', 'project', 'connector', 'model', 'capability']), f('source', 'Failed source (optional)', 'المصدر الفاشل (اختياري)')] },
 ];
-type Body = Record<string, unknown>;
-const str = (b: Body, k: string): string => { const v = b[k]; if (typeof v !== 'string' || !v.trim()) throw new Error(`missing field ${k}`); return v.trim(); };
-const optStr = (b: Body, k: string): string | undefined => (typeof b[k] === 'string' && (b[k] as string).trim() ? (b[k] as string).trim() : undefined);
 const list = (b: Body, k: string): string[] => (optStr(b, k) ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 
 /** Stored settings only: the body can never supply or widen a connector,

@@ -1,4 +1,5 @@
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
+import { type Body, str, opt, csv, bool, num, lines, numbersIn } from './dispatch-helpers';
 
 /**
  * Search14 persisted operations: AI-02.01..08 (Ask, search, knowledge,
@@ -31,14 +32,6 @@ export const SEARCH14_OPS: Ai48Op[] = [
   { op: 'thread-summary', item: 'AI-07.03', write: true, fields: [f('thread', 'Thread lines: [ISO date] Sender: text', 'السلسلة', 'textarea')] },
 ];
 
-type Body = Record<string, unknown>;
-const str = (b: Body, k: string): string => { const v = b[k]; if (typeof v !== 'string' || !v.trim()) throw new Error(`missing field ${k}`); return v.trim(); };
-const opt = (b: Body, k: string): string => (typeof b[k] === 'string' ? (b[k] as string).trim() : '');
-const csv = (b: Body, k: string): string[] => opt(b, k).split(',').map((x) => x.trim()).filter(Boolean);
-const bool = (b: Body, k: string): boolean => b[k] === true || b[k] === 'true';
-const num = (b: Body, k: string): number => { const v = Number(b[k]); if (!Number.isFinite(v)) throw new Error(`field ${k} must be a number`); return v; };
-const lines = (text: string): string[] => text.split('\n').map((s) => s.trim()).filter(Boolean);
-const numbersIn = (text: string): string[] => text.match(/\d+(?:[.,]\d+)?%?/g) ?? [];
 const sentences = (text: string): string[] => text.split(/(?<=[.!؟?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
 const settingNum = (settings: Record<string, unknown>, key: string, fallback: number): number => {
   const v = Number(settings[key]); return Number.isFinite(v) ? v : fallback;

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { Ai48Ctx, Ai48Op, Ai48Store } from '../ai-design48/persisted';
 import {
   approveAiDraft, approveInitiationScope, assertInitiationScopeStatement,
@@ -6,6 +5,7 @@ import {
   reviewAiDraft, undoAiDraftEdit,
   type AiDraftKind, type AiDraftProposal, type AiDraftRole,
 } from '../pmo-wbs/initiation-scope-ai-draft-rules';
+import { type Body, str, opt, csv, num, hash, lines } from '../ai-design48/dispatch-helpers';
 
 /**
  * WBS-21 persisted completion on carrier #3873 (feat/pmo-06-wbs-scheduling):
@@ -155,22 +155,7 @@ export const WBS21_OPS: Ai48Op[] = [
     F('reason', 'Reason (reject)', 'السبب'), F('idempotencyKey', 'Idempotency key', 'مفتاح عدم التكرار')] },
 ];
 
-type Body = Record<string, unknown>;
-const str = (b: Body, k: string): string => {
-  const v = b[k];
-  if (typeof v !== 'string' || !v.trim()) throw new Error(`missing field ${k}`);
-  return v.trim();
-};
-const opt = (b: Body, k: string): string => (typeof b[k] === 'string' ? (b[k] as string).trim() : '');
-const num = (b: Body, k: string): number => {
-  const v = Number(b[k]);
-  if (!Number.isFinite(v)) throw new Error(`field ${k} must be a number`);
-  return v;
-};
-const lines = (s: string): string[] => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-const csv = (s: string): string[] => s.split(',').map((x) => x.trim()).filter(Boolean);
 const rows = (s: string): string[][] => lines(s).map((l) => l.split('|').map((x) => x.trim()));
-const hash = (s: string): string => createHash('sha256').update(s).digest('hex');
 
 /** Critical-path forward pass; returns finish day, critical codes and float per task. */
 export function criticalPath(tasks: Array<{ code: string; duration: number; preds: string[] }>) {
