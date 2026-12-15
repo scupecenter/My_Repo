@@ -15,6 +15,7 @@ import {
   verifySignedLicense,
 } from "./signed-license";
 import { parse } from "../common/zod";
+import { inGrace, moduleAllowed, seatState } from "./license-entitlements.rules";
 import { DbService } from "../db/db.service";
 import {
   activateLicenseSchema,
@@ -340,7 +341,23 @@ export class SalesReadinessService {
   }
   async entitlements() {
     await this.access.requireAdmin("admin.settings", "view");
-    return this.call(Prisma.sql`SELECT license_entitlements_json() AS j`);
+    const j = (await this.call(Prisma.sql`SELECT license_entitlements_json() AS j`)) as Record<string, unknown>;
+    // The pure rules mirror the SQL judgement (9966): the seat and grace
+    // figures are recomputed here from the same inputs the database used.
+    const seats = seatState(
+      typeof j.seat_limit === "number" ? j.seat_limit : null,
+      typeof j.seats_used === "number" ? j.seats_used : 0,
+      j.enforce_seats === true,
+    );
+    return {
+      ...j,
+      seats_remaining: seats.seats_remaining,
+      seat_limit_exceeded: seats.exceeded,
+      in_grace: inGrace(
+        typeof j.expires_at === "string" ? j.expires_at : null,
+        typeof j.grace_days === "number" ? j.grace_days : 30,
+      ),
+    };
   }
   async saveEntitlements(kind: string, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
@@ -350,7 +367,11 @@ export class SalesReadinessService {
   }
   async moduleAllowed(module: string) {
     await this.access.requireAdmin("admin.settings", "view");
-    return this.call(Prisma.sql`SELECT license_module_allowed(${module}::text) AS j`);
+    const j = (await this.call(Prisma.sql`SELECT license_module_allowed(${module}::text) AS j`)) as Record<string, unknown>;
+    // Same judgement as the pure rule: an unlisted module is refused only
+    // while module enforcement is on.
+    const allowed = moduleAllowed(j.licensed === true ? [module] : ["__unlisted__"], module, j.enforce_modules === true);
+    return { ...j, allowed };
   }
 
   // --- Signed-update trust (9967) ---

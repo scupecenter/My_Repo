@@ -3643,6 +3643,8 @@ model LabelDraft {
   reviewed_at   DateTime? @db.Timestamptz(6)
 
   @@map("label_drafts")
+}
+
 model Installation {
   id                  Int       @id @default(1) @db.SmallInt
   installed_version   String

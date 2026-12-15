@@ -149,7 +149,7 @@ function EntitlementsSection() {
           <input name="grace_days" type="number" min={0} max={365} defaultValue={st.grace_days} className={inputCls} /></label>
         <div><p className={labelCls}>{t("salesReadiness.ent_diagnostics_include")}</p>
           {["version", "license", "settings_keys", "open_cases", "recent_errors"].map((k) => (
-            <span key={k} className="mr-3">{check(`diag_${k}`, t(`salesReadiness.diag_${k}`), st.diagnostics_include.includes(k))}</span>
+            <span key={k} className="me-3">{check(`diag_${k}`, t(`salesReadiness.diag_${k}`), st.diagnostics_include.includes(k))}</span>
           ))}</div>
         <label className={labelCls}>{t("salesReadiness.ent_vendor_name")}
           <input name="vendor_name" maxLength={120} defaultValue={st.vendor_name} className={inputCls} /></label>
@@ -973,7 +973,7 @@ export function SalesReadinessSettings() {
           <div>
             <p className={labelCls}>{t("salesReadiness.channels")}</p>
             {(["in_app", "email", "phone"] as const).map((c) => (
-              <label key={c} className="mr-3 text-sm"><input type="checkbox" name={`channel_${c}`} /> {c}</label>
+              <label key={c} className="me-3 text-sm"><input type="checkbox" name={`channel_${c}`} /> {c}</label>
             ))}
           </div>
           <label className="text-sm"><input type="checkbox" name="is_default" /> {t("salesReadiness.is_default")}</label>
