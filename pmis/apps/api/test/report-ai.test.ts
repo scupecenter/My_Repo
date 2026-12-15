@@ -10,8 +10,8 @@ import { actor, plainAdmin, type Actor } from './wf-helpers';
 /**
  * AI features of the intelligence center (R1-11, A1..A5; contract 0.15.11721, migrations 1670 and 11721; re-founded on Report Center 11720). Every call runs through the AI door and every output gets a full audit row; a human must
  * confirm generated content before it is sent; the kill switch stops every endpoint. The PMO-09 dictionary
- * is not on this stack, so the metric-grounded paths answer honestly (definition-only summary, deferred
- * scan, variance 404) — they activate when the dictionary lands. The suite puts both settings back.
+ * is on this stack, so the metric-grounded paths answer from system data (cited summary, band scan,
+ * variance explanation). The suite puts both settings back.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -107,14 +107,15 @@ describe('report AI and conversation (11721)', () => {
     expect(saved.body.saved.version).toBeGreaterThanOrEqual(1);
   });
 
-  it('A2: executive summary is a draft grounded on the report definition while the dictionary is absent', async () => {
+  it('A2: executive summary is a draft grounded on dictionary values', async () => {
     const a = await aiUser();
     const viewId = await makeView(a.user.id, 'Report AI test summary');
-    const res = await a.api.call('post', '/reports/ai/summary', { report_view_id: viewId });
+    const res = await a.api.call('post', '/reports/ai/summary', { report_view_id: viewId, metric_keys: ['sites_active'] });
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('draft');
-    expect(res.body.grounding).toBe('report_definition_only');
-    expect(res.body.text).toBe('No metric figures were available for this report.');
+    expect(res.body.grounding).toBe('system_data_only');
+    expect(res.body.citations.length).toBeGreaterThan(0);
+    expect(res.body.text).toBe('generated answer');
     const one = await a.api.call('get', `/reports/ai/outputs/${res.body.output_id}`);
     expect(one.status).toBe(200);
     expect(one.body).toMatchObject({ feature: 'report_summary', status: 'draft' });
@@ -147,7 +148,7 @@ describe('report AI and conversation (11721)', () => {
     expect(ok.status).toBe(200);
   });
 
-  it('A3: the scan answers deferred while the dictionary is absent, and no_bands without bands', async () => {
+  it('A3: the scan checks banded dictionary metrics, and no_bands without bands', async () => {
     const admin = await aiAdmin();
     const user = await aiUser();
     expect((await user.api.call('post', '/reports/ai/anomaly-scan', {})).status).toBe(403);
@@ -155,16 +156,21 @@ describe('report AI and conversation (11721)', () => {
     expect(noBands.status).toBe(200);
     expect(noBands.body.status).toBe('no_bands');
     await setReportAiCfg({ ...REPORT_AI_OFF, anomaly_bands: { sites_active: { low: 0, high: 100000, severity: 'warning' } } });
-    const deferred = await admin.api.call('post', '/reports/ai/anomaly-scan', {});
-    expect(deferred.status).toBe(200);
-    expect(deferred.body.status).toBe('deferred');
+    const scanned = await admin.api.call('post', '/reports/ai/anomaly-scan', {});
+    expect(scanned.status).toBe(200);
+    expect(scanned.body.status).toBe('ok');
+    expect(scanned.body.checked).toBe(1);
+    expect(scanned.body.anomalies).toEqual([]);
     await setReportAiCfg(REPORT_AI_OFF);
   });
 
-  it('A4: variance explainer answers 404 while the metric is not available', async () => {
+  it('A4: variance explainer answers from the dictionary metric', async () => {
     const a = await aiUser();
     const res = await a.api.call('post', '/reports/ai/variance', { metric_key: 'sites_active' });
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(200);
+    expect(res.body.value.key).toBe('sites_active');
+    expect(res.body.citations.length).toBeGreaterThan(0);
+    expect(res.body.text).toBe('generated answer');
   });
 
   it('A5: the settings round-trip with reason and If-Match', async () => {
