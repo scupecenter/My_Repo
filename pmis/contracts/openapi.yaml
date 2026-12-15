@@ -22834,6 +22834,90 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '413': { description: The file is over 10 MB. }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/ask:
+    post:
+      operationId: postAiAsk
+      summary: Ask a free-form question over records of the AI record reader (0.15.9588, citations spec)
+      description: 'The free-form ask on the reader layer. With records (up to the record cap) the answer is about exactly those anchor records - the Ask about this record button sends them; without records the question''s significant words (4+ letters, at most 5) are the text filter across the five kinds (a per-kind share of the cap). Every record is read as the caller through the reader: row security is the gate, masked field codes are omitted, a hidden or missing record is silently dropped, never revealed. The answer cites the records it read; an answer built on no records says so plainly. Audited as an ai_calls row (feature ask, its own switch in ai.config, default off). Needs the ai view right and a mode that is not off.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [question], properties: { question: { type: string, minLength: 1, maxLength: 2000 }, session_id: { type: string, format: uuid, description: '0.15.9734: continue this ask session (needs the ask_memory switch); without it the ask is stateless. The last 10 turns (6000 characters at most, oldest dropped first) are prepended to the prompt; the turn is stored on success.' }, context: { type: object, description: 'AI-02/ASK/QAL-03 structured context envelope {surface, selection[{kind,id}], filters, period{from,to}, language}; the server validates it, caps the selection by ai.config memory.context_max_selection and re-reads every selected record as the caller - forged or hidden ids never enter the state, plan or prompt. Filters and period narrow the records read and stay visible in the bundle state.', additionalProperties: true }, clarification_answer: { type: string, maxLength: 64, description: 'ASK-03: the chosen clarification option id; recorded in the visible state.' }, records: { type: array, minItems: 1, maxItems: 10000, description: 'Anchor records; more than the record cap in force is 422 naming the cap.', items: { type: object, required: [kind, id], properties: { kind: { type: string, enum: [register-record, task, document, company, warehouse-item] }, id: { type: string, maxLength: 64 } } } } } } } } }
+      responses:
+        '200': { description: 'The answer, the records it read and the unified INT-02 bundle (table, chart, openable citations, query plan, QC warnings, clarification, proposed actions, execution status, visible state). An ambiguous question answers needs_clarification with options and no model call (id null).', content: { application/json: { schema: { $ref: '#/components/schemas/AiAskAnswer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/ask/convert:
+    post:
+      operationId: convertAiAsk
+      summary: Convert an ask answer to a proposed task, report or decision (0.15.9734)
+      description: 'Proposal only: the proposal is stored in the caller''s own session state and audited (ai_ask_proposal_create); creating the real task or report, or taking the decision, stays with its own domain door, permission and approval. Owner only (404 otherwise); refused while ai.config memory.proposals_enabled is off.'
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [session_id, kind, title], properties: { session_id: { type: string, format: uuid }, kind: { type: string, enum: [task, report, decision] }, title: { type: string, minLength: 1, maxLength: 300 }, note: { type: string, maxLength: 2000 } } } } } }
+      responses:
+        '200': { description: 'The stored proposal and its execution status (proposed, never executed here).', content: { application/json: { schema: { type: object, required: [proposal, execution_status], properties: { proposal: { type: object, additionalProperties: true }, execution_status: { type: string, enum: [proposed] } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/ask/sessions:
+    post:
+      operationId: createAskSession
+      summary: Open an ask session (0.15.9734, ask memory)
+      description: 'Opens a short multi-turn session for the free-form ask (ITEM-ASK-MEMORY, migration 9734). The session belongs to its owner alone - nobody else lists, reads, continues or deletes it, a System Admin included - and expires 24 hours after its last turn (the daily ai_ask_memory sweep removes the expired; a data reset wipes them). At most 20 live sessions per user: the 21st create expires the caller''s own oldest, so starting a conversation never fails. Needs the ai view right, a mode that is not off, and the ask and ask_memory feature switches on (both default off; ask_memory needs ask - saving one without the other is refused at the config door).'
+      tags: [AI]
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { context: { type: object, description: 'Optional starting context envelope, validated and re-read as the caller, stored as the visible dialogue state.', additionalProperties: true } } } } } }
+      responses:
+        '200': { description: 'The new session (untitled until its first turn).', content: { application/json: { schema: { $ref: '#/components/schemas/AiAskSessionSummary' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    get:
+      operationId: listAskSessions
+      summary: List my ask sessions (0.15.9734, ask memory)
+      description: 'The caller''s own live sessions, newest first, at most 20; the expired are excluded. No region scope: a session is the caller''s, region-independent; the records read inside each turn still pass the reader''s own gates at read time.'
+      tags: [AI]
+      responses:
+        '200': { description: 'The caller''s live sessions.', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AiAskSessionSummary' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/ask/sessions/{session_id}:
+    get:
+      operationId: getAskSession
+      summary: Read one of my ask sessions with its turns (0.15.9734, ask memory)
+      description: 'The session and its turns in seq order. Owner only: anyone else - and an expired session - answers 404, the same shape as a session that does not exist, so existence is never leaked.'
+      tags: [AI]
+      parameters:
+        - { name: session_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'The session with its turns.', content: { application/json: { schema: { $ref: '#/components/schemas/AiAskSession' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: renameAskSession
+      summary: Rename one of my ask sessions (0.15.9734, ask memory)
+      description: 'Gives the caller''s own live session a working title (1..120 characters, audited). Owner only: anyone else - and an expired session - answers 404, so existence is never leaked.'
+      tags: [AI]
+      parameters:
+        - { name: session_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [title], properties: { title: { type: string, minLength: 1, maxLength: 120 } } } } } }
+      responses:
+        '200': { description: 'The renamed session.', content: { application/json: { schema: { $ref: '#/components/schemas/AiAskSessionSummary' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      operationId: deleteAskSession
+      summary: Delete one of my ask sessions (0.15.9734, ask memory)
+      description: 'Deletes the caller''s own session, one click, no reason - personal working data, like a draft. The turns go with it. Owner only, 404-shaped refusal otherwise.'
+      tags: [AI]
+      parameters:
+        - { name: session_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'Deleted.', content: { application/json: { schema: { type: object, required: [ok], properties: { ok: { type: boolean } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /ai/records/{kind}/{id}:
     get:
       operationId: getAiRecord
@@ -22978,6 +23062,90 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [thread_id, question], properties: { thread_id: { type: string, format: uuid }, question: { type: string, minLength: 1, maxLength: 2000 } } } } } }
       responses:
         '200': { description: 'Whether the answer was written into the Connect Ask thread; written false carries the reason (no_citations or connect_ask_surface_not_merged) and written true carries the answer message id.', content: { application/json: { schema: { type: object, required: [written], properties: { written: { type: boolean }, reason: { type: string, enum: [no_citations, connect_ask_surface_not_merged] }, id: { type: string, format: uuid } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/training/modules:
+    get:
+      operationId: getAiTrainingModules
+      summary: Approved simulation training modules for the caller (AI-11.01)
+      description: 'In-system training on simulation data only: approved, versioned modules with quizzes; correct options never leave the server. Behind the ask gate (ai.config mode not off, ask switch on, ai view right). No production record is read.'
+      tags: [AI]
+      responses:
+        '200':
+          description: 'The servable training modules with simulation badges.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [module_id, title_ar, title_en, content_version, data_source, pass_score_percent, quiz]
+                      properties:
+                        module_id: { type: string }
+                        title_ar: { type: string }
+                        title_en: { type: string }
+                        content_version: { type: integer }
+                        data_source: { type: string, enum: [simulation] }
+                        simulation_badge_ar: { type: string }
+                        simulation_badge_en: { type: string }
+                        pass_score_percent: { type: integer }
+                        quiz:
+                          type: array
+                          items:
+                            type: object
+                            required: [question_id, prompt_ar, prompt_en, options]
+                            properties:
+                              question_id: { type: string }
+                              prompt_ar: { type: string }
+                              prompt_en: { type: string }
+                              options:
+                                type: array
+                                items:
+                                  type: object
+                                  required: [id, labelAr, labelEn]
+                                  properties:
+                                    id: { type: string }
+                                    labelAr: { type: string }
+                                    labelEn: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/training/grade:
+    post:
+      operationId: postAiTrainingGrade
+      summary: Grade one simulation training quiz for the caller (AI-11.01)
+      description: 'Server-side grading against the approved catalogue; returns score, pass verdict and the caller own completed module ids. Behind the ask gate. No production record is read or written.'
+      tags: [AI]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [module_id, answers]
+              properties:
+                module_id: { type: string, minLength: 1, maxLength: 80 }
+                answers: { type: object, additionalProperties: { type: string, maxLength: 80 } }
+      responses:
+        '200':
+          description: 'The grade and the caller completion state for the module.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [module_id, content_version, answered, correct, score_percent, passed, completed_module_ids]
+                properties:
+                  module_id: { type: string }
+                  content_version: { type: integer }
+                  answered: { type: integer }
+                  correct: { type: integer }
+                  score_percent: { type: integer }
+                  passed: { type: boolean }
+                  completed_module_ids: { type: array, items: { type: string } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -45610,6 +45778,47 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    AiAskTurn:
+      type: object
+      required: [seq, question, answer, sources, created_at]
+      description: 'One turn of an ask session (0.15.9734).'
+      properties:
+        seq: { type: integer, minimum: 1, maximum: 50 }
+        question: { type: string }
+        answer: { type: string }
+        sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
+        created_at: { type: string, format: date-time }
+    AiAskAnswer:
+      type: object
+      required: [id, text, sources, bundle]
+      description: 'The free-form ask answer with its unified bundle; id is null on a clarification (no model call was made).'
+      properties:
+        id: { type: [string, 'null'], format: uuid }
+        text: { type: string }
+        sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
+        bundle: { $ref: '#/components/schemas/AiAskBundle' }
+    AiAskBundle:
+      type: object
+      additionalProperties: true
+      description: 'INT-02 unified result bundle: version, request_id, execution_status (answered, needs_clarification, no_evidence), answer, deterministic table and chart (every number traces to citation_ids), openable citations (reader-door api path plus web path when one exists, as_of), query plan (intent, entities, filters, period, grain, limit, records_read, semantic, as_of), qc_warnings, clarification options, proposed_actions and the visible dialogue state.'
+    AiAskSessionSummary:
+      type: object
+      required: [id, title, created_at, updated_at, expires_at]
+      description: 'An ask session without its turns (0.15.9734).'
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, description: 'The first question, trimmed to 120 characters.' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, description: '24 hours after the last turn.' }
+        state: { type: object, additionalProperties: true, description: 'Structured visible dialogue state: context envelope, clarification answer, proposals, turn count, last sources.' }
+    AiAskSession:
+      allOf:
+        - $ref: '#/components/schemas/AiAskSessionSummary'
+        - type: object
+          required: [turns]
+          properties:
+            turns: { type: array, items: { $ref: '#/components/schemas/AiAskTurn' } }
     AssetLifecyclePicture:
       type: object
       required: [warranty_alert_days, maintenance_alert_days, assets]
