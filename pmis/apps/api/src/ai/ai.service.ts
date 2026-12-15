@@ -16,7 +16,7 @@ import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
   evalByCategory, evalGate, feedbackEvalCandidates, feedbackSummary, knowledgeRefusal, knowledgeStatus,
-  automationDecision, capabilityRefusal, normalizeGovernance, promptDiff, registryRefusal, routingDecision, traceFor, usageAnalytics,
+  automationDecision, capabilityRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
   validateGovernance, type AiGovernance, type AiSensitivity, type AiTrace,
 } from "./ai-governance";
 import {
@@ -619,6 +619,8 @@ export class AiService {
     if (!gate.allowed) throw new ProblemException(403, "action_forbidden", { detail: gate.reason ?? "AI platform gate refused the call." });
     const knowledge = knowledgeRefusal(gov, sourceKinds);
     if (knowledge) throw new ProblemException(403, "action_forbidden", { detail: knowledge });
+    const injection = retrievedContentRefusal(gov, sourceKinds, prompt);
+    if (injection) throw new ProblemException(403, "action_forbidden", { detail: injection });
     const capRefused = capabilityRefusal(gov, feature);
     if (capRefused) throw new ProblemException(403, "action_forbidden", { detail: capRefused });
     const language = opts.language ?? detectLanguage(prompt);

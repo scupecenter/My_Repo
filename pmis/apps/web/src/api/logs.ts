@@ -2,7 +2,7 @@
 // so they are easy to swap for the generated ones once contracts/openapi.yaml has them.
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
-import { trackRealJob } from '@/lib/hybrid';
+import { trackRealJob } from './hybrid';
 import type { Job, UserPickerItem } from './types';
 import type { components } from './schema';
 
