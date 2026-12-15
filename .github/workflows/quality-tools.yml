@@ -174,9 +174,33 @@ jobs:
           curl -sf -u "admin:$SONAR_ADMIN_PASSWORD" \
             'http://localhost:9000/api/measures/component?component=pmis&metricKeys=bugs,vulnerabilities,code_smells,security_hotspots,duplicated_lines_density,coverage,complexity,cognitive_complexity,ncloc' \
             > sonar-reports/measures.json
-          curl -sf -u "admin:$SONAR_ADMIN_PASSWORD" \
-            'http://localhost:9000/api/issues/search?componentKeys=pmis&ps=1&facets=types,severities' \
-            > sonar-reports/issues.json
+          # Export every issue (paginated, ps=500), not only counts: repair
+          # waves need file/line/rule per issue. ps=1 hid the detail.
+          python3 - <<'PYEOF'
+          import base64, json, os, urllib.request
+          auth = base64.b64encode(("admin:" + os.environ["SONAR_ADMIN_PASSWORD"]).encode()).decode()
+          issues, components, page, total, facets = [], {}, 1, None, []
+          while total is None or len(issues) < total:
+              url = ("http://localhost:9000/api/issues/search?componentKeys=pmis"
+                     f"&ps=500&p={page}&facets=types,severities,rules")
+              req = urllib.request.Request(url, headers={"Authorization": "Basic " + auth})
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  data = json.load(resp)
+              total = data["total"]
+              if page == 1:
+                  facets = data.get("facets", [])
+              issues.extend(data.get("issues", []))
+              for comp in data.get("components", []):
+                  components[comp["key"]] = comp
+              if not data.get("issues"):
+                  break
+              page += 1
+          assert len(issues) == total, f"exported {len(issues)} of {total} issues"
+          with open("sonar-reports/issues.json", "w") as fh:
+              json.dump({"total": total, "issues": issues,
+                         "components": list(components.values()), "facets": facets}, fh)
+          print(f"exported {len(issues)} SonarQube issues in full")
+          PYEOF
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json
           measures = {m['metric']: m.get('value', '') for m in json.load(open('sonar-reports/measures.json'))['component'].get('measures', [])}
