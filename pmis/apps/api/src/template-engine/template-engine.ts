@@ -246,10 +246,29 @@ export function sanitizeHtml(html: string): string {
     const allowed = ALLOWED_ATTRS[tag];
     const kept: string[] = [];
     if (allowed) {
-      for (const m of attrs.matchAll(/([A-Za-z][A-Za-z0-9-]*)[ 	]*=[ 	]*("[^"]*"|'[^']*'|[^\s>"']+)/g)) {
-        const name = m[1]!.toLowerCase();
+      let p = 0;
+      while (p < attrs.length) {
+        while (p < attrs.length && /[ \t/]/.test(attrs[p]!)) p++;
+        const nameStart = p;
+        while (p < attrs.length && /[A-Za-z0-9-]/.test(attrs[p]!)) p++;
+        const rawName = attrs.slice(nameStart, p);
+        while (p < attrs.length && /[ \t]/.test(attrs[p]!)) p++;
+        if (!rawName || attrs[p] !== '=') { while (p < attrs.length && !/[ \t]/.test(attrs[p]!)) p++; continue; }
+        p++;
+        while (p < attrs.length && /[ \t]/.test(attrs[p]!)) p++;
+        let value = '';
+        const quote = attrs[p];
+        if (quote === '"' || quote === "'") {
+          const end = attrs.indexOf(quote, p + 1);
+          value = end < 0 ? attrs.slice(p + 1) : attrs.slice(p + 1, end);
+          p = end < 0 ? attrs.length : end + 1;
+        } else {
+          const valueStart = p;
+          while (p < attrs.length && !/[\s>"']/.test(attrs[p]!)) p++;
+          value = attrs.slice(valueStart, p);
+        }
+        const name = rawName.toLowerCase();
         if (!allowed.has(name)) continue;
-        const value = m[2]!.replace(/^["']|["']$/g, '');
         if ((name === 'href' || name === 'src') && !/^(https?:\/\/|mailto:|tel:|data:image\/(?:png|jpeg|gif|webp)[;,])/i.test(value.trim())) continue;
         kept.push(`${name}="${escapeHtml(value)}"`);
       }
