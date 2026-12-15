@@ -11,10 +11,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** EVM control account settings */
+        /**
+         * EVM control account settings
+         * @description EVM control account settings
+         */
         get: operations["pmoEvmSettings"];
         put?: never;
-        /** Save EVM settings (audited) */
+        /**
+         * Save EVM settings (audited)
+         * @description Save EVM settings (audited)
+         */
         post: operations["pmoEvmSettingsSave"];
         delete?: never;
         options?: never;
@@ -35,7 +41,10 @@ export interface paths {
          */
         get: operations["getPmiUncertaintySettings"];
         put?: never;
-        /** Save PMI uncertainty simulation settings (0.15.12113) */
+        /**
+         * Save PMI uncertainty simulation settings (0.15.12113)
+         * @description Save PMI uncertainty simulation settings (0.15.12113)
+         */
         post: operations["savePmiUncertaintySettings"];
         delete?: never;
         options?: never;
@@ -110,10 +119,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List persisted budgets with reserve drawdowns */
+        /**
+         * List persisted budgets with reserve drawdowns
+         * @description List persisted budgets with reserve drawdowns
+         */
         get: operations["pmoPlcBudgetList"];
         put?: never;
-        /** Create a persisted budget with contingency and management reserve (idempotent, audited) */
+        /**
+         * Create a persisted budget with contingency and management reserve (idempotent, audited)
+         * @description Create a persisted budget with contingency and management reserve (idempotent, audited)
+         */
         post: operations["pmoPlcBudgetCreate"];
         delete?: never;
         options?: never;
@@ -128,7 +143,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One persisted budget with its reserve drawdowns */
+        /**
+         * One persisted budget with its reserve drawdowns
+         * @description One persisted budget with its reserve drawdowns
+         */
         get: operations["pmoPlcBudgetGet"];
         put?: never;
         post?: never;
@@ -147,7 +165,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Draw down contingency (inside tolerance) or management reserve (governance decision required) */
+        /**
+         * Draw down contingency (inside tolerance) or management reserve (governance decision required)
+         * @description Draw down contingency (inside tolerance) or management reserve (governance decision required)
+         */
         post: operations["pmoPlcReserveDrawdown"];
         delete?: never;
         options?: never;
@@ -202,10 +223,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** PLC tolerance settings (PLC-069/070/071, stored caps, off by default) */
+        /**
+         * PLC tolerance settings (PLC-069/070/071, stored caps, off by default)
+         * @description PLC tolerance settings (PLC-069/070/071, stored caps, off by default)
+         */
         get: operations["pmoPlcToleranceSettings"];
         put?: never;
-        /** Save PLC tolerance settings (admin, reason, version, audited; a locked cap is never removed or loosened) */
+        /**
+         * Save PLC tolerance settings (admin, reason, version, audited; a locked cap is never removed or loosened)
+         * @description Save PLC tolerance settings (admin, reason, version, audited; a locked cap is never removed or loosened)
+         */
         post: operations["pmoPlcToleranceSettingsSave"];
         delete?: never;
         options?: never;
@@ -240,10 +267,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** PLC governance settings (PLC-063..068, stored matrix and decision policy, off by default) */
+        /**
+         * PLC governance settings (PLC-063..068, stored matrix and decision policy, off by default)
+         * @description PLC governance settings (PLC-063..068, stored matrix and decision policy, off by default)
+         */
         get: operations["pmoPlcGovernanceSettings"];
         put?: never;
-        /** Save PLC governance settings (admin, reason, version, audited; a locked matrix row is never removed or loosened) */
+        /**
+         * Save PLC governance settings (admin, reason, version, audited; a locked matrix row is never removed or loosened)
+         * @description Save PLC governance settings (admin, reason, version, audited; a locked matrix row is never removed or loosened)
+         */
         post: operations["pmoPlcGovernanceSettingsSave"];
         delete?: never;
         options?: never;
@@ -278,7 +311,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List PLC decisions visible to the caller (PLC-063..068) */
+        /**
+         * List PLC decisions visible to the caller (PLC-063..068)
+         * @description List PLC decisions visible to the caller (PLC-063..068)
+         */
         get: operations["pmoPlcDecisionList"];
         put?: never;
         /**
@@ -299,7 +335,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One PLC decision with recorded votes and current revocations */
+        /**
+         * One PLC decision with recorded votes and current revocations
+         * @description One PLC decision with recorded votes and current revocations
+         */
         get: operations["pmoPlcDecisionGet"];
         put?: never;
         post?: never;
@@ -336,10 +375,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List delegations visible to the caller (PLC-065) */
+        /**
+         * List delegations visible to the caller (PLC-065)
+         * @description List delegations visible to the caller (PLC-065)
+         */
         get: operations["pmoPlcDelegationList"];
         put?: never;
-        /** Create a delegation within the stored ceilings (PLC-065) */
+        /**
+         * Create a delegation within the stored ceilings (PLC-065)
+         * @description Create a delegation within the stored ceilings (PLC-065)
+         */
         post: operations["pmoPlcDelegationCreate"];
         delete?: never;
         options?: never;
@@ -356,7 +401,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke a delegation with a reason (PLC-065/067) */
+        /**
+         * Revoke a delegation with a reason (PLC-065/067)
+         * @description Revoke a delegation with a reason (PLC-065/067)
+         */
         post: operations["pmoPlcDelegationRevoke"];
         delete?: never;
         options?: never;
@@ -371,10 +419,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List alternates visible to the caller (PLC-066) */
+        /**
+         * List alternates visible to the caller (PLC-066)
+         * @description List alternates visible to the caller (PLC-066)
+         */
         get: operations["pmoPlcAlternateList"];
         put?: never;
-        /** Name an alternate as the stored activation setting allows (PLC-066) */
+        /**
+         * Name an alternate as the stored activation setting allows (PLC-066)
+         * @description Name an alternate as the stored activation setting allows (PLC-066)
+         */
         post: operations["pmoPlcAlternateCreate"];
         delete?: never;
         options?: never;
@@ -391,7 +445,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Activate an alternate; decision-only visibility (PLC-066) */
+        /**
+         * Activate an alternate; decision-only visibility (PLC-066)
+         * @description Activate an alternate; decision-only visibility (PLC-066)
+         */
         post: operations["pmoPlcAlternateActivate"];
         delete?: never;
         options?: never;
@@ -406,10 +463,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List revocations and currently revoked ids (PLC-067) */
+        /**
+         * List revocations and currently revoked ids (PLC-067)
+         * @description List revocations and currently revoked ids (PLC-067)
+         */
         get: operations["pmoPlcRevocationList"];
         put?: never;
-        /** Revoke authority with audited reassignment (PLC-067, admin) */
+        /**
+         * Revoke authority with audited reassignment (PLC-067, admin)
+         * @description Revoke authority with audited reassignment (PLC-067, admin)
+         */
         post: operations["pmoPlcRevocationCreate"];
         delete?: never;
         options?: never;
@@ -426,7 +489,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Graded escalation tick; a timeout escalates and never approves (PLC-068) */
+        /**
+         * Graded escalation tick; a timeout escalates and never approves (PLC-068)
+         * @description Graded escalation tick; a timeout escalates and never approves (PLC-068)
+         */
         post: operations["pmoPlcGovernanceTick"];
         delete?: never;
         options?: never;
@@ -441,7 +507,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the deviation register visible to the caller (PLC-071) */
+        /**
+         * List the deviation register visible to the caller (PLC-071)
+         * @description List the deviation register visible to the caller (PLC-071)
+         */
         get: operations["pmoPlcDeviationList"];
         put?: never;
         /**
@@ -462,7 +531,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One registered deviation (PLC-071) */
+        /**
+         * One registered deviation (PLC-071)
+         * @description One registered deviation (PLC-071)
+         */
         get: operations["pmoPlcDeviationGet"];
         put?: never;
         post?: never;
@@ -481,7 +553,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Settle a deviation by explicit decision of a non-requester (PLC-070) */
+        /**
+         * Settle a deviation by explicit decision of a non-requester (PLC-070)
+         * @description Settle a deviation by explicit decision of a non-requester (PLC-070)
+         */
         post: operations["pmoPlcDeviationSettle"];
         delete?: never;
         options?: never;
@@ -496,7 +571,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Control accounts with period variance analysis */
+        /**
+         * Control accounts with period variance analysis
+         * @description Control accounts with period variance analysis
+         */
         get: operations["pmoEvm"];
         put?: never;
         post?: never;
@@ -515,7 +593,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save a control account or a period (audited) */
+        /**
+         * Save a control account or a period (audited)
+         * @description Save a control account or a period (audited)
+         */
         post: operations["pmoEvmSave"];
         delete?: never;
         options?: never;
@@ -530,9 +611,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** WBS structures settings */
+        /**
+         * WBS structures settings
+         * @description WBS structures settings
+         */
         get: operations["pmoWbsStructuresSettings"];
-        /** Save WBS structures settings (audited) */
+        /**
+         * Save WBS structures settings (audited)
+         * @description Save WBS structures settings (audited)
+         */
         put: operations["pmoWbsStructuresSettingsSave"];
         post?: never;
         delete?: never;
@@ -548,7 +635,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** OBS/CBS/RBS/WPS structures and control accounts of one site */
+        /**
+         * OBS/CBS/RBS/WPS structures and control accounts of one site
+         * @description OBS/CBS/RBS/WPS structures and control accounts of one site
+         */
         get: operations["pmoWbsStructures"];
         put?: never;
         post?: never;
@@ -565,7 +655,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The WBS dictionary of one site with RACI */
+        /**
+         * The WBS dictionary of one site with RACI
+         * @description The WBS dictionary of one site with RACI
+         */
         get: operations["pmoWbsDictionary"];
         put?: never;
         post?: never;
@@ -584,7 +677,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save a control account (audited) */
+        /**
+         * Save a control account (audited)
+         * @description Save a control account (audited)
+         */
         post: operations["pmoControlAccountSave"];
         delete?: never;
         options?: never;
@@ -601,7 +697,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save an OBS/CBS/RBS/WPS structure node (audited) */
+        /**
+         * Save an OBS/CBS/RBS/WPS structure node (audited)
+         * @description Save an OBS/CBS/RBS/WPS structure node (audited)
+         */
         post: operations["pmoWbsStructureNodeSave"];
         delete?: never;
         options?: never;
@@ -617,7 +716,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Save the dictionary and structure assignment of one WBS node (audited) */
+        /**
+         * Save the dictionary and structure assignment of one WBS node (audited)
+         * @description Save the dictionary and structure assignment of one WBS node (audited)
+         */
         put: operations["pmoWbsNodeStructureSave"];
         post?: never;
         delete?: never;
@@ -633,7 +735,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The next WBS child code by the coding settings */
+        /**
+         * The next WBS child code by the coding settings
+         * @description The next WBS child code by the coding settings
+         */
         get: operations["pmoWbsCodingNext"];
         put?: never;
         post?: never;
@@ -2967,7 +3072,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** End the session */
+        /**
+         * End the session
+         * @description End the session
+         */
         post: operations["logout"];
         delete?: never;
         options?: never;
@@ -3026,7 +3134,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Step-up redirect URI (server side) */
+        /**
+         * Step-up redirect URI (server side)
+         * @description Step-up redirect URI (server side)
+         */
         get: operations["stepUpCallback"];
         put?: never;
         post?: never;
@@ -3372,7 +3483,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Departments (any signed-in user; inactive ones only with include_inactive and admin.users view) */
+        /**
+         * Departments (any signed-in user; inactive ones only with include_inactive and admin.users view)
+         * @description Departments (any signed-in user; inactive ones only with include_inactive and admin.users view)
+         */
         get: operations["listDepartments"];
         put?: never;
         /**
@@ -3762,7 +3876,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My threads, most recent activity first */
+        /**
+         * My threads, most recent activity first
+         * @description My threads, most recent activity first
+         */
         get: operations["listMessageThreads"];
         put?: never;
         /**
@@ -3813,7 +3930,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reply in a thread (participants only) */
+        /**
+         * Reply in a thread (participants only)
+         * @description Reply in a thread (participants only)
+         */
         post: operations["replyToMessageThread"];
         delete?: never;
         options?: never;
@@ -3832,7 +3952,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark a thread read for me */
+        /**
+         * Mark a thread read for me
+         * @description Mark a thread read for me
+         */
         post: operations["markMessageThreadRead"];
         delete?: never;
         options?: never;
@@ -5375,7 +5498,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Stamp one message read by me */
+        /**
+         * Stamp one message read by me
+         * @description Stamp one message read by me
+         */
         post: operations["markMessageRead"];
         delete?: never;
         options?: never;
@@ -6242,7 +6368,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Announcements I sent (a System Admin sees all), newest first, with answer counts */
+        /**
+         * Announcements I sent (a System Admin sees all), newest first, with answer counts
+         * @description Announcements I sent (a System Admin sees all), newest first, with answer counts
+         */
         get: operations["listAnnouncements"];
         put?: never;
         /**
@@ -6267,7 +6396,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One announcement with its audience and counts (sender or System Admin; a recipient gets the text only) */
+        /**
+         * One announcement with its audience and counts (sender or System Admin; a recipient gets the text only)
+         * @description One announcement with its audience and counts (sender or System Admin; a recipient gets the text only)
+         */
         get: operations["getAnnouncement"];
         put?: never;
         post?: never;
@@ -6286,7 +6418,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Every recipient with their answer (sender or System Admin) */
+        /**
+         * Every recipient with their answer (sender or System Admin)
+         * @description Every recipient with their answer (sender or System Admin)
+         */
         get: operations["listAnnouncementResponses"];
         put?: never;
         post?: never;
@@ -6305,7 +6440,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** All answers as a CSV file that opens in Excel (UTF-8 with BOM); audited */
+        /**
+         * All answers as a CSV file that opens in Excel (UTF-8 with BOM); audited
+         * @description All answers as a CSV file that opens in Excel (UTF-8 with BOM); audited
+         */
         get: operations["exportAnnouncementResponses"];
         put?: never;
         post?: never;
@@ -6364,7 +6502,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My profile, assignments and effective permissions (drives navigation) */
+        /**
+         * My profile, assignments and effective permissions (drives navigation)
+         * @description My profile, assignments and effective permissions (drives navigation)
+         */
         get: operations["getMe"];
         put?: never;
         post?: never;
@@ -7157,7 +7298,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One user with assignments and groups */
+        /**
+         * One user with assignments and groups
+         * @description One user with assignments and groups
+         */
         get: operations["getUser"];
         put?: never;
         post?: never;
@@ -7468,7 +7612,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Assignment rows of one person (by-person view) */
+        /**
+         * Assignment rows of one person (by-person view)
+         * @description Assignment rows of one person (by-person view)
+         */
         get: operations["listUserAssignments"];
         put?: never;
         post?: never;
@@ -7485,7 +7632,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Assignment rows (by-role view) */
+        /**
+         * Assignment rows (by-role view)
+         * @description Assignment rows (by-role view)
+         */
         get: operations["listAssignments"];
         put?: never;
         post?: never;
@@ -7635,7 +7785,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One role */
+        /**
+         * One role
+         * @description One role
+         */
         get: operations["getRole"];
         put?: never;
         post?: never;
@@ -7766,7 +7919,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Modules, screens, actions and delegable rights (for the grid editor) */
+        /**
+         * Modules, screens, actions and delegable rights (for the grid editor)
+         * @description Modules, screens, actions and delegable rights (for the grid editor)
+         */
         get: operations["getPermissionCatalogue"];
         put?: never;
         post?: never;
@@ -7783,10 +7939,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Named permission profiles */
+        /**
+         * Named permission profiles
+         * @description Named permission profiles
+         */
         get: operations["listPermissionProfiles"];
         put?: never;
-        /** Create a profile with its grid and field rules */
+        /**
+         * Create a profile with its grid and field rules
+         * @description Create a profile with its grid and field rules
+         */
         post: operations["createPermissionProfile"];
         delete?: never;
         options?: never;
@@ -7803,7 +7965,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One profile */
+        /**
+         * One profile
+         * @description One profile
+         */
         get: operations["getPermissionProfile"];
         /**
          * Replace the grid and field rules of a profile (or deactivate it)
@@ -7824,7 +7989,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Groups with member counts and matrix usage */
+        /**
+         * Groups with member counts and matrix usage
+         * @description Groups with member counts and matrix usage
+         */
         get: operations["listGroups"];
         put?: never;
         /**
@@ -7850,7 +8018,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One group with members */
+        /**
+         * One group with members
+         * @description One group with members
+         */
         get: operations["getGroup"];
         put?: never;
         post?: never;
@@ -7920,10 +8091,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Delegations (timeline) */
+        /**
+         * Delegations (timeline)
+         * @description Delegations (timeline)
+         */
         get: operations["listDelegations"];
         put?: never;
-        /** Delegate full or partial admin rights (System Admin only, never by a delegate) */
+        /**
+         * Delegate full or partial admin rights (System Admin only, never by a delegate)
+         * @description Delegate full or partial admin rights (System Admin only, never by a delegate)
+         */
         post: operations["createDelegation"];
         delete?: never;
         options?: never;
@@ -7940,7 +8117,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke a delegation */
+        /**
+         * Revoke a delegation
+         * @description Revoke a delegation
+         */
         post: operations["revokeDelegation"];
         delete?: never;
         options?: never;
@@ -7955,7 +8135,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The 7 regions (with the caller's visibility flag) */
+        /**
+         * The 7 regions (with the caller's visibility flag)
+         * @description The 7 regions (with the caller's visibility flag)
+         */
         get: operations["listRegions"];
         put?: never;
         post?: never;
@@ -8010,7 +8193,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Counters and settings of the five engines */
+        /**
+         * Counters and settings of the five engines
+         * @description Counters and settings of the five engines
+         */
         get: operations["getEngineStatus"];
         put?: never;
         post?: never;
@@ -8027,10 +8213,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search corpus registry with entry counts */
+        /**
+         * Search corpus registry with entry counts
+         * @description Search corpus registry with entry counts
+         */
         get: operations["listSearchCorpora"];
         put?: never;
-        /** Register or update a search corpus (System Admin, reason, audited) */
+        /**
+         * Register or update a search corpus (System Admin, reason, audited)
+         * @description Register or update a search corpus (System Admin, reason, audited)
+         */
         post: operations["registerSearchCorpus"];
         delete?: never;
         options?: never;
@@ -8045,7 +8237,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One search query over registered corpora, permission and region filtered */
+        /**
+         * One search query over registered corpora, permission and region filtered
+         * @description One search query over registered corpora, permission and region filtered
+         */
         get: operations["engineSearch"];
         put?: never;
         post?: never;
@@ -8064,7 +8259,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upsert one index entry through the search door */
+        /**
+         * Upsert one index entry through the search door
+         * @description Upsert one index entry through the search door
+         */
         post: operations["indexSearchEntry"];
         delete?: never;
         options?: never;
@@ -8081,7 +8279,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Remove one index entry */
+        /**
+         * Remove one index entry
+         * @description Remove one index entry
+         */
         post: operations["removeSearchEntry"];
         delete?: never;
         options?: never;
@@ -8096,10 +8297,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Score profiles, factors and bands */
+        /**
+         * Score profiles, factors and bands
+         * @description Score profiles, factors and bands
+         */
         get: operations["listScoreProfiles"];
         put?: never;
-        /** Save a score profile with factors and bands (System Admin, reason, audited) */
+        /**
+         * Save a score profile with factors and bands (System Admin, reason, audited)
+         * @description Save a score profile with factors and bands (System Admin, reason, audited)
+         */
         post: operations["saveScoreProfile"];
         delete?: never;
         options?: never;
@@ -8116,7 +8323,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Evaluate one subject: mapping, weighting, banding, history */
+        /**
+         * Evaluate one subject: mapping, weighting, banding, history
+         * @description Evaluate one subject: mapping, weighting, banding, history
+         */
         post: operations["evaluateScore"];
         delete?: never;
         options?: never;
@@ -8131,7 +8341,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Score history of a subject */
+        /**
+         * Score history of a subject
+         * @description Score history of a subject
+         */
         get: operations["listScoreHistory"];
         put?: never;
         post?: never;
@@ -8148,10 +8361,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Contract schema registry with generated artefacts */
+        /**
+         * Contract schema registry with generated artefacts
+         * @description Contract schema registry with generated artefacts
+         */
         get: operations["listContractSchemas"];
         put?: never;
-        /** Declare a schema once; OpenAPI fragment, CHECK and enums are generated (System Admin, reason, audited) */
+        /**
+         * Declare a schema once; OpenAPI fragment, CHECK and enums are generated (System Admin, reason, audited)
+         * @description Declare a schema once; OpenAPI fragment, CHECK and enums are generated (System Admin, reason, audited)
+         */
         post: operations["saveContractSchema"];
         delete?: never;
         options?: never;
@@ -8168,7 +8387,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Validate a payload against a declared schema */
+        /**
+         * Validate a payload against a declared schema
+         * @description Validate a payload against a declared schema
+         */
         post: operations["validateContract"];
         delete?: never;
         options?: never;
@@ -8247,10 +8469,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Label catalogue with missing-Arabic count */
+        /**
+         * Label catalogue with missing-Arabic count
+         * @description Label catalogue with missing-Arabic count
+         */
         get: operations["listEngineLabels"];
         put?: never;
-        /** Upsert one label (System Admin, reason, audited) */
+        /**
+         * Upsert one label (System Admin, reason, audited)
+         * @description Upsert one label (System Admin, reason, audited)
+         */
         post: operations["upsertLabel"];
         delete?: never;
         options?: never;
@@ -8265,7 +8493,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Resolve one label with the one fallback rule */
+        /**
+         * Resolve one label with the one fallback rule
+         * @description Resolve one label with the one fallback rule
+         */
         get: operations["resolveLabel"];
         put?: never;
         post?: never;
@@ -8284,7 +8515,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Resolve many labels at once */
+        /**
+         * Resolve many labels at once
+         * @description Resolve many labels at once
+         */
         post: operations["resolveLabelsBatch"];
         delete?: never;
         options?: never;
@@ -8299,10 +8533,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Attachment profiles over the existing storage door */
+        /**
+         * Attachment profiles over the existing storage door
+         * @description Attachment profiles over the existing storage door
+         */
         get: operations["listAttachmentProfiles"];
         put?: never;
-        /** Save an attachment profile (System Admin, reason, audited) */
+        /**
+         * Save an attachment profile (System Admin, reason, audited)
+         * @description Save an attachment profile (System Admin, reason, audited)
+         */
         post: operations["saveAttachmentProfile"];
         delete?: never;
         options?: never;
@@ -8317,10 +8557,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Attachments of one owner, region filtered */
+        /**
+         * Attachments of one owner, region filtered
+         * @description Attachments of one owner, region filtered
+         */
         get: operations["listAttachments"];
         put?: never;
-        /** Register an attachment record over stored bytes, validated by its profile */
+        /**
+         * Register an attachment record over stored bytes, validated by its profile
+         * @description Register an attachment record over stored bytes, validated by its profile
+         */
         post: operations["registerAttachment"];
         delete?: never;
         options?: never;
@@ -8337,7 +8583,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record a download before bytes are served */
+        /**
+         * Record a download before bytes are served
+         * @description Record a download before bytes are served
+         */
         post: operations["auditAttachmentDownload"];
         delete?: never;
         options?: never;
@@ -8354,7 +8603,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Move an attachment along its status machine (System Admin, reason, audited) */
+        /**
+         * Move an attachment along its status machine (System Admin, reason, audited)
+         * @description Move an attachment along its status machine (System Admin, reason, audited)
+         */
         post: operations["setAttachmentStatus"];
         delete?: never;
         options?: never;
@@ -8485,7 +8737,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Site detail with pipeline, gates and cluster progress */
+        /**
+         * Site detail with pipeline, gates and cluster progress
+         * @description Site detail with pipeline, gates and cluster progress
+         */
         get: operations["getSite"];
         put?: never;
         post?: never;
@@ -8512,7 +8767,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Direct admin edits of the site (0.15.7) */
+        /**
+         * Direct admin edits of the site (0.15.7)
+         * @description Direct admin edits of the site (0.15.7)
+         */
         get: operations["listSiteAdminEdits"];
         put?: never;
         /**
@@ -8557,7 +8815,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One site draft (0.14.0) */
+        /**
+         * One site draft (0.14.0)
+         * @description One site draft (0.14.0)
+         */
         get: operations["getSiteDraft"];
         put?: never;
         post?: never;
@@ -8700,7 +8961,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke a scope exception (step-up, reason, audited; never deleted) */
+        /**
+         * Revoke a scope exception (step-up, reason, audited; never deleted)
+         * @description Revoke a scope exception (step-up, reason, audited; never deleted)
+         */
         post: operations["revokeScopeException"];
         delete?: never;
         options?: never;
@@ -8799,7 +9063,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Task grid of a site, grouped by stage (site's workflow version) */
+        /**
+         * Task grid of a site, grouped by stage (site's workflow version)
+         * @description Task grid of a site, grouped by stage (site's workflow version)
+         */
         get: operations["listSiteTasks"];
         put?: never;
         post?: never;
@@ -8818,7 +9085,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Task detail (drawer) */
+        /**
+         * Task detail (drawer)
+         * @description Task detail (drawer)
+         */
         get: operations["getTask"];
         put?: never;
         post?: never;
@@ -8841,7 +9111,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Move a Pending task to Ongoing with a start date */
+        /**
+         * Move a Pending task to Ongoing with a start date
+         * @description Move a Pending task to Ongoing with a start date
+         */
         post: operations["startTask"];
         delete?: never;
         options?: never;
@@ -8880,7 +9153,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Pass a review level (levels 2..N-1) */
+        /**
+         * Pass a review level (levels 2..N-1)
+         * @description Pass a review level (levels 2..N-1)
+         */
         post: operations["reviewTask"];
         delete?: never;
         options?: never;
@@ -8937,7 +9213,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Claim a group-assigned level (any one member) */
+        /**
+         * Claim a group-assigned level (any one member)
+         * @description Claim a group-assigned level (any one member)
+         */
         post: operations["claimTask"];
         delete?: never;
         options?: never;
@@ -8954,7 +9233,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Release my claim back to the group */
+        /**
+         * Release my claim back to the group
+         * @description Release my claim back to the group
+         */
         post: operations["releaseTask"];
         delete?: never;
         options?: never;
@@ -8969,7 +9251,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Workflow steps (timeline), including auto-skips and overrides */
+        /**
+         * Workflow steps (timeline), including auto-skips and overrides
+         * @description Workflow steps (timeline), including auto-skips and overrides
+         */
         get: operations["getTaskHistory"];
         put?: never;
         post?: never;
@@ -9100,7 +9385,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Comment thread */
+        /**
+         * Comment thread
+         * @description Comment thread
+         */
         get: operations["listTaskComments"];
         put?: never;
         /**
@@ -9335,7 +9623,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Admin override on a task (reason and step-up) */
+        /**
+         * Admin override on a task (reason and step-up)
+         * @description Admin override on a task (reason and step-up)
+         */
         post: operations["createOverride"];
         delete?: never;
         options?: never;
@@ -9435,9 +9726,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's saved grid columns */
+        /**
+         * The caller's saved grid columns
+         * @description The caller's saved grid columns
+         */
         get: operations["getDocumentsGridView"];
-        /** Save the caller's grid columns (personal, never shared) */
+        /**
+         * Save the caller's grid columns (personal, never shared)
+         * @description Save the caller's grid columns (personal, never shared)
+         */
         put: operations["saveDocumentsGridView"];
         post?: never;
         delete?: never;
@@ -9566,7 +9863,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download a finished zip (audited before streaming) */
+        /**
+         * Download a finished zip (audited before streaming)
+         * @description Download a finished zip (audited before streaming)
+         */
         get: operations["downloadZipExport"];
         put?: never;
         post?: never;
@@ -9583,7 +9883,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Approvals inbox (items where I can act at review or approve level) */
+        /**
+         * Approvals inbox (items where I can act at review or approve level)
+         * @description Approvals inbox (items where I can act at review or approve level)
+         */
         get: operations["listApprovals"];
         put?: never;
         post?: never;
@@ -9748,10 +10051,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Workflow definition versions with site counts */
+        /**
+         * Workflow definition versions with site counts
+         * @description Workflow definition versions with site counts
+         */
         get: operations["listWorkflowVersions"];
         put?: never;
-        /** Create a draft (copy of a published version) for structural changes */
+        /**
+         * Create a draft (copy of a published version) for structural changes
+         * @description Create a draft (copy of a published version) for structural changes
+         */
         post: operations["createWorkflowDraft"];
         delete?: never;
         options?: never;
@@ -9768,7 +10077,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Full definition of a version (milestones, gates, task placements) */
+        /**
+         * Full definition of a version (milestones, gates, task placements)
+         * @description Full definition of a version (milestones, gates, task placements)
+         */
         get: operations["getWorkflowVersion"];
         /**
          * Replace the structure of a draft (add, remove, reorder milestones and gates; move tasks)
@@ -9930,7 +10242,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Light change to a milestone (names, custom fields, counts in Project Status); applies at once */
+        /**
+         * Light change to a milestone (names, custom fields, counts in Project Status); applies at once
+         * @description Light change to a milestone (names, custom fields, counts in Project Status); applies at once
+         */
         patch: operations["updateMilestoneLight"];
         trace?: never;
     };
@@ -9947,7 +10262,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Light change to a gate (names, conditions, SLA, custom fields); applies to gates not yet open */
+        /**
+         * Light change to a gate (names, conditions, SLA, custom fields); applies to gates not yet open
+         * @description Light change to a gate (names, conditions, SLA, custom fields); applies to gates not yet open
+         */
         patch: operations["updateGateLight"];
         trace?: never;
     };
@@ -10271,7 +10589,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Preview migrating sites to this version (tasks kept, added, retired; date changes; blockers) */
+        /**
+         * Preview migrating sites to this version (tasks kept, added, retired; date changes; blockers)
+         * @description Preview migrating sites to this version (tasks kept, added, retired; date changes; blockers)
+         */
         post: operations["previewSiteMigration"];
         delete?: never;
         options?: never;
@@ -10306,7 +10627,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Site migration log */
+        /**
+         * Site migration log
+         * @description Site migration log
+         */
         get: operations["listSiteMigrations"];
         put?: never;
         post?: never;
@@ -10325,7 +10649,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Move a site back to its previous version (only if nothing was approved since) */
+        /**
+         * Move a site back to its previous version (only if nothing was approved since)
+         * @description Move a site back to its previous version (only if nothing was approved since)
+         */
         post: operations["revertSiteMigration"];
         delete?: never;
         options?: never;
@@ -10400,7 +10727,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download an archive export (the requester's own, before it expires) */
+        /**
+         * Download an archive export (the requester's own, before it expires)
+         * @description Download an archive export (the requester's own, before it expires)
+         */
         get: operations["downloadAuditArchiveExport"];
         put?: never;
         post?: never;
@@ -10437,7 +10767,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download a finished Audit Log export (CSV, UTF-8 with BOM; only the person who started it; audited) */
+        /**
+         * Download a finished Audit Log export (CSV, UTF-8 with BOM; only the person who started it; audited)
+         * @description Download a finished Audit Log export (CSV, UTF-8 with BOM; only the person who started it; audited)
+         */
         get: operations["downloadAuditLogExport"];
         put?: never;
         post?: never;
@@ -10575,7 +10908,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download a finished security log export (CSV; only the person who started it; audited) */
+        /**
+         * Download a finished security log export (CSV; only the person who started it; audited)
+         * @description Download a finished security log export (CSV; only the person who started it; audited)
+         */
         get: operations["downloadSecurityLogExport"];
         put?: never;
         post?: never;
@@ -10778,7 +11114,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Queue a given-up mail again (System Admin; reason; audited as `mail_retry`) */
+        /**
+         * Queue a given-up mail again (System Admin; reason; audited as `mail_retry`)
+         * @description Queue a given-up mail again (System Admin; reason; audited as `mail_retry`)
+         */
         post: operations["retryMail"];
         delete?: never;
         options?: never;
@@ -10817,7 +11156,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One integrity check run (progress and result) */
+        /**
+         * One integrity check run (progress and result)
+         * @description One integrity check run (progress and result)
+         */
         get: operations["getLogIntegrityRun"];
         put?: never;
         post?: never;
@@ -10856,7 +11198,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Acknowledge an open alert with a note (System Admins only; audited) */
+        /**
+         * Acknowledge an open alert with a note (System Admins only; audited)
+         * @description Acknowledge an open alert with a note (System Admins only; audited)
+         */
         post: operations["ackSecurityAlert"];
         delete?: never;
         options?: never;
@@ -11173,7 +11518,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Settings visible to the caller (admin sees all keys) */
+        /**
+         * Settings visible to the caller (admin sees all keys)
+         * @description Settings visible to the caller (admin sees all keys)
+         */
         get: operations["listSettings"];
         put?: never;
         post?: never;
@@ -11499,7 +11847,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** SLA rules with version history */
+        /**
+         * SLA rules with version history
+         * @description SLA rules with version history
+         */
         get: operations["listSlaRules"];
         put?: never;
         post?: never;
@@ -11650,7 +12001,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One version with its rules (per task, with overrides) */
+        /**
+         * One version with its rules (per task, with overrides)
+         * @description One version with its rules (per task, with overrides)
+         */
         get: operations["getSlaRuleSet"];
         put?: never;
         post?: never;
@@ -11747,7 +12101,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One weight set version with its activities and items */
+        /**
+         * One weight set version with its activities and items
+         * @description One weight set version with its activities and items
+         */
         get: operations["getWeightSet"];
         /**
          * Replace the activities and items of a draft
@@ -11815,7 +12172,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Work calendars with weekend days and holidays */
+        /**
+         * Work calendars with weekend days and holidays
+         * @description Work calendars with weekend days and holidays
+         */
         get: operations["listCalendars"];
         put?: never;
         post?: never;
@@ -11832,7 +12192,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Task definitions (catalogue) with placement in a workflow version */
+        /**
+         * Task definitions (catalogue) with placement in a workflow version
+         * @description Task definitions (catalogue) with placement in a workflow version
+         */
         get: operations["listTaskDefinitions"];
         put?: never;
         post?: never;
@@ -11849,7 +12212,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Status of a background job (exports, migrations) */
+        /**
+         * Status of a background job (exports, migrations)
+         * @description Status of a background job (exports, migrations)
+         */
         get: operations["getJob"];
         put?: never;
         post?: never;
@@ -11868,7 +12234,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Report a caught UI error to the System Log (rate-limited) */
+        /**
+         * Report a caught UI error to the System Log (rate-limited)
+         * @description Report a caught UI error to the System Log (rate-limited)
+         */
         post: operations["reportClientError"];
         delete?: never;
         options?: never;
@@ -11962,7 +12331,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reactivate a row */
+        /**
+         * Reactivate a row
+         * @description Reactivate a row
+         */
         post: operations["reactivateStaffMember"];
         delete?: never;
         options?: never;
@@ -12067,7 +12439,10 @@ export interface paths {
          */
         get: operations["listAbsences"];
         put?: never;
-        /** Record an absence (informational; nothing moves automatically) */
+        /**
+         * Record an absence (informational; nothing moves automatically)
+         * @description Record an absence (informational; nothing moves automatically)
+         */
         post: operations["createAbsence"];
         delete?: never;
         options?: never;
@@ -12085,7 +12460,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One absence */
+        /**
+         * One absence
+         * @description One absence
+         */
         get: operations["getAbsence"];
         put?: never;
         post?: never;
@@ -12096,7 +12474,10 @@ export interface paths {
         delete: operations["deleteAbsence"];
         options?: never;
         head?: never;
-        /** Change dates, kind or note */
+        /**
+         * Change dates, kind or note
+         * @description Change dates, kind or note
+         */
         patch: operations["updateAbsence"];
         trace?: never;
     };
@@ -12426,7 +12807,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Governance automation candidate counts, writes nothing (0.15.10930) */
+        /**
+         * Governance automation candidate counts, writes nothing (0.15.10930)
+         * @description Governance automation candidate counts, writes nothing (0.15.10930)
+         */
         get: operations["getGovernanceAutomationPreview"];
         put?: never;
         post?: never;
@@ -12719,7 +13103,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Claim and triage state of a plan day (0.15.410) */
+        /**
+         * Claim and triage state of a plan day (0.15.410)
+         * @description Claim and triage state of a plan day (0.15.410)
+         */
         get: operations["getDailyPlanTriage"];
         put?: never;
         /**
@@ -14218,7 +14605,10 @@ export interface paths {
          * @description Quadrant cadence, acknowledgement, fatigue cap, escalation SLA, Connect/Ask/mobile switches. Off by default.
          */
         get: operations["getPmiCommunicationsSettings"];
-        /** Save PMI/PRINCE2 communications settings (0.15.12112) */
+        /**
+         * Save PMI/PRINCE2 communications settings (0.15.12112)
+         * @description Save PMI/PRINCE2 communications settings (0.15.12112)
+         */
         put: operations["putPmiCommunicationsSettings"];
         post?: never;
         delete?: never;
@@ -14254,7 +14644,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List saved initiation communications AI drafts (12224) */
+        /**
+         * List saved initiation communications AI drafts (12224)
+         * @description List saved initiation communications AI drafts (12224)
+         */
         get: operations["listInitiationCommunicationsDrafts"];
         put?: never;
         /**
@@ -14275,7 +14668,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One saved initiation communications AI draft (12224) */
+        /**
+         * One saved initiation communications AI draft (12224)
+         * @description One saved initiation communications AI draft (12224)
+         */
         get: operations["getInitiationCommunicationsDraft"];
         put?: never;
         post?: never;
@@ -14631,7 +15027,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Clear the exemption */
+        /**
+         * Clear the exemption
+         * @description Clear the exemption
+         */
         post: operations["revokeMfaExemption"];
         delete?: never;
         options?: never;
@@ -14704,7 +15103,10 @@ export interface paths {
         delete: operations["deleteHoliday"];
         options?: never;
         head?: never;
-        /** Edit a holiday */
+        /**
+         * Edit a holiday
+         * @description Edit a holiday
+         */
         patch: operations["updateHoliday"];
         trace?: never;
     };
@@ -14881,7 +15283,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Structural-change freeze (B9) */
+        /**
+         * Structural-change freeze (B9)
+         * @description Structural-change freeze (B9)
+         */
         get: operations["getStructuralFreeze"];
         /**
          * Set the freeze window (start and end of the window)
@@ -15594,7 +15999,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Decide one borderline AI evaluation case (admin, step-up, audited) */
+        /**
+         * Decide one borderline AI evaluation case (admin, step-up, audited)
+         * @description Decide one borderline AI evaluation case (admin, step-up, audited)
+         */
         post: operations["decideAiEvalReview"];
         delete?: never;
         options?: never;
@@ -15691,7 +16099,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Diff two system-prompt versions for approve/rollback review (admin) */
+        /**
+         * Diff two system-prompt versions for approve/rollback review (admin)
+         * @description Diff two system-prompt versions for approve/rollback review (admin)
+         */
         post: operations["diffAiPromptVersions"];
         delete?: never;
         options?: never;
@@ -15706,7 +16117,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's saved AI answers, newest first (0.15.9589) */
+        /**
+         * The caller's saved AI answers, newest first (0.15.9589)
+         * @description The caller's saved AI answers, newest first (0.15.9589)
+         */
         get: operations["listAiAnswers"];
         put?: never;
         /**
@@ -16144,10 +16558,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The pins of one stored media item (0.15.4266) */
+        /**
+         * The pins of one stored media item (0.15.4266)
+         * @description The pins of one stored media item (0.15.4266)
+         */
         get: operations["listMediaAnnotations"];
         put?: never;
-        /** Pin feedback on a stored image or PDF (0.15.4266) */
+        /**
+         * Pin feedback on a stored image or PDF (0.15.4266)
+         * @description Pin feedback on a stored image or PDF (0.15.4266)
+         */
         post: operations["addMediaAnnotation"];
         delete?: never;
         options?: never;
@@ -16162,7 +16582,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One pin with its approval rounds (0.15.4266) */
+        /**
+         * One pin with its approval rounds (0.15.4266)
+         * @description One pin with its approval rounds (0.15.4266)
+         */
         get: operations["getMediaAnnotation"];
         put?: never;
         post?: never;
@@ -16181,7 +16604,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** An approval-round decision on a pin (0.15.4266) */
+        /**
+         * An approval-round decision on a pin (0.15.4266)
+         * @description An approval-round decision on a pin (0.15.4266)
+         */
         post: operations["decideMediaAnnotation"];
         delete?: never;
         options?: never;
@@ -16198,7 +16624,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Close or reopen a pin without an approval decision (0.15.4266) */
+        /**
+         * Close or reopen a pin without an approval decision (0.15.4266)
+         * @description Close or reopen a pin without an approval decision (0.15.4266)
+         */
         post: operations["resolveMediaAnnotation"];
         delete?: never;
         options?: never;
@@ -16215,7 +16644,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Attach a task to a pin (0.15.4266) */
+        /**
+         * Attach a task to a pin (0.15.4266)
+         * @description Attach a task to a pin (0.15.4266)
+         */
         post: operations["linkTaskMediaAnnotation"];
         delete?: never;
         options?: never;
@@ -16552,7 +16984,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The filter values of the gallery for the caller (0.15.292) */
+        /**
+         * The filter values of the gallery for the caller (0.15.292)
+         * @description The filter values of the gallery for the caller (0.15.292)
+         */
         get: operations["getMediaFacets"];
         put?: never;
         post?: never;
@@ -18140,9 +18575,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Client error receiver settings (9372) */
+        /**
+         * Client error receiver settings (9372)
+         * @description Client error receiver settings (9372)
+         */
         get: operations["getClientErrorSettings"];
-        /** Save client error settings (admin, reason, audited; omitted fields keep current values) */
+        /**
+         * Save client error settings (admin, reason, audited; omitted fields keep current values)
+         * @description Save client error settings (admin, reason, audited; omitted fields keep current values)
+         */
         put: operations["putClientErrorSettings"];
         post?: never;
         delete?: never;
@@ -18158,9 +18599,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health check settings (9373) */
+        /**
+         * Health check settings (9373)
+         * @description Health check settings (9373)
+         */
         get: operations["getHealthCheckSettings"];
-        /** Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants) */
+        /**
+         * Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
+         * @description Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
+         */
         put: operations["putHealthCheckSettings"];
         post?: never;
         delete?: never;
@@ -18176,9 +18623,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** API performance settings, per-route p50/p95/p99 and aggregated alerts (9612) */
+        /**
+         * API performance settings, per-route p50/p95/p99 and aggregated alerts (9612)
+         * @description API performance settings, per-route p50/p95/p99 and aggregated alerts (9612)
+         */
         get: operations["getApiPerf"];
-        /** Save API performance settings (admin, reason, audited; omitted fields keep current values) */
+        /**
+         * Save API performance settings (admin, reason, audited; omitted fields keep current values)
+         * @description Save API performance settings (admin, reason, audited; omitted fields keep current values)
+         */
         put: operations["putApiPerfSettings"];
         post?: never;
         delete?: never;
@@ -18196,7 +18649,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Acknowledge an aggregated API performance alert (admin, reason, audited) */
+        /**
+         * Acknowledge an aggregated API performance alert (admin, reason, audited)
+         * @description Acknowledge an aggregated API performance alert (admin, reason, audited)
+         */
         post: operations["ackApiPerfAlert"];
         delete?: never;
         options?: never;
@@ -18211,7 +18667,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Client error alerts (admin) */
+        /**
+         * Client error alerts (admin)
+         * @description Client error alerts (admin)
+         */
         get: operations["getClientErrorAlerts"];
         put?: never;
         post?: never;
@@ -18230,7 +18689,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Acknowledge a client error alert (admin, reason, audited) */
+        /**
+         * Acknowledge a client error alert (admin, reason, audited)
+         * @description Acknowledge a client error alert (admin, reason, audited)
+         */
         post: operations["ackClientErrorAlert"];
         delete?: never;
         options?: never;
@@ -18861,7 +19323,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List saved initiation resource AI drafts (12222) */
+        /**
+         * List saved initiation resource AI drafts (12222)
+         * @description List saved initiation resource AI drafts (12222)
+         */
         get: operations["listInitiationResourceDrafts"];
         put?: never;
         /**
@@ -18882,7 +19347,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One saved initiation resource AI draft (12222) */
+        /**
+         * One saved initiation resource AI draft (12222)
+         * @description One saved initiation resource AI draft (12222)
+         */
         get: operations["getInitiationResourceDraft"];
         put?: never;
         post?: never;
@@ -21553,7 +22021,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Projects the caller belongs to, for the post-login picker and the switcher */
+        /**
+         * Projects the caller belongs to, for the post-login picker and the switcher
+         * @description Projects the caller belongs to, for the post-login picker and the switcher
+         */
         get: operations["listProjects"];
         put?: never;
         post?: never;
@@ -21571,7 +22042,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Make a project the caller belongs to their default */
+        /**
+         * Make a project the caller belongs to their default
+         * @description Make a project the caller belongs to their default
+         */
         put: operations["setDefaultProject"];
         post?: never;
         delete?: never;
@@ -21587,9 +22061,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Full Multi Project settings */
+        /**
+         * Full Multi Project settings
+         * @description Full Multi Project settings
+         */
         get: operations["getMultiProjectSettings"];
-        /** Save the full Multi Project settings (admin.settings, reason, If-Match, audited) */
+        /**
+         * Save the full Multi Project settings (admin.settings, reason, If-Match, audited)
+         * @description Save the full Multi Project settings (admin.settings, reason, If-Match, audited)
+         */
         put: operations["setMultiProjectSettings"];
         post?: never;
         delete?: never;
@@ -22148,7 +22628,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One strategy (0.15.9643) */
+        /**
+         * One strategy (0.15.9643)
+         * @description One strategy (0.15.9643)
+         */
         get: operations["getPmoStrategy"];
         /**
          * Save a strategy (reason, If-Match, audited, versioned)
@@ -22169,7 +22652,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The goals linked to one strategy (0.15.9643) */
+        /**
+         * The goals linked to one strategy (0.15.9643)
+         * @description The goals linked to one strategy (0.15.9643)
+         */
         get: operations["getPmoStrategyGoals"];
         put?: never;
         /**
@@ -22210,7 +22696,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One termination pipeline with its steps (0.15.9643) */
+        /**
+         * One termination pipeline with its steps (0.15.9643)
+         * @description One termination pipeline with its steps (0.15.9643)
+         */
         get: operations["getPmoTermination"];
         put?: never;
         post?: never;
@@ -22267,7 +22756,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One rebalance run with its items (0.15.9643) */
+        /**
+         * One rebalance run with its items (0.15.9643)
+         * @description One rebalance run with its items (0.15.9643)
+         */
         get: operations["getPmoRebalanceRun"];
         put?: never;
         post?: never;
@@ -22364,7 +22856,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The goal links of one benefit (0.15.9643) */
+        /**
+         * The goal links of one benefit (0.15.9643)
+         * @description The goal links of one benefit (0.15.9643)
+         */
         get: operations["getPmoBenefitGoalLinks"];
         put?: never;
         /**
@@ -22385,7 +22880,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The reviews of one benefit (0.15.9643) */
+        /**
+         * The reviews of one benefit (0.15.9643)
+         * @description The reviews of one benefit (0.15.9643)
+         */
         get: operations["getPmoBenefitReviews"];
         put?: never;
         /**
@@ -22827,7 +23325,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The columns, sections and name of a register, for the admin (also inactive columns, with usage) */
+        /**
+         * The columns, sections and name of a register, for the admin (also inactive columns, with usage)
+         * @description The columns, sections and name of a register, for the admin (also inactive columns, with usage)
+         */
         get: operations["getRegisterColumns"];
         put?: never;
         /**
@@ -22856,7 +23357,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a column (hard when no record ever held a value, otherwise deactivate) */
+        /**
+         * Delete a column (hard when no record ever held a value, otherwise deactivate)
+         * @description Delete a column (hard when no record ever held a value, otherwise deactivate)
+         */
         delete: operations["deleteRegisterColumn"];
         options?: never;
         head?: never;
@@ -22881,7 +23385,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876) */
+        /**
+         * The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876)
+         * @description The preview of a change or a delete (nothing is written), with the dependency report of the column (0.15.1876)
+         */
         get: operations["getRegisterColumnImpact"];
         put?: never;
         post?: never;
@@ -22962,7 +23469,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set the order of columns (the list is the new order) */
+        /**
+         * Set the order of columns (the list is the new order)
+         * @description Set the order of columns (the list is the new order)
+         */
         put: operations["reorderRegisterColumns"];
         post?: never;
         delete?: never;
@@ -23205,10 +23715,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Structure proposals (System Admin or a delegate of fields.edit) */
+        /**
+         * Structure proposals (System Admin or a delegate of fields.edit)
+         * @description Structure proposals (System Admin or a delegate of fields.edit)
+         */
         get: operations["listStructureProposals"];
         put?: never;
-        /** Make a structure proposal from rows (nothing is written to the register) */
+        /**
+         * Make a structure proposal from rows (nothing is written to the register)
+         * @description Make a structure proposal from rows (nothing is written to the register)
+         */
         post: operations["createStructureProposal"];
         delete?: never;
         options?: never;
@@ -23245,7 +23761,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One structure proposal */
+        /**
+         * One structure proposal
+         * @description One structure proposal
+         */
         get: operations["getStructureProposal"];
         put?: never;
         post?: never;
@@ -23264,7 +23783,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The differences of a proposal as an .xlsx (an audited download in the category templates) */
+        /**
+         * The differences of a proposal as an .xlsx (an audited download in the category templates)
+         * @description The differences of a proposal as an .xlsx (an audited download in the category templates)
+         */
         get: operations["downloadStructureProposalDifferences"];
         put?: never;
         post?: never;
@@ -23285,7 +23807,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve (System Admin, step-up) or reject (a note is needed) */
+        /**
+         * Approve (System Admin, step-up) or reject (a note is needed)
+         * @description Approve (System Admin, step-up) or reject (a note is needed)
+         */
         post: operations["decideStructureProposal"];
         delete?: never;
         options?: never;
@@ -23304,7 +23829,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Make the opposite proposal of an applied one (it goes through the same approval) */
+        /**
+         * Make the opposite proposal of an applied one (it goes through the same approval)
+         * @description Make the opposite proposal of an applied one (it goes through the same approval)
+         */
         post: operations["revertStructureProposal"];
         delete?: never;
         options?: never;
@@ -23324,7 +23852,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add a section to a register form */
+        /**
+         * Add a section to a register form
+         * @description Add a section to a register form
+         */
         post: operations["createRegisterSection"];
         delete?: never;
         options?: never;
@@ -23346,11 +23877,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a section (only when it holds no column; 409 `section_not_empty`) */
+        /**
+         * Delete a section (only when it holds no column; 409 `section_not_empty`)
+         * @description Delete a section (only when it holds no column; 409 `section_not_empty`)
+         */
         delete: operations["deleteRegisterSection"];
         options?: never;
         head?: never;
-        /** Rename or reorder a section (its columns follow a rename) */
+        /**
+         * Rename or reorder a section (its columns follow a rename)
+         * @description Rename or reorder a section (its columns follow a rename)
+         */
         patch: operations["updateRegisterSection"];
         trace?: never;
     };
@@ -23370,7 +23907,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Rename a register (English and Arabic) */
+        /**
+         * Rename a register (English and Arabic)
+         * @description Rename a register (English and Arabic)
+         */
         patch: operations["renameRegister"];
         trace?: never;
     };
@@ -23433,7 +23973,10 @@ export interface paths {
          */
         get: operations["listRegisterRecords"];
         put?: never;
-        /** Create a record (state `entry`) */
+        /**
+         * Create a record (state `entry`)
+         * @description Create a record (state `entry`)
+         */
         post: operations["createRegisterRecord"];
         delete?: never;
         options?: never;
@@ -23453,14 +23996,20 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One record */
+        /**
+         * One record
+         * @description One record
+         */
         get: operations["getRegisterRecord"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Edit while in `entry` */
+        /**
+         * Edit while in `entry`
+         * @description Edit while in `entry`
+         */
         patch: operations["updateRegisterRecord"];
         trace?: never;
     };
@@ -23688,7 +24237,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Void a record (never hard-deleted) */
+        /**
+         * Void a record (never hard-deleted)
+         * @description Void a record (never hard-deleted)
+         */
         post: operations["voidRegisterRecord"];
         delete?: never;
         options?: never;
@@ -23871,7 +24423,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List saved initiation quality AI drafts (12223) */
+        /**
+         * List saved initiation quality AI drafts (12223)
+         * @description List saved initiation quality AI drafts (12223)
+         */
         get: operations["listInitiationQualityDrafts"];
         put?: never;
         /**
@@ -23892,7 +24447,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One saved initiation quality AI draft (12223) */
+        /**
+         * One saved initiation quality AI draft (12223)
+         * @description One saved initiation quality AI draft (12223)
+         */
         get: operations["getInitiationQualityDraft"];
         put?: never;
         post?: never;
@@ -24073,7 +24631,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Release my claim back to the group */
+        /**
+         * Release my claim back to the group
+         * @description Release my claim back to the group
+         */
         post: operations["releaseRegisterRecord"];
         delete?: never;
         options?: never;
@@ -24093,7 +24654,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Steps of one version (timeline), including auto-skips */
+        /**
+         * Steps of one version (timeline), including auto-skips
+         * @description Steps of one version (timeline), including auto-skips
+         */
         get: operations["getRegisterRecordHistory"];
         put?: never;
         post?: never;
@@ -24115,7 +24679,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** All versions of the logical record, newest first */
+        /**
+         * All versions of the logical record, newest first
+         * @description All versions of the logical record, newest first
+         */
         get: operations["listRegisterRecordVersions"];
         put?: never;
         /**
@@ -24192,7 +24759,10 @@ export interface paths {
          */
         get: operations["listDocumentTypes"];
         put?: never;
-        /** Define a document (saved as a draft until published) */
+        /**
+         * Define a document (saved as a draft until published)
+         * @description Define a document (saved as a draft until published)
+         */
         post: operations["createDocumentType"];
         delete?: never;
         options?: never;
@@ -24210,7 +24780,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One definition */
+        /**
+         * One definition
+         * @description One definition
+         */
         get: operations["getDocumentType"];
         put?: never;
         post?: never;
@@ -24257,7 +24830,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Published versions of a definition (newest first), with the reason and the publish scope */
+        /**
+         * Published versions of a definition (newest first), with the reason and the publish scope
+         * @description Published versions of a definition (newest first), with the reason and the publish scope
+         */
         get: operations["listDocumentTypeVersions"];
         put?: never;
         post?: never;
@@ -24283,7 +24859,10 @@ export interface paths {
          */
         get: operations["downloadBlankForm"];
         put?: never;
-        /** Upload the optional blank form to download */
+        /**
+         * Upload the optional blank form to download
+         * @description Upload the optional blank form to download
+         */
         post: operations["uploadBlankForm"];
         delete?: never;
         options?: never;
@@ -24298,7 +24877,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Approved templates the caller may download or use */
+        /**
+         * Approved templates the caller may download or use
+         * @description Approved templates the caller may download or use
+         */
         get: operations["listTemplates"];
         put?: never;
         post?: never;
@@ -24366,7 +24948,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Upload batches visible to the caller */
+        /**
+         * Upload batches visible to the caller
+         * @description Upload batches visible to the caller
+         */
         get: operations["listImportBatches"];
         put?: never;
         /**
@@ -24460,7 +25045,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Preview: rows with action, diff and errors */
+        /**
+         * Preview: rows with action, diff and errors
+         * @description Preview: rows with action, diff and errors
+         */
         get: operations["listImportBatchRows"];
         put?: never;
         post?: never;
@@ -24616,7 +25204,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One run with its structure check and summary */
+        /**
+         * One run with its structure check and summary
+         * @description One run with its structure check and summary
+         */
         get: operations["getMasterImportRun"];
         put?: never;
         post?: never;
@@ -24657,7 +25248,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The comparison report: differences and exceptions of a run (Q211) */
+        /**
+         * The comparison report: differences and exceptions of a run (Q211)
+         * @description The comparison report: differences and exceptions of a run (Q211)
+         */
         get: operations["listMasterImportDiffs"];
         put?: never;
         post?: never;
@@ -24698,7 +25292,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The original file of a run, as uploaded (audited) */
+        /**
+         * The original file of a run, as uploaded (audited)
+         * @description The original file of a run, as uploaded (audited)
+         */
         get: operations["downloadMasterImportFile"];
         put?: never;
         post?: never;
@@ -24791,7 +25388,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The column names a register import also accepts (DI-15) */
+        /**
+         * The column names a register import also accepts (DI-15)
+         * @description The column names a register import also accepts (DI-15)
+         */
         get: operations["listImportHeaderAliases"];
         /**
          * Create or change one written column name (reason, audited)
@@ -24872,7 +25472,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The values of other files that mean a region, a PMIS role, a site, a contractor or a person (Q8, Q10, DI-1) */
+        /**
+         * The values of other files that mean a region, a PMIS role, a site, a contractor or a person (Q8, Q10, DI-1)
+         * @description The values of other files that mean a region, a PMIS role, a site, a contractor or a person (Q8, Q10, DI-1)
+         */
         get: operations["listImportAliases"];
         /**
          * Create or change one alias (reason, audited)
@@ -24893,7 +25496,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Forms issued by the system */
+        /**
+         * Forms issued by the system
+         * @description Forms issued by the system
+         */
         get: operations["listGeneratedForms"];
         put?: never;
         /**
@@ -24917,14 +25523,20 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One form */
+        /**
+         * One form
+         * @description One form
+         */
         get: operations["getGeneratedForm"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Edit a prepared form (before generation) */
+        /**
+         * Edit a prepared form (before generation)
+         * @description Edit a prepared form (before generation)
+         */
         patch: operations["updateGeneratedForm"];
         trace?: never;
     };
@@ -24984,7 +25596,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Download the PDF (audited) */
+        /**
+         * Download the PDF (audited)
+         * @description Download the PDF (audited)
+         */
         get: operations["downloadGeneratedForm"];
         put?: never;
         post?: never;
@@ -25001,7 +25616,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** HTML form templates and their versions */
+        /**
+         * HTML form templates and their versions
+         * @description HTML form templates and their versions
+         */
         get: operations["listFormTemplates"];
         put?: never;
         post?: never;
@@ -25405,7 +26023,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** TE dispatch of one site, line by line (shown on the site and in the Warehouse) */
+        /**
+         * TE dispatch of one site, line by line (shown on the site and in the Warehouse)
+         * @description TE dispatch of one site, line by line (shown on the site and in the Warehouse)
+         */
         get: operations["getSiteDispatch"];
         put?: never;
         post?: never;
@@ -25422,7 +26043,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The WL vendor of each region (Setting tblRegionVendor, D58) */
+        /**
+         * The WL vendor of each region (Setting tblRegionVendor, D58)
+         * @description The WL vendor of each region (Setting tblRegionVendor, D58)
+         */
         get: operations["listRegionVendors"];
         put?: never;
         post?: never;
@@ -25461,7 +26085,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Items with a reorder limit and whether the available stock is at or under it (contract 0.15.342) */
+        /**
+         * Items with a reorder limit and whether the available stock is at or under it (contract 0.15.342)
+         * @description Items with a reorder limit and whether the available stock is at or under it (contract 0.15.342)
+         */
         get: operations["listReorderLimits"];
         put?: never;
         post?: never;
@@ -25500,7 +26127,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Suppliers of an item, the preferred one first (contract 0.15.1541) */
+        /**
+         * Suppliers of an item, the preferred one first (contract 0.15.1541)
+         * @description Suppliers of an item, the preferred one first (contract 0.15.1541)
+         */
         get: operations["listWarehouseItemSuppliers"];
         put?: never;
         post?: never;
@@ -25518,7 +26148,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** List, prefer or remove one supplier of an item (System Admin or a delegate of warehouse.items.edit for all regions) */
+        /**
+         * List, prefer or remove one supplier of an item (System Admin or a delegate of warehouse.items.edit for all regions)
+         * @description List, prefer or remove one supplier of an item (System Admin or a delegate of warehouse.items.edit for all regions)
+         */
         put: operations["putWarehouseItemSupplier"];
         post?: never;
         delete?: never;
@@ -25534,7 +26167,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Supplier returns (RMA), newest first (contract 0.15.342) */
+        /**
+         * Supplier returns (RMA), newest first (contract 0.15.342)
+         * @description Supplier returns (RMA), newest first (contract 0.15.342)
+         */
         get: operations["listWarehouseRma"];
         put?: never;
         /**
@@ -25599,7 +26235,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Move a supplier return on (sent, then replaced, credited or rejected, then closed) */
+        /**
+         * Move a supplier return on (sent, then replaced, credited or rejected, then closed)
+         * @description Move a supplier return on (sent, then replaced, credited or rejected, then closed)
+         */
         post: operations["setWarehouseRmaStatus"];
         delete?: never;
         options?: never;
@@ -25614,7 +26253,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The owner data still missing (Q107, D58, Q32) */
+        /**
+         * The owner data still missing (Q107, D58, Q32)
+         * @description The owner data still missing (Q107, D58, Q32)
+         */
         get: operations["getWarehouseConfigGaps"];
         put?: never;
         post?: never;
@@ -25631,10 +26273,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Numbering sequences */
+        /**
+         * Numbering sequences
+         * @description Numbering sequences
+         */
         get: operations["listNumberSequences"];
         put?: never;
-        /** Create a sequence (System Admin or a delegate of settings.edit for all regions) */
+        /**
+         * Create a sequence (System Admin or a delegate of settings.edit for all regions)
+         * @description Create a sequence (System Admin or a delegate of settings.edit for all regions)
+         */
         post: operations["createNumberSequence"];
         delete?: never;
         options?: never;
@@ -25672,7 +26320,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The As-Built item list (CW quantities and TE items) */
+        /**
+         * The As-Built item list (CW quantities and TE items)
+         * @description The As-Built item list (CW quantities and TE items)
+         */
         get: operations["listAsBuiltItems"];
         put?: never;
         /**
@@ -25696,7 +26347,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One item */
+        /**
+         * One item
+         * @description One item
+         */
         get: operations["getAsBuiltItem"];
         put?: never;
         post?: never;
@@ -25723,7 +26377,10 @@ export interface paths {
          */
         get: operations["listListCatalogues"];
         put?: never;
-        /** Add a list (System Admin or a delegate of fields edit for all regions) */
+        /**
+         * Add a list (System Admin or a delegate of fields edit for all regions)
+         * @description Add a list (System Admin or a delegate of fields edit for all regions)
+         */
         post: operations["createListCatalogue"];
         delete?: never;
         options?: never;
@@ -25741,7 +26398,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One list with its values and the fields that use it */
+        /**
+         * One list with its values and the fields that use it
+         * @description One list with its values and the fields that use it
+         */
         get: operations["getListCatalogue"];
         put?: never;
         post?: never;
@@ -25843,10 +26503,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Extra columns of the item master (active ones for whoever reads the items; hidden ones too with `include_inactive` for the System Admin or the `fields` delegate) */
+        /**
+         * Extra columns of the item master (active ones for whoever reads the items; hidden ones too with `include_inactive` for the System Admin or the `fields` delegate)
+         * @description Extra columns of the item master (active ones for whoever reads the items; hidden ones too with `include_inactive` for the System Admin or the `fields` delegate)
+         */
         get: operations["listWarehouseItemColumns"];
         put?: never;
-        /** Add an extra column to the item master */
+        /**
+         * Add an extra column to the item master
+         * @description Add an extra column to the item master
+         */
         post: operations["createWarehouseItemColumn"];
         delete?: never;
         options?: never;
@@ -25869,7 +26535,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Edit, order or hide an extra column (hiding keeps the values) */
+        /**
+         * Edit, order or hide an extra column (hiding keeps the values)
+         * @description Edit, order or hide an extra column (hiding keeps the values)
+         */
         patch: operations["updateWarehouseItemColumn"];
         trace?: never;
     };
@@ -25880,10 +26549,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Item master */
+        /**
+         * Item master
+         * @description Item master
+         */
         get: operations["listWarehouseItems"];
         put?: never;
-        /** Add an item (System Admin, or the Inventory Supervisor by delegation `warehouse.items.edit`) */
+        /**
+         * Add an item (System Admin, or the Inventory Supervisor by delegation `warehouse.items.edit`)
+         * @description Add an item (System Admin, or the Inventory Supervisor by delegation `warehouse.items.edit`)
+         */
         post: operations["createWarehouseItem"];
         delete?: never;
         options?: never;
@@ -25898,7 +26573,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Open locks of the Warehouse and the Daily Plan (0.15.408) */
+        /**
+         * Open locks of the Warehouse and the Daily Plan (0.15.408)
+         * @description Open locks of the Warehouse and the Daily Plan (0.15.408)
+         */
         get: operations["listEntityLocks"];
         put?: never;
         post?: never;
@@ -25925,7 +26603,10 @@ export interface paths {
          * @description Administer in every region. A reason and step-up are required; audited. A locked column refuses a write that sets it (403 `register_locked`), except from a System Admin.
          */
         post: operations["lockEntityColumn"];
-        /** Unlock a column (0.15.408) */
+        /**
+         * Unlock a column (0.15.408)
+         * @description Unlock a column (0.15.408)
+         */
         delete: operations["unlockEntityColumn"];
         options?: never;
         head?: never;
@@ -25949,7 +26630,10 @@ export interface paths {
          * @description The administer right of the target (items and movements in the Warehouse, plans and rows in the Daily Plan region). A reason and step-up are required; audited. A locked target refuses changes (403 `register_locked`) except from a System Admin.
          */
         post: operations["lockEntity"];
-        /** Unlock one item, movement, plan or plan row (0.15.408) */
+        /**
+         * Unlock one item, movement, plan or plan row (0.15.408)
+         * @description Unlock one item, movement, plan or plan row (0.15.408)
+         */
         delete: operations["unlockEntity"];
         options?: never;
         head?: never;
@@ -25986,7 +26670,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One item with need rules */
+        /**
+         * One item with need rules
+         * @description One item with need rules
+         */
         get: operations["getWarehouseItem"];
         put?: never;
         post?: never;
@@ -25997,7 +26684,10 @@ export interface paths {
         delete: operations["deleteWarehouseItem"];
         options?: never;
         head?: never;
-        /** Edit or deactivate (never deleted) */
+        /**
+         * Edit or deactivate (never deleted)
+         * @description Edit or deactivate (never deleted)
+         */
         patch: operations["updateWarehouseItem"];
         trace?: never;
     };
@@ -26073,7 +26763,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Where the CW PAC form takes its quantities (RG-ASB, migration 2912) */
+        /**
+         * Where the CW PAC form takes its quantities (RG-ASB, migration 2912)
+         * @description Where the CW PAC form takes its quantities (RG-ASB, migration 2912)
+         */
         get: operations["getWarehousePacSettings"];
         /**
          * Set where the CW PAC form takes its quantities (System Admin or a delegate of warehouse.items.edit for all regions)
@@ -26094,7 +26787,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** On hand, reserved and pending quantities */
+        /**
+         * On hand, reserved and pending quantities
+         * @description On hand, reserved and pending quantities
+         */
         get: operations["listStockLevels"];
         put?: never;
         post?: never;
@@ -26155,7 +26851,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Stock movements */
+        /**
+         * Stock movements
+         * @description Stock movements
+         */
         get: operations["listStockMovements"];
         put?: never;
         /**
@@ -26207,7 +26906,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One movement */
+        /**
+         * One movement
+         * @description One movement
+         */
         get: operations["getStockMovement"];
         put?: never;
         post?: never;
@@ -26229,7 +26931,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel a pending movement and release the reservation */
+        /**
+         * Cancel a pending movement and release the reservation
+         * @description Cancel a pending movement and release the reservation
+         */
         post: operations["cancelStockMovement"];
         delete?: never;
         options?: never;
@@ -26244,10 +26949,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Snag types with photo requirements */
+        /**
+         * Snag types with photo requirements
+         * @description Snag types with photo requirements
+         */
         get: operations["listSnagTypes"];
         put?: never;
-        /** Define a snag type */
+        /**
+         * Define a snag type
+         * @description Define a snag type
+         */
         post: operations["createSnagType"];
         delete?: never;
         options?: never;
@@ -26271,7 +26982,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change photo rules or deactivate */
+        /**
+         * Change photo rules or deactivate
+         * @description Change photo rules or deactivate
+         */
         patch: operations["updateSnagType"];
         trace?: never;
     };
@@ -26284,10 +26998,16 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Snags of a site (the open count of each stream, CW or TE, drives the lock of its PAC and FAC) */
+        /**
+         * Snags of a site (the open count of each stream, CW or TE, drives the lock of its PAC and FAC)
+         * @description Snags of a site (the open count of each stream, CW or TE, drives the lock of its PAC and FAC)
+         */
         get: operations["listSiteSnags"];
         put?: never;
-        /** Raise a snag */
+        /**
+         * Raise a snag
+         * @description Raise a snag
+         */
         post: operations["createSnag"];
         delete?: never;
         options?: never;
@@ -26305,14 +27025,20 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One snag with photos */
+        /**
+         * One snag with photos
+         * @description One snag with photos
+         */
         get: operations["getSnag"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Edit title or description */
+        /**
+         * Edit title or description
+         * @description Edit title or description
+         */
         patch: operations["updateSnag"];
         trace?: never;
     };
@@ -26487,7 +27213,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Withdraw a photo of the fix before submission (it stays on record) */
+        /**
+         * Withdraw a photo of the fix before submission (it stays on record)
+         * @description Withdraw a photo of the fix before submission (it stays on record)
+         */
         delete: operations["withdrawSnagPhoto"];
         options?: never;
         head?: never;
@@ -26618,7 +27347,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The severity catalogue of QC snags (Q233) */
+        /**
+         * The severity catalogue of QC snags (Q233)
+         * @description The severity catalogue of QC snags (Q233)
+         */
         get: operations["listSnagSeverities"];
         /**
          * Replace the severity catalogue (System Admin or a delegate of document_types edit)
@@ -26665,7 +27397,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One custom register */
+        /**
+         * One custom register
+         * @description One custom register
+         */
         get: operations["getCustomRegister"];
         put?: never;
         post?: never;
@@ -26708,7 +27443,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Custom field definitions */
+        /**
+         * Custom field definitions
+         * @description Custom field definitions
+         */
         get: operations["listCustomFields"];
         put?: never;
         /**
@@ -26732,14 +27470,20 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One field */
+        /**
+         * One field
+         * @description One field
+         */
         get: operations["getCustomField"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Edit or deactivate (never deleted) */
+        /**
+         * Edit or deactivate (never deleted)
+         * @description Edit or deactivate (never deleted)
+         */
         patch: operations["updateCustomField"];
         trace?: never;
     };
@@ -26775,7 +27519,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark one as read */
+        /**
+         * Mark one as read
+         * @description Mark one as read
+         */
         post: operations["markNotificationRead"];
         delete?: never;
         options?: never;
@@ -26891,7 +27638,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What I follow, limited to what I can still read (0.4.10, X2) */
+        /**
+         * What I follow, limited to what I can still read (0.4.10, X2)
+         * @description What I follow, limited to what I can still read (0.4.10, X2)
+         */
         get: operations["listMyFollows"];
         put?: never;
         post?: never;
@@ -27201,7 +27951,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The default template of a team or project scope (C1-2, migration 10261) */
+        /**
+         * The default template of a team or project scope (C1-2, migration 10261)
+         * @description The default template of a team or project scope (C1-2, migration 10261)
+         */
         get: operations["getReportTemplateDefault"];
         put?: never;
         /**
@@ -27242,7 +27995,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The version history of a report template (C1-2, migration 10261) */
+        /**
+         * The version history of a report template (C1-2, migration 10261)
+         * @description The version history of a report template (C1-2, migration 10261)
+         */
         get: operations["listReportTemplateVersions"];
         put?: never;
         post?: never;
@@ -27679,7 +28435,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark all as read */
+        /**
+         * Mark all as read
+         * @description Mark all as read
+         */
         post: operations["markAllNotificationsRead"];
         delete?: never;
         options?: never;
@@ -27694,7 +28453,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My channel preferences per kind */
+        /**
+         * My channel preferences per kind
+         * @description My channel preferences per kind
+         */
         get: operations["getNotificationPreferences"];
         /**
          * Replace my preferences
@@ -27801,7 +28563,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Flow metrics configuration (0.15.1379) */
+        /**
+         * Flow metrics configuration (0.15.1379)
+         * @description Flow metrics configuration (0.15.1379)
+         */
         get: operations["getDashboardFlowSettings"];
         /**
          * Save Flow metrics configuration (0.15.1379)
@@ -28021,10 +28786,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 0.15.402 (0561). My dashboard share links (a System Admin sees all). */
+        /**
+         * 0.15.402 (0561). My dashboard share links (a System Admin sees all).
+         * @description 0.15.402 (0561). My dashboard share links (a System Admin sees all).
+         */
         get: operations["listDashboardShareLinks"];
         put?: never;
-        /** 0.15.402 (0561). Create a share link to a dashboard query. Requires dashboard.view; reason; audited as dashboard_share_created. The link grants nothing by itself: the opener needs a session and sees their own data. */
+        /**
+         * 0.15.402 (0561). Create a share link to a dashboard query. Requires dashboard.view; reason; audited as dashboard_share_created. The link grants nothing by itself: the opener needs a session and sees their own data.
+         * @description 0.15.402 (0561). Create a share link to a dashboard query. Requires dashboard.view; reason; audited as dashboard_share_created. The link grants nothing by itself: the opener needs a session and sees their own data.
+         */
         post: operations["createDashboardShareLink"];
         delete?: never;
         options?: never;
@@ -28041,7 +28812,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 0.15.402 (0561). Revoke a share link (the creator or a System Admin; reason; audited as dashboard_share_revoked). Opening a revoked link answers 410 gone. */
+        /**
+         * 0.15.402 (0561). Revoke a share link (the creator or a System Admin; reason; audited as dashboard_share_revoked). Opening a revoked link answers 410 gone.
+         * @description 0.15.402 (0561). Revoke a share link (the creator or a System Admin; reason; audited as dashboard_share_revoked). Opening a revoked link answers 410 gone.
+         */
         post: operations["revokeDashboardShareLink"];
         delete?: never;
         options?: never;
@@ -28056,7 +28830,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone. */
+        /**
+         * 0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.
+         * @description 0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.
+         */
         get: operations["resolveDashboardShare"];
         put?: never;
         post?: never;
@@ -28414,7 +29191,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Saved weekly snapshots (values frozen at the time) */
+        /**
+         * Saved weekly snapshots (values frozen at the time)
+         * @description Saved weekly snapshots (values frozen at the time)
+         */
         get: operations["listProjectStatusSnapshots"];
         put?: never;
         post?: never;
@@ -28748,7 +29528,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Deactivate a view; it is never deleted (0.12.12) */
+        /**
+         * Deactivate a view; it is never deleted (0.12.12)
+         * @description Deactivate a view; it is never deleted (0.12.12)
+         */
         post: operations["deactivateSavedView"];
         delete?: never;
         options?: never;
@@ -28767,7 +29550,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Restore a deactivated view (0.12.12) */
+        /**
+         * Restore a deactivated view (0.12.12)
+         * @description Restore a deactivated view (0.12.12)
+         */
         post: operations["restoreSavedView"];
         delete?: never;
         options?: never;
@@ -28826,7 +29612,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My server-side drafts, newest first, without their content (0.12.12, Q115) */
+        /**
+         * My server-side drafts, newest first, without their content (0.12.12, Q115)
+         * @description My server-side drafts, newest first, without their content (0.12.12, Q115)
+         */
         get: operations["listMyDrafts"];
         put?: never;
         post?: never;
@@ -28859,7 +29648,10 @@ export interface paths {
          */
         put: operations["saveMyDraft"];
         post?: never;
-        /** Discard a draft (after a save, or when the user chooses not to restore it) (0.12.12) */
+        /**
+         * Discard a draft (after a save, or when the user chooses not to restore it) (0.12.12)
+         * @description Discard a draft (after a save, or when the user chooses not to restore it) (0.12.12)
+         */
         delete: operations["discardMyDraft"];
         options?: never;
         head?: never;
@@ -29041,10 +29833,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's own templates of one register (0.15.621) */
+        /**
+         * The caller's own templates of one register (0.15.621)
+         * @description The caller's own templates of one register (0.15.621)
+         */
         get: operations["listRecordTemplates"];
         put?: never;
-        /** Save field values as a template (0.15.621) */
+        /**
+         * Save field values as a template (0.15.621)
+         * @description Save field values as a template (0.15.621)
+         */
         post: operations["saveRecordTemplate"];
         delete?: never;
         options?: never;
@@ -29079,7 +29877,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The wiki pages, by team (0.15.8066) */
+        /**
+         * The wiki pages, by team (0.15.8066)
+         * @description The wiki pages, by team (0.15.8066)
+         */
         get: operations["listWikiPages"];
         put?: never;
         /**
@@ -29100,7 +29901,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Wiki pages whose re-verification falls due within 14 days (0.15.4250) */
+        /**
+         * Wiki pages whose re-verification falls due within 14 days (0.15.4250)
+         * @description Wiki pages whose re-verification falls due within 14 days (0.15.4250)
+         */
         get: operations["listStaleWikiPages"];
         put?: never;
         post?: never;
@@ -29117,7 +29921,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One wiki page (0.15.4250) */
+        /**
+         * One wiki page (0.15.4250)
+         * @description One wiki page (0.15.4250)
+         */
         get: operations["getWikiPage"];
         /**
          * Save a wiki page (0.15.8066)
@@ -29140,7 +29947,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Stamp a wiki page verified (0.15.4250) */
+        /**
+         * Stamp a wiki page verified (0.15.4250)
+         * @description Stamp a wiki page verified (0.15.4250)
+         */
         post: operations["verifyWikiPage"];
         delete?: never;
         options?: never;
@@ -29199,10 +30009,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's own labels (0.15.620) */
+        /**
+         * The caller's own labels (0.15.620)
+         * @description The caller's own labels (0.15.620)
+         */
         get: operations["listLabels"];
         put?: never;
-        /** Make a label (0.15.620) */
+        /**
+         * Make a label (0.15.620)
+         * @description Make a label (0.15.620)
+         */
         post: operations["createLabel"];
         delete?: never;
         options?: never;
@@ -29217,7 +30033,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's labels on records of one kind (0.15.620) */
+        /**
+         * The caller's labels on records of one kind (0.15.620)
+         * @description The caller's labels on records of one kind (0.15.620)
+         */
         get: operations["listLabelLinks"];
         put?: never;
         post?: never;
@@ -29240,7 +30059,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Rename or recolour a label (0.15.620) */
+        /**
+         * Rename or recolour a label (0.15.620)
+         * @description Rename or recolour a label (0.15.620)
+         */
         patch: operations["updateLabel"];
         trace?: never;
     };
@@ -29273,7 +30095,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Put a label on a record (0.15.620) */
+        /**
+         * Put a label on a record (0.15.620)
+         * @description Put a label on a record (0.15.620)
+         */
         post: operations["assignLabel"];
         delete?: never;
         options?: never;
@@ -29290,7 +30115,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Take a label off a record (0.15.620) */
+        /**
+         * Take a label off a record (0.15.620)
+         * @description Take a label off a record (0.15.620)
+         */
         post: operations["unassignLabel"];
         delete?: never;
         options?: never;
@@ -30765,7 +31593,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Governed-write preview, diff and QC, nothing stored or executed (0.15.9943) */
+        /**
+         * Governed-write preview, diff and QC, nothing stored or executed (0.15.9943)
+         * @description Governed-write preview, diff and QC, nothing stored or executed (0.15.9943)
+         */
         post: operations["aiWritePreview"];
         delete?: never;
         options?: never;
@@ -30782,7 +31613,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rollback preview for the asker's request, nothing executed (0.15.9943) */
+        /**
+         * Rollback preview for the asker's request, nothing executed (0.15.9943)
+         * @description Rollback preview for the asker's request, nothing executed (0.15.9943)
+         */
         post: operations["aiWriteRollbackPreview"];
         delete?: never;
         options?: never;
@@ -30797,7 +31631,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2020) */
+        /**
+         * The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2020)
+         * @description The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2020)
+         */
         get: operations["aiWriteRequests"];
         put?: never;
         post?: never;
@@ -30876,7 +31713,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject a proposal (0.15.2020) */
+        /**
+         * Reject a proposal (0.15.2020)
+         * @description Reject a proposal (0.15.2020)
+         */
         post: operations["aiWriteReject"];
         delete?: never;
         options?: never;
@@ -30953,7 +31793,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Record a monthly AI write governance review (0.15.9650) */
+        /**
+         * Record a monthly AI write governance review (0.15.9650)
+         * @description Record a monthly AI write governance review (0.15.9650)
+         */
         post: operations["settingsAiWriteReview"];
         delete?: never;
         options?: never;
@@ -32098,7 +32941,7 @@ export interface paths {
         };
         /**
          * The health of every live link, with the credential-expiry radar (0.15.9575)
-         * @description 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window.
+         * @description 0.15.9575. `admin.integrations` view. Last run, last success, queue depth, dead count, 24h error rate, plus identities and inbound keys inside the warn window. 0.15.9932 adds the optional `outbound_lag_seconds` per link on live authorized reads.
          */
         get: operations["integrationHealth"];
         put?: never;
@@ -32118,7 +32961,7 @@ export interface paths {
         };
         /**
          * The health of one link
-         * @description 0.15.9575. `admin.integrations` view.
+         * @description 0.15.9575. `admin.integrations` view. 0.15.9932 adds the optional `outbound_lag_seconds` on live authorized reads.
          */
         get: operations["integrationLinkHealth"];
         put?: never;
@@ -32296,7 +33139,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Engines hub surface (APPROVED-12 unified calendar/comments/data-quality, PLATREV-26 integration-hub monitoring) */
+        /**
+         * Engines hub surface (APPROVED-12 unified calendar/comments/data-quality, PLATREV-26 integration-hub monitoring)
+         * @description Engines hub surface (APPROVED-12 unified calendar/comments/data-quality, PLATREV-26 integration-hub monitoring)
+         */
         get: operations["getEnginesHubSurface"];
         put?: never;
         post?: never;
@@ -32313,9 +33159,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Stored hierarchical engines.hub settings (resolved and effective) */
+        /**
+         * Stored hierarchical engines.hub settings (resolved and effective)
+         * @description Stored hierarchical engines.hub settings (resolved and effective)
+         */
         get: operations["getEnginesHubSettings"];
-        /** Save engines.hub settings at a scope (admin.settings administer, reason, audited) */
+        /**
+         * Save engines.hub settings at a scope (admin.settings administer, reason, audited)
+         * @description Save engines.hub settings at a scope (admin.settings administer, reason, audited)
+         */
         put: operations["saveEnginesHubSettings"];
         post?: never;
         delete?: never;
@@ -32333,7 +33185,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run a typed engines-hub operation (engine_registry, door_migration_plan, quality_gate, hub_health, retry_plan, replay_decision) */
+        /**
+         * Run a typed engines-hub operation (engine_registry, door_migration_plan, quality_gate, hub_health, retry_plan, replay_decision)
+         * @description Run a typed engines-hub operation (engine_registry, door_migration_plan, quality_gate, hub_health, retry_plan, replay_decision)
+         */
         post: operations["runEnginesHubOperation"];
         delete?: never;
         options?: never;
@@ -32390,7 +33245,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Preview pasted TSV/CSV as staged import rows through the one import runner (10900). Stores nothing. */
+        /**
+         * Preview pasted TSV/CSV as staged import rows through the one import runner (10900). Stores nothing.
+         * @description Preview pasted TSV/CSV as staged import rows through the one import runner (10900). Stores nothing.
+         */
         post: operations["previewPastedImport"];
         delete?: never;
         options?: never;
@@ -32405,7 +33263,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The import profile registry (10900) — key, source kind, EN/AR label, module, staged, undo and status (migrated, carrier, remaining). */
+        /**
+         * The import profile registry (10900) — key, source kind, EN/AR label, module, staged, undo and status (migrated, carrier, remaining).
+         * @description The import profile registry (10900) — key, source kind, EN/AR label, module, staged, undo and status (migrated, carrier, remaining).
+         */
         get: operations["listImportProfiles"];
         put?: never;
         post?: never;
@@ -32422,9 +33283,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The unified engines settings (10900) with version and can_edit. */
+        /**
+         * The unified engines settings (10900) with version and can_edit.
+         * @description The unified engines settings (10900) with version and can_edit.
+         */
         get: operations["getEnginesSettings"];
-        /** Change the unified engines settings (10900). System Admin, reason, step-up and If-Match; audited. */
+        /**
+         * Change the unified engines settings (10900). System Admin, reason, step-up and If-Match; audited.
+         * @description Change the unified engines settings (10900). System Admin, reason, step-up and If-Match; audited.
+         */
         put: operations["putEnginesSettings"];
         post?: never;
         delete?: never;
@@ -32440,7 +33307,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The template/form kind registry (10900) — library, field forms, intake, record templates, custom fields, registers and mail, with allowed placeholders. */
+        /**
+         * The template/form kind registry (10900) — library, field forms, intake, record templates, custom fields, registers and mail, with allowed placeholders.
+         * @description The template/form kind registry (10900) — library, field forms, intake, record templates, custom fields, registers and mail, with allowed placeholders.
+         */
         get: operations["listTemplateKinds"];
         put?: never;
         post?: never;
@@ -32459,7 +33329,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Render a template body with the caller's data through the one renderer and sanitizer (10900). Stores nothing. */
+        /**
+         * Render a template body with the caller's data through the one renderer and sanitizer (10900). Stores nothing.
+         * @description Render a template body with the caller's data through the one renderer and sanitizer (10900). Stores nothing.
+         */
         post: operations["renderTemplatePreview"];
         delete?: never;
         options?: never;
@@ -32474,10 +33347,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's own export jobs across every async kind (10900), newest first, cursor paging, optional kind filter. */
+        /**
+         * The caller's own export jobs across every async kind (10900), newest first, cursor paging, optional kind filter.
+         * @description The caller's own export jobs across every async kind (10900), newest first, cursor paging, optional kind filter.
+         */
         get: operations["listExports"];
         put?: never;
-        /** Start an export of a registered kind through the one export door (10900). Async kinds answer 202 with the job, sync kinds 200 with the file. The disable_export lock applies. */
+        /**
+         * Start an export of a registered kind through the one export door (10900). Async kinds answer 202 with the job, sync kinds 200 with the file. The disable_export lock applies.
+         * @description Start an export of a registered kind through the one export door (10900). Async kinds answer 202 with the job, sync kinds 200 with the file. The disable_export lock applies.
+         */
         post: operations["startExport"];
         delete?: never;
         options?: never;
@@ -32492,7 +33371,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The export kind registry (10900) — key, mode, EN/AR label, formats, module, job kind, notify, download rule, retention and status. */
+        /**
+         * The export kind registry (10900) — key, mode, EN/AR label, formats, module, job kind, notify, download rule, retention and status.
+         * @description The export kind registry (10900) — key, mode, EN/AR label, formats, module, job kind, notify, download rule, retention and status.
+         */
         get: operations["listExportKinds"];
         put?: never;
         post?: never;
@@ -32509,7 +33391,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download a finished export job of any async kind through the one route (10900). The kind handler enforces its owner rule and audit; the disable_export lock applies. */
+        /**
+         * Download a finished export job of any async kind through the one route (10900). The kind handler enforces its owner rule and audit; the disable_export lock applies.
+         * @description Download a finished export job of any async kind through the one route (10900). The kind handler enforces its owner rule and audit; the disable_export lock applies.
+         */
         get: operations["downloadExport"];
         put?: never;
         post?: never;
@@ -32528,7 +33413,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Compute the twelve telecom metric keys */
+        /**
+         * Compute the twelve telecom metric keys
+         * @description Compute the twelve telecom metric keys
+         */
         post: operations["computeTelecomMetrics"];
         delete?: never;
         options?: never;
@@ -32543,10 +33431,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Governance board packs and schedule */
+        /**
+         * Governance board packs and schedule
+         * @description Governance board packs and schedule
+         */
         get: operations["listBoardPacks"];
         put?: never;
-        /** Render a governance board pack */
+        /**
+         * Render a governance board pack
+         * @description Render a governance board pack
+         */
         post: operations["renderBoardPack"];
         delete?: never;
         options?: never;
@@ -32561,9 +33455,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Board pack settings (11722) */
+        /**
+         * Board pack settings (11722)
+         * @description Board pack settings (11722)
+         */
         get: operations["getBoardPackSettings"];
-        /** Save board pack settings */
+        /**
+         * Save board pack settings
+         * @description Save board pack settings
+         */
         put: operations["setBoardPackSettings"];
         post?: never;
         delete?: never;
@@ -32579,7 +33479,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** WBS21 surface (PLC-029..040, APPROVED38-26..32, AI-09.02, AI-09.04) */
+        /**
+         * WBS21 surface (PLC-029..040, APPROVED38-26..32, AI-09.02, AI-09.04)
+         * @description WBS21 surface (PLC-029..040, APPROVED38-26..32, AI-09.02, AI-09.04)
+         */
         get: operations["pmoWbs21Surface"];
         put?: never;
         post?: never;
@@ -32596,9 +33499,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Resolve stored hierarchical wbs21 settings */
+        /**
+         * Resolve stored hierarchical wbs21 settings
+         * @description Resolve stored hierarchical wbs21 settings
+         */
         get: operations["pmoWbs21Settings"];
-        /** Save a wbs21 settings layer with reason */
+        /**
+         * Save a wbs21 settings layer with reason
+         * @description Save a wbs21 settings layer with reason
+         */
         put: operations["pmoWbs21SaveSettings"];
         post?: never;
         delete?: never;
@@ -32616,7 +33525,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Roll back a wbs21 settings layer */
+        /**
+         * Roll back a wbs21 settings layer
+         * @description Roll back a wbs21 settings layer
+         */
         post: operations["pmoWbs21SettingsRollback"];
         delete?: never;
         options?: never;
@@ -32631,7 +33543,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Export wbs21 settings */
+        /**
+         * Export wbs21 settings
+         * @description Export wbs21 settings
+         */
         get: operations["pmoWbs21SettingsExport"];
         put?: never;
         post?: never;
@@ -32648,10 +33563,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List scoped wbs21 records for an item */
+        /**
+         * List scoped wbs21 records for an item
+         * @description List scoped wbs21 records for an item
+         */
         get: operations["pmoWbs21Records"];
         put?: never;
-        /** Create a scoped wbs21 record with links */
+        /**
+         * Create a scoped wbs21 record with links
+         * @description Create a scoped wbs21 record with links
+         */
         post: operations["pmoWbs21CreateRecord"];
         delete?: never;
         options?: never;
@@ -32668,7 +33589,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Transition a wbs21 record with reason */
+        /**
+         * Transition a wbs21 record with reason
+         * @description Transition a wbs21 record with reason
+         */
         post: operations["pmoWbs21RecordTransition"];
         delete?: never;
         options?: never;
@@ -32685,7 +33609,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run the wbs21 background trigger tick */
+        /**
+         * Run the wbs21 background trigger tick
+         * @description Run the wbs21 background trigger tick
+         */
         post: operations["pmoWbs21Tick"];
         delete?: never;
         options?: never;
@@ -36101,7 +37028,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off";
+        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -56838,7 +57765,6 @@ export interface components {
              */
             mode: "text" | "html";
         };
-    };
         IntegrationLinkHealthRun: {
             /** Format: uuid */
             id: string;
@@ -56878,15 +57804,6 @@ export interface components {
             /** Format: int64 */
             outbound_lag_seconds?: number | null;
         };
-        IntegrationCredentialsExpiring: {
-            warn_days: number;
-            identities: components["schemas"]["IntegrationExpiringIdentity"][];
-            inbound_keys: components["schemas"]["IntegrationExpiringInboundKey"][];
-        };
-        IntegrationHealthOverview: {
-            links: components["schemas"]["IntegrationLinkHealth"][];
-            expiring: components["schemas"]["IntegrationCredentialsExpiring"];
-        };
         IntegrationExpiringIdentity: {
             /** Format: uuid */
             id: string;
@@ -56903,6 +57820,16 @@ export interface components {
             /** Format: date-time */
             expires_at: string;
         };
+        IntegrationCredentialsExpiring: {
+            warn_days: number;
+            identities: components["schemas"]["IntegrationExpiringIdentity"][];
+            inbound_keys: components["schemas"]["IntegrationExpiringInboundKey"][];
+        };
+        IntegrationHealthOverview: {
+            links: components["schemas"]["IntegrationLinkHealth"][];
+            expiring: components["schemas"]["IntegrationCredentialsExpiring"];
+        };
+    };
     responses: {
         /** @description Malformed request. */
         BadRequest: {

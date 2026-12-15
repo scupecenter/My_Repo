@@ -42,3 +42,22 @@ written next to it. Baselines only shrink.
   signed-in and public DTOs share one `LoginPageRenderFields` owner.
   Remaining clones stay numbered in the Master item and are unified
   family by family in their owning carriers; the baseline only shrinks.
+
+## Spectral repair (TOOLS4-FIND-20261215-03)
+
+Measured 2026-12-15 on `pmis/contracts/openapi.yaml`: 147 errors and 348
+warnings, all true findings, none fixed by relaxing `.spectral.yaml`. The
+101 parser errors, 43 of the schema errors, the path-params error and both
+unused-component warnings were one cascade from 29 explicit `!!bool 'true'`
+tags that Spectral's YAML parser cannot resolve; they are plain booleans
+now, same values. The other 2 schema errors were the invalid `return_to`
+regex (bad character range) on the login and step-up doors; the pattern
+keeps its exact intended character set. Warnings: 309 operations gained a
+description (their summary, verbatim), 24 operations gained tags
+(`projects`, `settings`, `engines`, `exports`, `pmo`), the used-but-undefined
+`pmo-baseline` and `portfolios` tags (and the new `projects` tag) are
+defined in the global tag list, and 3 duplicated `ErrorCode` enum entries
+were removed. `pmis/apps/web/src/api/schema.d.ts` was regenerated with
+openapi-typescript 7.13.0 and matches the contract. Spectral now reports
+0 errors and 0 warnings and runs as a gate (`--fail-severity warn`, the CI
+step no longer swallows its exit code); a new finding fails the job.

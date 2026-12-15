@@ -28,6 +28,7 @@ npm ci
 npm run knip; npm run jscpd; npm run spectral; npm run summary
 ```
 
-Spectral exits non-zero while contract errors exist; that is the measurement,
-not a tool failure. Knip needs the API and web dependencies installed to
+Spectral is the first ratchet closed: the contract reached 0 errors and
+0 warnings on 2026-12-15 (TOOLS4-FIND-20261215-03), its script runs with
+`--fail-severity warn` and the CI step fails on any new finding. Knip needs the API and web dependencies installed to
 resolve imports, as CI does before running it.

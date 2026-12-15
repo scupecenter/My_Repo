@@ -82,14 +82,13 @@ jobs:
         working-directory: pmis/tools/quality
         run: npm run jscpd
 
+      # Spectral is a gate, not advisory: the contract reached 0 errors and
+      # 0 warnings on 2026-12-15 (TOOLS4-FIND-20261215-03), so any new
+      # finding at warn or above fails the job. Never raise the baseline.
       - name: Spectral (OpenAPI contract)
         working-directory: pmis/tools/quality
         run: |
-          set +e
           npm run spectral
-          code=$?
-          set -e
-          echo "spectral exit code: $code (non-zero while contract errors exist; the count is the measurement)"
           test -s quality-reports/spectral.json
 
       - name: Publish the counts on the run page
