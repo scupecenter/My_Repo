@@ -59,6 +59,29 @@ export const aiHandlers = [
     if (!(KINDS as readonly string[]).includes(b.kind)) return problem(422, 'validation_failed', 'Validation failed');
     return HttpResponse.json({ kind: b.kind, total: b.q && !`mock ${b.kind}`.includes(b.q.toLowerCase()) ? 0 : 1, max_records: 20, citation: { value: 1, unit: 'records', metric: 'ai.record_count', metric_version: 'v1', definition: 'mock', source: 'mock', filters: {}, as_of: new Date().toISOString(), record_count: 1, formula: 'count', query_id: 'mock', drilldown: '/ai/records/aggregate' }, query_plan: { intent: 'mock', metric: 'ai.record_count', metric_version: 'v1', entities: [], joins: [], grain: 'one kind', filters: {}, aggregations: [], order: 'stable', limit: 20, estimated_rows: 1, estimated_cost: 0, requires_confirmation: false, explanation: 'mock' } });
   }),
+
+  http.get(`${B}/ai/ask/availability`, () => {
+    const denied = guard();
+    if (denied) return denied;
+    return HttpResponse.json({ available: true });
+  }),
+  http.post(`${B}/ai/ask/connect-thread`, async ({ request }) => {
+    const denied = guard();
+    if (denied) return denied;
+    const b = (await request.json()) as { question: string };
+    return HttpResponse.json({ answer: `Mock answer to: ${b.question}`, sources: [] });
+  }),
+  http.post(`${B}/ai/feedback`, async () => {
+    const denied = guard();
+    if (denied) return denied;
+    return HttpResponse.json({ ok: true, summary: { total: 1, up: 1, down: 0, positive_rate: 1, enough: false } });
+  }),
+  http.post(`${B}/settings/ai/test`, async ({ request }) => {
+    const denied = guard();
+    if (denied) return denied;
+    const b = (await request.json()) as { provider: string };
+    return HttpResponse.json({ ok: true, provider: b.provider, style: 'openai_compatible', model: 'mock', ms: 1 });
+  }),
   http.get(`${B}/settings/ai/platform`, () => {
     const denied = guard();
     if (denied) return denied;

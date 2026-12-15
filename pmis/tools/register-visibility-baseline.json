@@ -1,9 +1,9 @@
 [
+  "contractors/company-score.service.ts#flows",
+  "contractors/contractor-performance.service.ts#reportData",
   "ai/ai-reader.service.ts#countRegisterRecords",
   "ai/ai-reader.service.ts#listRegisterRecords",
   "ai/ai-reader.service.ts#readRegisterRecord",
-  "contractors/company-score.service.ts#flows",
-  "contractors/contractor-performance.service.ts#reportData",
   "contract-lifecycle/contract-lifecycle.service.ts#list",
   "contract-lifecycle/contract-lifecycle.service.ts#registerRecordExists",
   "contract-lifecycle/contract-lifecycle.service.ts#resolveContractor",

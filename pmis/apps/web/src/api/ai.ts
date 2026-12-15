@@ -16,12 +16,16 @@ export const useSetAiKey = () => {
     mutationFn: (body) => api.put('/settings/ai/key', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
   });
 };
+export interface AiTestResult { ok: true; provider: 'local' | 'external'; style: string; model: string; ms: number }
+export const useTestAiConnection = () => useMutation<AiTestResult, ApiError, { provider: 'local' | 'external' }>({
+  mutationFn: (body) => api.post('/settings/ai/test', { body }),
+});
 export const useAiCalls = (enabled: boolean) => useQuery({
   queryKey: ['ai-calls'], enabled, queryFn: () => api.get<{ items: AiCallRow[] }>('/settings/ai/calls'),
 });
 
 /** The citations spec: one record an answer used. */
-export interface AiSource { entity: string; id: string; display: string }
+export interface AiSource { entity: string; id: string; display: string; href?: string }
 /** A feature answer: the call id (the audit row), the draft text and its sources. */
 export interface AiAnswer { id: string; text: string; sources: AiSource[] }
 
@@ -198,6 +202,14 @@ export const useAiAskDeleteSession = () => {
     mutationFn: (id) => api.del(`/ai/ask/sessions/${id}`), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-ask-sessions'] }); },
   });
 };
+/** GET /ai/ask/availability: the independent Ask module is present in this installation. While it is
+ * absent the one Ask entry is not shown at all, so a shown entry never fails with the delegation
+ * 503. Questions themselves go through the one Ask panel and POST /ask (context/history/threads);
+ * POST /ai/ask is the memory carrier door (9734). */
+export const useAiAskAvailability = () => useQuery({
+  queryKey: ['ai-ask-availability'], staleTime: 30_000,
+  queryFn: () => api.get<{ available: boolean }>('/ai/ask/availability'),
+});
 
 /** AI platform settings (ai.reader.platform, off by default): hierarchy, kill switch, classification,
  * citations, evaluation drift/incidents, orchestrator/tool registry/semantic layer, SEC controls. */

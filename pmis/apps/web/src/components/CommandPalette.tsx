@@ -13,7 +13,7 @@ import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
 import { loadShortcutPrefs, saveShortcutPrefs, validShortcutKey, type ShortcutPrefs } from '@/lib/shortcuts';
 import { ASK_SURFACES, loadAskPresence, saveAskPresence, type AskPresencePrefs, type AskShowMode } from '@/lib/askPresence';
-import { normalizeAskExperience, useAskFeatures } from '@/api/ask';
+import { useAskGate } from './AskPanel';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -114,9 +114,8 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const ids = siteIdTokens(term);
   const debounced = useDebounced(term, 250);
   const search = useGlobalSearch(!ids && term.length >= 2 ? debounced : '');
-  const askFeatures = useAskFeatures();
-  const askOn = askFeatures.data?.enabled === true
-    && normalizeAskExperience((askFeatures.data as { experience?: Parameters<typeof normalizeAskExperience>[0] }).experience).command_palette;
+  const askGate = useAskGate();
+  const askOn = askGate.visible && askGate.experience.command_palette;
   const lookup = useSiteIdLookup(ids ?? []);
 
   const go = (to: string) => {
@@ -162,6 +161,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       });
     }
     const navOptions = items
+      .filter((i) => i.key !== 'ask' || askGate.visible)
       .filter((i) => t(`nav.${i.key}`).toLowerCase().includes(term.toLowerCase()))
       .map((i): Option => ({ testid: `palette-${i.key}`, run: () => go(i.to), content: t(`nav.${i.key}`), icon: NAV.find((n) => n.key === i.key)?.icon ?? 'site', badge: t('palette.type_page') }));
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });

@@ -8,13 +8,14 @@ import { Actor, actor, groupWith, makeSite, makeTask } from './wf-helpers';
 
 /**
  * AI record reader (contract 0.15.9586): GET /ai/records/{kind}/{id} reads one register record, task, document, company
- * or warehouse item as the caller - row security is the only gate, so a row outside the caller's regions answers 404,
- * the same shape as an id that does not exist. A caller without the ai view right, or a mode of off, is refused 403.
+ * or warehouse item as the caller - behind the ai view right and the kind's ai_read.<scope> scope (ai_can_read, 9592),
+ * with row security deciding the row, so a row outside the caller's regions answers 404, the same shape as an id that
+ * does not exist. A caller without the ai view right, without the kind's scope, or a mode of off, is refused 403.
+ * Group membership alone grants nothing: a member with no ai grant is refused like any other caller.
  * Masked field codes (privacy.masked_fields, scope ai or both) are omitted from the answer. The suite puts every
  * setting back at the end.
  */
 let app: NestExpressApplication;
-const regionId = 5;
 let db: PgClient;
 let aiUser: Actor;
 let viewer: Actor;
@@ -70,12 +71,12 @@ const read = (who: Actor, kind: string, id: string) => who.api.call('get', `/ai/
 
 /** One row of the kind in region 5 (allow) and, for the region-gated kinds, one outside it (deny). */
 async function fixtures() {
-  const regIn = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id = ${regionId} ORDER BY created_at LIMIT 1`);
-  const regOut = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id IS NOT NULL AND region_id <> ${regionId} ORDER BY created_at LIMIT 1`);
-  const taskIn = await q<Row>(db, `SELECT id::text FROM task_instances WHERE region_id = ${regionId} ORDER BY created_at LIMIT 1`);
-  const taskOut = await q<Row>(db, `SELECT id::text FROM task_instances WHERE region_id <> ${regionId} ORDER BY created_at LIMIT 1`);
-  const docIn = await q<Row>(db, `SELECT f.id::text FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id WHERE sl.region_id = ${regionId} AND f.is_current AND f.withdrawn_at IS NULL ORDER BY f.uploaded_at LIMIT 1`);
-  const docOut = await q<Row>(db, `SELECT f.id::text FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id WHERE sl.region_id <> ${regionId} AND f.is_current AND f.withdrawn_at IS NULL ORDER BY f.uploaded_at LIMIT 1`);
+  const regIn = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id = 5 ORDER BY created_at LIMIT 1`);
+  const regOut = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id IS NOT NULL AND region_id <> 5 ORDER BY created_at LIMIT 1`);
+  const taskIn = await q<Row>(db, `SELECT id::text FROM task_instances WHERE region_id = 5 ORDER BY created_at LIMIT 1`);
+  const taskOut = await q<Row>(db, `SELECT id::text FROM task_instances WHERE region_id <> 5 ORDER BY created_at LIMIT 1`);
+  const docIn = await q<Row>(db, `SELECT f.id::text FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id WHERE sl.region_id = 5 AND f.is_current AND f.withdrawn_at IS NULL ORDER BY f.uploaded_at LIMIT 1`);
+  const docOut = await q<Row>(db, `SELECT f.id::text FROM document_files f JOIN document_slots sl ON sl.id = f.slot_id WHERE sl.region_id <> 5 AND f.is_current AND f.withdrawn_at IS NULL ORDER BY f.uploaded_at LIMIT 1`);
   const company = await q<Row>(db, `SELECT id::text FROM external_parties ORDER BY name LIMIT 1`);
   const item = await q<Row>(db, `SELECT id::text FROM warehouse_items ORDER BY item_code LIMIT 1`);
   return { regIn: regIn[0]?.id, regOut: regOut[0]?.id ?? MISSING, taskIn: taskIn[0]?.id, taskOut: taskOut[0]?.id ?? MISSING, docIn: docIn[0]?.id, docOut: docOut[0]?.id ?? MISSING, company: company[0]?.id, item: item[0]?.id };
@@ -151,7 +152,13 @@ describe('GET /ai/records/{kind}/{id}', () => {
     expect(JSON.stringify(masked.body)).not.toContain('"code":"name"');
     expect((masked.body as { display: string }).display.length).toBeGreaterThan(0);
     await db.query(`UPDATE settings SET value = jsonb_build_object('fields', (SELECT coalesce(jsonb_agg(f2), '[]'::jsonb) FROM jsonb_array_elements(value -> 'fields') f2 WHERE f2 ->> 'field' <> 'name')) WHERE key = 'privacy.masked_fields'`);
-    const after = await read(aiUser, 'company', f.company!);
+    // The setting is shared with test files that run at the same time (the AI features tests add a 'name' entry for a
+    // moment and remove it again): read again a few times before judging.
+    let after = await read(aiUser, 'company', f.company!);
+    for (let attempt = 0; attempt < 10 && !JSON.stringify(after.body).includes('"code":"name"'); attempt++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      after = await read(aiUser, 'company', f.company!);
+    }
     expect(JSON.stringify(after.body)).toContain('"code":"name"');
   });
 });
