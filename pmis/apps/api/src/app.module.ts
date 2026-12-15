@@ -166,6 +166,8 @@ import { WeatherController } from './weather/weather.controller';
 import { WeatherService } from './weather/weather.service';
 import { MapsGoogleController } from './maps/maps-google.controller';
 import { MapsGoogleService } from './maps/maps-google.service';
+import { GisController } from './gis/gis.controller';
+import { GisService } from './gis/gis.service';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
 import { WarrantyDefaultMonthsService } from './dashboard/warranty-default-months.service';
 import { FieldFormsController } from './field-forms/field-forms.controller';
@@ -446,6 +448,7 @@ GuestAccessController,
       ScopedSettingsController, // 0.15.9152 (own line)
       WeatherController, // 0.15.2770 (own line)
       MapsGoogleController, // 0.15.9635 (own line)
+      GisController, // 0.15.12308 ISDP-08 (own line)
       SchedulesController, // 0.15.2772 (own line)
       PasskeySettingController, PasskeyController, // S4
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
@@ -533,6 +536,7 @@ GuestAccessService,
       ScopedSettingsService, // 0.15.9152 (own line)
       WeatherService, // 0.15.2770 (own line)
       MapsGoogleService, // 0.15.9635 (own line)
+      GisService, // 0.15.12308 ISDP-08 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
       MeetingCarryService, // 0.15.6021 (own line)

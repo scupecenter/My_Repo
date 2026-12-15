@@ -177,6 +177,46 @@ export function MapSettings() {
             </>
           )}
         </div>
+        <div className="space-y-3 border-t border-line pt-3" data-testid="maps-gis">
+          <div><h3 className="font-bold">{t('gis.settings_title')}</h3><p className="text-sm text-mute">{t('gis.settings_note')}</p></div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" disabled={!can} data-testid="gis-enabled" checked={v.gis_enabled} onChange={(e) => setF({ ...v, gis_enabled: e.target.checked })} />
+            {t('gis.enabled')}
+          </label>
+          <label className="block text-sm">
+            <span className="font-semibold">{t('gis.provider')}</span>
+            <select className="input mt-1" disabled={!can} data-testid="gis-provider" value={v.gis_provider} onChange={(e) => setF({ ...v, gis_provider: e.target.value as UiMap['gis_provider'] })}>
+              <option value="osm">{t('gis.provider_osm')}</option>
+              <option value="google" disabled={!v.google_enabled}>{t('gis.provider_google')}</option>
+            </select>
+            <span className="block text-xs text-mute">{t('gis.provider_note')}</span>
+            <FieldErr errs={errs} path="/sections/map/gis_provider" />
+          </label>
+          <div className="flex flex-wrap gap-4">
+            {([['gis_geofence_radius_m', 10, 100000], ['gis_cluster_radius_px', 0, 200], ['gis_max_accuracy_m', 1, 10000], ['gis_route_max_stops', 1, 200]] as const).map(([k, min, max]) => (
+              <label key={k} className="block text-sm"><span className="font-semibold">{t(`gis.${k}`)}</span>
+                <input type="number" className="input mt-1 w-28" disabled={!can} min={min} max={max} data-testid={`gis-${k}`} value={v[k]}
+                  onChange={(e) => setF({ ...v, [k]: Number(e.target.value) })} />
+                <FieldErr errs={errs} path={`/sections/map/${k}`} /></label>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-4">
+            {(['gis_field_collection_enabled', 'gis_offline_enabled', 'gis_require_geofence', 'gis_notify_on_collection', 'gis_ai_draft_enabled'] as const).map((k) => (
+              <label key={k} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" disabled={!can} data-testid={`gis-${k}`} checked={v[k]} onChange={(e) => setF({ ...v, [k]: e.target.checked })} />
+                {t(`gis.${k}`)}
+              </label>
+            ))}
+          </div>
+          <label className="block text-sm">
+            <span className="font-semibold">{t('gis.layers_visible')}</span>
+            <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={300} data-testid="gis-layers-visible"
+              value={v.gis_layers_visible.join(', ')}
+              onChange={(e) => setF({ ...v, gis_layers_visible: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
+            <span className="block text-xs text-mute">{t('gis.layers_visible_note')}</span>
+            <FieldErr errs={errs} path="/sections/map/gis_layers_visible" />
+          </label>
+        </div>
         <div className="space-y-3 border-t border-line pt-3" data-testid="maps-weather">
           <div><h3 className="font-bold">{t('maps.weather_title')}</h3><p className="text-sm text-mute">{t('maps.weather_note')}</p></div>
           <label className="block text-sm">
