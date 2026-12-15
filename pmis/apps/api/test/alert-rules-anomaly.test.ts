@@ -4,6 +4,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
 import { makeSite, makeTask } from './wf-helpers';
 
+// 9463: the job doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
 /**
  * Migration 0801: the anomaly kinds of the generic alert rules (region_progress_drop, stuck_site, contractor_rejection_spike), notifications only.
  * Every assertion is scoped to the fire rows of the rule the test creates (the database is shared with other suites), and every test rolls back.
@@ -67,13 +77,13 @@ describe('anomaly alert kinds (0801)', () => {
       `INSERT INTO progress_snapshots (snapshot_date, weight_set_id, region_id, is_global, actual_pct, values) VALUES ($1::date, $2, $3, false, $4, '{}'::jsonb)`, [day, ws, REGION, pct]);
     await snap('2031-03-12', 50);
     await snap('2031-03-20', 45);
-    await db.query(`SELECT alert_rules_run('2031-03-21'::date)`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-21'::date)`);
     expect(await fireTargets(r.rows[0].j.id)).toEqual([String(REGION)]);
-    await db.query(`SELECT alert_rules_run('2031-03-22'::date)`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-22'::date)`);
     expect(await fireTargets(r.rows[0].j.id)).toEqual([String(REGION)]);
     // a drop below the threshold does not fire
     const quiet = await save(rule(`${PREFIX}-drop2`, 'region_progress_drop', { points: 6, days: 7 }), 'add a stricter rule');
-    await db.query(`SELECT alert_rules_run('2031-03-23'::date)`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-23'::date)`);
     expect(await fireTargets(quiet.rows[0].j.id)).toEqual([]);
     await db.query('ROLLBACK');
   });
@@ -90,7 +100,7 @@ describe('anomaly alert kinds (0801)', () => {
     await makeTask(db, done, 'A1', 'approved');
     await db.query(`UPDATE task_instances SET updated_at = now() - interval '30 days' WHERE site_id = ANY($1::uuid[])`, [[stuck.id, done.id]]);
     await db.query(`UPDATE sites SET updated_at = now() - interval '30 days' WHERE id = ANY($1::uuid[])`, [[stuck.id, done.id]]);
-    await db.query(`SELECT alert_rules_run(current_date)`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run(current_date)`);
     const targets = await fireTargets(r.rows[0].j.id);
     expect(targets).toContain(stuck.id);
     expect(targets).not.toContain(fresh.id);
@@ -116,7 +126,7 @@ describe('anomaly alert kinds (0801)', () => {
     await reject(spike, 10);
     for (let i = 0; i < 3; i++) await reject(steady, 2);
     for (let i = 0; i < 3; i++) await reject(steady, 10);
-    await db.query(`SELECT alert_rules_run(current_date)`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run(current_date)`);
     const targets = await fireTargets(r.rows[0].j.id);
     expect(targets).toContain(spike);
     expect(targets).not.toContain(steady);
