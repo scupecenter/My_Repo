@@ -1,5 +1,7 @@
 import { Design48AutomationController } from './ai-design48/automation.controller';
 import { Design48AutomationService } from './ai-design48/automation.service';
+import { Design48ConnectController } from './ai-design48/connect.controller';
+import { Design48ConnectService } from './ai-design48/connect.service';
 import { ConnectMobileSettingsController } from './connect-mobile/connect-mobile-settings.controller';
 import { ConnectMobileController } from './connect-mobile/connect-mobile.controller';
 import { ConnectMobileService } from './connect-mobile/connect-mobile.service';
@@ -109,7 +111,7 @@ import { Wbs21Service } from './pmo-wbs21/wbs21.service';
 import { PmoWbsService } from './pmo-wbs/pmo-wbs.service';
 import { KnowledgeController } from './knowledge/knowledge.controller';
 import { KnowledgeService } from './knowledge/knowledge.service';
-import { NotificationsController } from './notifications/notifications.controller';
+import { PmiCommunicationsSettingsController, NotificationIntelligenceController, NotificationsController } from './notifications/notifications.controller';
 import { NotificationPersonalController } from './notifications/notification-personal.controller';
 import { NotificationPersonalService } from './notifications/notification-personal.service';
 import { NotificationsService } from './notifications/notifications.service';
@@ -333,6 +335,8 @@ import { LoginPageController } from './settings/login-page.controller';
 import { LoginPageService } from './settings/login-page.service';
 import { DataQualityController } from './data-quality/data-quality.controller';
 import { DataQualityService } from './data-quality/data-quality.service';
+import { HubController } from './engines-hub/hub.controller';
+import { HubService } from './engines-hub/hub.service';
 import { VoiceController } from './voice/voice.controller';
 import { VoiceService } from './voice/voice.service';
 import { MediaController } from './media/media.controller';
@@ -501,6 +505,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       Design48AutomationController, // ai-design48 automation wiring
+      Design48ConnectController, // ai-design48 connect wiring
       Design48FoundationController, // ai-design48 foundation wiring
       ...BI_CONTROLLERS,
       AiController, AiFeaturesController, AiReaderController, AiAskController, AiGovernance52Controller, AiSearch14Controller, AiPlcAsk11Controller, MaskedFieldsController, // 1661/1843/9586 (own line)
@@ -518,7 +523,7 @@ export function appModuleFor(config: AppConfig) {
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController, MessagingSettingsController, ConnectAskController, ConnectAdvancedController, ConnectAdvancedSettingsController, ChannelsSettingsController, MeetingsController, MeetingsSettingsController,
       KnowledgeBaseController, KnowledgeBaseSettingsController, AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
       DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, TaskSourceRulesController, RegisterLinksController,
-      NotificationsController, NotificationPersonalController, AttendanceController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController, PmoWbsController, Wbs21Controller, AskController,
+      NotificationIntelligenceController, PmiCommunicationsSettingsController, NotificationsController, NotificationPersonalController, AttendanceController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController, PmoWbsController, Wbs21Controller, AskController,
 TrainingModeController, DashboardController, DashboardSharesController, DashboardSettingsController, PortfolioInsightController, DashboardUserWidgetsController, PmoSettingsController, PmoFoundationController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, AutomationFlowsController, EntityRelatedController, EnginesCatalogueController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController, ReportSourceGovernanceController, AiWriteController, Design48PlcExternal9Controller,
 CapacityController,
 OpsLimitsController, 
@@ -543,7 +548,7 @@ GuestAccessController,
       VoiceController, // 0.15.2520 (own line)
       MediaAnnotationsController, // 0.15.4266 (FT-13 proofing)
       MediaGeoController, // 0.15.539 (own line)
-      DataQualityController, // 0.15.538
+      DataQualityController, HubController, // 0.15.538 + engines-hub completion
       SnapshotWeekdayController, // 0.15.430 (own line)
       DashboardTabActivitiesController, // 0.15.1220 (own line)
       DashboardSiteComplexityController, // 0.15.4682 (own line)
@@ -624,6 +629,7 @@ GuestAccessController,
     ],
     providers: [
       Design48AutomationService, // ai-design48 automation wiring
+      Design48ConnectService, // ai-design48 connect wiring
       AiService, AiFeaturesService, AiReaderService, AiAskService, AiGovernance52Service, AiSearch14Service, AiPlcAsk11Service, MaskedFieldsService, // 1661/1843/9586 (own line)
       Design48FoundationService, // ai-design48 foundation wiring
       ...BI_PROVIDERS,
@@ -662,7 +668,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       MediaService, // 0.15.292
       MediaAnnotationsService, // 0.15.4266
       GeoService, // 0.15.539 (own line)
-      DataQualityService, // 0.15.538
+      DataQualityService, HubService, // 0.15.538 + engines-hub completion
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       DashboardSiteComplexityService, // 0.15.4682 (own line)

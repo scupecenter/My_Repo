@@ -1,4 +1,5 @@
 import { AiDesign48Automation } from '@/pages/AiDesign48Automation';
+import { AiDesign48Connect } from '@/pages/AiDesign48Connect';
 import { AiDesign48Foundation } from '@/pages/AiDesign48Foundation';
 import { DESIGN48_FOUNDATION_ROUTE } from '@/api/aiDesign48Foundation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -33,6 +34,7 @@ import { AiGovernance52 } from '@/pages/AiGovernance52';
 import { AiSearch14 } from '@/pages/AiSearch14';
 import { AiPlcDraftAsk } from '@/pages/AiPlcDraftAsk';
 import { Pmo } from '@/pages/Pmo';
+import { EnginesHubPage } from '@/pages/EnginesHubPage';
 import { PmoDashboard } from '@/pages/PmoDashboard';
 import { PmoProjectSites } from '@/pages/PmoProjectSites';
 import { PmoRegionSites } from '@/pages/PmoRegionSites';
@@ -188,6 +190,7 @@ function staffRoutes() {
         <Route path="ai/plc-external" element={<AiPlcExternal />} />
         <Route path="guide" element={<Guide />} />
             <Route path="ai/design48/automation" element={<AiDesign48Automation />} />
+            <Route path="ai/design48/connect" element={<AiDesign48Connect />} />
             <Route path={DESIGN48_FOUNDATION_ROUTE.slice(1)} element={<AiDesign48Foundation />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
@@ -217,6 +220,7 @@ function staffRoutes() {
         <Route path="ai/plc-draft-ask" element={<AiPlcDraftAsk />} />
         <Route path="ask/shared/:token" element={<Ask />} />
         <Route path="pmo" element={<Pmo />} />
+        <Route path="settings/engines-hub" element={<EnginesHubPage />} />
         <Route path="pmo/foundation" element={<PmoDashboard />} />
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
         <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
