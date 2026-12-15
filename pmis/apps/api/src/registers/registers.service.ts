@@ -261,7 +261,9 @@ export class RegistersService {
       SELECT r.data FROM register_records r
        WHERE r.register_key = 'corrective_work_orders' AND r.is_current AND r.state <> 'voided'
          AND ${this.visibility(regs)}`);
-    return { ...workOrderSummary(rows.map((r) => r.data ?? {}), new Date().toISOString().slice(0, 10)) };
+    const ruleRows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
+      SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
+    return { ...workOrderSummary(rows.map((r) => r.data ?? {}), new Date().toISOString().slice(0, 10), workOrderSettings(ruleRows[0]?.rules)) };
   }
 
   async workOrderAiDraft(auth: AuthContext, id: string): Promise<Record<string, unknown>> {

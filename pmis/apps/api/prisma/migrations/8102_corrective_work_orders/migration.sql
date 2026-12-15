@@ -4,7 +4,8 @@
 -- declared links, template, nav, data-reset part, expiry/SLA radar and central notifications come from existing engines.
 -- No grant is seeded (no permission widening); external activation stays off by default.
 -- Settings: lists below are editable in Settings > Dropdown lists; policy lives in register_definitions.rules.work_orders
--- (SLA hours per priority, evidence / independent verifier / ESAR / subcontractor-approval / payment gates, AI draft switch);
+-- (SLA hours per priority, evidence / independent verifier / ESAR / subcontractor-approval / qualification+insurance /
+-- performance-evaluation / payment gates, credential warn days, AI draft switch);
 -- SLA lead days live in the expiry.radar setting. Links: project/site via the site scope, task_code, quality, contractors
 -- (main contractor and subcontractor), contract_boq, procurement (PR/PO), invoices (payments), acceptance_tests, warehouse.
 SELECT set_config('app.region_ids', '*', true);
@@ -17,7 +18,8 @@ INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_oth
   ('CwoExecutor', 'Executor type', 'نوع المنفذ', false, 'pending', false, 'Who executes: internal team, main contractor or subcontractor (ISDP-03).'),
   ('CwoVerify', 'Verification result', 'نتيجة التحقق', false, 'pending', false, 'Independent verification result (ISDP-02).'),
   ('CwoEsar', 'ESAR result', 'نتيجة قبول ESAR', false, 'pending', false, 'Electronic site acceptance (ESAR) result per work order (ISDP-03).'),
-  ('CwoPayState', 'Payment state', 'حالة الدفع', false, 'pending', false, 'Budget / payment state of the work order (ISDP-03).')
+  ('CwoPayState', 'Payment state', 'حالة الدفع', false, 'pending', false, 'Budget / payment state of the work order (ISDP-03).'),
+  ('CwoPerf', 'Subcontractor performance rating', 'تقييم أداء مقاول الباطن', false, 'pending', false, 'Explicit subcontractor performance evaluation rating (ISDP-03).')
 ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
@@ -60,12 +62,16 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
   ('CwoPayState', 'Claimed', 'Claimed', 'تمت المطالبة', 20),
   ('CwoPayState', 'Approved', 'Approved for payment', 'معتمد للدفع', 30),
   ('CwoPayState', 'Paid', 'Paid', 'مدفوع', 40),
-  ('CwoPayState', 'Withheld', 'Withheld', 'محتجَز', 50)
+  ('CwoPayState', 'Withheld', 'Withheld', 'محتجَز', 50),
+  ('CwoPerf', 'Excellent', 'Excellent', 'ممتاز', 10),
+  ('CwoPerf', 'Good', 'Good', 'جيد', 20),
+  ('CwoPerf', 'Fair', 'Fair', 'مقبول', 30),
+  ('CwoPerf', 'Poor', 'Poor', 'ضعيف', 40)
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
 INSERT INTO register_definitions (register_key, name_en, name_ar, module_key, kind, site_scoped, multiple_per_site, record_types, approval_levels, rules, enabled, sort_order) VALUES
   ('corrective_work_orders', 'Field Work Orders', 'أوامر العمل الميدانية', 'corrective_work_orders', 'register', true, true, ARRAY[]::text[], 2,
-   '{"currency":"LYD","work_orders":{"enabled":true,"sla_hours":{"Critical":4,"High":24,"Medium":72,"Low":168},"require_evidence_on_close":true,"require_independent_verifier":true,"require_esar_on_close":true,"subcontractor_requires_approval":true,"max_subcontract_tier":2,"payment_requires_esar":true,"budget_overrun_blocks_payment":true,"ai_draft_enabled":false}}'::jsonb, true, 222)
+   '{"currency":"LYD","work_orders":{"enabled":true,"sla_hours":{"Critical":4,"High":24,"Medium":72,"Low":168},"require_evidence_on_close":true,"require_independent_verifier":true,"require_esar_on_close":true,"subcontractor_requires_approval":true,"max_subcontract_tier":2,"require_subcontractor_qualification":true,"require_subcontractor_insurance":true,"block_expired_subcontractor_credentials":true,"credential_expiry_warn_days":30,"require_performance_evaluation_on_close":true,"low_performance_threshold":60,"payment_requires_esar":true,"budget_overrun_blocks_payment":true,"ai_draft_enabled":false}}'::jsonb, true, 222)
 ON CONFLICT (register_key) DO NOTHING;
 
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
@@ -97,35 +103,45 @@ INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type,
   ('corrective_work_orders', 'subcontract_tier', 'Subcontract Tier', 'مستوى التعاقد من الباطن', 'number', false, false, false, NULL, true, 'Subcontract', 134, NULL),
   ('corrective_work_orders', 'subcontract_approval_ref', 'Subcontract Approval Ref.', 'مرجع اعتماد مقاول الباطن', 'text', false, false, false, NULL, false, 'Subcontract', 136, NULL),
   ('corrective_work_orders', 'flow_down_terms', 'Flow-Down Terms', 'شروط الإحالة للمقاول الباطن', 'text', false, false, false, NULL, false, 'Subcontract', 138, NULL),
-  ('corrective_work_orders', 'contract_boq_record_id', 'Contract / BOQ Line', 'العقد / بند الكميات', 'text', false, false, false, NULL, true, 'Contract', 140, NULL),
-  ('corrective_work_orders', 'contract_ref', 'Contract Ref.', 'مرجع العقد', 'text', false, false, false, NULL, true, 'Contract', 142, NULL),
-  ('corrective_work_orders', 'procurement_record_id', 'PR / PO (Procurement)', 'طلب / أمر شراء', 'text', false, false, false, NULL, true, 'Contract', 144, NULL),
-  ('corrective_work_orders', 'pr_no', 'PR No.', 'رقم طلب الشراء', 'text', false, false, false, NULL, true, 'Contract', 146, NULL),
-  ('corrective_work_orders', 'po_no', 'PO No.', 'رقم أمر الشراء', 'text', false, false, false, NULL, true, 'Contract', 148, NULL),
-  ('corrective_work_orders', 'warehouse_record_id', 'Materials / Warehouse Record', 'سجل المواد / المستودع', 'text', false, false, false, NULL, false, 'Materials', 150, NULL),
-  ('corrective_work_orders', 'spare_parts', 'Spare Parts', 'قطع الغيار', 'text', false, false, false, NULL, false, 'Materials', 152, NULL),
-  ('corrective_work_orders', 'budget_amount', 'Budget Amount', 'مبلغ الميزانية', 'number', false, false, false, NULL, true, 'Cost', 160, NULL),
-  ('corrective_work_orders', 'parts_cost', 'Parts Cost', 'تكلفة القطع', 'number', false, false, false, NULL, false, 'Cost', 162, NULL),
-  ('corrective_work_orders', 'labour_cost', 'Labour Cost', 'تكلفة العمالة', 'number', false, false, false, NULL, false, 'Cost', 164, NULL),
-  ('corrective_work_orders', 'total_cost', 'Total Cost', 'التكلفة الإجمالية', 'number', false, false, false, NULL, true, 'Cost', 166, NULL),
-  ('corrective_work_orders', 'claimed_amount', 'Claimed Amount', 'المبلغ المطالب به', 'number', false, false, false, NULL, true, 'Payment', 168, NULL),
-  ('corrective_work_orders', 'paid_amount', 'Paid Amount', 'المبلغ المدفوع', 'number', false, true, false, NULL, true, 'Payment', 170, NULL),
-  ('corrective_work_orders', 'payment_state', 'Payment State', 'حالة الدفع', 'list_code', false, false, false, NULL, true, 'Payment', 172, 'CwoPayState'),
-  ('corrective_work_orders', 'invoice_record_id', 'Invoice / Payment Record', 'سجل الفاتورة / الدفع', 'text', false, false, false, NULL, false, 'Payment', 174, NULL),
-  ('corrective_work_orders', 'esar_no', 'ESAR No.', 'رقم ESAR', 'text', false, false, false, NULL, true, 'ESAR', 180, NULL),
-  ('corrective_work_orders', 'esar_result', 'ESAR Result', 'نتيجة ESAR', 'list_code', false, false, false, NULL, true, 'ESAR', 182, 'CwoEsar'),
-  ('corrective_work_orders', 'esar_date', 'ESAR Date', 'تاريخ ESAR', 'date', false, true, false, NULL, true, 'ESAR', 184, NULL),
-  ('corrective_work_orders', 'esar_acceptor_ref', 'ESAR Acceptor Ref.', 'مرجع قابل ESAR', 'text', false, false, false, NULL, true, 'ESAR', 186, NULL),
-  ('corrective_work_orders', 'acceptance_record_id', 'Acceptance Test Record', 'سجل اختبار القبول', 'text', false, false, false, NULL, false, 'ESAR', 188, NULL),
-  ('corrective_work_orders', 'before_evidence', 'Before Evidence', 'دليل قبل التنفيذ', 'text', false, false, false, NULL, false, 'Evidence', 190, NULL),
-  ('corrective_work_orders', 'closure_evidence', 'Closure Evidence', 'دليل الإغلاق', 'text', false, false, false, NULL, false, 'Evidence', 192, NULL),
-  ('corrective_work_orders', 'gps_lat', 'GPS Latitude', 'خط العرض', 'number', false, false, false, NULL, false, 'Evidence', 194, NULL),
-  ('corrective_work_orders', 'gps_lng', 'GPS Longitude', 'خط الطول', 'number', false, false, false, NULL, false, 'Evidence', 196, NULL),
-  ('corrective_work_orders', 'offline_captured_at', 'Offline Captured At', 'وقت الالتقاط دون اتصال', 'text', false, false, false, NULL, false, 'Evidence', 198, NULL),
-  ('corrective_work_orders', 'closed_date', 'Closed Date', 'تاريخ الإغلاق', 'date', false, true, false, NULL, false, 'Closure', 200, NULL),
-  ('corrective_work_orders', 'recurrence_of', 'Recurrence Of (work order no.)', 'تكرار لأمر العمل', 'text', false, false, false, NULL, false, 'Closure', 210, NULL),
-  ('corrective_work_orders', 'recurrence_count', 'Recurrence Count', 'عدد التكرار', 'number', false, false, false, NULL, false, 'Closure', 220, NULL),
-  ('corrective_work_orders', 'remark', 'Remark', 'ملاحظات', 'text', false, false, false, NULL, false, 'Remark', 230, NULL)
+  ('corrective_work_orders', 'subcontractor_qualification_ref', 'Subcontractor Qualification Ref.', 'مرجع تأهيل مقاول الباطن', 'text', false, false, false, NULL, true, 'Subcontract', 140, NULL),
+  ('corrective_work_orders', 'subcontractor_qualification_expiry', 'Qualification Expiry', 'انتهاء التأهيل', 'date', false, false, false, NULL, true, 'Subcontract', 142, NULL),
+  ('corrective_work_orders', 'subcontractor_insurance_ref', 'Subcontractor Insurance Ref.', 'مرجع تأمين مقاول الباطن', 'text', false, false, false, NULL, true, 'Subcontract', 144, NULL),
+  ('corrective_work_orders', 'subcontractor_insurance_expiry', 'Insurance Expiry', 'انتهاء التأمين', 'date', false, false, false, NULL, true, 'Subcontract', 146, NULL),
+  ('corrective_work_orders', 'subcontractor_performance_score', 'Performance Score (0-100)', 'درجة الأداء (0-100)', 'number', false, false, false, NULL, true, 'Subcontractor Performance', 148, NULL),
+  ('corrective_work_orders', 'subcontractor_performance_rating', 'Performance Rating', 'تقييم الأداء', 'list_code', false, false, false, NULL, true, 'Subcontractor Performance', 150, 'CwoPerf'),
+  ('corrective_work_orders', 'subcontractor_performance_evaluator_ref', 'Performance Evaluator Ref.', 'مرجع مقيّم الأداء', 'text', false, false, false, NULL, true, 'Subcontractor Performance', 152, NULL),
+  ('corrective_work_orders', 'subcontractor_performance_date', 'Performance Evaluation Date', 'تاريخ تقييم الأداء', 'date', false, true, false, NULL, true, 'Subcontractor Performance', 154, NULL),
+  ('corrective_work_orders', 'subcontractor_performance_notes', 'Performance Evaluation Notes', 'ملاحظات تقييم الأداء', 'text', false, false, false, NULL, false, 'Subcontractor Performance', 156, NULL),
+  ('corrective_work_orders', 'subcontractor_performance_evidence_ref', 'Performance Evidence Ref.', 'مرجع دليل تقييم الأداء', 'text', false, false, false, NULL, false, 'Subcontractor Performance', 158, NULL),
+  ('corrective_work_orders', 'contract_boq_record_id', 'Contract / BOQ Line', 'العقد / بند الكميات', 'text', false, false, false, NULL, true, 'Contract', 160, NULL),
+  ('corrective_work_orders', 'contract_ref', 'Contract Ref.', 'مرجع العقد', 'text', false, false, false, NULL, true, 'Contract', 162, NULL),
+  ('corrective_work_orders', 'procurement_record_id', 'PR / PO (Procurement)', 'طلب / أمر شراء', 'text', false, false, false, NULL, true, 'Contract', 164, NULL),
+  ('corrective_work_orders', 'pr_no', 'PR No.', 'رقم طلب الشراء', 'text', false, false, false, NULL, true, 'Contract', 166, NULL),
+  ('corrective_work_orders', 'po_no', 'PO No.', 'رقم أمر الشراء', 'text', false, false, false, NULL, true, 'Contract', 168, NULL),
+  ('corrective_work_orders', 'warehouse_record_id', 'Materials / Warehouse Record', 'سجل المواد / المستودع', 'text', false, false, false, NULL, false, 'Materials', 170, NULL),
+  ('corrective_work_orders', 'spare_parts', 'Spare Parts', 'قطع الغيار', 'text', false, false, false, NULL, false, 'Materials', 172, NULL),
+  ('corrective_work_orders', 'budget_amount', 'Budget Amount', 'مبلغ الميزانية', 'number', false, false, false, NULL, true, 'Cost', 180, NULL),
+  ('corrective_work_orders', 'parts_cost', 'Parts Cost', 'تكلفة القطع', 'number', false, false, false, NULL, false, 'Cost', 182, NULL),
+  ('corrective_work_orders', 'labour_cost', 'Labour Cost', 'تكلفة العمالة', 'number', false, false, false, NULL, false, 'Cost', 184, NULL),
+  ('corrective_work_orders', 'total_cost', 'Total Cost', 'التكلفة الإجمالية', 'number', false, false, false, NULL, true, 'Cost', 186, NULL),
+  ('corrective_work_orders', 'claimed_amount', 'Claimed Amount', 'المبلغ المطالب به', 'number', false, false, false, NULL, true, 'Payment', 188, NULL),
+  ('corrective_work_orders', 'paid_amount', 'Paid Amount', 'المبلغ المدفوع', 'number', false, true, false, NULL, true, 'Payment', 190, NULL),
+  ('corrective_work_orders', 'payment_state', 'Payment State', 'حالة الدفع', 'list_code', false, false, false, NULL, true, 'Payment', 192, 'CwoPayState'),
+  ('corrective_work_orders', 'invoice_record_id', 'Invoice / Payment Record', 'سجل الفاتورة / الدفع', 'text', false, false, false, NULL, false, 'Payment', 194, NULL),
+  ('corrective_work_orders', 'esar_no', 'ESAR No.', 'رقم ESAR', 'text', false, false, false, NULL, true, 'ESAR', 200, NULL),
+  ('corrective_work_orders', 'esar_result', 'ESAR Result', 'نتيجة ESAR', 'list_code', false, false, false, NULL, true, 'ESAR', 202, 'CwoEsar'),
+  ('corrective_work_orders', 'esar_date', 'ESAR Date', 'تاريخ ESAR', 'date', false, true, false, NULL, true, 'ESAR', 204, NULL),
+  ('corrective_work_orders', 'esar_acceptor_ref', 'ESAR Acceptor Ref.', 'مرجع قابل ESAR', 'text', false, false, false, NULL, true, 'ESAR', 206, NULL),
+  ('corrective_work_orders', 'acceptance_record_id', 'Acceptance Test Record', 'سجل اختبار القبول', 'text', false, false, false, NULL, false, 'ESAR', 208, NULL),
+  ('corrective_work_orders', 'before_evidence', 'Before Evidence', 'دليل قبل التنفيذ', 'text', false, false, false, NULL, false, 'Evidence', 210, NULL),
+  ('corrective_work_orders', 'closure_evidence', 'Closure Evidence', 'دليل الإغلاق', 'text', false, false, false, NULL, false, 'Evidence', 212, NULL),
+  ('corrective_work_orders', 'gps_lat', 'GPS Latitude', 'خط العرض', 'number', false, false, false, NULL, false, 'Evidence', 214, NULL),
+  ('corrective_work_orders', 'gps_lng', 'GPS Longitude', 'خط الطول', 'number', false, false, false, NULL, false, 'Evidence', 216, NULL),
+  ('corrective_work_orders', 'offline_captured_at', 'Offline Captured At', 'وقت الالتقاط دون اتصال', 'text', false, false, false, NULL, false, 'Evidence', 218, NULL),
+  ('corrective_work_orders', 'closed_date', 'Closed Date', 'تاريخ الإغلاق', 'date', false, true, false, NULL, false, 'Closure', 220, NULL),
+  ('corrective_work_orders', 'recurrence_of', 'Recurrence Of (work order no.)', 'تكرار لأمر العمل', 'text', false, false, false, NULL, false, 'Closure', 230, NULL),
+  ('corrective_work_orders', 'recurrence_count', 'Recurrence Count', 'عدد التكرار', 'number', false, false, false, NULL, false, 'Closure', 240, NULL),
+  ('corrective_work_orders', 'remark', 'Remark', 'ملاحظات', 'text', false, false, false, NULL, false, 'Remark', 250, NULL)
 ON CONFLICT (register_key, code) DO NOTHING;
 
 INSERT INTO register_sections (register_key, name_en, name_ar, sort_order)
@@ -138,6 +154,7 @@ SELECT v.register_key, v.name_en, v.name_ar, v.sort_order
     ('corrective_work_orders', 'Verification', 'التحقق المستقل', 35),
     ('corrective_work_orders', 'Links', 'الروابط', 40),
     ('corrective_work_orders', 'Subcontract', 'مقاول الباطن', 45),
+    ('corrective_work_orders', 'Subcontractor Performance', 'أداء مقاول الباطن', 47),
     ('corrective_work_orders', 'Contract', 'العقد والشراء', 50),
     ('corrective_work_orders', 'Materials', 'المواد', 55),
     ('corrective_work_orders', 'Cost', 'التكلفة', 60),
@@ -193,7 +210,23 @@ BEGIN
   END IF;
 END $$;
 
--- SLA alerting through the central expiry radar / notification centre (lead days editable in settings).
+-- SLA + subcontractor credential alerting through the central expiry radar / notification centre
+-- (lead days, recipients, repeat and overdue editable in Settings > Alerts > Expiry radar).
+-- One entry per date field: <register>#<field>. Qualification and insurance expiry warn
+-- 30/14/7/1 days ahead, repeat weekly and once overdue up to 30 days; recipients are the
+-- Matrix holders plus the record creator, each only with existing record access.
 UPDATE settings
    SET value = jsonb_set(value, '{registers,corrective_work_orders}', '{"field": "sla_due_date", "lead_days": [7, 3, 1]}'::jsonb, true)
  WHERE key = 'expiry.radar' AND jsonb_typeof(value -> 'registers') = 'object' AND NOT (value -> 'registers' ? 'corrective_work_orders');
+
+UPDATE settings
+   SET value = jsonb_set(value, '{registers,corrective_work_orders#subcontractor_qualification_expiry}',
+     '{"field": "subcontractor_qualification_expiry", "lead_days": [30, 14, 7, 1], "enabled": true, "recipients": "both", "repeat_days": 7, "overdue_days": 30}'::jsonb, true)
+ WHERE key = 'expiry.radar' AND jsonb_typeof(value -> 'registers') = 'object'
+   AND NOT (value -> 'registers' ? 'corrective_work_orders#subcontractor_qualification_expiry');
+
+UPDATE settings
+   SET value = jsonb_set(value, '{registers,corrective_work_orders#subcontractor_insurance_expiry}',
+     '{"field": "subcontractor_insurance_expiry", "lead_days": [30, 14, 7, 1], "enabled": true, "recipients": "both", "repeat_days": 7, "overdue_days": 30}'::jsonb, true)
+ WHERE key = 'expiry.radar' AND jsonb_typeof(value -> 'registers') = 'object'
+   AND NOT (value -> 'registers' ? 'corrective_work_orders#subcontractor_insurance_expiry');
