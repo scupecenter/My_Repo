@@ -8,11 +8,12 @@ import { PMO_LINKS, PMO_MODULES } from '../src/pmo-integration/pmo-integration.s
 
 /**
  * PMO-15 (migration 9614): the connector registry, the wiring verification and the unified error
- * states. The five-connector catalogue is derived read-only: the ERP entry reflects
- * integration_links (#3862, merged) and the other entries report their source PR pending.
- * Sibling PMO modules that have merged report verified from their live probes; the rest stay
- * pending and the dashboard rule is data-unavailable, never zero. Connector state is read-only
- * here: every PATCH is refused.
+ * states. The five-connector catalogue is probe-derived: a capability present in this
+ * database reports active (ERP: not_configured until a link exists), an absent one reports
+ * pending/unmerged_dependency, and no entry claims a pull-request state. Sibling PMO
+ * modules report verified from their live probes (entry included); the rest stay pending
+ * and the dashboard rule is data-unavailable, never zero. A connector state change works
+ * through the guarded, audited writer: settings admin only, reason required.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -28,22 +29,33 @@ afterAll(async () => {
 });
 
 describe('pmo integration wiring', () => {
-  it('derives the five connectors read-only, reports wiring from live probes, and refuses state changes', async () => {
+  it('derives the five connectors from live probes, reports wiring, and changes a state through the audited writer', async () => {
     const admin = await plainAdmin(app, db);
     const reader = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [1], modules: null });
 
     const connectors = (await reader.api.call('get', '/pmo-integration/connectors')).body as {
-      key: string; state: string; health: string; error_code: string | null; source_pr: number;
+      key: string; state: string; health: string; error_code: string | null; error_message: string | null;
+      source_pr: number; updated_at: string; probe_present: boolean;
     }[];
     expect(connectors.map((c) => c.key)).toEqual(['erp', 'dashboard', 'connect', 'mobile', 'odata_bi']);
-    for (const c of connectors.filter((x) => x.key !== 'erp')) {
-      expect(c.state).toBe('pending');
-      expect(c.health).toBe('unknown');
-      expect(c.error_code).toBe('unmerged_dependency');
+    for (const c of connectors) {
+      // updated_at is required and non-null in the contract, and no entry claims a PR state.
+      expect(typeof c.updated_at).toBe('string');
+      expect(c.updated_at.length).toBeGreaterThan(0);
+      expect(c.error_message ?? '').not.toMatch(/is open/);
+      if (c.error_code === 'unmerged_dependency') expect(c.state).toBe('pending');
+      if (c.state === 'active' && c.health === 'ok') expect(c.error_code).toBeNull();
     }
-    // ERP reflects integration_links (#3862 merged): active when a link is configured,
-    // not_configured while none is; never a stored state of this module.
-    expect(['pending', 'not_configured', 'active']).toContain(connectors.find((c) => c.key === 'erp')?.state);
+    // Connect and mobile capabilities are in this database (channels_features /
+    // mobile_features), so their probes report them active with no error.
+    for (const key of ['connect', 'mobile']) {
+      const c = connectors.find((x) => x.key === key);
+      expect(c?.probe_present).toBe(true);
+      expect(['active', 'paused', 'down']).toContain(c?.state);
+    }
+    // ERP reflects integration_links: active when a link is configured, not_configured
+    // while none is, pending only while the capability itself is absent.
+    expect(['pending', 'not_configured', 'active', 'paused', 'down']).toContain(connectors.find((c) => c.key === 'erp')?.state);
     expect(connectors.find((c) => c.key === 'erp')?.source_pr).toBe(3862);
 
     const wiring = (await reader.api.call('get', '/pmo-integration/wiring')).body as {
@@ -60,9 +72,11 @@ describe('pmo integration wiring', () => {
     const errors = (await reader.api.call('get', '/pmo-integration/error-states')).body as {
       unavailable: boolean; dashboard_rule: string; errors: { scope: string; key: string; code: string }[];
     };
-    expect(errors.unavailable).toBe(true);
+    expect(errors.unavailable).toBe(wiring.gaps > 0);
     expect(errors.dashboard_rule).toMatch(/never zero/);
-    expect(errors.errors.find((e) => e.scope === 'connector' && e.key === 'connect')?.code).toBe('unmerged_dependency');
+    // The entry module's probes are in this database, so it is verified and carries no error.
+    expect(wiring.modules.find((m) => m.key === 'entry')?.status).toBe('verified');
+    expect(errors.errors.find((e) => e.scope === 'module' && e.key === 'entry')).toBeUndefined();
     // A merged sibling (demand, 9612) reports verified and carries no module error; any module
     // still pending carries unmerged_dependency.
     for (const m of wiring.modules) {
@@ -72,12 +86,23 @@ describe('pmo integration wiring', () => {
       else if (m.status === 'missing') expect(err?.code).toBe('data_unavailable');
     }
 
-    // connector state is read-only over #3862: every PATCH is refused, nothing is stored here
-    expect((await reader.api.call('patch', '/pmo-integration/connectors/erp', { state: 'paused', health: 'degraded', error_code: 'connector_down', error_message: 'x', reason: 'PMO-15 test' })).status).toBe(400);
-    expect((await admin.api.call('patch', '/pmo-integration/connectors/erp', { state: 'paused', health: 'degraded', error_code: 'connector_down', error_message: 'x', reason: 'PMO-15 test' })).status).toBe(400);
-    const after = (await admin.api.call('get', '/pmo-integration/connectors')).body as { key: string; state: string; error_code: string | null }[];
-    const erpBefore = connectors.find((c) => c.key === 'erp');
-    expect(after.find((c) => c.key === 'erp')).toMatchObject({ state: erpBefore?.state, error_code: erpBefore?.error_code });
+    // A reader cannot change a connector state; a settings admin can, with a reason,
+    // through the audited writer, and the change is what the next read returns.
+    expect((await reader.api.call('patch', '/pmo-integration/connectors/connect', { state: 'paused', health: 'degraded', error_code: 'connector_down', error_message: 'Connect host unreachable', reason: 'PMO-15 test' })).status).toBe(403);
+    const paused = await admin.api.call('patch', '/pmo-integration/connectors/connect', { state: 'paused', health: 'degraded', error_code: 'connector_down', error_message: 'Connect host unreachable', reason: 'PMO-15 test' });
+    expect(paused.status).toBe(200);
+    expect(paused.body).toMatchObject({ key: 'connect', state: 'paused', health: 'degraded', error_code: 'connector_down' });
+    expect(typeof (paused.body as { updated_at: string }).updated_at).toBe('string');
+    const afterPause = (await admin.api.call('get', '/pmo-integration/connectors')).body as { key: string; state: string; error_code: string | null }[];
+    expect(afterPause.find((c) => c.key === 'connect')).toMatchObject({ state: 'paused', error_code: 'connector_down' });
+    // Validation: an active and healthy connector carries no error; unknown keys 404;
+    // a missing reason is refused. Then restore connect to active/ok.
+    expect((await admin.api.call('patch', '/pmo-integration/connectors/connect', { state: 'active', health: 'ok', error_code: 'connector_down', error_message: 'x', reason: 'PMO-15 test' })).status).toBe(422);
+    expect((await admin.api.call('patch', '/pmo-integration/connectors/nope', { state: 'active', health: 'ok', error_code: null, error_message: null, reason: 'PMO-15 test' })).status).toBe(404);
+    expect((await admin.api.call('patch', '/pmo-integration/connectors/connect', { state: 'active', health: 'ok', error_code: null, error_message: null, reason: '' })).status).toBe(422);
+    const restored = await admin.api.call('patch', '/pmo-integration/connectors/connect', { state: 'active', health: 'ok', error_code: null, error_message: null, reason: 'PMO-15 test restore' });
+    expect(restored.status).toBe(200);
+    expect(restored.body).toMatchObject({ key: 'connect', state: 'active', health: 'ok', error_code: null, error_message: null });
 
     const before = (await db.query(`SELECT count(*)::int AS n FROM pmo_wiring_checks`)).rows[0].n as number;
     const verified = (await admin.api.call('post', '/pmo-integration/wiring/verify', {})).body as {

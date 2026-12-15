@@ -1,9 +1,11 @@
 # 2026-12-11 — PMO integration wiring (PMO-15, migration 9614, contract 0.15.9614)
 
-- The connector registry (`pmo_connectors`): ERP (#3781/#3854), Dashboard screens (#3784), Connect
-  (#3812/#3813/#3814), mobile (#3856) and OData/BI feed (#3849), each with its state, health and
-  error state. All five start pending with `unmerged_dependency` — every source PR is open and
-  unmerged — and a state changes only through the guarded, audited writer.
+- The connector registry (`pmo_connectors`): ERP (#3862), Dashboard screens (#3784), Connect
+  (#3812/#3813/#3814), mobile (#3856) and OData/BI feed (#3849), each with a live database probe,
+  its state, health and error state. The effective state is probe-derived on every read — an
+  absent capability is pending with `unmerged_dependency`, a present one is active (ERP
+  not_configured until a link exists, the web-only dashboard state set by a settings admin) —
+  and a state changes only through the guarded, audited writer.
 - The wiring verification (`GET /pmo-integration/wiring`, `POST /pmo-integration/wiring/verify`):
   all 13 PMO modules and all 11 cross-module links (intake → gates → allocation → WBS → finance →
   risk → reports → export → contracts → benefits → PMO type) with live probes and per-link flow

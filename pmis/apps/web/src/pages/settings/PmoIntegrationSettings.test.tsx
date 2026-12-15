@@ -10,20 +10,25 @@ const T = 30_000;
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/screens/pmo-integration' });
 
 describe('PMO integration (Settings > Screens)', () => {
-  it('lists the five connectors pending, the thirteen modules and eleven links, and changes a state with a reason', async () => {
+  it('lists the five connectors probe-derived, the thirteen modules and eleven links, and changes a state with a reason', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();
     await screen.findByTestId('pmo-connector-erp');
-    expect(screen.getByTestId('pmo-connector-erp')).toHaveTextContent('Pending');
+    // Probe-derived: ERP present but unconfigured, Connect/mobile active, OData absent.
+    expect(screen.getByTestId('pmo-connector-erp')).toHaveTextContent('Not configured');
+    expect(screen.getByTestId('pmo-connector-connect')).toHaveTextContent('Active');
+    expect(screen.getByTestId('pmo-connector-mobile')).toHaveTextContent('Active');
+    expect(screen.getByTestId('pmo-connector-odata_bi')).toHaveTextContent('Pending');
     expect(screen.getByTestId('pmo-connector-odata_bi')).toHaveTextContent('unmerged_dependency');
-    await screen.findByTestId('pmo-module-demand');
+    await screen.findByTestId('pmo-module-entry');
+    expect(screen.getByTestId('pmo-module-entry')).toHaveTextContent('Verified');
     expect(screen.getByTestId('pmo-module-gates')).toHaveTextContent('Pending');
     expect(screen.getByTestId('pmo-link-demand->gates')).toBeInTheDocument();
-    expect(screen.getByTestId('pmo-integration-gaps')).toHaveTextContent('29');
+    expect(screen.getByTestId('pmo-integration-gaps')).toHaveTextContent('25');
     expect(screen.getByTestId('pmo-integration-unavailable')).toBeInTheDocument();
     await u.click(screen.getByTestId('pmo-integration-verify'));
-    await waitFor(() => expect(screen.getByTestId('pmo-integration-gaps')).toHaveTextContent('29'));
+    await waitFor(() => expect(screen.getByTestId('pmo-integration-gaps')).toHaveTextContent('25'));
     await u.selectOptions(screen.getByTestId('pmo-integration-state'), 'paused');
     await u.click(screen.getByTestId('pmo-integration-save'));
     await u.type(await screen.findByTestId('pmo-integration-dialog-reason'), 'ERP host unreachable for the test');
@@ -34,5 +39,15 @@ describe('PMO integration (Settings > Screens)', () => {
     await u.type(await screen.findByTestId('pmo-integration-dialog-reason'), 'Back to pending');
     await u.click(screen.getByTestId('pmo-integration-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('pmo-connector-erp')).toHaveTextContent('Pending'));
+    // A capability absent from the database stays pending even when an admin stores
+    // active: the stored state takes effect only once the capability is present.
+    await u.selectOptions(screen.getByTestId('pmo-integration-pick'), 'odata_bi');
+    await u.selectOptions(screen.getByTestId('pmo-integration-state'), 'active');
+    await u.selectOptions(screen.getByTestId('pmo-integration-health'), 'ok');
+    await u.click(screen.getByTestId('pmo-integration-save'));
+    await u.type(await screen.findByTestId('pmo-integration-dialog-reason'), 'OData feed confirmed by the vendor');
+    await u.click(screen.getByTestId('pmo-integration-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('pmo-connector-odata_bi')).toHaveTextContent('Pending'));
+    expect(screen.getByTestId('pmo-connector-odata_bi')).toHaveTextContent('unmerged_dependency');
   }, T);
 });

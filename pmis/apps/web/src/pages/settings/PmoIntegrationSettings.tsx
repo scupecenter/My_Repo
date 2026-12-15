@@ -9,8 +9,8 @@ import { fieldErrors } from '@/lib/fields';
 
 /**
  * Settings > Screens > PMO integration (PMO-15, migration 9614): the connector registry, the
- * wiring verification checklist and the unified error states. A connector is pending while its
- * source PR is open and unmerged; a module or link is verified only when its database probes
+ * wiring verification checklist and the unified error states. A connector's effective
+ * state is derived from its live database probe; a module or link is verified only when its probes
  * exist. Anything not verified shows as data-unavailable — never as zero — so the PMO dashboard
  * can never silently show wrong data. Changing a connector state is a settings-admin change with
  * a reason and one audit row.

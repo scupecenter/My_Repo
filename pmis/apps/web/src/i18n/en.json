@@ -1843,7 +1843,7 @@
   },
   "pmoIntegration": {
     "title": "PMO integration",
-    "note": "The external connectors, the wiring of the thirteen PMO modules and the error states. A connector is pending while its source is open and unmerged; a module or link is verified only when its database probes exist.",
+    "note": "The external connectors, the wiring of the thirteen PMO modules and the error states. A connector's state is derived from its live database probe; a module or link is verified only when its database probes exist.",
     "gaps": "{{count}} gaps",
     "unavailable": "Some PMO data is not available yet: the dashboard shows data-unavailable for it, never zero.",
     "connectors": "Connectors",

@@ -36493,6 +36493,7 @@ export interface components {
             sort_order: number;
             /** Format: date-time */
             updated_at: string;
+            probe_present: boolean;
         };
         /** @description 0.15.9614 (PMO-15): change one connector state; needs a settings admin and a reason. */
         PmoConnectorUpdateInput: {
@@ -36521,6 +36522,8 @@ export interface components {
             status: "verified" | "pending" | "missing" | "error";
             detail: string;
             evidence: string;
+            flow_proven: boolean;
+            flow_rows: number | null;
         };
         /** @description 0.15.9614 (PMO-15): the wiring status of every PMO module and link, the connectors, and the gap count. */
         PmoWiringStatus: {

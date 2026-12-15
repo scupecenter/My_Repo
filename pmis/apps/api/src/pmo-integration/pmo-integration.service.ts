@@ -5,6 +5,7 @@ import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
+import { AccessService } from '../access/access.service';
 
 type Probe = { table?: string; fn?: string };
 type ModuleDef = { key: string; title: string; pr: number; migration: number | null; probes: Probe[]; note: string };
@@ -21,10 +22,13 @@ type LinkDef = { key: string; from: string; to: string; via: string; flow: Prism
  * flowing'. The flow queries run as the API role, so flow_rows counts the rows that role can see
  * (RLS applies); flow_proven is the structural proof. With none of the siblings merged every module
  * reports pending with the missing probe as evidence — the status never claims a wiring that is only
- * a promise. The PMO type is a setting owned by PMO-13; nothing here gates on it.
+ * a promise. Connector state is stored in pmo_connectors and changed only through the
+ * guarded, audited writer pmo_connector_update_state; the catalogue derives each
+ * connector's effective state from its live probe until an admin sets one explicitly.
+ * The PMO type is a setting owned by PMO-13; nothing here gates on it.
  */
 export const PMO_MODULES: ModuleDef[] = [
-  { key: 'entry', title: 'PMO entry + portfolio dashboard', pr: 3870, migration: null, probes: [], note: 'Web only (Pmo.tsx, api/pmo.ts): no database object to probe; verify by opening the PMO entry page after #3870 merges.' },
+  { key: 'entry', title: 'PMO entry + portfolio dashboard', pr: 3870, migration: 11614, probes: [{ fn: 'portfolio_insight_json()' }, { fn: 'portfolio_exceptions_json()' }], note: 'The entry page and portfolio dashboard read the portfolio insight and exception functions of the merged entry carrier.' },
   { key: 'demand', title: 'Intake + scoring + funding + scenarios', pr: 3863, migration: 9612, probes: [{ table: 'pmo_demands' }, { table: 'pmo_demand_scores' }, { table: 'pmo_funding_scenarios' }], note: 'Demand rows carry the site; scores and funding scenarios hang off the demand.' },
   { key: 'gates', title: 'Stage gates + decision rights + maturity ladder', pr: 3871, migration: 9795, probes: [{ table: 'pmo_stage_gate_definitions' }, { table: 'pmo_stage_gate_decisions' }], note: 'Gate decisions carry the project/site and the linked goal (OKRs, merged #3139).' },
   { key: 'allocation', title: 'Allocation + skills + levelling + request-and-commit', pr: 3868, migration: 9647, probes: [{ table: 'pmo_allocations' }, { table: 'pmo_allocation_simulations' }], note: 'Allocations are per site and skill; simulations are journal rows.' },
@@ -64,7 +68,7 @@ export type WiringStatus = 'verified' | 'pending' | 'missing' | 'error';
 
 @Injectable()
 export class PmoIntegrationService {
-  constructor(private readonly db: DbService, private readonly limiter: RateLimiter) {}
+  constructor(private readonly db: DbService, private readonly limiter: RateLimiter, private readonly access: AccessService) {}
 
   /** A verify run writes journal rows; cap it per user so it cannot be used to exhaust the database. */
   private async limit(auth: AuthContext): Promise<void> {
@@ -76,12 +80,35 @@ export class PmoIntegrationService {
     return this.call(Prisma.sql`SELECT pmo_connectors_json() AS j`);
   }
 
+  /**
+   * Change one connector state through the guarded, audited writer. Needs admin.settings
+   * edit (role permission; the database writer additionally requires all-regions
+   * membership scope), a reason, and validated state/health/error sets. An active and
+   * healthy connector carries no error.
+   */
   async updateConnector(key: string, body: unknown): Promise<unknown> {
-    void key;
-    void body;
-    // Read-only consumer over #3862 (integration_links): connector state is owned there,
-    // never written from PMO wiring. Kept as a door so clients get an explicit refusal.
-    throw problems.badRequest('Connector state is read-only here; it is owned by the ERP integration (#3862).');
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = (body ?? {}) as { state?: unknown; health?: unknown; error_code?: unknown; error_message?: unknown; reason?: unknown };
+    const errors: { path: string; code: string; message: string }[] = [];
+    const states = ['pending', 'active', 'paused', 'down', 'not_configured'];
+    const healths = ['ok', 'degraded', 'down', 'unknown'];
+    const codes = ['unmerged_dependency', 'connector_down', 'missing_erp_contract', 'data_unavailable', 'not_configured'];
+    if (typeof b.state !== 'string' || !states.includes(b.state)) errors.push({ path: '/state', code: 'invalid', message: 'Unknown connector state.' });
+    if (typeof b.health !== 'string' || !healths.includes(b.health)) errors.push({ path: '/health', code: 'invalid', message: 'Unknown connector health.' });
+    if (b.error_code !== undefined && b.error_code !== null && (typeof b.error_code !== 'string' || !codes.includes(b.error_code))) {
+      errors.push({ path: '/error_code', code: 'invalid', message: 'Unknown connector error code.' });
+    }
+    if (b.state === 'active' && b.health === 'ok' && b.error_code) {
+      errors.push({ path: '/error_code', code: 'invalid', message: 'An active and healthy connector carries no error.' });
+    }
+    if (b.error_code && (typeof b.error_message !== 'string' || b.error_message.trim() === '')) {
+      errors.push({ path: '/error_message', code: 'required', message: 'An error message is required with an error code.' });
+    }
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3 || b.reason.length > 500) {
+      errors.push({ path: '/reason', code: 'required', message: 'A reason of 3 to 500 characters is required.' });
+    }
+    if (errors.length > 0) throw problems.validation(errors);
+    return this.call(Prisma.sql`SELECT pmo_connector_update_state(${key}::text, ${b.state as string}::text, ${b.health as string}::text, ${(b.error_code ?? null) as string | null}::text, ${(b.error_message ?? null) as string | null}::text, ${(b.reason as string).trim()}::text) AS j`);
   }
 
   async wiring(): Promise<unknown> {
@@ -133,18 +160,15 @@ export class PmoIntegrationService {
     const fnPresent = await this.probeFunctions(fns);
     const connectors = (await this.call(Prisma.sql`SELECT pmo_connectors_json() AS j`)) as { key: string; state: string; health: string; error_code: string | null; error_message: string | null }[];
     const modules = PMO_MODULES.map((m) => {
-      if (m.probes.length === 0) {
-        return { key: m.key, title: m.title, pr: m.pr, migration: m.migration, status: 'pending' as WiringStatus, detail: `PR #${m.pr} is open; this module has no database object to probe.`, evidence: m.note };
-      }
       const missing = m.probes.filter((p) => (p.table ? !tablePresent[p.table] : !fnPresent[p.fn as string]));
       const present = m.probes.length - missing.length;
       if (missing.length === 0) {
         return { key: m.key, title: m.title, pr: m.pr, migration: m.migration, status: 'verified' as WiringStatus, detail: `All ${m.probes.length} probes exist in this database.`, evidence: m.probes.map((p) => p.table ?? p.fn).join(', ') };
       }
       if (present === 0) {
-        return { key: m.key, title: m.title, pr: m.pr, migration: m.migration, status: 'pending' as WiringStatus, detail: `PR #${m.pr} is open and unmerged: none of its ${m.probes.length} probes exist yet.`, evidence: `Missing: ${missing.map((p) => p.table ?? p.fn).join(', ')}` };
+        return { key: m.key, title: m.title, pr: m.pr, migration: m.migration, status: 'pending' as WiringStatus, detail: `None of its ${m.probes.length} probes exist in this database yet.`, evidence: `Missing: ${missing.map((p) => p.table ?? p.fn).join(', ')}` };
       }
-      return { key: m.key, title: m.title, pr: m.pr, migration: m.migration, status: 'missing' as WiringStatus, detail: `PR #${m.pr} is partly present (${present} of ${m.probes.length} probes): a merged PR must have all of them.`, evidence: `Missing: ${missing.map((p) => p.table ?? p.fn).join(', ')}` };
+      return { key: m.key, title: m.title, pr: m.pr, migration: m.migration, status: 'missing' as WiringStatus, detail: `Partly present (${present} of ${m.probes.length} probes): a complete module must have all of them.`, evidence: `Missing: ${missing.map((p) => p.table ?? p.fn).join(', ')}` };
     });
     const byKey = new Map(modules.map((m) => [m.key, m.status]));
     const links: { key: string; from: string; to: string; via: string; status: WiringStatus; detail: string; evidence: string; flow_proven: boolean; flow_rows: number | null }[] = [];
@@ -156,7 +180,7 @@ export class PmoIntegrationService {
         if (from === 'missing' || to === 'missing') {
           links.push({ ...base, status: 'missing' as WiringStatus, detail: `One end is partly present (${l.from}: ${from}, ${l.to}: ${to}).`, evidence: `${l.from}: ${from}; ${l.to}: ${to}`, flow_proven: false, flow_rows: null as number | null });
         } else {
-          links.push({ ...base, status: 'pending' as WiringStatus, detail: `Waiting on the unmerged end (${l.from}: ${from}, ${l.to}: ${to}).`, evidence: `${l.from}: ${from}; ${l.to}: ${to}`, flow_proven: false, flow_rows: null as number | null });
+          links.push({ ...base, status: 'pending' as WiringStatus, detail: `Waiting on the unverified end (${l.from}: ${from}, ${l.to}: ${to}).`, evidence: `${l.from}: ${from}; ${l.to}: ${to}`, flow_proven: false, flow_rows: null as number | null });
         }
         continue;
       }

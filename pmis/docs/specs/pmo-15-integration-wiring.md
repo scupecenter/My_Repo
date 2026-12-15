@@ -8,23 +8,36 @@ external connectors they depend on.
 ## 1. External connectors inventory
 
 `pmo_connectors` (migration 9614) is the registry: one row per connector with its key, kind, source
-PR, state (`pending`, `active`, `paused`, `down`, `not_configured`), health (`ok`, `degraded`,
-`down`, `unknown`) and its current error state (`error_code`, `error_message`, `error_since`).
-The seed is the state verified live on 2026-12-11 — every source PR is open and unmerged, so
-every connector starts `pending` / `unknown` with error `unmerged_dependency`:
+PR, a live probe (a table or function that must exist in this database, or `manual` for the
+web-only dashboard screens), state (`pending`, `active`, `paused`, `down`, `not_configured`),
+health (`ok`, `degraded`, `down`, `unknown`) and its current error state (`error_code`,
+`error_message`, `error_since`). `updated_at` is stored on the row and is never null.
 
-| Connector | Source | State on 2026-12-11 |
+The catalogue never claims a pull-request state. `pmo_connectors_json()` derives each connector's
+effective state from its probe on every read:
+
+- Probe absent: `pending` / `unknown` / `unmerged_dependency`, whatever state was stored — the
+  catalogue can never claim a capability this database does not have. The stored state takes
+  effect once the capability lands, with no code change.
+- Probe present, no admin-set state: `active` / `ok` with no error — except ERP, which is
+  `not_configured` until an integration link exists in `integration_links`.
+- Admin-set state (set through the writer below): respected once the probe is present.
+- Dashboard (ERP screens) is web-only with no database object, so its probe is manual: its stored
+  state is set by a settings admin with a reason when the screens land.
+
+| Connector | Source | Probe |
 |---|---|---|
-| ERP | PR-A #3781 (head 4995bbdd48a8); gaps #3854 (head 1057c67fe0) | pending — ERP data is not live yet |
-| Dashboard (ERP screens) | PR-B #3784 (head 691d3cb5d619, mergeable false, needs rebase) | pending — the inbound binding shows data-unavailable until it lands |
-| Connect | #3812, #3813 (head c18f69d84b2e), #3814 | pending — Connect data is not live yet |
-| Mobile | #3856 (Capacitor conversion) | pending — mobile data is not live yet |
-| OData / BI feed | #3849 (9789, `odata.datasets`); BI feed #1751 over the Report Center | pending — the BI feed is not live yet |
+| ERP | #3862 (`integration_links`) | `integration_links_json()` |
+| Dashboard (ERP screens) | #3784 | manual (web-only) |
+| Connect | #3812, #3813, #3814 | `channels_features()` |
+| Mobile | #3856; connect-mobile devices/push/sync | `mobile_features()` |
+| OData / BI feed | #3849 | `bi_odata_state()` |
 
 A connector state changes only through the guarded writer `pmo_connector_update_state`
-(admin.settings edit for all regions, reason, audit `pmo_connector_update`). The registry records
-the fact; it never invents health. A connector reports `ok` only after its source is merged and
-its health is confirmed.
+(admin.settings edit for all regions — role permission plus all-regions membership scope —
+a reason of 3 to 500 characters, validated state/health/error sets, an active and healthy
+connector carries no error, audit `pmo_connector_update`). The registry records the fact; it
+never invents health.
 
 ## 2. Cross-module data links
 
@@ -36,7 +49,7 @@ against the live trees of the thirteen sibling PRs (their file lists and migrati
 
 | Module | PR | Migration | Probes (must all exist for "verified") |
 |---|---|---|---|
-| Entry + portfolio dashboard | #3870 | — (no migration) | Web only (`Pmo.tsx`, `api/pmo.ts`): no database object to probe |
+| Entry + portfolio dashboard | #3870 | 11614 | `portfolio_insight_json()`, `portfolio_exceptions_json()` |
 | Intake + scoring + funding | #3863 | 9612 | `pmo_demands`, `pmo_demand_scores`, `pmo_funding_scenarios` |
 | Stage gates | #3871 | 9795 | `pmo_stage_gate_definitions`, `pmo_stage_gate_decisions` |
 | Allocation | #3868 | 9647 | `pmo_allocations`, `pmo_allocation_simulations` |
@@ -48,7 +61,7 @@ against the live trees of the thirteen sibling PRs (their file lists and migrati
 | Benefits (BRM) | #3864 | 9628 | `benefits_realization_rules()` (generic registers, no new table) |
 | Contracts | #3867 | 9636 | `pmo_contracts`, `pmo_contract_events` |
 | PMO type setting | #3865 | 9629 | `pmo_type_get()`, `pmo_types_all()` (settings key `pmo.type`) |
-| ERP verification fixes | #3862 | 9793 | `integration_links` (9569) |
+| ERP verification fixes | #3862 | 9793 | `integration_links`, `integration_links_json()` |
 
 A link is `verified` only when both of its ends are verified; `pending` while an end is
 unmerged; `missing` when an end is only partly present (a merged PR must have all of its
@@ -57,18 +70,18 @@ whole map with evidence (the missing probe names). `POST /pmo-integration/wiring
 (rate-limited 10/min/user) writes one journal row per module and link into `pmo_wiring_checks`,
 so every verification can be read back.
 
-Verified live 2026-12-11, before this PR: all thirteen sibling PRs are open, ready (not draft),
-twelve mergeable true (`#3862` mergeable false). With none of them merged, this PR's wiring
-endpoint reports all 13 modules pending, all 11 links pending, and 29 gaps (13 + 11 + 5
-connector errors) on a database at main + 9614. That is the honest starting point: the gaps
-close one by one as the siblings merge, and the endpoint shows it without any code change.
+The gap count is computed live on every read: unverified modules + unverified links +
+connectors carrying an error. As each sibling capability lands in the database its probes
+verify and the gaps close one by one with no code change; when every module and link is
+verified and every connector is active (or explicitly configured), `gaps` is 0 and
+`error-states` returns `unavailable: false`.
 
 ## 3. Error states
 
 `GET /pmo-integration/error-states` is the single surface the PMO dashboard reads: one entry per
 module, per link and per connector that is not verified, with a code and a message. Codes:
 
-- `unmerged_dependency` — the source PR is open and unmerged.
+- `unmerged_dependency` — the capability is not present in this database yet (its probe is absent).
 - `missing_erp_contract` — the ERP contract the module needs is not present (Dashboard inbound
   binding; the ERP screens PR #3784).
 - `connector_down` — a live connector stopped answering (set by an admin with a reason).
@@ -112,8 +125,9 @@ Verified from the live file lists of all thirteen siblings (2026-12-11); the ren
 
 ## Files
 
-- Migration 9614 (+ mirror `db/sql/9614_pmo_integration_wiring.sql`): `pmo_connectors`,
-  `pmo_wiring_checks`, `pmo_connectors_json()`, `pmo_connector_update_state()` (guarded, audited).
+- Migration 9614 (+ mirror `db/sql/9614_pmo_integration_wiring.sql`): `pmo_connectors` (registry
+  with live probes, reseeded on read/write after a data reset), `pmo_wiring_checks`,
+  `pmo_connectors_json()`, `pmo_connector_update_state()` (guarded, audited).
 - API `pmo-integration/*`: `GET /pmo-integration/connectors`, `PATCH /pmo-integration/connectors/:key`,
   `GET /pmo-integration/wiring`, `POST /pmo-integration/wiring/verify`, `GET /pmo-integration/error-states`.
 - Web: `api/pmoIntegration.ts`, `pages/settings/PmoIntegrationSettings.tsx` (+ test), route
@@ -123,4 +137,3 @@ Verified from the live file lists of all thirteen siblings (2026-12-11); the ren
 - Docs: this spec, changelog fragment, relations-map entry, data-reset entry, HANDOVER line.
 
 
-Engine unification (package D): wiring is read-only over #3862 (`integration_links`/`integration_links_json()`). No `pmo_connectors` table/seed/writer exists here; PATCH connector state is refused (400). Tests create no sibling table copies. Merge after #3862 for ERP state to populate.
