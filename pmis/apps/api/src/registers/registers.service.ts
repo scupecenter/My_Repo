@@ -20,6 +20,7 @@ import { resolveMentions } from '../db/mentions';
 import { commentRowById, commentSchema, commentPostSql, listCommentRows } from '../comments/comment-engine';
 import { evidenceDot } from '../site-master/evidence-dot';
 import { normaliseNumber } from './duplicate-numbers';
+import { workOrderAiDraft, workOrderErrors, workOrderSettings, workOrderSummary } from './work-orders.rules';
 import { blockingNcrs, capaClosureErrorsFor, capaDueDate, failureEventKey, qualityCapaSettings, reinspectionGate, severityOpensNcr, type QualityCapaSettings } from './quality-capa.rules';
 import {
   INITIATION_QUALITY_PERMISSIONS, INITIATION_QUALITY_ROLE_MATRIX, assessInitiationQualityPlan,
@@ -237,6 +238,40 @@ export class RegistersService {
     const d = (rec.data ?? {}) as Record<string, unknown>;
     if (d.invoice_state !== 'Paid') return;
     await this.finance.assertPaymentAllowed(typeof d.procurement_record_id === 'string' ? d.procurement_record_id : null);
+  }
+
+  /** ISDP-02/03 (8102): a field work order is refused while a gate fails (evidence, independent verifier, ESAR, subcontractor chain, contract/PR/PO/budget/payment); the save rolls back with the request. */
+  private async workOrderGuard(key: string, rec: Record<string, unknown>): Promise<void> {
+    if (key !== 'corrective_work_orders') return;
+    const rows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
+      SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
+    const errors = workOrderErrors(workOrderSettings(rows[0]?.rules), (rec.data ?? {}) as Record<string, unknown>);
+    if (errors.length) throw new ProblemException(422, 'validation_failed', {
+      detail: `This work order cannot be saved yet: ${errors.join(', ')}.`,
+      errors: errors.map((code) => ({ path: '/data', code, message: code })),
+    });
+  }
+
+  /** ISDP-02/03: dashboard/report figures and the AI/Ask draft, read under the caller's own register view scope; neither writes. */
+  async workOrderSummary(auth: AuthContext): Promise<Record<string, unknown>> {
+    void auth; // region scope is read from the request context by requireRegions
+    const def = await this.definition('corrective_work_orders');
+    const regs = await this.access.requireRegions(def.module_key, 'view');
+    const rows = await this.db.tx.$queryRaw<{ data: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT r.data FROM register_records r
+       WHERE r.register_key = 'corrective_work_orders' AND r.is_current AND r.state <> 'voided'
+         AND ${this.visibility(regs)}`);
+    return { ...workOrderSummary(rows.map((r) => r.data ?? {}), new Date().toISOString().slice(0, 10)) };
+  }
+
+  async workOrderAiDraft(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
+    const { row } = await this.rowFor(auth, 'corrective_work_orders', id);
+    const rows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
+      SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
+    const settings = workOrderSettings(rows[0]?.rules);
+    if (!settings.ai_draft_enabled) throw new ProblemException(403, 'action_forbidden', {
+      detail: 'The work order AI draft is off in the register rules (work_orders.ai_draft_enabled).' });
+    return workOrderAiDraft(settings, row.data ?? {}, new Date().toISOString().slice(0, 10));
   }
 
   // ------------------------------------------------------------------ catalogue
@@ -957,6 +992,7 @@ export class RegistersService {
     void def;
     const made = await this.get(auth, key, id);
     await this.paymentGuard(key, made);
+    await this.workOrderGuard(key, made);
     return made;
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
@@ -974,6 +1010,7 @@ export class RegistersService {
     );
     const saved = await this.get(auth, key, id);
     await this.paymentGuard(key, saved);
+    await this.workOrderGuard(key, saved);
     return saved;
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
@@ -1033,6 +1070,9 @@ export class RegistersService {
       const blockers = blockingNcrs(await this.qualityCapa(), await this.openNcrs(transRow.site_id));
       if (blockers.length) throw new ProblemException(409, 'conflict', {
         detail: `A critical non-conformance is still open for this site (${blockers.join(', ')}); acceptance stays blocked until its CAPA closure is verified.` });
+    }
+    if (key === 'corrective_work_orders' && ['submit', 'approve'].includes(action)) {
+      await this.workOrderGuard(key, { data: transRow.data });
     }
     await setVia(this.db.tx, body.via);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));

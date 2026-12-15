@@ -4,6 +4,7 @@ info:
   version: 0.15.12224
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.8102 (2026-12-15, migration 8102, mirror `db/sql/8102_corrective_work_orders.sql`): field work orders (ISDP-02) with explicit subcontractor chain and per-work-order ESAR acceptance (ISDP-03) on the governed register `corrective_work_orders`; `corrective_work_orders` joins `RegisterKey` and `ExportPartKey`. New `GET /registers/corrective_work_orders/summary` (dashboard/report figures) and `POST /registers/corrective_work_orders/records/{id}/ai-draft` (draft only, off by default). No new permission key, no grant seeded.
     - 0.15.12113 (2026-12-14, migration 12113, mirror `db/sql/12113_pmi_uncertainty.sql`): PMI uncertainty simulation as a dry consumer of baseline/scenario identity and tolerance settings — three-point PERT, seeded Monte Carlo (triangular/beta-PERT, correlation groups), sensitivity ranking, contingency at confidence, probability within target; drivers reference owning task/stage/change/risk records, no parallel schedule store, baseline never changed. Off by default (`pmo.pmi_uncertainty`). New `GET/POST /pmo-baseline/pmi-uncertainty/settings`, `POST /pmo-baseline/pmi-uncertainty/simulate`. No new permission key.
     - 0.15.9923 (2026-12-12): EVM control accounts (migration 9923, mirror `db/sql/9923_pmo_evm_control_accounts.sql`): control accounts with period PV/EV/AC and variance analysis (CV/SV, CPI/SPI, EAC/ETC/VAC, TCPI), behind the `pmo.evm.control_accounts` settings (off by default). Additive.
     - 0.15.2895 (2026-12-02): MSG-1 GAP-3, propose a task from a message (migration 2895, mirror `db/sql/2895_msg_task_proposals.sql`). Additive: `POST /messages/actions/{message_id}/task-proposals`, `GET /messages/threads/{thread_id}/task-proposals`, `POST /messages/task-proposals/{proposal_id}/withdraw`, `POST /messages/task-proposals/{proposal_id}/link-task`, `GET /messages/task-proposals-for-task/{task_id}`; a proposal never creates a task, a member links it to an existing task.
@@ -33786,6 +33787,29 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/corrective_work_orders/summary:
+    get:
+      tags: [registers]
+      operationId: workOrderSummary
+      summary: Field work order summary (ISDP-02/03)
+      description: 'Region-scoped live figures: open/closed, SLA breached, subcontractor, ESAR, budget/claimed/paid.'
+      responses:
+        '200': {description: Summary figures; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /registers/corrective_work_orders/records/{id}/ai-draft:
+    post:
+      tags: [registers]
+      operationId: workOrderAiDraft
+      summary: Field work order AI/Ask draft (ISDP-02/03)
+      description: 'Draft only under the caller own permission and scope, enabled by work_orders.ai_draft_enabled. AI never closes, verifies, accepts (ESAR), approves or pays.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The draft; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /registers/quality/initiation-ai-draft:
     post:
       tags: [registers]
@@ -49526,7 +49550,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, tenders, sites, milestones, tasks, project_status, rf_design, acquisition]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, tenders, corrective_work_orders, sites, milestones, tasks, project_status, rf_design, acquisition]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]
@@ -58161,7 +58185,7 @@ components:
     # ---------------------------------------------------------- registers (B11) and Dismantle
     RegisterKey:
       type: string
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, tenders]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, tenders, corrective_work_orders]
     RegisterField:
       type: object
       required: [code, label_en, type]
